@@ -185,7 +185,6 @@ test('available choices use supplied localized names, with exact saved and field
           [m.library_rule_profile(), ['profile.books']],
           [m.library_rule_state(), ['states.books.v2', 'state.reading']],
           [m.library_rule_label(), ['00000000-0000-4000-8000-000000000001']],
-          [m.library_rule_details(), [ready().rule.releaseDigest, ready().rule.sourceGeneration]],
         ] as const) {
           const dialog = await openResourceDetails(ui.host as unknown as HTMLElement, technical(field));
           const codes = [...dialog.querySelectorAll('code')].map((code) => code.textContent);
@@ -198,10 +197,12 @@ test('available choices use supplied localized names, with exact saved and field
         );
         expect(control?.getAttribute('data-details-label')).toBe(technical(m.library_rule_state()));
         expect(ui.host.textContent).not.toContain(m.library_rule_state_set_unavailable());
-        const savedDetails = [...ui.host.querySelectorAll('[data-slot="resource-details"]')].find(
-          (node) => node.getAttribute('data-details-label') === technical(m.library_rule_details()),
+        const basis = [...ui.host.querySelectorAll('details')].find(
+          (details) => details.querySelector('summary')?.textContent === m.library_rule_review_saved_basis(),
         )!;
-        expect(ui.host.querySelector('button[type="submit"]')!.compareDocumentPosition(savedDetails) & 4).toBe(4);
+        expect(basis.open).toBe(false);
+        expect(basis.textContent).toContain(ready().rule.releaseDigest);
+        expect(basis.textContent).toContain(ready().rule.sourceGeneration);
       } finally {
         await ui.close();
       }

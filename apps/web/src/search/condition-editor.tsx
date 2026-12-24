@@ -1,3 +1,4 @@
+import { GroupIcon, PlusIcon, XIcon } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
@@ -384,9 +385,11 @@ export function ConditionEditor({
       onChange={onDraftInput}
     >
       {showHeading && <h2 className="font-medium">{m.condition_heading({}, options)}</h2>}
-      <p className="text-sm text-muted-foreground">
-        {embedded ? m.library_rule_hint({}, options) : m.condition_hint({}, options)}
-      </p>
+      {(!embedded || showHeading) && (
+        <p className="text-sm text-muted-foreground">
+          {embedded ? m.library_rule_hint({}, options) : m.condition_hint({}, options)}
+        </p>
+      )}
       {!embedded && (
         <details className="text-sm">
           <NativeDisclosureSummary className="cursor-pointer content-center rounded-sm px-1 text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
@@ -480,11 +483,13 @@ function EditorField({
   label,
   children,
   exact = false,
+  compact = false,
 }: {
   context: EditorContext;
   pointer: string;
   label: string;
   exact?: boolean;
+  compact?: boolean;
   children(props: { id: string; 'aria-invalid': boolean; 'aria-describedby'?: string }): ReactNode;
 }) {
   const id = useId();
@@ -499,7 +504,7 @@ function EditorField({
       data-invalid={errors.length > 0 || undefined}
       data-condition-field-pointer={pointer}
     >
-      <FieldLabel htmlFor={id} className="wrap-anywhere">
+      <FieldLabel htmlFor={id} className={compact ? 'sr-only' : 'wrap-anywhere'}>
         {label}
       </FieldLabel>
       {children({
@@ -959,62 +964,87 @@ function NodeEditor({
   };
   return (
     <FieldSet
-      className="min-w-0 gap-3 rounded-lg border border-border/60 p-3"
+      className={
+        path.length === 0
+          ? 'min-w-0 gap-2'
+          : operator
+            ? 'min-w-0 gap-2 border-s-2 border-border ps-2'
+            : 'min-w-0 gap-2 border-t border-border/70 py-1'
+      }
       data-condition-pointer={pointer}
       data-condition-node={draft.key}
       tabIndex={-1}
     >
-      <FieldLegend variant="label" className="min-w-0 wrap-anywhere">
+      <FieldLegend variant="label" className="sr-only">
         {label}
       </FieldLegend>
-      <div className="flex flex-wrap items-end gap-2">
-        <EditorField context={context} pointer={pointer} label={m.condition_group({}, options)} exact>
-          {(props) => (
-            <Select
-              items={[
-                { value: 'and', label: m.condition_and({}, options) },
-                { value: 'or', label: m.condition_or({}, options) },
-                { value: 'not', label: m.condition_not({}, options) },
-              ]}
-              value={operator === '' ? null : operator}
-              onValueChange={(nextSelectValue) => {
-                const next = nextSelectValue ?? '';
-                const changed =
-                  next === 'and' || next === 'or' || next === 'not'
-                    ? context.editTree(path, { type: 'operator', operator: next })
-                    : next === '' && 'not' in value
-                      ? context.editTree(path, { type: 'unwrap' })
-                      : false;
-                if (changed) context.announce(m.condition_group_changed({}, options), pointer);
-              }}
-            >
-              <SelectTrigger {...props} className="w-full min-w-0">
-                <SelectValue placeholder={m.condition_leaf({}, options)} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  <SelectItem value={null} disabled={!!group}>
-                    {operator === 'not' ? m.condition_unwrap({}, options) : m.condition_leaf({}, options)}
-                  </SelectItem>
-                  <SelectItem value="and" disabled={!context.canEditTree(path, { type: 'operator', operator: 'and' })}>
-                    {m.condition_and({}, options)}
-                  </SelectItem>
-                  <SelectItem value="or" disabled={!context.canEditTree(path, { type: 'operator', operator: 'or' })}>
-                    {m.condition_or({}, options)}
-                  </SelectItem>
-                  <SelectItem
-                    value="not"
-                    disabled={operator === 'not' || !context.canEditTree(path, { type: 'operator', operator: 'not' })}
-                  >
-                    {m.condition_not({}, options)}
-                  </SelectItem>
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          )}
-        </EditorField>
-        <Button type="button" variant="ghost" onClick={remove}>
-          {m.condition_remove({}, options)}
+      <div className="flex min-w-0 items-center gap-2">
+        {!operator && (
+          <div aria-hidden="true" className="min-w-0 flex-1 text-sm font-medium wrap-anywhere">
+            {label}
+          </div>
+        )}
+        <div className={operator ? 'min-w-0 flex-1' : 'shrink-0'}>
+          <EditorField context={context} pointer={pointer} label={m.condition_group({}, options)} compact exact>
+            {(props) => (
+              <Select
+                items={[
+                  { value: 'and', label: m.condition_and({}, options) },
+                  { value: 'or', label: m.condition_or({}, options) },
+                  { value: 'not', label: m.condition_not({}, options) },
+                ]}
+                value={operator === '' ? null : operator}
+                onValueChange={(nextSelectValue) => {
+                  const next = nextSelectValue ?? '';
+                  const changed =
+                    next === 'and' || next === 'or' || next === 'not'
+                      ? context.editTree(path, { type: 'operator', operator: next })
+                      : next === '' && 'not' in value
+                        ? context.editTree(path, { type: 'unwrap' })
+                        : false;
+                  if (changed) context.announce(m.condition_group_changed({}, options), pointer);
+                }}
+              >
+                <SelectTrigger
+                  {...props}
+                  title={m.condition_group({}, options)}
+                  className={
+                    operator
+                      ? 'w-full min-w-0'
+                      : 'border-transparent bg-transparent px-2 text-muted-foreground hover:bg-muted'
+                  }
+                >
+                  {operator ? <SelectValue /> : <GroupIcon aria-hidden="true" className="size-4" />}
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    <SelectItem value={null} disabled={!!group}>
+                      {operator === 'not' ? m.condition_unwrap({}, options) : m.condition_leaf({}, options)}
+                    </SelectItem>
+                    <SelectItem
+                      value="and"
+                      disabled={!context.canEditTree(path, { type: 'operator', operator: 'and' })}
+                    >
+                      {m.condition_and({}, options)}
+                    </SelectItem>
+                    <SelectItem value="or" disabled={!context.canEditTree(path, { type: 'operator', operator: 'or' })}>
+                      {m.condition_or({}, options)}
+                    </SelectItem>
+                    <SelectItem
+                      value="not"
+                      disabled={operator === 'not' || !context.canEditTree(path, { type: 'operator', operator: 'not' })}
+                    >
+                      {m.condition_not({}, options)}
+                    </SelectItem>
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            )}
+          </EditorField>
+        </div>
+        <Button type="button" variant="ghost" size="icon" title={m.condition_remove({}, options)} onClick={remove}>
+          <XIcon aria-hidden="true" className="size-4" />
+          <span className="sr-only">{m.condition_remove({}, options)}</span>
         </Button>
       </div>
       {group && (
@@ -1034,54 +1064,59 @@ function NodeEditor({
               context={context}
             />
           ))}
-          <div className="flex flex-wrap gap-2">
-            {(['type', 'statement'] as const).map((kind) => {
-              const node: FilterDocument =
-                kind === 'type' ? { type: { in: [''] } } : { statement: { property: '', in: [''] } };
-              const edit = { type: 'append', value: node } as const;
-              return (
+          <details className="min-w-0 space-y-2 border-t border-border/70 text-sm">
+            <NativeDisclosureSummary className="w-fit cursor-pointer content-center rounded-sm py-2 font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-ring">
+              {m.condition_add({}, options)}
+            </NativeDisclosureSummary>
+            <div className="flex flex-wrap gap-2">
+              {(['type', 'statement'] as const).map((kind) => {
+                const node: FilterDocument =
+                  kind === 'type' ? { type: { in: [''] } } : { statement: { property: '', in: [''] } };
+                const edit = { type: 'append', value: node } as const;
+                return (
+                  <Button
+                    key={kind}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!context.canEditTree(path, edit)}
+                    onClick={() => {
+                      if (context.editTree(path, edit))
+                        context.announce(m.condition_added({}, options), `${pointer}/${operator}/${group.length}`);
+                    }}
+                  >
+                    {kind === 'type' ? m.condition_add_type({}, options) : m.condition_add_statement({}, options)}
+                  </Button>
+                );
+              })}
+              {context.extension?.choices.map((choice, index) => (
                 <Button
-                  key={kind}
+                  key={index}
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={!context.canEditTree(path, edit)}
+                  disabled={!context.canEditTree(path, { type: 'append', value: choice.value })}
                   onClick={() => {
-                    if (context.editTree(path, edit))
+                    if (context.editTree(path, { type: 'append', value: choice.value }))
                       context.announce(m.condition_added({}, options), `${pointer}/${operator}/${group.length}`);
                   }}
                 >
-                  {kind === 'type' ? m.condition_add_type({}, options) : m.condition_add_statement({}, options)}
+                  {choice.label}
                 </Button>
-              );
-            })}
-          </div>
-          {context.extension?.choices.map((choice, index) => (
-            <Button
-              key={index}
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={!context.canEditTree(path, { type: 'append', value: choice.value })}
-              onClick={() => {
-                if (context.editTree(path, { type: 'append', value: choice.value }))
-                  context.announce(m.condition_added({}, options), `${pointer}/${operator}/${group.length}`);
+              ))}
+            </div>
+            <ConditionSavedFilter
+              catalogue={context.presets}
+              owner={context.presetOwner}
+              locale={context.locale}
+              canSelect={(id) => context.canSelectSavedFilter(path, id, 'append')}
+              onSelect={(id) => {
+                const added = context.selectSavedFilter(path, id, 'append');
+                if (added) context.announce(m.condition_added({}, options), `${pointer}/${operator}/${group.length}`);
+                return added;
               }}
-            >
-              {choice.label}
-            </Button>
-          ))}
-          <ConditionSavedFilter
-            catalogue={context.presets}
-            owner={context.presetOwner}
-            locale={context.locale}
-            canSelect={(id) => context.canSelectSavedFilter(path, id, 'append')}
-            onSelect={(id) => {
-              const added = context.selectSavedFilter(path, id, 'append');
-              if (added) context.announce(m.condition_added({}, options), `${pointer}/${operator}/${group.length}`);
-              return added;
-            }}
-          />
+            />
+          </details>
         </>
       )}
       {'not' in value && (
@@ -1914,6 +1949,10 @@ function ValueFields({
         (choices ?? []).map(({ value, labels }) => ({ value, label: localizedLabel(labels, context.locale).text })),
       )
     : [];
+  const addValue = () => {
+    onChange([...values, '']);
+    context.announce(m.condition_added({}, context.options), pointer.replace(/\/(type|statement).*$/, ''));
+  };
   return (
     <div className="min-w-0 space-y-2">
       {!closed && !!choices?.length && (
@@ -1926,9 +1965,10 @@ function ValueFields({
         </datalist>
       )}
       {values.map((value, index) => (
-        <div key={index} className="flex min-w-0 flex-wrap items-end gap-2">
+        <div key={index} className="flex min-w-0 items-end gap-2">
           <EditorField
             context={context}
+            compact={values.length === 1 && pointer.endsWith('/type/in')}
             pointer={`${pointer}/${index}`}
             label={m.condition_value({ number: index + 1 }, context.options)}
           >
@@ -1970,34 +2010,52 @@ function ValueFields({
               )
             }
           </EditorField>
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label={m.refinement_remove(
-              { value: m.condition_value({ number: index + 1 }, context.options) },
-              context.options,
-            )}
-            onClick={() => {
-              onChange(values.filter((_, at) => at !== index));
-              context.announce(m.condition_removed({}, context.options), pointer.replace(/\/(type|statement).*$/, ''));
-            }}
-          >
-            {m.condition_remove({}, context.options)}
-          </Button>
+          {values.length > 1 && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={m.refinement_remove(
+                { value: m.condition_value({ number: index + 1 }, context.options) },
+                context.options,
+              )}
+              onClick={() => {
+                onChange(values.filter((_, at) => at !== index));
+                context.announce(
+                  m.condition_removed({}, context.options),
+                  pointer.replace(/\/(type|statement).*$/, ''),
+                );
+              }}
+            >
+              <XIcon aria-hidden="true" className="size-4" />
+            </Button>
+          )}
+          {index === values.length - 1 && (
+            <Button
+              type="button"
+              variant="ghost"
+              title={m.condition_add_value({}, context.options)}
+              size="icon"
+              disabled={values.length >= FILTER_LIMITS.in}
+              onClick={addValue}
+            >
+              <PlusIcon aria-hidden="true" className="size-4" />
+              <span className="sr-only">{m.condition_add_value({}, context.options)}</span>
+            </Button>
+          )}
         </div>
       ))}
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={values.length >= FILTER_LIMITS.in}
-        onClick={() => {
-          onChange([...values, '']);
-          context.announce(m.condition_added({}, context.options), pointer.replace(/\/(type|statement).*$/, ''));
-        }}
-      >
-        {m.condition_add_value({}, context.options)}
-      </Button>
+      {!values.length && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={values.length >= FILTER_LIMITS.in}
+          onClick={addValue}
+        >
+          {m.condition_add_value({}, context.options)}
+        </Button>
+      )}
     </div>
   );
 }

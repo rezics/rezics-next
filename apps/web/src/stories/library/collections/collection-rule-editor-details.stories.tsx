@@ -28,12 +28,12 @@ const choices: RuleChoices = {
     metadata: { types: {}, properties: {} },
     profiles: [
       {
-        id: 'profile:reading',
+        id: 'profile.reading',
         entryStateSet: {
-          id: 'state-set:reading:v2',
+          id: 'state-set.reading.v2',
           states: [
             {
-              id: 'state:reading',
+              id: 'state.reading',
               labels: {
                 en: 'Reading',
                 de: 'Wird gelesen',
@@ -46,7 +46,7 @@ const choices: RuleChoices = {
               },
             },
             {
-              id: 'state:finished',
+              id: 'state.finished',
               labels: {
                 en: 'Finished',
                 de: 'Abgeschlossen',
@@ -63,7 +63,11 @@ const choices: RuleChoices = {
       },
     ],
   },
-  labels: { state: 'ready', values: [{ id: 'label:weekend', name: 'Weekend reading' }], next: null },
+  labels: {
+    state: 'ready',
+    values: [{ id: '00000000-0000-4000-8000-000000000001', name: 'Weekend reading' }],
+    next: null,
+  },
 };
 const available: Ready = {
   state: 'ready',
@@ -76,9 +80,9 @@ const available: Ready = {
     filter: {
       and: [
         {
-          owner: { state: { profileId: 'profile:reading', stateSetId: 'state-set:reading:v2', in: ['state:reading'] } },
+          owner: { state: { profileId: 'profile.reading', stateSetId: 'state-set.reading.v2', in: ['state.reading'] } },
         },
-        { owner: { label: { id: 'label:weekend' } } },
+        { owner: { label: { id: '00000000-0000-4000-8000-000000000001' } } },
       ],
     },
     sort: 'id',
@@ -114,15 +118,20 @@ export const Available: Story = {
   render: () => <SuppliedEditor />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByLabelText(m.library_rule_label())).toHaveValue('label:weekend');
-    const details = await openResourceDetails(canvasElement, `${m.catalogue_technical_details()} · ${m.library_rule_details()}`);
-    await expect(details.getByText(available.rule.releaseDigest)).toBeVisible();
-    await userEvent.keyboard('{Escape}');
-    await expect(canvas.getByLabelText(m.library_rule_profile())).toHaveValue('profile:reading');
+    await expect(canvas.getByRole('combobox', { name: m.library_rule_label() })).toHaveTextContent('Weekend reading');
+    const basis = canvas.getByText(m.library_rule_review_saved_basis(), { selector: 'summary' });
+    await userEvent.click(basis);
+    const release = within(basis.closest('details')!).getByText(m.library_rule_release()).closest('div')!;
+    await userEvent.click(within(release).getByTitle(m.classification_id_inspect()));
+    await expect(within(release).getByText(available.rule.releaseDigest)).toBeVisible();
+    await userEvent.click(basis);
+    await expect(canvas.getByRole('combobox', { name: m.library_rule_profile() })).toHaveTextContent(
+      m.library_rule_profile_option({ number: 1 }),
+    );
   },
 };
 
-const longId = `profile:${'long-reference-'.repeat(7)}`;
+const longId = `profile.${'long-reference'.repeat(4)}`;
 const longText: Ready = {
   ...available,
   choices: {
@@ -132,7 +141,7 @@ const longText: Ready = {
       state: 'ready',
       values: [
         {
-          id: 'label:weekend',
+          id: '00000000-0000-4000-8000-000000000001',
           name: 'Weekend reading — books to revisit with friends, notes to compare, and unfinished reading for the next long holiday 週末の読書 閱讀清單',
         },
       ],
@@ -144,8 +153,8 @@ const longText: Ready = {
     releaseDigest: `sha256:${'abcdef0123456789'.repeat(4)}`,
     filter: {
       and: [
-        { owner: { state: { profileId: longId, stateSetId: 'state-set:reading:v2', in: ['state:reading'] } } },
-        { owner: { label: { id: 'label:weekend' } } },
+        { owner: { state: { profileId: longId, stateSetId: 'state-set.reading.v2', in: ['state.reading'] } } },
+        { owner: { label: { id: '00000000-0000-4000-8000-000000000001' } } },
       ],
     },
   },
@@ -159,27 +168,35 @@ const mismatched: Ready = {
     filter: {
       owner: {
         state: {
-          profileId: 'profile:reading',
-          stateSetId: 'state-set:reading:v1',
-          in: ['state:reading', 'state:retired'],
+          profileId: 'profile.reading',
+          stateSetId: 'state-set.reading.v1',
+          in: ['state.reading', 'state.retired'],
         },
       },
     },
   },
 };
+function enteredStates(root: HTMLElement) {
+  const input = root.querySelector<HTMLInputElement>('input[name="condition"]')!;
+  return JSON.parse(input.value).owner.state.in;
+}
+
 export const RetainedStateSet: Story = {
   render: () => <SuppliedEditor page={mismatched} />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.library_rule_state_set_unavailable())).toBeVisible();
-    await expect(canvas.getByLabelText(m.library_rule_state())).toHaveValue(['state:reading', 'state:retired']);
-    const details = await openResourceDetails(canvasElement, `${m.catalogue_technical_details()} · ${m.library_rule_state()}`);
-    await expect(details.getByText('state-set:reading:v1')).toBeVisible();
+    await expect(canvas.getByText(m.library_rule_state_set_unavailable(), { exact: false })).toBeVisible();
+    await expect(enteredStates(canvasElement)).toEqual(['state.reading', 'state.retired']);
+    const details = await openResourceDetails(
+      canvasElement,
+      `${m.catalogue_technical_details()} · ${m.library_rule_state()}`,
+    );
+    await expect(details.getByText('state-set.reading.v1')).toBeVisible();
     await userEvent.keyboard('{Escape}');
     await userEvent.click(
-      canvas.getByRole('button', { name: `${m.library_subject_clear()} · ${m.library_rule_state()}` }),
+      await canvas.findByRole('button', { name: `${m.library_subject_clear()} · ${m.library_rule_state()}` }),
     );
-    await expect(canvas.getByLabelText(m.library_rule_state())).toHaveValue([]);
+    await expect(enteredStates(canvasElement)).toEqual([]);
   },
 };
 
@@ -195,10 +212,17 @@ export const UnavailableChoices: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.condition_metadata_unavailable())).toBeVisible();
-    await expect(canvas.getByText(m.library_rule_labels_unavailable())).toBeVisible();
-    await expect(canvas.getByLabelText(m.library_rule_label())).toHaveValue('label:weekend');
-    const details = await openResourceDetails(canvasElement, `${m.catalogue_technical_details()} · ${m.library_rule_label()}`);
-    await expect(details.getByText('label:weekend')).toBeVisible();
+    await expect(
+      canvas.getByText(m.library_rule_labels_unavailable(), { selector: 'fieldset p[role=status]' }),
+    ).toBeVisible();
+    await expect(canvas.getByRole('combobox', { name: m.library_rule_label() })).toHaveTextContent(
+      m.library_rule_unavailable_choice({ number: 1 }),
+    );
+    const details = await openResourceDetails(
+      canvasElement,
+      `${m.catalogue_technical_details()} · ${m.library_rule_label()}`,
+    );
+    await expect(details.getByText('00000000-0000-4000-8000-000000000001')).toBeVisible();
     await userEvent.keyboard('{Escape}');
   },
 };
@@ -209,8 +233,8 @@ export const UnconfirmedSave: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
     await expect(await canvas.findByText(m.library_rule_uncertain())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_reload() }));
-    await expect(canvas.getByLabelText(m.library_rule_state())).toBeDisabled();
-    await expect(canvas.getByLabelText(m.library_rule_state())).toHaveValue(['state:reading', 'state:retired']);
+    await expect(canvas.getByRole('combobox', { name: m.library_rule_state() })).toBeDisabled();
+    await expect(enteredStates(canvasElement)).toEqual(['state.reading', 'state.retired']);
     await expect(canvas.queryByText(m.library_rule_saved())).toBeNull();
   },
 };

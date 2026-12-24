@@ -6,13 +6,11 @@ export function CollectionRuleWorkspace({
   editing,
   meaningReview,
   commandActions,
-  references,
 }: {
   context: ReactNode;
   editing: ReactNode;
   meaningReview: ReactNode;
   commandActions: ReactNode;
-  references: ReactNode;
 }) {
   return (
     <div className="min-w-0 space-y-4">
@@ -29,7 +27,6 @@ export function CollectionRuleWorkspace({
           {commandActions}
         </div>
       </div>
-      {references}
     </div>
   );
 }

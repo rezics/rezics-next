@@ -32,16 +32,15 @@ export function CollectionRuleControls({
   const href = id ? savedQueryRuleReturn(resultsHref, id, getLocale(), !!savedId) : null;
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <Button
-        type="submit"
-        className="ui-control"
-        aria-busy={pending}
-        disabled={pending || conflict || !hasFilter || !!savedId}
-      >
-        {pending
-          ? m.library_collection_save_pending()
-          : savedId
-            ? m.library_rule_confirmed_action()
+      {savedId && href && (
+        <a className={cn(buttonVariants(), 'ui-control')} href={href}>
+          {m.library_rule_members()}
+        </a>
+      )}
+      {!savedId && (
+        <Button type="submit" className="ui-control" aria-busy={pending} disabled={pending || conflict || !hasFilter}>
+          {pending
+            ? m.library_collection_save_pending()
             : uncertain
               ? creating
                 ? m.library_rule_retry_create_original()
@@ -53,36 +52,26 @@ export function CollectionRuleControls({
                 : navigateAfterSave
                   ? m.library_rule_save_and_view_results()
                   : m.library_collection_save()}
-      </Button>
+        </Button>
+      )}
       {creating && savedId ? (
         <a
-          className={cn(
-            buttonVariants({ variant: 'link' }),
-            'ui-control',
-          )}
+          className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
           href={`/${getLocale()}/collections/${encodeURIComponent(id!)}/rule`}
         >
           {m.library_rule_edit()}
         </a>
       ) : (
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control"
-          disabled={pending}
-          onClick={refresh}
-        >
-          {conflict ? m.library_rule_review_current_read() : m.library_collection_reload()}
+        <Button type="button" variant="outline" className="ui-control" disabled={pending} onClick={refresh}>
+          {conflict
+            ? m.library_rule_review_current_read()
+            : creating
+              ? m.library_rule_refresh_choices()
+              : m.library_collection_reload()}
         </Button>
       )}
-      {href && (
-        <a
-          className={cn(
-            buttonVariants({ variant: savedId ? 'default' : 'link' }),
-            'ui-control',
-          )}
-          href={href}
-        >
+      {!savedId && href && (
+        <a className={cn(buttonVariants({ variant: 'link' }), 'ui-control')} href={href}>
           {m.library_rule_members()}
         </a>
       )}

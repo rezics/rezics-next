@@ -19,7 +19,7 @@ test('confirmed creation links to the saved rule instead of reloading a fresh cr
   expect(html).toContain(`href="/${getLocale()}/collections/saved%2Fid/rule"`);
   expect(html).toContain(m.library_rule_edit());
   expect(html).toContain(`href="/${getLocale()}/collections/saved%2Fid"`);
-  expect(html).toMatch(/<button\b[^>]*type="submit"[^>]*\sdisabled=""/);
+  expect(html).not.toContain('type="submit"');
   expect(html).not.toContain(m.library_collection_reload());
 });
 

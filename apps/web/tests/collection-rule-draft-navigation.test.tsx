@@ -172,7 +172,7 @@ test('new and saved rule drafts protect navigation, preserve originals and retir
       },
     };
     await act(async () => rerender());
-    await click(m.library_collection_reload());
+    await click(m.library_rule_refresh_choices());
     await submit();
     expect(calls).toHaveLength(2);
     expect(calls[1]).toEqual(calls[0]);

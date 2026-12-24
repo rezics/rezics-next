@@ -37,6 +37,11 @@ function SeededRulePage() {
 
 export const Review: Story = {
   render: () => <SeededRulePage />,
+};
+
+export const ReviewAndReturn: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <SeededRulePage />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const main = within(canvasElement).getByRole('main');
@@ -69,6 +74,10 @@ export const Review: Story = {
     await expect(title).toHaveValue('After the last train · 夜の読書');
     await expect(canvas.queryByText(m.library_saved_query_reloaded())).toBeNull();
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+    const group = canvas.getByRole('group', { name: m.condition_and() });
+    await userEvent.click(within(group).getAllByRole('button', { name: m.condition_remove() })[0]!);
+    await expect(canvas.getByText(m.library_rule_empty_draft())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.library_collection_create() })).toBeDisabled();
   },
 };
 
@@ -80,9 +89,12 @@ export const Saved: Story = {
     await pageReady({ canvasElement });
     const main = within(canvasElement).getByRole('main');
     const canvas = within(main);
-    await userEvent.type(canvas.getByRole('textbox', { name: m.library_collection_title() }), 'Saved reading');
+    await userEvent.type(await canvas.findByRole('textbox', { name: m.library_collection_title() }), 'Saved reading');
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_create() }));
-    await expect(await canvas.findByText(m.library_rule_saved())).toBeVisible();
+    const confirmation = await canvas.findByText(m.library_rule_saved());
+    await expect(confirmation).toBeVisible();
+    await expect(confirmation.closest('section')).toHaveFocus();
+    await expect(canvas.queryByRole('button', { name: m.library_collection_create() })).toBeNull();
     await expect(canvas.getByRole('link', { name: m.library_rule_members() })).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.library_rule_edit() })).toBeVisible();
   },

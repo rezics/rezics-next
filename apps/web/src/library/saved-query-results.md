@@ -27,8 +27,11 @@ the current results still admit the rule update. Review permission alone gives n
 carry the same validated results address, including its cursor, layout, filter operands and directory return.
 
 On phones the rule commands and the curated draft controls clear the shell's measured bottom navigation.
-The editor keeps the private Library and publication boundary visible beside the query name. Rule help expands
-separately from the conditions. Returning with a draft offers Stay and Leave. Stay keeps the draft and restores
+The editor keeps the private Library and publication boundary visible beside the query name. Show active
+criteria before optional notes. The shared Search editor exposes additional conditions and saved filters
+on demand. Removing the last condition leaves an empty draft unless a geographic filter remains. Show
+matching release identities once under technical details and expose disagreements and their exact values.
+A settled save brings its outcome and next actions into view unless focus moved during the request. Returning with a draft offers Stay and Leave. Stay keeps the draft and restores
 focus to the initiating control. Leaving without a save restores the original results window.
 
 ## Members status

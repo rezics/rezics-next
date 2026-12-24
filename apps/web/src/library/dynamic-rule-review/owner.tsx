@@ -296,10 +296,9 @@ export function OwnerConditionReview({ exact, profiles, profileState, labels, lo
       </aside>
     );
 
+  if ('presence' in owner) return <p>{m.library_rule_presence()}</p>;
   const detail =
-    'presence' in owner ? (
-      <p>{m.library_rule_presence()}</p>
-    ) : 'label' in owner ? (
+    'label' in owner ? (
       <LabelCondition id={owner.label.id} labels={labels} />
     ) : 'state' in owner ? (
       <StateCondition value={owner.state} profiles={profiles} profileState={profileState} locale={locale} />

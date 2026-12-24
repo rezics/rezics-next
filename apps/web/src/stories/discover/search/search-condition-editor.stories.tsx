@@ -24,7 +24,7 @@ const tree: FilterDocument = {
     },
   ],
 };
-const state = searchLoaderDeps({ q: 'Mira', condition: JSON.stringify(tree), language: ['ja'], cursor: 'old+/=' });
+const state = searchLoaderDeps({ q: 'Prince', condition: JSON.stringify(tree), language: ['ja'], cursor: 'old+/=' });
 const meta = {
   title: 'Discover/Search/Search Condition Editor',
   id: 'patterns-discovery-search-condition-editor',
@@ -33,7 +33,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The existing Search route, shell and Filters surface. Typed presentation fixtures exercise the public caller; native proof and Web visual approval remain pending. Review phone390/desktop1280 in all locales and both themes.',
+          'Change the word count in a nested book search. The search keeps the other alternatives and the selected language when you apply the filters.',
       },
     },
   },
@@ -67,7 +67,7 @@ async function editAndSubmit(context: { canvasElement: HTMLElement }) {
     { once: true },
   );
   await userEvent.click(controls.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
-  await expect(submitted?.get('q')).toBe('Mira');
+  await expect(submitted?.get('q')).toBe('Prince');
   await expect(submitted?.get('cursor')).toBeNull();
   await expect(JSON.parse(String(submitted?.get('condition')))).toEqual(expected);
   await expect(submitted?.getAll('language')).toEqual(['ja']);
@@ -89,6 +89,7 @@ function Failure({ restart = false, metadata = true }: { restart?: boolean; meta
             data={{
               queryState: state,
               condition: tree,
+              refinementApplicability: { type: 'all', statement: 'all' },
               ...(metadata ? { conditionMetadata: conditionMetadata(releaseRecording.release) } : {}),
               discovery: { status: restart ? 'restart' : 'unsupported' },
               ...(restart
@@ -129,22 +130,29 @@ export const NativePointerRetention: Story = {
     const page = within(canvasElement.ownerDocument.body);
     const input = await page.findByRole('combobox', { name: m.refinement_unit() });
     await expect(input).toHaveAttribute('aria-invalid', 'true');
-    await expect(input).toHaveValue('1');
-    await expectSelectValue(page.getByRole('combobox', { name: m.condition_language() }), 'ja');
+    await expectSelectValue(input, '1');
+    await expect(page.getByRole('button', { name: m.condition_languages_remove({ language: 'ja' }) })).toBeEnabled();
   },
 };
 export const LanguageAndRestart: Story = {
   render: () => <Failure restart />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement.ownerDocument.body);
-    const language = await page.findByRole('combobox', { name: m.condition_language() });
+    const language = await page.findByRole('combobox', { name: m.condition_languages_label() });
+    await userEvent.click(page.getByRole('button', { name: m.condition_languages_remove({ language: 'ja' }) }));
     await chooseSelectValue(language, 'fr');
-    const restart = page.getByRole('link', { name: m.discovery_restart_action() });
+    await userEvent.click(page.getByRole('button', { name: m.condition_languages_add() }));
+    const draft = new FormData(language.closest('form')!);
+    await expect(draft.getAll('language')).toEqual(['fr']);
+    await expect(JSON.parse(String(draft.get('condition')))).toEqual(tree);
+    // Restart returns to the first page of the committed query. Only Apply commits the draft.
+    await userEvent.click(page.getByRole('button', { name: m.search_close_filters() }));
+    const restart = await page.findByRole('link', { name: m.discovery_restart_action() });
     const url = new URL(restart.getAttribute('href')!, 'https://example.test');
     await expect(url.searchParams.get('cursor')).toBeNull();
-    await expect(url.searchParams.getAll('language')).toEqual(['fr']);
+    await expect(url.searchParams.getAll('language')).toEqual(['ja']);
     await expect(JSON.parse(url.searchParams.get('condition')!)).toEqual(tree);
-    await expect(url.searchParams.get('q')).toBe('Mira');
+    await expect(url.searchParams.get('q')).toBe('Prince');
   },
 };
 export const MetadataUnavailable: Story = { render: () => <Failure metadata={false} /> };

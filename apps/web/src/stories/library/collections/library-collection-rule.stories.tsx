@@ -1,4 +1,3 @@
-import { openResourceDetails } from '../../support/resource-details';
 import { ruleType } from '../saved-queries/rule-type';
 import { SavedQueryConditionInput } from '../../../search/saved-query-condition-input';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -92,16 +91,18 @@ export const ActualReady: Story = {
     const canvas = within(main);
     await expect(await canvas.findByRole('heading', { level: 1, name: m.library_rule_edit() })).toBeVisible();
     await expect(main.querySelector('form')).not.toBeNull();
-    await expect(canvas.getByRole('button', { name: m.library_rule_presence() })).toBeVisible();
-    await expect(canvas.getByText(m.library_rule_presence(), { selector: 'fieldset > p' })).toBeVisible();
+    await expect(canvas.getByRole('group', { name: m.library_rule_presence() })).toBeVisible();
     await expect(await ruleType(canvas, 'schema:Book')).toBeEnabled();
     await expect(canvas.getByText(m.library_rule_labels_unavailable())).toBeVisible();
     await expect(canvas.queryByText(m.library_rule_denied())).toBeNull();
     await expect(canvas.queryByText(m.library_rule_unavailable())).toBeNull();
     await expect(canvas.getByRole('link', { name: m.library_rule_members() })).toBeVisible();
-    const details = await openResourceDetails(canvasElement, `${m.catalogue_technical_details()} · ${m.library_rule_details()}`);
-    await expect(details.getByText(active.digest)).toBeVisible();
-    await userEvent.keyboard('{Escape}');
+    const basis = canvas.getByText(m.library_rule_review_saved_basis(), { selector: 'summary' });
+    await userEvent.click(basis);
+    const release = within(basis.closest('details')!).getByText(m.library_rule_release()).closest('div')!;
+    await userEvent.click(within(release).getByTitle(m.classification_id_inspect()));
+    await expect(within(release).getByText(active.digest)).toBeVisible();
+    await userEvent.click(basis);
   },
 };
 export const PrivateUnavailable: Story = {

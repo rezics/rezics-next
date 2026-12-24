@@ -1,6 +1,6 @@
 import { ResourceDetails } from '../resource-details';
 import { CopyPlatformPicker } from './copy-edition-picker';
-import { LockKeyholeIcon } from 'lucide-react';
+import { CheckCircle2Icon, LockKeyholeIcon } from 'lucide-react';
 import { PersonalToolReturn, personalToolLink } from './personal-tool-return';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { collectionTextIssue } from './collection-text-input';
@@ -183,7 +183,7 @@ function OwnerFields({
 }) {
   const owner = value.owner;
   const label = (labels: Record<string, string>) => pickText(labels, locale).text;
-  if ('presence' in owner) return <p>{m.library_rule_presence()}</p>;
+  if ('presence' in owner) return null;
   if ('label' in owner)
     return (
       <Choice
@@ -494,7 +494,12 @@ function RuleLifetime({
     <LibraryPageStatus title={collectionId ? m.library_rule_edit() : m.library_rule_new()}>
       <div role="alert" className="space-y-3">
         <p>{current.state === 'unavailable' ? m.library_rule_unavailable() : m.library_rule_denied()}</p>
-        <Button className="ui-control" type="button" disabled={!authorized || work.pending} onClick={() => void retry()}>
+        <Button
+          className="ui-control"
+          type="button"
+          disabled={!authorized || work.pending}
+          onClick={() => void retry()}
+        >
           {m.library_follow_retry()}
         </Button>
       </div>
@@ -576,6 +581,20 @@ function RuleForm({
   const choiceContext = useRef({ q: '', next: page.choices.labels.next, generation: 0 });
   const labelContext = choiceContext.current;
   const [savedId, setSavedId] = useState<string | null>(null);
+  const commands = useRef<HTMLElement>(null);
+  const followCommand = useRef(false);
+  useLayoutEffect(() => {
+    if (pending || !followCommand.current) return;
+    followCommand.current = false;
+    const region = commands.current;
+    if (!region || (!feedback && !savedId && !intent)) return;
+    // A status changes the sticky controls back into a normal section below the review.
+    // Leave a reader who moved elsewhere during the request at their chosen control.
+    const doc = region.ownerDocument;
+    if (doc.activeElement !== doc.body && !region.contains(doc.activeElement)) return;
+    region.focus({ preventScroll: true });
+    region.scrollIntoView?.({ block: 'center' });
+  }, [pending, feedback, savedId, intent]);
   const [currentRuleRead, setCurrentRuleRead] = useState(false);
   const [reviewCurrentRule, setReviewCurrentRule] = useState(false);
   const currentReviewOpener = useRef<HTMLButtonElement>(null);
@@ -597,6 +616,14 @@ function RuleForm({
       { label: m.library_rule_session(), value: { owner: { session: { profileId: '', lifecycle: 'active' } } } },
       { label: m.library_rule_holding(), value: { owner: { holding: { profileId: '' } } } },
     ],
+    label: (value) => {
+      if (!('owner' in value)) return;
+      if ('presence' in value.owner) return m.library_rule_presence();
+      if ('state' in value.owner) return m.library_rule_state();
+      if ('session' in value.owner) return m.library_rule_session();
+      if ('holding' in value.owner) return m.library_rule_holding();
+      return m.library_rule_label();
+    },
     render: (value, onChange, context): ReactNode =>
       'owner' in value ? (
         <OwnerFields
@@ -631,6 +658,7 @@ function RuleForm({
     }
     const operation = start(isOwnerCurrent ?? isCurrent);
     if (!operation) return;
+    followCommand.current = true;
     let parsed: FilterDocument | undefined;
     try {
       parsed = filter ? parseFilter(filter) : undefined;
@@ -716,6 +744,7 @@ function RuleForm({
     const choiceOrigin = choiceAddress.current;
     const operation = start();
     if (!operation) return;
+    followCommand.current = true;
     try {
       if (!operation.current()) return;
       const current = await reload();
@@ -741,7 +770,13 @@ function RuleForm({
         setReviewCurrentRule(false);
         confirmed.current = false;
         setSavedId(null);
-        setFeedback(m.library_rule_reloaded());
+        setFeedback(
+          captured.current
+            ? ''
+            : current.state === 'new'
+              ? m.library_rule_choices_updated()
+              : m.library_rule_reloaded(),
+        );
         // The draft remains intact. Only an explicit subsequent save uses this captured current rule revision.
       } else if (current.state === 'unavailable') setFeedback(m.library_rule_unavailable());
       else refuseSource();
@@ -840,7 +875,12 @@ function RuleForm({
       <LibraryPageStatus title={base.state === 'new' ? m.library_rule_new() : m.library_rule_edit()}>
         <div role="alert" className="space-y-3">
           <p>{m.library_rule_denied()}</p>
-          <Button className="ui-control" type="button" disabled={!ownerCurrent() || pending} onClick={() => void refresh()}>
+          <Button
+            className="ui-control"
+            type="button"
+            disabled={!ownerCurrent() || pending}
+            onClick={() => void refresh()}
+          >
             {m.library_collection_reload()}
           </Button>
         </div>
@@ -927,31 +967,6 @@ function RuleForm({
                           submitted={textSubmitted}
                         />
                       </Field>
-                      <Field>
-                        <FieldLabel htmlFor={`${metadataId}-description`}>
-                          {m.library_collection_description()}
-                        </FieldLabel>
-                        <Textarea
-                          id={`${metadataId}-description`}
-                          {...collectionTextInputAttributes({
-                            id: `${metadataId}-description`,
-                            field: 'description',
-                            value: description,
-                            submitted: textSubmitted,
-                          })}
-                          value={description}
-                          rows={3}
-                          onChange={(event) => {
-                            if (isCurrent() && !captured.current) setDescription(event.currentTarget.value);
-                          }}
-                        />
-                        <CollectionTextInputHelp
-                          id={`${metadataId}-description`}
-                          field="description"
-                          value={description}
-                          submitted={textSubmitted}
-                        />
-                      </Field>
                     </FieldGroup>
                   </section>
                 )}
@@ -973,7 +988,7 @@ function RuleForm({
                       </p>
                     ) : null}
                   </div>
-                  <FieldGroup>
+                  <FieldGroup className="gap-3">
                     {choices.release.state !== 'ready' && (
                       <p role="status">
                         {choices.release.state === 'preparing'
@@ -981,8 +996,17 @@ function RuleForm({
                           : m.condition_metadata_unavailable()}
                       </p>
                     )}
+                    <ConditionInput
+                      value={filter}
+                      onChange={(value) => {
+                        if (isCurrent() && !captured.current) setFilter(value);
+                      }}
+                      locale={locale}
+                      metadata={editingChoices.release.metadata ?? { types: {}, properties: {} }}
+                      extension={extension}
+                    />
                     {visibleChoices.labels.state !== 'ready' && (
-                      <p role="status">
+                      <p role="status" className="text-sm text-muted-foreground">
                         {visibleChoices.labels.state === 'preparing'
                           ? m.library_rule_preparing()
                           : m.library_rule_labels_unavailable()}
@@ -1057,34 +1081,60 @@ function RuleForm({
                         </Field>
                       </section>
                     )}
-                    <ConditionInput
-                      value={filter}
-                      onChange={(value) => {
-                        if (isCurrent() && !captured.current) setFilter(value);
-                      }}
-                      locale={locale}
-                      metadata={editingChoices.release.metadata ?? { types: {}, properties: {} }}
-                      extension={extension}
-                    />
                     <details className="text-sm">
                       <LibraryDisclosureSummary className="rounded-md text-muted-foreground">
                         {m.search_reader_condition_limits_title()}
                       </LibraryDisclosureSummary>
+                      <p className="text-muted-foreground">{m.library_rule_hint()}</p>
                       <p className="text-muted-foreground">{m.search_reader_condition_limits()}</p>
                     </details>
                   </FieldGroup>
                 </section>
+                {base.state === 'new' && (
+                  <Field>
+                    <FieldLabel htmlFor={`${metadataId}-description`}>{m.library_collection_description()}</FieldLabel>
+                    <Textarea
+                      id={`${metadataId}-description`}
+                      {...collectionTextInputAttributes({
+                        id: `${metadataId}-description`,
+                        field: 'description',
+                        value: description,
+                        submitted: textSubmitted,
+                      })}
+                      value={description}
+                      rows={3}
+                      onChange={(event) => {
+                        if (isCurrent() && !captured.current) setDescription(event.currentTarget.value);
+                      }}
+                    />
+                    <CollectionTextInputHelp
+                      id={`${metadataId}-description`}
+                      field="description"
+                      value={description}
+                      submitted={textSubmitted}
+                    />
+                  </Field>
+                )}
               </div>
             </fieldset>
           }
           commandActions={
             <section
               className="min-w-0 space-y-2 border-t border-border bg-background py-3"
+              ref={commands}
+              tabIndex={-1}
               aria-label={m.library_collection_save()}
             >
               {feedback && <p role="alert">{feedback}</p>}
               {intent && !pending && <p role="status">{m.library_rule_uncertain()}</p>}
-              {savedId && <p role="status">{m.library_rule_saved()}</p>}
+              {savedId && (
+                <p role="status" className="flex items-start gap-2 text-sm">
+                  <CheckCircle2Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                  <span>
+                    <strong>{m.library_rule_saved()}</strong> {title}
+                  </span>
+                </p>
+              )}
               <CollectionRuleControls
                 creating={base.state === 'new'}
                 pending={pending}
@@ -1126,7 +1176,7 @@ function RuleForm({
                 </section>
               )}
               <DynamicRuleReview
-                filter={reviewFilter ?? (geo ? undefined : presence)}
+                filter={reviewFilter}
                 geo={intent ? intent.geo : geo}
                 sort={intent?.sort ?? sort}
                 stage={reviewStage}
@@ -1194,33 +1244,6 @@ function RuleForm({
                 </section>
               ) : null}
             </div>
-          }
-          references={
-            <TechnicalDetails label={m.library_rule_details()}>
-              <p className="text-muted-foreground">
-                {sort === 'distance' ? m.library_rule_sort_distance() : m.library_rule_sort()}
-              </p>
-              {base.state === 'ready' && (
-                <>
-                  <p className="text-muted-foreground">{m.library_rule_loaded_references()}</p>
-                  <dl className="flex min-w-0 flex-col gap-2">
-                    {[
-                      { label: m.library_rule_release(), value: base.rule.releaseDigest },
-                      { label: m.library_rule_source_generation(), value: base.rule.sourceGeneration },
-                      { label: m.library_rule_revision(), value: base.rule.revision },
-                      { label: m.library_rule_collection_revision(), value: base.rule.collectionRevision },
-                    ].map(({ label, value }) => (
-                      <div key={label}>
-                        <dt className="text-muted-foreground">{label}</dt>
-                        <dd className="select-text break-all">
-                          <code>{value}</code>
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </>
-              )}
-            </TechnicalDetails>
           }
         />
       </form>

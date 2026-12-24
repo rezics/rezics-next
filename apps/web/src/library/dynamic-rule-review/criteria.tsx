@@ -1,4 +1,4 @@
-import { ResourceDetails } from '../../resource-details';
+import { ShortIdentifier } from '@rezics/ui/short-identifier';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { FilterDocument } from '@rezics/filter';
 import type { GeoSearchCriteria } from '@rezics/geo-contract';
@@ -70,10 +70,25 @@ function stateMessage(state: RuleReviewRelease['state']) {
 
 function stageMessage(stage: RuleReviewStage) {
   if (stage === 'submitted') return m.library_rule_review_submitted();
-  if (stage === 'confirmed') return m.library_rule_review_confirmed();
   if (stage === 'saved') return m.library_rule_review_saved();
   if (stage === 'current') return m.library_rule_review_current();
   return m.library_rule_review_draft();
+}
+
+function Reference({ value, peers }: { value: string; peers?: string[] }) {
+  return (
+    <ShortIdentifier
+      value={value}
+      {...(peers ? { peers } : {})}
+      labels={{
+        copy: m.classification_id_copy(),
+        copied: m.classification_id_copied(),
+        failed: m.classification_id_failed(),
+        inspect: m.classification_id_inspect(),
+        collapse: m.classification_id_hide(),
+      }}
+    />
+  );
 }
 
 function Basis({
@@ -101,7 +116,7 @@ function Basis({
           <div className="min-w-0">
             <dt className="text-sm text-muted-foreground">{m.library_rule_review_collection()}</dt>
             <dd className="break-all">
-              <code>{collectionId}</code>
+              <Reference value={collectionId} />
             </dd>
           </div>
         ) : null}
@@ -114,7 +129,7 @@ function Basis({
           <div key={label} className="min-w-0">
             <dt className="text-sm text-muted-foreground">{label}</dt>
             <dd className="break-all">
-              <code>{value}</code>
+              {typeof value === 'string' ? <Reference value={value} /> : <code>{value}</code>}
             </dd>
           </div>
         ))}
@@ -126,19 +141,18 @@ function Basis({
   );
 }
 
-function ReleaseStatus({ label, value }: { label: string; value: RuleReviewRelease }) {
+function ReleaseStatus({ label, value, peers }: { label: string; value: RuleReviewRelease; peers: string[] }) {
   const failure = stateMessage(value.state);
   return (
     <div className="min-w-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="break-all">
+      <dd className="wrap-anywhere">
         {value.digest ? (
-          <code>{value.digest}</code>
+          <Reference value={value.digest} peers={peers} />
         ) : (
           <span>{failure ?? m.library_rule_review_metadata_unavailable()}</span>
         )}
       </dd>
-      {failure ? <p className="mt-1 text-sm text-muted-foreground">{failure}</p> : null}
     </div>
   );
 }
@@ -149,8 +163,12 @@ function FieldIdentity({ value }: { value: ReviewOperand }) {
       <span className="font-medium">
         {value.role === 'type' ? m.saved_filter_review_type() : m.saved_filter_review_property()}
       </span>
-      {value.fieldId ? <code className="break-all">{value.fieldId}</code> : null}
-      <code>{value.operation}</code>
+      {value.role !== 'type' && (
+        <>
+          {value.fieldId ? <code className="break-all">{value.fieldId}</code> : null}
+          <code>{value.operation}</code>
+        </>
+      )}
       {value.datatype ? (
         <span className="text-sm text-muted-foreground">
           {m.library_rule_review_datatype()} <code>{value.datatype}</code>
@@ -162,6 +180,7 @@ function FieldIdentity({ value }: { value: ReviewOperand }) {
 
 function LabelPair({ accepted, current }: { accepted?: string | undefined; current?: string | undefined }) {
   if (!accepted && !current) return null;
+  if (accepted && accepted === current) return <span>{accepted}</span>;
   return (
     <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm">
       {accepted ? (
@@ -200,7 +219,8 @@ function ExactValues({
             {property && !currentLabel ? (
               <span className="mr-2 text-sm text-muted-foreground">{m.library_rule_review_exact_value()}</span>
             ) : null}
-            <code className="break-all">{entry.exact}</code>
+            {currentLabel && currentLabel === entry.acceptedLabel ? ' · ' : null}
+            <code className="break-all text-sm text-muted-foreground">{entry.exact}</code>
           </li>
         );
       })}
@@ -378,6 +398,13 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
     () => (ownerCurrent && filter ? savedFilterReviewTree(filter, acceptedMeaning, currentMeaning, locale) : null),
     [acceptedMeaning, currentMeaning, filter, locale, ownerCurrent],
   );
+  if (ownerCurrent && !tree && !geo && stage === 'draft')
+    return (
+      <section className="space-y-2">
+        <h2 className="text-lg font-semibold">{m.library_rule_review_heading()}</h2>
+        <p role="status">{m.library_rule_empty_draft()}</p>
+      </section>
+    );
   if (!ownerCurrent || (!tree && !geo))
     return (
       <section role="alert" className="rounded-lg border border-destructive/50 p-4">
@@ -387,31 +414,38 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
     );
   const currentIssue = stateMessage(current.state);
   const acceptedIssue = stateMessage(acceptedRelease.state);
+  const peers = [acceptedRelease.digest, current.digest].filter((id): id is string => !!id);
+  const sameRelease = acceptedRelease.state === current.state && acceptedRelease.digest === current.digest;
+  const headingId = stage === 'current' ? 'rule-review-current-heading' : 'rule-review-heading';
   const ownerProfiles = profiles ?? choices.release.profiles;
   const ownerProfileState = profileState ?? current.state;
   return (
-    <section className="min-w-0 space-y-4" aria-labelledby="rule-review-heading">
+    <section className="min-w-0 space-y-4" aria-labelledby={headingId}>
       <div className="space-y-2">
-        <h2 id="rule-review-heading" className="text-lg font-semibold">
+        <h2 id={headingId} className="text-lg font-semibold">
           {m.library_rule_review_heading()}
         </h2>
-        <p role="status" className="font-medium">
-          {stageMessage(stage)}
-        </p>
-        {returnedId ? (
-          <p className="break-all">
-            {m.library_rule_review_confirmed_collection()} <code>{returnedId}</code>
+        {stage !== 'confirmed' && (
+          <p role="status" className="font-medium">
+            {stageMessage(stage)}
           </p>
+        )}
+        {returnedId ? (
+          <div className="min-w-0">
+            {m.library_rule_review_confirmed_collection()} <Reference value={returnedId} />
+          </div>
         ) : null}
       </div>
-      <p className="max-w-prose text-sm text-muted-foreground">{m.library_rule_review_no_evaluation()}</p>
-      <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
-        <ReleaseStatus label={m.saved_filter_review_accepted_release()} value={acceptedRelease} />
-        <ReleaseStatus label={m.saved_filter_review_current_release()} value={current} />
-      </dl>
-      {acceptedIssue ? <p role="status">{acceptedIssue}</p> : null}
-      {currentIssue ? <p role="status">{currentIssue}</p> : null}
-      <p className="text-sm text-muted-foreground">{m.library_rule_review_release_scope()}</p>
+      {acceptedIssue && !sameRelease ? (
+        <p role="status">
+          {m.saved_filter_review_accepted_release()} · {acceptedIssue}
+        </p>
+      ) : null}
+      {currentIssue ? (
+        <p role="status">
+          {m.saved_filter_review_current_release()} · {currentIssue}
+        </p>
+      ) : null}
       <Basis
         basis={basis}
         kind={basisKind}
@@ -429,7 +463,6 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
       )}
       {tree && (
         <div className="min-w-0 space-y-2">
-          <h3 className="font-semibold">{m.saved_filter_review_operands()}</h3>
           <ul className="min-w-0 space-y-3">
             <Tree
               value={tree}
@@ -442,11 +475,36 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
           </ul>
         </div>
       )}
-      <ResourceDetails label={m.saved_filter_review_exact()} className="text-sm">
-        <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">
-          {JSON.stringify(geo ? { ...(filter ? { filter } : {}), geo, sort } : filter, null, 2)}
-        </pre>
-      </ResourceDetails>
+      <details className="min-w-0 space-y-2 border-t border-border text-sm" open={!sameRelease}>
+        <LibraryDisclosureSummary>{m.catalogue_technical_details()}</LibraryDisclosureSummary>
+        <dl className="flex min-w-0 flex-wrap gap-3">
+          {!sameRelease && (
+            <ReleaseStatus label={m.saved_filter_review_accepted_release()} value={acceptedRelease} peers={peers} />
+          )}
+          <ReleaseStatus
+            label={
+              sameRelease && accepted
+                ? m.saved_filter_review_accepted_release() + ' · ' + m.saved_filter_review_current_release()
+                : m.saved_filter_review_current_release()
+            }
+            value={current}
+            peers={peers}
+          />
+        </dl>
+        {!geo && <p className="text-muted-foreground">{m.library_rule_sort()}</p>}
+        <p className="text-muted-foreground">{m.library_rule_review_release_scope()}</p>
+        <p className="text-muted-foreground">{m.library_rule_review_no_evaluation()}</p>
+        <details className="min-w-0">
+          <LibraryDisclosureSummary>
+            {stage === 'draft' || stage === 'submitted'
+              ? m.library_rule_inspect_criteria()
+              : m.saved_filter_review_exact()}
+          </LibraryDisclosureSummary>
+          <pre className="max-h-96 overflow-auto whitespace-pre-wrap break-all rounded-md bg-muted p-3 text-xs">
+            {JSON.stringify(geo ? { ...(filter ? { filter } : {}), geo, sort } : filter, null, 2)}
+          </pre>
+        </details>
+      </details>
     </section>
   );
 });

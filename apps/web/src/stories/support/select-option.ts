@@ -1,4 +1,4 @@
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 
 function submittedValueInput(trigger: HTMLElement) {
   const submittedValue = trigger.nextElementSibling;
@@ -23,8 +23,15 @@ export async function chooseSelectValue(trigger: HTMLElement, selection: string)
 
   const body = within(trigger.ownerDocument.body);
   await userEvent.click(trigger);
-  const option = (await body.findAllByRole('option')).find((item) => item.getAttribute('data-value') === selection);
-  if (!option) throw new Error(`Select option not found for value: ${selection}`);
+  // The popup can expose its first options before the requested row is mounted.
+  const option = await waitFor(
+    () => {
+      const match = body.queryAllByRole('option').find((item) => item.getAttribute('data-value') === selection);
+      if (!match) throw new Error(`Select option not found for value: ${selection}`);
+      return match;
+    },
+    { container: trigger.ownerDocument.body },
+  );
   await userEvent.click(option);
 }
 
