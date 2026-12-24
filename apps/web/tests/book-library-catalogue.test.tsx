@@ -161,6 +161,7 @@ test('entry resolves exactly three released Types, preserves partial metadata an
       : { ok: false, reason: type === 'schema:BookSeries' ? 'missing' : 'unavailable' };
   });
   expect(reads).toEqual(bookCatalogueTypes.map((type) => `ja:${type}`));
+  client.setQueryData(['session'], viewer('A'));
   await render(<BookCataloguePage {...data} />);
   expect(host.querySelector('[data-book-type="schema:Book"] h2 bdi')?.getAttribute('lang')).toBe('ja');
   expect(host.querySelector('[data-book-type="schema:Book"] h2 bdi')?.textContent).toBe('港');
@@ -427,6 +428,7 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
 });
 
 test('search precedes the type list, rows keep one browse action, and personal destinations follow', async () => {
+  client.setQueryData(['session'], viewer('A'));
   const long = `${'港'.repeat(24)} 超長標題`;
   await render(
     <BookCataloguePage
@@ -454,7 +456,7 @@ test('search precedes the type list, rows keep one browse action, and personal d
   expect(search.querySelector('input[name="type"]')?.getAttribute('value')).toBe('schema:Book');
   const book = types.querySelector('[data-book-type="schema:Book"]')!;
   expect(book.querySelector('h2 a')?.textContent).toContain(long);
-  expect(book.querySelector('p')?.textContent).toBe(`${long} 解説`);
+  expect(book.querySelector('p')?.textContent).toBe(m.books_catalogue_work_hint({}, { locale: 'ja' }));
   expect([...book.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
     bookDiscoveryHref('ja', 'schema:Book'),
   ]);
@@ -488,6 +490,7 @@ test.each(locales)(
       current: true,
       label: m.books_catalogue_title({}, { locale }),
     });
+    client.setQueryData(['session'], viewer('A'));
     await render(<BookCataloguePage locale={locale} choices={readyChoices} />);
     const personal = [...host.querySelectorAll<HTMLAnchorElement>('[data-slot="book-catalogue-personal"] a')];
     expect(personal.map((link) => link.getAttribute('href'))).toEqual([
