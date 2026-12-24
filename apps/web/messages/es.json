@@ -9504,7 +9504,7 @@
   "library_subject_label_undo": "Deshacer",
   "library_subject_load_collections": "Cargar colecciones",
   "library_subject_more_options": "Más opciones de biblioteca",
-  "library_subject_multiplicity": "Incluido {count} veces",
+  "library_subject_multiplicity": "Incluido {count}×",
   "library_subject_no_curated_collections": "No tienes colecciones curadas a las que añadir esta ficha.",
   "library_subject_no_public_collections": "Todavía no hay colecciones públicas con esta ficha.",
   "library_subject_page_rows": "{count} en esta página",

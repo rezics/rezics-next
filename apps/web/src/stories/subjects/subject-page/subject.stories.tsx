@@ -175,9 +175,9 @@ export const SpoilerLongSummary: Story = {
 };
 
 const currentLike = likeVisit(true);
-function prepareCollectionVisit(publishOnAdd = false) {
+function prepareCollectionVisit(publishOnAdd = false, response?: Parameters<typeof prepareSubjectCollections>[1]) {
   const releaseLike = currentLike.prepareFixture();
-  const releaseCollections = prepareSubjectCollections(publishOnAdd);
+  const releaseCollections = prepareSubjectCollections(publishOnAdd, response);
   return () => {
     releaseCollections();
     releaseLike();
@@ -237,15 +237,52 @@ function preparePublishingVisit() {
   return prepareCollectionVisit(true);
 }
 
+async function openCollectionMenu(context: { canvasElement: HTMLElement }) {
+  await subjectReady(context);
+  const trigger = await within(context.canvasElement).findByRole('button', {
+    name: m.library_subject_add_collection(),
+    exact: true,
+  });
+  await waitFor(() => expect(trigger).toHaveAttribute('data-add-to-collection'));
+  await userEvent.click(trigger);
+  const sheet = await within(document.body).findByRole('dialog', { name: m.library_subject_add_collection() });
+  await waitFor(() => expect(sheet).toBeVisible());
+  return sheet;
+}
+
+const countsVisit = () => prepareCollectionVisit(false, 'counts');
+const deniedVisit = () => prepareCollectionVisit(false, 'denied');
+
+export const CollectionCounts: Story = {
+  render: () => (
+    <PageStory visitor="Signed In" {...currentLike} prepareFixture={countsVisit} path={pagePaths.subject} />
+  ),
+  play: async (context) => {
+    const sheet = await openCollectionMenu(context);
+    const choices = within(sheet);
+    const empty = await choices.findByRole('button', { name: /To read this winter/, pressed: false });
+    await expect(empty).toBeEnabled();
+    await expect(choices.queryByText('Missing classification')).toBeNull();
+    await expect(choices.getByRole('button', { name: /Books I come back to/, pressed: false })).toHaveTextContent(
+      m.discovery_count_unavailable(),
+    );
+  },
+};
+
+export const CollectionAccessDenied: Story = {
+  render: () => (
+    <PageStory visitor="Signed In" {...currentLike} prepareFixture={deniedVisit} path={pagePaths.subject} />
+  ),
+  play: async (context) => {
+    const sheet = await openCollectionMenu(context);
+    await expect(await within(sheet).findByRole('alert')).toHaveTextContent(m.library_subject_unavailable());
+    await expect(sheet.querySelector('[data-collection-rows]')).toBeNull();
+  },
+};
+
 export const CollectionMenuOpen: Story = {
   play: async (context) => {
-    await subjectReady(context);
-    const canvas = within(context.canvasElement);
-    const trigger = await canvas.findByRole('button', { name: m.library_subject_add_collection(), exact: true });
-    await waitFor(() => expect(trigger).toHaveAttribute('data-add-to-collection'));
-    await userEvent.click(trigger);
-    const sheet = await within(document.body).findByRole('dialog', { name: m.library_subject_add_collection() });
-    await waitFor(() => expect(sheet).toBeVisible());
+    const sheet = await openCollectionMenu(context);
     await within(sheet).findByRole('button', {
       name: `${m.library_dynamic_liked()} ${m.library_visibility_private()}`,
     });

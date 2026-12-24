@@ -459,6 +459,8 @@ export function CollectionChooserPanel({
                     disabled={!canChoose || !collection.visibility}
                     // Effect replay can advance the episode without replacing the received page.
                     onClick={(event) => {
+                      // A previous inspection can show a different destination and audience above this review.
+                      if (inspectionRef.current) retireInspection();
                       selectionTrigger.current = event.currentTarget;
                       choose(collection, page, version.current);
                     }}
@@ -473,7 +475,10 @@ export function CollectionChooserPanel({
                         {collection.title}
                       </span>
                       <span className="text-sm font-normal text-muted-foreground">
-                        {audience(collection.visibility)} · {collectionItemCount(collection.memberCount, locale)}
+                        {audience(collection.visibility)} ·{' '}
+                        {collection.memberCount === undefined
+                          ? m.discovery_count_unavailable()
+                          : collectionItemCount(collection.memberCount, locale)}
                         {collection.visibility === 'public' &&
                           addedId !== collection.id &&
                           occurrences.has(collection.id) && (

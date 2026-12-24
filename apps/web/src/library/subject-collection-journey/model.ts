@@ -19,7 +19,7 @@ export type ChooserCollectionRow = {
   id: string;
   curatorAccountId: string;
   title: string;
-  memberCount: number;
+  memberCount?: number;
   curator: { id: string; handle: string | null; displayName: string | null } | null;
   membershipKind?: 'curated' | 'dynamic';
   builtinKind?: string;
@@ -89,14 +89,18 @@ export function subjectCollectionListQuery(cursor?: string) {
   return libraryListQuery(cursor, SUBJECT_COLLECTION_PAGE_LIMIT);
 }
 
+function isMemberCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
 export function isCuratedWriteDestination(row: {
   membershipKind?: string;
   builtinKind?: unknown;
   memberCount?: unknown;
 }): boolean {
-  if (row.membershipKind === 'dynamic' || typeof row.builtinKind === 'string') return false;
-  if (row.membershipKind === 'curated') return true;
-  return row.membershipKind === undefined && typeof row.memberCount === 'number';
+  if (row.builtinKind !== undefined) return false;
+  // Native curated summaries may omit membershipKind. Only a reported count distinguishes them then.
+  return row.membershipKind === 'curated' || (row.membershipKind === undefined && isMemberCount(row.memberCount));
 }
 
 export function emptyCollectionPage<T>(generation = 0): BoundCollectionPage<T> {
@@ -149,8 +153,9 @@ export function projectChooserCollection(row: unknown): ChooserCollectionRow | n
   const value = row as Record<string, unknown>;
   if (typeof value.id !== 'string' || !value.id) return null;
   const title = typeof value.title === 'string' ? value.title : value.id;
-  const membershipKind =
-    value.membershipKind === 'curated' || value.membershipKind === 'dynamic' ? value.membershipKind : undefined;
+  const { membershipKind, builtinKind } = value;
+  if (membershipKind !== undefined && membershipKind !== 'curated' && membershipKind !== 'dynamic') return null;
+  if (builtinKind !== undefined && typeof builtinKind !== 'string') return null;
   const visibility =
     value.visibility === 'private' || value.visibility === 'public' || value.visibility === 'unlisted'
       ? value.visibility
@@ -159,11 +164,10 @@ export function projectChooserCollection(row: unknown): ChooserCollectionRow | n
     id: value.id,
     curatorAccountId: typeof value.curatorAccountId === 'string' ? value.curatorAccountId : '',
     title,
-    memberCount:
-      typeof value.memberCount === 'number' && Number.isSafeInteger(value.memberCount) ? value.memberCount : 0,
+    ...(isMemberCount(value.memberCount) ? { memberCount: value.memberCount } : {}),
     curator: curatorOf(value.curator),
     ...(membershipKind ? { membershipKind } : {}),
-    ...(typeof value.builtinKind === 'string' ? { builtinKind: value.builtinKind } : {}),
+    ...(builtinKind === undefined ? {} : { builtinKind }),
     ...(visibility ? { visibility } : {}),
   };
 }

@@ -89,8 +89,14 @@ export function ReceivedCollectionDetails({
         <div>
           <dt className="text-muted-foreground">{m.library_destination_members()}</dt>
           <dd>
-            <span className="block font-medium">{collectionItemCount(row.memberCount)}</span>
-            <span className="block">{m.library_destination_member_meaning()}</span>
+            {row.memberCount === undefined ? (
+              m.discovery_count_unavailable()
+            ) : (
+              <>
+                <span className="block font-medium">{collectionItemCount(row.memberCount)}</span>
+                <span className="block">{m.library_destination_member_meaning()}</span>
+              </>
+            )}
           </dd>
         </div>
       </dl>

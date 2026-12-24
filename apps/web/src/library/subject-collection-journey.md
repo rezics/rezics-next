@@ -61,8 +61,10 @@ Freeze other choices during a write or uncertain outcome so the visible destinat
 Subject, selected page and native `next`. One owner list request (`GET /v1/collections?curatorAccountId=…`) returns
 the current page. Dynamic and built-in identities are not curated write destinations: `membershipKind === 'dynamic'`
 or a present `builtinKind` is refused; `membershipKind === 'curated'` is selectable. A missing `membershipKind` with a
-numeric `memberCount` is treated as curated because dynamic DTOs omit that field. Titles are never used as
-discriminants, and occurrence IDs are never synthesized.
+reported non-negative safe integer `memberCount` is treated as curated because dynamic DTOs omit that field.
+Zero qualifies. Missing, malformed or negative counts stay unknown in both the list and inspection.
+They cannot establish eligibility. Ignore unrecognized membership markers. Titles never establish
+eligibility and occurrence IDs are never synthesized.
 
 Show existing occurrences only for a matching public row with a supplied multiplicity or a confirmed
 add on this visit. The owner list alone establishes no membership. An unchecked box would imply absence
@@ -86,7 +88,8 @@ or unknown. The count describes reported members of that Collection, not capacit
 Visibility describes the Collection; adding creates an independent occurrence and publishes no private notes or ratings.
 
 Reading remains available independently of member-create admission and CSRF. Opening, switching and closing details
-perform no command or read. Close returns to the same page's exact Inspect trigger; replacement returns focus to
+perform no command or read. Selecting directly from the list dismisses the previous inspection so its
+audience cannot be mistaken for the destination under review. Close returns to the same page's exact Inspect trigger; replacement returns focus to
 the chooser heading. Page replacement, pending reads, read failures and private-origin retirement clear inspection
 and retire its callbacks. The independently captured add target survives normal paging and refresh unchanged.
 Inspection retains no off-page details and uses the existing page generation and private currentness checks.
