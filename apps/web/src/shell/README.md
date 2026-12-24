@@ -46,7 +46,8 @@ no available shortcut says nothing about the complete list. Selected rows beyond
 current FULL point reads for at most 24 distinct selected subscriptions, four at a time. Unavailable
 targets lose their label and destination. A stored key conveys no access.
 
-Choose **Customize sidebar** to drag sections or use their move controls, hide them, set an initial
+Choose **Customize sidebar** to show sections, drag them on desktop or use the move buttons.
+Open a section’s options to set an initial
 fold state, select a list length, or show only explicit selections. Stars precede manually selected
 shortcuts, then the native order applies. Starred combines the selected stars. The optional Recent
 section keeps at most twelve shortcut references in memory for this viewer and locale. Recently
@@ -57,7 +58,8 @@ A named section mixes follow references with personal shortcuts. Enter a name an
 keep a page independently of any subscription. Query strings and fragments are excluded. Removing,
 hiding, starring or rearranging links never changes subscriptions. Account preferences store the
 layout, explicit links and feed definitions together. A sidebar reset takes effect on Save and preserves
-feeds and their pins. Concurrent changes to the layout or feeds require reopening the latest version.
+feeds and their pins. If the layout or feeds change elsewhere, cancel and reopen the latest version.
+Collapsing section options preserves unfinished shortcut fields until the dialog closes or the section is removed.
 The desktop panel and phone menu share the current disclosure state.
 
 Set `GUEST_SIDEBAR_ZONE_IDS` to an ordered, comma-separated list of saved Zone UUIDs. Visitors and

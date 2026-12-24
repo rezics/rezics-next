@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
-import { ArrowDown, ArrowUp, GripVertical, Plus, Settings2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, SlidersHorizontal, GripVertical, Plus, Settings2, X } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { ShellCommunity } from './community-navigation';
 import { SidebarContext } from './sidebar-controls';
@@ -52,12 +52,12 @@ function NewLink({ pathname, add }: { pathname: string; add: (key: string) => vo
   const [path, setPath] = useState(pathname);
   const key = linkKey(title, path);
   return (
-    <div className="grid gap-2 rounded-xl border p-3">
-      <label className="grid gap-1">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-2 border-t pt-3">
+      <label className="grid grid-cols-[minmax(0,1fr)] gap-1">
         {m.sidebar_link_name()}
         <Input maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />
       </label>
-      <label className="grid gap-1">
+      <label className="grid grid-cols-[minmax(0,1fr)] gap-1">
         {m.sidebar_path()}
         <Input dir="ltr" value={path} maxLength={400} onChange={(e) => setPath(e.target.value)} />
       </label>
@@ -85,6 +85,7 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
   const [draft, setDraft] = useState(settings);
   const [name, setName] = useState('');
   const [expanded, setExpanded] = useState<string>();
+  const [reset, setReset] = useState(false);
   const [error, setError] = useState(false);
   const [original, setOriginal] = useState('');
   const changed = open && original !== JSON.stringify(settings);
@@ -93,6 +94,12 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
     setDraft({ ...draft, sections: draft.sections.map((s) => (s === section ? { ...section, ...change } : s)) });
   const reorder = (from: number, to: number) => setDraft({ ...draft, sections: move(draft.sections, from, to) });
   const choices = new Map(items.map((item) => [itemKey(item), item]));
+  for (const item of items) {
+    if (item.kind === 'actor' || item.kind === 'organization') {
+      const key = 'subject:' + item.id;
+      if (!choices.has(key)) choices.set(key, item);
+    }
+  }
   const zones = items.filter((item) => item.kind === 'zone');
   const label = (key: string) => (choices.get(key) ?? personalLink(key))?.title ?? m.library_subject_unavailable();
   return (
@@ -101,6 +108,7 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
       onOpenChange={(next) => {
         if (busy) return;
         if (next) {
+          setReset(false);
           setOriginal(JSON.stringify(settings));
           setDraft(settings);
           setExpanded(undefined);
@@ -114,10 +122,11 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
         <Settings2 aria-hidden className="size-4" />
         {m.sidebar_customize()}
       </DialogTrigger>
-      <DialogContent className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-4 sm:max-w-xl">
-        <DialogTitle>{m.sidebar_customize()}</DialogTitle>
-        <div className="min-w-0 overflow-y-auto overscroll-contain px-1">
-          <div className="divide-y">
+      <DialogContent className="max-h-[94dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-2 p-4 sm:p-6 sm:max-w-xl">
+        <DialogTitle className="pe-9">{m.sidebar_customize()}</DialogTitle>
+        <fieldset disabled={busy} className="min-w-0 overflow-y-auto overscroll-contain px-1">
+          <p className="py-2 text-muted-foreground">{m.sidebar_hint()}</p>
+          <div className="divide-y border-t">
             {draft.sections.map((section, index) => {
               const title = sectionTitle(section);
               const kind = subscription(section.id);
@@ -131,7 +140,7 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
                   key={section.id}
                   role="group"
                   aria-label={title}
-                  className="py-1"
+                  className="focus-within:bg-muted/20"
                   onDragOver={(e) => {
                     if (e.dataTransfer.types.includes('application/x-rezics-section')) e.preventDefault();
                   }}
@@ -150,7 +159,7 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
                     <span
                       draggable
                       onDragStart={(e) => e.dataTransfer.setData('application/x-rezics-section', section.id)}
-                      className="cursor-grab p-1 text-muted-foreground"
+                      className="hidden sm:block cursor-grab p-1 text-muted-foreground"
                     >
                       <GripVertical aria-hidden className="size-4" />
                     </span>
@@ -164,148 +173,166 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
                       {title}
                     </label>
                     <Reorder index={index} length={draft.sections.length} onMove={(to) => reorder(index, to)} />
-                    {custom && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        aria-label={m.library_remove()}
-                        onClick={() => setDraft({ ...draft, sections: draft.sections.filter((s) => s !== section) })}
-                      >
-                        <X aria-hidden />
-                      </Button>
-                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="aria-expanded:bg-muted"
+                      aria-expanded={expanded === section.id}
+                      aria-label={m.sidebar_options() + ' · ' + title}
+                      title={m.sidebar_options()}
+                      onClick={() => setExpanded(expanded === section.id ? undefined : section.id)}
+                    >
+                      <SlidersHorizontal aria-hidden />
+                    </Button>
                   </div>
-                  <details
-                    className="ms-7 pb-1 text-sm"
-                    open={expanded === section.id}
-                    onToggle={(e) => {
-                      const next = e.currentTarget.open;
-                      if (next !== (expanded === section.id)) setExpanded(next ? section.id : undefined);
-                    }}
+                  <div
+                    hidden={expanded !== section.id}
+                    className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 bg-muted/40 p-3 [&[hidden]]:hidden"
                   >
-                    <summary className="cursor-pointer py-1 text-muted-foreground">{m.sidebar_options()}</summary>
-                    <div className="grid min-w-0 gap-3 py-3">
-                      {custom && (
-                        <Input
-                          aria-label={m.sidebar_section_name()}
-                          value={title}
-                          maxLength={80}
-                          onChange={(e) => patch(section, { title: e.target.value })}
-                        />
-                      )}
-                      <label className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={section.collapsed}
-                          onChange={(e) => patch(section, { collapsed: e.target.checked })}
-                        />
-                        {m.sidebar_collapsed()}
-                      </label>
-                      <label className="flex items-center justify-between gap-2">
-                        {m.sidebar_show()}
+                    {custom && (
+                      <Input
+                        aria-label={m.sidebar_section_name()}
+                        value={title}
+                        maxLength={80}
+                        onChange={(e) => patch(section, { title: e.target.value })}
+                      />
+                    )}
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-primary"
+                        checked={section.collapsed}
+                        onChange={(e) => patch(section, { collapsed: e.target.checked })}
+                      />
+                      {m.sidebar_collapsed()}
+                    </label>
+                    <label className="flex flex-wrap items-center justify-between gap-2">
+                      {m.sidebar_show()}
+                      <NativeSelect
+                        value={section.limit}
+                        onChange={(e) => patch(section, { limit: Number(e.target.value) })}
+                      >
+                        {kind && <option value={0}>{m.sidebar_selected()}</option>}
+                        {[3, 6, 12].map((n) => (
+                          <option key={n} value={n}>
+                            {n}
+                          </option>
+                        ))}
+                      </NativeSelect>
+                    </label>
+                    {(kind === 'zone' || kind === 'realm') && (
+                      <label className="grid grid-cols-[minmax(0,1fr)] gap-1">
+                        {m.sidebar_browse_zone()}
                         <NativeSelect
-                          value={section.limit}
-                          onChange={(e) => patch(section, { limit: Number(e.target.value) })}
+                          className="w-full"
+                          value={draft.directories[kind] ?? ''}
+                          onChange={(e) => {
+                            const directories = { ...draft.directories };
+                            if (e.target.value) directories[kind] = e.target.value;
+                            else delete directories[kind];
+                            setDraft({ ...draft, directories });
+                          }}
                         >
-                          {kind && <option value={0}>{m.sidebar_selected()}</option>}
-                          {[3, 6, 12].map((n) => (
-                            <option key={n} value={n}>
-                              {n}
+                          <option value="">{m.sidebar_default_directory()}</option>
+                          {draft.directories[kind] && !zones.some((z) => z.id === draft.directories[kind]) && (
+                            <option value={draft.directories[kind]}>{m.library_subject_unavailable()}</option>
+                          )}
+                          {zones.map((z) => (
+                            <option key={z.id} value={z.id}>
+                              {z.title}
                             </option>
                           ))}
                         </NativeSelect>
                       </label>
-                      {(kind === 'zone' || kind === 'realm') && (
-                        <label className="grid gap-1">
-                          {m.sidebar_browse_zone()}
-                          <NativeSelect
-                            className="w-full"
-                            value={draft.directories[kind] ?? ''}
-                            onChange={(e) => {
-                              const directories = { ...draft.directories };
-                              if (e.target.value) directories[kind] = e.target.value;
-                              else delete directories[kind];
-                              setDraft({ ...draft, directories });
-                            }}
-                          >
-                            <option value="">{m.sidebar_default_directory()}</option>
-                            {draft.directories[kind] && !zones.some((z) => z.id === draft.directories[kind]) && (
-                              <option value={draft.directories[kind]}>{m.library_subject_unavailable()}</option>
-                            )}
-                            {zones.map((z) => (
-                              <option key={z.id} value={z.id}>
-                                {z.title}
-                              </option>
-                            ))}
-                          </NativeSelect>
-                        </label>
-                      )}
-                      {section.id === 'recent' && <p className="text-muted-foreground">{m.sidebar_recent_hint()}</p>}
-                      {keys.map((key, i) => (
-                        <div role="group" aria-label={label(key)} className="flex min-w-0 items-center" key={key}>
-                          <span className="min-w-0 flex-1 truncate">{label(key)}</span>
-                          <Reorder index={i} length={keys.length} onMove={(to) => setKeys(move(keys, i, to))} />
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={m.library_remove()}
-                            onClick={() => setKeys(keys.filter((k) => k !== key))}
-                          >
-                            <X aria-hidden />
-                          </Button>
-                        </div>
-                      ))}
-                      {(kind || custom) && (
-                        <NativeSelect
-                          className="w-full"
-                          aria-label={m.sidebar_add()}
-                          value=""
-                          onChange={(e) => {
-                            const key = e.target.value;
-                            if (key)
-                              setDraft({
-                                ...draft,
-                                hidden: draft.hidden.filter((k) => k !== key),
-                                sections: draft.sections.map((s) =>
-                                  s === section ? { ...s, items: [...keys, key] } : s,
-                                ),
-                              });
-                          }}
+                    )}
+                    {section.id === 'recent' && <p className="text-muted-foreground">{m.sidebar_recent_hint()}</p>}
+                    {keys.map((key, i) => (
+                      <div role="group" aria-label={label(key)} className="flex min-w-0 items-center" key={key}>
+                        <span className="min-w-0 flex-1 wrap-anywhere">
+                          {label(key)}
+                          {personalLink(key) && (
+                            <span dir="ltr" className="block text-xs text-muted-foreground">
+                              {personalLink(key)?.path}
+                            </span>
+                          )}
+                        </span>
+                        <Reorder index={i} length={keys.length} onMove={(to) => setKeys(move(keys, i, to))} />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          aria-label={m.library_remove()}
+                          onClick={() => setKeys(keys.filter((k) => k !== key))}
                         >
-                          <option value="">{m.sidebar_add()}</option>
-                          {items
-                            .filter((item) => (custom || item.kind === kind) && !keys.includes(itemKey(item)))
-                            .map((item) => (
-                              <option key={itemKey(item)} value={itemKey(item)}>
-                                {item.title}
-                              </option>
-                            ))}
-                        </NativeSelect>
-                      )}
-                      {custom && <NewLink pathname={pathname} add={(key) => setKeys([...new Set([...keys, key])])} />}
-                      {kind &&
-                        items
-                          .filter((item) => item.kind === kind)
+                          <X aria-hidden />
+                        </Button>
+                      </div>
+                    ))}
+                    {(kind || custom) && (
+                      <NativeSelect
+                        className="w-full"
+                        aria-label={m.sidebar_add()}
+                        value=""
+                        onChange={(e) => {
+                          const key = e.target.value;
+                          if (key)
+                            setDraft({
+                              ...draft,
+                              hidden: draft.hidden.filter((k) => k !== key),
+                              sections: draft.sections.map((s) =>
+                                s === section ? { ...s, items: [...keys, key] } : s,
+                              ),
+                            });
+                        }}
+                      >
+                        <option value="">{m.sidebar_add()}</option>
+                        {items
+                          .filter((item) => (custom || item.kind === kind) && !keys.includes(itemKey(item)))
                           .map((item) => (
-                            <label className="flex items-center gap-2 wrap-anywhere" key={itemKey(item)}>
-                              <input
-                                type="checkbox"
-                                checked={!draft.hidden.includes(itemKey(item))}
-                                onChange={() => setDraft({ ...draft, hidden: toggleKey(draft.hidden, itemKey(item)) })}
-                              />
+                            <option key={itemKey(item)} value={itemKey(item)}>
                               {item.title}
-                            </label>
+                            </option>
                           ))}
-                    </div>
-                  </details>
+                      </NativeSelect>
+                    )}
+                    {custom && <NewLink pathname={pathname} add={(key) => setKeys([...new Set([...keys, key])])} />}
+                    {kind && items.some((item) => item.kind === kind) && (
+                      <p className="font-medium">{m.sidebar_show_here()}</p>
+                    )}
+                    {kind &&
+                      items
+                        .filter((item) => item.kind === kind)
+                        .map((item) => (
+                          <label className="flex min-h-9 items-center gap-2 wrap-anywhere" key={itemKey(item)}>
+                            <input
+                              type="checkbox"
+                              className="size-4 shrink-0 accent-primary"
+                              checked={!draft.hidden.includes(itemKey(item))}
+                              onChange={() => setDraft({ ...draft, hidden: toggleKey(draft.hidden, itemKey(item)) })}
+                            />
+                            {item.title}
+                          </label>
+                        ))}
+                    {custom && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="justify-self-start h-auto max-w-full whitespace-normal text-destructive wrap-anywhere"
+                        onClick={() => setDraft({ ...draft, sections: draft.sections.filter((s) => s !== section) })}
+                      >
+                        <X aria-hidden />
+                        {m.library_remove()} · {title}
+                      </Button>
+                    )}
+                  </div>
                 </div>
               );
             })}
           </div>
-          <div className="flex items-center gap-2 border-t py-4">
+          <div className="flex flex-wrap items-center gap-2 border-t py-4">
             <Input
+              className="flex-1 basis-36"
               maxLength={80}
               aria-label={m.sidebar_section_name()}
               placeholder={m.sidebar_section_name()}
@@ -340,18 +367,29 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
               {m.sidebar_new()}
             </Button>
           </div>
-        </div>
+        </fieldset>
         <div className="flex flex-wrap items-center justify-end gap-2">
+          {reset && !changed && !error && (
+            <p role="status" className="w-full text-muted-foreground">
+              {m.sidebar_reset_hint()}
+            </p>
+          )}
           {(error || changed) && (
             <p role="alert" className="w-full text-destructive">
-              {m.sidebar_save_error()}
+              {changed ? m.sidebar_conflict() : m.sidebar_save_error()}
             </p>
           )}
           <Button
             type="button"
             variant="ghost"
             className="me-auto"
-            onClick={() => setDraft(settings.feeds ? { ...defaultSidebar, feeds: settings.feeds } : defaultSidebar)}
+            disabled={changed || busy}
+            onClick={() => {
+              setReset(true);
+              setError(false);
+              setExpanded(undefined);
+              setDraft(settings.feeds ? { ...defaultSidebar, feeds: settings.feeds } : defaultSidebar);
+            }}
           >
             {m.editor_preferences_reset()}
           </Button>
@@ -362,7 +400,7 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
             type="button"
             disabled={busy || changed || draft.sections.some((s) => s.id.startsWith('custom:') && !s.title?.trim())}
             onClick={async () => {
-              if (await save(draft)) setOpen(false);
+              if (await save(draft, 'inline')) setOpen(false);
               else setError(true);
             }}
           >

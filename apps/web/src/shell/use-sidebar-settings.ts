@@ -40,7 +40,7 @@ export function useSidebarSettings(origin: ReturnType<typeof useReaderCurrentOri
   const csrfToken = session.csrfToken;
   const save =
     snapshot?.editable && csrfToken && subject
-      ? async (next: SidebarSettings) => {
+      ? async (next: SidebarSettings, feedback?: 'inline') => {
           if (inFlight.current === lifetime || !origin.current(0) || origin.credential(0) !== csrfToken) return false;
           const references = new Set(
             [...next.favorites, ...next.sections.flatMap((section) => section.items)].filter(
@@ -67,7 +67,7 @@ export function useSidebarSettings(origin: ReturnType<typeof useReaderCurrentOri
             return true;
           } catch {
             if (origin.current(0)) {
-              toast.add({ title: m.sidebar_save_error() });
+              if (feedback !== 'inline') toast.add({ title: m.sidebar_save_error() });
               await prefs.refetch();
             }
             return false;
