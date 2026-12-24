@@ -319,6 +319,23 @@ details never hide essential warnings, permission/status, unknown outcomes or th
 action. Full exact dangerous operands remain inspectable before confirmation. Presentation adds no row hydration,
 name lookup or fabricated richer fields.
 
+### Reviewing similar records
+
+In Design Foundations, find the second Rae Reader by handle. Compare these two ways to review the same role
+change. Both keep the handle and current role in `ContentItem.metadata` and explain a blocked change in
+`preview`. A reader can distinguish the last owner from an account that failed to load before opening anything.
+
+- Use [Inline review](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--inline-review)
+  for a short explanation or to compare several records. Keep the identity above the open disclosure.
+  Repeating it inside can look like the start of another row. Opening a detail moves later rows down.
+- Use [Role review](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--role-review)
+  to focus on one proposed change. A dialog preserves row positions but obscures the list. Repeat the name
+  and distinguishing handle in its title. Escape returns to the same trigger. Keep the default responsive
+  action placement when a side button would split a long handle on a phone.
+
+Include the distinguishing text in each trigger’s accessible name. These examples stop at review.
+The product owns the available actions, confirmation and recovery.
+
 The [quality review](../../docs/research/quality-round3-backlog.md#evidence-custody-and-limits) supplies historical
 supporting evidence. Source presence, integration, checks, native proof, visual review and publication remain
 separate. A matching page file alone does not prove equality of its renderer, shared UI, stories or deployed
