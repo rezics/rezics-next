@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { type Ref, useMemo, useState } from 'react';
 import { diffLines } from 'diff';
-import { ArrowUpRight, Download, Pencil, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, Download, Pencil, ShieldCheck } from 'lucide-react';
 import { grants } from '@rezics/browser-sdk';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import {
@@ -28,6 +28,9 @@ export function href(page: string, release: Release) {
 }
 
 type ReviewProps = {
+  page: string;
+  title: string;
+  heading: Ref<HTMLHeadingElement>;
   state: ManagerState;
   release: Release;
   busy: boolean;
@@ -109,7 +112,7 @@ function Remove({
   );
 }
 
-export function Review({ state, release, submit, busy, edit }: ReviewProps) {
+export function Review({ page, title, heading, state, release, submit, busy, edit }: ReviewProps) {
   const { download } = useManagerServices();
   const { book, available, failed } = state;
   const versions = book.releases
@@ -132,8 +135,14 @@ export function Review({ state, release, submit, busy, edit }: ReviewProps) {
   return (
     <article className="review">
       <header>
+        <a className="link back" href={'#' + page}>
+          <ArrowLeft size={16} />
+          Back to {title}
+        </a>
         <div className="line">
-          <h2>{release.name}</h2>
+          <h2 tabIndex={-1} ref={heading}>
+            {release.name}
+          </h2>
           {selected && (
             <FieldLabel>
               <Switch
@@ -145,7 +154,7 @@ export function Review({ state, release, submit, busy, edit }: ReviewProps) {
             </FieldLabel>
           )}
         </div>
-        <p>{release.description}</p>
+        {release.description && <p>{release.description}</p>}
         <div className="byline">
           {bundled ? <strong>Bundled</strong> : <strong>Local file</strong>}
           <span>{release.namespace}</span>
@@ -157,7 +166,7 @@ export function Review({ state, release, submit, busy, edit }: ReviewProps) {
           {versions.map((row) => (
             <a
               key={row.version}
-              href={href('catalogue', row)}
+              href={href(page, row)}
               aria-current={row === release ? 'page' : undefined}
               className={buttonVariants({ variant: release === row ? 'secondary' : 'ghost', size: 'sm' })}
             >
@@ -166,7 +175,7 @@ export function Review({ state, release, submit, busy, edit }: ReviewProps) {
             </a>
           ))}
           {selected && newest !== release && newest && (
-            <a className="link" href={href('catalogue', newest)}>
+            <a className="link" href={href(page, newest)}>
               Review update <ArrowUpRight size={15} />
             </a>
           )}
@@ -197,7 +206,6 @@ export function Review({ state, release, submit, busy, edit }: ReviewProps) {
           </div>
         </div>
         <Code source={release.source} previous={previous?.source} />
-        <Distribution release={release} />
       </div>
       <FormSection
         title={
@@ -208,6 +216,7 @@ export function Review({ state, release, submit, busy, edit }: ReviewProps) {
         }
         description="A script can read and change pages on each selected host. Only enable code you trust."
       >
+        {!selected && <p>Choose at least one site.</p>}
         <FieldSet>
           <FieldLegend className="sr-only">Selected HTTPS sites</FieldLegend>
           <div className="site-list">
@@ -272,15 +281,29 @@ export function Review({ state, release, submit, busy, edit }: ReviewProps) {
                   : 'Install and enable'}
             </Button>
           )}
-          {selected && selected.sites.length > 0 && sites.length > 0 && (
+          {previous && (
+            <a
+              className={buttonVariants({ variant: 'outline', className: 'cancel' })}
+              href={busy ? undefined : href(page, previous)}
+              aria-disabled={busy}
+            >
+              Cancel
+            </a>
+          )}
+          {(selected ? changed : !previous && sites.length > 0) && (
+            <Button variant="outline" disabled={busy} onClick={() => setSites(selected?.sites ?? [])}>
+              Cancel
+            </Button>
+          )}
+          {selected && !changed && selected.sites.length > 0 && (
             <Button variant="outline" disabled={busy} onClick={() => apply([], false)}>
               Revoke all sites
             </Button>
           )}
           {(selected || !bundled) && <Remove {...{ release, submit, busy }} installed={!!selected} />}
-          {!selected && !sites.length && <p>Choose at least one site.</p>}
         </FormActions>
       </FormSection>
+      <Distribution release={release} />
     </article>
   );
 }

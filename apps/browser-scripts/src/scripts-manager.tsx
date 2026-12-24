@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CircleCheck, CodeXml, FileUp, Plus, RefreshCw } from 'lucide-react';
 import type { Request } from '@rezics/browser-sdk';
 import { LoadingFeedbackProvider, useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -33,7 +33,7 @@ function catalogue(state: ManagerState, page: string, filter: string) {
       if (!release) return [];
       const status =
         entry && entry.enabled ? (!state.available || state.failed.includes(id) ? 'Paused' : 'Enabled') : 'Disabled';
-      return [{ release, status: entry ? status : undefined, update: current && current !== newest }];
+      return [{ release, current, status, update: current && current !== newest ? newest : undefined }];
     })
     .sort((a, b) => a.release.name.localeCompare(b.release.name));
 }
@@ -119,7 +119,7 @@ function App({ mark }: { mark: string }) {
       const previous = state.book.installed.find((entry) => entry.packageId === edit.release.packageId);
       const origins = edit.sites.filter((site) => !previous?.sites.includes(site));
       if (origins.length && !(await services.requestSites(origins)))
-        throw new Error('Site access was declined. The installed version is unchanged.');
+        throw new Error('Site access was declined. Nothing changed. Review the selected sites and submit again.');
     }
     const next = await command({ type: 'edit', revision: state.book.revision, edit });
     setState(next);
@@ -150,7 +150,30 @@ function App({ mark }: { mark: string }) {
 
   const rows = state ? catalogue(state, page, filter) : [];
   const exact = state?.book.releases.find((release) => href(page, release) === path);
-  const chosen = exact && rows.some((row) => row.release.packageId === exact.packageId) ? exact : rows[0]?.release;
+  const detail = path.includes('/');
+  const match = rows.some((row) => row.release.packageId === exact?.packageId);
+  const chosen = detail ? (match ? exact : undefined) : rows[0]?.release;
+  const list = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const feedback = useRef<HTMLDivElement>(null);
+  const last = useRef(path);
+  useEffect(() => {
+    if (error || notice) feedback.current?.scrollIntoView({ block: 'nearest' });
+  }, [error, notice]);
+  useEffect(() => {
+    const previous = last.current;
+    last.current = path;
+    if (previous === path) return;
+    if (detail) {
+      heading.current?.focus({ preventScroll: true });
+      heading.current?.closest('header')?.scrollIntoView({ block: 'nearest' });
+    } else if (previous.startsWith(path + '/')) {
+      const packageId = previous.split('/')[1];
+      const link = Array.from(list.current?.querySelectorAll('a') ?? []).find((a) => a.dataset.package === packageId);
+      link?.focus();
+    }
+  }, [path, detail]);
+  const title = page === 'installed' ? 'Installed' : 'Catalogue';
   return (
     <>
       <header className="mast">
@@ -181,7 +204,7 @@ function App({ mark }: { mark: string }) {
       </header>
       <main className="frame">
         {(error || (state && (!state.available || state.failed.length > 0))) && (
-          <div className="notice line" role="alert">
+          <div ref={error ? feedback : undefined} className="notice line" role="alert">
             <div>
               {error && <p>{error}</p>}
               {state && !state.available && (
@@ -196,12 +219,12 @@ function App({ mark }: { mark: string }) {
             </div>
             <Button variant="outline" size="sm" disabled={busy} onClick={refresh}>
               <RefreshCw />
-              Retry
+              {error ? 'Refresh access' : 'Retry'}
             </Button>
           </div>
         )}
         {notice && (
-          <div className="success tools" role="status">
+          <div ref={notice && !error ? feedback : undefined} className="success tools" role="status">
             <CircleCheck size={16} />
             {notice}
           </div>
@@ -241,10 +264,10 @@ function App({ mark }: { mark: string }) {
           </div>
         ) : (
           state && (
-            <div className="browser">
-              <aside>
+            <div className="browser" data-detail={!!(detail && chosen)}>
+              <aside ref={list}>
                 <div className="line">
-                  <h1>{page === 'installed' ? 'Installed' : 'Catalogue'}</h1>
+                  <h1>{title}</h1>
                   <Button variant="ghost" size="icon-sm" aria-label="Refresh access" disabled={busy} onClick={refresh}>
                     <RefreshCw />
                   </Button>
@@ -257,21 +280,30 @@ function App({ mark }: { mark: string }) {
                   onChange={(event) => setFilter(event.target.value)}
                 />
                 <ul>
-                  {rows.map(({ release, status, update }) => {
-                    const active = release.packageId === chosen?.packageId;
+                  {rows.map(({ release, current, status, update }) => {
+                    const active = detail && release.packageId === chosen?.packageId;
                     return (
                       <ListRow key={release.packageId} forceOverlay={active}>
-                        <ListRowLink href={href(page, release)} aria-current={active ? 'true' : undefined}>
+                        <ListRowLink
+                          data-package={encodeURIComponent(release.packageId)}
+                          href={href(page, release)}
+                          aria-current={active ? 'true' : undefined}
+                        >
                           {release.name}
                         </ListRowLink>
                         <CodeXml size={18} />
                         <div>
                           <b>{release.name}</b>
                           <p>
-                            {release.version} ·{' '}
-                            {status ?? (release.namespace === bundledNamespace ? 'Bundled' : 'Local file')}
+                            {release.namespace === bundledNamespace
+                              ? 'Bundled'
+                              : release.namespace === 'local'
+                                ? 'Local file'
+                                : 'Local · ' + release.namespace}{' '}
+                            · {current?.version ?? release.version}
+                            {current && ' · ' + status}
                           </p>
-                          {update && <strong>Update available</strong>}
+                          {update && <strong>Update to {update.version} available</strong>}
                         </div>
                       </ListRow>
                     );
@@ -281,7 +313,10 @@ function App({ mark }: { mark: string }) {
               </aside>
               {chosen ? (
                 <Review
-                  key={JSON.stringify([chosen.packageId, chosen.version, state.book.revision])}
+                  key={JSON.stringify([detail, chosen.packageId, chosen.version, state.book.revision])}
+                  page={page}
+                  title={title}
+                  heading={heading}
                   state={state}
                   release={chosen}
                   busy={busy}
@@ -290,8 +325,19 @@ function App({ mark }: { mark: string }) {
                 />
               ) : (
                 <div className="empty">
-                  {filter ? (
-                    <Button variant="outline" onClick={() => setFilter('')}>
+                  {detail && !match && <p>This release is outside the current list.</p>}
+                  {detail && rows.length ? (
+                    <a className="link" href={'#' + page}>
+                      Show {title}
+                    </a>
+                  ) : filter ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setFilter('');
+                        navigate('#' + page);
+                      }}
+                    >
                       Clear search
                     </Button>
                   ) : (

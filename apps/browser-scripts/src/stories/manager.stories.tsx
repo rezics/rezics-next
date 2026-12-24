@@ -20,7 +20,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Catalogue: Story = { args: { visit: 'catalogue' } };
+export const Catalogue: Story = {
+  args: { visit: 'catalogue' },
+  async play({ canvas }) {
+    const reading = await canvas.findByRole('link', { name: 'Reading time' });
+    await expect(reading.closest('li')).toHaveTextContent('1.0.0 · Enabled');
+    await expect(reading.closest('li')).toHaveTextContent('Update to 1.1.0 available');
+  },
+};
 export const Release: Story = { name: 'Review a bundled release', args: { visit: 'release' } };
 export const Installed: Story = { name: 'Installed with an update', args: { visit: 'installed' } };
 export const Upgrade: Story = { name: 'Compare versions and permissions', args: { visit: 'upgrade' } };
@@ -66,3 +73,8 @@ export const Community: Story = {
 export const Editor: Story = { name: 'New script in the editor', args: { visit: 'editor' } };
 export const Requests: Story = { name: 'Review pending requests', args: { visit: 'requests' } };
 export const SDK: Story = { name: 'Offline SDK reference', args: { visit: 'sdk' } };
+
+export const LongRelease: Story = {
+  name: 'Long script name and host without a description',
+  args: { visit: 'long' },
+};
