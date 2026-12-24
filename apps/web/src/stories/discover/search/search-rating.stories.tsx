@@ -132,6 +132,36 @@ export const MemberBookReturn: Story = {
   play: (context) => openBookAndReturn(context, 'keyboard'),
 };
 
+export const SameTitle: Story = {
+  name: 'Distinguish a work from its edition',
+  render: () => <SearchVisit visitor="Signed In" path="/search?q=lighthouse" />,
+  play: async ({ canvasElement }) => {
+    const {
+      traversalSubjects: { namesake, original, creator },
+    } = await import('../../../kernel/fake/edition-work');
+    await pageReady({ canvasElement });
+    const { router } = searchVisit(canvasElement);
+    const origin = router.state.location.publicHref;
+    const canvas = within(canvasElement);
+    const edition = (name: string) => name.startsWith(namesake.label) && name.includes('2018');
+    for (const [destination, name] of [
+      [namesake, edition],
+      [original, m.library_entry_reading_open_work_named({ title: original.label })],
+      [creator, creator.label],
+    ] as const) {
+      const result = await canvas.findByRole('link', { name });
+      await expect(result).toHaveAttribute('href', expect.stringContaining('/subjects/' + destination.id + '/'));
+      result.focus();
+      await userEvent.keyboard('{Enter}');
+      await expect(await canvas.findByRole('heading', { level: 1, name: destination.label })).toBeVisible();
+      await expect(router.state.location.publicHref).toContain('/subjects/' + destination.id + '/');
+      router.history.back();
+      await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
+      await waitFor(() => expect(canvas.getByRole('link', { name })).toHaveFocus());
+    }
+  },
+};
+
 export const EmptyQuery: Story = {
   name: 'Empty query',
   play: async (context) => {

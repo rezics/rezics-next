@@ -57,6 +57,19 @@ export const UnreadableSites: Story = { name: 'Unavailable site exceptions', ren
 
 export const BusySite: Story = { name: 'Multiple vaults on one site', render: () => <Website many /> };
 
+export const SameSiteUsername: Story = {
+  name: 'Adding a username already saved in several vaults',
+  render: () => <Website many />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add login for this site' }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await userEvent.type(await dialog.findByLabelText('Username or email'), 'mina@example.invalid');
+    await expect(dialog.getByText('4 saved logins use this username on this site.')).toBeVisible();
+    await expect(dialog.getByRole('checkbox', { name: 'Save as a separate login' })).not.toBeChecked();
+    await expect(dialog.queryByRole('button', { name: 'Save' })).toBeNull();
+  },
+};
+
 export const SharedSiteLogin: Story = {
   name: 'Same account in a read-only vault',
   render: () => <Website many />,

@@ -1,7 +1,7 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronRight } from 'lucide-react';
-import type { Login } from './autofill';
+import type { Login } from './site-logins';
 import { useItemList } from './item-list';
 import { ItemAudience } from './item-audience';
 import { CancelPrompt, Prompt } from './ui';
@@ -57,10 +57,12 @@ export function SiteLoginPicker({
   busy: boolean;
   failed?: string;
   close: () => void;
-  edit: (login: Login) => void;
-  fill: (login: Login) => void;
+  edit?: (login: Login, signal: AbortSignal) => void;
+  fill?: (login: Login) => void;
 }) {
   const list = useItemList(5);
+  const editing = useRef<AbortController | null>(null);
+  useEffect(() => () => editing.current?.abort(), []);
   const [choice, select] = useState(matches.length === 1 ? matches[0]!.id : '');
   const last = useRef('');
   const focusReview = useCallback((node: HTMLDivElement | null) => {
@@ -85,20 +87,38 @@ export function SiteLoginPicker({
     <Prompt
       title={selected ? 'Review login' : 'Choose a login'}
       description={<bdi className="wrap-anywhere font-semibold text-foreground">{site}</bdi>}
-      close={close}
+      close={() => {
+        editing.current?.abort();
+        close();
+      }}
     >
       {selected ? (
         <div className="grid gap-4">
           <div tabIndex={-1} ref={focusReview} className="rounded-lg bg-muted p-3">
             <Account login={selected} review />
             {selected.readOnly && (
-              <p className="mt-1 text-sm">Read-only · You can fill this login but cannot edit it here.</p>
+              <p className="mt-1 text-sm">
+                {fill
+                  ? 'Read-only · You can fill this login but cannot edit it here.'
+                  : 'Read-only · You cannot edit this login.'}
+              </p>
             )}
           </div>
           {selected.duplicate && (
             <p>These details match another login. Check the Item ID in Vault if you are unsure.</p>
           )}
-          <p>The site can read both fields once filled. Review the form before you submit it.</p>
+          {fill ? (
+            <p>The site can read both fields once filled. Review the form before you submit it.</p>
+          ) : !edit ? (
+            <p>The site request ended. Open Vault again from the site to edit this login.</p>
+          ) : (
+            !selected.readOnly && (
+              <p>
+                Opening this login discards your new draft. No fields will be copied. You can review your changes before
+                saving.
+              </p>
+            )
+          )}
           {failed === selected.id && (
             <p role="alert">Could not open this login. Try again or check your access in Vault.</p>
           )}
@@ -108,15 +128,24 @@ export function SiteLoginPicker({
                 Back
               </Button>
             )}
-            {!selected.readOnly && (
-              <Button variant="outline" disabled={busy} onClick={() => edit(selected)}>
-                Edit login
+            {edit && !selected.readOnly && (
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  editing.current = new AbortController();
+                  edit(selected, editing.current.signal);
+                }}
+              >
+                {fill ? 'Edit login' : 'Discard draft and edit'}
               </Button>
             )}
             {!busy && <CancelPrompt />}
-            <Button disabled={busy} onClick={() => fill(selected)}>
-              Fill login
-            </Button>
+            {fill && (
+              <Button disabled={busy} onClick={() => fill(selected)}>
+                Fill login
+              </Button>
+            )}
           </div>
         </div>
       ) : (

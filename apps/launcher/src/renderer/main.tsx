@@ -12,7 +12,7 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { Toaster } from '@rezics/ui/toaster';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
+import { Tabs, TabsContent } from '@rezics/ui/shadcn/tabs';
 import {
   Download,
   FolderKanban,
@@ -58,6 +58,7 @@ import { TaskHubPanel, useTaskHub } from './task-hub';
 import { LifetimeChoice, LifetimeStatus, type TrackingMode } from './game-lifetime';
 import { ProtectedPlay } from './protected-play';
 import { StopGame } from './stop-game';
+import { GameSections } from './game-sections';
 import { GameSupport } from './game-support';
 import { WorkbenchExtensions } from './workbench-extensions';
 import { WorkbenchGame, hasGameContributions } from './workbench-game';
@@ -811,9 +812,29 @@ function GameWorkspace({
               Profile and sync
             </Button>
           )}
-          <Button variant="outline" size="sm" onClick={() => library.setDialog({ type: 'manage', game: instance })}>
+          {instance.kind !== 'minecraft' && (
+            <ConfirmAction
+              label="Archive instance"
+              title={`Archive ${instance.name}?`}
+              description="This removes the instance from Installed and keeps its REZICS link and backup history. The game and its saves stay in their current folders."
+              disabled={action.pending || repair.pending || activeSession !== null || backingUp}
+              confirm={async () => {
+                await api.setLocalGameArchived(instance.id, true);
+                refresh();
+                openArchive();
+              }}
+            />
+          )}
+          <Button
+            title="Collections and cover"
+            aria-label="Collections and cover"
+            className="max-sm:size-8 max-sm:p-0"
+            variant="outline"
+            size="sm"
+            onClick={() => library.setDialog({ type: 'manage', game: instance })}
+          >
             <FolderKanban />
-            Collections and cover
+            <span className="max-sm:hidden">Collections and cover</span>
           </Button>
         </div>
       </div>
@@ -863,19 +884,6 @@ function GameWorkspace({
             >
               <Wrench aria-hidden="true" data-icon="inline-start" /> Repair game
             </Button>
-          )}
-          {instance.kind !== 'minecraft' && (
-            <ConfirmAction
-              label="Archive instance"
-              title={`Archive ${instance.name}?`}
-              description="This removes the instance from Installed and keeps its REZICS link and backup history. The game and its saves stay in their current folders."
-              disabled={action.pending || repair.pending || activeSession !== null || backingUp}
-              confirm={async () => {
-                await api.setLocalGameArchived(instance.id, true);
-                refresh();
-                openArchive();
-              }}
-            />
           )}
           {canLaunch && !session && instance.kind === 'local' && !instance.openSource && (
             <ProtectedPlay
@@ -976,13 +984,7 @@ function GameWorkspace({
         </div>
       )}
       <Tabs value={selectedPanel} onValueChange={(panel: string) => setNavigation({ panel })}>
-        <TabsList aria-label="Game sections" variant="line" className="game-sections">
-          {sections.map(({ id, label }) => (
-            <TabsTrigger key={id} id={`game-panel-${id}`} value={id}>
-              {label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <GameSections sections={sections} current={selectedPanel} select={(panel) => setNavigation({ panel })} />
         {sections.map(({ id, content }) => (
           <TabsContent
             key={id}

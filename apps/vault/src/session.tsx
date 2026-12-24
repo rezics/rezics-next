@@ -272,7 +272,7 @@ function Manager({
               <option value="totp">{items.otp}</option>
               {nav.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.title}
+                  {item.id === 'access' ? access.short : item.title}
                 </option>
               ))}
               <option value="settings">{text.settings}</option>

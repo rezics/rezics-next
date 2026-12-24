@@ -19,6 +19,8 @@ import { Fields } from './details';
 import { group, itemAudience, password, writable, type Groups } from './model';
 import { access, codes, items, text } from './messages';
 import { blocked } from './site-exceptions';
+import { useSiteDuplicates } from './site-login-conflict';
+import type { Login } from './site-logins';
 import { ItemAudience } from './item-audience';
 
 export type Draft = {
@@ -90,6 +92,7 @@ function Relations({
 }
 
 type EditorProps = {
+  editExisting?: (login: Login, signal: AbortSignal) => Promise<void>;
   view: View;
   groups: Groups;
   draft: Draft;
@@ -107,10 +110,12 @@ function SaveOptions({
   groups,
   draft,
   disabled,
+  reviewMatches,
   review,
   audience,
 }: Omit<EditorProps, 'done' | 'close'> & {
   disabled: boolean;
+  reviewMatches?: () => void;
   review?: Entry[];
   audience: ReturnType<typeof itemAudience>;
 }) {
@@ -159,8 +164,19 @@ function SaveOptions({
         </div>
         <div className="ml-auto flex gap-2">
           <CancelPrompt />
-          <Button className="ui-touch-target" type="submit" disabled={disabled || (!!review && !choice)}>
-            {review ? items.saveDraft : draft.parents.length > 1 ? items.resolve : text.save}
+          <Button
+            className="ui-touch-target"
+            type={reviewMatches ? 'button' : 'submit'}
+            onClick={reviewMatches}
+            disabled={disabled || (!!review && !choice)}
+          >
+            {reviewMatches
+              ? 'Review matches'
+              : review
+                ? items.saveDraft
+                : draft.parents.length > 1
+                  ? items.resolve
+                  : text.save}
           </Button>
         </div>
       </FormActions>
@@ -168,7 +184,7 @@ function SaveOptions({
   );
 }
 
-export function Editor({ view, groups, draft, done, close, destinations }: EditorProps) {
+export function Editor({ editExisting, view, groups, draft, done, close, destinations }: EditorProps) {
   const client = useClient();
   const [value, setValue] = useState(draft.value);
   const [show, setShow] = useReveal();
@@ -192,6 +208,12 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
   const attached = !standalone && value.otp !== undefined;
   const supportsOtp = attached || ['login', 'password', 'server', 'website', 'database'].includes(kind);
   const { site } = draft;
+  const duplicates = useSiteDuplicates(
+    client.snapshot(),
+    draft.parents.length ? undefined : site?.origin,
+    value.username,
+    editExisting,
+  );
   const compact = Boolean(destinations || site || draft.value.kind === 'folder');
   const chooseVault = destinations && destinations.views.length > 1 ? destinations : undefined;
   const chooseKind = !compact && !draft.parents.length;
@@ -254,6 +276,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
         onSubmit={(event) => {
           event.preventDefault();
           if (importing || incomplete || needsReview) return;
+          if (duplicates.needsChoice) return duplicates.review();
           const trigger = document.activeElement;
           const data = new FormData(event.currentTarget);
           const file = data.get('file');
@@ -302,6 +325,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
                 !content.secret
               )
                 throw Error('Enter a username and password for this site.');
+              duplicates.check(state);
             }
             if (
               !sameVersions(
@@ -411,6 +435,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
               value={value.username ?? ''}
               onChange={(e) => change({ username: e.target.value })}
             />
+            {duplicates.notice}
             {!destinations && !site && (
               <Field label={items.address} value={value.url ?? ''} onChange={(e) => change({ url: e.target.value })} />
             )}
@@ -606,6 +631,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
           groups={groups}
           draft={draft}
           audience={audience}
+          reviewMatches={duplicates.needsChoice ? duplicates.review : undefined}
           disabled={pending || importing || incomplete || needsReview}
           review={changed && !incomplete ? current.map((row) => rows?.get(row.id) ?? row) : undefined}
         />

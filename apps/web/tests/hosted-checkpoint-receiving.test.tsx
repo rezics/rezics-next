@@ -50,8 +50,13 @@ test('native order, repeated Books, withheld rows and sparse continuation surviv
   const result = presentHostedCheckpoints({ items: [row(3), hidden, row(1), row(3)], nextCursor: 'opaque+/next==' });
   expect(result.state).toBe('loaded');
   if (result.state !== 'loaded') throw new Error('expected native page');
-  expect(result.items.map((item) => item.subjectId)).toEqual([id(3), id(2), id(1), id(3)]);
-  expect(result.items[1]).toEqual({ availability: 'unavailable', subjectId: id(2), revision: '2' });
+  expect(result.items.map((item) => (item.availability === 'available' ? item.subjectId : null))).toEqual([
+    id(3),
+    null,
+    id(1),
+    id(3),
+  ]);
+  expect(result.items[1]).toEqual({ availability: 'unavailable' });
   expect(result.nextCursor).toBe('opaque+/next==');
   expect(presentHostedCheckpoints({ items: [], nextCursor: 'sparse-next' })).toEqual({
     state: 'loaded',
@@ -103,6 +108,7 @@ test('original checkpoints and Progress retain one exact manuscript source, with
     revision: '2',
     availability: 'available',
     title: metadata.title,
+    activityAt: original.activityAt,
   });
   const href = new URL(hostedCheckpointHref(item, 'fr', hostedBookHref), 'https://site.test');
   expect(href.pathname).toBe(`/fr/books/${source.catalogueId}/read`);
@@ -120,7 +126,7 @@ test('original checkpoints and Progress retain one exact manuscript source, with
     receive({ ...original, metadata: { availability: 'unavailable', occurrenceId: id(301), kind: 'chapter' } }),
   ).toEqual({
     state: 'loaded',
-    items: [{ availability: 'unavailable', subjectId: id(1), revision: '2' }],
+    items: [{ availability: 'unavailable' }],
     nextCursor: null,
   });
 
@@ -280,7 +286,7 @@ test('successful empty, sign-out, denied, stale and unavailable responses remain
   ).rejects.toThrow('unexpected defect');
 });
 
-test('prepared viewer mismatch and sign-out stop before connecting; admitted reads use the fresh credential', async () => {
+function privateRequest() {
   const stub = {
     credentialIfFresh: async () => ({
       status: 'active',
@@ -305,6 +311,11 @@ test('prepared viewer mismatch and sign-out stop before connecting; admitted rea
     new Request('https://site.test/en/library/continue', {
       headers: { cookie: `__Host-rezics_session=${'c'.repeat(43)}` },
     });
+  return { request, env };
+}
+
+test('prepared viewer mismatch and sign-out stop before connecting; admitted reads use the fresh credential', async () => {
+  const { request, env } = privateRequest();
   let connections = 0;
   const connect = (authorization: string) => {
     connections++;
@@ -405,4 +416,39 @@ test('compact presentation lists disclosed chapter titles and keeps withheld tar
     expect(failure).not.toContain(m.library_hosted_empty({}, { locale: 'en' }));
     expect(failure).not.toContain('<a ');
   }
+});
+
+test('one private batch labels only disclosed works, and an absent or redirected label cannot replace the chapter', async () => {
+  const { request, env } = privateRequest();
+  const requests: Request[] = [];
+  const earlier = row(1);
+  const hidden = { ...row(2), metadata: { availability: 'unavailable', kind: 'unknown', occurrenceId: id(302) } };
+  const page = { items: [earlier, hidden, row(3)], nextCursor: 'next' };
+  const data = { viewer: id(1), locale: 'en', preview: true } as const;
+  const owner = createKernelClient('https://kernel.test', {
+    fetch: (async (input, init) => {
+      const received = new Request(input, init);
+      requests.push(received);
+      if (new URL(received.url).pathname.endsWith('/checkpoints')) return Response.json(page);
+      return Response.json({
+        previews: [
+          { original: id(3), summary: { id: id(4), label: { value: 'Different edition', language: 'en' } } },
+          { original: id(2), summary: { id: id(2), label: { value: 'Private title', language: 'en' } } },
+          { original: id(1), summary: { id: id(1), label: { value: 'Northbound', language: 'en' } } },
+        ],
+      });
+    }) as typeof fetch,
+  });
+  const result = await loadHostedCheckpointState(request(), env, data, () => owner);
+  expect(requests).toHaveLength(2);
+  expect(new URL(requests[0]!.url).searchParams.get('limit')).toBe('3');
+  const batch = requests[1]!;
+  expect(batch.headers.get('authorization')).toBe('Bearer fresh-token');
+  expect(new URL(batch.url).pathname).toBe('/v1/subjects/previews');
+  expect(new URL(batch.url).searchParams.get('ids')).toBe([id(1), id(3)].join(','));
+  const expected = presentHostedCheckpoints(page);
+  if (expected.state !== 'loaded' || expected.items[0]?.availability !== 'available')
+    throw new Error('Expected a chapter');
+  expected.items[0].work = { value: 'Northbound', language: 'en' };
+  expect(result).toEqual(expected);
 });

@@ -302,6 +302,12 @@ function CollectionPageLifetime({
   const mounted = useRef(false);
   const article = useRef<HTMLElement>(null);
   const returnToMember = useRef<string | null>(null);
+  const editOrigin = useRef<string | null>(null);
+  const [editedMember, setEditedMember] = useState<string | null>(null);
+  const [publicOrder, setPublicOrder] = useState<{ source: EditableCollectionPage; memberId: string | null }>();
+  const publicTrigger = useRef<HTMLButtonElement>(null);
+  const restorePublicTrigger = useRef(false);
+  const publicHeading = useRef<HTMLHeadingElement>(null);
   const currentHref = useLocation({ select: (location) => location.publicHref });
   const hash = useLocation({ select: (location) => location.hash });
   const viewerId = session.state === 'signed-in' ? (session.subject ?? null) : null;
@@ -346,6 +352,7 @@ function CollectionPageLifetime({
       ? viewerId
       : null;
   const [members, setMembers] = useState(page.members);
+  const [movedIds, setMovedIds] = useState<ReadonlySet<string>>(new Set());
   const [savedNoteIds, setSavedNoteIds] = useState<ReadonlySet<string>>(new Set());
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [applicationMemberId, setApplicationMemberId] = useState<string>();
@@ -369,7 +376,17 @@ function CollectionPageLifetime({
   const addTrigger = useRef<HTMLButtonElement>(null);
   const previousTask = useRef({ adding: false, editing: false });
   useLayoutEffect(() => {
-    if (previousTask.current.editing && !editing && ownerCurrent) readingHeading.current?.focus();
+    if (!previousTask.current.editing && editing && editOrigin.current && ownerCurrent) {
+      const row = Array.from(draftList.current?.querySelectorAll<HTMLElement>('[data-member]') ?? []).find(
+        (item) => item.dataset.member === editOrigin.current,
+      );
+      const note = row?.querySelector<HTMLDetailsElement>('[data-collection-note-editor]');
+      if (note) note.open = true;
+      row?.focus({ preventScroll: true });
+      row?.scrollIntoView?.({ block: 'center' });
+    }
+    if (previousTask.current.editing && !editing && ownerCurrent && !returnToMember.current)
+      readingHeading.current?.focus();
     if (previousTask.current.adding && !adding && isCurrent('collection_member.create')) addTrigger.current?.focus();
     previousTask.current = { editing, adding };
   }, [editing, adding, ownerCurrent]);
@@ -422,13 +439,14 @@ function CollectionPageLifetime({
   const [boundary, setBoundary] = useState<BoundaryMove | null>(null);
   const transferIds = new Set(transfer?.memberIds ?? []);
   const saveInitialMembers = (editorMembers ?? draftPage.members).filter((member) => !transferIds.has(member.id));
-  const saveDesiredMembers = members.filter((member) => !transferIds.has(member.id));
+  const saveDesiredMembers = (editing ? members : draftPage.members).filter((member) => !transferIds.has(member.id));
   const savePlan = buildCollectionSaveReviewPlan({
     collectionId: page.id,
     revision: draftPage.revision,
     firstPage: draftPage.firstPage,
     initial: saveInitialMembers,
     desired: saveDesiredMembers,
+    movedIds,
     before: {
       title: draftPage.title,
       description: draftPage.description,
@@ -644,7 +662,16 @@ function CollectionPageLifetime({
     if (!isCurrent()) return;
     if (refreshed.id !== page.id || (purpose !== 'read' && (refreshed.memberState ?? 'ready') !== 'ready'))
       throw new Error('Collection page is not ready');
-    if (purpose === 'saved') resetEditor(refreshed, 'current');
+    if (purpose === 'saved') {
+      resetEditor(refreshed, 'current');
+      const id = editedMember;
+      if (
+        id &&
+        refreshed.members.some((member) => member.id === id && member.subject) &&
+        (document.activeElement === document.body || document.activeElement === readingHeading.current)
+      )
+        returnToMember.current = id;
+    }
     queryClient.setQueryData(queryKey, refreshed);
     if (!isCurrent()) return;
     await router.invalidate();
@@ -805,7 +832,7 @@ function CollectionPageLifetime({
     void dispatchBoundary(value);
   }
 
-  async function beginEditing() {
+  async function beginEditing(memberId?: string) {
     if (!isCurrent() || pending || editing || !owner) return;
     const request = startRequest();
     if (!request) return;
@@ -823,14 +850,18 @@ function CollectionPageLifetime({
         editable.visibility === null ||
         !admitsCollectionOperation(editable.viewerActions, 'collection:update', 'collection.update') ||
         (editable.memberState ?? 'ready') !== 'ready' ||
-        editable.filterStatus
+        editable.filterStatus ||
+        (memberId && !editable.members.some((member) => member.id === memberId && member.subject))
       )
         throw new Error('Collection members are not ready');
       editorPage.current = editable;
+      editOrigin.current = memberId ?? null;
+      setEditedMember(null);
       writeKeys.current.clear();
       setSavedNoteIds(new Set());
       setConflict(false);
       setEditorMembers(editable.members);
+      setMovedIds(new Set());
       setMembers(editable.members);
       setTitle(editable.title);
       setKind(editable.presentationKindSource === 'owner' ? (editable.presentationKind ?? null) : null);
@@ -867,6 +898,7 @@ function CollectionPageLifetime({
     setMoveChoice(null);
     setBulkUnavailable(false);
     setMembers(source.members);
+    setMovedIds(new Set());
     setEditorMembers(null);
     setTitle(source.title);
     setKind(source.presentationKindSource === 'owner' ? (source.presentationKind ?? null) : null);
@@ -887,8 +919,10 @@ function CollectionPageLifetime({
     setRebaseIssue(null);
   }
 
-  function cancelEditing() {
+  async function cancelEditing() {
+    if (!(await confirmDeparture.current?.())) return;
     if (!isCurrent() || pending || conflict || saveIntent.current !== null) return;
+    returnToMember.current = editOrigin.current;
     resetEditor(page);
   }
 
@@ -954,6 +988,7 @@ function CollectionPageLifetime({
     );
     editorPage.current = basis;
     setEditorMembers(basis.members);
+    setMovedIds(new Set(remaining.flatMap(({ operation }) => (operation.kind === 'move' ? [operation.memberId] : []))));
     setMembers(rebased.members);
     setTitle(metadataConfirmed ? basis.title : run.title);
     setDescription(metadataConfirmed ? (basis.description ?? '') : run.description);
@@ -1459,14 +1494,14 @@ function CollectionPageLifetime({
   }
 
   useLayoutEffect(() => {
-    if (pending || !returnToMember.current) return;
+    if (editing || pending || !returnToMember.current) return;
     const row = Array.from(article.current?.querySelectorAll<HTMLElement>('[data-collection-member-id]') ?? []).find(
       (item) => item.dataset.collectionMemberId === returnToMember.current,
     );
     returnToMember.current = null;
-    row?.focus();
+    (row ?? readingHeading.current)?.focus({ preventScroll: true });
     row?.scrollIntoView?.({ block: 'center' });
-  }, [pending]);
+  }, [editing, pending, publicOrder]);
 
   async function removeCollection() {
     if (
@@ -1505,6 +1540,8 @@ function CollectionPageLifetime({
 
   function setMemberOrder(memberId: string, after: string | null) {
     if (!isCurrent('collection_member.move') || inFlight.current || saveIntent.current !== null) return;
+    setEditedMember(memberId);
+    setMovedIds((ids) => new Set(ids).add(memberId));
     setMembers((current) => reorderCollectionMembers(current, memberId, after, draftPage.firstPage));
   }
 
@@ -1569,6 +1606,39 @@ function CollectionPageLifetime({
           pageHref: collectionViewAddress(page.id, layout, undefined),
           copy: writeCurrentLink,
         }
+      : undefined;
+  // This window already came from the anonymous membership read. Never substitute the editor's rows or count.
+  const hasPublicOrder = !!shareMembers && ownerCurrent && !editing && !pending && !adding && !!page.members.length;
+  const showingPublicOrder = hasPublicOrder && publicOrder?.source === page;
+  useLayoutEffect(() => {
+    if (showingPublicOrder && !publicOrder?.memberId) {
+      restorePublicTrigger.current = true;
+      publicHeading.current?.focus();
+    } else if (!showingPublicOrder && restorePublicTrigger.current) {
+      restorePublicTrigger.current = false;
+      publicTrigger.current?.focus();
+    }
+    if (!showingPublicOrder && publicOrder) setPublicOrder(undefined);
+  }, [showingPublicOrder, publicOrder]);
+  function viewPublicOrder(memberId: string | null) {
+    if (!hasPublicOrder || !isCurrent()) return;
+    returnToMember.current = memberId;
+    setPublicOrder({ source: page, memberId });
+  }
+  const recentId = confirmedSave?.plan.operations.some(({ operation }) => operation.memberId === editedMember)
+    ? editedMember
+    : null;
+  const savedItem =
+    ownerCurrent &&
+    confirmedSave &&
+    !pending &&
+    recentId &&
+    confirmedSave.desired.some(
+      (item) =>
+        item.id === recentId &&
+        page.members.some((row) => row.id === recentId && row.subject && row.note === item.note),
+    )
+      ? { id: recentId, viewPublic: hasPublicOrder ? () => viewPublicOrder(recentId) : undefined }
       : undefined;
   const laterMembersPage = cursor !== undefined || page.cursor !== undefined || !page.firstPage;
   const emptyMembersWindow = !editing && (laterMembersPage || page.next !== null);
@@ -1640,11 +1710,52 @@ function CollectionPageLifetime({
     navigateReading(event.currentTarget.getAttribute('href')!);
   }
   if (editing && !ownerCurrent) return <p role="status">{m.library_collection_actions_unavailable()}</p>;
+  const publicView = showingPublicOrder ? (
+    <section ref={article} className="mx-auto w-full min-w-0 max-w-4xl space-y-3" data-collection-public-order>
+      <header className="space-y-1">
+        <h1 ref={publicHeading} tabIndex={-1} className="scroll-mt-24 text-xl font-semibold wrap-anywhere">
+          {page.title}
+        </h1>
+      </header>
+      <CollectionReadMembers
+        members={page.members}
+        positionScope={readPositionScope}
+        presentationLabel={page.presentationLabel}
+        presentationKind={page.presentationKind}
+        typeRatios={page.typeRatios}
+        listPresentations={page.listPresentations}
+        comparisonDefinitions={page.comparisonDefinitions}
+        currentHref={collectionViewAddress(page.id, 'list', cursor)}
+        returnSource={page}
+        admitInitialReturn={false}
+        shareMembers={shareMembers}
+        onCopy={copyCollectionMemberReference}
+      />
+      <footer className="sticky bottom-[var(--bottom-nav-height,0px)] z-20 flex min-w-0 items-center justify-between gap-2 border-t border-border bg-background py-2">
+        <span className="text-sm text-muted-foreground">{m.collection_reading_public_page()}</span>
+        <Button
+          type="button"
+          variant="outline"
+          className="ui-control min-w-0 text-start"
+          onClick={() => {
+            returnToMember.current = publicOrder.memberId;
+            setPublicOrder(undefined);
+          }}
+        >
+          <ArrowLeftIcon aria-hidden="true" />
+          {m.rw_collections_back()}
+        </Button>
+      </footer>
+    </section>
+  ) : null;
   return (
     <div className="w-full min-w-0 text-foreground">
       {draftNavigation}
+      {publicView}
+      {/* Retain independent owner drafts and uncertain commands while the anonymous list is visible. */}
       <article
-        ref={article}
+        hidden={showingPublicOrder}
+        ref={showingPublicOrder ? undefined : article}
         className={cn(
           'mx-auto w-full min-w-0 space-y-3 sm:space-y-4',
           layout === 'grid' && !editing ? 'max-w-6xl' : 'max-w-4xl',
@@ -1763,6 +1874,17 @@ function CollectionPageLifetime({
                       {m.library_collection_edit()}
                     </Button>
                   ) : null}
+                  {hasPublicOrder ? (
+                    <Button
+                      ref={publicTrigger}
+                      variant="ghost"
+                      className="ui-control"
+                      type="button"
+                      onClick={() => viewPublicOrder(null)}
+                    >
+                      {m.collection_reading_public_order()}
+                    </Button>
+                  ) : null}
                   {page.visibility === null ? (
                     <FollowTargetControl targetId={page.id} panelTarget={page.title} following={page.following} />
                   ) : null}
@@ -1798,7 +1920,9 @@ function CollectionPageLifetime({
             </AlertDialogHeader>
             {deleteFailure ? <p role="alert">{deleteFailure}</p> : null}
             <AlertDialogFooter>
-              <AlertDialogCancel className="ui-control" disabled={deleting}>{m.library_collection_cancel()}</AlertDialogCancel>
+              <AlertDialogCancel className="ui-control" disabled={deleting}>
+                {m.library_collection_cancel()}
+              </AlertDialogCancel>
               <AlertDialogAction
                 className="ui-control"
                 variant="destructive"
@@ -1957,6 +2081,27 @@ function CollectionPageLifetime({
                 viewerKey={session.state === 'signed-in' ? (session.subject ?? 'signed-in') : 'anonymous'}
               />
             ) : null}
+            {ownerCurrent && !editing ? (
+              <CollectionApplicationFilter
+                compact
+                collectionId={page.id}
+                positions={new Map(page.members.map((member, index) => [member.id, index + 1]))}
+                titles={
+                  new Map(
+                    page.members.flatMap((member) =>
+                      member.subject && member.subjectId
+                        ? [
+                            [
+                              member.subjectId,
+                              pageText(libraryTitleValue(member.subject.label), getLocale()).text,
+                            ] as const,
+                          ]
+                        : [],
+                    ),
+                  )
+                }
+              />
+            ) : null}
             {showPageJump ? (
               <Button
                 type="button"
@@ -1986,29 +2131,12 @@ function CollectionPageLifetime({
           unavailable={page.memberState === 'unavailable'}
           emptyLabel={m.library_collection_empty()}
         />
-        {ownerCurrent && !editing ? (
-          <CollectionApplicationFilter
-            collectionId={page.id}
-            positions={new Map(page.members.map((member, index) => [member.id, index + 1]))}
-            titles={
-              new Map(
-                page.members.flatMap((member) =>
-                  member.subject && member.subjectId
-                    ? [[member.subjectId, pageText(libraryTitleValue(member.subject.label), getLocale()).text] as const]
-                    : [],
-                ),
-              )
-            }
-          />
-        ) : null}
         <CollectionAuthoringWorkspace
           editing={editing && ownerCurrent}
           title={draftPage.title}
           selectionSize={selectedIds.size}
           leaveDisabled={pending || conflict || draftFrozen}
-          onLeave={async () => {
-            if (await confirmDeparture.current?.()) cancelEditing();
-          }}
+          onLeave={cancelEditing}
           validationAttempt={validationAttempt}
           memberCanvas={
             <section
@@ -2089,17 +2217,6 @@ function CollectionPageLifetime({
                       {m.collection_workbench_clear_selection()}
                     </Button>
                   ) : null}
-                </div>
-              ) : null}
-              {editing && ownerCurrent && boundaryAdmitted && members.length > 0 ? (
-                <div className="mb-3 space-y-1 text-sm text-muted-foreground" data-collection-boundary-guidance>
-                  <details>
-                    <LibraryDisclosureSummary>
-                      {m.library_collection_boundary_start()} / {m.library_collection_boundary_end()}
-                    </LibraryDisclosureSummary>
-                    <p>{m.library_collection_boundary_help()}</p>
-                  </details>
-                  {draftChanged ? <p role="status">{m.library_collection_move_save_first()}</p> : null}
                 </div>
               ) : null}
               {editing && ownerCurrent && (selectedIds.size > 0 || transfer !== null || !!bulkOccurrenceCapture) ? (
@@ -2308,9 +2425,19 @@ function CollectionPageLifetime({
                   onRetry: () => void reloadFromControl(),
                 }}
               />
-              {!editing ? (
+              {showingPublicOrder ? null : !editing ? (
                 <CollectionReadMembers<CollectionReadMember>
                   members={readMembers}
+                  savedItem={savedItem}
+                  editItem={
+                    ownerCurrent &&
+                    !pending &&
+                    !adding &&
+                    !page.filteredMembers &&
+                    (isCurrent('collection_member.update') || isCurrent('collection_member.move'))
+                      ? (id) => void beginEditing(id)
+                      : undefined
+                  }
                   find={
                     mayContinueMembers && find
                       ? {
@@ -2367,6 +2494,11 @@ function CollectionPageLifetime({
                     if (transfer === null) setMemberOrder(memberId, after);
                   }}
                   onBoundaryMove={boundaryAdmitted ? moveToBoundary : undefined}
+                  openApplications={
+                    isCurrent('collection_member.update') && applicationMemberId === undefined
+                      ? setApplicationMemberId
+                      : undefined
+                  }
                   renderApplications={
                     isCurrent('collection_member.update')
                       ? (memberId) =>
@@ -2388,22 +2520,9 @@ function CollectionPageLifetime({
                                 applicationsChanged.current = false;
                               }}
                             />
-                          ) : (
-                            <Button
-                              className="ui-control"
-                              type="button"
-                              variant="outline"
-                              disabled={
-                                applicationMemberId !== undefined || pending || draftFrozen || transfer !== null
-                              }
-                              onClick={() => setApplicationMemberId(memberId)}
-                            >
-                              {m.collection_applications()}
-                            </Button>
-                          )
+                          ) : null
                       : undefined
                   }
-
                   boundaryBlocked={draftChanged || conflict || session.state !== 'signed-in' || !session.subject}
                   onNoteChange={(memberId, note) => {
                     if (
@@ -2413,6 +2532,7 @@ function CollectionPageLifetime({
                       transfer !== null
                     )
                       return;
+                    setEditedMember(memberId);
                     setMembers((current) =>
                       current.map((member) => (member.id === memberId ? { ...member, note: note || null } : member)),
                     );
@@ -2600,7 +2720,7 @@ function CollectionPageLifetime({
                   className="ui-control min-w-0 flex-1 scroll-mt-4 sm:flex-none"
                   type="submit"
                   form="collection-edit-form"
-                  disabled={!hydrated || pending || conflict || draftFrozen || transfer !== null}
+                  disabled={!draftChanged || !hydrated || pending || conflict || draftFrozen || transfer !== null}
                 >
                   {writing ? m.library_collection_save_pending() : m.library_collection_save()}
                 </Button>

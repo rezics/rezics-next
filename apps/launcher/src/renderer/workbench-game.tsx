@@ -29,6 +29,30 @@ type GameApi = ContributionsApi &
   >;
 type Loader = WorkbenchContext['loaders'][number];
 
+function RecoveryNotice({ result }: { result: NonNullable<LoaderState['recovery']> }) {
+  return (
+    <div role="status" className="grid gap-1 border-l-2 border-primary pl-3 text-sm">
+      {result.kind === 'toggle' ? (
+        <>
+          <strong>{result.completed ? 'Interrupted rename completed' : 'Interrupted rename rolled back'}</strong>
+          <p>
+            <bdi>{result.name}</bdi> is {result.enabled ? 'enabled' : 'disabled'}.{' '}
+            {result.completed ? 'The new name was kept.' : 'The original name was kept.'}
+          </p>
+        </>
+      ) : (
+        <>
+          <strong>{result.completed ? 'Interrupted import completed' : 'Interrupted import rolled back'}</strong>
+          <p>
+            {result.count} {result.count === 1 ? 'file' : 'files'} in the batch.{' '}
+            {result.completed ? 'The imported files were kept.' : 'Review the import again to retry.'}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: string; loaders: Loader[] }) {
   const [state, setState] = useState<LoaderState>();
   const [review, setReview] = useState<{ plan: ModReview; action: ModAction | undefined }>();
@@ -97,7 +121,15 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
         const result = await api.applyWorkbenchMods(plan.revision);
         setState(result);
         const count = plan.imports?.length;
-        setNotice(count ? (count === 1 ? 'Imported 1 mod.' : 'Imported ' + count + ' mods.') : 'Mod changes applied.');
+        setNotice(
+          plan.rename
+            ? 'Renamed to ' + plan.rename.to + '.'
+            : count
+              ? count === 1
+                ? 'Imported 1 mod.'
+                : 'Imported ' + count + ' mods.'
+              : 'Mod changes applied.',
+        );
       } catch (error) {
         setState(undefined);
         setNotice('Open the loader again to review its current files.');
@@ -173,6 +205,11 @@ function Loaders({ api, instanceId, loaders }: { api: GameApi; instanceId: strin
               </Button>
             </div>
           </div>
+          {review?.plan.recovery ? (
+            <RecoveryNotice result={review.plan.recovery} />
+          ) : (
+            !review && state.recovery && <RecoveryNotice result={state.recovery} />
+          )}
           {review && (
             <ChangeReview
               review={review.plan}

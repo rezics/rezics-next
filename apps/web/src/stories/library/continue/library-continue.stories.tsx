@@ -1,9 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import { chapterReaderId, prepareLibraryChapter } from '../../../kernel/fake/library-checkpoint-story';
+import {
+  chapterReaderId,
+  prepareLibraryChapter,
+  prepareReadingShelf,
+} from '../../../kernel/fake/library-checkpoint-story';
 import { prepareIndependentSession } from '../../../kernel/fake/library-continue';
 import { PageStory, pageReady } from '../../page';
+import { catalogueStressVolumeSubject, novelCatalogueStress } from '../../../kernel/fixtures/book-catalogue-stress';
 
 const meta = {
   title: 'Library/Continue/Continue Page',
@@ -48,5 +53,73 @@ export const Unavailable: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('button', retry)).toHaveFocus();
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_continue_unavailable());
+  },
+};
+
+function prepareMixedReading() {
+  const chapters = prepareReadingShelf();
+  const progress = prepareIndependentSession();
+  return () => {
+    chapters();
+    progress();
+  };
+}
+
+export const MatchingChapters: Story = {
+  ...Reading,
+  name: 'Different books at chapter 2',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={chapterReaderId}
+      path="/library/continue"
+      prepareFixture={prepareMixedReading}
+    />
+  ),
+};
+
+export const MissingWorkTitles: Story = {
+  ...Reading,
+  name: 'Save times when work titles cannot be read',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={chapterReaderId}
+      path="/library/continue"
+      prepareFixture={() => prepareReadingShelf(true)}
+    />
+  ),
+};
+
+export const SavedChapterReturn: Story = {
+  ...MatchingChapters,
+  name: 'Interaction · identify a work and return to a later saved page',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement }) => {
+    const books = async () => within(await canvas.findByRole('region', { name: m.library_hosted_title() }));
+    const initial = await books();
+    const chapter = await initial.findByRole('link', { name: /The Meridian Register, Volume 01.*Chapter 2/ });
+    const work = catalogueStressVolumeSubject(novelCatalogueStress, 1);
+    await expect(chapter).toHaveAttribute('href', expect.stringContaining(`subject=${work.id}`));
+    await expect(initial.getAllByText('Chapter 2')).toHaveLength(3);
+    const hidden = initial.getByText(m.book_reader_checkpoint_withheld()).closest('li')!;
+    await expect(hidden.querySelector('a,time,bdi')).toBeNull();
+    await userEvent.click(initial.getByRole('button', { name: m.library_next_page() }));
+    const options = { name: /The Meridian Register, Volume 21/ };
+    const last = await initial.findByRole('link', options);
+    const href = last.getAttribute('href');
+    last.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('article')).toBeVisible();
+    canvasElement.ownerDocument.defaultView!.history.back();
+    const restored = await (await books()).findByRole('link', options);
+    await expect(restored).toHaveAttribute('href', href);
+    await waitFor(() => expect(restored).toHaveFocus());
+    await userEvent.click((await books()).getByRole('button', { name: m.library_continue_previous_window() }));
+    await expect(
+      await (await books()).findByRole('link', { name: /The Meridian Register, Volume 01.*Chapter 2/ }),
+    ).toBeVisible();
   },
 };

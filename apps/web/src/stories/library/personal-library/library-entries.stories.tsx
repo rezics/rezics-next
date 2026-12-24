@@ -21,6 +21,7 @@ import { libraryStateLabel } from '../../../library/profiles';
 import {
   chapterReaderId,
   prepareLibraryChapter,
+  prepareReadingShelf,
   recoverLibraryChapters,
 } from '../../../kernel/fake/library-checkpoint-story';
 import { setContinueStorySize, prepareIndependentSession } from '../../../kernel/fake/library-continue';
@@ -734,4 +735,19 @@ export const MemberUnavailable: Story = {
   name: 'Owner, source-local retry',
   beforeEach: () => memberShelf('unavailable'),
   render: () => <PageStory visitor="Signed In" path="/library?state=in_progress&layout=list" />,
+};
+
+export const ReadingShelf: Story = {
+  name: 'Different books at chapter 2',
+  parameters: ownerParameters,
+  beforeEach: () => memberShelf('populated'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={chapterReaderId}
+      path="/library"
+      prepareFixture={prepareReadingShelf}
+    />
+  ),
 };

@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { access } from './messages';
 import { AddSiteLogin, destinations } from './site-login-destination';
 import { SiteLoginPicker } from './site-login-picker';
-import { folderPath } from './folders';
+import { origin, logins, type Login } from './site-logins';
 import { blocked, exceptionsUnavailable, SiteControl } from './site-exceptions';
 import { Editor, type Draft } from './editor';
 import { group, itemAudience, writable } from './model';
@@ -67,76 +67,6 @@ if (import.meta.env.MODE === 'extension' && location.protocol === 'chrome-extens
   document.addEventListener('visibilitychange', refresh);
   window.addEventListener('pagehide', () => publish());
   refresh();
-}
-
-function origin(value?: string) {
-  if (typeof value !== 'string' || !/^https:\/\//i.test(value) || value.includes('\\')) return;
-  try {
-    const url = new URL(value);
-    if (url.protocol === 'https:' && !url.username && !url.password) return url.origin;
-  } catch {
-    // A free-form host or path is not a verified HTTPS origin.
-  }
-}
-
-function logins(state: State, site: string) {
-  const profile = state.profileId;
-  if (state.locked || !profile || blocked(state, site)) return [];
-  const counts = new Map<string, number>();
-  const prefixes = new Map<string, number>();
-  const items = new Map<string, number>();
-  const matches = state.vaults.flatMap((view) => {
-    const groups = group(view.heads);
-    return Array.from(groups.values()).flatMap((versions) => {
-      const current = versions[0];
-      if (
-        !current ||
-        versions.length !== 1 ||
-        current.deleted ||
-        current.destroyed ||
-        current.redacted ||
-        current.invalid
-      )
-        return [];
-      const { kind, title, username, url, folder } = current.value;
-      if (kind !== 'login' || typeof username !== 'string' || !username || !current.hasSecret || origin(url) !== site)
-        return [];
-      const path = folderPath(groups, folder)
-        .map((row) => row.value.title)
-        .join(' / ');
-      const audience = itemAudience(view, profile, current.item);
-      const readOnly = !!state.delegation || !writable(view, profile, current.item);
-      const label = JSON.stringify([title, username, view.name, path, audience.readers, readOnly]);
-      counts.set(label, (counts.get(label) ?? 0) + 1);
-      const prefix = current.item.slice(0, 8);
-      prefixes.set(prefix, (prefixes.get(prefix) ?? 0) + 1);
-      items.set(current.item, (items.get(current.item) ?? 0) + 1);
-      return [
-        {
-          // A change to the reviewed location or audience also invalidates the choice.
-          id: JSON.stringify([current.id, current.item, view.directory.epoch, audience.key, label]),
-          item: current.item,
-          epoch: view.directory.epoch,
-          title,
-          username,
-          path,
-          audience,
-          readOnly,
-          label,
-          prefix,
-          revision: current.id,
-          vaultId: view.directory.id,
-          vault: view.name,
-        },
-      ];
-    });
-  });
-  return matches.map(({ label, prefix, ...login }) => ({
-    ...login,
-    duplicate: counts.get(label)! > 1,
-    shortId: prefixes.get(prefix) === 1 ? prefix : login.item,
-    repeatedItem: items.get(login.item)! > 1,
-  }));
 }
 
 // Chrome serializes this function into the isolated world of the original document.
@@ -211,8 +141,6 @@ function fill(target: Target, username: string, password: string) {
   return true;
 }
 
-export type Login = ReturnType<typeof logins>[number];
-
 function matchesLogin(
   entry: Entry | undefined,
   login: Login,
@@ -250,14 +178,15 @@ function Choose({
   confirm,
   dismiss,
   edit,
+  update,
   restore,
 }: SiteActions & {
+  update: (login: Login, signal: AbortSignal) => Promise<void>;
   restore: boolean;
   current?: View;
   createVault?: () => void;
   edit: (draft: Draft) => void;
 }) {
-  const client = useClient();
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!restore) return;
@@ -287,29 +216,6 @@ function Choose({
     } finally {
       setBusy(false);
     }
-  }
-
-  async function update(login: Login) {
-    const [entry] = await client.entries(login.vaultId, [login.revision]);
-    const latest = client.snapshot();
-    if (
-      document.hidden ||
-      document.documentElement.hasAttribute('data-vault-covered') ||
-      latest.profileId !== state.profileId ||
-      !editable(latest, login) ||
-      !logins(latest, site).some((candidate) => candidate.id === login.id) ||
-      !active() ||
-      !matchesLogin(entry, login, site)
-    ) {
-      setFailed(login.id);
-      return;
-    }
-    edit({
-      item: login.item,
-      parents: [login.revision],
-      value: entry.value,
-      site: { vault: login.vaultId, epoch: login.epoch, origin: site },
-    });
   }
 
   return (
@@ -371,23 +277,11 @@ function Choose({
           busy={busy}
           failed={failed}
           close={() => setOpen(false)}
-          edit={(login) => void run(login, () => update(login))}
+          edit={(login, signal) => void run(login, () => update(login, signal))}
           fill={(login) => void run(login, () => confirm(login))}
         />
       )}
     </div>
-  );
-}
-
-function editable(state: State, login: Login) {
-  const view = state.vaults.find((v) => v.directory.id === login.vaultId);
-  return (
-    !state.locked &&
-    !state.delegation &&
-    state.profileId &&
-    view &&
-    view.directory.epoch === login.epoch &&
-    writable(view, state.profileId, login.item)
   );
 }
 
@@ -467,11 +361,37 @@ export function SiteLogins({
   dismiss,
   confirm,
 }: SiteRequest & { state: State; view?: View; createVault?: () => void }) {
+  const client = useClient();
   const key = requestKey ?? site;
   const [editor, setEditor] = useState<{ key?: string; draft?: Draft; saved?: ReactNode }>();
   const draft = editor?.draft;
   const edit = (draft: Draft) => setEditor({ key, draft });
   if (state.locked || !state.profileId) return null;
+  async function update(login: Login, signal: AbortSignal) {
+    if (!site || !active() || document.hidden || login.readOnly || !(await client.siteAllowed(site))) throw Error();
+    if (signal.aborted || !active() || document.hidden || document.documentElement.hasAttribute('data-vault-covered'))
+      return;
+    const [entry] = await client.entries(login.vaultId, [login.revision]);
+    if (signal.aborted) return;
+    const latest = client.snapshot();
+    if (
+      document.hidden ||
+      document.documentElement.hasAttribute('data-vault-covered') ||
+      latest.profileId !== state.profileId ||
+      !logins(latest, site).some((candidate) => candidate.id === login.id && !candidate.readOnly) ||
+      !active() ||
+      !matchesLogin(entry, login, site)
+    )
+      throw Error();
+    const next: Draft = {
+      item: login.item,
+      parents: [login.revision],
+      value: entry.value,
+      site: { vault: login.vaultId, epoch: login.epoch, origin: site },
+    };
+    setEditor((current) => (current === editor ? { key, draft: next } : current));
+  }
+
   // A draft is a local edit. Keep it bound to its original vault and site even
   // if the user navigates away from the page or the separate fill grant expires.
   if (editor && draft?.site) {
@@ -495,6 +415,8 @@ export function SiteLogins({
       );
     return (
       <Editor
+        key={draft.item}
+        editExisting={editor.key === key && draft.site.origin === site ? update : undefined}
         view={destination}
         groups={group(destination.heads)}
         draft={draft}
@@ -540,6 +462,7 @@ export function SiteLogins({
       )}
       <Choose
         restore={editor?.key === key}
+        update={update}
         active={active}
         key={key}
         site={site}

@@ -213,17 +213,23 @@ export async function importInfo(path: string) {
   }
 }
 
-async function receiptPaths(access: LoaderAccess) {
+export async function receiptPaths(access: LoaderAccess) {
   const { instance, owner, loader, profile } = access;
   const folder = join(profile, 'workbench');
   await checkLocalDirectory(profile, 'Launcher profile');
   await checkLocalDirectory(folder, 'workbench');
   const key = revisionOf(instance.id, owner.manifest.id, loader.id);
   const path = join(folder, 'mod-import-' + key);
-  return { folder, before: path + '.before.json', after: path + '.after.json', key };
+  return {
+    folder,
+    toggle: join(folder, 'mod-toggle-' + key + '.json'),
+    before: path + '.before.json',
+    after: path + '.after.json',
+    key,
+  };
 }
 
-async function importScope(access: LoaderAccess, key: string, directory: string, entries: ImportStage[]) {
+export async function modScope(access: LoaderAccess, key: string, directory: string, entries: { name: string }[]) {
   const { loader } = access;
   if (directory !== (await modDirectory(access))) throw new Error(stale);
   const roots = loaderRoots(loader);
@@ -257,7 +263,7 @@ function receiptChecksum(scope: string, entries: ImportStage[]) {
 
 export async function beginImport(access: LoaderAccess, directory: string, entries: ImportStage[]) {
   const { key, folder, before, after } = await receiptPaths(access);
-  const scope = await importScope(access, key, directory, entries);
+  const scope = await modScope(access, key, directory, entries);
   const checksum = receiptChecksum(scope, entries);
   await mkdir(folder, { recursive: true });
   if (await fileInfo(after)) throw new Error(recoveryError);
@@ -285,7 +291,7 @@ export async function readImport(access: LoaderAccess, directory: string) {
     const bytes = await readBounded(done ? after : before, 512 * 1024);
     const receipt = v.parse(receiptSchema, JSON.parse(bytes.toString()));
     const { scope, entries, checksum } = receipt;
-    if (scope !== (await importScope(access, key, directory, entries)) || checksum !== receiptChecksum(scope, entries))
+    if (scope !== (await modScope(access, key, directory, entries)) || checksum !== receiptChecksum(scope, entries))
       throw new Error(stale);
     const names = new Set<string>();
     const tokens = new Set<string>();

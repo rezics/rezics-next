@@ -230,6 +230,43 @@ export function factualDiscoveryExample(): DiscoveryPage {
   return result;
 }
 
+async function harbourResults(): Promise<DiscoveryPage> {
+  const { traversalSubjects, traversalRelease } = await import('./edition-work');
+  const { original, namesake, creator } = traversalSubjects;
+  const pair = [original, namesake];
+  return {
+    hits: pair.map<DiscoveryPage['hits'][number]>(({ id, type, label }) => ({
+      key: { owner: 'semantic', kind: type, route: Number.parseInt(id.slice(24, 28), 16), id },
+      summary: {
+        kind: 'subject',
+        value: {
+          id,
+          type,
+          types: [type, ...traversalRelease.types[type].bases],
+          label: { value: label, language: 'en' },
+          creativeWork: true,
+          cover: null,
+        },
+      },
+      ...(id === namesake.id
+        ? {
+            facts: {
+              'schema:author': [{ kind: 'item', id: creator.id, labels: { en: creator.label } }],
+              'schema:datePublished': [{ kind: 'time', year: 2018, month: 3, day: 6 }],
+              'schema:exampleOfWork': [{ kind: 'item', id: original.id, labels: { en: original.label } }],
+            },
+          }
+        : {}),
+    })),
+    kinds: {
+      values: pair.map(({ type }) => ({ id: type, labels: traversalRelease.types[type].labels, icon: 'book' })),
+      next: null,
+    },
+    next: null,
+    as_of: discoveryExample.as_of,
+  };
+}
+
 export const routes: FakeRoute[] = [
   {
     method: 'POST',
@@ -256,8 +293,9 @@ export const routes: FakeRoute[] = [
       if (body.text === 'Mira restart' && body.cursor) return { status: 409, code: 'search_restart_required' };
       if (body.text === 'Mira restart') return { status: 200, ...structuredClone(discoveryExample) };
       if (body.text === 'Mira closed') return { status: 403, code: 'platform_closed' };
-      if (body.text === 'Mira' || (isRecord(body.text) && body.text.kind === 'term' && body.text.value === 'Mira')) {
-        const page = structuredClone(discoveryExample);
+      const term = isRecord(body.text) && body.text.kind === 'term' ? body.text.value : body.text;
+      if (term === 'Mira' || term === 'lighthouse') {
+        const page = term === 'Mira' ? structuredClone(discoveryExample) : await harbourResults();
         const clauses = isRecord(body.filter) ? body.filter.and : undefined;
         const leaf =
           Array.isArray(clauses) && typeof body.kindCountLeaf === 'number' ? clauses[body.kindCountLeaf] : undefined;

@@ -14,6 +14,7 @@ import { basename, dirname, join } from 'node:path';
 import type { LocalInstance } from '../instances.ts';
 import { checkLocalDirectory, fileInfo, writeJson } from '../storage.ts';
 import { checkLoaderScopes, destination, modDirectory, scan, sortMods, stale } from './mod-files.ts';
+import { publishToggle, recoverToggle } from './mod-toggle.ts';
 import { digest, inspectImport, publishImport, recoverImport, sameFile } from './mod-import.ts';
 import { readBounded, revisionOf } from './registry.ts';
 import { evaluateProvider } from './runtime.ts';
@@ -207,7 +208,8 @@ async function backupFor(profile: string, key: string, state: string | null) {
 export async function readLoader(access: LoaderAccess, selection: LoaderSelection) {
   checkLoaderScopes(access, selection.loader);
   const directory = await modDirectory(access);
-  await recoverImport(access, directory);
+  const recovered = await recoverToggle(access, directory);
+  const recovery = (await recoverImport(access, directory)) ?? recovered;
   const { loader, owner, targetRevision } = access;
   const { files, fingerprint, identities } = await scan(access);
   const roots = loaderRoots(loader);
@@ -217,6 +219,7 @@ export async function readLoader(access: LoaderAccess, selection: LoaderSelectio
   const key = revisionOf(selection.instanceId, selection.loader, directory, config, roots);
   const backup = config ? await backupFor(access.profile, key, state) : undefined;
   const view: LoaderState = {
+    ...(recovery && { recovery }),
     instanceId: selection.instanceId,
     loader: selection.loader,
     mods,
@@ -249,13 +252,13 @@ export async function readLoader(access: LoaderAccess, selection: LoaderSelectio
 }
 
 export async function planModChange(access: LoaderAccess, request: LoaderRequest) {
-  const { view, config, state, files, key, backup, checkSnapshot } = await readLoader(access, request);
+  const { view, directory, config, state, files, key, backup, checkSnapshot } = await readLoader(access, request);
   const { loader } = access;
   function plan(
     change: string,
     mods: ModFile[],
     publish: () => Promise<void>,
-    diff?: Pick<ModReview, 'before' | 'after' | 'imports'>,
+    diff?: Pick<ModReview, 'before' | 'after' | 'imports' | 'rename'>,
   ) {
     const review: ModReview = {
       ...view,
@@ -305,27 +308,15 @@ export async function planModChange(access: LoaderAccess, request: LoaderRequest
     const source = join(folder, from);
     const content = await digest(source);
     const root = loaderDestination(loader, request.name)!.directory;
-    return plan(`Rename ${root}/${from} to ${to} (SHA-256 ${content})`, mods, async () => {
-      await checkSnapshot();
-      // Hard-link first so an existing destination can never be overwritten by a rename.
-      const target = join(folder, to);
-      const original = await fileInfo(source);
-      if (!original?.isFile() || original.nlink !== 1) throw new Error(stale);
-      await link(source, target);
-      try {
-        if (
-          (await digest(target)) !== content ||
-          !(await sameFile(source, original)) ||
-          !(await sameFile(target, original))
-        ) {
-          throw new Error(stale);
-        }
-        await unlink(source);
-      } catch (error) {
-        if (await sameFile(target, original)) await unlink(target);
-        throw error;
-      }
-    });
+    return plan(
+      `Rename ${root}/${from} to ${to} (SHA-256 ${content})`,
+      mods,
+      async () => {
+        await checkSnapshot();
+        await publishToggle(access, directory, request.name, request.enabled, content);
+      },
+      { rename: { directory: root, from, to, sha256: content } },
+    );
   }
   const { result, check } = await encode(access, files, state ?? '', mods);
   return plan(

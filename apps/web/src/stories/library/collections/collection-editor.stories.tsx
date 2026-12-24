@@ -168,6 +168,76 @@ async function reviewDuplicateTransfer(canvasElement: HTMLElement) {
   return { canvas, reviewed };
 }
 
+function prepareRepeats() {
+  setCollectionStoryMode('notes-duplicates', true);
+  return () => setCollectionStoryMode('many');
+}
+
+export const CurateRepeats: Story = {
+  name: 'Revisit a work later in the same reading list',
+  parameters: { layout: 'fullscreen' },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={pagePaths['library-collection']}
+      credentialMode="session"
+      prepareFixture={prepareRepeats}
+    />
+  ),
+};
+
+export const RepeatedItemReturn: Story = {
+  ...CurateRepeats,
+  tags: ['!dev', 'interaction'],
+  name: 'Return to the second copy after saving and checking public order',
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const main = await within(canvasElement).findByRole('main');
+    const canvas = within(main);
+    await canvas.findByRole('button', { name: m.library_collection_edit() });
+    const rows = () => main.querySelectorAll<HTMLElement>('[data-collection-member-id]');
+    const first = rows()[0]!.dataset.collectionMemberId;
+    const second = rows()[1]!.dataset.collectionMemberId;
+    await userEvent.click(rows()[1]!.querySelector('[data-collection-detail-opener]')!);
+    await userEvent.click(await canvas.findByRole('button', { name: m.collection_reading_edit_item() }));
+    await canvas.findByRole('button', { name: m.library_collection_save() });
+    const row = main.querySelector<HTMLElement>(`[data-member="${second}"]`)!;
+    await expect(row).toHaveFocus();
+    const note = within(row).getByRole('textbox');
+    const text = 'After Kokoro, return to the train window.';
+    await userEvent.clear(note);
+    await userEvent.type(note, text);
+    await userEvent.click(rowAction(row, m.rw_collections_move()));
+    const position = within(row).getByRole('spinbutton');
+    await userEvent.clear(position);
+    await userEvent.type(position, '5{Enter}');
+    const moves = main.querySelectorAll('[data-operation-kind="move"]');
+    await expect(moves).toHaveLength(1);
+    await expect(moves[0]).toHaveAttribute('data-member-id', second);
+    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_save() }));
+    await waitFor(() => expect(rows()[4]).toHaveFocus());
+    await expect(rows()[4]).toHaveAttribute('data-collection-member-id', second);
+    await userEvent.click(within(rows()[4]!).getByRole('button', { name: m.collection_reading_public_order() }));
+    await expect(rows()[0]).toHaveAttribute('data-collection-member-id', first);
+    await expect(rows()[0]).not.toHaveTextContent(text);
+    await expect(rows()[4]).toHaveTextContent(text);
+    await expect(canvas.queryByRole('button', { name: m.library_collection_edit() })).toBeNull();
+    const visitor = await readCollectionPage({ data: { id, credentialMode: 'anonymous' } });
+    if ('preparing' in visitor) throw new Error('Expected a curated reading list');
+    await expect(visitor.members[0]).toMatchObject({ id: first, note: null });
+    await expect(visitor.members[4]).toMatchObject({ id: second, note: text });
+    await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_back() }));
+    await waitFor(() => expect(rows()[4]).toHaveFocus());
+  },
+};
+
+async function discardDraft(canvasElement: HTMLElement) {
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog', {
+    name: m.library_collection_draft_navigation_title(),
+  });
+  await userEvent.click(within(dialog).getByRole('button', { name: m.library_collection_draft_navigation_leave() }));
+}
+
 export const OwnerEdit: Story = {
   tags: ['!dev', 'interaction'],
   name: 'Owner edit from browse route',
@@ -234,6 +304,7 @@ export const OwnerEdit: Story = {
     const cancel = main.getByRole('button', { name: m.library_collection_cancel() });
     cancel.focus();
     await userEvent.keyboard('{Enter}');
+    await discardDraft(canvasElement);
     await waitFor(() => expect(main.queryByRole('button', { name: m.library_collection_save() })).toBeNull());
     await expect(main.getByRole('heading', { level: 1, name: 'Books I come back to' })).toHaveFocus();
     await expect(canvasElement.querySelector('[data-slot="collection-toolbar"]')).toBeVisible();
@@ -321,6 +392,7 @@ export const RowActionContext: Story = {
     await expect(within(firstRow(canvasElement)).getByRole('textbox')).toHaveAttribute('id', noteId);
     await expect(within(firstRow(canvasElement)).getByRole('textbox')).toHaveValue(noteValue);
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_cancel() }));
+    await discardDraft(canvasElement);
     await openEditor(canvasElement);
     await expect(firstRow(canvasElement)).toHaveAttribute('data-member', rows[0]!.dataset.member);
     await openNote(firstRow(canvasElement));
@@ -381,6 +453,7 @@ export const Note: Story = {
     await openNote(firstRow(canvasElement));
     await userEvent.type(within(firstRow(canvasElement)).getByRole('textbox'), 'A draft note');
     await userEvent.click(canvas.getByRole('button', { name: m.library_collection_cancel() }));
+    await discardDraft(canvasElement);
     await expect(canvas.queryByDisplayValue('A draft note')).toBeNull();
     await openEditor(canvasElement);
     await openNote(firstRow(canvasElement));

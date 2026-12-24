@@ -5,6 +5,7 @@ type Statement = Subject['statements'][string][number];
 
 export const catalogueStressId = (n: number) => `0193b200-0000-7000-8000-${String(n).padStart(12, '0')}`;
 export const catalogueStressVolume = (number: number) => `Volume ${String(number).padStart(2, '0')}`;
+export const harborBook = { id: catalogueStressId(970_099), label: 'The Harbor Lanterns' };
 
 export const novelCatalogueStress = {
   id: catalogueStressId(1),

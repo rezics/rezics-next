@@ -101,20 +101,22 @@ export function MinecraftVersionPicker({
             {isBuiltInSelection(value)
               ? `Built in · Minecraft ${defaultMinecraftVersion} with Vanilla or Fabric`
               : catalogue.open
-                ? 'Load online versions to check this selection.'
+                ? 'Showing local versions only.'
                 : 'Reconnect to check this selection or choose a built-in version.'}
           </p>
-          {!isBuiltInSelection(value) && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => select(defaultMinecraftVersion, loader === 'vanilla' ? 'vanilla' : 'fabric')}
-              disabled={disabled}
-            >
-              Use {defaultMinecraftVersion} · {loader === 'vanilla' ? 'Vanilla' : 'Fabric'}
-            </Button>
-          )}
+          {!isBuiltInSelection(value) &&
+            !(version === defaultMinecraftVersion && loader === 'fabric' && loaderVersion) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-auto whitespace-normal"
+                onClick={() => select(defaultMinecraftVersion, loader === 'vanilla' ? 'vanilla' : 'fabric')}
+                disabled={disabled}
+              >
+                Choose {defaultMinecraftVersion} · {loader === 'vanilla' ? 'Vanilla' : 'Fabric ' + defaultFabricVersion}
+              </Button>
+            )}
           {catalogue.open && (
             <Button type="button" size="sm" variant="outline" onClick={catalogue.open} disabled={disabled}>
               <Globe aria-hidden="true" /> Load online versions
