@@ -349,6 +349,7 @@ export function TypeListPage({
         subject={page.subject}
         document={page.document}
         reads={page.reads}
+        {...(page.viewer && 'state' in page.viewer ? { viewer: page.viewer } : {})}
         context={page.context}
         continuation={page.continuation}
         {...(page.account ? { account: page.account } : {})}

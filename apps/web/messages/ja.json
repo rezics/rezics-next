@@ -4543,6 +4543,7 @@
   "favorites_sort": "並べ替え",
   "favorites_state_failed": "お気に入りを確認できませんでした。",
   "favorites_unsave": "保存を解除",
+  "feed_action_in_library": "ライブラリに追加済み",
   "feed_action_library": "ライブラリに追加",
   "feed_action_reply": "返信",
   "feed_action_unavailable": "利用できません",

@@ -209,13 +209,19 @@ test('private ratings retire with the source or reader while Library navigation 
   const client = new QueryClient();
   const reader = { state: 'signed-in', subject: scope.reader, csrfToken: 'credential' };
   client.setQueryData(['session'], reader);
-  const destination = '/en/subjects/work-1/Example?slot=collections';
+  const destination = '/en/subjects/work-1/Example';
   const render = (expectedScope = scope, prepared = current) => (
     <QueryClientProvider client={client}>
       <HomeWorkLibraryProvider expectedScope={expectedScope} signedIn enabled projection={prepared}>
         <HomeWorkRating rowKey="occurrence-1" subjectId="work-1" locale="en" />
-        <HomeWorkLibraryAction rowKey="occurrence-1" subjectId="work-1" href={destination} locale="en" />
-        <HomeWorkLibraryAction subjectId="omitted-work" href={destination} locale="en" />
+        <HomeWorkLibraryAction
+          rowKey="occurrence-1"
+          subjectId="work-1"
+          href={destination}
+          title="Example"
+          locale="en"
+        />
+        <HomeWorkLibraryAction subjectId="work-1" href={destination} title="Example" locale="en" />
       </HomeWorkLibraryProvider>
     </QueryClientProvider>
   );
@@ -223,7 +229,7 @@ test('private ratings retire with the source or reader while Library navigation 
     setLocale('en', { reload: false });
     await act(async () => root.render(render()));
     const links = host.querySelectorAll('a');
-    expect(links[0]?.textContent).toBe(m.collection_viewer_heading());
+    expect(links[0]?.textContent).toBe(m.feed_action_in_library());
     expect(links[1]?.textContent).toBe(m.library_heading());
     expect(host.textContent).toContain('8 / 10');
     expect(host.querySelector('button')).toBeNull();
@@ -271,7 +277,7 @@ test('private ratings retire with the source or reader while Library navigation 
     await act(async () => root.render(render()));
     expect(host.textContent).not.toContain('/ 10');
     expect(host.querySelector('[role="status"]')).toBeNull();
-    expect(host.querySelectorAll(`a[href="${destination}"]`)).toHaveLength(2);
+    expect(host.querySelectorAll(`a[href="${destination}?slot=collections"]`)).toHaveLength(2);
   } finally {
     await act(async () => root.unmount());
     host.remove();

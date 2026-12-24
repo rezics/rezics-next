@@ -1,15 +1,10 @@
+import { StarIcon } from 'lucide-react';
+import { WorkLibraryAction } from './action';
 import { displayRating } from '../../../ratings/question-contract';
 import { PersonalRating } from '../../../shell/reader-facts';
-import { AccountActionDialog } from '../../../session/account-action-dialog';
 import { createContext, useContext, useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
-import { pillClass } from '../action-bar';
-import { BookmarkIcon, StarIcon } from 'lucide-react';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { cn } from '@rezics/ui/utils';
 import { QueryClientContext } from '@tanstack/react-query';
 import { browserObservation } from '../../../session/observation';
-import { m } from '../../../paraglide/messages.js';
-import type { Locale } from '../../../paraglide/runtime.js';
 import { createHomeWorkLibraryAdmission } from './admission';
 import {
   homeWorkLibraryRow,
@@ -160,57 +155,25 @@ export function HomeWorkLibraryAction({
   href,
   locale,
   signedIn: signedInProp,
+  title,
 }: {
   rowKey?: string;
   subjectId: string;
   href: string;
   locale: string;
   signedIn?: boolean;
+  title: string;
 }) {
   const context = useContext(HomeWorkLibraryContext);
-  const signedIn = signedInProp ?? context.signedIn;
-  const options = { locale: locale as Locale };
-  const label = m.feed_action_library({}, options);
-  if (!signedIn)
-    return (
-      <AccountActionDialog
-        returnTo={href}
-        trigger={
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            title={label}
-            data-slot="feed-library-action"
-            className={cn(pillClass, 'h-auto max-w-full whitespace-normal')}
-          >
-            <BookmarkIcon aria-hidden />
-            <span>{label}</span>
-          </Button>
-        }
-      />
-    );
   const entry = homeWorkLibraryRow(context.projection, rowKey, subjectId)?.entry.state;
-  const saved = entry === 'present';
-  const action = saved
-    ? m.collection_viewer_heading({}, options)
-    : entry === 'absent'
-      ? label
-      : m.library_heading({}, options);
   return (
-    <a
+    <WorkLibraryAction
+      signedIn={signedInProp ?? context.signedIn}
+      entry={entry}
       href={href}
-      className={cn(
-        buttonVariants({ variant: 'secondary', size: 'sm' }),
-        pillClass,
-        'h-auto max-w-full whitespace-normal',
-      )}
-      title={action}
-      data-slot="feed-library-action"
-    >
-      <BookmarkIcon aria-hidden fill={saved ? 'currentColor' : 'none'} />
-      <span>{action}</span>
-    </a>
+      locale={locale}
+      title={title}
+    />
   );
 }
 

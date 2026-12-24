@@ -4543,6 +4543,7 @@
   "favorites_sort": "Sort by",
   "favorites_state_failed": "Couldn’t check your favorites.",
   "favorites_unsave": "Unsave",
+  "feed_action_in_library": "In Library",
   "feed_action_library": "Add to Library",
   "feed_action_reply": "Reply",
   "feed_action_unavailable": "Unavailable",

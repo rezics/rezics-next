@@ -12,6 +12,8 @@ import {
   type CoverRatio,
   type ListPresentation,
 } from '@rezics/ui/cover';
+import { admittedCatalogueWorkId } from '../features/feed/home-work-library/contract';
+import { WorkLibraryAction } from '../features/feed/home-work-library/action';
 import { SearchResultRow } from '@rezics/ui/search-result';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -106,6 +108,7 @@ export function listRatio(hits: readonly SubjectHit[]): CoverRatio {
 }
 
 type ResultPresentation = {
+  librarySignedIn?: boolean | undefined;
   locale: string;
   hitTypes: Record<string, Record<string, string>>;
   yearProperties: readonly string[];
@@ -198,6 +201,8 @@ function MatchReasons({
 /** Supplies localized subject data and destinations to the shared Search result layout. */
 export function ResultRow({
   as = 'li',
+  librarySignedIn,
+  entry,
   hit,
   details,
   locale,
@@ -206,9 +211,15 @@ export function ResultRow({
   factDefinitions,
   listPresentationFor,
   subjectHrefFor,
-}: ResultPresentation & { hit: ResultHit; as?: 'li' | 'div'; details?: (identity: ReactNode) => ReactNode }) {
+}: ResultPresentation & {
+  entry?: 'present' | 'absent' | 'unavailable' | undefined;
+  hit: ResultHit;
+  as?: 'li' | 'div';
+  details?: (identity: ReactNode) => ReactNode;
+}) {
   const label = localizedLabel(hit.labels, locale);
   const title = label.text || m.subject_value_unlabelled({}, { locale: locale as never });
+  const work = admittedCatalogueWorkId(hit);
   const subjectLink =
     subjectHrefFor?.({ id: hit.id, label: title }) ?? subjectHref({ id: hit.id, label: title }, locale).href;
   const typeName = localizedLabel(Object.hasOwn(hitTypes, hit.type) ? (hitTypes[hit.type] ?? {}) : {}, locale);
@@ -382,7 +393,22 @@ export function ResultRow({
           </ItemDescription>
         ) : null
       }
-      trailing={hit.figure ? <PublicRatingFigure figure={hit.figure} locale={locale} /> : null}
+      trailing={
+        (work && librarySignedIn !== undefined) || hit.figure ? (
+          <div className="flex flex-wrap items-center gap-2 sm:flex-col sm:items-end">
+            {hit.figure ? <PublicRatingFigure figure={hit.figure} locale={locale} /> : null}
+            {work && librarySignedIn !== undefined ? (
+              <WorkLibraryAction
+                title={title}
+                href={librarySignedIn ? subjectLink : subjectHref({ id: work, label: title }, locale).href}
+                locale={locale}
+                signedIn={librarySignedIn}
+                entry={entry}
+              />
+            ) : null}
+          </div>
+        ) : null
+      }
     />
   );
 }

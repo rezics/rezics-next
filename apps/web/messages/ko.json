@@ -4543,6 +4543,7 @@
   "favorites_sort": "정렬 기준",
   "favorites_state_failed": "즐겨찾기를 확인하지 못했습니다.",
   "favorites_unsave": "저장 취소",
+  "feed_action_in_library": "라이브러리에 있음",
   "feed_action_library": "라이브러리에 추가",
   "feed_action_reply": "답글",
   "feed_action_unavailable": "사용할 수 없음",

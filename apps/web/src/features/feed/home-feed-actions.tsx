@@ -179,7 +179,8 @@ export function HomeFeedActions({
                 <HomeWorkLibraryAction
                   rowKey={item.id}
                   subjectId={workId}
-                  href={`${href}?slot=collections`}
+                  href={href}
+                  title={homeFeedTitle(item, locale)}
                   locale={locale}
                   signedIn={signedIn}
                 />

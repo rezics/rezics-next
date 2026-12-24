@@ -1,3 +1,4 @@
+import { pillClass } from './pill-class';
 import { websiteSignInHref } from '../../session/return-target';
 import {
   useContext,
@@ -70,8 +71,6 @@ export type FeedActionBarProps = {
 };
 
 const actionClass = 'ui-control-sm';
-
-export const pillClass = 'ui-control-sm bg-muted text-xs font-semibold text-foreground hover:bg-accent [&_svg]:size-4';
 
 /** One exported card port. It renders supplied state and never hydrates rows or creates a mutation engine. */
 export function FeedActionBar(props: FeedActionBarProps) {

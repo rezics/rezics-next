@@ -14,7 +14,8 @@ import { PatternStory } from '../../page';
 
 const target = { route: '/reading + books/文学' };
 const cursor = 'opaque/next+page==&context=retained%2F';
-const recordedBooks = recorded.reads.r0.body;
+// Keep one disclosed work beside titles without an admitted summary.
+const recordedBooks = { subjects: recorded.reads.r0.body.subjects.slice(1) };
 type State = 'ready' | 'failed' | 'empty' | 'omitted' | 'untargeted';
 
 function pageFor(id: string, state: State, long: boolean): SubjectPageData {

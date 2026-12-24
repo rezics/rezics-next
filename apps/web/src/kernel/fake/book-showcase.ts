@@ -130,7 +130,7 @@ function bookHistory() {
 
 function createBookVisit(scenario: BookScenario) {
   const votes = new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>();
-  const libraryEntries = new Map<string, { state: string; revision: number }>();
+  const libraryEntries = new Map<string, { state: string; revision: number; audience?: 'private' | 'public' }>();
   const history = scenario === 'entry-history' ? bookHistory() : undefined;
   if (scenario !== 'sparse')
     for (const { id } of [book, bookLong]) {
@@ -156,6 +156,10 @@ export function prepareBookShowcase(next: BookScenario = 'rich'): () => void {
     if (selected === visit) selectBookShowcase();
   };
 }
+export function bookStoryEntry(id: string) {
+  return selected.libraryEntries.get(id);
+}
+
 export const bookStorySubject = (state: BookScenario) =>
   state === 'sparse' ? bookSparse : state === 'long' ? bookLong : state === 'short' ? bookShort : book;
 
@@ -573,9 +577,13 @@ const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
   const revision = (libraryEntries.get(id!)?.revision ?? 0) + 1;
   const history = id === book.id ? visit.history : undefined;
   if (request.method === 'PUT') {
-    const body = (await request.json()) as { state: string };
+    const body = (await request.json()) as { state: string; audience?: 'private' | 'public' };
     history?.record(body.state, new Date().toISOString());
-    libraryEntries.set(id!, { state: body.state, revision });
+    libraryEntries.set(id!, {
+      state: body.state,
+      revision,
+      audience: body.audience ?? libraryEntries.get(id!)?.audience ?? 'private',
+    });
     return { status: 200, libraryEntry: entry(visit, id!, language(request)) };
   }
   libraryEntries.delete(id!);
@@ -632,7 +640,7 @@ const historyAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
   if (change.beforeState === null) return { status: 409, code: 'library_entry_state_restore_unavailable' };
   if (change.beforeState === current.state) return { status: 409, code: 'library_entry_state_restore_unchanged' };
   history.record(change.beforeState, new Date().toISOString(), 'library.entry.state.restore');
-  libraryEntries.set(book.id, { state: change.beforeState, revision: current.revision + 1 });
+  libraryEntries.set(book.id, { ...current, state: change.beforeState, revision: current.revision + 1 });
   const restored = entry(visit, book.id, language(request));
   history.replays.set(replayKey, restored);
   return { status: 200, libraryEntry: restored };
