@@ -172,8 +172,21 @@ html[data-client-load-failed]:not([data-hydrated]) [data-session-pending] {
         @apply rounded-e-lg;
       }
     }
+    /* Give whole labels the first choice of line. A long translation can take its own row. */
+    & > form:has([data-book-action='state']):not(:has([data-book-action='read'])),
+    & > [data-book-action='collection'] {
+      flex-basis: max-content;
+      max-width: 100%;
+    }
+    & [data-entry-state-control]:not(:has([data-book-action='read'])) [data-book-action='state'],
     & [data-book-action='collection'] {
-      @apply rounded-lg border border-input px-2;
+      @apply gap-1 rounded-lg px-1;
+    }
+    & [data-entry-state-control]:not(:has([data-book-action='read'])) [data-slot='select-value'] {
+      max-width: calc(100% - 1.25rem);
+    }
+    & [data-book-action='collection'] {
+      @apply border border-input;
     }
   }
 
