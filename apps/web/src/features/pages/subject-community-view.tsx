@@ -1,5 +1,14 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import { SortSelector, SortOption } from '@rezics/ui/sort-selector';
 import { SlidersHorizontal } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -49,6 +58,7 @@ import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
 import { SubjectRatingsAndReviews } from './subject-ratings-and-reviews';
+import { ActiveReviewCriterion, ReviewCriteria } from './subject-review-criteria';
 import { SubjectReviewRow } from './subject-review-row';
 import { rememberBookReviewReturn, restoreBookReviewReturn, revealBookReviewReturn } from './subject-review-history';
 import { FeedCardHeader } from '../feed/thread-card-menu';
@@ -501,10 +511,13 @@ function ReviewSearch({ href, request, question, locale, paged, reviewTotal, sou
   if (active?.q) firstPage.set('q', active.q);
   const unfiltered = new URLSearchParams(params);
   if (active?.q) unfiltered.set('q', active.q);
-  const filtered = new URLSearchParams(unfiltered);
-  if (question) filtered.set('ratingQuestionId', question.id);
-  if (question?.id === BOOK_REVIEW_QUESTION_ID && active?.stars !== undefined)
-    filtered.set('stars', String(active.stars));
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const criterionHref = (id?: string) => {
+    const next = new URLSearchParams(unfiltered);
+    if (id) next.set('ratingQuestionId', id);
+    if ((!id || id === BOOK_REVIEW_QUESTION_ID) && active?.stars !== undefined) next.set('stars', String(active.stars));
+    return queryHref(next);
+  };
   const clearStars = new URLSearchParams(unfiltered);
   if (active?.ratingQuestionId) clearStars.set('ratingQuestionId', active.ratingQuestionId);
   const starHref = (stars: BookReviewStarBand) => {
@@ -514,7 +527,14 @@ function ReviewSearch({ href, request, question, locale, paged, reviewTotal, sou
     return queryHref(next);
   };
   const navigate = (destination: string) => router?.navigate({ href: destination, resetScroll: !paged });
-  const followFilter = (event: MouseEvent<HTMLAnchorElement>) => followReviewLink(router, !paged, event);
+  const followFilter = (event: MouseEvent<HTMLAnchorElement>) => {
+    const details = event.currentTarget.closest('details');
+    followReviewLink(router, !paged, event);
+    if (details && event.defaultPrevented) {
+      details.open = false;
+      details.querySelector('summary')?.focus({ preventScroll: true });
+    }
+  };
   const ratingProps: ReviewRatingsProps = {
     locale,
     reviewTotal: active ? undefined : reviewTotal,
@@ -602,12 +622,22 @@ function ReviewSearch({ href, request, question, locale, paged, reviewTotal, sou
           </form>
         )}
         {request && (
-          <details className="min-w-0 max-w-full">
+          <details className="min-w-0 max-w-full" onToggle={(event) => setFiltersOpen(event.currentTarget.open)}>
             <DisclosureSummary className={cn(buttonVariants({ variant: 'outline' }), 'ui-control cursor-pointer')}>
               <SlidersHorizontal aria-hidden="true" />
               {m.search_filters({}, options)}
             </DisclosureSummary>
-            <ul className="mt-2 grid gap-1 pe-1 text-sm [&_a]:min-h-10 [&_a[aria-current=true]]:underline">
+            <ReviewCriteria
+              open={filtersOpen}
+              key={locale}
+              locale={locale}
+              question={question}
+              active={active?.ratingQuestionId}
+              href={criterionHref}
+              follow={followFilter}
+              actionClass={actionClass}
+            />
+            <ul className="mt-2 flex flex-wrap gap-x-5 text-sm [&_a]:min-h-11 [&_a[aria-current=true]]:underline">
               <li>
                 <a
                   className={actionClass}
@@ -630,40 +660,23 @@ function ReviewSearch({ href, request, question, locale, paged, reviewTotal, sou
                   </a>
                 </li>
               ))}
-              {(question || active?.ratingQuestionId) && (
-                <li>
-                  <a
-                    className={actionClass}
-                    href={queryHref(unfiltered)}
-                    onClick={followFilter}
-                    aria-current={(!active?.ratingQuestionId && active?.stars === undefined) || undefined}
-                  >
-                    {m.subject_book_review_any_criterion({}, options)}
-                  </a>
-                </li>
-              )}
-              {question && (
-                <li>
-                  <a
-                    className={actionClass}
-                    href={queryHref(filtered)}
-                    onClick={followFilter}
-                    aria-current={active?.ratingQuestionId === question.id || undefined}
-                  >
-                    {question.label}
-                  </a>
-                </li>
-              )}
             </ul>
           </details>
         )}
         {(active?.stars !== undefined || active?.ratingQuestionId || request?.cursor) && (
           <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-4 text-sm [&_a]:min-h-10">
             {active?.ratingQuestionId && (
-              <span className="font-medium wrap-anywhere">
-                {question && active.ratingQuestionId === question.id
-                  ? question.label
-                  : m.subject_book_review_filtered({}, options)}
+              <span className="flex flex-wrap items-center gap-x-3">
+                <strong className="wrap-anywhere">
+                  {question && active.ratingQuestionId === question.id ? (
+                    question.label
+                  ) : (
+                    <ActiveReviewCriterion key={active.ratingQuestionId} id={active.ratingQuestionId} locale={locale} />
+                  )}
+                </strong>
+                <a className={actionClass} href={criterionHref()} onClick={followFilter}>
+                  {m.subject_book_review_any_criterion({}, options)}
+                </a>
               </span>
             )}
             {active?.stars !== undefined && (
@@ -679,7 +692,7 @@ function ReviewSearch({ href, request, question, locale, paged, reviewTotal, sou
                 {m.subject_book_review_first({}, options)}
               </a>
             )}
-            {(active?.ratingQuestionId || (active?.q && active.stars !== undefined)) && (
+            {active?.q && (active.ratingQuestionId || active.stars !== undefined) && (
               <a className={actionClass} href={queryHref(params)} onClick={followFilter}>
                 {m.subject_book_review_reset({}, options)}
               </a>

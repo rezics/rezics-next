@@ -215,6 +215,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
       const addedId = index < atlasReviewExamples.length ? undefined : 3000 + index * 3;
       const threadId = bookId(addedId ?? (kind === 'review' ? 1000 : 1100) + index);
       const createdAt = example ? new Date(Date.UTC(2026, 9, 24 - index)).toISOString() : base.createdAt;
+      const voteCitation = example?.units != null ? { questionId: QUESTION, units: example.units, revision: 1 } : null;
       const row: ReturnType<typeof communityThread> = {
         ...base,
         id: threadId,
@@ -246,9 +247,10 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
           ),
           sha256: 'a'.repeat(64),
           availability: 'available',
-          voteCitation: example?.units != null ? { questionId: QUESTION, units: example.units, revision: 1 } : null,
+          voteCitation,
+          ...(voteCitation && example?.aspect ? { voteCitations: [voteCitation, example.aspect] } : {}),
         },
-        reactions: { upvote: 4 + index * 3, like: 19 - index, insightful: index + 1 },
+        reactions: { upvote: 4 + index * 3, like: Math.max(1, 19 - index), insightful: index + 1 },
         viewerReaction: member ? 'like' : null,
       };
       return id === book.id && kind === 'review' && index === 0 ? withShowcaseReviewReport(row, member) : row;

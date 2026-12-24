@@ -4,7 +4,7 @@ import { bookRatingText } from '../../../features/pages/book-rating-stars';
 import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures';
 import { bookReviewTitles } from '../../../kernel/fake/book-showcase';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
-import { standardRatingQuestion } from '../../../kernel/fake/ratings';
+import { reviewQuestions } from '../../../kernel/fake/ratings';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { BookStory, atView, bookReady, historyTo, openReadingStatus, visit } from '../../support/book-showcase-story';
@@ -250,18 +250,19 @@ export const CommunityReviewFilter: Story = {
     const controls = () =>
       within(context.canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!);
     await userEvent.click(await controls().findByText(m.search_filters(), { exact: true }));
-    const criterion = controls().getByRole('link', { name: standardRatingQuestion.label });
+    const pacing = reviewQuestions[1];
+    const criterion = await controls().findByRole('link', { name: pacing.label });
     await expect(criterion).toHaveAttribute(
       'href',
-      expect.stringContaining(`ratingQuestionId=${standardRatingQuestion.id}`),
+      expect.stringContaining(`ratingQuestionId=${pacing.id}`),
     );
     await userEvent.click(criterion);
     await atView(context, 'reviews');
+    await expect(await within(context.canvasElement).findByRole('link', { name: bookReviewTitles[10]! })).toBeVisible();
     const input = await within(context.canvasElement).findByRole('searchbox', { name: m.subject_book_review_search() });
     await userEvent.type(input, 'ending room{Enter}');
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.search_no_results())).toBeVisible();
-    await userEvent.click(controls().getByText(m.search_filters(), { exact: true }));
     await userEvent.click(controls().getByRole('link', { name: m.subject_book_review_any_criterion() }));
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[7]! })).toBeVisible();
     await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('ending room');

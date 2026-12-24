@@ -93,7 +93,7 @@ export function ThreadReviewContext({
                 ) : (
                   <>
                     <Star aria-hidden="true" className="size-3.5 shrink-0 fill-current text-brand" />
-                    <strong>{m.discussion_provenance_details_rating_units({ units }, options)}</strong>
+                    <strong className="shrink-0">{m.discussion_provenance_details_rating_units({ units }, options)}</strong>
                     {question ? (
                       <span className="min-w-0 text-muted-foreground">
                         <span className="sr-only">{m.thread_review_current_question({}, options)} </span>
