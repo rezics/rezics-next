@@ -217,6 +217,10 @@ export const automatic = {
 
 export const access = {
   manage: 'Access and activity',
+  short: 'Access',
+  reuse: 'Use recipient',
+  reuseHint: 'Or use a recipient below.',
+  another: 'Enter another ID',
   readers: (count: number) =>
     count === 0
       ? 'Only this profile'
@@ -266,7 +270,7 @@ export const access = {
   write: 'Can edit',
   history: 'Includes history',
   future: 'Current and future versions',
-  help: 'Ask the recipient for the Profile ID in their Vault settings. You both need to use the same server.',
+  help: 'Ask for the profile ID from Vault settings on the same server.',
   offline: 'Connect and sync with the same Vault server as the recipient to share access.',
   activity: 'Activity log',
   load: 'Load activity',
@@ -427,6 +431,10 @@ export const items = {
   restore: 'Restore from trash',
   redacted: 'This version is outside your access.',
   spent: 'Used',
+  availableCodes: (count: number, total: number) =>
+    count.toLocaleString() + ' of ' + total.toLocaleString() + (total === 1 ? ' code available' : ' codes available'),
+  exhausted: 'No codes left. Get new recovery codes from the service.',
+  recoveryNumber: (n: number) => 'Code ' + n.toLocaleString(),
   spend: 'Mark as used',
   usedHelp: 'Used codes stay marked in earlier versions.',
   merge: 'Review and merge',

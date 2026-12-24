@@ -240,7 +240,8 @@ when your host does not report screen lock.
 2. Add items. Use folders, tag records and related items to organize them. For an authenticator, enter the Base32
    key manually or choose **Import setup link** and paste an `otpauth://totp/` link. Review the account,
    issuer, algorithm, digits and period locally before saving. Treat the link like a password. Store
-   recovery codes one per line and mark each used code.
+   recovery codes one per line and mark each used code. The count tracks the codes you have
+   marked in Vault. Request replacements from the service when you run out.
    Keep private keys separate from certificate chains. Exported attachments and copied values are plaintext.
 3. Open **Settings** to export an encrypted backup containing history. Choose a destination in the
    file picker or find the JSON file in browser downloads if the picker is unavailable. Keep it outside
@@ -258,7 +259,9 @@ when your host does not report screen lock.
    In **Settings** name each device, then check the name, ID and last connection before revoking access.
    Encrypted names are visible to your unlocked clients and in the history device filter. A revoked device
    can keep its offline copy. To reconnect it, approve a new pairing.
-5. Under **Access and activity**, enter the recipient’s profile ID and choose one item or the entire vault.
+5. Open **Access and activity** (**Access** on narrow screens). Enter a profile ID from the same
+   server or choose **Use recipient** under **People with access**. This reuses only the profile ID.
+   Check the ID, choose one item or the entire vault and set the permissions for this share.
    For similar items, check the site, username and folder. If those also match, use **Check item ID**
    to compare the exact item with **Version details** in **All items**.
    Choose **Review access** and compare both public keys with the recipient’s **Settings** over a separate

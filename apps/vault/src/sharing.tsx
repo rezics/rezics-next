@@ -162,6 +162,9 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
   const [history, setHistory] = useState(false);
   const [selection, setSelection] = useState('');
   const [verified, setVerified] = useState(false);
+  const scope = useRef<HTMLSelectElement>(null);
+  const manual = useRef<HTMLInputElement>(null);
+  const [reused, setReused] = useState(false);
   const [recipientId, setRecipientId] = useState('');
   const recipientField = useFieldError();
   const [outcome, setOutcome] = useState<{ message: string; member: Member; epoch: number }>();
@@ -181,6 +184,23 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
     setVerified(false);
     clearError();
   };
+
+  function chooseRecipient(member?: Member) {
+    recipientField.clear();
+    clearError();
+    setOutcome(undefined);
+    setReused(!!member);
+    setRecipientId(member?.id ?? '');
+    // Reuse the ID only. Never carry an earlier scope or permissions to another share.
+    setSelection('');
+    setHistory(false);
+    setWrite(false);
+    requestAnimationFrame(() => {
+      const target = member ? scope.current : manual.current;
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'center' });
+    });
+  }
 
   function commit({ member, remove, key }: Review) {
     run(async () => {
@@ -204,6 +224,7 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
         readback && (remove ? !share : share && share.write === member.write && share.history === member.history);
       if (!remove) {
         setRecipientId('');
+        setReused(false);
         setSelection('');
         setHistory(false);
         setWrite(false);
@@ -224,7 +245,10 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
   return (
     <>
       {connected ? (
-        <FormSection title={access.sharing} description={access.help}>
+        <FormSection
+          title={access.sharing}
+          description={others.some((member) => !member.emergency) ? access.help + ' ' + access.reuseHint : access.help}
+        >
           <form
             className="grid gap-4"
             autoComplete="off"
@@ -248,21 +272,39 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
               });
             }}
           >
-            <Field
-              label={access.recipient}
-              name="id"
-              value={recipientId}
-              problem={recipientField.problem('id')}
-              onChange={(event) => {
-                recipientField.clear();
-                setRecipientId(event.target.value);
-              }}
-              required
-              disabled={pending}
-            />
+            {reused ? (
+              <div className="grid min-w-0 gap-2">
+                <Value label={access.recipient} value={recipientId} />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="ui-touch-target justify-self-start"
+                  disabled={pending}
+                  onClick={() => chooseRecipient()}
+                >
+                  {access.another}
+                </Button>
+              </div>
+            ) : (
+              <Field
+                ref={manual}
+                label={access.recipient}
+                name="id"
+                value={recipientId}
+                problem={recipientField.problem('id')}
+                onChange={(event) => {
+                  recipientField.clear();
+                  setRecipientId(event.target.value);
+                }}
+                required
+                disabled={pending}
+              />
+            )}
             <Label className="grid gap-2">
               {access.scope}
               <NativeSelect
+                ref={scope}
                 required
                 className="w-full"
                 value={selection}
@@ -338,18 +380,29 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
                   <p>{emergency.settings}</p>
                 ) : (
                   connected && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="ui-touch-target"
-                      disabled={pending}
-                      onClick={() => {
-                        clearError();
-                        setReview({ member, remove: true, key: reviewKey(view, member.item) });
-                      }}
-                    >
-                      {text.revoke}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="ui-touch-target"
+                        disabled={pending}
+                        onClick={() => chooseRecipient(member)}
+                      >
+                        {access.reuse}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="ui-touch-target"
+                        disabled={pending}
+                        onClick={() => {
+                          clearError();
+                          setReview({ member, remove: true, key: reviewKey(view, member.item) });
+                        }}
+                      >
+                        {text.revoke}
+                      </Button>
+                    </div>
                   )
                 )}
               </div>
@@ -367,7 +420,7 @@ export function Sharing({ view, connected }: { view: View; connected: boolean })
             <div className="grid gap-2">
               <Target groups={groups} ambiguous={ambiguous} item={review.member.item} />
               <Consequences review={review} members={others} />
-              <Recipient member={review.member} />
+              <Value label={access.recipient} value={review.member.id} />
             </div>
             {!review.remove && !stale && (
               <>

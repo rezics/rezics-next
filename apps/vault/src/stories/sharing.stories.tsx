@@ -7,6 +7,20 @@ import { VaultPreview, openItem, type Story } from './preview';
 export default { title: 'Access/Sharing', id: 'sharing', component: VaultPreview } satisfies Meta<typeof VaultPreview>;
 
 export const ManageItemAccess: Story = { name: 'Manage item access', args: { page: 'access' } };
+export const ExistingRecipient: Story = {
+  name: 'Share again with an existing recipient',
+  args: { page: 'access' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('checkbox', { name: access.allowWrite }));
+    await userEvent.click(canvas.getByRole('checkbox', { name: access.includeHistory }));
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: access.scope }), 'vault');
+    await userEvent.click(canvas.getByRole('button', { name: access.reuse }));
+    await expect(canvas.getByRole('combobox', { name: access.scope })).toHaveValue('');
+    await expect(canvas.getByRole('checkbox', { name: access.allowWrite })).not.toBeChecked();
+    await expect(canvas.getByRole('checkbox', { name: access.includeHistory })).not.toBeChecked();
+    await expect(canvas.getByRole('button', { name: access.review })).toBeDisabled();
+  },
+};
 export const EmergencyContacts: Story = {
   name: 'Emergency contacts',
   args: { scenario: 'emergency', page: 'settings' },

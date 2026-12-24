@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { CertificateDetails } from './certificates';
 import { AuthenticatorCode } from './authenticator-code';
-import { ArrowDown, ArrowUpRight, Download, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, CircleCheck, Download, Pencil, Trash2, Undo2 } from 'lucide-react';
 import type { Entry, View } from '@rezics/vault';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -21,18 +21,25 @@ function RecoveryCodes({ view, row, canSpend }: { view: View; row: Entry; canSpe
       .map((code) => code.trim())
       .filter(Boolean),
   );
+  const available = [...codes].filter((code) => !spent.has(code)).length;
   return (
-    <div className="grid gap-3">
-      <p className="text-xs text-muted-foreground">{items.usedHelp}</p>
+    <div className="grid">
+      <div className="grid gap-1 pb-2">
+        <p role="status" className="font-semibold">
+          {available ? items.availableCodes(available, codes.size) : items.exhausted}
+        </p>
+        <p className="text-xs text-muted-foreground">{items.usedHelp}</p>
+      </div>
       {[...codes].map((code, index) => (
-        <div className="grid gap-2" key={index}>
+        <div className="grid gap-2 border-t py-3 last:pb-0" key={index}>
           {spent.has(code) ? (
-            <span>
-              {index + 1} · {items.spent}
+            <span className="flex items-center gap-2 text-sm text-muted-foreground">
+              <CircleCheck className="size-4" aria-hidden />
+              {items.recoveryNumber(index + 1)} · {items.spent}
             </span>
           ) : (
             <>
-              <Value label={kinds.recovery + ' · ' + (index + 1)} value={code} secret />
+              <Value label={items.recoveryNumber(index + 1)} value={code} secret />
               {canSpend && (
                 <Button
                   variant="outline"
