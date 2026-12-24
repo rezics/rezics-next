@@ -9,6 +9,7 @@ import recordedProfile from '../../../kernel/recorded/agent-page.json';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { PageStory } from '../../page';
+import { selectSettingsCategory } from '../settings/category-navigation';
 
 const meta = {
   title: 'Account/Profile/Profile Editor',
@@ -508,6 +509,21 @@ export const SettingsVisitorPreview: Story = {
     await expect(previewReads?.pages).toEqual([false, false]);
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(name).toHaveValue(updated);
+    const activity = await selectSettingsCategory(
+      context.canvasElement,
+      m.settings_public_activity_heading(),
+      'keyboard',
+    );
+    const activityTrigger = await activity.findByRole('button', { name: m.settings_profile_visitor_preview() });
+    activityTrigger.focus();
+    await userEvent.keyboard('{Enter}');
+    const preview = within(await body.findByRole('dialog', { name: m.settings_profile_visitor_preview() }));
+    await preview.findByRole('heading', { level: 1, name: updated });
+    window.history.back();
+    await waitFor(() => expect(name).toBeVisible());
+    await waitFor(() => expect(body.queryByRole('dialog')).toBeNull());
+    await expect(activityTrigger).not.toBeInTheDocument();
     await expect(name).toHaveValue(updated);
   },
   render: () => (

@@ -38,7 +38,10 @@ Use the same fragment, focus and draft rules as the rail. Keep public list choic
 defaults and per-Collection visibility. Offer one retry for an initial failed Collection read. Once a page
 has loaded, keep refreshing from the start available separately from retrying a continuation.
 
-Profile and Public activity share one editor, but either can open first. Each edit or unresolved command
+Profile and Public activity share one editor, but either can open first. Confirm each save against its own
+fields. A draft in the other section retains its departure warning without changing the confirmed result.
+Only the active section mounts the signed-out preview. Back closes it when the section changes.
+Each edit or unresolved command
 points to its own section. Canceling departure preserves the current section and restores the initiating
 control. If that control disappeared with the phone Menu, focus falls back to the first review link or the
 Settings header.

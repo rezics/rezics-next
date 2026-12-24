@@ -1,3 +1,4 @@
+import { useLocation } from '@tanstack/react-router';
 import { useId, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -13,7 +14,7 @@ import { m } from '../paraglide/messages.js';
 import { ProfileFeedback, PublishedProfileActions } from './profile';
 import { usePublicActivityNavigation } from './profile-navigation';
 import { profileChanges, profilePatchAdmitted, profileFieldAdmitted } from './profile-model';
-import type { ProfileEditor } from './profile-write';
+import { profileForScope, type ProfileEditor } from './profile-write';
 import { useProfileEditor } from './profile-write-query';
 import type { SettingsContentFailureReader } from './ports/content';
 import { usePreferenceRetry } from './preferences';
@@ -21,16 +22,20 @@ import { usePreferenceRetry } from './preferences';
 export function PublicViewsSection({ mediaFailure }: { mediaFailure: SettingsContentFailureReader }) {
   const { editor, readable, writable, isCurrent } = useProfileEditor(mediaFailure);
   usePublicActivityNavigation(editor, writable, isCurrent);
-  return <PublicViewsCard editor={editor} readable={readable} writable={writable} />;
+  const location = useLocation();
+  const previewActive = new URL(location.publicHref, 'https://rezics.local').hash === '#public-activity';
+  return <PublicViewsCard previewActive={previewActive} editor={editor} readable={readable} writable={writable} />;
 }
 
 export function PublicViewsCard({
   editor,
   writable = true,
+  previewActive = false,
   readable,
 }: {
   editor: ProfileEditor;
   writable?: boolean;
+  previewActive?: boolean;
   readable?: boolean;
 }) {
   const state = useSyncExternalStore(editor.subscribe, editor.snapshot, editor.snapshot);
@@ -41,13 +46,7 @@ export function PublicViewsCard({
   const busy = state.phase === 'saving' || state.phase === 'reloading';
   const closed = !writable || state.readAuthority !== 'allowed' || state.phase === 'unavailable';
   const viewsPatch =
-    profile && state.known
-      ? profileChanges(state.known, {
-          ...state.known,
-          publicViews: profile.publicViews,
-          ...(profile.kind === 'organization' ? { speakersListed: profile.speakersListed } : {}),
-        })
-      : {};
+    profile && state.known ? profileChanges(state.known, profileForScope(state.known, profile, 'views')) : {};
   const changed = Object.keys(viewsPatch).length > 0;
   const canSubmitPatch = changed && profilePatchAdmitted(viewsPatch, state.editing);
   const viewLabels = {
@@ -140,7 +139,7 @@ export function PublicViewsCard({
             )}
             <ProfileFeedback editor={editor} scope="views" writable={writable} readable={canRead} showReaderReload />
           </div>
-          {profile && <PublishedProfileActions state={state} />}
+          {previewActive && profile && <PublishedProfileActions state={state} />}
         </div>
       </ContentSectionBody>
     </ContentSection>

@@ -16,6 +16,22 @@ import { preferenceRetryDeadline, type SettingsAmbient } from './ports/ambient';
 import type { SettingsContentFailureReader } from './ports/content';
 
 export type ProfileScope = 'profile' | 'views';
+export function profileForScope(known: ProfileValues, draft: ProfileValues, scope: ProfileScope): ProfileValues {
+  return scope === 'profile'
+    ? {
+        ...known,
+        displayName: draft.displayName,
+        biography: draft.biography,
+        avatar: draft.avatar,
+        links: draft.links,
+      }
+    : {
+        ...known,
+        publicViews: draft.publicViews,
+        ...(known.kind === 'organization' ? { speakersListed: draft.speakersListed } : {}),
+      };
+}
+
 export type ProfileAttempt = Readonly<{
   before: ProfileValues;
   patch: ProfilePatch;
@@ -297,20 +313,7 @@ export class ProfileEditor {
       return;
     const { known, draft, attempt, phase } = this.state;
     if (this.pending || !known || !draft || attempt || ['saving', 'reloading', 'unavailable'].includes(phase)) return;
-    const after: ProfileValues =
-      scope === 'profile'
-        ? {
-            ...known,
-            displayName: draft.displayName,
-            biography: draft.biography,
-            avatar: draft.avatar,
-            links: draft.links,
-          }
-        : {
-            ...known,
-            publicViews: draft.publicViews,
-            ...(known.kind === 'organization' ? { speakersListed: draft.speakersListed } : {}),
-          };
+    const after = profileForScope(known, draft, scope);
     if (scope === 'profile' && Object.keys(profileFieldErrors(after)).length) {
       this.update({ phase: 'review', scope });
       return;
@@ -437,7 +440,8 @@ export class ProfileEditor {
       const commandAcknowledged = acknowledged || this.state.acknowledged;
       const rebased = rebaseProfile(commandAcknowledged || confirmed ? attempt.after : attempt.before, draft, values);
       const nextDraft = this.preserveLaterEdits(rebased, draft);
-      const hasDraftChanges = Object.keys(profileChanges(values, nextDraft)).length > 0;
+      const submittedDraft = profileForScope(values, nextDraft, attempt.scope);
+      const hasDraftChanges = Object.keys(profileChanges(values, submittedDraft)).length > 0;
       this.update({
         known: values,
         draft: nextDraft,
