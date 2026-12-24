@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { useState, type ComponentProps } from 'react';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { PatternStory } from '../../page';
 import { AppShell } from '../../../shell/shell';
@@ -205,6 +206,20 @@ export const CreationReview: Story = {
       'Rate adaptation fidelity independently.',
     );
     await userEvent.type(canvas.getByLabelText(m.home_question_label()), 'Adaptation fidelity');
+    const step = canvas.getByLabelText(m.rw_governance_step());
+    const review = canvas.getByRole('button', { name: m.realm_question_review_definition() });
+    await userEvent.clear(step);
+    await userEvent.type(step, '3');
+    await expect(review).toBeDisabled();
+    await expect(step).toHaveAttribute('aria-invalid', 'true');
+    await userEvent.clear(step);
+    await userEvent.type(step, '2');
+    const scores = canvas.getByRole('list', { name: m.realm_question_management_units() });
+    await expect(
+      within(scores)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([0, 2, 4, 6, 8, 10].map((value) => new Intl.NumberFormat(getLocale()).format(value)));
     await userEvent.click(canvas.getByRole('button', { name: m.realm_question_review_definition() }));
     await expect(canvas.getByRole('button', { name: m.realm_question_confirm_create() })).toBeVisible();
   },

@@ -24,6 +24,7 @@ import {
   captureQuestionManagementIntent,
   questionManagementIntentMatchesPage,
   validQuestionManagementBody,
+  validDefinitionScale,
 } from './intent';
 import type {
   ManagementQuestion,
@@ -109,6 +110,33 @@ function grainLabel(grain: 'work' | 'release' | 'episode' | 'character') {
   }
 }
 
+const newScale = { min: 0, max: 10, displayStep: 1 };
+
+function ScoreChoices({ scale }: { scale: QuestionDefinitionInput['scale'] }) {
+  const { min, max, displayStep } = scale;
+  const count = (max - min) / displayStep + 1;
+  const number = new Intl.NumberFormat(getLocale());
+  if (!Number.isSafeInteger(count) || count < 1 || count > 21) {
+    return m.rating_native_scale({
+      min: number.format(min),
+      max: number.format(max),
+      step: number.format(displayStep),
+    });
+  }
+  return (
+    <ol
+      aria-label={m.realm_question_management_units()}
+      className="flex w-fit max-w-full flex-wrap gap-y-1 rounded-md bg-muted p-1 text-sm font-medium tabular-nums"
+    >
+      {Array.from({ length: count }, (_, index) => (
+        <li className="min-w-7 px-1 py-0.5 text-center" key={index}>
+          {number.format(min + index * displayStep)}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function QuestionManagementInspection({
   question,
   onHeading,
@@ -121,16 +149,24 @@ export function QuestionManagementInspection({
       <div className="space-y-1">
         <p id="realm-question-selected-status" className="text-sm font-medium text-muted-foreground">
           {grainLabel(question.grain)} ·{' '}
-          {question.lifecycle.state === 'active'
-            ? m.realm_question_management_active()
-            : m.realm_question_management_retired()}
+          <span
+            className={
+              question.lifecycle.state === 'retired'
+                ? 'rounded bg-muted px-2 py-1 font-semibold text-foreground'
+                : undefined
+            }
+          >
+            {question.lifecycle.state === 'active'
+              ? m.realm_question_management_active()
+              : m.realm_question_management_retired()}
+          </span>
         </p>
         <h2
           ref={onHeading}
           tabIndex={-1}
           id="realm-question-selected-heading"
           aria-describedby="realm-question-selected-status"
-          className="scroll-mt-24 text-xl font-semibold leading-snug tracking-tight sm:text-2xl"
+          className="w-fit max-w-full scroll-mt-24 text-xl font-semibold leading-snug tracking-tight sm:text-2xl"
         >
           <bdi>{question.label}</bdi>
         </h2>
@@ -144,16 +180,15 @@ export function QuestionManagementInspection({
         </div>
         <div className="space-y-1">
           <dt className="text-sm font-medium text-muted-foreground">{m.realm_question_management_units()}</dt>
-          <dd className="tabular-nums">
-            {question.scale.min}–{question.scale.max} ·{' '}
-            {m.realm_question_management_display_step({ step: String(question.scale.displayStep) })}
+          <dd>
+            <ScoreChoices scale={question.scale} />
           </dd>
           {question.scale.min === 0 ? (
             <dd className="text-sm text-muted-foreground">{m.realm_question_management_zero()}</dd>
           ) : null}
         </div>
       </dl>
-      <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.realm_question_answers()}</p>
+
       <details className="text-sm">
         <NativeDisclosureSummary className="w-fit max-w-full cursor-pointer py-2 font-medium">
           {m.realm_question_management_definition_revision({ revision: String(question.revision) })}
@@ -295,7 +330,7 @@ export function QuestionManagementContent({
     meaning: '',
     label: '',
     grain: 'release',
-    scale: { min: 0, max: 20, displayStep: 1 },
+    scale: newScale,
   });
   const [definition, setDefinition] = useState(() => restoredDefinition ?? freshDefinition());
   const [captionOpen, setCaptionOpen] = useState(restoredCaption !== null);
@@ -307,6 +342,7 @@ export function QuestionManagementContent({
   const lifecycleAction = page.selected?.question.lifecycle.state === 'active' ? 'retire' : 'restore';
   const lifecycleState = commandStates[lifecycleAction] ?? 'idle';
   const actionBusy = Object.values(commandStates).some((state) => state === 'sending');
+  const scaleValid = validDefinitionScale(definition.scale);
   const createValid = validQuestionManagementBody('create', definition);
   const captionValid =
     page.selected !== null &&
@@ -319,15 +355,17 @@ export function QuestionManagementContent({
     (definition.meaning.length > 0 ||
       definition.label.length > 0 ||
       definition.grain !== 'release' ||
-      definition.scale.min !== 0 ||
-      definition.scale.max !== 20 ||
-      definition.scale.displayStep !== 1);
+      definition.scale.min !== newScale.min ||
+      definition.scale.max !== newScale.max ||
+      definition.scale.displayStep !== newScale.displayStep);
   const captionDirty = captionOpen && caption !== (page.selected?.question.label ?? '');
   const dirty = createDirty || captionDirty || lifecycleConfirm !== null;
 
   useEffect(() => {
-    if (createOpen) createHeading.current?.focus();
-    else if (focusCreateTriggerOnReturn.current) {
+    if (createOpen) {
+      createHeading.current?.focus();
+      createHeading.current?.scrollIntoView?.({ block: 'start' });
+    } else if (focusCreateTriggerOnReturn.current) {
       focusCreateTriggerOnReturn.current = false;
       createButton.current?.focus();
     }
@@ -441,9 +479,12 @@ export function QuestionManagementContent({
       <header className="space-y-2 border-b pb-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <GovernanceReturn realmId={page.realmId} section={canManage ? 'publishing' : undefined} />
-          <p className="min-w-0 text-xs text-muted-foreground">
-            {m.realm_review_realm()} <bdi className="select-all font-mono">{page.realmId}</bdi>
-          </p>
+          <details className="min-w-0 text-xs text-muted-foreground">
+            <NativeDisclosureSummary className="min-h-9 w-fit cursor-pointer">
+              {m.realm_review_realm()}
+            </NativeDisclosureSummary>
+            <bdi className="block select-all font-mono">{page.realmId}</bdi>
+          </details>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <PageHeading className="text-2xl font-semibold tracking-tight sm:text-3xl">
@@ -512,9 +553,8 @@ export function QuestionManagementContent({
                   </div>
                   <div>
                     <dt className="text-sm text-muted-foreground">{m.realm_question_management_units()}</dt>
-                    <dd className="tabular-nums">
-                      {definition.scale.min}–{definition.scale.max} ·{' '}
-                      {m.realm_question_management_display_step({ step: String(definition.scale.displayStep) })}
+                    <dd className="mt-1">
+                      <ScoreChoices scale={definition.scale} />
                     </dd>
                   </div>
                 </dl>
@@ -610,6 +650,16 @@ export function QuestionManagementContent({
                       <Input
                         type="number"
                         min={key === 'min' ? 0 : 1}
+                        aria-invalid={
+                          (!scaleValid &&
+                            (key === 'displayStep' ||
+                              !Number.isSafeInteger(definition.scale[key]) ||
+                              definition.scale[key] < 0 ||
+                              definition.scale[key] > 20 ||
+                              definition.scale.min >= definition.scale.max)) ||
+                          undefined
+                        }
+                        aria-describedby="question-scale-hint"
                         max={20}
                         step={1}
                         required
@@ -626,9 +676,15 @@ export function QuestionManagementContent({
                       />
                     </label>
                   ))}
-                  <p id="question-scale-hint" className="text-sm text-muted-foreground @min-[18rem]:col-span-3">
-                    {m.rw_governance_scale()}
-                  </p>
+                  <div className="space-y-2 @min-[18rem]:col-span-3" aria-live="polite">
+                    {scaleValid && <ScoreChoices scale={definition.scale} />}
+                    <p
+                      id="question-scale-hint"
+                      className={scaleValid ? 'text-sm text-muted-foreground' : 'text-sm font-medium text-destructive'}
+                    >
+                      {m.rw_governance_scale()}
+                    </p>
+                  </div>
                 </fieldset>
                 <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                   <Button
@@ -742,6 +798,7 @@ export function QuestionManagementContent({
                           revision: String(page.selected.question.labelRevision),
                         })}
                       </p>
+                      <p className="text-sm text-muted-foreground">{m.realm_question_answers()}</p>
                       {captionReview ? (
                         <dl className="space-y-3 border-s-2 ps-4">
                           <div>

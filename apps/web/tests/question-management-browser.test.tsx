@@ -143,7 +143,7 @@ test('creation needs a deliberate review and confirmation, and focus returns to 
         meaning: 'Judge the adaptation independently of its source.',
         label: 'Adaptation fidelity',
         grain: 'release',
-        scale: { min: 0, max: 20, displayStep: 1 },
+        scale: { min: 0, max: 10, displayStep: 1 },
       },
     ]);
     await act(async () => button(host, m.container_lifecycle_cancel()).click());
