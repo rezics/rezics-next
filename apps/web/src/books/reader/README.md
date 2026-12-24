@@ -777,3 +777,10 @@ serving origin and the account confirmed by its own persistent Website session. 
 operation obtains the existing exact offer directly. The offline view serves the retained exact chapter
 after checking the same session binding and file integrity. Its library omits damaged records. A confirmed
 signed-out session has its own library. Origin and account changes retire access to the previous scope.
+
+The Website supplies Atlas rendering and manuscript Subject reads through `HostedBookReader`. Its
+`BookReaderSurface` and the document body in `threads/reading-body.tsx` also run in the packaged reader.
+Keep server functions and interactive thread boards in their online callers. The standalone library reads
+once on entry. Inside a chapter, opening Downloaded chapters requests the list. Each link names both the
+chapter and publication and **More actions** reveals removal for that row. A failed removal leaves the
+link available. The exact address remains the sole selection and removal key.
