@@ -27,10 +27,13 @@ type Options = { headers: Record<string, string>; fetch: { cache: 'no-store'; si
 type Result<T> = Promise<{ data: T | null; status: number; error?: unknown }>;
 type LikesClient = {
   get(options: Options & { query: Omit<Read, 'subject'> }): Result<LikePage>;
-  (target: { targetKind: LikeTarget['kind'] }): (id: { id: string }) => {
-    put(body: { audience: RecordAudience }, options: Options): Result<void>;
-    delete(body: undefined, options: Options): Result<void>;
-  };
+  (target: { targetKind: LikeTarget['kind'] }): Record<
+    string,
+    {
+      put(body: { audience: RecordAudience }, options: Options): Result<void>;
+      delete(body: undefined, options: Options): Result<void>;
+    }
+  >;
 };
 
 function nativeLikes() {
@@ -107,7 +110,8 @@ export const writeLike = createServerFn({ method: 'POST' })
       headers: { authorization: session.authorization, 'idempotency-key': JSON.stringify(data.key) },
       fetch: { cache: 'no-store', signal: request.signal },
     };
-    const route = nativeLikes()({ targetKind: data.target.kind })({ id: data.target.id });
+    // Calling Eden's "post" segment invokes HTTP POST. Select the validated UUID as a path property instead.
+    const route = nativeLikes()({ targetKind: data.target.kind })[data.target.id]!;
     const result =
       data.audience === null
         ? await route.delete(undefined, options)

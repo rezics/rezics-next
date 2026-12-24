@@ -45,6 +45,11 @@
     'reader-spanish': 'es',
   });
 
+  localeLinks('pages-subjects-subject', 'pages-subjects-subject--signed-in', {
+    'overview-reactions-english': 'en',
+    'overview-reactions-chinese': 'zh-Hans',
+  });
+
   const conflict = 'pages-community-edit-conflict-inspection';
   localeLinks(conflict, `${conflict}--inspect-sections`, {
     'english-inspection': 'en',

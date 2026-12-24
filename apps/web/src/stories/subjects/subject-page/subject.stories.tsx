@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { likeVisit } from '../../support/like-visit';
 import { openReadingStatus } from '../../support/book-showcase-story';
 import { m } from '../../../paraglide/messages.js';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
@@ -87,16 +88,17 @@ async function subjectReady(context: { canvasElement: HTMLElement }) {
   for (const cover of covers) await expect(cover).toHaveAttribute('data-state', 'placeholder');
 }
 
+const member = likeVisit(false);
 export const SignedIn: Story = {
   name: 'Member',
   parameters: {
     docs: {
       codePanel: true,
-      source: { code: '<PageStory visitor="Signed In" path={pagePaths.subject} />' },
+      source: { code: '<PageStory visitor="Signed In" {...likeVisit(false)} path={pagePaths.subject} />' },
     },
   },
   play: subjectReady,
-  render: () => <PageStory visitor="Signed In" path={pagePaths.subject} />,
+  render: () => <PageStory visitor="Signed In" {...member} path={pagePaths.subject} />,
 };
 export const SignedOut: Story = {
   name: 'Signed out',
@@ -179,18 +181,6 @@ export const CollectionMenuOpen: Story = {
       within(sheet as HTMLElement).getByRole('heading', { name: m.library_subject_chooser_heading() }),
     ).toBeVisible();
   },
-  render: () => <PageStory visitor="Signed In" path={pagePaths.subject} />,
-};
-
-export const OverviewReactionsEnglish: Story = {
-  globals: { locale: 'en' },
-  play: pageReady,
-  render: () => <PageStory visitor="Signed In" path={pagePaths.subject} />,
-};
-
-export const OverviewReactionsChinese: Story = {
-  globals: { locale: 'zh-Hans' },
-  play: pageReady,
   render: () => <PageStory visitor="Signed In" path={pagePaths.subject} />,
 };
 
