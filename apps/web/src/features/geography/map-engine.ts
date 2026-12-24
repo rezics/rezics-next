@@ -175,6 +175,72 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
   let ready = false;
   let failed = false;
 
+  // Labels use the admitted result text even when the style has no glyphs or tiles.
+  const captions = container.ownerDocument.createElement('div');
+  captions.className = 'rezics-geo-captions';
+  captions.setAttribute('aria-hidden', 'true');
+  container.append(captions);
+
+  const labelBoxes = new Map<string, DOMRect>();
+  function clearLabels() {
+    labelBoxes.clear();
+    captions.replaceChildren();
+  }
+
+  function labelPoints() {
+    clearLabels();
+    if (!overlay?.visible || failed || viewportMoving) return;
+    const pins = features.flatMap(({ geometry, id, label }) => {
+      if (geometry.type !== 'Point') return [];
+      const [lng, lat] = geometry.coordinates;
+      if (lng === undefined || lat === undefined) return [];
+      const point = map.project([lng, lat]);
+      return [{ id, label, point }];
+    });
+    const occupied = pins.map(({ point: { x, y } }) => new DOMRect(x - 10, y - 10, 20, 20));
+    const width = container.clientWidth;
+    const height = container.clientHeight;
+    const visible = pins.filter(({ point: { x, y } }) => x >= 0 && x <= width && y >= 0 && y <= height);
+    const candidates = visible.map(({ id, label, point }) => {
+      const caption = container.ownerDocument.createElement('span');
+      caption.textContent = label;
+      caption.dir = 'auto';
+      if (id === selectedId) caption.className = 'selected';
+      captions.append(caption);
+      return { id, point, caption };
+    });
+    candidates.sort((a, b) => Number(b.id === selectedId) - Number(a.id === selectedId));
+    for (const {
+      id,
+      caption,
+      point: { x, y },
+    } of candidates) {
+      const w = caption.offsetWidth;
+      const h = caption.offsetHeight;
+      const left = Math.round(x - w / 2);
+      const box = [y + 12, y - 12 - h]
+        .map((top) => new DOMRect(left, Math.round(top), w, h))
+        .find(
+          (rect) =>
+            rect.left >= 4 &&
+            rect.right <= width - 4 &&
+            rect.top >= 4 &&
+            rect.bottom <= height - 4 &&
+            !occupied.some(
+              (r) => rect.left < r.right && rect.right > r.left && rect.top < r.bottom && rect.bottom > r.top,
+            ),
+        );
+      if (!box) {
+        caption.remove();
+        continue;
+      }
+      occupied.push(box);
+      labelBoxes.set(id, box);
+      caption.style.left = box.x + 'px';
+      caption.style.top = box.y + 'px';
+    }
+  }
+
   function reportViewport(source: GeoMapViewport['source']) {
     if (failed) return;
     const center = map.getCenter();
@@ -195,6 +261,7 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
   }
 
   function replaceOverlay() {
+    clearLabels();
     const prior = overlay;
     overlay = null;
     if (prior) {
@@ -228,6 +295,7 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
         installLayers(map, next.sourceId);
         next.visible = true;
         updateSelection(next);
+        labelPoints();
       })
       .catch(() => {
         if (overlay === next) fail(false);
@@ -285,6 +353,9 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
     if (!overlay?.visible || failed) return;
     const { featureIds } = overlay;
     const { x, y } = point;
+    for (const [id, box] of labelBoxes) {
+      if (x >= box.left && x <= box.right && y >= box.top && y <= box.bottom) return id;
+    }
     const radius = 6;
     const rows = map.queryRenderedFeatures(
       [
@@ -303,7 +374,7 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
     options.onFailure(accessDenied);
   }
 
-  map.on('load', () => {
+  map.once('style.load', () => {
     if (failed) return;
     ready = true;
     replaceOverlay();
@@ -321,6 +392,7 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
   map.on('movestart', () => {
     if (!ready || failed) return;
     viewportMoving = true;
+    clearLabels();
     // A cluster response owns its settled frame. Feature pins retain their independent result window.
     clusters = undefined;
     clearClusters();
@@ -328,6 +400,7 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
   });
   map.on('moveend', (event: MapMovementEvent & { rezicsGeographyMove?: boolean }) => {
     viewportMoving = false;
+    labelPoints();
     if (ready) reportViewport(event.rezicsGeographyMove ? 'programmatic' : 'user');
   });
   map.on('mousemove', ({ point }) => {
@@ -354,6 +427,7 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
       failed = true;
       overlay = null;
       clearClusters(false);
+      captions.remove();
       observer.disconnect();
       map.remove();
     },
@@ -378,6 +452,7 @@ export function createGeoMap(container: HTMLElement, options: GeoMapOptions): Ge
         if (ready) replaceOverlay();
       } else if (overlay?.visible) {
         updateSelection(overlay);
+        labelPoints();
       }
     },
     setClusters(nextClusters) {

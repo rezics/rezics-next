@@ -49,3 +49,31 @@
     min-block-size: 44px;
   }
 }
+
+.rezics-geo-captions {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.rezics-geo-captions span {
+  position: absolute;
+  width: max-content;
+  max-width: min(13rem, 60%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: #fffffff2;
+  color: #195a83;
+  font:
+    600 0.875rem/1.4 system-ui,
+    sans-serif;
+  box-shadow: 0 1px 3px #0002;
+}
+
+.rezics-geo-captions .selected {
+  background: #873506;
+  color: white;
+}

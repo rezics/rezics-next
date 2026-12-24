@@ -10,18 +10,22 @@ same command and idempotency key for retry. A confirmed receipt triggers a curre
 session witness. Current Inbox visibility and the optional area-subscription preference follow the
 [Content notification contract](../../../../services/kernel/src/content/README.md#notifications).
 
-The ordinary visit starts with saved conditions. **Follow this area** opens the prefilled editor above them.
+The ordinary visit starts with saved conditions. **Follow this area** moves a matching saved area to the top
+so the reader can manage or resume it. For a new area, it opens the prefilled editor above the list.
 Retrying the initial inventory keeps the map prefill. After saving or cancelling, **New subscription** starts blank.
 Show the purpose of subscriptions during creation and on first use. Hide an empty saved list during creation.
-For a ready inventory, keep the original map area ID separate from the draft and identify matching saved
-conditions. **View on map** opens Geography with only that validated area ID, even after changing the draft
-or saving a radius. Geography checks access there. The inventory never looks up a name or puts a radius in a
-link. Withhold map and Subject links during a write and until an uncertain command settles.
+For a ready inventory, resolve the original and saved area names together through the current reader’s
+Geography placements. This optional read never blocks the form. Show the exact ID when a name is unavailable
+or shared by different saved areas. Never infer the name from a draft or accept one in the URL.
+
+Each saved area offers **View on map** with only that area ID. Keep the original return separate while editing
+or when no saved area matches, including after saving a radius. Geography checks access on return.
+Never put a radius in a link. Withhold map and Subject links during a write and until an uncertain command settles.
 
 At the 20-condition limit, keep edit and delete available and explain how to make room. Only one editor owns
 a draft. Switching condition type preserves both drafts and submits only the visible fields. Latitude and longitude
-are labelled separately and serialized as longitude then latitude. The inventory supplies area IDs, so link each
-ID to its Subject without adding per-row reads. Confirm deletion against the exact saved condition.
+are labelled separately and serialized as longitude then latitude. Link each saved area to its
+Subject by ID without adding per-row reads. Confirm deletion against the exact saved condition.
 
 On phone and desktop, opening an editor from the inventory focuses its heading. Cancelling returns to its opener,
 or to **New subscription** for a direct map entry. Cancelling deletion returns to the saved row’s delete button.

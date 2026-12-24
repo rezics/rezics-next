@@ -60,7 +60,7 @@ type GeographyStoryControls = {
 };
 const storyControls = new WeakMap<HTMLElement, GeographyStoryControls>();
 
-function GeographyExample({ paged = false }: { paged?: boolean }) {
+function GeographyExample({ paged = false, offlineMap = false }: { paged?: boolean; offlineMap?: boolean }) {
   // The map and shell must observe the same camera replacements, panel visits and returns.
   const { history } = useRouter();
   const href = useSyncExternalStore(history.subscribe, () => history.location.href);
@@ -77,7 +77,11 @@ function GeographyExample({ paged = false }: { paged?: boolean }) {
     setDenied(true);
   }, []);
   const [port] = useState<GeoReaderPort>(() => ({
-    basemap: mapFixture.basemap,
+    basemap: offlineMap
+      ? async () => {
+          throw new Error('No regional map available');
+        }
+      : mapFixture.basemap,
     async query(query, signal) {
       queries.current.push(query);
       if (hold.current) await hold.current;
@@ -303,6 +307,11 @@ let copiedAddress: string | undefined;
 
 export const SearchPlaces: Story = {
   parameters: { shell: true },
+};
+
+export const SearchWithoutBasemap: Story = {
+  parameters: { shell: true },
+  args: { offlineMap: true },
 };
 
 export const FromSearch: Story = {
@@ -551,12 +560,12 @@ export const UpdateWhileReading: Story = {
     try {
       await changeLayer(canvas, 'cities');
       await canvas.findByRole('progressbar');
-      expect(canvas.getByText(venueLabel)).toBeVisible();
+      expect(canvas.getByRole('button', { name: venueResult })).toBeVisible();
       expect(canvas.getByText(m.rw_geography_updating())).toBeVisible();
     } finally {
       release();
     }
-    await waitFor(() => expect(canvas.queryByText(venueLabel)).toBeNull());
+    await waitFor(() => expect(canvas.queryByRole('button', { name: venueResult })).toBeNull());
     expect(canvas.queryByRole('progressbar')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.rw_geography_tools() }));
     const body = within(canvasElement.ownerDocument.body);

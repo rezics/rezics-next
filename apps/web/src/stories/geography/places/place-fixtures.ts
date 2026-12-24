@@ -86,11 +86,19 @@ const saved: GeoSubscription = {
   enrolledAt: null,
 };
 
-export function subscriptionFixture({ uncertainPause = false, failDetail = false } = {}) {
-  let rows = [saved];
+export function subscriptionFixture({ populated = false, uncertainPause = false, failDetail = false } = {}) {
+  let rows: GeoSubscription[] = [saved];
+  if (populated)
+    rows.unshift(
+      { ...saved, id: id(21), state: 'active', condition: { kind: 'area', areaSubjectId: citySubject } },
+      { ...saved, id: id(22), condition: { kind: 'area', areaSubjectId: areaSubject } },
+    );
   let pending: string | undefined;
   const read = () => ({ kind: 'ready' as const, accountId: viewer, csrfToken: 'illustrative', subscriptions: rows });
   const port: SubscriptionPort = {
+    async names(_, __, ids) {
+      return new Map(ids.includes(citySubject) ? [[citySubject, cityLabel]] : []);
+    },
     async list() {
       return read();
     },
