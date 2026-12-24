@@ -3,18 +3,78 @@ import { cn } from '@rezics/ui/utils';
 import type { OverviewValue, Section } from './overview';
 import { OverviewContext } from './overview-context';
 import { PageReadState } from './page-read-state';
-import { m } from '../../paraglide/messages.js';
+import { ChevronRight } from 'lucide-react';
 import { formatCount, type Count } from '../count';
-import { linkClass, linkColor } from './shared';
+import { PlainLink, type PageLink } from './shared';
 
 export const headingClass =
   'text-2xl leading-snug font-semibold tracking-tight text-balance in-data-[heading-scale=lg]:text-3xl';
 export const sectionClass = 'min-w-0 space-y-4 in-data-[density=compact]:space-y-3';
 const anchorClass = 'scroll-mt-32';
 const sectionTitleClass = `${headingClass} min-w-0 max-w-full [overflow-wrap:anywhere]`;
-const sectionActionClass = `${linkClass} ${linkColor} inline-flex max-w-full items-center text-sm font-medium whitespace-normal [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`;
+type HeadingProps = {
+  headingId: string;
+  title: string;
+  titleLang?: string | undefined;
+  headingClassName?: string | undefined;
+  headingProps?: Pick<ComponentProps<'h2'>, 'ref' | 'tabIndex'> | undefined;
+  count?: ReactNode;
+  action?: ReactNode;
+  href?: string | null | undefined;
+  link?: PageLink | undefined;
+};
 
-/** A subject section names its region from one visible heading, with space for counts and actions to wrap. */
+export function OverviewTitle({ title, href, link: Link = PlainLink }: Pick<HeadingProps, 'title' | 'href' | 'link'>) {
+  if (!href) return title;
+  return (
+    <Link
+      href={href}
+      data-slot="see-all"
+      className="inline-block min-h-[44px] min-w-[44px] max-w-full content-center align-middle text-pretty wrap-anywhere rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      {title}
+      <ChevronRight
+        aria-hidden="true"
+        className="ms-[4px] inline size-[min(0.9em,24px)] align-[-0.12em] text-primary rtl:rotate-180"
+      />
+    </Link>
+  );
+}
+
+export function OverviewHeading({
+  headingId,
+  title,
+  titleLang,
+  headingClassName,
+  headingProps,
+  count,
+  href,
+  link,
+  action,
+}: HeadingProps) {
+  return (
+    <div
+      data-slot="subject-section-heading"
+      className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-4"
+    >
+      <div
+        className={cn(
+          'flex min-w-0 max-w-full sm:flex-[1_1_12rem]',
+          href
+            ? 'items-center gap-1.5 [&>[data-slot=count]]:max-w-[35%] [&>[data-slot=count]]:shrink-0'
+            : 'flex-wrap items-baseline gap-x-3 gap-y-1',
+        )}
+      >
+        <h2 {...headingProps} id={headingId} lang={titleLang} className={cn(sectionTitleClass, headingClassName)}>
+          <OverviewTitle title={title} href={href} link={link} />
+        </h2>
+        {count}
+      </div>
+      {action}
+    </div>
+  );
+}
+
 export function OverviewSection({
   headingId,
   title,
@@ -23,32 +83,17 @@ export function OverviewSection({
   headingProps,
   count,
   action,
+  href,
+  link,
   className,
   children,
   ...section
-}: ComponentProps<'section'> & {
-  headingId: string;
-  title: string;
-  titleLang?: string | undefined;
-  headingClassName?: string | undefined;
-  headingProps?: Pick<ComponentProps<'h2'>, 'ref' | 'tabIndex'>;
-  count?: ReactNode;
-  action?: ReactNode;
-}) {
+}: ComponentProps<'section'> & HeadingProps) {
   return (
     <section {...section} aria-labelledby={headingId} className={cn(sectionClass, className)}>
-      <div
-        data-slot="subject-section-heading"
-        className="flex min-w-0 flex-col items-start gap-2 sm:flex-row sm:flex-wrap sm:items-baseline sm:justify-between sm:gap-x-4"
-      >
-        <div className="flex min-w-0 max-w-full flex-wrap items-baseline gap-x-3 gap-y-1 sm:flex-[1_1_12rem]">
-          <h2 {...headingProps} id={headingId} lang={titleLang} className={cn(sectionTitleClass, headingClassName)}>
-            {title}
-          </h2>
-          {count}
-        </div>
-        {action}
-      </div>
+      <OverviewHeading
+        {...{ headingId, title, titleLang, headingClassName, headingProps, count, action, href, link }}
+      />
       {children}
     </section>
   );
@@ -57,7 +102,10 @@ export function OverviewSection({
 export function OverviewSectionCount({ count, locale }: { count?: Count | undefined; locale: string }) {
   if (count === undefined) return null;
   return (
-    <span data-slot="count" className="max-w-full text-sm text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+    <span
+      data-slot="count"
+      className="max-w-full text-sm font-medium text-muted-foreground tabular-nums [overflow-wrap:anywhere]"
+    >
       {formatCount(count, locale)}
     </span>
   );
@@ -101,14 +149,7 @@ export function Preview({
       title={title}
       titleLang={titleLang}
       count={<OverviewSectionCount count={count} locale={locale} />}
-      action={
-        more &&
-        href && (
-          <a data-slot="see-all" href={href} aria-describedby={`${id}-title`} className={sectionActionClass}>
-            {m.subject_view_all({ label: title }, { locale: locale as never })}
-          </a>
-        )
-      }
+      href={more ? href : null}
       className={anchorClass}
     >
       {children}

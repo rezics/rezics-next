@@ -311,7 +311,12 @@ export const FilmInteractions: Story = {
     );
     await userEvent.click(within(coverViewer).getByRole('button', { name: m.subject_cover_close() }));
     await waitFor(() => expect(showCover).toHaveFocus());
-    const facts = canvasElement.querySelector('[data-slot="screen-metadata"]')!;
+    const facts = await waitFor(() => {
+      const section = canvasElement.querySelector<HTMLElement>('[data-slot="screen-metadata"]');
+      expect(section?.querySelector('h2 a')).toBeVisible();
+      expect(canvasElement.querySelector('[data-slot="profile-group-cast"] a[href*="node=credit"]')).toBeVisible();
+      return section!;
+    });
     const rows = facts.querySelectorAll('[data-slot="fact-row"]');
     await expect(rows.length).toBeLessThanOrEqual(6);
     const publication = canvasElement.querySelector('[data-slot="subject-header"] [data-slot="work-publication"]')!;
@@ -345,7 +350,7 @@ export const FilmInteractions: Story = {
     await expect(canvasElement.querySelector('[data-screen-episode-list]')).toBeNull();
 
     const details = within(facts as HTMLElement).getByRole('link', {
-      name: `${m.disclosure_more()} ${m.subject_details()}`,
+      name: m.subject_details(),
     });
     await expect(details).toHaveAttribute('href', subjectViewHref(animeSpecial, getLocale(), 'details'));
     await userEvent.click(details);
@@ -378,20 +383,33 @@ export const FilmInteractions: Story = {
       preview.getByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),
     ).toHaveAttribute('href', filmClips[0]!.href);
     const visitGallery = preview.getByRole('link', {
-      name: `${m.disclosure_more()} ${m.subject_gallery()}`,
+      name: m.subject_gallery(),
     });
     await expect(visitGallery).toHaveAttribute('href', subjectViewHref(animeSpecial, getLocale(), 'gallery'));
     await userEvent.click(visitGallery);
-    await waitFor(() => expect(gallery).not.toBeInTheDocument());
+    await waitFor(() => {
+      expect(gallery).not.toBeInTheDocument();
+      expect(canvasElement.querySelector('[data-slot="view-tabs"] [data-view="gallery"]')).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+    });
     const selection = await page.findByRole('combobox', { name: m.subject_gallery_choose() });
     await expect(within(selection).getAllByRole('option')).toHaveLength(filmStills.length + filmClips.length);
     await userEvent.selectOptions(selection, filmStills[0]!.title);
-    const artwork = page.getByRole('button', { name: m.subject_artwork_reveal() });
+    const artwork = await waitFor(() => {
+      const button = page.getByRole('button', { name: m.subject_artwork_reveal() });
+      expect(button).toBeEnabled();
+      return button;
+    });
     await userEvent.click(artwork);
     await expect(await page.findByRole('img', { name: new RegExp(filmStills[0]!.title, 'i') })).toBeVisible();
-    await userEvent.selectOptions(selection, filmClips[0]!.title);
+    await userEvent.selectOptions(
+      page.getByRole('combobox', { name: m.subject_gallery_choose() }),
+      filmClips[0]!.title,
+    );
     await expect(
-      page.getByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),
+      await page.findByRole('link', { name: m.subject_gallery_watch_source({ host: 'developer.mozilla.org' }) }),
     ).toHaveAttribute('href', filmClips[0]!.href);
   },
 };

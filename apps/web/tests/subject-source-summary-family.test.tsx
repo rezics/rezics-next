@@ -232,7 +232,7 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
           records[3]!.url,
         ]);
         const full = links[0]!;
-        expect(full.textContent).toBe(m.sources_open_detail({}, options));
+        expect(full.textContent).toBe(m.subject_sources({}, options));
         expect(full.hasAttribute('data-original-page-link')).toBe(true);
         full.focus();
         await user.keyboard('{Enter}');
