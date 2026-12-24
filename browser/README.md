@@ -10,6 +10,8 @@ The [Browser interface](../apps/browser/README.md) shares Web’s header and nav
 controls as Vault. Keep platform integration and Chromium changes here.
 
 Open **About & updates** in the workspace picker to check manually or change channels.
+In a regular desktop profile, **REZICS Browser updates** on Settings → About opens the same view.
+Visit `chrome://version` to copy both the installed Browser release and its Chromium engine version.
 The [application release service](../tools/release/applications.md) delivers signed version information
 for installed browsers. The [Chromium update workflow](docs/updates.md) tracks the engine source pin.
 
@@ -19,7 +21,8 @@ The toolbar starts with Vault (key) and Workspace (sparkles) pinned in a regular
 preference says otherwise. Unpin either through Extensions to keep it in the menu.
 Select Workspace to open the [reader](docs/agents.md#ask-about-open-pages) alongside
 the current page on desktop or in another tab on Android. On a loaded
-HTTPS page, select Vault to [add or fill a login](../apps/vault/AUTOFILL.md).
+HTTPS page, select Vault to [add, edit or fill a login](../apps/vault/AUTOFILL.md).
+Use [Blocked sites](../apps/vault/AUTOFILL.md#block-logins-for-a-site) in Vault settings to manage local login exceptions.
 Vault is the only bundled client that requests temporary access to the active page.
 The profile menu opens REZICS Account and REZICS Vault separately. Use Passwords and
 autofill for the remaining browser settings, including payment methods and addresses.
@@ -46,7 +49,8 @@ Follow Chromium's platform prerequisites for
 [Windows](https://chromium.googlesource.com/chromium/src/+/main/docs/windows_build_instructions.md),
 [macOS](https://chromium.googlesource.com/chromium/src/+/main/docs/mac_build_instructions.md)
 or [Android on Linux](https://chromium.googlesource.com/chromium/src/+/main/docs/android_build_instructions.md).
-Use Git, Python 3.10+, the root Bun version, a current Rust toolchain and a local native compiler.
+Use Git, Python 3.10+, a current Node.js LTS, the root Bun version, a current Rust toolchain
+and a local native compiler. Install the workspace dependencies before syncing.
 Run from the monorepo root.
 
 ```sh
@@ -118,6 +122,33 @@ To switch builds, close the old browser and run `.\desktop.ps1 remove` in its or
 directory before registering the replacement. Removal preserves browser and profile files
 and refuses to delete a shortcut with a different target or launch settings.
 
+## Product version and artwork
+
+The [Browser package](../apps/browser/package.json) owns the three-part release version.
+The [Chromium pin](chromium.pin) selects the engine. Keep both in archive names and
+`build.json` as `version` and `chromium.tag`. About and `--version` display both.
+DevTools, the user agent, `--product-version`, profile compatibility and the Stable source
+workflow use the engine version. Changing the release leaves those values alone.
+
+During sync, patch and build, the [native renderer](tools/brand.mjs) reads the
+[Browser vector](../packages/ui/brand/browser.svg) and pinned Git objects. It uses the
+[shared renderer](../scripts/brand-icons.mjs) for PNG, ICO and ICNS. Native paths and
+Android drawables use the same geometry. Review the converter when the SVG path
+grammar changes. Preserve the dimensions of each Chromium resource and the contrast
+of monochrome notification and dark theme assets. Site icons keep their own identity.
+
+The [patch installer](tools/branding.py) stamps [native labels](patches/012-browser-release.patch)
+and records the generated `900-product-resources.patch` beside the other applied patches
+in the private build directory. Keep those outputs out of Git. Unpatch reverses the stored
+bytes even if the vector or release has changed. The small-runner preflight checks static
+patches only. A native build exercises the renderer against the selected engine revision.
+
+When qualifying a release, compare the installed launcher, running application, profile
+shortcuts and notification source. Check the default-browser prompt, Settings, About and
+`chrome://version` in a translated locale. Preserve Chromium's copyright and project links.
+Check both versions after a profile upgrade. The desktop upgrade launcher checks the
+candidate's version page separately from DevTools.
+
 ### Desktop identity
 
 The [product](patches/001-product.patch) and [platform](patches/007-platform-identity.patch)
@@ -127,6 +158,11 @@ use product-specific names for browser data. These names are independent of Vaul
 Use a fresh disposable profile for builds predating this change. Older development profiles
 can lose access to existing site data if the operating system storage name changes.
 
+The macOS app and alert helper load the packaged ICNS directly. Clean a stale stock
+`Assets.car` from the build by rebuilding the app bundle. The outer app reports the
+Browser release in `CFBundleShortVersionString`. `ChromiumVersion` records the engine
+for app lookup. The numeric build and framework version retain their upstream values.
+
 The macOS bundle places native host executables in `Contents/MacOS` and both JSON
 registrations in `Contents/Resources/NativeMessagingHosts`. The archiver checks the
 application ID, executable and allowed workspace origin. Start with a clean app
@@ -134,6 +170,8 @@ bundle if a previous build put metadata in the executable directory. For public
 distribution, [sign nested code before the enclosing application](https://developer.apple.com/library/archive/technotes/tn2206/_index.html)
 after packaging the helpers and finalizing the resource files.
 
+Windows reports the Browser release in the executable and installer `ProductVersion`.
+Their `FileVersion` stays aligned with Chromium for repair and upgrade checks.
 Keep the Windows association prefixes within Chromium's 11-character limit and preserve
 the product's activation IDs across versions. The Windows archive omits setup and service
 installation. System-level installation still needs an independent review of COM type

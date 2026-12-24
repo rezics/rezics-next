@@ -1,3 +1,4 @@
+import { renderPng } from '@rezics/brand-tools';
 import { expect } from 'bun:test';
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -164,7 +165,7 @@ function documentHas(value: unknown, needle: string): boolean {
 
 nativeBeforeAll(lifecycle, 900_000, (signal) =>
   withBoardWalkEvidence(evidencePath, 'setup', sequence, signal, async () => {
-    originalImage = await readFile(resolve(import.meta.dir, '../../public/cards/default.png'));
+    originalImage = await renderPng('rezics', 256);
     stack = await startNativeWebStack({ bundledClient: true, observeThreadCreation: true });
     auth = await startAuthStack(stack);
     place = await createPublishAttachmentWorkPlace(stack);

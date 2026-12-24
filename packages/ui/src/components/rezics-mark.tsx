@@ -1,7 +1,18 @@
-export function RezicsMark() {
-  return (
-    <svg aria-hidden="true" viewBox="0 142.857 1000 714.286" className="size-7 shrink-0 fill-brand">
-      <path d="M0 571.429 642.857 142.857 571.429 428.571 1000 142.857v285.714L357.143 857.143l71.428-285.714L0 857.143Z" />
-    </svg>
-  );
+import browser from '../../brand/browser.svg?url';
+import launcher from '../../brand/launcher.svg?url';
+import reader from '../../brand/reader.svg?url';
+import rezics from '../../brand/rezics.svg?url';
+import vault from '../../brand/vault.svg?url';
+
+const marks = { rezics, browser, launcher, reader, vault };
+
+/** The surrounding link or product name supplies the accessible label. */
+export function RezicsMark({
+  product = 'rezics',
+  className = 'size-7 shrink-0',
+}: {
+  product?: keyof typeof marks;
+  className?: string;
+}) {
+  return <img src={marks[product]} width={28} height={28} className={className} alt="" aria-hidden="true" />;
 }

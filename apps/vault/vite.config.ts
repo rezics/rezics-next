@@ -2,6 +2,20 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
+import manifest from './extension/manifest.json' with { type: 'json' };
+
+function extensionIcons(): Plugin {
+  return {
+    name: 'vault-extension-icons',
+    apply: 'build',
+    async generateBundle() {
+      const { renderPng } = await import('@rezics/brand-tools');
+      for (const [size, fileName] of Object.entries(manifest.icons)) {
+        this.emitFile({ type: 'asset', fileName, source: await renderPng('vault', Number(size)) });
+      }
+    },
+  };
+}
 
 function offline(): Plugin {
   return {
@@ -40,7 +54,7 @@ export default defineConfig(({ mode }) => {
     worker: { format: 'es' },
     optimizeDeps: { exclude: ['@sqlite.org/sqlite-wasm'] },
     publicDir: extension ? 'extension' : false,
-    plugins: [tailwindcss(), !extension && offline()],
+    plugins: [tailwindcss(), extension ? extensionIcons() : offline()],
     server: {
       host,
       port,
@@ -49,6 +63,11 @@ export default defineConfig(({ mode }) => {
       ws: process.env.TAURI_DEV_HOST ? { protocol: 'ws', host, clientPort: port } : undefined,
       watch: { ignored: ['**/src-tauri/**'] },
     },
-    build: { outDir: extension ? 'dist-extension' : 'dist', target: 'es2022' },
+    build: {
+      // The hosted pages allow only same-origin images and fonts.
+      assetsInlineLimit: (file) => (file.endsWith('vault.svg') || file.endsWith('.woff2') ? false : undefined),
+      outDir: extension ? 'dist-extension' : 'dist',
+      target: 'es2022',
+    },
   };
 });

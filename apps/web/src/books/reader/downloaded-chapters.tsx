@@ -1,3 +1,4 @@
+import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDown, Download, Ellipsis, Trash2 } from 'lucide-react';
@@ -216,7 +217,8 @@ export function DownloadedBookChapters({
   if (standalone)
     return (
       <section data-slot="downloaded-chapters" className="mx-auto max-w-3xl py-6">
-        <h1 ref={title} tabIndex={-1} className="mb-4 font-work-title text-2xl font-semibold">
+        <h1 ref={title} tabIndex={-1} className="mb-4 flex items-center gap-3 font-work-title text-2xl font-semibold">
+          <RezicsMark product="reader" />
           {m.book_reader_offline_downloads({}, options)}
         </h1>
         {inventory}

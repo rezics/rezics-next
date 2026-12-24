@@ -215,8 +215,9 @@ export async function readStorybookArtifactIdentity(
     'apps/web/public',
     'fixtures/literature',
     'scripts/storybook',
+    'packages/ui/brand',
     ...childApps.flatMap((workspace) => [`${workspace}/src`, `${workspace}/.storybook`]),
-    ...(mode === 'full' ? ['apps/launcher/assets', 'apps/browser-scripts/examples', 'packages/vault/core/pkg'] : []),
+    ...(mode === 'full' ? ['apps/browser-scripts/examples', 'packages/vault/core/pkg'] : []),
   ]) {
     const absolute = join(root, path);
     if (path.includes('/')) await collectTree(root, absolute, files);
@@ -229,6 +230,17 @@ export async function readStorybookArtifactIdentity(
     }
   }
 
+  for (const path of [
+    'packages/brand-tools/index.mjs',
+    'packages/brand-tools/web.mjs',
+    ...(mode === 'full' ? ['browser/chromium.pin'] : []),
+  ]) {
+    try {
+      files.set(path, await readFile(join(root, path)));
+    } catch (error) {
+      if (errorCode(error) !== 'ENOENT') throw error;
+    }
+  }
   const manifests: string[] = [];
   for (const workspace of ['apps/web', ...childApps]) {
     await collectRootConfig(root, join(root, workspace), files);

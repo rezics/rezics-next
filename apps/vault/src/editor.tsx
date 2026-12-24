@@ -18,6 +18,7 @@ import { folderChoices } from './folders';
 import { Fields } from './details';
 import { group, itemAudience, password, writable, type Groups } from './model';
 import { access, codes, items, text } from './messages';
+import { blocked } from './site-exceptions';
 import { ItemAudience } from './item-audience';
 
 export type Draft = {
@@ -229,7 +230,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
     );
   return (
     <Prompt
-      title={site ? 'Add login for this site' : title}
+      title={site ? (draft.parents.length ? 'Edit login for this site' : 'Add login for this site') : title}
       description={
         <span role="status" className="block pb-2 sm:pb-0">
           <ItemAudience audience={audience} />
@@ -286,17 +287,17 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
             }
             if (site) {
               if (
+                blocked(state, site.origin) ||
                 state.delegation ||
                 latest.directory.id !== site.vault ||
                 latest.directory.epoch !== site.epoch ||
-                !writable(latest, state.profileId) ||
                 document.hidden ||
                 document.documentElement.hasAttribute('data-vault-covered')
               )
-                throw Error('Vault access changed. Open the site again to add a login.');
+                throw Error('Vault access changed. Open the site again to save a login.');
               if (
                 content.kind !== 'login' ||
-                content.url !== site.origin ||
+                content.url !== draft.value.url ||
                 !content.username?.trim() ||
                 !content.secret
               )

@@ -1,3 +1,4 @@
+import { brandAssets } from '@rezics/brand-tools/web';
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
 import { spawnSync } from 'node:child_process';
@@ -175,7 +176,7 @@ const config: StorybookConfig = {
       ) ?? [];
     config.plugins = storyPlugins(config.plugins) ?? [];
     // Run before React transforms; this allocates no Start/Cloudflare runtime or route watcher.
-    config.plugins.unshift(await browserRoutes(app));
+    config.plugins.unshift(brandAssets('web'), await browserRoutes(app));
     if (!scopedReview && componentRefs.account) config.plugins.push(privacyContactPreview(componentRefs.account.url));
     config.server ??= {};
     config.server.allowedHosts = ['127.0.0.1', 'localhost'];

@@ -34,6 +34,12 @@ Use a new three-part numeric version in the application's package.json for every
 Keep Vault's Tauri version in sync. Browser records the Chromium pin separately. Nightly and beta
 builds share the product tag namespace, so reserve distinct versions or reuse identical files.
 
+For Browser, [the app version](../../apps/browser/package.json) identifies the product in About,
+Workspace and the update channel. [The Chromium pin](../../browser/chromium.pin) identifies the engine.
+Record both with a release. An engine roll does not select a product version. The Workspace extension
+keeps its own install revision and displays the product version through `version_name`.
+[The Fedora package](../../browser/docs/fedora.md) follows its own RPM ordering rules.
+
 ```sh
 bun run release status browser
 bun run release build browser

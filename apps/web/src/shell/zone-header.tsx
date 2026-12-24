@@ -1,3 +1,4 @@
+import readerMark from '@rezics/ui/brand/reader.svg?url';
 import type { ZoneHeaderMode } from '@rezics/composition';
 import { useLocation } from '@tanstack/react-router';
 import { createContext, useCallback, useContext, useLayoutEffect, useState, type ReactNode } from 'react';
@@ -130,7 +131,9 @@ export function ShellZoneHeaderProvider({ children }: { children: ReactNode }) {
 
   return (
     <ZoneHeaderContext value={{ path, origin, state, slot, setSlot, setHeader, register }}>
-      <link rel="icon" href={origin?.avatar ?? '/favicon.svg'} />
+      <link rel="icon" href={/\/books\/[^/]+\/read\/?$/.test(path) ? readerMark : (origin?.avatar ?? '/favicon.svg')} />
+      <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+      <link rel="manifest" href="/manifest.webmanifest" />
       {children}
     </ZoneHeaderContext>
   );

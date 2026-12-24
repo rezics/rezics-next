@@ -1,3 +1,4 @@
+import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { ArrowLeft } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { m } from './paraglide/messages.js';
@@ -9,9 +10,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <header className="auth-header">
         <div className="auth-header-inner">
           <a className="auth-brand" href="/" aria-label="REZICS">
-            <svg aria-hidden="true" viewBox="0 142.857 1000 714.286" className="auth-mark">
-              <path d="M0 571.429 642.857 142.857 571.429 428.571 1000 142.857v285.714L357.143 857.143l71.428-285.714L0 857.143Z" />
-            </svg>
+            <RezicsMark className="auth-mark" />
             <span>REZICS</span>
           </a>
           <LocaleChoice />

@@ -22,9 +22,11 @@ use tao::{
     event_loop::{ControlFlow, EventLoopBuilder, EventLoopProxy},
     platform::{
         run_return::EventLoopExtRunReturn,
-        windows::{EventLoopBuilderExtWindows, WindowBuilderExtWindows, WindowExtWindows},
+        windows::{
+            EventLoopBuilderExtWindows, IconExtWindows, WindowBuilderExtWindows, WindowExtWindows,
+        },
     },
-    window::{Window, WindowBuilder},
+    window::{Icon, Window, WindowBuilder},
 };
 use webview2_com::{
     Microsoft::Web::WebView2::Win32::{
@@ -697,7 +699,11 @@ fn asset(request: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
                 "text/css; charset=utf-8",
                 include_bytes!("../.temp/ui/overlay.css"),
             ),
-            (&Method::GET, "/favicon.ico") => (204, "image/x-icon", b""),
+            (&Method::GET, "/favicon.ico") => (
+                200,
+                "image/x-icon",
+                include_bytes!("../.temp/ui/favicon.ico"),
+            ),
             _ => (404, "text/plain", b"Not found"),
         };
     Response::builder()
@@ -792,6 +798,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let _ = target.set(events.clone());
     let window = WindowBuilder::new()
         .with_title("REZICS Overlay")
+        .with_window_icon(Some(Icon::from_resource(1, None)?))
         .with_visible(false)
         .with_focused(false)
         .with_resizable(false)

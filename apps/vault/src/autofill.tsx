@@ -1,8 +1,9 @@
 /// <reference types="chrome" />
-import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { State, View } from '@rezics/vault';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import type { Entry, State, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
+import { blocked, exceptionsUnavailable, SiteControl } from './site-exceptions';
 import { Editor, type Draft } from './editor';
 import { group, writable } from './model';
 import { Prompt, useClient } from './ui';
@@ -67,7 +68,7 @@ function origin(value?: string) {
 }
 
 function logins(state: State, site: string) {
-  if (state.locked) return [];
+  if (state.locked || blocked(state, site)) return [];
   return state.vaults.flatMap((view) =>
     Array.from(group(view.heads).values()).flatMap((versions) => {
       const current = versions[0];
@@ -86,6 +87,8 @@ function logins(state: State, site: string) {
       return [
         {
           id: view.directory.id + '/' + current.id,
+          item: current.item,
+          epoch: view.directory.epoch,
           title,
           username,
           revision: current.id,
@@ -169,34 +172,224 @@ function fill(target: Target, username: string, password: string) {
   return true;
 }
 
-function Choose({ target, state, create }: { target: Target; state: State; create?: () => void }) {
+type Login = ReturnType<typeof logins>[number];
+
+function matchesLogin(
+  entry: Entry | undefined,
+  login: Login,
+  site: string,
+): entry is Entry & { value: { secret: string } } {
+  return (
+    !!entry &&
+    entry.id === login.revision &&
+    entry.item === login.item &&
+    !entry.deleted &&
+    !entry.redacted &&
+    !entry.destroyed &&
+    !entry.invalid &&
+    entry.value.kind === 'login' &&
+    !!entry.value.secret &&
+    entry.value.username === login.username &&
+    origin(entry.value.url) === site
+  );
+}
+
+type SiteActions = {
+  active: () => boolean;
+  state: State;
+  site: string;
+  confirm: (login: Login) => Promise<void>;
+  dismiss: () => void;
+};
+
+function Choose({
+  site,
+  active,
+  state,
+  create,
+  confirm,
+  dismiss,
+  edit,
+  restore,
+}: SiteActions & {
+  restore: boolean;
+  create?: () => void;
+  edit: (draft: Draft) => void;
+}) {
   const client = useClient();
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!restore) return;
+    // Wait until the closing dialog has restored its own focus.
+    const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLElement>('select, button')?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [restore]);
   const [choice, setChoice] = useState('');
   const [busy, setBusy] = useState(false);
-  const matches = logins(state, target.origin);
+  const [failed, setFailed] = useState(false);
+  const denied = blocked(state, site);
+  useEffect(() => {
+    if (denied) setChoice('');
+  }, [denied]);
+  const matches = logins(state, site);
   const selected = matches.find((login) => login.id === choice);
+  const canEdit = selected && editable(state, selected);
 
-  async function confirm() {
-    if (busy || !selected || request !== target || document.hidden) return;
+  async function run(action: () => Promise<void>) {
+    if (busy || document.hidden || !active()) return;
     setBusy(true);
+    setFailed(false);
+    try {
+      await action();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function update(login: Login) {
+    const [entry] = await client.entries(login.vaultId, [login.revision]);
+    const latest = client.snapshot();
+    if (
+      document.hidden ||
+      document.documentElement.hasAttribute('data-vault-covered') ||
+      latest.profileId !== state.profileId ||
+      !editable(latest, login) ||
+      !logins(latest, site).some((candidate) => candidate.id === login.id) ||
+      !active() ||
+      !matchesLogin(entry, login, site)
+    ) {
+      setFailed(true);
+      return;
+    }
+    edit({
+      item: login.item,
+      parents: [login.revision],
+      value: entry.value,
+      site: { vault: login.vaultId, epoch: login.epoch, origin: site },
+    });
+  }
+
+  return (
+    <div ref={panel} className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3">
+      <div className="min-w-0 flex-auto [overflow-wrap:anywhere]">
+        <p className="font-medium">
+          {denied ? 'Logins blocked for' : 'Logins for'} <bdi>{site}</bdi>
+        </p>
+        {state.siteExceptions === null && <p role="alert">{exceptionsUnavailable}</p>}
+        {!denied && !matches.length && (
+          <p className="text-muted-foreground">
+            No matching login.{' '}
+            {create ? 'Add one or check for conflicting versions.' : 'Select a writable vault to add one.'}
+          </p>
+        )}
+      </div>
+      {!!matches.length && (
+        <NativeSelect
+          className="max-w-full"
+          aria-label="Choose a login"
+          value={selected?.id ?? ''}
+          disabled={busy}
+          onChange={(event) => {
+            setFailed(false);
+            setChoice(event.target.value);
+          }}
+        >
+          <option value="">Choose a login</option>
+          {matches.map((login) => (
+            <option key={login.id} value={login.id}>
+              {login.title} · {login.username} · {login.vault}
+            </option>
+          ))}
+        </NativeSelect>
+      )}
+      {!denied && create && (
+        <Button variant="outline" disabled={busy} onClick={create}>
+          Add login for this site
+        </Button>
+      )}
+      {!state.delegation && state.siteExceptions !== null && (
+        <SiteControl site={site} denied={denied} active={active} />
+      )}
+      <Button variant="ghost" disabled={busy} onClick={dismiss}>
+        Dismiss
+      </Button>
+      {selected && (
+        <Prompt
+          title="Review login"
+          description="The site can read both fields once filled. Review the form before you submit it."
+          close={() => {
+            if (!busy) setChoice('');
+          }}
+        >
+          <div className="grid gap-4">
+            <div className="rounded-lg bg-muted p-3">
+              <p className="font-semibold">
+                <bdi>{site}</bdi>
+              </p>
+              <p>
+                <bdi>{selected.title}</bdi> · <bdi>{selected.vault}</bdi>
+              </p>
+              <p className="font-mono">
+                <bdi>{selected.username}</bdi>
+              </p>
+            </div>
+            {failed && <p role="alert">Could not open this login. Try again or check your access in Vault.</p>}
+            <div className="flex flex-wrap justify-end gap-2">
+              {canEdit && (
+                <Button
+                  className="mr-auto"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void run(() => update(selected))}
+                >
+                  Edit login
+                </Button>
+              )}
+              <Button variant="outline" disabled={busy} onClick={() => setChoice('')}>
+                Cancel
+              </Button>
+              <Button disabled={busy} onClick={() => void run(() => confirm(selected))}>
+                Fill login
+              </Button>
+            </div>
+          </div>
+        </Prompt>
+      )}
+    </div>
+  );
+}
+
+function editable(state: State, login: Login) {
+  const view = state.vaults.find((v) => v.directory.id === login.vaultId);
+  return (
+    !state.locked &&
+    !state.delegation &&
+    state.profileId &&
+    view &&
+    view.directory.epoch === login.epoch &&
+    writable(view, state.profileId, login.item)
+  );
+}
+
+export function Autofill({ state, view }: { state: State; view?: View }) {
+  const client = useClient();
+  const target = useSyncExternalStore(subscribe, () => request);
+  useEffect(() => () => publish(), []);
+  async function confirm(selected: Login) {
+    if (typeof target !== 'object' || request !== target || document.hidden) return;
     try {
       const [entry] = await client.entries(selected.vaultId, [selected.revision]);
       const tab = await chrome.tabs.get(target.tabId);
+      const allowed = await client.siteAllowed(target.origin);
       if (request !== target) return;
-      const current = logins(client.snapshot(), target.origin).find((login) => login.id === choice);
+      const current = logins(client.snapshot(), target.origin).find((login) => login.id === selected.id);
       if (
+        !allowed ||
         !current ||
         current.username !== selected.username ||
-        !entry ||
-        entry.deleted ||
-        entry.redacted ||
-        entry.destroyed ||
-        entry.invalid ||
-        !entry.value.secret ||
-        entry.value.kind !== 'login' ||
-        entry.id !== current.revision ||
-        entry.value.username !== current.username ||
-        origin(entry.value.url) !== target.origin ||
+        !matchesLogin(entry, current, target.origin) ||
         document.hidden ||
         document.documentElement.hasAttribute('data-vault-covered') ||
         tab.pendingUrl ||
@@ -226,130 +419,112 @@ function Choose({ target, state, create }: { target: Target; state: State; creat
   }
 
   return (
-    <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-muted p-3">
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">
-          Fill a login on <bdi>{target.origin}</bdi>
-        </p>
-        {!matches.length && (
-          <p className="text-muted-foreground">
-            No matching login.{' '}
-            {create ? 'Add one or check for conflicting versions.' : 'Select a writable vault to add one.'}
-          </p>
-        )}
-      </div>
-      {!!matches.length && (
-        <NativeSelect
-          className="max-w-full"
-          aria-label="Choose a login"
-          value={selected?.id ?? ''}
-          disabled={busy}
-          onChange={(event) => setChoice(event.target.value)}
-        >
-          <option value="">Choose a login</option>
-          {matches.map((login) => (
-            <option key={login.id} value={login.id}>
-              {login.title} · {login.username} · {login.vault}
-            </option>
-          ))}
-        </NativeSelect>
-      )}
-      {create && (
-        <Button variant="outline" disabled={busy} onClick={create}>
-          Add login for this site
-        </Button>
-      )}
-      <Button variant="ghost" disabled={busy} onClick={() => publish()}>
-        Dismiss
-      </Button>
-      {selected && (
-        <Prompt
-          title="Fill this login?"
-          description="The site can read both fields once filled. Review the form before you submit it."
-          close={() => {
-            if (!busy) setChoice('');
-          }}
-        >
-          <div className="grid gap-4">
-            <div className="rounded-lg bg-muted p-3">
-              <p className="font-semibold">
-                <bdi>{target.origin}</bdi>
-              </p>
-              <p>
-                <bdi>{selected.title}</bdi> · <bdi>{selected.vault}</bdi>
-              </p>
-              <p className="font-mono">
-                <bdi>{selected.username}</bdi>
-              </p>
-            </div>
-            <div className="flex justify-end gap-2">
-              <Button variant="outline" disabled={busy} onClick={() => setChoice('')}>
-                Cancel
-              </Button>
-              <Button disabled={busy} onClick={() => void confirm()}>
-                Fill login
-              </Button>
-            </div>
-          </div>
-        </Prompt>
-      )}
-    </div>
+    <SiteLogins
+      state={state}
+      view={view}
+      site={typeof target === 'object' ? target.origin : undefined}
+      active={() => {
+        if (typeof target !== 'object' || request !== target) return false;
+        if (Date.now() < target.expires) return true;
+        publish(changed);
+        return false;
+      }}
+      requestKey={typeof target === 'object' ? target.documentId + target.expires : undefined}
+      message={typeof target === 'string' ? target : undefined}
+      dismiss={() => publish()}
+      confirm={confirm}
+    />
   );
 }
 
-export function Autofill({ state, view }: { state: State; view?: View }) {
-  const target = useSyncExternalStore(subscribe, () => request);
-  const [draft, edit] = useState<Draft>();
-  useEffect(() => () => publish(), []);
+export function SiteLogins({
+  state,
+  view,
+  site,
+  active,
+  requestKey,
+  message,
+  dismiss,
+  confirm,
+}: Omit<SiteActions, 'site'> & {
+  site?: string;
+  view?: View;
+  requestKey?: string;
+  message?: string;
+}) {
+  const key = requestKey ?? site;
+  const [editor, setEditor] = useState<{ key?: string; draft?: Draft; saved?: string }>();
+  const draft = editor?.draft;
+  const edit = (draft: Draft) => setEditor({ key, draft });
   if (state.locked || !state.profileId) return null;
   const destination = !state.delegation && view && writable(view, state.profileId) ? view : undefined;
   // A draft is a local edit. Keep it bound to its original vault and site even
   // if the user navigates away from the page or the separate fill grant expires.
-  if (draft?.site) {
-    const close = () => edit(undefined);
+  if (editor && draft?.site) {
+    const close = () => setEditor({ key: editor.key });
+    const destination = state.vaults.find((candidate) => candidate.directory.id === draft.site?.vault);
     if (
       !destination ||
-      destination.directory.id !== draft.site.vault ||
+      blocked(state, draft.site.origin) ||
+      state.delegation ||
+      !writable(destination, state.profileId, draft.item) ||
       destination.directory.epoch !== draft.site.epoch
     )
       return (
         <Prompt
           title="Vault access changed"
-          description="Check the destination before adding this login again."
+          description="Check the destination before saving this login again."
           close={close}
         >
           <Button onClick={close}>Close</Button>
         </Prompt>
       );
-    return <Editor view={destination} groups={group(destination.heads)} draft={draft} close={close} done={close} />;
+    return (
+      <Editor
+        view={destination}
+        groups={group(destination.heads)}
+        draft={draft}
+        close={close}
+        done={() => {
+          setEditor({ key: editor.key, saved: draft.parents.length ? 'Login updated' : 'Login saved' });
+        }}
+      />
+    );
   }
-  if (!target) return null;
-  if (typeof target === 'string')
+  if (message)
     return (
       <div className="mt-2 flex items-center justify-between gap-2" role="status">
-        <span>{target}</span>
-        <Button variant="ghost" onClick={() => publish()}>
+        <span>{message}</span>
+        <Button variant="ghost" onClick={dismiss}>
           Dismiss
         </Button>
       </div>
     );
   function create() {
-    if (!destination || typeof target !== 'object' || target !== request || document.hidden) return;
-    if (Date.now() >= target.expires) return publish(changed);
+    if (!destination || !site || document.hidden || !active()) return;
     const { id: vault, epoch } = destination.directory;
     edit({
       item: crypto.randomUUID(),
       parents: [],
-      value: { kind: 'login', title: new URL(target.origin).host, url: target.origin },
-      site: { vault, epoch, origin: target.origin },
+      value: { kind: 'login', title: new URL(site).host, url: site },
+      site: { vault, epoch, origin: site },
     });
   }
+  if (!site) return null;
   return (
-    <Choose
-      key={target.documentId + target.expires}
-      target={target}
-      state={state}
-      create={destination ? create : undefined}
-    />
+    <>
+      {!blocked(state, site) && editor?.key === key && editor?.saved && <p role="status">{editor.saved}</p>}
+      <Choose
+        restore={editor?.key === key}
+        active={active}
+        key={key}
+        site={site}
+        dismiss={dismiss}
+        confirm={confirm}
+        edit={edit}
+        state={state}
+        create={destination ? create : undefined}
+      />
+    </>
   );
 }

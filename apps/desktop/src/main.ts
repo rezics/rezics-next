@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, shell, WebContentsView } from 'electron';
 import { developmentProfileName } from './development-profile';
 import { admittedExportFilename } from './export-download';
+import { desktopAppId, windowIcon } from './identity';
 import { createOfflineBookHost } from './offline-book-host';
 import { offlineBookFrame, offlineBookScheme } from './offline-book-protocol';
 import { openCollectionExport } from './open-export';
@@ -40,6 +41,7 @@ import {
 const productionOrigins = { webOrigin: 'https://rezics.com', authOrigin: 'https://auth.rezics.com' };
 const unreachableWebsiteCodes = new Set([-7, -101, -102, -105, -106, -109, -118]);
 const originFile = join(import.meta.dirname, 'origins.json');
+const icon = join(import.meta.dirname, windowIcon);
 const development = existsSync(originFile);
 const origins = development ? readDevelopmentOrigins() : productionOrigins;
 const websiteOnly = { webOrigin: origins.webOrigin, authOrigin: origins.webOrigin };
@@ -51,6 +53,7 @@ const profileName = development ? developmentProfileName(origins.webOrigin, orig
 const userData = join(app.getPath('appData'), profileName);
 mkdirSync(userData, { recursive: true, mode: 0o700 });
 app.setPath('userData', userData);
+if (process.platform === 'win32') app.setAppUserModelId(desktopAppId);
 const checkpoint = join(userData, 'workspace.json');
 
 app.enableSandbox();
@@ -113,6 +116,7 @@ function readDevelopmentOrigins(): typeof productionOrigins {
 }
 
 function start(): (route?: LaunchRoute) => void {
+  if (!app.isPackaged) app.dock?.setIcon(icon);
   registerShell();
   const webSession = session.fromPartition('persist:rezics-web', { cache: false });
   const offlineSession = session.fromPartition('rezics-offline-book', { cache: false });
@@ -355,6 +359,7 @@ function start(): (route?: LaunchRoute) => void {
         }
         const popup = new BrowserWindow({
           parent: window,
+          icon,
           width: 1100,
           height: 760,
           title: 'REZICS Desktop',
@@ -398,6 +403,7 @@ function start(): (route?: LaunchRoute) => void {
     const maximized = state.maximized;
     const window = new BrowserWindow({
       title: 'REZICS Desktop',
+      icon,
       width: 1200,
       height: 820,
       ...bounds,

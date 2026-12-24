@@ -214,7 +214,8 @@ export const UnknownSave: Story = {
     await expect(save).toBeDisabled();
     await expect(canvas.getByText(m.book_reader_checkpoint_observed_none())).toBeVisible();
     await userEvent.click(replay);
-    await expect(await canvas.findByText(m.book_reader_checkpoint_saved())).toBeVisible();
+    await canvas.findByText(m.book_reader_checkpoint_saved());
+    await expect(canvas.getByRole('button', { name: m.book_reader_checkpoint_details() })).toBeVisible();
   },
 };
 export const UnknownClear: Story = {

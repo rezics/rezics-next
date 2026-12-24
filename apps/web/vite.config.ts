@@ -1,3 +1,4 @@
+import { brandAssets } from '@rezics/brand-tools/web';
 import { immutableAssets } from './scripts/immutable-assets.ts';
 import { startupGraph } from './scripts/startup-graph.ts';
 import { viteNonceMarker } from './src/security/headers.ts';
@@ -503,6 +504,7 @@ export default defineConfig((context) => {
       },
     },
     plugins: traceWebVitePlugins([
+      brandAssets('web'),
       ...basemapProxy,
       ...(viteCacheDir
         ? [

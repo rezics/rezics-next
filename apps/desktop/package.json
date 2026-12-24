@@ -18,6 +18,7 @@
     "check": "oxfmt --check . && bun run typecheck && bun run test"
   },
   "devDependencies": {
+    "@rezics/brand-tools": "workspace:*",
     "@types/node": "26.6.12",
     "electron": "45.8.2",
     "electron-builder": "26.18.1"

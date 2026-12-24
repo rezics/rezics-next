@@ -10,7 +10,7 @@ export type Command = {
   detail?: string;
   effect?: string;
   address?: string;
-  icon: LucideIcon;
+  icon: LucideIcon | React.ComponentType<{ className?: string }>;
   action: () => void;
 };
 

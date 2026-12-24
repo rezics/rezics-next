@@ -29,7 +29,7 @@ function Assistant() {
   return (
     <main className="assistant">
       <header>
-        <RezicsMark />
+        <RezicsMark product="browser" />
         <bdi>{space.name}</bdi>
         <Button
           variant="outline"

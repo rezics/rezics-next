@@ -20,7 +20,7 @@ function debugWebOrigin(input: string | undefined): string {
 export default {
   appId: 'com.rezics.mobile',
   appName: 'REZICS',
-  webDir: 'native-assets',
+  webDir: '.temp/native-assets',
   server: {
     // Capacitor's hosted mode is for this private debug app.
     url: debugWebOrigin(process.env.REZICS_MOBILE_WEB_ORIGIN),

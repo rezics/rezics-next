@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import tailwindcss from '@tailwindcss/vite';
-import { readFileSync } from 'node:fs';
+import { extensionArtwork, extensionIcons } from '@rezics/brand-tools';
+import app from './package.json';
 
 const google = process.env.REZICS_GOOGLE_CLIENT_ID;
 if (google && !/^[a-zA-Z0-9-]+\.apps\.googleusercontent\.com$/.test(google))
@@ -24,10 +25,10 @@ export default defineConfig({
     tailwindcss(),
     {
       name: 'connect-manifest',
-      generateBundle() {
+      async generateBundle() {
         const manifest = {
           manifest_version: 3,
-          version: '0.1.0',
+          version: app.version,
           name: 'REZICS Connect',
           minimum_chrome_version: '138',
           description: 'Review and export conversations, clip passages and find related works on REZICS.',
@@ -44,8 +45,8 @@ export default defineConfig({
             ...(google ? ['https://www.googleapis.com/*'] : []),
           ],
           ...(google ? { oauth2: { client_id: google, scopes: ['https://www.googleapis.com/auth/drive.file'] } } : {}),
-          icons: { '48': 'mark.png' },
-          action: { default_title: 'Open REZICS Connect' },
+          icons: extensionIcons,
+          action: { default_icon: extensionIcons, default_title: 'Open REZICS Connect' },
           options_ui: { page: 'index.html?workspace', open_in_tab: true },
           side_panel: { default_path: 'index.html' },
           background: { service_worker: 'background.js' },
@@ -58,8 +59,7 @@ export default defineConfig({
           },
         };
         this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify(manifest, null, 2) });
-        this.emitFile({ type: 'asset', fileName: 'mark.png', source: readFileSync('../launcher/assets/rezics.png') });
-        this.emitFile({ type: 'asset', fileName: 'mark.svg', source: readFileSync('../web/public/favicon.svg') });
+        for (const asset of await extensionArtwork('rezics')) this.emitFile(asset);
       },
     },
   ],

@@ -9,7 +9,8 @@ import {
   type ComponentProps,
   type ReactNode,
 } from 'react';
-import { Check, Copy, Eye, EyeOff, Vault } from 'lucide-react';
+import { Check, Copy, Eye, EyeOff } from 'lucide-react';
+import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { text } from './messages';
 import type { Client } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -46,7 +47,7 @@ export const date = (iso: string) => dates.format(new Date(iso));
 export function Brand() {
   return (
     <div className="flex items-center gap-2 font-bold tracking-tight">
-      <Vault className="size-6 stroke-brand" aria-hidden="true" />
+      <RezicsMark product="vault" className="size-6 shrink-0" />
       {text.app}
     </div>
   );

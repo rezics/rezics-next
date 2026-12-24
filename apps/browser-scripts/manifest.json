@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "REZICS Scripts",
+  "version": "0.1.0",
+  "description": "Review, write and run local user scripts on the HTTPS sites you choose.",
+  "minimum_chrome_version": "138",
+  "permissions": ["storage", "userScripts"],
+  "optional_host_permissions": ["https://*/*"],
+  "background": { "service_worker": "worker.js", "type": "module" },
+  "action": { "default_title": "Open REZICS Scripts" },
+  "options_page": "index.html",
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; connect-src https://rezics.com; base-uri 'none'"
+  }
+}

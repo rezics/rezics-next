@@ -23,6 +23,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@rezics/brand-tools": "workspace:*",
     "@storybook/react-vite": "11.0.7",
     "@tailwindcss/vite": "4.3.5",
     "@types/bun": "1.5.0",

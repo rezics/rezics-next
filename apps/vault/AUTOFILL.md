@@ -26,6 +26,37 @@ and confirm separately. If the page changes or the fill request expires while yo
 still save the draft for its original site. Invoke Vault again to request a new fill.
 Locking clears unsaved drafts. A change of vault access cancels the editor.
 
+## Update a saved login
+
+After changing a password on the website, open Vault from that site and choose the matching
+account. Check the full origin, username and vault. Choose **Edit login** and enter the new
+password in Vault. **Save** updates the selected item in its original vault, preserving its saved
+website path. Use **Add login for this site** for a separate account.
+
+Editing requires write access to that item. Read-only and delegated sessions can still review
+matches. If the site request expires while editing, finish saving in Vault and reopen Vault from
+the site to fill. Each fill needs a fresh choice and confirmation. Vault never reads a password
+from a website or submits a form.
+
+## Block logins for a site
+
+**Dismiss** ends the current request. To remember an exception, open Vault from an HTTPS page,
+choose **Block site**, check the exact origin and confirm **Block logins**. This hides matching
+accounts and stops adding, editing and filling from the site panel. You can still manage the
+saved items directly in Vault. Subdomains and different ports have their own settings.
+
+Choose **Allow logins** on the blocked panel or open **Settings → Blocked sites** in Vault to
+remove an exception without visiting the website. Allowing a site never fills it. Choose an
+account and confirm each fill separately.
+
+Only explicitly blocked origins enter the encrypted list for this local profile on this device.
+The list stays out of sync and portable backups. Forgetting the profile removes its preferences.
+If Vault cannot read the list, site actions stop. Lock and unlock to retry. If necessary,
+**Reset blocked sites** in Settings clears all exceptions after confirmation.
+
+The toolbar still requests the current document identity to identify a blocked site. Use
+the browser's extension permissions to prevent that access altogether.
+
 ## Limits and cancellation
 
 Vault matches the exact HTTPS origin, including the effective port. A subdomain needs its own login.

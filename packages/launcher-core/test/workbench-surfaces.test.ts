@@ -127,6 +127,7 @@ test('packed providers resolve by target across installation order and leave bui
     const minecraft = await workbench.context('minecraft');
     expect(minecraft.surfaceSlots).toEqual([
       'overview',
+      'version',
       'mods',
       'models',
       'packs',

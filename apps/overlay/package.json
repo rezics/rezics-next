@@ -15,6 +15,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@rezics/brand-tools": "workspace:*",
     "@fontsource-variable/manrope": "5.3.2",
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.4",

@@ -41,13 +41,13 @@ Revision [ae3098e905c9f2969e9154a0466a5837c46dd33a][hm-revision] lists [GPLv3][h
 
 ## Decisions for REZICS
 
-**Start from the collection.** The [plugin](../../apps/launcher/src/plugins/minecraft.tsx) offers a creator
+**Start from the collection.** The [plugin](../../apps/launcher/src/plugins/minecraft/index.tsx) offers a creator
 and a direct Modrinth import. The host handles collection membership after completion. Cancelling import
 from creation restores the draft. The name follows the exact release and loader until edited, with an explicit
 reset. The host allocates the instance ID and folder. The renderer has no reason to scan directories or
 invent numeric suffixes for display names. Linking a Subject is optional.
 
-**Pin a release.** The [version picker](../../apps/launcher/src/renderer/minecraft-versions.tsx) serves
+**Pin a release.** The [version picker](../../apps/launcher/src/plugins/minecraft/versions.tsx) serves
 creation and Settings. Its filter narrows existing choices locally. Latest release and latest stable are
 shortcuts to specific IDs. A new game or loader selection invalidates the old build, and pre-release builds
 remain explicit choices. A failed request offers retry. An empty loader list points to another release or
@@ -62,7 +62,7 @@ Managed Java follows the release during preparation. For a local runtime, the
 host checks the selected executable against the release. Cancellation and failed checks leave one instance
 with a choice to retry or keep managed Java. The renderer does not infer Java majors from version strings.
 
-**Review the pack before installing.** The [pack view](../../apps/launcher/src/plugins/minecraft-packs.tsx)
+**Review the pack before installing.** The [pack view](../../apps/launcher/src/plugins/minecraft/packs.tsx)
 offers a local `.mrpack` and an explicit online search. Both show the pinned game and loader, required files,
 skipped entries and overrides. The byte count covers required files. The transfer size depends on the cache.
 A local archive can still need downloads. Existing in-place checks, world-copy warnings, preview tokens,
@@ -70,7 +70,7 @@ Java validation and installation cancellation stay with the pack flow. There is 
 
 ## Evidence boundary
 
-The [creation tests](../../apps/launcher/src/renderer/minecraft-creation.test.tsx) exercise rendered controls
+The [creation tests](../../apps/launcher/src/plugins/minecraft/creation.test.tsx) exercise rendered controls
 against fixture desktop calls. They cannot qualify a packaged executable, a real provider download,
 Java execution, Microsoft ownership or world entry. Those remain in the
 [Minecraft verification record](../launcher/minecraft-evidence.md).

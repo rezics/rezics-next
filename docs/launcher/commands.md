@@ -50,6 +50,11 @@ To check for an update, include the installed extension ID as `source.updateId` 
 repository URL. A release with several packages must still have the previously installed asset name.
 An explicit asset URL always selects that exact file. The host verifies the extension ID before review.
 
+For an installed ID, preview and install return `replaces` with the previous `version`, its `enabled`
+preference and whether the package bytes are `identical`. Identical bytes leave the installation and
+rollback point untouched. A disabled update needs an explicit enable action before its contributions
+can appear. Safe mode and missing requirements can still prevent activation.
+
 Updates preserve matching boolean settings and the enabled state. Local authors may revise their local
 copy at the same version. A changed GitHub release requires a newer version. Changing origin requires
 explicit removal. Disabling or removing a provider leaves the player's game, mods and backups in place.

@@ -9,6 +9,7 @@
     }
   },
   "exports": {
+    "./brand/*": "./brand/*",
     "./styles.css": "./src/styles.css",
     "./utils": "./src/utils.ts",
     "./shadcn/*": "./src/shadcn/*.tsx",

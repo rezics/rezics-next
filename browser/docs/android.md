@@ -11,9 +11,18 @@ desktop build. For an upstream update, follow the [Stable guide](updates.md).
 The ARM64 development build targets `org.rezics.browser` with the launcher label
 **REZICS Browser**. Chromium's build target still names the output `ChromePublic.apk`.
 Look in `.temp/browser/android/src/out/Rezics/apks/` when using the default build directory.
-The [Android launcher](../patches/140-android-brand.patch) uses the
-[REZICS mark](../../apps/web/public/favicon.svg) for its adaptive, round and
-monochrome layers. Keep the mark inside the adaptive icon safe zone when changing it.
+The [round launcher](../patches/140-android-brand.patch) shares the adaptive
+launcher’s white background and [Browser mark](../../packages/ui/brand/browser.svg).
+The native renderer builds five density sets and a single-color themed vector.
+The foreground uses 60% of a 108 dp canvas. Check circular and rounded masks with
+themed icons both on and off, then compare Settings and a notification on the device.
+
+The development APK uses the Browser release for `versionName`. Chromium still sets
+`versionCode` for installation order and ABI selection. On this package, Chromium's
+`ApkInfo` uses the checked-out `chrome/VERSION` for Java, native and isolated process
+compatibility. This keeps the Browser release out of the engine's user agent.
+In the browser, Settings → About displays both versions. The launcher check verifies
+the product version against the receipt and the running engine through DevTools.
 
 For an x86-64 Android emulator use `python3 browser/tools/browser.py build --android --android-cpu x64 --archive`.
 This uses `out/RezicsX64`. Run the two builds sequentially because they share the generated

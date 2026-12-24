@@ -429,7 +429,10 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
           done={({ id, code }) => {
             setCreated({ id, code });
             setCreate(undefined);
-            switchVault(id);
+            if (active === 'totp') {
+              setVault(id);
+              setCodeFolder(undefined);
+            } else switchVault(id);
           }}
         />
       )}

@@ -1,13 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { extensionArtwork, extensionIcons } from '@rezics/brand-tools';
+import manifest from './manifest.json' with { type: 'json' };
+import app from './package.json' with { type: 'json' };
 import tailwindcss from '@tailwindcss/vite';
-import { KeyRound, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import sharp from 'sharp';
 import { defineConfig } from 'vite';
-
-// Chromium needs a raster action icon. Ship the same mark as Web in every profile.
-const mark = readFileSync(new URL('../web/public/favicon.svg', import.meta.url));
 
 export default defineConfig({
   base: './',
@@ -16,21 +15,12 @@ export default defineConfig({
     {
       name: 'rezics-browser-mark',
       async buildStart() {
-        this.emitFile({ type: 'asset', fileName: 'mark.svg', source: mark });
-        this.emitFile({
-          type: 'asset',
-          fileName: 'mark.png',
-          source: await sharp(mark).resize(48, 48).ensureAlpha().png().toBuffer(),
-        });
-        // Native action buttons have no label in the toolbar. Match their in-page controls.
-        for (const [name, icon] of Object.entries({ ask: Sparkles, vault: KeyRound })) {
-          const svg = renderToStaticMarkup(createElement(icon, { size: 48, color: '#737373', strokeWidth: 2.4 }));
-          this.emitFile({
-            type: 'asset',
-            fileName: name + '.png',
-            source: await sharp(Buffer.from(svg)).png().toBuffer(),
-          });
-        }
+        for (const asset of await extensionArtwork('browser')) this.emitFile(asset);
+        // Preserve the internal extension revision. Show the actual Browser release to people.
+        const published = { ...manifest, icons: extensionIcons, version_name: app.version };
+        this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify(published, null, 2) });
+        const ask = renderToStaticMarkup(createElement(Sparkles, { size: 48, color: '#737373', strokeWidth: 2.4 }));
+        this.emitFile({ type: 'asset', fileName: 'ask.png', source: await sharp(Buffer.from(ask)).png().toBuffer() });
       },
     },
   ],

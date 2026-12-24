@@ -25,6 +25,7 @@ def verify(receipt):
     apk, data = verified(receipt, "android", ABIS, ".apk")
     cpu = data["cpu"]
     tag = data["chromium"]["tag"]
+    product = data["version"]
     tools = WORK / "android/src/third_party"
     sdk = tools / "android_sdk/public/build-tools"
     signers = [p for p in sdk.glob("*/apksigner") if re.fullmatch(r"\d+(?:\.\d+)*", p.parent.name)]
@@ -34,7 +35,7 @@ def verify(receipt):
     run(signer, "verify", apk, timeout=120, env={**os.environ, "JAVA_HOME": str(tools / "jdk/current")})
     info = run(tools / "android_build_tools/aapt2/cipd/aapt2", "dump", "badging", apk)
     package = next((line for line in info.splitlines() if line.startswith("package: ")), "")
-    if (not package.startswith(f"package: name='{PACKAGE}' ") or f" versionName='{tag}'" not in package
+    if (not package.startswith(f"package: name='{PACKAGE}' ") or f" versionName='{product}'" not in package
             or "application-label:'REZICS Browser'" not in info.splitlines()
             or f"native-code: '{ABIS[cpu]}'" not in info.splitlines()):
         raise ValueError("Unexpected package, version, label or ABI")

@@ -414,7 +414,11 @@ export class ExtensionRegistry {
             candidate,
           ),
           ...(installed && {
-            replaces: installed.extension.manifest.version,
+            replaces: {
+              version: installed.extension.manifest.version,
+              enabled: installed.extension.enabled,
+              identical: installed.extension.source.sha256 === result.source.sha256,
+            },
             installationRevision: installed.saved.checksum,
           }),
         };
@@ -422,7 +426,7 @@ export class ExtensionRegistry {
           if (revision !== review.revision)
             throw new Error('The extension or its installation changed. Review it again.');
           // Reviewing identical bytes again does not consume the offline restore point.
-          if (installed?.extension.source.sha256 === result.source.sha256) return review;
+          if (review.replaces?.identical) return review;
           const current = sealCopy(
             Buffer.from(result.bytes).toString('base64'),
             result.source,

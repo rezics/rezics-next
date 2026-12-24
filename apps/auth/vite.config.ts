@@ -1,3 +1,4 @@
+import { brandAssets } from '@rezics/brand-tools/web';
 import { defineConfig, normalizePath } from 'vite';
 import react from '@vitejs/plugin-react';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
@@ -67,6 +68,7 @@ export default defineConfig(async (context) => {
       __AUTH_TEST_PAGE_ORIGIN__: JSON.stringify(testServe ? (process.env.REZICS_AUTH_TEST_PAGE_ORIGIN ?? '') : ''),
     },
     plugins: [
+      brandAssets('auth'),
       // The native harness owns the generated catalogue before this Worker is launched.
       ...messages,
       messageImports(appRoot),

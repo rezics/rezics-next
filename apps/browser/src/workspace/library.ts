@@ -226,6 +226,16 @@ export async function openItem(item: Item) {
   return chrome.tabs.create({ url });
 }
 
-export function openVault(account = false) {
-  return chrome.tabs.create({ url: account ? vaultPage + '#account' : vaultPage });
+export async function openVault(destination: 'passwords' | 'authenticator' | 'account') {
+  const url = destination === 'passwords' ? vaultPage : vaultPage + '#' + destination;
+  // Keep the manager's current draft and unlock state. Account and snapshot tabs have separate routes.
+  const tabs = await chrome.tabs.query({ currentWindow: true });
+  const manager = tabs.find(
+    (tab) =>
+      !tab.pendingUrl &&
+      (tab.url === url ||
+        (destination === 'passwords' && (tab.url === 'chrome://vault/' || tab.url === 'chrome://password-manager/'))),
+  );
+  if (manager?.id != null) return chrome.tabs.update(manager.id, { active: true });
+  return chrome.tabs.create({ url });
 }

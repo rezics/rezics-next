@@ -101,9 +101,8 @@ body {
 
 .auth-mark {
   width: 1.75rem;
-  height: 1.25rem;
+  height: 1.75rem;
   flex: none;
-  fill: var(--brand);
 }
 
 .auth-main {

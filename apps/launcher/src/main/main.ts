@@ -64,7 +64,8 @@ if (hiddenCheck && (!development || !app.commandLine.getSwitchValue('user-data-d
 const scheme = 'rezics-launcher';
 const rendererUrl = `${scheme}://app/`;
 const rendererRoot = resolve(import.meta.dirname, 'renderer');
-const iconPath = resolve(import.meta.dirname, 'rezics.png');
+const iconPath = resolve(import.meta.dirname, process.platform === 'win32' ? 'launcher.ico' : 'launcher.png');
+const trayIconPath = process.platform === 'darwin' ? resolve(import.meta.dirname, 'launcherTemplate.png') : iconPath;
 const githubCommitPath = /^\/[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100}\/commit\/[a-f0-9]{40}$/u;
 const runFile = promisify(execFile);
 protocol.registerSchemesAsPrivileged([
@@ -266,7 +267,8 @@ async function start() {
     }
   });
 
-  const tray = hiddenCheck ? undefined : new Tray(nativeImage.createFromPath(iconPath));
+  if (!hiddenCheck) app.dock?.setIcon(iconPath);
+  const tray = hiddenCheck ? undefined : new Tray(nativeImage.createFromPath(trayIconPath));
   tray?.on('click', show);
   updateTray();
   app.on('activate', show);
@@ -345,7 +347,8 @@ async function start() {
         type: 'question',
         title: 'Quit REZICS Launcher',
         message: 'A game is starting or still running.',
-        detail: 'Launcher waits for the game and automatic backup. If asked, confirm game closure in Active game before quitting.',
+        detail:
+          'Launcher waits for the game and automatic backup. If asked, confirm game closure in Active game before quitting.',
         buttons: ['Keep Launcher open', 'Quit after game closes'],
         defaultId: 0,
         cancelId: 0,

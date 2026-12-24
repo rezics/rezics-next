@@ -1,5 +1,7 @@
 import { copyFile, mkdir, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { writeIcon } from '@rezics/brand-tools';
+import { windowIcon } from '../src/identity';
 
 const desktopRoot = resolve(import.meta.dirname, '..');
 const output = resolve(desktopRoot, '.temp/app');
@@ -20,6 +22,7 @@ await Promise.all([
   bundle('offline-book-preload.ts', 'offline-book-preload.cjs', 'node', 'cjs'),
   bundle('shell.ts', 'shell.js', 'browser', 'esm'),
   buildOfflineReader(),
+  writeIcon('rezics', resolve(output, windowIcon), 512),
   copyFile(resolve(desktopRoot, 'src/shell.html'), resolve(output, 'shell.html')),
   copyFile(resolve(desktopRoot, 'src/shell.css'), resolve(output, 'shell.css')),
   ...(origins ? [Bun.write(resolve(output, 'origins.json'), JSON.stringify(origins))] : []),

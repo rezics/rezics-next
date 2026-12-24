@@ -9,6 +9,7 @@ android {
         resValues true
     }
     sourceSets {
+        main.res.srcDir '../../.temp/android-res'
         if (sharedLinksEnabled) debug.manifest.srcFile 'src/sharedLinks/AndroidManifest.xml'
     }
 

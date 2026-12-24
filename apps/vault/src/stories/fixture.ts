@@ -18,6 +18,7 @@ export type Scenario =
   | 'emergency'
   | 'studio'
   | 'similar'
+  | 'damagedSites'
   | 'changingShare'
   | 'offline'
   | 'downloading'
@@ -114,6 +115,8 @@ function studio(scenario: Scenario): View {
         kind: 'login',
         title: mailbox.title,
         username: 'client-deliveries-and-production@studio.example.invalid',
+        url: 'https://mail.example.invalid/sign-in',
+        secret: 'fictional-deliveries',
       }),
       revision(14, id(20), { kind: 'login', title: mailbox.title, url: 'https://accounts.example.invalid' }),
     );
@@ -328,6 +331,7 @@ function snapshot(state: State): Snapshot {
 }
 
 function initial(scenario: Scenario): State {
+  if (scenario === 'damagedSites') return { ...initial('similar'), siteExceptions: null };
   if (scenario === 'staged')
     return { ...initial('new'), setupAccount: 'mina@example.invalid', supportsDeviceLock: true };
   if (scenario === 'approved')
@@ -563,6 +567,18 @@ export function previewClient(scenario: Scenario): Client {
     },
     async forget() {
       publish(initial('new'));
+    },
+    async siteAllowed(site) {
+      return !state.locked && state.siteExceptions !== null && !state.siteExceptions?.includes(site);
+    },
+    async resetUnreadableSites() {
+      publish({ siteExceptions: undefined });
+    },
+    async setSiteException(site, blocked) {
+      const sites = new Set(state.siteExceptions ?? []);
+      if (blocked) sites.add(site);
+      else sites.delete(site);
+      publish({ siteExceptions: [...sites].sort() });
     },
     async save(key, edits) {
       if (edits.some((edit) => edit.attachment)) return unavailable();

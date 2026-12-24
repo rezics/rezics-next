@@ -50,7 +50,8 @@ Rust core, sync service, build inputs and license. Other workspaces contribute t
 for Bun dependency resolution. Generated apps, local profiles and signing material stay outside
 the archive. Dependencies and platform toolchains are separate downloads.
 
-Extract into a new directory and run the following inside the extracted `vault/` directory.
+Install Node.js for rendering extension and native icons. Extract into a new directory and run the
+following inside the extracted `vault/` directory.
 
 ```sh
 bun install --frozen-lockfile --filter @rezics/vault-app --filter @rezics/vault-server
@@ -88,7 +89,9 @@ The automatic backup previews use a fictional folder in memory. They never open 
 
 ## Run a client
 
-Install Bun workspace dependencies at the repository root with `bun install --frozen-lockfile`.
+Install Node.js and Bun, then run `bun install --frozen-lockfile` at the repository root.
+The extension build and the Cargo build script render the [Vault mark](../../packages/ui/brand/vault.svg)
+into the platform icon formats. Generated icons stay outside Git.
 Install Rust with Cargo and run `rustup target add wasm32-unknown-unknown`. The first frontend build
 compiles the Rust module and installs the matching wasm-bindgen CLI under the core package's temporary
 directory. Run these commands in `apps/vault`.
@@ -153,7 +156,8 @@ history with a temporary offline profile.
 Follow [Tauri’s mobile prerequisites](https://v2.tauri.app/start/prerequisites/) for the target.
 Run the matching initialization command above once per checkout. Tauri keeps generated projects under
 `src-tauri/gen/` outside Git. Run `bun run mobile:icons` after initialization to apply the
-[REZICS mark](../web/public/favicon.svg) to the generated projects. The Rust shell packages the built
+[Vault mark](../../packages/ui/brand/vault.svg) to the generated projects. Android also uses the
+[monochrome artwork](../../packages/ui/brand/vault-mono.svg) for themed icons. The Rust shell packages the built
 frontend, runs custody locally and stores encrypted records in `vault.sqlite3` under the app’s private
 data directory.
 
