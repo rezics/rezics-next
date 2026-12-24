@@ -21,6 +21,15 @@ const managementOnly: Extract<Page, { status: 'ready' }> = {
     next: null,
   },
 };
+const readOnly: Page = {
+  ...managementOnly,
+  current: {
+    ...managementOnly.current,
+    exposureGroups: ['catalogue_contribution_review_and_publication_notifications', 'collections', 'search'].map(
+      (group) => ({ group, open: group !== 'collections', at: managementOnly.current.exposureGroups[0]!.at }),
+    ),
+  },
+};
 const openOnly: Extract<Page, { status: 'ready' }> = {
   status: 'ready',
   discovery: { status: 'available', groups: ['collections'] },
@@ -95,7 +104,14 @@ export const Denied: Story = {
 };
 
 export const ManagementOnly: Story = {
-  args: { initial: managementOnly },
+  name: 'Read public status, then lose access on reload',
+  args: {
+    initial: readOnly,
+    io: {
+      ...meta.args.io,
+      read: async () => ({ status: 'denied', discovery: { status: 'available', groups: ['search'] } }),
+    },
+  },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText(m.exposure_state_closed())).toBeVisible();
@@ -117,7 +133,8 @@ export const ManagementOnly: Story = {
 };
 
 export const InvalidContinuation: Story = {
-  args: { initial: invalidContinuation },
+  name: 'Recover an expired page',
+  args: { initial: invalidContinuation, io: { ...meta.args.io, read: async () => readOnly } },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText(m.exposure_invalid_cursor())).toBeVisible();
