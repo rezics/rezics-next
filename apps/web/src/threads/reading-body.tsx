@@ -1,4 +1,5 @@
 import {
+  createContext,
   useCallback,
   useContext,
   useId,
@@ -20,14 +21,15 @@ import { PostReferenceView } from './post-reference-view';
 import { WideDocumentReading } from './wide-document-inspector';
 import './post-reading.css';
 
+export type RenderReadingTools = (tools: ReactNode) => ReactNode;
+export const ReadingToolsLayout = createContext<RenderReadingTools | undefined>(undefined);
+
 type ReadingProps = Omit<ComponentProps<typeof DocumentBody>, 'footnoteNavigation'> & {
   /** A native document language/direction, independent of the interface locale. */
   documentLanguage?: string | null;
   translationRevisionId?: string;
   onFollowReference?: () => void;
   documentDirection?: 'ltr' | 'rtl' | 'auto';
-  /** Place a host heading beside the outline and references in a compact reading region. */
-  toolsHeading?: ReactNode;
   /** The supplied source/viewer/route visit; replacing it retires equal document bytes as well. */
   readerIdentity?: unknown;
   isReaderCurrent?: () => boolean;
@@ -89,7 +91,6 @@ function ReadingVisit({
   translationRevisionId,
   onFollowReference,
   documentDirection,
-  toolsHeading,
   returnFromFootnotes = false,
   locale = getLocale(),
   headingAttributes: callerAttributes,
@@ -203,6 +204,13 @@ function ReadingVisit({
     position,
     returnFromFootnotes,
   ]);
+  const renderTools = useContext(ReadingToolsLayout);
+  const tools = (
+    <>
+      <PostReadingOutlineView outline={outline} position={position} locale={locale} />
+      <PostReferenceView references={projection.references} position={position} locale={locale} />
+    </>
+  );
   return (
     <div
       ref={setRoot}
@@ -223,16 +231,13 @@ function ReadingVisit({
     >
       <div
         data-slot="post-reading-controls"
-        className={toolsHeading ? 'mb-2' : 'mx-auto mb-3 max-w-(--post-prose-measure)'}
+        className={renderTools ? 'mb-2' : 'mx-auto mb-3 max-w-(--post-prose-measure)'}
         lang={locale}
       >
-        <div className="flex max-w-full flex-wrap items-center gap-1">
-          {toolsHeading}
-          <PostReadingOutlineView outline={outline} position={position} locale={locale} />
-          <PostReferenceView references={projection.references} position={position} locale={locale} />
-        </div>
+        {renderTools ? renderTools(tools) : <div className="flex max-w-full flex-wrap items-center gap-1">{tools}</div>}
       </div>
-      {body}
+      {/* Embedded readers own their own controls. */}
+      {renderTools ? <ReadingToolsLayout.Provider value={undefined}>{body}</ReadingToolsLayout.Provider> : body}
     </div>
   );
 }

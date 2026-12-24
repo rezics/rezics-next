@@ -12,7 +12,7 @@ import type { ExactRevision, ExactRevisionIdentity, ExactRevisionState } from '.
 import { exactRevisionHref } from './exact-revision-href';
 import { historicalReaderSource } from './historical-reader-provenance';
 import { postLanguageCopy } from './post-language-copy';
-import { PostReadingBody } from './reading-body';
+import { PostReadingBody, ReadingToolsLayout, type RenderReadingTools } from './reading-body';
 
 const Editor = lazy(() => import('./post-language-editor'));
 type Pin = NonNullable<ExactRevision['translations']>['choices'][number];
@@ -35,7 +35,7 @@ type Props = {
   locale?: string;
   isCurrent?: (() => boolean) | undefined;
   author?: TranslationWriter | undefined;
-  toolsHeading?: ReactNode;
+  renderTools?: RenderReadingTools | undefined;
   exact?: boolean;
   onCitation?: ((href: string) => void) | undefined;
   admitted?: Ready;
@@ -109,7 +109,14 @@ function OriginalOnly({ children, post, locale = getLocale(), onCitation }: Prop
 }
 
 export function PostLanguages(props: Props) {
-  if (!props.post.translations && !props.author) return props.onCitation ? <OriginalOnly {...props} /> : props.children;
+  if (!props.post.translations && !props.author) {
+    const body = props.onCitation ? <OriginalOnly {...props} /> : props.children;
+    return props.renderTools ? (
+      <ReadingToolsLayout.Provider value={props.renderTools}>{body}</ReadingToolsLayout.Provider>
+    ) : (
+      body
+    );
+  }
   return <Visit key={props.post.id + props.post.revisionId} {...props} />;
 }
 
@@ -122,7 +129,7 @@ function Visit({
   author,
   read,
   exact = false,
-  toolsHeading,
+  renderTools,
   isCurrent,
 }: Props) {
   const client = useQueryClient();
@@ -215,59 +222,75 @@ function Visit({
       : undefined;
   const showControls = choices.length > 0 || !!availableAuthor || missing;
   const name = (tag: string) => languageName(tag, locale) ?? tag;
-  return (
-    <>
-      {showControls && !editing && (
-        <div className="mb-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          {languages && (
-            <label className="inline-flex min-h-10 min-w-0 max-w-full items-center gap-1.5">
-              <Languages className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <select
-                aria-label={m.authored_language()}
-                className="min-h-10 min-w-0 max-w-full cursor-pointer rounded-md bg-background py-1 font-medium focus-visible:outline-2 focus-visible:outline-ring"
-                value={pin?.revisionId ?? ''}
-                onChange={(e) => select(choices.find((row) => row.revisionId === e.target.value) ?? null)}
-              >
-                <option value="">
-                  {copy.original} · {name(languages.sourceLanguage)}
-                </option>
-                {choices.map((row) => (
-                  <option key={row.revisionId} value={row.revisionId}>
-                    {name(row.language)}
-                    {row.sourceRevisionId !== languages.sourceRevisionId || !choiceList.includes(row)
-                      ? ' · ' + copy.earlier
-                      : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {(pin || missing) && (
-            <Button variant="ghost" size="sm" className="ui-control" onClick={() => select(null)}>
-              {copy.original}
-            </Button>
-          )}
-          {translated && (
-            <a className="ui-touch-target inline-flex items-center underline underline-offset-4" href={citationHref}>
-              {copy.cite}
-            </a>
-          )}
-          {availableAuthor && (
-            <Button
-              ref={trigger}
-              variant="ghost"
-              size="sm"
-              className="ui-control"
-              onClick={() => {
-                author?.onEditing?.(true);
-                setEditing(true);
-              }}
-            >
-              {translated ? copy.edit : copy.add}
-            </Button>
-          )}
-        </div>
+  const controls = showControls && !editing && (
+    <div className="mb-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      {languages && (
+        <label className="inline-flex min-h-10 min-w-0 max-w-full items-center gap-1.5">
+          <Languages className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <select
+            aria-label={m.authored_language()}
+            className="min-h-10 min-w-0 max-w-full cursor-pointer rounded-md bg-background py-1 font-medium focus-visible:outline-2 focus-visible:outline-ring"
+            value={pin?.revisionId ?? ''}
+            onChange={(e) => select(choices.find((row) => row.revisionId === e.target.value) ?? null)}
+          >
+            <option value="">
+              {copy.original} · {name(languages.sourceLanguage)}
+            </option>
+            {choices.map((row) => (
+              <option key={row.revisionId} value={row.revisionId}>
+                {name(row.language)}
+                {row.sourceRevisionId !== languages.sourceRevisionId || !choiceList.includes(row)
+                  ? ' · ' + copy.earlier
+                  : ''}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
+      {(pin || missing) && (
+        <Button variant="ghost" size="sm" className="ui-control" onClick={() => select(null)}>
+          {copy.original}
+        </Button>
+      )}
+      {translated && (
+        <a className="ui-touch-target inline-flex items-center underline underline-offset-4" href={citationHref}>
+          {copy.cite}
+        </a>
+      )}
+      {availableAuthor && (
+        <Button
+          ref={trigger}
+          variant="ghost"
+          size="sm"
+          className="ui-control"
+          onClick={() => {
+            author?.onEditing?.(true);
+            setEditing(true);
+          }}
+        >
+          {translated ? copy.edit : copy.add}
+        </Button>
+      )}
+    </div>
+  );
+  const translationLicence = page && translated && page.revision.licence !== post.licence && (
+    <p>
+      {m.thread_history_licence()} · {page.revision.licence}
+    </p>
+  );
+  const layout =
+    renderTools &&
+    ((tools: ReactNode) =>
+      renderTools(
+        <>
+          {controls}
+          {translationLicence}
+          {tools}
+        </>,
+      ));
+  return (
+    <ReadingToolsLayout.Provider value={layout}>
+      {(!layout || missing || (pin && !translated)) && controls}
       {missing ? (
         <p role="alert">{m.exact_revision_unavailable()}</p>
       ) : pin && !editing ? (
@@ -284,11 +307,7 @@ function Visit({
                   {translated.title}
                 </h3>
               )}
-              {page.revision.licence !== post.licence && (
-                <p>
-                  {m.thread_history_licence()} · {page.revision.licence}
-                </p>
-              )}
+              {!layout && translationLicence}
               <PostReadingBody
                 key={pin.revisionId}
                 onFollowReference={() => {
@@ -297,7 +316,6 @@ function Visit({
                 document={translated.body}
                 documentLanguage={pin.language}
                 translationRevisionId={pin.revisionId}
-                toolsHeading={toolsHeading}
                 locale={locale}
                 mentions={page.mentions}
                 readerIdentity={page}
@@ -339,6 +357,6 @@ function Visit({
           />
         </Suspense>
       )}
-    </>
+    </ReadingToolsLayout.Provider>
   );
 }

@@ -1,4 +1,6 @@
-import type { ComponentProps } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { CircleHelp } from 'lucide-react';
+import { useId, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { fullDateTime, timeText } from './byline-time';
@@ -6,45 +8,93 @@ import { exactRevisionHref } from './exact-revision-href';
 import { RevisionArticle } from './exact-revision-view';
 import { PostHistory } from './post-history';
 
-/** The caller admits the revision. Keep every reading tool bound to the text on screen. */
-export function ReviewSummaryArticle({
-  headingLevel,
-  ...article
-}: Omit<ComponentProps<typeof RevisionArticle>, 'summaryHeading'> & { headingLevel: 2 | 3 }) {
-  const locale = getLocale();
-  const { page, identity, readingIdentity } = article;
-  const Heading = headingLevel === 2 ? 'h2' : 'h3';
-  const date = page.revision.revisedAt ?? page.revision.createdAt;
+type Props = Omit<ComponentProps<typeof RevisionArticle>, 'renderTools'> & { headingLevel: 2 | 3 };
+
+/** Keep the disclosure inside the reading visit so a replacement retires its tools. */
+export function ReviewSummaryArticle({ headingLevel, ...article }: Props) {
   return (
-    <article data-slot="review-summary-post" className="post-reading-frame min-w-0 max-w-prose space-y-2 wrap-anywhere">
+    <article data-slot="review-summary-post" className="post-reading-frame w-full min-w-0 wrap-anywhere">
       <RevisionArticle
         {...article}
-        summaryHeading={
-          <header className="flex grow flex-wrap items-baseline gap-x-3 gap-y-1">
-            <Heading className="text-base font-semibold">{m.subject_review_editorial()}</Heading>
-            <time className="text-xs text-muted-foreground" dateTime={date} title={fullDateTime(date, locale)}>
-              {timeText(date, page.now, locale)}
-            </time>
-          </header>
-        }
+        renderTools={(tools) => (
+          <SummaryHeader {...article} headingLevel={headingLevel}>
+            {tools}
+          </SummaryHeader>
+        )}
       />
-      <div className="flex flex-wrap items-center gap-x-3">
-        <a
-          className="inline-flex ui-control items-center text-sm text-primary underline-offset-4 underline focus-visible:outline-2 focus-visible:outline-ring"
-          href={exactRevisionHref(identity, locale)}
-        >
-          {m.subject_review_summary_post()}
-        </a>
-        <PostHistory
-          className="contents"
-          postId={identity.postId}
-          threadId={page.thread.id}
-          exposure={readingIdentity}
-        />
-        <span className="text-xs text-muted-foreground">
-          {m.thread_history_licence()} {page.revision.licence}
-        </span>
-      </div>
     </article>
+  );
+}
+
+function SummaryHeader({ headingLevel, page, identity, readingIdentity, children }: Props & { children: ReactNode }) {
+  const locale = getLocale();
+  const Heading = headingLevel === 2 ? 'h2' : 'h3';
+  const date = page.revision.revisedAt ?? page.revision.createdAt;
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const id = useId();
+  const label = m.conversation_post_details();
+  return (
+    <header
+      dir="auto"
+      onKeyDown={(event) => {
+        // Portalled reference and outline dialogs handle their own Escape.
+        if (
+          !open ||
+          event.key !== 'Escape' ||
+          event.defaultPrevented ||
+          !event.currentTarget.contains(event.target as Node)
+        )
+          return;
+        event.stopPropagation();
+        setOpen(false);
+        trigger.current?.focus();
+      }}
+    >
+      <div className="flex items-center gap-1">
+        <Heading className="text-base font-semibold">{m.subject_review_editorial()}</Heading>
+        <Button
+          type="button"
+          ref={trigger}
+          variant="ghost"
+          size="icon-sm"
+          aria-label={label}
+          title={label}
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={() => setOpen(!open)}
+          className="ui-touch-target text-muted-foreground aria-expanded:bg-muted"
+        >
+          <CircleHelp aria-hidden />
+        </Button>
+      </div>
+      <div id={id} hidden={!open}>
+        {open && (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 border-b pb-2 text-sm">
+            <div className="flex basis-full flex-wrap gap-x-3 text-xs text-muted-foreground">
+              <time dateTime={date} title={fullDateTime(date, locale)}>
+                {timeText(date, page.now, locale)}
+              </time>
+              <span>
+                {m.thread_history_licence()} {page.revision.licence}
+              </span>
+            </div>
+            <a
+              className="inline-flex ui-control items-center text-primary underline-offset-4 underline focus-visible:outline-2 focus-visible:outline-ring"
+              href={exactRevisionHref(identity, locale)}
+            >
+              {m.subject_review_summary_post()}
+            </a>
+            <PostHistory
+              className="contents"
+              postId={identity.postId}
+              threadId={page.thread.id}
+              exposure={readingIdentity}
+            />
+            {children}
+          </div>
+        )}
+      </div>
+    </header>
   );
 }

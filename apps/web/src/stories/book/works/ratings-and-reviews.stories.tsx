@@ -5,6 +5,7 @@ import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures
 import { bookReviewTitles } from '../../../kernel/fake/book-showcase';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { reviewQuestions } from '../../../kernel/fake/ratings';
+import { atlasEditorial, bookId } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { BookStory, atView, bookReady, historyTo, openReadingStatus, visit } from '../../support/book-showcase-story';
@@ -409,6 +410,25 @@ export const SummaryReturnInteraction: Story = {
       return within(heading.closest('article')!);
     };
     const summary = await readSummary();
+    const details = summary.getByRole('button', { name: m.conversation_post_details() });
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
+    await expect(summary.queryByRole('link', { name: m.subject_review_summary_post() })).toBeNull();
+    await userEvent.click(details);
+    await expect(summary.getByRole('link', { name: m.subject_review_summary_post() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/posts/${atlasEditorial.postId}/revisions/${bookId(2153)}`,
+    );
+    const references = await summary.findByRole('button', { name: m.post_references_title() });
+    await userEvent.click(references);
+    const dialog = await within(context.canvasElement.ownerDocument.body).findByRole('dialog', {
+      name: m.post_references_title(),
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: /Gwen Field/ }));
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(references).toHaveFocus(), { timeout: 3000 });
+    await userEvent.keyboard('{Escape}');
+    await expect(details).toHaveFocus();
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
     // The named link opens the recorded review, independently of the current feed row.
     await userEvent.click(summary.getByRole('link', { name: 'Gwen Field' }));
     await expect(await canvas.findByRole('heading', { name: m.exact_revision_heading(), level: 1 })).toBeVisible();
