@@ -6,13 +6,20 @@ import { likeReader } from './like-choice';
 // The owner list reports occurrences. Retrying the same command must not increment the count twice.
 let visit: Map<string, { keys: Set<string>; visibility: string; publishOnAdd: boolean }> | undefined;
 
-export function prepareSubjectCollections(publishOnAdd = false) {
+type OwnerResponse = 'counts' | 'denied';
+let ownerResponse: OwnerResponse | undefined;
+
+export function prepareSubjectCollections(publishOnAdd = false, response?: OwnerResponse) {
   const current = new Map(
     collections.collections.map(({ id, visibility }) => [id, { keys: new Set<string>(), visibility, publishOnAdd }]),
   );
   visit = current;
+  ownerResponse = response;
   return () => {
-    if (visit === current) visit = undefined;
+    if (visit === current) {
+      visit = undefined;
+      ownerResponse = undefined;
+    }
   };
 }
 
@@ -50,17 +57,28 @@ export const routes: FakeRoute[] = [
         new URL(request.url).searchParams.get('curatorAccountId') !== likeReader
       )
         return;
-      return {
-        status: 200,
-        next: null,
-        collections: collections.collections.map((row) => ({
-          ...row,
-          curatorAccountId: likeReader,
-          curator: { ...row.curator, id: likeReader },
-          visibility: commands.get(row.id)!.visibility,
-          memberCount: row.memberCount + commands.get(row.id)!.keys.size,
-        })),
-      };
+      if (ownerResponse === 'denied') return { status: 403, code: 'forbidden' };
+      const rows = collections.collections.map((row) => ({
+        ...row,
+        curatorAccountId: likeReader,
+        curator: { ...row.curator, id: likeReader },
+        visibility: commands.get(row.id)!.visibility,
+        memberCount: row.memberCount + commands.get(row.id)!.keys.size,
+      }));
+      if (ownerResponse === 'counts') {
+        const empty = rows[0]!;
+        const incomplete = { curatorAccountId: likeReader, curator: empty.curator, visibility: 'private' };
+        return {
+          status: 200,
+          next: null,
+          collections: [
+            { ...incomplete, id: '01a17a3b-6ef3-71cc-80d0-f4ccb5814bda', title: 'Missing classification' },
+            { ...empty, memberCount: commands.get(empty.id)!.keys.size },
+            { ...rows[1]!, membershipKind: 'curated', memberCount: undefined },
+          ],
+        };
+      }
+      return { status: 200, next: null, collections: rows };
     },
   },
   {

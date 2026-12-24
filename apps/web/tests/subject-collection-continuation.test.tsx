@@ -25,6 +25,7 @@ import {
   isCuratedWriteDestination,
   nextCollectionVisit,
   previousCollectionVisit,
+  projectChooserPage,
   publicCountOf,
   replaceCollectionPage,
   SUBJECT_COLLECTION_PAGE_LIMIT,
@@ -215,16 +216,35 @@ afterAll(async () => {
   restoreDomGlobals();
 });
 
+test('only a real count can identify an unmarked curated destination after projection', () => {
+  const { collections } = projectChooserPage({
+    collections: [
+      { id: 'missing' },
+      { id: 'negative', memberCount: -1 },
+      { id: 'malformed', memberCount: '0' },
+      { id: 'inexact', memberCount: 1.5 },
+      { id: 'unsafe', memberCount: Number.MAX_SAFE_INTEGER + 1 },
+      { id: 'unknown-kind', membershipKind: 'other', memberCount: 0 },
+      { id: 'builtin', membershipKind: 'curated', builtinKind: 'watchlist', memberCount: 0 },
+      { id: 'dynamic', membershipKind: 'dynamic', memberCount: 3 },
+      { id: 'explicit', membershipKind: 'curated' },
+      { id: 'empty', memberCount: 0 },
+      { id: 'populated', memberCount: 2 },
+    ],
+  });
+  expect(collections.filter(isCuratedWriteDestination).map(({ id, memberCount }) => [id, memberCount])).toEqual([
+    ['explicit', undefined],
+    ['empty', 0],
+    ['populated', 2],
+  ]);
+});
+
 test('native public count stays independent of page length, and missing count stays unknown', () => {
   expect(publicCountOf({ value: 50, exact: true })).toEqual({ kind: 'exact', value: 50 });
   expect(publicCountOf({ value: 0, exact: true })).toEqual({ kind: 'exact', value: 0 });
   expect(publicCountOf({ value: 20, exact: false })).toEqual({ kind: 'unknown' });
   expect(publicCountOf({ value: 20 })).toEqual({ kind: 'unknown' });
   expect(publicCountOf(undefined)).toEqual({ kind: 'unknown' });
-  expect(isCuratedWriteDestination({ membershipKind: 'curated', memberCount: 3 })).toBe(true);
-  expect(isCuratedWriteDestination({ membershipKind: 'dynamic', memberCount: 3 })).toBe(false);
-  expect(isCuratedWriteDestination({ membershipKind: 'curated', builtinKind: 'watchlist' })).toBe(false);
-  expect(isCuratedWriteDestination({ memberCount: 2 })).toBe(true);
   const first = firstCollectionVisit();
   const second = nextCollectionVisit(first, 'page-2');
   const third = nextCollectionVisit(second, 'page-3');
