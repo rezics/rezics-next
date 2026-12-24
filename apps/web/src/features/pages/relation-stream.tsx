@@ -12,7 +12,7 @@ import { subjectViewHref } from '../../subject/subject-href';
 import { subjectVisitReturn, workCastVisitReturn } from './subject-visit-navigation';
 import { sessionQuery } from '../../session/query';
 import { isRecord } from './shared';
-import { CoverList } from './cover-list';
+import { CoverList, isExactEdition } from './cover-list';
 import { useEditionFilters } from '../catalogue/edition-filters';
 import { editionProperty } from '../catalogue/work-release-cards';
 import { creditVisit } from '../catalogue/credit-inspection/model';
@@ -240,7 +240,7 @@ function EditionList({
   return (
     <>
       {filters.controls}
-      {visible.length > 0 && <CoverList {...props} items={visible} />}
+      {visible.length > 0 && <CoverList {...props} editionRows={items.every(isExactEdition)} items={visible} />}
     </>
   );
 }

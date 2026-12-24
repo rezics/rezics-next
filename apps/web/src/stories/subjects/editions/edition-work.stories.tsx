@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { traversalRealm, traversalSubjects, type TraversalScenario } from '../../../kernel/fake/edition-work';
 import { subjectViewHref } from '../../../subject/subject-href';
 import { openResourceDetails } from '../../support/resource-details';
@@ -52,7 +52,7 @@ export const Work: Story = {
     const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
     const details = await openResourceDetails(menu, m.subject_details());
     const lastEdition = await details.findByRole('link', { name: 'Edition 12' });
-    await expect(lastEdition).toBeVisible();
+    await waitFor(() => expect(lastEdition).toBeVisible());
     const preview = lastEdition.closest('section') as HTMLElement;
     await expect(within(preview).getAllByRole('article')).toHaveLength(12);
     await expect(within(preview).queryByRole('link', { name: 'Edition 13' })).toBeNull();
