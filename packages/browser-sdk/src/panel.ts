@@ -13,30 +13,52 @@ export function createScriptPanel(name: string, container?: HTMLElement) {
       style.textContent = `
         :host {
           all: initial;
-          position: ${container ? 'absolute' : 'fixed'};
+          display: block;
           color-scheme: ${container ? 'inherit' : 'light dark'};
-          z-index: 2147483646;
-          bottom: 16px;
-          right: 16px;
         }
-        section { display: grid; justify-items: end; gap: 6px; font: 500 14px/1.4 system-ui, sans-serif; }
-        span, button, summary { display: block; max-width: min(320px, 75vw); overflow-wrap: anywhere;
-          border-radius: 12px; border: 1px solid light-dark(#c7dbd7, #375452); padding: 8px 12px;
-          background: light-dark(white, #153132); color: light-dark(#103630, #e6faf7);
-          box-shadow: 0 2px 8px #102b3020; font: inherit; }
-        button, summary { cursor: pointer; }
-        button:hover { background: light-dark(#e5f7f2, #245352); }
-        summary { color: white; background: #125f57; border-color: #c7dbd7; }
-        summary:hover { background: #0b4942; }
+        section {
+          display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center;
+          gap: 4px 16px; padding: 6px 12px; font: 500 14px/1.4 system-ui, sans-serif;
+          background: light-dark(#edf6f4, #153132); color: light-dark(#103630, #e6faf7);
+          overflow-wrap: anywhere;
+        }
+        section:empty { display: none; }
+        /* Selection tools need their commands near the passage, even far down the page. */
+        section:not(:has(> button, > span:not(.notice))) {
+          position: ${container ? 'absolute' : 'fixed'}; z-index: 2147483646;
+          bottom: 16px; right: 16px; max-width: min(320px, 75vw);
+          flex-direction: column; align-items: stretch; border-radius: 12px;
+        }
+        span { padding-block: 8px; }
+        details { max-width: 100%; }
+        button, summary {
+          display: block; box-sizing: border-box; max-width: 100%; cursor: pointer;
+          border-radius: 8px; border: 1px solid light-dark(#bad5ce, #467470);
+          padding: 10px 14px; background: light-dark(white, #153132);
+          color: inherit; font: inherit; text-align: center; overflow-wrap: anywhere;
+        }
+        button:hover { background: light-dark(#dcefeb, #245352); }
+        summary, section > button { color: white; background: #125f57; border-color: transparent; }
+        summary:hover, section > button:hover { background: #0b4942; }
+        summary::after { content: ' ▾'; }
+        details[open] summary::after { content: ' ▴'; }
         details > button { margin-top: 4px; width: 100%; }
       `;
       panel = document.createElement('section');
       panel.setAttribute('aria-label', name);
       root.append(style, panel);
-      (container ?? document.documentElement).append(host);
+      // Stay outside the site's body layout and scroll with the document.
+      if (container) container.prepend(host);
+      else document.documentElement.insertBefore(host, document.body);
     }
     panel.append(element);
     return element;
+  }
+
+  function closeMenu() {
+    if (!menu?.open) return;
+    menu.open = false;
+    menu.querySelector('summary')!.focus();
   }
 
   function button(label: string, callback: () => void) {
@@ -54,12 +76,14 @@ export function createScriptPanel(name: string, container?: HTMLElement) {
       button: (label: string, callback: () => void) => append(button(label, callback)),
       label(text: string) {
         const label = document.createElement('span');
+        label.setAttribute('aria-live', 'polite');
         label.textContent = text;
         return append(label);
       },
     },
     notification(message: string) {
       const notice = document.createElement('span');
+      notice.className = 'notice';
       notice.setAttribute('role', 'status');
       notice.textContent = message;
       append(notice);
@@ -73,11 +97,17 @@ export function createScriptPanel(name: string, container?: HTMLElement) {
       if (!menu) {
         menu = append(document.createElement('details'));
         const title = document.createElement('summary');
-        title.textContent = name + ' ▾';
+        title.textContent = name;
+        menu.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' && menu?.open) {
+            event.stopPropagation();
+            closeMenu();
+          }
+        });
         menu.append(title);
       }
       const item = button(label, () => {
-        menu!.open = false;
+        closeMenu();
         callback();
       });
       menu.append(item);

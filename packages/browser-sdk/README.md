@@ -4,6 +4,10 @@
 a time. It has no remote loader. Start with **New script** in the manager or a
 [working example](../../apps/browser-scripts/examples). Open **SDK** there to read the guide offline.
 
+A script with a `RZ.ui` label or button places its controls above the page content.
+Scroll back to the top to change a setting. Press Escape within an open menu to close it.
+Menu-only tools stay in the corner so you can act on a selection while reading.
+
 ```js
 // ==UserScript==
 // @name Subject lookup

@@ -107,15 +107,15 @@ export function UserScriptPage({ script }: { script: 'reading' | 'finder' }) {
     <BrowserFrame
       url={reading ? wiki.url : 'https://openlibrary.org/works/OL00000401W/Ulysses'}
       site={
-        <div ref={container} style={{ position: 'relative' }}>
+        <div
+          ref={container}
+          tabIndex={0}
+          style={{ position: 'relative', height: 'calc(100dvh - 52px)', overflowY: 'auto' }}
+        >
           <div
             className="demo-article"
-            tabIndex={0}
             style={{
-              height: 'calc(100dvh - 52px)',
-              overflowY: 'auto',
               paddingInline: 'max(18px, (100% - 48rem) / 2)',
-              paddingBottom: '8rem',
             }}
           >
             {reading ? <ReadingPage /> : <BookPage />}
