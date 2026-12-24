@@ -145,14 +145,10 @@ export const CreditsAndReviewActions: Story = {
     await bookReady(context);
     const { canvasElement } = context;
     const canvas = within(canvasElement);
-    const tags = () => canvasElement.querySelector<HTMLElement>('[data-slot="book-tags"]')!;
-    const tagCount = () => tags().querySelectorAll('[data-tag-action="browse"]').length;
-    await expect(tagCount()).toBe(6);
-    await userEvent.click(within(tags()).getByRole('button'));
-    await waitFor(() => expect(within(tags()).getByRole('button')).toHaveAttribute('aria-expanded', 'true'));
-    await expect(tagCount()).toBe(8);
-    await userEvent.click(within(tags()).getByRole('button'));
-    await waitFor(() => expect(tagCount()).toBe(6));
+    await waitFor(() => {
+      const rail = canvasElement.querySelector<HTMLElement>('[data-book-lead] [data-slot="subject-primary-actions"]')!;
+      expect(within(rail).getByText(bookRatingText(8.5, getLocale()))).toBeVisible();
+    });
     const lead = canvasElement.querySelector('[data-book-lead]')!;
     await expect(lead.querySelector('[data-slot="subject-creators"] > a')).toHaveAttribute(
       'href',
@@ -184,8 +180,18 @@ export const CreditsAndReviewActions: Story = {
     await expect(actions.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
     const collection = await actions.findByRole('button', { name: collectionButtonName }, { timeout: 8000 });
     await expect(collection).toBeEnabled();
-    await expect(await actions.findByText(bookRatingText(8.5, getLocale()))).toBeVisible();
     await expect(actions.queryByRole('link', { name: m.book_reader_open_books() })).toBeNull();
+
+    const tags = () => canvasElement.querySelector<HTMLElement>('[data-slot="book-tags"]')!;
+    const tagCount = () => tags().querySelectorAll('[data-tag-action="browse"]').length;
+    await expect(tagCount()).toBe(6);
+    await userEvent.click(within(tags()).getByRole('button'));
+    await waitFor(() => {
+      expect(within(tags()).getByRole('button')).toHaveAttribute('aria-expanded', 'true');
+      expect(tagCount()).toBe(8);
+    });
+    await userEvent.click(within(tags()).getByRole('button'));
+    await waitFor(() => expect(tagCount()).toBe(6));
 
     const sources = canvasElement.querySelector<HTMLElement>('[data-slot="subject-sources"]')!;
     const catalogue = within(sources).getByText('Lantern Quay Press · Autumn catalogue').closest('li')!;
