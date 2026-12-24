@@ -149,7 +149,6 @@ export function RoutePage({
   );
 }
 
-const zoneComponents = { ...layoutComponents, ...dataComponents, TypeList: ZoneTypeList };
 const zoneSubject = /^\/([^/]+)\/zones\/([^/]+)\/subjects\/([^/?#]+)(?:\/([^/?#]+))?$/;
 
 function zoneSubjectHref(locale: string, zoneId: string, subjectId: string, view?: string): string {
@@ -208,7 +207,7 @@ export function ZoneRoutePage({
           <CompositionRender
             document={page.document}
             definitions={pageDefinitions}
-            components={zoneComponents}
+            components={{ ...layoutComponents, ...dataComponents, TypeList: ZoneTypeList }}
             root={PageRoot}
           />
         </PageData>
