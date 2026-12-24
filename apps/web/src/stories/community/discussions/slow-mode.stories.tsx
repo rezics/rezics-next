@@ -1,12 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import { fromPlainText } from '@rezics/document';
+import { expect, userEvent, within } from 'storybook/test';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import { documentText, fromPlainText } from '@rezics/document';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { sessionQuery } from '../../../session/query';
-import recorded from '../../../kernel/recorded/thread.json';
 import { PostComposer } from '../../../threads/composer';
 import {
   SlowModePortProvider,
@@ -38,9 +38,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const draft = fromPlainText('A reply kept while the posting interval is active.', 'blocks');
+const minutes = (count: number) =>
+  new Intl.NumberFormat(getLocale(), { style: 'unit', unit: 'minute', unitDisplay: 'long' }).format(count);
+const draft = fromPlainText(
+  'The last train arrives before dawn. Why does the station clock still show midnight?',
+  'blocks',
+);
 const longDraft = fromPlainText(
-  'A long draft that remains readable while the posting interval is active. '.repeat(24),
+  [
+    'The map in the front of my copy shows two rivers. On the endpapers they meet just east of the railway bridge. In the drawing on page 42 the second river has vanished.',
+    'At first I thought the illustrator had changed the map for the second printing. Then I noticed the hands on the station clock. Each time we see it from the platform, it shows a different hour. From the train, it always shows midnight.',
+    'On the walk back to the village the porter points to a path along the old riverbed. Is that the road marked with a dotted line near the orchard? My copy has a tear right there.',
+    'I’d love to compare the endpapers in the hardback. In particular, does the path continue past the signal box, and is there still a ferry crossing at the bottom of the page?',
+  ].join('\n\n'),
   'blocks',
 );
 
@@ -65,14 +75,8 @@ function policy(
 }
 
 function Host({ port, children }: { port: SlowModePort; children: ReactNode }) {
-  const client = useQueryClient();
-  useLayoutEffect(() => {
-    client.setQueryData(sessionQuery.queryKey, {
-      state: 'signed-in',
-      subject: recorded.thread.authorId,
-      csrfToken: 'slow-mode-story',
-    });
-  }, [client]);
+  // The composer binds its draft to the session present on its first render.
+  useSuspenseQuery(sessionQuery);
   return <SlowModePortProvider port={port}>{children}</SlowModePortProvider>;
 }
 
@@ -83,41 +87,88 @@ function Journey({
   body = draft,
 }: {
   initial: SlowModeRead;
-  refuse?: boolean;
+  refuse?: 'cooldown' | 'once';
   unknown?: boolean;
   body?: typeof draft;
 }) {
-  const [current, setCurrent] = useState(initial);
+  // A replacement port ends the visit. Keep this board mounted across its own policy change.
+  const board = useRef(initial);
+  const interrupted = useRef<{ idempotencyKey: string; intervalSeconds: number } | null>(null);
+  const [posted, setPosted] = useState<{ title: string; body: typeof draft }>();
+  const blockedUntil = useRef<number | null>(null);
   const port = useMemo<SlowModePort>(
     () => ({
-      read: async () => current,
-      change: async ({ intervalSeconds }) => {
-        if (unknown) return { kind: 'unknown' };
+      read: async () => board.current,
+      change: async ({ intervalSeconds, idempotencyKey }) => {
+        if (unknown && !interrupted.current) {
+          interrupted.current = { idempotencyKey, intervalSeconds };
+          return { kind: 'unknown' };
+        }
+        const attempt = interrupted.current;
+        if (attempt && (attempt.idempotencyKey !== idempotencyKey || attempt.intervalSeconds !== intervalSeconds))
+          return { kind: 'unavailable' };
+        interrupted.current = null;
+        const current = board.current;
         if (current.kind !== 'available') return { kind: 'unavailable' };
         const next = policy(intervalSeconds, current.policy.nextEligibleAt);
-        setCurrent(next);
+        board.current = next;
         return { kind: 'applied', policy: next.policy };
       },
     }),
-    [current],
+    [unknown],
   );
   return (
     <PatternStory visitor="Signed In">
       <Host port={port}>
         <main className="mx-auto grid w-full min-w-0 max-w-4xl gap-6 p-4 sm:p-8">
           <SlowModeSetting boardId={PAGE_GLOBAL_CONTEXT} />
-          <PostComposer
-            titleRequired
-            boardId={PAGE_GLOBAL_CONTEXT}
-            initialKey="0192f3a0-6c1e-7b2a-9d4e-000000000092"
-            initialBody={body}
-            onSubmit={async () =>
-              refuse
-                ? { ok: false as const, reason: 'rate-limited' as const, retryAfter: 30 }
-                : { ok: false as const, reason: 'unavailable' as const }
-            }
-            onSuccess={() => undefined}
-          />
+          {posted ? (
+            <article className="space-y-4 wrap-anywhere">
+              <h1 className="text-xl font-semibold">{posted.title}</h1>
+              <p className="whitespace-pre-wrap">{documentText(posted.body)}</p>
+            </article>
+          ) : (
+            <section className="min-w-0 space-y-4">
+              <h1 className="text-xl font-semibold">{m.thread_new_heading()}</h1>
+              <PostComposer<{ title: string; body: typeof draft }>
+                titleRequired
+                openingScope={{ placeId: PAGE_GLOBAL_CONTEXT }}
+                opening={{
+                  options: null,
+                  delivery: m.thread_write_send(),
+                  context: m.thread_new_heading(),
+                  admitted: true,
+                  hasPollDraft: false,
+                  recovery: { kind: 'publication', placeId: PAGE_GLOBAL_CONTEXT, postKind: 'discussion', subjects: [] },
+                }}
+                initialKey="0192f3a0-6c1e-7b2a-9d4e-000000000092"
+                initialBody={body}
+                onSubmit={async ({ title, body }) => {
+                  const now = Date.now();
+                  if (refuse && blockedUntil.current === null) {
+                    blockedUntil.current = now + (refuse === 'once' ? 1000 : 30000);
+                    return { ok: false, reason: 'rate-limited', retryAfter: refuse === 'once' ? 1 : 30 };
+                  }
+                  const current = board.current;
+                  const pending = current.kind === 'available' && current.policy.admissionState === 'pending';
+                  const deadline =
+                    blockedUntil.current ??
+                    (current.kind === 'available' && current.policy.nextEligibleAt
+                      ? Date.parse(current.policy.nextEligibleAt)
+                      : 0);
+                  if (pending || now < deadline) {
+                    return {
+                      ok: false,
+                      reason: 'rate-limited',
+                      retryAfter: pending ? 1 : Math.ceil((deadline - now) / 1000),
+                    };
+                  }
+                  return { ok: true, value: { title, body } };
+                }}
+                onSuccess={setPosted}
+              />
+            </section>
+          )}
         </main>
       </Host>
     </PatternStory>
@@ -131,26 +182,27 @@ export const NewlyChangedPolicy: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByText(m.slow_mode_setting_legend());
-    await userEvent.click(await view.findByText(m.slow_mode_interval_seconds({ seconds: 60 })));
+    await userEvent.click(await view.findByText(minutes(1)));
     await userEvent.click(await view.findByRole('button', { name: m.slow_mode_apply() }));
     await view.findByText(m.slow_mode_saved());
-    await view.findByText(m.slow_mode_interval_label({ label: m.slow_mode_interval_seconds({ seconds: 60 }) }));
+    await view.findByText(m.slow_mode_interval_label({ label: minutes(1) }));
   },
 };
 
 export const CooldownRefusal: Story = {
   tags: ['interaction'],
   name: 'Cooldown refusal',
-  render: () => <Journey initial={policy(30)} refuse />,
+  render: () => <Journey initial={policy(30, null, { canChange: false })} refuse="cooldown" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const title = await view.findByLabelText(m.thread_title_label());
-    await userEvent.type(title, 'Kept draft');
+    await userEvent.type(title, 'The last train home');
     await userEvent.click(await view.findByRole('button', { name: m.thread_write_send() }));
     await view.findByRole('alert');
-    await expect(title).toHaveValue('Kept draft');
+    await expect(title).toHaveValue('The last train home');
     await view.findByText(m.slow_mode_guidance());
-    await expect(view.getByRole('button', { name: m.thread_write_send() })).toBeEnabled();
+    await expect(view.getByRole('button', { name: m.thread_write_retry() })).toBeEnabled();
+    await expect(view.queryByRole('button', { name: m.thread_write_send() })).not.toBeInTheDocument();
   },
 };
 
@@ -168,15 +220,16 @@ export const UnavailableEligibility: Story = {
 export const ExplicitResubmission: Story = {
   tags: ['interaction'],
   name: 'Explicit resubmission',
-  render: () => <Journey initial={policy(30)} refuse />,
+  render: () => <Journey initial={policy(30, null, { canChange: false })} refuse="once" />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.type(await view.findByLabelText(m.thread_title_label()), 'Retry after the board refusal');
+    await userEvent.type(await view.findByLabelText(m.thread_title_label()), 'The station clock at midnight');
     await userEvent.click(await view.findByRole('button', { name: m.thread_write_send() }));
     const retry = await view.findByRole('button', { name: m.thread_write_retry() });
+    await view.findByText(m.slow_mode_wait_elapsed(), {}, { timeout: 4000 });
     await userEvent.click(retry);
-    await waitFor(() => expect(view.getAllByRole('alert').length).toBeGreaterThan(0));
-    await expect(view.getByLabelText(m.thread_title_label())).toHaveValue('Retry after the board refusal');
+    await view.findByRole('heading', { name: 'The station clock at midnight' });
+    await expect(view.getByText(documentText(draft))).toBeVisible();
   },
 };
 
@@ -202,13 +255,14 @@ export const OrdinaryWriter: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByText(m.slow_mode_interval_label({ label: m.slow_mode_interval_seconds({ seconds: 45 }) }));
+    await expect(view.getByLabelText(m.thread_title_label())).toBeEnabled();
     await expect(view.queryByRole('radiogroup', { name: m.slow_mode_setting_legend() })).not.toBeInTheDocument();
   },
 };
 
 export const PendingWriter: Story = {
   name: 'Writer with a pending admission',
-  render: () => <Journey initial={policy(300, null, { admissionState: 'pending' })} />,
+  render: () => <Journey initial={policy(300, null, { canChange: false, admissionState: 'pending' })} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('button', { name: m.slow_mode_retry() });
@@ -219,13 +273,22 @@ export const PendingWriter: Story = {
 export const MaximumLongInterval: Story = {
   tags: ['interaction'],
   name: 'Maximum interval with a long draft',
-  render: () => <Journey initial={policy(86400, new Date(Date.now() + 86400_000).toISOString())} body={longDraft} />,
+  render: () => (
+    <Journey
+      initial={policy(86400, new Date(Date.now() + 86400_000).toISOString(), { canChange: false })}
+      body={longDraft}
+    />
+  ),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const title = await view.findByLabelText(m.thread_title_label());
-    await userEvent.type(title, 'A deliberately long title that wraps at a narrow viewport.');
-    await view.findByText(m.slow_mode_interval_label({ label: m.slow_mode_interval_seconds({ seconds: 86400 }) }));
-    await expect(title).toHaveValue('A deliberately long title that wraps at a narrow viewport.');
+    await userEvent.type(title, 'Do both rivers appear on the endpapers of the first edition?');
+    await view.findByText(
+      m.slow_mode_interval_label({
+        label: new Intl.NumberFormat(getLocale(), { style: 'unit', unit: 'hour', unitDisplay: 'long' }).format(24),
+      }),
+    );
+    await expect(title).toHaveValue('Do both rivers appear on the endpapers of the first edition?');
   },
 };
 
@@ -246,10 +309,11 @@ export const UnknownSettingIntent: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('radiogroup', { name: m.slow_mode_setting_legend() });
-    await userEvent.click(view.getByRole('radio', { name: m.slow_mode_interval_seconds({ seconds: 300 }) }));
+    await userEvent.click(view.getByRole('radio', { name: minutes(5) }));
     await userEvent.click(await view.findByRole('button', { name: m.slow_mode_apply() }));
-    await view.findByRole('alert', { name: m.slow_mode_unknown() });
+    await expect(await view.findByRole('alert')).toHaveTextContent(m.slow_mode_unknown());
     await userEvent.click(await view.findByRole('button', { name: m.slow_mode_resend() }));
-    await expect(view.getByRole('alert')).toHaveTextContent(m.slow_mode_unknown());
+    await view.findByText(m.slow_mode_saved());
+    await view.findByText(m.slow_mode_interval_label({ label: minutes(5) }));
   },
 };

@@ -81,6 +81,12 @@
   display: none;
 }
 
+/* Leave room for the formatting bar while the phone editor owns focus. */
+[data-slot='conversation-composer']:has([data-slot='editor-touch-bar'][data-docked])
+  > [data-slot='publication-actions'] {
+  bottom: calc(max(var(--bottom-nav-height, 0px), env(safe-area-inset-bottom, 0px)) + 3.5rem);
+}
+
 .thread-opening-editor > [data-editor-surface] {
   max-height: 70dvh;
   overflow-y: auto;
@@ -106,6 +112,13 @@
 
 .thread-opening-fallback {
   min-height: calc(8lh + 1.5rem);
+}
+
+@media (width < 48rem) {
+  .thread-opening-fallback,
+  .thread-opening-editor .tiptap {
+    min-height: clamp(9rem, 25svh, 15rem);
+  }
 }
 
 /* Apply the saved desktop rail before the shared document hydrates. */

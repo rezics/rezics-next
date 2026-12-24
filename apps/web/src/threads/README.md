@@ -276,6 +276,11 @@ formatting and **Full editor** opens the writing workspace in place. Keep the sa
 attachments and send action through every mode. A refusal retains the current mode and writing. A confirmed
 send that clears the draft returns to quick reply. New discussions and reviews start in the full workspace.
 
+A cold composer keeps the title editable and shows a loading status until the document editor owns its
+selection. Opening discussions, reviews and replies have a single editable body throughout a visit.
+This preserves the order of the first keystrokes and avoids replacing a focused textbox mid-composition.
+Explicit focus requests still follow the active target and yield to later keyboard navigation.
+
 ## Authoring departure and caller lifetime
 
 Decision: stale-edit recovery reads the current post with the same author credential as the rejected revision;

@@ -13,11 +13,12 @@ board-curation authority exempts the moderator; Web never invents that exemption
 
 ## Eligibility display
 
-New-thread and reply composers show a nonzero interval that applies to the writer and any known wait.
+New-thread and reply composers show the posting interval and any known wait near the submission controls.
+Whole minutes and hours use localized units. Nonpreset intervals retain their exact duration in seconds.
 Loading, denied or unavailable advice leaves the writing area clear. A ready writer needs no permission reminder.
 A 429 `Retry-After` on submit takes precedence over older advice and updates the displayed time. Countdown
-expiry never proves permission, submits a draft or starts a retry loop. Send and Retry stay explicit actions
-so the browser clock does not gate or bypass native policy. Waiting keeps the unsent draft and existing
+expiry never proves permission, submits a draft or starts a retry loop. After a rate limit, Retry takes the place of Send for the same destination.
+Only a deliberate submission asks the server to check again. Switching to an account draft retains the draft action. Waiting keeps the unsent draft and existing
 departure protection. Uncertain submits keep the original command identity.
 
 Thread advice and point reads share one display. While a refusal is present, its supplied retry delay sets both
