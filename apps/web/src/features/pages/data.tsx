@@ -36,7 +36,7 @@ import { Fragment, createContext, useContext, useMemo, type ReactNode } from 're
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSource, coverSubject } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
-import { originalLanguage, originalTitle } from '../../subject/language';
+import { languageName, originalLanguage, originalTitle } from '../../subject/language';
 import { defaultReader, type Reader } from '../../subject/reader';
 import { creditQualifierLabels, visibleCreditQualifier } from '../../subject/qualified-relations';
 import type { RelationDefinition } from '../../subject/relations';
@@ -610,6 +610,7 @@ function subjectHeader(
             {creators.length > 0 && (
               <CreatorByline creators={creators} locale={options.locale} creditsHref={options.bookLead.creditsHref} />
             )}
+            {options.bookLead.edition && publication}
             {options.bookLead.parentWork}
             <WorkRatingHeadline
               locale={options.locale}
@@ -633,7 +634,7 @@ function subjectHeader(
         }
       >
         {options.bookLead.body}
-        {options.bookLead.workPublication ?? publication}
+        {!options.bookLead.edition && (options.bookLead.workPublication ?? publication)}
         {options.bookLead.destinations}
         {options.bookLead.audience}
         <CharacterRelationshipsSlot
@@ -939,6 +940,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   const named: Record<string, Creator[]> = {};
   const dates: Record<string, ReactNode> = {};
   const bookForms: string[] = [];
+  const editionFacts: string[] = [];
   let words: string | undefined;
 
   const presentable = (statement: Stmt): ReactNode => {
@@ -1082,6 +1084,23 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
             !('lowerBound' in content || 'upperBound' in content)
           ) {
             words = new Intl.NumberFormat(options.locale).format(BigInt(content.amount));
+          }
+          if (options.bookLead.edition && typeof content === 'string') {
+            const datatype = statement.property.data_type;
+            if (property === 'schema:inLanguage' && datatype === 'string') {
+              const language = languageName(content, options.locale);
+              if (language) editionFacts.push(language);
+            }
+            if (property === 'wdt:P437' && datatype === 'wikibase-item' && Object.hasOwn(read.related, content)) {
+              const format = pageText(read.related[content]?.labels, options.locale).text;
+              if (format) editionFacts.push(format);
+            }
+            if (property === 'schema:isbn' && datatype === 'external-id' && content.trim())
+              editionFacts.push(
+                m
+                  .library_goodreads_isbn({ value: content }, { locale: options.locale as never })
+                  .replaceAll(' ', '\u00a0'),
+              );
           }
           if (property === 'wdt:P7937' && typeof content === 'string' && Object.hasOwn(read.related, content)) {
             const form = pageText(read.related[content]?.labels, options.locale).text;
@@ -1269,7 +1288,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       options.bookLead && (
         <BookPublication
           words={words}
-          forms={bookForms}
+          forms={options.bookLead.edition ? editionFacts : bookForms}
           published={dates['schema:datePublished']}
           edition={options.bookLead.edition}
           locale={options.locale}

@@ -16,7 +16,7 @@ export function workQuantity(statement: Stmt, locale: string) {
   const quantity = wholeWorkQuantity(statement, locale);
   if (!quantity) return;
   const { amount, unit } = quantity;
-  if (statement.property.id === 'schema:numberOfEpisodes' && unit === '1')
+  if (unit === '1' && ['schema:numberOfEpisodes', 'schema:numberOfPages'].includes(statement.property.id))
     return new Intl.NumberFormat(locale).format(amount);
   if (statement.property.id !== 'schema:duration') return;
   const seconds =

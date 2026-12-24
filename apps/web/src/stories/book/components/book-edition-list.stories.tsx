@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { LiteraryReaderEntry } from '../../../features/catalogue/literary-reader/entry';
+import { BookStory } from '../../support/book-showcase-story';
 import { literaryGrainExample } from '../../../features/catalogue/literary-reader/examples';
 import { grainExample, literaryReaderContext } from '../../support/literary-grain-story';
 
@@ -7,16 +8,17 @@ const meta = {
   title: 'Book/Components/Edition List',
   component: LiteraryReaderEntry,
   args: { ...grainExample('schema:Book'), view: 'editions' },
-  decorators: [literaryReaderContext],
 } satisfies Meta<typeof LiteraryReaderEntry>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Editions: Story = {
-  parameters: { __id: 'pages-subjects-literary-grain--editions' },
+  parameters: { __id: 'pages-subjects-literary-grain--editions', layout: 'fullscreen', controls: { disable: true } },
+  render: () => <BookStory view="editions" member={false} />,
 };
 
 export const LongJapanese: Story = {
+  decorators: [literaryReaderContext],
   parameters: { __id: 'pages-subjects-literary-grain--long-japanese' },
   args: {
     ...grainExample('schema:Book'),
@@ -29,6 +31,7 @@ export const LongJapanese: Story = {
   },
 };
 export const TraditionalChinese: Story = {
+  decorators: [literaryReaderContext],
   parameters: { __id: 'pages-subjects-literary-grain--traditional-chinese' },
   args: {
     ...grainExample('schema:Book'),
