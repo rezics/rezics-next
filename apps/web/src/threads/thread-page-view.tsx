@@ -55,13 +55,7 @@ import { QueryClientContext, useQuery, useQueryClient, type QueryClient } from '
 import { m } from '../paraglide/messages.js';
 import { deLocalizeUrl, extractLocaleFromUrl, getLocale } from '../paraglide/runtime.js';
 import { needsThreadReviewVotes, threadPageQuery, threadPersonalQuery } from './thread-queries';
-import {
-  rememberThreadSlug,
-  threadCommentsHref,
-  threadLocation,
-  threadPostsHeadingId,
-  threadSearch,
-} from './thread-href';
+import { rememberThreadSlug, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
 import { PublicationContext } from './thread-context';
 import { ThreadSubjects } from './thread-subjects';
 import { ThreadReading, type ThreadPageRefreshReason, type ThreadReadingPage } from './thread-reading';
@@ -905,7 +899,6 @@ export function ThreadReadingPost({
   onOpeningPostChange,
   replyParents,
   replyParentReader,
-  firstReplyAnchor,
   replyPending,
   replyUnavailable = false,
   onQuoteReply,
@@ -949,7 +942,6 @@ export function ThreadReadingPost({
   onOpeningPostChange: (restored: boolean) => void;
   replyParents: ReplyParents;
   replyParentReader?: ReplyParentReader | undefined;
-  firstReplyAnchor?: string | undefined;
   replyPending: boolean;
   replyUnavailable?: boolean;
   onQuoteReply?: ReplyQuoteReceiver | undefined;
@@ -1501,7 +1493,7 @@ export function ThreadReadingPost({
                       counts: countsAvailable ? counts : {},
                       completeCounts: countsAvailable,
                       value,
-                      onMutation,
+                      // Acknowledged votes stay in the current queue. Invalidating the page retires reply advice.
                       personalReady: personalReady && canReact && reactionViewerAvailable,
                       ...(composed ? { sourceWatermark: composed.reactionsAsOf } : {}),
                       settleWithRead: false,
@@ -1516,7 +1508,7 @@ export function ThreadReadingPost({
               replyUnavailable={replyUnavailable}
               reply={
                 target.kind === 'thread'
-                  ? { href: firstReplyAnchor ? `#${firstReplyAnchor}` : threadCommentsHref(actionHref), public: true }
+                  ? undefined
                   : { onReply, disabled: replyPending || !personalReady, label: m.thread_reply_to_post() }
               }
               overflow={

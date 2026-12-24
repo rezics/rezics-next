@@ -133,7 +133,7 @@ function ActionVisit({
   const options = { locale: locale as Locale };
   const engagement = layout === 'engagement';
   const publicReply = reply && 'href' in reply && reply.public;
-  const comment = layout === 'detail' && !publicReply;
+  const comment = layout === 'detail' && !!reply && !publicReply;
   const actionStyle = comment
     ? 'ui-control-sm px-2 text-xs font-semibold text-muted-foreground hover:text-foreground [&_svg]:size-4'
     : pillClass;
@@ -182,7 +182,7 @@ function ActionVisit({
     <>
       <MessageCircleIcon aria-hidden />
       {comment ? (
-        m.feed_action_reply({}, options)
+        <span className="@max-[19rem]/feed-actions:sr-only">{m.feed_action_reply({}, options)}</span>
       ) : compactReplyCount === undefined ? null : (
         <span aria-hidden className="tabular-nums">
           {compactReplyCount}
@@ -330,7 +330,7 @@ function ActionVisit({
         >
           {replyContent}
         </a>
-      ) : subjectTarget || engagement ? null : (
+      ) : subjectTarget || engagement || layout === 'detail' ? null : (
         <Button
           variant="ghost"
           size="sm"
