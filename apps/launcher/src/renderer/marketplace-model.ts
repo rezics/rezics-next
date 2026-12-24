@@ -20,6 +20,12 @@ export const categories = [
 export type MarketplaceFilter = { query: string; category: (typeof categories)[number] };
 export const allExtensions: MarketplaceFilter = { query: '', category: 'All' };
 
+export function extensionStatus(extension: WorkbenchExtension, safeMode: boolean) {
+  if (!extension.enabled) return 'Disabled';
+  if (safeMode) return 'Paused';
+  return extension.dependencyPlan?.blocked ? 'Blocked' : 'Enabled';
+}
+
 export function describeExtension(manifest: ExtensionManifest) {
   const { games, libraries, loaders, commands, views, surfaces, resources } = manifest.contributes;
   const kinds: string[] = [];

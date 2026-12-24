@@ -29,6 +29,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import {
   type LaunchSetup,
@@ -79,7 +80,7 @@ type View =
   | { type: 'library'; instanceId?: string }
   | { type: 'installed'; returnId?: string }
   | { type: 'open-source'; from?: Instance }
-  | { type: 'extensions'; provider?: string; instanceId?: string }
+  | { type: 'extensions'; example?: string; provider?: string; instanceId?: string }
   | { type: 'support'; instanceId?: string }
   | { type: 'archive' }
   | { type: 'game'; instance: Instance; navigation?: GameNavigation }
@@ -134,8 +135,9 @@ function Launcher({ account }: { account: ReactNode }) {
         !document.querySelector('[role="dialog"]')
       ) {
         event.preventDefault();
-        if (window.matchMedia('(width < 680px)').matches) setRailOpen(true);
-        requestAnimationFrame(() => document.getElementById('library-search')?.focus());
+        // The next keystroke can arrive before the next animation frame.
+        if (window.matchMedia('(width < 680px)').matches) flushSync(() => setRailOpen(true));
+        document.getElementById('library-search')?.focus();
       }
     };
     document.addEventListener('keydown', search);
@@ -447,6 +449,9 @@ function Launcher({ account }: { account: ReactNode }) {
               library.browse(group.id);
               openCreate(kind, group);
             }}
+            reviewExample={(example, instanceId) =>
+              setView({ type: 'extensions', example, ...(instanceId && { instanceId }) })
+            }
             extensions={(instanceId, provider) =>
               setView({ type: 'extensions', ...(instanceId && { instanceId }), ...(provider && { provider }) })
             }
@@ -464,6 +469,7 @@ function Launcher({ account }: { account: ReactNode }) {
                 <WorkbenchExtensions
                   api={api}
                   offline={offline}
+                  initialExample={view.example}
                   initialProvider={view.provider}
                   openSupport={() => support(view.instanceId)}
                 />
@@ -675,7 +681,9 @@ function GameWorkspace({
   const [resolvedLaunchRevision, setResolvedLaunchRevision] = useState(0);
   const launchError = resolvedLaunchRevision < launchRevision ? action.error : undefined;
   const activeSession = session?.instanceId === instance.id ? session : null;
-  const canLaunch = bundledInstancePresentation(instance)?.canLaunch(instance) ?? true;
+  const presentation = bundledInstancePresentation(instance);
+  const LaunchRecovery = presentation?.LaunchRecovery;
+  const canLaunch = presentation?.canLaunch(instance) ?? true;
   const panels = bundledGamePanels(instance);
   const overview = panels.find(({ placement }) => placement === 'overview');
   const extensions = useContributions(api, instance.id);
@@ -974,6 +982,9 @@ function GameWorkspace({
             Open save history
           </Button>
         </div>
+      )}
+      {LaunchRecovery && !action.pending && !action.error && !activeSession && selectedPanel !== 'logs' && (
+        <LaunchRecovery key={instance.id} api={api} instance={instance} selectPanel={selectPanel} />
       )}
       <Failure error={launchError} />
       {launchError && navigation?.panel !== 'logs' && (

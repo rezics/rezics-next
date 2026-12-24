@@ -12,6 +12,7 @@ import { Route as RecoveryRoute } from '../../../routes/recovery';
 import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { button, fill, readerAccount, waitFor } from '../../support/auth-story';
+import { recoveryStartAdvice, recoveryKeyResponse } from '../../support/recovery';
 
 export default {
   title: 'Account/Sign In/Sign-in Page',
@@ -120,16 +121,9 @@ function Page({ mode }: { mode: Mode }) {
           continuation: { href: '/security', requires_sign_in: false },
         });
       }
-      if (input === '/recovery/page') {
-        return Response.json({
-          stage: 'start',
-          viewer: { kind: 'signed-out' },
-          methods: { email: true, password: true, passkey: false },
-          requirements: { email_max_length: 254, password_min_length: 8, password_max_length: 128 },
-          continuation: 'sign-in',
-          actions: { start: true, complete: false, authenticate: false },
-        });
-      }
+      if (input === '/recovery/page') return Response.json(recoveryStartAdvice);
+      if (String(input).startsWith('/recovery/passkey/')) return recoveryKeyResponse(String(input));
+      if (input === '/recovery/start') return Response.json({ success: true });
       if (input === '/signin') {
         if (mode === 'authenticator')
           return Response.json({ status: 'second_factor_required', challenge_id: 'C'.repeat(43) }, { status: 202 });

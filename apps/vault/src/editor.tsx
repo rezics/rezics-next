@@ -1,5 +1,5 @@
 import { CertificateEditor, certificatePem } from './certificates';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { defaultOtp } from './authenticator';
 import { AuthenticatorFields } from './authenticator-setup';
 import type { Content, Entry, Kind, View } from '@rezics/vault';
@@ -23,12 +23,15 @@ import { useSiteDuplicates } from './site-login-conflict';
 import type { Login } from './site-logins';
 import { ItemAudience } from './item-audience';
 
+export const EditorActivity = createContext<((open: boolean) => void) | null>(null);
+
 export type Draft = {
   item: string;
   value: Content;
   parents: string[];
   startVersion?: number;
-  site?: { origin: string; vault: string; epoch: number; showVaultId?: boolean };
+  site?: { origin: string; vault: string; epoch: number };
+  showVaultId?: boolean;
 };
 
 function ExtraFields({ compact, children }: { compact: boolean; children: ReactNode }) {
@@ -186,6 +189,11 @@ function SaveOptions({
 
 export function Editor({ editExisting, view, groups, draft, done, close, destinations }: EditorProps) {
   const client = useClient();
+  const notify = useContext(EditorActivity);
+  useLayoutEffect(() => {
+    notify?.(true);
+    return () => notify?.(false);
+  }, [notify]);
   const [value, setValue] = useState(draft.value);
   const [show, setShow] = useReveal();
   const [importing, setImporting] = useState(false);
@@ -381,7 +389,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
         ) : (
           <p className="text-sm text-muted-foreground">
             {text.vault} · <bdi className="font-semibold text-foreground">{view.name}</bdi>
-            {site?.showVaultId && (
+            {draft.showVaultId && (
               <span className="block wrap-anywhere">
                 Vault ID · <bdi>{view.directory.id}</bdi>
               </span>

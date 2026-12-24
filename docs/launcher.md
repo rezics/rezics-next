@@ -275,6 +275,14 @@ puts a bounded report on the local clipboard after filtering common credentials 
 catalogue supplies declarative Overlay panels and game artifacts. Bundled executable plugins ship as part
 of the Launcher build.
 
+Minecraft Java opts into a last-failure notice beside Play. On return, including after restart, and
+on report completion it requests only the latest failed outcome and its recovery action. The notice
+has no output, arguments or crash text. A category describes that attempt and does not attribute a
+failure to a recent edit. Unknown exits link only to Logs. A later normal exit or player stop clears
+the notice. Dismissing it remembers the finish time locally for this instance and leaves Logs intact.
+Repair links in the notice and Logs focus the built-in controls for that visit, preserving any
+preferred extension layout for normal navigation.
+
 An open Logs panel follows the selected instance's launch report, including failures before a process starts
 and reports that finish draining output after the process exits. Desktop and Host CLI launches use the same
 report. Each attempt publishes one completion. In direct play the observed child's close settles the result

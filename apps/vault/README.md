@@ -7,6 +7,19 @@ The same React manager runs in a browser, a browser extension and the Tauri shel
 has its own local profile and storage. The interface uses English labels and the device’s date and number formats.
 The source is licensed under AGPL-3.0-only.
 
+## Find a saved login
+
+In REZICS Browser, open **Vault passwords** from Workspace. On other clients, choose **Logins** in Vault.
+Search all readable vaults together by title, username, host, vault or folder. Combine terms such as
+a host and a team name. The list includes Login, Password and Website items, even without a URL.
+It uses local summaries and excludes secrets, notes, URL paths and query parameters.
+
+Open a result to check its vault and readers. Editing stays in that vault. Read-only items have no edit
+action. Use **Back to logins** to keep your search or **All items** to browse that vault.
+**New item** starts with Login selected. Review where the new item will be stored and who can read it.
+Locking or restarting clears the search and any unsaved draft. Nothing from the list is sent to a site.
+For an explicit website request, see [Fill a saved login in Chromium](AUTOFILL.md).
+
 ## Open Authenticator
 
 Choose **Authenticator** or bookmark the web app with `#authenticator` appended to its address.

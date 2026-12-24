@@ -536,7 +536,9 @@ export function MinecraftPacks({
 
   return (
     <section className="grid gap-3" aria-label="Modrinth pack">
-      <h2>Modrinth pack</h2>
+      <h2 id="minecraft-packs-heading" tabIndex={-1}>
+        Modrinth pack
+      </h2>
       <Failure error={current.error} retry={current.reload} />
       <Failure error={action.error} />
       <Failure error={stop.error} />

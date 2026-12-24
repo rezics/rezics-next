@@ -75,9 +75,11 @@ export function MinecraftSettingsPanel({
 
   return (
     <div className="stack">
-      <section className="stack" aria-labelledby={`${id}-heading`}>
+      <section className="stack" aria-labelledby="minecraft-settings-heading">
         <div className="section-heading">
-          <h2 id={`${id}-heading`}>Instance settings</h2>
+          <h2 id="minecraft-settings-heading" tabIndex={-1}>
+            Instance settings
+          </h2>
           <Button
             variant="outline"
             disabled={action.pending}

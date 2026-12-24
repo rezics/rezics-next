@@ -3,7 +3,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import type { Entry, State, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { access } from './messages';
-import { AddSiteLogin, destinations } from './site-login-destination';
+import { NewItem, destinations } from './new-item';
 import { SiteLoginPicker } from './site-login-picker';
 import { origin, logins, type Login } from './site-logins';
 import { blocked, exceptionsUnavailable, SiteControl } from './site-exceptions';
@@ -253,7 +253,7 @@ function Choose({
         </Button>
       )}
       {!denied && !state.delegation && (
-        <AddSiteLogin
+        <NewItem
           views={views}
           site={site}
           state={state}
@@ -430,7 +430,7 @@ export function SiteLogins({
               <>
                 Login saved in <bdi>{destination.name}</bdi> ·{' '}
                 {access.readers(itemAudience(destination, state.profileId!, draft.item).readers)}
-                {draft.site?.showVaultId && (
+                {draft.showVaultId && (
                   <>
                     {' '}
                     · Vault ID <bdi>{destination.directory.id}</bdi>

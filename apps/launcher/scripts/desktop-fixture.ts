@@ -43,7 +43,10 @@ export function desktopEnvironment(home: string, origin: string) {
     XDG_CONFIG_HOME: home,
     XDG_CACHE_HOME: home,
     TMP: home,
-    TMPDIR: home,
+    // Chromium creates its singleton socket under TMPDIR. Deep linked
+    // checkouts can exceed the Unix socket limit before the first window.
+    TMPDIR:
+      process.platform !== 'win32' && process.env.REZICS_TEST_TMPDIR ? resolve(process.env.REZICS_TEST_TMPDIR) : home,
     TEMP: home,
     REZICS_LAUNCHER_TEST_HEADLESS: '1',
     REZICS_WEB_URL: origin,

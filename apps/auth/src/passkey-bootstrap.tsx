@@ -89,11 +89,13 @@ export function PasskeyBootstrap({
   login,
   cancel,
   done,
+  onWorkChange,
 }: {
   signup?: { registration_id: string; email: string };
   login: string;
   cancel: () => void;
   done?: () => void;
+  onWorkChange?: (active: boolean) => void;
 }) {
   const [step, setStep] = useState<Step | null>(null);
   const [proof, setProof] = useState<Proof | null>(null);
@@ -105,6 +107,11 @@ export function PasskeyBootstrap({
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
   const owner = useRef<AbortController | null>(null);
+  const active = !completed && !ready && Boolean(pending || step || proof || email.trim() || key || code);
+  useLayoutEffect(() => {
+    onWorkChange?.(active);
+    return () => onWorkChange?.(false);
+  }, [active, onWorkChange]);
   useLayoutEffect(() => {
     const retire = () => {
       owner.current?.abort();
@@ -298,11 +305,9 @@ export function PasskeyBootstrap({
       {mail && (
         <Field>
           <FieldLabel htmlFor="account-mail-code">{m.auth_kit_code()}</FieldLabel>
-          {signup && (
-            <bdi dir="ltr" className="font-medium wrap-anywhere">
-              {signup.email}
-            </bdi>
-          )}
+          <bdi dir="ltr" className="font-medium wrap-anywhere">
+            {signup?.email ?? email}
+          </bdi>
           <Input
             id="account-mail-code"
             autoFocus

@@ -12,6 +12,36 @@ export default { title: 'Items/Logins', id: 'everyday', component: VaultPreview,
   typeof VaultPreview
 >;
 
+export const AllLogins: Story = {
+  name: 'Logins across vaults',
+  args: { scenario: 'loginLibrary', page: 'logins' },
+};
+
+export const FindAccount: Story = {
+  name: 'Same service in three vaults',
+  args: AllLogins.args,
+  play: async ({ canvas, userEvent }) => {
+    const search = await canvas.findByRole('searchbox', { name: 'Search logins' });
+    await userEvent.type(search, 'not-indexed');
+    await expect(canvas.getByText('No matching logins')).toBeVisible();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'GitHub');
+    await expect(canvas.getAllByRole('button', { name: /^GitHub/ })).toHaveLength(3);
+    const reader = canvas.getByRole('button', { name: /book-club.*Read-only/ });
+    await userEvent.click(reader);
+    await expect(await canvas.findByRole('heading', { name: 'GitHub' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Edit' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to logins' }));
+    await expect(search).toHaveValue('GitHub');
+    await expect(reader).toHaveFocus();
+  },
+};
+
+export const LoginConflict: Story = {
+  name: 'Two versions in the login library',
+  args: { page: 'logins', scenario: 'conflict' },
+};
+
 export const StudioAccounts: Story = { name: 'Studio mail login', play: openItem(/^Studio mail\b/) };
 export const EditLogin: Story = {
   name: 'Edit Studio mail',
@@ -84,13 +114,13 @@ export const SharedSiteLogin: Story = {
   },
 };
 
-function LoginDestinations() {
-  const [client] = useState(() => previewClient('loginDestinations'));
+function LoginDestinations({ library = false }: { library?: boolean }) {
+  const [client] = useState(() => previewClient(library ? 'loginLibrary' : 'loginDestinations'));
   const [site, setSite] = useState<string | undefined>('https://mail.example.invalid:8443');
   return (
     <ClientContext value={client}>
       <VaultSession
-        initialPage="totp"
+        initialPage={library ? 'logins' : 'totp'}
         login={{
           site,
           active: () => !!site,
@@ -114,4 +144,9 @@ export const SaveFromAuthenticator: Story = {
     await expect(chooser.getByRole('button', { name: /North Quay.*Shared with 1/ })).toBeEnabled();
     await expect(chooser.queryByLabelText('Secret')).toBeNull();
   },
+};
+
+export const SaveFromLogins: Story = {
+  name: 'Site request above the login library',
+  render: () => <LoginDestinations library />,
 };

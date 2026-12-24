@@ -29,7 +29,7 @@ import {
   InstalledDependencies,
   type DependencyActions,
 } from './marketplace-dependencies';
-import { allExtensions, matchesExtension } from './marketplace-model';
+import { allExtensions, extensionStatus, matchesExtension } from './marketplace-model';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { ConfirmAction } from './confirm-action';
 import { useConnection } from './launcher-mode';
@@ -118,7 +118,7 @@ function Review({
           </p>
         )}
       <DependencyReview plan={review.dependencyPlan} />
-      <ExtensionTrust review={review} previous={previous} />
+      <ExtensionTrust review={review} previous={previous} example={!!review.example} />
       {state && <TargetNotice manifest={review.manifest} state={state} />}
       <ShareExtension source={review.source} copy={copy} />
       {disconnected && !replaces?.identical && (
@@ -195,7 +195,7 @@ function InstalledExtension({
         </div>
         <div className="actions">
           <Badge variant={enabled && !safeMode && !blocked ? 'secondary' : 'outline'}>
-            {!enabled ? 'Disabled' : safeMode ? 'Paused' : blocked ? 'Blocked' : 'Enabled'}
+            {extensionStatus(extension, safeMode)}
           </Badge>
           <Button
             variant="ghost"
@@ -293,10 +293,12 @@ export function WorkbenchExtensions({
   api,
   offline,
   initialProvider,
+  initialExample,
   openSupport,
 }: {
   api: ExtensionApi;
   offline: boolean;
+  initialExample?: string | undefined;
   initialProvider?: string | undefined;
   openSupport?: () => void;
 }) {
@@ -383,6 +385,18 @@ export function WorkbenchExtensions({
       setReview({ ...next, ...(example && { example: true }), ...(requested && { requested }) });
     });
   }
+
+  const requestedExample = useRef(initialExample);
+  useEffect(() => {
+    const id = requestedExample.current;
+    if (!id || !previewExample || locked || !installed || state.error) return;
+    requestedExample.current = undefined;
+    if (installed.extensions.some((item) => item.manifest.id === id)) {
+      setFocus('provider-' + id);
+      return;
+    }
+    preview(() => previewExample(id), { example: id });
+  }, [previewExample, locked, installed, state.error]);
 
   function previewListing(selection: CatalogueSelection) {
     const read = api.previewListedExtension;

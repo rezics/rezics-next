@@ -23,6 +23,7 @@ export function RecoveryHistory({ summary }: { summary: RecoveryReturnSummary })
 }
 
 export function RecoveryReturnView({
+  signInHref,
   summary,
   status,
   retry,
@@ -30,6 +31,7 @@ export function RecoveryReturnView({
   freshPending,
   fresh,
 }: {
+  signInHref: string;
   summary: RecoveryReturnSummary;
   status: 'loading' | 'unavailable' | 'ready';
   retry: (event: MouseEvent<HTMLElement>) => void;
@@ -56,7 +58,7 @@ export function RecoveryReturnView({
           <p className="text-sm text-pretty text-muted-foreground">{m.auth_recovery_return_advice()}</p>
         ) : null}
         <div className="grid gap-2 sm:flex sm:flex-wrap">
-          <a className={authLinkClass(status === 'ready' ? 'default' : 'outline', 'min-h-11')} href="/login">
+          <a className={authLinkClass(status === 'ready' ? 'default' : 'outline', 'min-h-11')} href={signInHref}>
             {m.auth_login_heading()}
           </a>
           <Button

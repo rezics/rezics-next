@@ -19,6 +19,7 @@ export type Scenario =
   | 'studio'
   | 'similar'
   | 'siteAccounts'
+  | 'loginLibrary'
   | 'loginDestinations'
   | 'damagedSites'
   | 'changingShare'
@@ -377,6 +378,27 @@ function snapshot(state: State): Snapshot {
 }
 
 function initial(scenario: Scenario): State {
+  if (scenario === 'loginLibrary') {
+    const [studio, personal] = codeVaults('codes');
+    const club = codeVault(
+      3,
+      'Book club',
+      [
+        {
+          kind: 'login',
+          title: 'GitHub',
+          username: 'book-club',
+          secret: 'fictional-club',
+          url: 'https://code.example.invalid/sign-in?example=not-indexed',
+        },
+        { kind: 'website', title: 'Reading list', username: 'curator', url: 'https://books.example.invalid' },
+        { kind: 'password', title: 'Meeting room', secret: 'fictional-room' },
+      ],
+      true,
+      false,
+    );
+    return { ...initial('studio'), vaults: [club, personal!, studio!] };
+  }
   if (scenario === 'loginDestinations') {
     const [shared, personal, readOnly] = codeVaults('codes');
     shared!.name = personal!.name = 'North Quay';

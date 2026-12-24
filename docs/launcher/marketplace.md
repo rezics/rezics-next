@@ -6,6 +6,17 @@ and requires separate install confirmation. Discovery and installation work with
 
 ## Browse on this device
 
+In **Game support**, each collection lists optional examples that declare its game target. Opening
+support from a game puts its collections first. Try **Minecraft field kit** for a local Mods layout
+or **Visual novel checkpoints** for a read-only Saves view. Review the selected package and its permissions,
+then confirm installation for this Launcher profile. Use **Check game support** to open the game panel
+and select a layout for that instance. Built-in support stays available independently.
+
+An installed ID leads to its actual local record, even if a different source supplied it. **Manage**
+opens the existing controls for disabled, paused or blocked extensions too. Disabling restores the default
+view while retaining the layout preference. Re-enable the provider to reuse the choice. **Restore default**
+clears it. Removing a package removes its settings and contributions while keeping game files and saves.
+
 Type a name, extension ID, publisher, executable, file suffix, command or target in **Search extensions**.
 Words can match different fields. The filters apply to included examples and installed extensions.
 Search also includes declared dependency IDs, version ranges and GitHub hints. For Minecraft ZIP
