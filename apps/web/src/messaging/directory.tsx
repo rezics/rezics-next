@@ -7,6 +7,7 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@rezics/ui/shadcn/input-group';
 import { m } from '../paraglide/messages.js';
+import { ConversationName, conversationLabel } from './identity';
 import type { Conversation } from './model';
 
 export function messagingDirectoryCopy() {
@@ -57,6 +58,7 @@ export function MessagingDirectory({
   const headingId = useId();
   const conversationsId = useId();
   const requestsId = useId();
+  const closedId = useId();
   const scopeId = useId();
   const search = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -75,9 +77,14 @@ export function MessagingDirectory({
   const matches = conversations.filter((conversation) => {
     if (filter === 'incoming' && conversation.membership !== 'invited') return false;
     if (filter === 'unread' && (conversation.membership !== 'active' || conversation.unreadCount <= 0)) return false;
-    return !term || searchTitle(conversation.title, locale).includes(term);
+    return (
+      !term ||
+      searchTitle(conversation.title, locale).includes(term) ||
+      (!!conversation.peerHandle && searchTitle('@' + conversation.peerHandle, locale).includes(term))
+    );
   });
-  const active = matches.filter((conversation) => conversation.membership === 'active');
+  const active = matches.filter((conversation) => conversation.membership === 'active' && conversation.canSend);
+  const closed = matches.filter((conversation) => conversation.membership === 'active' && !conversation.canSend);
   const requests = matches.filter((conversation) => conversation.membership !== 'active');
 
   // A read update may arrive just after keyboard focus returned from the reader.
@@ -112,7 +119,16 @@ export function MessagingDirectory({
         ? conversation.preview === null
           ? m.messaging_chat_deleted_message()
           : conversation.preview
-        : m.messaging_page_conversation_closed());
+        : conversation.canReadHistory
+          ? m.messaging_directory_read_only()
+          : null);
+    const description = request
+      ? null
+      : conversation.canSend
+        ? preview
+        : conversation.canReadHistory
+          ? m.messaging_page_read_only()
+          : m.messaging_page_conversation_closed();
     const Icon = conversation.kind === 'group' ? Users : MessageCircle;
     return (
       <ListRow
@@ -123,17 +139,17 @@ export function MessagingDirectory({
         onBlurCapture={() => {
           focusedRow.current = null;
         }}
-        className={`flex min-w-0 items-center gap-2.5 rounded-lg border-s-2 px-2 py-3 ${selected ? 'border-primary bg-muted' : 'border-transparent'}`}
+        className={`flex min-w-0 items-center gap-2.5 rounded-lg border-s-2 px-2 py-2.5 ${selected ? 'border-primary bg-muted' : 'border-transparent'}`}
       >
         {link(conversation, {
           className: 'scroll-mt-36',
           'aria-current': selected ? 'page' : undefined,
           children: (
             <>
-              <bdi>{conversation.title}</bdi>
+              <bdi>{conversationLabel(conversation)}</bdi>
               {conversation.kind === 'group' && !request ? ` · ${m.messaging_start_group_label()}` : null}
               {labelSuffix ? ` · ${labelSuffix}` : null}
-              {!request && preview ? <bdi> · {preview}</bdi> : null}
+              {description ? <bdi> · {description}</bdi> : null}
             </>
           ),
         })}
@@ -148,10 +164,8 @@ export function MessagingDirectory({
           )}
         </span>
         <div className="min-w-0 flex-1" aria-hidden>
-          <div
-            className={`text-sm leading-5 wrap-anywhere ${unread ? 'font-semibold' : 'font-medium'} ${term ? '' : 'line-clamp-2'}`}
-          >
-            <bdi>{conversation.title}</bdi>
+          <div className={`text-sm leading-5 wrap-anywhere ${unread ? 'font-semibold' : 'font-medium'}`}>
+            <ConversationName conversation={conversation} />
           </div>
           {preview ? (
             <p className={`mt-0.5 text-sm text-muted-foreground ${request ? 'wrap-anywhere' : 'truncate'}`}>
@@ -240,7 +254,10 @@ export function MessagingDirectory({
               ))}
             </div>
           </div>
-          <p id={scopeId} className={loadMore && filtering ? 'px-2 text-xs text-muted-foreground' : 'sr-only'}>
+          <p
+            id={scopeId}
+            className={filtering && (loadMore || !matches.length) ? 'px-2 text-xs text-muted-foreground' : 'sr-only'}
+          >
             {m.rwmessagefind_scope()}
           </p>
           {!matches.length ? (
@@ -278,11 +295,21 @@ export function MessagingDirectory({
             <section aria-labelledby={conversationsId}>
               <h2
                 id={conversationsId}
-                className={requests.length ? 'px-2 pb-1 text-sm font-medium text-muted-foreground' : 'sr-only'}
+                className={
+                  requests.length || closed.length ? 'px-2 pb-1 text-sm font-medium text-muted-foreground' : 'sr-only'
+                }
               >
                 {copy.conversations}
               </h2>
               <ul role="list">{active.map(row)}</ul>
+            </section>
+          ) : null}
+          {closed.length ? (
+            <section aria-labelledby={closedId} className="border-t pt-3">
+              <h2 id={closedId} className="px-2 pb-1 text-sm font-medium text-muted-foreground">
+                {m.messaging_directory_closed()}
+              </h2>
+              <ul role="list">{closed.map(row)}</ul>
             </section>
           ) : null}
         </div>
@@ -401,11 +428,17 @@ export function MessagingRequest({
       <header className="space-y-1 border-b pb-4">
         {step === 'ready' ? (
           <p className="text-sm font-medium text-muted-foreground">
-            {incoming ? (group ? copy.invitation : copy.messageRequest) : group ? copy.invitationSent : copy.requestSent}
+            {incoming
+              ? group
+                ? copy.invitation
+                : copy.messageRequest
+              : group
+                ? copy.invitationSent
+                : copy.requestSent}
           </p>
         ) : null}
         <h1 id={headingId} className="text-2xl font-semibold tracking-tight wrap-anywhere">
-          <bdi>{conversation.title}</bdi>
+          <ConversationName conversation={conversation} />
         </h1>
       </header>
       {step === 'ready' && !group && conversation.requestBody ? (

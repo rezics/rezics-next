@@ -32,10 +32,15 @@ Messages and the notification Inbox are independent destinations. A wide workspa
 the reader. The focusable reader group uses the admitted conversation title. Only the scrollable message list
 is a Message history region. Opening or filtering the directory never chooses a reader or advances a read marker.
 
-Directory search matches only the displayed name or group title in loaded rows. It stays in memory for the mounted visit,
-outside the URL, requests and storage. Unread uses positive unread counts on active memberships. To review shows
-incoming message requests and group invitations. Sent requests remain in All. Each filter preserves native row
-order within the existing sections. Load more and retry still use the native cursor, including with no matches.
+A direct conversation shows the peer’s disclosed name and handle in the list and reader. The same rule
+distinguishes message authors, group members and the account named in a decision. Missing peer data stays
+unidentified. Never derive a handle from a title or use a private identifier as a substitute.
+
+Directory search matches name, handle (with or without @) or group title in loaded rows. The query stays in
+memory for this visit, outside the URL, requests and storage. Unread uses positive unread counts on active
+memberships. To review shows incoming requests and group invitations. Sent requests remain in All. Closed
+conversations follow open ones, with a read-only label where prior history is available. Each section retains
+native ordering. Load more and retry use the native cursor, including with no matches.
 
 Returning from a conversation keeps the query and filter and focuses the original link. If reading or resolving
 a request removed the row, focus returns to the active filter, or to the heading in an unfiltered list.
@@ -52,10 +57,23 @@ confirmation. Only the reader reports an empty history. A deleted message withou
 a single deletion label. Consecutive messages from the same known sender on one day retain accessible
 names and visible timestamps.
 
+### Starting or resuming
+
+New message submits an exact handle only on Find account. Verify that the admitted public account matches
+the handle or profile account ID. The Web binding returns only conversation ID, membership and sending
+availability from the direct lookup. The chooser names the next action for an open or closed conversation,
+an incoming or sent request, or a new request. Opening an existing destination requires a separate action.
+A profile’s Message link already expresses that choice. A failed lookup offers recovery without starting a request.
+
+For a new request, show the selected account and explain who can read the first message before acceptance.
+Changing the account with text in the field requires confirming its discard. After a lost acknowledgement,
+keep the field read-only and offer an explicit retry with the same recipient, body and client message ID.
+If an existing conversation won the race and the first message was not recorded, preserve the unsent text
+and offer to open that conversation without replay. A confirmed first message opens the request reader.
+Use Messages to return to the directory at either width. Leave conversation ends membership.
+
 A profile invitation uses groups the viewer owns in the loaded directory. The picker keeps paging and retry
-available. A successful invitation replaces its submit action until the group changes. If a direct conversation
-appears during creation and the first message was not recorded, the field keeps the unsent text. The reader can
-open that conversation without replaying the request.
+available. A successful invitation replaces its submit action until the group changes.
 
 ### Finding text in a conversation
 

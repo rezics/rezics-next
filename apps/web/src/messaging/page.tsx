@@ -10,6 +10,7 @@ import { Switch } from '@rezics/ui/shadcn/switch';
 import type { Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { MessagingCompositions } from './composition';
+import { conversationLabel } from './identity';
 import { MessagingDirectory } from './directory';
 import { MessagingStart } from './groups';
 import { ConversationPanel, findRecipient } from './thread';
@@ -190,7 +191,7 @@ export function MessagingWorkspace({
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: 'nearest' });
     }
-  }, [destination, ready]);
+  }, [destination, ready, targetId]);
 
   useLayoutEffect(() => {
     if (!split && receipt && receipt.kind !== 'accepted') directory.current?.scrollTo({ top: 0 });
@@ -268,6 +269,40 @@ export function MessagingWorkspace({
     [cache, scope],
   );
 
+  // The picker reads only an exact account and its current destination. Opening it is a separate action.
+  async function lookup(handle: string, signal: AbortSignal) {
+    const account = await findRecipient(port, handle, signal, closed);
+    if (!account || mode !== 'direct' || account.accountId === viewerAccountId) return account;
+    const result = await port.direct(account.accountId, signal);
+    if (signal.aborted) return null;
+    if (result.kind === 'closed') closed();
+    if (result.kind !== 'ready') throw new Error('Could not check conversation');
+    return result.data ? { ...account, destination: result.data } : account;
+  }
+
+  async function startRequest(accountId: string, body: string) {
+    const address = router.state.location.href;
+    const entry = router.state.location.state.__TSR_key;
+    const clientMessageId = creationKey.forPayload([accountId, body]);
+    const outcome = await run({ kind: 'start-direct', accountId, body, clientMessageId });
+    if (!outcome || outcome.kind === 'unavailable') return 'uncertain' as const;
+    if (outcome.kind !== 'ready') {
+      refresh();
+      return false;
+    }
+    const { conversationId, firstMessageRecorded } = outcome.data;
+    if (!conversationId || firstMessageRecorded === undefined) return 'uncertain' as const;
+    creationKey.confirm(clientMessageId);
+    refresh();
+    if (address !== router.state.location.href || entry !== router.state.location.state.__TSR_key) return true;
+    if (!firstMessageRecorded) {
+      setExistingAfterRace({ accountId, conversationId });
+      return false;
+    }
+    await navigate({ to: '/messages/$conversationId', params: { conversationId }, replace: true });
+    return true;
+  }
+
   async function change(command: MessagingCommand, destination: 'open' | 'back' | 'stay' = 'stay') {
     const address = router.state.location.href;
     const entry = router.state.location.state.__TSR_key;
@@ -285,7 +320,7 @@ export function MessagingWorkspace({
       if (outcome.kind === 'denied' || outcome.kind === 'invalid') refresh(!!request);
       return false;
     }
-    if (command.kind === 'start-direct' || command.kind === 'create-group') {
+    if (command.kind === 'create-group') {
       creationKey.confirm(command.clientMessageId);
     }
     if (destination === 'back' && 'membershipId' in command) {
@@ -306,10 +341,6 @@ export function MessagingWorkspace({
           kind: command.kind === 'leave' ? 'withdrawn' : request.kind === 'group' ? 'invitation-declined' : 'declined',
         });
       }
-    }
-    if (command.kind === 'start-direct' && outcome.data.firstMessageRecorded === false && outcome.data.conversationId) {
-      setExistingAfterRace({ accountId: command.accountId, conversationId: outcome.data.conversationId });
-      return false;
     }
     if (destination === 'open' && outcome.data.conversationId) {
       await navigate({ to: '/messages/$conversationId', params: { conversationId: outcome.data.conversationId } });
@@ -388,7 +419,7 @@ export function MessagingWorkspace({
   return (
     <div className="@container min-w-0">
       <div
-        className={`grid h-[calc(100dvh-var(--shell-header-height,0px)-var(--bottom-nav-height,0px)-3rem)] min-h-96 min-w-0 grid-rows-[minmax(0,1fr)] ${split || hasConversations ? '@3xl:grid-cols-[minmax(17rem,32%)_minmax(0,1fr)]' : 'mx-auto max-w-xl'}`}
+        className={`grid h-[calc(100dvh-var(--shell-header-height,0px)-var(--bottom-nav-height,0px)-3rem)] min-h-96 min-w-0 grid-rows-[minmax(0,1fr)] ${split || hasConversations ? '@3xl:grid-cols-[minmax(17rem,35%)_minmax(0,1fr)]' : 'mx-auto max-w-xl'}`}
       >
         <div
           ref={directory}
@@ -437,7 +468,7 @@ export function MessagingWorkspace({
           ref={reader}
           tabIndex={split ? -1 : undefined}
           role="group"
-          aria-label={openDetail ? withFallbackTitle(openDetail).title : m.nav_messages()}
+          aria-label={openDetail ? conversationLabel(withFallbackTitle(openDetail)) : m.nav_messages()}
           className={`min-w-0 flex-col overflow-y-auto px-1 outline-none @3xl:border-s @3xl:ps-5 ${split ? 'flex' : hasConversations ? 'hidden @3xl:flex @3xl:justify-center' : 'hidden'}`}
         >
           {split ? (
@@ -448,7 +479,7 @@ export function MessagingWorkspace({
               className={buttonVariants({
                 variant: 'ghost',
                 size: 'sm',
-                className: `ui-control-sm mb-1 shrink-0 self-start ${lostDetail ? '' : '@3xl:sr-only @3xl:focus:not-sr-only'}`,
+                className: 'ui-control-sm mb-1 shrink-0 self-start',
               })}
             >
               <ArrowLeft aria-hidden className="rtl:rotate-180" />
@@ -535,21 +566,18 @@ export function MessagingWorkspace({
                   viewerAccountId={viewerAccountId}
                   groupRecipientLimit={31}
                   groupTitleLimit={120}
-                  onDirectRecipient={(account) => void navigate({ to: '/messages', search: { to: account.accountId } })}
-                  lookup={(handle, signal) => findRecipient(port, handle, signal, closed)}
+                  changeRecipient={() => void navigate({ to: '/messages', search: { new: 'direct' }, replace: true })}
+                  onDirectRecipient={({ accountId, destination }) => {
+                    if (destination) {
+                      void navigate({ to: '/messages/$conversationId', params: { conversationId: destination.id } });
+                    } else {
+                      void navigate({ to: '/messages', search: { to: accountId } });
+                    }
+                  }}
+                  lookup={lookup}
                   loadMore={list.hasMore ? () => void list.more() : undefined}
                   loadingMore={list.loadingMore}
-                  createDirect={(account, body) =>
-                    change(
-                      {
-                        kind: 'start-direct',
-                        accountId: account.accountId,
-                        clientMessageId: creationKey.forPayload([account.accountId, body]),
-                        body,
-                      },
-                      'open',
-                    )
-                  }
+                  createDirect={(account, body) => startRequest(account.accountId, body)}
                   createGroup={(title, accounts) => {
                     const accountIds = accounts.map(({ accountId }) => accountId);
                     return change(

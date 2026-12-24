@@ -4,6 +4,7 @@ export type Conversation = {
   id: string;
   kind: 'direct' | 'group';
   title: string;
+  peerHandle?: string;
   membership: 'active' | 'invited' | 'requested';
   ownerAccountId: string | null;
   updatedAt: string;
@@ -32,11 +33,12 @@ export type MessagingCommand =
   | { kind: 'send'; conversationId: string; membershipId: string; clientMessageId: string; body: string }
   | { kind: 'read'; conversationId: string; messageId: string };
 
+export type DirectDestination = Pick<Conversation, 'id' | 'membership' | 'canSend'>;
 export type CommandResult = { conversationId?: string; firstMessageRecorded?: boolean };
 export type MessagingPort = {
   list(cursor: string | null, signal: AbortSignal): Promise<Result<ThreadList>>;
   conversation(id: string, signal: AbortSignal): Promise<Result<Conversation>>;
-  direct(accountId: string, signal: AbortSignal): Promise<Result<Conversation | null>>;
+  direct(accountId: string, signal: AbortSignal): Promise<Result<DirectDestination | null>>;
   history(id: string, before: string | null, signal: AbortSignal): Promise<Result<Page<Message>>>;
   recipient(target: { accountId: string } | { handle: string }, signal: AbortSignal): Promise<Result<Recipient>>;
   command(input: MessagingCommand, signal: AbortSignal): Promise<Result<CommandResult>>;

@@ -370,6 +370,12 @@ show an empty inbox, recovery after a failed read and denial on a deep link. `#A
 switches to the active conversation after acceptance. `#ExistingDirectFromProfile` opens an existing request from
 the public profile's message address.
 
+`#SameNameContacts` distinguishes read-only and writable conversations by handle, returns to the filtered
+row and resumes the right draft from New message. `#UnconfirmedRequest` stops after the response to a
+first message is lost. `#RetryFirstRequest` reuses the captured attempt, opens the sent request and returns
+focus to its row without quoting private text. `#ExistingDirectDuringSend` preserves the unsent message if
+a conversation appears during submission.
+
 `#GroupConversation` shows group history and management at both widths.
 `#RetrySend` checks replay of a failed send through the same command ID. `#LeaveGroup` withdraws an invitation
 and checks that departure removes the conversation and its history from view. The stories mount the routed workspace
