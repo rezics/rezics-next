@@ -4,6 +4,7 @@ import { declareBound, repeatBound, sumBounds, type Bound } from '@rezics/bounds
 import { RELEASE_LIMITS } from '@rezics/definitions';
 import type { PoolClient } from 'pg';
 import type { CollectionListFilter } from './contract/index.ts';
+import titlePage from './collection-reads-title.sql';
 import curatorPage from './collection-reads-curator.sql';
 import publicPage from './collection-reads-curator-public.sql';
 import collectionRead from './collection-reads-collection.sql';
@@ -90,6 +91,21 @@ function statement<Input extends object, Output>(
     repeatBound(bytes(projectionBytes + 1), projectedRows),
   );
   return Object.freeze({ total, run: (client: Client) => query.run(client, original) });
+}
+
+export function collectionTitlePagePlan(input: Parameters<typeof titlePage.run>[1] & { limit: number }) {
+  return statement(
+    titlePage,
+    input,
+    {
+      candidateKeys: input.limit,
+      nativeRows: 2 * input.limit + 1,
+      nativePoints: 1,
+      emptySeeks: 1,
+    },
+    collectionBytes(),
+    input.limit,
+  );
 }
 
 /** Both candidate arms retain their own LIMIT, including negative/discarded/sentinel work. */

@@ -10,10 +10,11 @@ import { MineCollectionsAddressRecovery } from './mine-collections-address-recov
 import { Exposure, useOperation, useOperationAdmission } from '../kernel/exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { rememberCollection, restoreCollection } from './mine-collections-return';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../session/reading-policy';
 import { useSession } from '../session';
 import { getLocale } from '../paraglide/runtime.js';
@@ -32,13 +33,9 @@ import {
 import type { MineCollection, MineCollectionsPage } from './mine-collections';
 import { ownedSavedQueries, SavedQueryDirectory } from './saved-query-directory';
 import { MineCollectionsWorkspace } from './mine-collections-workspace';
+import { readCollectionWindow, type CollectionWindow } from './mine-collections-window';
+import { type MineCollectionsAddress, type MineCollectionsViewerPage } from './mine-collections-route';
 import {
-  readMineCollectionsViewerPage,
-  type MineCollectionsAddress,
-  type MineCollectionsViewerPage,
-} from './mine-collections-route';
-import {
-  browseCollectionTitle,
   CollectionBrowseList,
   CollectionLayoutSelect,
   type CollectionBrowseLayout,
@@ -210,19 +207,21 @@ function MineCollectionsViewerRead({
     address.title,
     lifetime,
   ];
-  const query = useQuery({
+  const client = useQueryClient();
+  const query = useQuery<CollectionWindow>({
     ...personalRead,
     queryKey,
     enabled: hydrated && personalRead.enabled,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!origin.mounted() || !origin.isCurrent()) throw new Error('Retired My Collections read');
-      const result = await readMineCollectionsViewerPage({
-        data: {
+      const result = await readCollectionWindow(
+        admitMineCollectionsAddress({
+          ...address,
           cursor: address.cursor ?? undefined,
-          layout: address.layout,
-          ...(address.title ? { title: address.title } : {}),
-        },
-      });
+        }),
+        signal,
+        client.getQueryData<CollectionWindow>(queryKey),
+      );
       if (!origin.mounted() || !origin.isCurrent() || !matchesViewer(result, subject, address))
         throw new Error('Unaccepted My Collections read');
       return result;
@@ -230,6 +229,8 @@ function MineCollectionsViewerRead({
     initialData,
     gcTime: 0,
     retry: false,
+    refetchInterval: ({ state }) =>
+      state.status === 'success' && state.data?.preparation && state.data.page.state === 'preparing' ? 200 : false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -254,6 +255,7 @@ function MineCollectionsViewerRead({
       : { state: 'closed' as const };
   const current = useRef(false);
   current.current = !!accepted && pins.state === 'loaded';
+  const preparingWindow = !!accepted?.preparation && accepted.page.state === 'preparing';
   const admittedCollections =
     !!accepted &&
     collectionsAdmitted &&
@@ -264,7 +266,7 @@ function MineCollectionsViewerRead({
     accepted.page.signedIn &&
     (!accepted.page.state || accepted.page.state === 'loaded');
   useEffect(() => {
-    if (!windows || !authorityKey) return;
+    if (!windows || !authorityKey || preparingWindow) return;
     if (admittedCollections && accepted) {
       windows.accept(authorityKey, address.cursor ?? null, accepted.page.cursorReset === true);
       return;
@@ -275,7 +277,16 @@ function MineCollectionsViewerRead({
       (query.isError || (!!accepted && accepted.page.state !== 'loaded'))
     )
       windows.failMovement(authorityKey, address.cursor ?? null);
-  }, [windows, authorityKey, admittedCollections, accepted, address.cursor, query.isError, query.data]);
+  }, [
+    windows,
+    authorityKey,
+    preparingWindow,
+    admittedCollections,
+    accepted,
+    address.cursor,
+    query.isError,
+    query.data,
+  ]);
   const pinsOrigin: AcceptedPinsOrigin = {
     lifetime: origin.pins,
     isCurrent: () => current.current && origin.pinsCurrent(),
@@ -294,6 +305,7 @@ function MineCollectionsViewerRead({
               next: null,
             }
       }
+      preparingWindow={preparingWindow}
       pins={pins}
       pinsOrigin={pinsOrigin}
       title={address.title ?? ''}
@@ -338,6 +350,7 @@ function browseRecords(
 
 export function MineCollectionsPageView({
   page,
+  preparingWindow = false,
   pins,
   pinsOrigin,
   title = '',
@@ -352,6 +365,7 @@ export function MineCollectionsPageView({
   onRetry,
 }: {
   page: MineCollectionsPage;
+  preparingWindow?: boolean;
   pins: LibraryPinsRead;
   pinsOrigin?: AcceptedPinsOrigin;
   title?: string;
@@ -366,6 +380,7 @@ export function MineCollectionsPageView({
   onRetry?: (element: HTMLElement) => void;
 }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const savedQueryCapability = useOperationAdmission('collection.create');
   const canCreate = savedQueryCapability === 'available';
   const canReadLibrary = useOperation('library_entry.list');
@@ -408,6 +423,11 @@ export function MineCollectionsPageView({
     getEmptyWindowsSnapshot,
   );
   const collectionRegion = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (loaded && viewerId && collectionRegion.current && windowCurrent?.()) {
+      restoreCollection(router, collectionRegion.current, viewerId, currentHref);
+    }
+  }, [loaded, viewerId, currentHref, router, windowCurrent]);
   const currentCoordinate = currentCursor ?? null;
   const hasCurrentCoordinate =
     windowSnapshot.current === currentCoordinate && windowSnapshot.coordinates.at(-1) === currentCoordinate;
@@ -422,20 +442,19 @@ export function MineCollectionsPageView({
     }
     if (windows.consumeFocus(windowAuthorityKey)) collectionRegion.current?.focus();
   }, [loaded, windows, windowAuthorityKey, windowSnapshot.focusReady, windowCurrent]);
-  const needle = title.normalize('NFKC').toLowerCase();
-  const matches = title
-    ? page.collections.filter(
-        (item) => !item.builtinKind || browseCollectionTitle(item).normalize('NFKC').toLowerCase().includes(needle),
-      )
-    : page.collections;
+  const matches = page.collections;
   const collections = loaded ? browseRecords(matches, currentHref, viewerId) : [];
   const navigationCollections = page.navigationCollections ?? page.collections;
   const firstPageEmpty = loaded && !title && !page.collections.length && !currentCursor && !page.next;
   const createAction =
     loaded && canCreate ? (
-      <a href={`/${getLocale()}/collections/new`} className={buttonVariants({ className: 'ui-control' })}>
+      <a
+        href={`/${getLocale()}/collections/new`}
+        title={m.library_collection_new()}
+        className={buttonVariants({ className: 'ui-control max-md:ml-auto max-md:size-11 max-md:p-0' })}
+      >
         <PlusIcon aria-hidden="true" />
-        {m.library_collection_new()}
+        <span className="max-md:sr-only">{m.library_collection_new()}</span>
       </a>
     ) : null;
   if (requestedAddress.addressError) return <MineCollectionsAddressRecovery address={requestedAddress} />;
@@ -443,9 +462,13 @@ export function MineCollectionsPageView({
     <section aria-labelledby="mine-collections-directory-heading" className="min-w-0 space-y-4" data-current-directory>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div id="mine-collections-directory-heading" className="min-w-0">
-          <PageHeading>{m.library_collections_heading()}</PageHeading>
+          <PageHeading>
+            <Link to="/library/collections" search={{ layout }} className="hover:underline">
+              {m.library_collections_heading()}
+            </Link>
+          </PageHeading>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full">
           {page.signedIn ? (
             <CurrentLibraryNavigation
               current="collections"
@@ -505,6 +528,10 @@ export function MineCollectionsPageView({
             </a>
           }
         />
+      ) : preparingWindow ? (
+        <p role="status" data-collection-preparation>
+          {m.library_navigation_loading()}
+        </p>
       ) : !loaded ? (
         <div data-collections-state={page.state}>
           <EmptyState
@@ -525,7 +552,12 @@ export function MineCollectionsPageView({
                   {exploreLabel}
                 </a>
               ) : onRetry ? (
-                <Button className="ui-control" type="button" variant="outline" onClick={(event) => onRetry(event.currentTarget)}>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  onClick={(event) => onRetry(event.currentTarget)}
+                >
                   {m.library_collections_retry()}
                 </Button>
               ) : (
@@ -539,13 +571,16 @@ export function MineCollectionsPageView({
       ) : (
         <div
           ref={collectionRegion}
+          onClickCapture={(event) => {
+            if (viewerId && windowCurrent?.()) rememberCollection(router, event, viewerId, currentHref);
+          }}
           role="region"
           aria-label={m.library_collections_heading()}
           tabIndex={-1}
-          className="space-y-6 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+          className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-6 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
           data-collections-list-region
         >
-          {title ? (
+          {title && matches.length ? (
             <p role="status" className="text-sm wrap-anywhere text-muted-foreground">
               {m.library_collections_matches({ title, count: matches.length })}
             </p>
@@ -558,7 +593,18 @@ export function MineCollectionsPageView({
                 <PinControl collectionId={collection.id} pins={pins} mode="collection" origin={pinsOrigin} />
               )}
             />
-          ) : title || matches.length ? null : firstPageEmpty ? (
+          ) : matches.length ? null : title && !currentCursor && !page.next ? (
+            <ResultEmptyState
+              locale={getLocale()}
+              headingLevel={2}
+              title={<span className="wrap-anywhere">{m.library_collections_no_prefix({ title })}</span>}
+              actions={
+                <Link to="/library/collections" search={{ layout }} className={buttonVariants({ variant: 'outline' })}>
+                  {m.header_search_clear()}
+                </Link>
+              }
+            />
+          ) : firstPageEmpty ? (
             <EmptyState
               title={m.library_collections_empty()}
               role="status"

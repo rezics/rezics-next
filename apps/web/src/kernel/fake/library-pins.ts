@@ -66,7 +66,35 @@ function previewFields(collectionId: string): Partial<CollectionPreview> {
   };
 }
 
-// Three deliberately short native windows. A title search for Books crosses an empty middle page.
+// A reading group archive spans two list windows and several preview windows.
+const cities = [
+  'Naples',
+  'Dublin',
+  'Kyoto',
+  'Lisbon',
+  'Seoul',
+  'Lagos',
+  'Taipei',
+  'Paris',
+  'Prague',
+  'Oslo',
+  'Cairo',
+  'Mumbai',
+];
+const themes = [
+  'City walks',
+  'Oral histories',
+  'Poetry in translation',
+  'After dark',
+  'Short fiction',
+  'Films on location',
+  'Independent presses',
+  'Railway maps',
+  'Winter reading',
+  'Food writing',
+  'Letters home',
+  'River crossings',
+];
 const directoryTitles = [
   'To read this winter',
   'Books I come back to',
@@ -80,12 +108,15 @@ const directoryTitles = [
   'Night trains',
   'Field recordings',
   'Nuits blanches',
-  'Books I come back to',
   '冬の本棚',
   'Cartes postales',
   'Books from home',
   'Livres du quartier',
   '여름 독서회',
+  ...cities.flatMap((_, i) => themes.map((theme, j) => theme + ' · ' + cities[(i + j) % cities.length])),
+  ...cities.flatMap((city) => ['Books about ' + city, 'Books from ' + city]),
+  'Lighthouses of the Outer Hebrides',
+  collectionRecording.collection.title,
 ];
 
 function ownerCollections(preview: boolean, limit: number, params: URLSearchParams): KernelRecording {
@@ -110,8 +141,8 @@ function ownerCollections(preview: boolean, limit: number, params: URLSearchPara
   }));
   const directory = state.directoryPages
     ? directoryTitles.map((title, index) => {
-        const updatedAt = new Date(Date.UTC(2026, 10, 7 - index)).toISOString();
-        if (index === 12) return recorded[1]!;
+        const updatedAt = new Date(Date.UTC(2026, 10, 7, 12 - index)).toISOString();
+        if (index === directoryTitles.length - 1) return recorded[1]!;
         const source = recorded[0]!;
         const id = index ? source.id.slice(0, -4) + String(index).padStart(4, '0') : source.id;
         return {
@@ -120,18 +151,26 @@ function ownerCollections(preview: boolean, limit: number, params: URLSearchPara
           title,
           createdAt: updatedAt,
           updatedAt,
-          memberCount: index * 3 + 2,
+          memberCount: ((index * 3) % 37) + 2,
           ...(preview ? previewFields(id) : {}),
         };
       })
     : recorded;
-  const all = [...dynamic, ...directory];
-  const offset = state.directoryPages ? Number(params.get('cursor')?.split('-').at(-1) ?? 0) : 0;
-  const end = offset + (state.directoryPages ? Math.min(limit, 6) : limit);
-  const needle = params.get('title')?.normalize('NFKC').toLowerCase();
-  const collections = all
-    .slice(offset, end)
-    .filter((item) => !needle || item.title === null || item.title.normalize('NFKC').toLowerCase().includes(needle));
+  const key = (title: string) => title.normalize('NFKC').toLowerCase();
+  const needle = key(params.get('title') ?? '');
+  const stored = needle
+    ? directory
+        .filter((item) => key(item.title).startsWith(needle))
+        .sort((a, b) => {
+          const left = key(a.title),
+            right = key(b.title);
+          return left === right ? a.id.localeCompare(b.id) : left < right ? -1 : 1;
+        })
+    : directory;
+  const all = [...dynamic, ...stored];
+  const offset = Number(params.get('cursor')?.match(/^directory-(\d+)$/)?.[1] ?? 0);
+  const end = offset + limit;
+  const collections = all.slice(offset, end);
   return { status: 200, collections, next: end < all.length ? 'directory-' + end : null };
 }
 

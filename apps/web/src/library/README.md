@@ -651,16 +651,28 @@ commands, recovery and lifecycle remain with the existing Commerce contract.
 ## My Collections cursor windows
 
 The header searches titles in the private owner directory. Submitting or clearing starts at the first
-window in the selected layout. The owner-only `collection.list` title selector matches literal substrings
-after NFKC normalization and lowercasing. It binds the cursor and preserves native update order. Filter
-stored candidates after the bounded seek and before preview hydration. Advance by the last examined
-candidate, even across an empty result. Built-ins keep their native window slots and Web matches their
-localized display titles. Show the resulting count for this page only. Keep the criterion out of site
+window in the selected layout. The owner-only `collection.list` title selector matches literal prefixes
+after NFKC normalization and lowercasing. Logical built-ins come first in discovery order. Web uses their
+localized display titles and fills the remaining slots automatically from bounded continuations before
+showing a page. A full logical page needs a following match before offering Next. Stored titles follow in
+binary normalized title order (first 600 Unicode scalars, then Collection ID). Reject longer normalized
+prefixes. Seek that range in the active owner index before preview hydration. Bind the criterion and order
+to the opaque cursor. Without a title retain update order. Count only this page. Keep the criterion out of site
 search, suggestions and recent searches.
+
+The route loader takes one viewer step. If localized filtering leaves an unsettled window, show loading
+and resume one native window per active query tick, without rereading pins. Keep only the accepted matches
+(up to the layout limit) and the next opaque position in the current private viewer query. Retry a transient
+failure from that position. Retire the work with the address or viewer lifetime. Read full logical windows
+even with one slot left. If one overflows, replay just its prefix through the last accepted match for the
+exact native cursor. After the first stored row, read only the remaining slots. Suppress the empty state
+for saved-only results. An exhausted later address keeps First page and the criterion.
 
 Row and preview links to curated collections carry the admitted My collections title, layout and cursor.
 Use this same-locale return for the directory link and after deletion. Preserve it through member
 navigation and view changes. Omit it from saved search criteria and clipboard links.
+On a same-tab return to the admitted viewer and address, focus the exact Collection link by ID, falling
+back to the heading if removed. User movement during the return cancels restoration.
 
 Decision: My Collections keeps at most eight admitted predecessor cursor coordinates plus the current coordinate in
 route-local visit state; only matching current-reader admissions commit movement, failed targets retry exactly, and

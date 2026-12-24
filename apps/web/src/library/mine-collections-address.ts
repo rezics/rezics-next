@@ -41,7 +41,10 @@ export function admitMineCollectionsAddress(input: unknown): MineCollectionsSear
     errors.layout = describe(source.layout);
   if (
     source.title !== undefined &&
-    (typeof source.title !== 'string' || source.title.length > mineCollectionsTitleLimit)
+    (typeof source.title !== 'string' ||
+      source.title.length > mineCollectionsTitleLimit ||
+      source.title.includes('\0') ||
+      Array.from(source.title.trim().normalize('NFKC').toLowerCase()).length > 600)
   )
     errors.title = describe(source.title);
   return {

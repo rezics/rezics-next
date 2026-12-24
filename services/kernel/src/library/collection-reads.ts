@@ -57,7 +57,11 @@ import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import { resolveSubject } from './subject-anchor.ts';
 import { requireLibraryPresentation } from './domain-binding.ts';
 import collectionRead from './collection-reads-collection.sql';
-import { collectionDirectoryPagePlan, collectionDirectoryRowPlan } from './collection-directory-bounds.ts';
+import {
+  collectionTitlePagePlan,
+  collectionDirectoryPagePlan,
+  collectionDirectoryRowPlan,
+} from './collection-directory-bounds.ts';
 import memberContext from './collection-reads-member-context.sql';
 import memberPage from './collection-reads-members.sql';
 import copySelectionMembers from './collection-private-copy-selection.sql';
@@ -1058,10 +1062,15 @@ export function createCollectionReads(
   ): Promise<CollectionDirectoryPage | Result> {
     const deadline = presentation?.deadline ?? preview?.deadline ?? deadlineFor(WORK_STEP_DEADLINE_MS);
     const page = pageRequest(options, ['curatorAccountId', 'cursor', 'limit', 'ownerManagement', 'title']);
-    const title = options.title?.trim().normalize('NFKC').toLowerCase();
+    const title = options.title?.trim();
     if (
       options.title !== undefined &&
-      (!title || options.title.length > 200 || options.ownerManagement !== true || publicOnly)
+      (!title ||
+        options.title.length > 200 ||
+        title.includes('\0') ||
+        Array.from(title.normalize('NFKC').toLowerCase()).length > 600 ||
+        options.ownerManagement !== true ||
+        publicOnly)
     )
       throw new ProblemError('invalid_request');
     const curatorAccountId = options.curatorAccountId;
@@ -1083,7 +1092,7 @@ export function createCollectionReads(
       parameters: {
         curatorAccountId,
         fullView,
-        ...(title ? { title } : {}),
+        ...(title ? { title, order: 'prefix' } : {}),
         ...(ownerManagement ? { ownerManagement: true } : {}),
       },
     };
@@ -1094,7 +1103,20 @@ export function createCollectionReads(
       (cursor.after.length !== 2 || typeof cursor.after[1] !== 'string' || routeOf(cursor.after[1]) !== route)
     )
       throw invalidCursor();
-    const after = builtinCursor ? null : listPosition(cursor, route);
+    const after = builtinCursor || title ? null : listPosition(cursor, route);
+    const titleAfter =
+      title && cursor && !builtinCursor && !(cursor.after.length === 1 && cursor.after[0] === 'curated')
+        ? cursor.after
+        : null;
+    if (
+      titleAfter &&
+      (titleAfter.length !== 3 ||
+        titleAfter[0] !== 'title' ||
+        typeof titleAfter[1] !== 'string' ||
+        typeof titleAfter[2] !== 'string' ||
+        routeOf(titleAfter[2]) !== route)
+    )
+      throw invalidCursor();
     if (!visible && !curator) {
       const body = { collections: [], next: null };
       return presentation ? presentation.present(body) : body;
@@ -1119,16 +1141,28 @@ export function createCollectionReads(
         has_cursor: after !== null,
         limit: remaining + 1,
       };
-      const rows = await collectionDirectoryPagePlan(parameters, listFilter).run(client);
+      const rows = title
+        ? await collectionTitlePagePlan({
+            route,
+            curator_account_id: curatorAccountId,
+            prefix: title,
+            has_cursor: !!titleAfter,
+            after_title: String(titleAfter?.[1] ?? ''),
+            after_id: String(titleAfter?.[2] ?? '00000000-0000-0000-0000-000000000000'),
+            limit: remaining + 1,
+          }).run(client)
+        : await collectionDirectoryPagePlan(parameters, listFilter).run(client);
       const hasMore = rows.length > remaining;
       const shown = rows.slice(0, remaining);
       const last = shown.at(-1);
-      const exact = last?.updatedAtExact;
+      const position: CursorKey[] = !last
+        ? ['curated']
+        : 'updatedAtExact' in last
+          ? [String(last.updatedAtExact), last.id]
+          : ['title', last.title!, last.id];
       return {
         partition,
-        // Advance over the bounded native window, even when no titles match. Logical
-        // built-ins are localized by the owner UI and retain their original slots.
-        collections: title ? shown.filter((row) => row.title?.normalize('NFKC').toLowerCase().includes(title)) : shown,
+        collections: shown,
         next:
           logical.length > shownLogical.length
             ? encodeCursor(tokens, binding, {
@@ -1138,7 +1172,7 @@ export function createCollectionReads(
             : hasMore
               ? encodeCursor(tokens, binding, {
                   epoch: partition.epoch,
-                  after: last && exact ? [exact, last.id] : ['curated'],
+                  after: position,
                 })
               : null,
       };
