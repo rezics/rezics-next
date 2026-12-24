@@ -25,10 +25,13 @@ type Mode =
   | 'approved'
   | 'declined'
   | 'pending'
+  | 'mixed'
   | 'long-copy'
   | 'recovered';
 // Presentation responses only; the stories make no native execution claim.
 function Visit({ mode }: { mode: Mode }) {
+  const mixed = mode === 'mixed';
+  const scope = mixed ? 'openid offline_access archive:write archive:read' : 'openid';
   const [ready, setReady] = useState(false);
   const [router] = useState(() => {
     const parent = createRootRoute();
@@ -39,12 +42,14 @@ function Visit({ mode }: { mode: Mode }) {
     });
     return createRouter({
       routeTree: parent.addChildren([consent]),
-      history: createMemoryHistory({ initialEntries: ['/consent?client_id=story-consent&scope=openid'] }),
+      history: createMemoryHistory({
+        initialEntries: [`/consent?client_id=story-consent&scope=${encodeURIComponent(scope)}`],
+      }),
     });
   });
   useLayoutEffect(() => {
     const original = globalThis.fetch;
-    const marker = `auth.consent.pending:${JSON.stringify(['story-viewer', 'story-consent', 'openid'])}`;
+    const marker = `auth.consent.pending:${JSON.stringify(['story-viewer', 'story-consent', scope])}`;
     const retained = window.sessionStorage.getItem(marker);
     window.sessionStorage.removeItem(marker);
     let reads = 0;
@@ -54,11 +59,11 @@ function Visit({ mode }: { mode: Mode }) {
       client_id: 'story-consent',
       display_name:
         mode === 'long-copy'
-          ? 'Internationale Lesegemeinschaft für gemeinsame Sammlungen, persönliche Leselisten und unabhängige Veröffentlichungen'
+          ? 'Internationale Lesegemeinschaft für gemeinsame Sammlungen, Leselisten und Veröffentlichungen'
           : 'Reading companion',
-      scopes: ['openid'],
-      requested: ['openid'],
-      granted: [],
+      scopes: mixed ? ['openid', 'offline_access', 'subject:read'] : ['openid'],
+      requested: scope.split(' '),
+      granted: mixed ? ['openid', 'subject:read'] : [],
       pending_reduction: false,
       acting_account: { account_id: 'story-viewer', email: 'reader@example.test' },
       decisions: { allow: true, decline: true, switch_account: true },
@@ -70,12 +75,12 @@ function Visit({ mode }: { mode: Mode }) {
           return new Promise<Response>((resolve) => {
             release = resolve;
           });
-        return mode === 'acknowledged' || (mode === 'approved' && posts > 1)
+        return mixed || mode === 'acknowledged' || (mode === 'approved' && posts > 1)
           ? Response.json({
               client_id: review.client_id,
               account_id: 'story-viewer',
-              requested: ['openid'],
-              scope: ['openid'],
+              requested: review.requested,
+              scope: mixed ? ['openid', 'subject:read', 'offline_access'] : ['openid'],
             })
           : Response.json({ code: 'unavailable' }, { status: 503 });
       }
@@ -105,7 +110,7 @@ function Visit({ mode }: { mode: Mode }) {
       if (retained === null) window.sessionStorage.removeItem(marker);
       else window.sessionStorage.setItem(marker, retained);
     };
-  }, [mode]);
+  }, [mode, mixed, scope]);
   return (
     <div className="bg-background text-foreground">
       <AuthShell>{ready ? <RouterProvider router={router} /> : null}</AuthShell>
@@ -171,6 +176,10 @@ export const UnknownThenApproved = {
 export const UnknownThenDeclined = {
   render: () => <Visit mode="declined" />,
   play: ({ canvasElement }: { canvasElement: HTMLElement }) => latest(canvasElement, 'decline'),
+};
+
+export const MixedAccess = {
+  render: () => <Visit mode="mixed" />,
 };
 
 export const LongLocaleConsentReview = {

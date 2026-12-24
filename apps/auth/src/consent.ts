@@ -255,7 +255,10 @@ export function createConsentReview(clientId: string, scope: string, publish: (r
     else {
       publish({
         state: 'failed',
-        message: failureMessage(result.status, result.code, result.retryAfter),
+        message:
+          result.status === 503 && result.code === 'unavailable'
+            ? m.auth_consent_read_failed()
+            : failureMessage(result.status, result.code, result.retryAfter),
       });
     }
   }
