@@ -110,6 +110,9 @@ test('supplied rows keep their order and mount fields only for the deliberately 
     await click(extend);
     expect(view.host.querySelectorAll(commandForm)).toHaveLength(1);
     expect(document.activeElement?.textContent).toBe(m.library_loans_extend());
+    const extension = view.host.querySelector(commandForm)!;
+    expect(extension.textContent).toContain(page.items[0]!.loan.copyId);
+    expect(extension.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
     await click(button(view.host, m.library_loans_back()));
     expect(document.activeElement).toBe(extend);
     await click(button(view.host, m.library_loans_close()));
@@ -507,7 +510,9 @@ test('first conflict offers an explicit fresh read; a changed source clears the 
     expect(view.host.textContent).not.toContain(m.library_loans_retry_exact());
     await click(button(view.host, m.library_loans_refresh()));
     expect(refreshed).toBe(1);
-    await view.render(<LoansPage page={source()} address={address} originating={origin} onRefresh={() => {}} />);
+    // Accepting a fresh read replaces the per-read guard in the same visit.
+    const nextOrigin = { ...origin, isCurrent: () => true };
+    await view.render(<LoansPage page={source()} address={address} originating={nextOrigin} onRefresh={() => {}} />);
     expect(document.activeElement).toBe(view.host.querySelector('h2'));
     expect(view.host.querySelectorAll(commandForm)).toHaveLength(0);
     expect(view.host.textContent).not.toContain(m.library_loans_conflict());

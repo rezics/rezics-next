@@ -351,5 +351,12 @@ export const FilteredLoanReturn: Story = {
     await expect(await main.findByRole('heading', { level: 1, name: m.library_copy_exact_heading() })).toBeVisible();
     await expect(await main.findByText(illustrativeLoan().copyId, { exact: true })).toBeVisible();
     await returnToFilteredLoans();
+
+    await userEvent.click(await main.findByRole('link', { name: m.library_copy_open_exact() }));
+    await main.findByRole('heading', { level: 1, name: m.library_copy_exact_heading() });
+    await userEvent.click(await main.findByRole('button', { name: m.library_loans_inspect() }));
+    await userEvent.click(await main.findByRole('link', { name: m.library_loan_exact_heading() }));
+    await main.findByRole('heading', { level: 1, name: m.library_loan_exact_heading() });
+    await returnToFilteredLoans();
   },
 };

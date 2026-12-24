@@ -10,12 +10,13 @@ import { LoanControls } from './loan-controls';
 import { LoanFacts } from './loan-reading';
 import { CopyLabel } from './copy-reading-context/copy-label';
 import { displayLibraryTitle } from './title';
-import { loanAddressId } from './loans-query';
+import { loanAddressId, type loansReadQuery } from './loans-query';
 
 const controlWrap = 'ui-control';
 const compactWrap = 'ui-control-sm';
 
 type PanelProps = {
+  loanSearch?: ReturnType<typeof loansReadQuery> | undefined;
   copy: CopyItem;
   viewer?: string | undefined;
   originating: LoansOrigin;
@@ -35,7 +36,7 @@ export function CopyLoanPanel(props: PanelProps) {
   return <CopyLoanVisit key={`${props.copy.id}:${props.copy.revision}:${scope.generation}`} {...props} />;
 }
 
-function CopyLoanVisit({ copy, viewer, originating, disabled, standalone }: PanelProps) {
+function CopyLoanVisit({ loanSearch, copy, viewer, originating, disabled, standalone }: PanelProps) {
   const [read, setRead] = useState<OpenCopyLoanRead | null>(null);
   const [failed, setFailed] = useState(false);
   const [searching, setSearching] = useState(true);
@@ -166,7 +167,7 @@ function CopyLoanVisit({ copy, viewer, originating, disabled, standalone }: Pane
   const copyCanStartLoan = copy.status === 'owned' && copy.disposedOn === null && copy.kind !== null;
   const title = copy.subject ? displayLibraryTitle(copy.subject.label, getLocale()) : undefined;
   return (
-    <section className="min-w-0 space-y-4 border-t border-border pt-4" aria-labelledby={`${id}-title`}>
+    <section className="group/loan min-w-0 space-y-4 border-t border-border pt-4" aria-labelledby={`${id}-title`}>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3
           id={`${id}-title`}
@@ -232,12 +233,15 @@ function CopyLoanVisit({ copy, viewer, originating, disabled, standalone }: Pane
         <>
           {found ? (
             <>
-              {!searching && !failed ? <p className="text-sm">{m.library_loans_open_copy()}</p> : null}
-              <LoanFacts loan={found.loan} today={read.page.boundary?.today ?? null} />
+              <div className="space-y-3 group-has-[section:not([hidden])>[data-slot=loan-receipt]]/loan:hidden">
+                {!searching && !failed ? <p className="text-sm">{m.library_loans_open_copy()}</p> : null}
+                <LoanFacts loan={found.loan} today={read.page.boundary?.today ?? null} />
+              </div>
               {loanId && !searching && !failed ? (
                 <Link
                   to="/library/loans/$id"
                   params={{ id: loanId }}
+                  search={loanSearch ?? {}}
                   preload={false}
                   className="ui-control inline-flex items-center text-sm text-primary underline underline-offset-4"
                   onClick={guardLoanLink}
@@ -253,7 +257,7 @@ function CopyLoanVisit({ copy, viewer, originating, disabled, standalone }: Pane
               <p
                 ref={availability}
                 tabIndex={-1}
-                className="rounded-sm text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="rounded-sm text-sm text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring group-has-[section:not([hidden])>[data-operation=create]]/loan:hidden"
               >
                 {copyCanStartLoan ? m.library_loans_no_open_copy() : m.library_loans_copy_unavailable_action()}
               </p>
