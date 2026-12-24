@@ -1,9 +1,8 @@
-import { flushSync } from 'react-dom';
-import { useRegisterHeaderSearchPreset } from './header-search/preset';
+import { useCriteriaQuery } from './header-search/criteria-query';
 import { readCalendarDate } from '@rezics/filter';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -379,38 +378,14 @@ export function ReleaseSearchFormView({
   const [serverErrors, setServerErrors] = useState<Set<keyof ReleaseSearchForm>>(
     () => new Set(parsed.invalid.filter((field): field is keyof ReleaseSearchForm => field !== 'cursor')),
   );
-  const form = useRef<HTMLFormElement>(null);
-  const headerInput = useRef<HTMLInputElement | null>(null);
-  const inHeader = useRegisterHeaderSearchPreset(
-    useMemo(() => {
-      function updateQuery(q: string) {
-        setDraft((previous) => (previous.form.q === q ? previous : { ...previous, form: { ...previous.form, q } }));
-        setServerErrors((previous) => {
-          if (!previous.has('q') || q === parsed.form.q) return previous;
-          const next = new Set(previous);
-          next.delete('q');
-          return next;
-        });
-      }
-      return {
-        list: {
-          label: m.release_search_text({}, options),
-          scopeLabel: m.subject_releases({}, options),
-          placeholder: m.release_search_text({}, options),
-          query: parsed.form.q,
-          onDraftChange(query: string, input: HTMLInputElement | null) {
-            headerInput.current = input;
-            updateQuery(query);
-          },
-          onSubmit(query: string) {
-            // Clear and Enter may submit a different value in the same event as the edit.
-            flushSync(() => updateQuery(query));
-            form.current?.requestSubmit();
-          },
-        },
-      };
-    }, [locale, parsed.form.q]),
-  );
+  const { form, headerInput, inHeader } = useCriteriaQuery({
+    label: m.release_search_text({}, options),
+    scopeLabel: m.subject_releases({}, options),
+    query: parsed.form.q,
+    onChange(q) {
+      if (draft.form.q !== q) setField('q', q);
+    },
+  });
   const [subjectSelections, setSubjectSelections] = useState<ReleaseSearchSelections>(() => ({
     ...(selections?.platform
       ? { platform: selections.platform }

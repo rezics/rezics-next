@@ -1,8 +1,11 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import { isGeneralSearchPath } from '../search-address';
 
-const resultLink =
-  'a[data-slot="list-row-link"][href], [data-discovery-collection] [data-collection-member-id] a[href]';
+const resultLink = [
+  'a[data-slot="list-row-link"][href]',
+  '[data-discovery-collection] [data-collection-member-id] a[href]',
+  'a[data-author-result][href]',
+].join(', ');
 type Location = AnyRouter['state']['location'];
 type ResultReturn = {
   origin: Location;
@@ -25,6 +28,8 @@ function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
   if (anchor.closest('[inert], [hidden], [aria-hidden="true"], [aria-disabled="true"]')) return;
   const url = new URL(anchor.href);
   if (url.origin !== anchor.ownerDocument.location.origin || !url.pathname.startsWith(`/${locale}/`)) return;
+  const contribution = anchor.dataset.authorResult;
+  if (contribution) return JSON.stringify(['contribution', contribution]);
   // Match the current resource. A handle alone can change owners.
   const row = anchor.closest<HTMLElement>('[data-slot="list-row"]');
   if (!row) return;
@@ -60,7 +65,10 @@ export function captureSearchResultReturn(
 ) {
   const origin = router.state.location;
   const document = anchor.ownerDocument;
-  if (!origin.state.__TSR_key || !isGeneralSearchPath(origin.pathname) || !anchor.matches(resultLink)) return;
+  const eligible = anchor.dataset.authorResult
+    ? ['/search/realm-author', `/${locale}/search/realm-author`].includes(origin.pathname)
+    : isGeneralSearchPath(origin.pathname);
+  if (!origin.state.__TSR_key || !eligible || !anchor.matches(resultLink)) return;
   const identity = resultIdentity(anchor, locale);
   if (!identity) return;
   const destination = anchor.href;

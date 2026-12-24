@@ -103,6 +103,7 @@ function RealmAuthorRows({
       {result.entries.map((entry) => (
         <li key={entry.id}>
           <a
+            data-author-result={entry.id}
             href={entry.href}
             className="group grid min-h-14 grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-4 focus-visible:outline-2"
           >
