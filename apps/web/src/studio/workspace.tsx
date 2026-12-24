@@ -214,6 +214,7 @@ function StudioWorkbenchVisit({
   const conflictButton = useRef<HTMLButtonElement>(null);
   const [nativeDraftRisk, setNativeDraftRisk] = useState(false);
   const [nativeCreationPending, setNativeCreationPending] = useState(false);
+  const readOnlyTitle = useRef<HTMLParagraphElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const selectNavigation = useShellContextNavigationSelection(controller);
   const id = useId();
@@ -510,7 +511,10 @@ function StudioWorkbenchVisit({
 
   useLayoutEffect(() => {
     if (canvas !== 'document' || !returnToAuthoring || historyOpen || view !== 'write') return;
-    if (postId && controller.isEditorCurrent(postId, editorGeneration)) authoringSelection.restore();
+    if (postId && controller.isEditorCurrent(postId, editorGeneration)) {
+      if (readOnlyTitle.current) readOnlyTitle.current.focus();
+      else authoringSelection.restore();
+    }
     setReturnToAuthoring(false);
   }, [returnToAuthoring, historyOpen, view, authoringSelection, canvas, controller, postId, editorGeneration]);
 
@@ -1191,7 +1195,9 @@ function StudioWorkbenchVisit({
                 className="studio-writing-canvas studio-stack"
               >
                 {readOnlyBook ? (
-                  <p className="text-xl font-semibold">{documentTitle}</p>
+                  <p ref={readOnlyTitle} tabIndex={-1} className="text-xl font-semibold">
+                    {documentTitle}
+                  </p>
                 ) : (
                   <>
                     <label className="sr-only" htmlFor={`${id}-title`}>
