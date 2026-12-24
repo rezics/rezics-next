@@ -16,6 +16,7 @@ import { type CommunityHttpDeclaration } from '../community/http-declaration.ts'
 import { pickZoneName, zoneRoutes, requireZoneResourceRuntime } from '../zones/index.ts';
 import type { FavoriteLibraryKey } from '../content/favorite-authority.ts';
 import { createCollectionReads } from '../library/collection-reads.ts';
+import { readFollowedAccounts } from '../library/followed-accounts.ts';
 import { fullView as currentLibraryView } from '../library/views.ts';
 import { createRealmCategoryFollowTargetAdapter, createZoneFollowTargetAdapter } from '../library/domain.ts';
 import type { Elysia } from 'elysia';
@@ -643,6 +644,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     }
   });
   const contentDependencies = {
+    readFollowedAccounts,
     async favoriteDestination(actor: Actor, id: string, deadline: number) {
       if (actor.kind !== 'account') return false;
       const reads = createCollectionReads({

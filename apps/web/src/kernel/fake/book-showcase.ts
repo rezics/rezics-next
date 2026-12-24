@@ -49,7 +49,6 @@ import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { bookFollowRoutes } from './book-follows';
 import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
 import {
-  communityAuthor,
   communityCurrentEntry,
   communityFeedRecording,
   communityThread,
@@ -60,6 +59,8 @@ import {
   assignAtlasThemes,
   bookReviewThemes,
   atlasReviewExamples,
+  harbourShowcaseReviewer,
+  atlasReviewEditor as editor,
   atlasReviewPopulation,
   bookFixtureReviewQuery,
   bookFixtureSort,
@@ -83,6 +84,7 @@ export type BookScenario =
   | 'failure'
   | 'about-retry'
   | 'summary-withdrawn'
+  | 'following-reviews'
   | 'about-withdrawn'
   | 'rating-retry'
   | 'limited'
@@ -216,11 +218,28 @@ function bookReviewEntry(
 
 function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) {
   const subject = { id, label: bookSubjectMap.get(id)!.labels.en! };
-  const examples = id === book.id ? atlasReviewPopulation : atlasReviewExamples;
+  const privateExample = selected.scenario === 'following-reviews' && id === book.id && kind === 'review';
+  const examples = privateExample
+    ? atlasReviewPopulation
+        .slice(0, 36)
+        .map((review, index): typeof review =>
+          index === 11
+            ? {
+                title: 'I missed the harbour bell',
+                text: 'The map finally made sense when I counted the bells instead of the streets.',
+                units: null,
+              }
+            : review,
+        )
+    : id === book.id
+      ? atlasReviewPopulation
+      : atlasReviewExamples;
   return (kind === 'review' ? examples.map(({ title }) => title) : bookDiscussionTitles).map(
     (title, index): ReturnType<typeof communityThread> => {
       const author = kind === 'review' ? (id === book.id && index < 2 ? 1 - index : index) : 0;
-      const base = withBookReviewAuthor(communityThread(kind, false, subject), author);
+      // The followed author has one unscored review beyond the first public window.
+      const slot = privateExample ? (index === 11 ? 2 : author % 5 === 2 ? 3 : author) : author;
+      const base = withBookReviewAuthor(communityThread(kind, false, subject), slot);
       const example = kind === 'review' ? examples[index] : undefined;
       const addedId = index < atlasReviewExamples.length ? undefined : 3000 + index * 3;
       const threadId = bookId(addedId ?? (kind === 'review' ? 1000 : 1100) + index);
@@ -709,12 +728,13 @@ const articleThread = {
 const site = globalThis.location?.origin ?? 'https://rezics.com';
 const editorial = {
   ...article,
+  authorId: editor.id,
   id: atlasEditorial.postId,
   revisionId: atlasEditorial.revisionId,
   threadId: bookId(2152),
-  body: fromMarkdown(`Two October reviews follow the maps through the book. [A city worth getting lost in](${site}/en/posts/${bookId(1200)}/revisions/${bookId(1400)}) traces the fish market from one drawing to the next. [The maps tell a second story](${site}/en/posts/${bookId(1201)}/revisions/${bookId(1401)}) asks what we notice when the illustrator leaves a building out.
-
-Both readers went back to earlier pages. One found the changing narrators slow going, while the other wanted a larger foldout.`),
+  body: fromMarkdown(
+    `Léonie Reed chose two October reviews of the maps. [Gwen Field](${site}/en/posts/${bookId(1200)}/revisions/${bookId(1400)}) traces the fish market as it slips out of view. [Mira Okabe](${site}/en/posts/${bookId(1201)}/revisions/${bookId(1401)}) asks what the illustrator left out.`,
+  ),
 };
 const editorialHead = {
   ...editorial,
@@ -725,6 +745,7 @@ const editorialHead = {
 const editorialThread = {
   ...articleThread,
   id: editorial.threadId,
+  authorId: editor.id,
   title: 'Reading the maps',
   firstPost: editorialHead,
 };
@@ -748,8 +769,8 @@ export const routes: FakeRoute[] = [
             {
               id: authorId,
               state: 'available',
-              displayName: communityAuthor.displayName,
-              handle: communityAuthor.handle,
+              displayName: editor.displayName,
+              handle: editor.handle,
               avatar: null,
             },
           ],
@@ -777,7 +798,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/threads/${editorial.threadId}/reading-page`,
-    story: () => ({ status: 200, __responseBody: authoredReadingPage(editorialThread) }),
+    story: () => ({ status: 200, __responseBody: authoredReadingPage(editorialThread, [], [editor]) }),
   },
   {
     method: 'GET',
@@ -951,16 +972,20 @@ export const routes: FakeRoute[] = [
       const subject = { id: match![1]!, label: bookSubjectMap.get(match![1]!)!.labels.en! };
       const place = query.get('place') ?? GLOBAL;
       const member = request.headers.has('authorization');
+      const following = query.get('following') === '1';
+      if (following && (!member || kind !== 'review')) return { status: 403, code: 'forbidden' };
       const matching =
         emptyCommunity(subject.id) || place !== GLOBAL
           ? []
-          : matchingBookReviews(threadRows(kind, subject.id, member), reviewQuery, sort);
+          : matchingBookReviews(threadRows(kind, subject.id, member), reviewQuery, sort).filter(
+              (row) => !following || row.authorId === harbourShowcaseReviewer.id,
+            );
       const page = windowOf(
         matching,
         Number(query.get('limit') ?? 6),
         kind === 'review' ? 'reviews' : 'threads',
         query.get('cursor') ?? undefined,
-        `${match?.[1]}:threads:${kind}:${query.get('place') ?? GLOBAL}:${sort ?? ''}:${JSON.stringify(reviewQuery ?? {})}`,
+        `${match?.[1]}:threads:${kind}:${following}:${query.get('place') ?? GLOBAL}:${sort ?? ''}:${JSON.stringify(reviewQuery ?? {})}`,
       );
       return {
         status: 200,
@@ -972,8 +997,17 @@ export const routes: FakeRoute[] = [
           place,
           bookReviewEntry(kind, subject, place, member, selected.scenario === 'limited'),
         ),
-        ...bookReviewThemes(matching, reviewQuery, query.get('reviewTotal') === '1' && !query.get('cursor')),
-        ...(kind === 'review' && query.get('reviewTotal') === '1' && !query.get('cursor') && place === GLOBAL
+        ...(following ? { following: true } : {}),
+        ...bookReviewThemes(
+          matching,
+          reviewQuery,
+          !following && query.get('reviewTotal') === '1' && !query.get('cursor'),
+        ),
+        ...(!following &&
+        kind === 'review' &&
+        query.get('reviewTotal') === '1' &&
+        !query.get('cursor') &&
+        place === GLOBAL
           ? { reviewTotal: { state: 'exact' as const, value: page.count.value } }
           : {}),
         ...(sort ? { sort } : {}),

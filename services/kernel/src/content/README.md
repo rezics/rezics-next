@@ -2846,7 +2846,16 @@ Matching uses the existing four-times-limit raw scan bound, so an empty window c
 proves its displayed count. The body matcher reads the already-disclosed opening and does not enlarge the raw scan
 window.
 
-An initial `kind=review` request can opt into `reviewTotal=1`. Configured Subject Overview and Reviews pages opt in
+For `kind=review`, `following=1` restricts the list to accounts the signed-in reader follows. Require
+`follow:list`, personal Library admission and the current owner home. Intersect each disclosed batch with readable,
+reciprocally linked account Subjects and the owner's active account Follows before filling the window. For a verified
+agent, allow an original follow only through a readable original and terminal binding. An explicit unfollow on the
+current target takes precedence. Recheck the delivered authors before returning. This preserves the raw scan bound and includes unscored openings when the other
+filters allow them. Bind the cursor to the viewer and this selection and acknowledge `following: true` only on that
+private response. Omit `reviewTotal` and `reviewTags` even when requested. The population pass has no Follow
+snapshot. A shared response or a small group aggregate could reveal a private relationship.
+
+An initial unpersonalized `kind=review` request can opt into `reviewTotal=1`. Configured Subject Overview and Reviews pages opt in
 for their initial review regions. The result carries `reviewTotal` as an exact admitted count or an incomplete observation. It uses the
 same Subject, Global/Realm place, viewer and normalized filters as the listing, while Board selection continues to
 affect creation advice. The count checks the candidate prefix and home position against the page, then admits every

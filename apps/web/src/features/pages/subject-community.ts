@@ -496,7 +496,7 @@ export function subjectFeedCanPublish(source: unknown, id: string, place = GLOBA
   return advice?.state === 'current' && (advice.action === 'allowed' || advice.action === 'sign-in');
 }
 
-function regionAuthorIds(region: CommunityRegion): string[] {
+export function regionAuthorIds(region: CommunityRegion): string[] {
   return region.state === 'ready'
     ? region.threads
         .filter((thread) => !thread.nativeCard || thread.nativeCard.author !== null)
@@ -588,7 +588,7 @@ function stripSubjectThreadViewerSlots(
 function decodeCommunityRegion(
   read: { status: number; body: unknown } | undefined,
   expected?: CommunityRequest,
-  admitViewer = false,
+  admitViewer: boolean | 'following' = false,
 ): CommunityRegion {
   if (!read) return { state: 'unavailable' };
   if (isPlatformClosedProblem(read.status, read.body)) return { state: 'closed' };
@@ -606,6 +606,9 @@ function decodeCommunityRegion(
     expected.limit < 1 ||
     expected.limit > COMMUNITY_PAGE_LIMIT ||
     !isRecord(read.body) ||
+    read.body.following !== (admitViewer === 'following' ? true : undefined) ||
+    (admitViewer === 'following' &&
+      (expected.threadKind !== 'review' || 'reviewTotal' in read.body || 'reviewTags' in read.body)) ||
     !withinCommunityBytes(read.body, expected.limit * COMMUNITY_ROW_BYTES + 64 * 1024) ||
     !Array.isArray(read.body.threads) ||
     read.body.threads.length > expected.limit ||
@@ -636,7 +639,7 @@ function decodeCommunityRegion(
     const threads: CommunityThread[] = [];
     const occurrences = new Map<string, number>();
     for (const row of read.body.threads) {
-      const thread = project(row, expected, admitViewer);
+      const thread = project(row, expected, !!admitViewer);
       if (!thread) return { state: 'unavailable' };
       const occurrence = occurrences.get(thread.id) ?? 0;
       occurrences.set(thread.id, occurrence + 1);
@@ -668,7 +671,7 @@ function decodeCommunityRegion(
 export function composedCommunityRegion(
   read: { status: number; body: unknown } | undefined,
   expected?: CommunityRequest,
-  admitViewer = false,
+  admitViewer: boolean | 'following' = false,
 ): CommunityRegion {
   const region = decodeCommunityRegion(read, expected, admitViewer);
   return expected ? { ...region, request: { ...expected } } : region;

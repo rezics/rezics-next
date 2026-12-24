@@ -111,6 +111,18 @@ reviewer identity beside the content on desktop and above it on phone. Score and
 excerpt. Long excerpts expand in place. The native review menu follows the reaction controls when the row admits
 it. Discussion and Lists keep their own navigation on either overview.
 
+An editor can select critics in the optional inline review summary. Name the selector in the prose and link each
+reviewer's name to the exact cited review revision. Admission applies to each source. Keep publication details on
+the ordinary Post and its history. Editorial selection, account identity and Realm roles establish no professional
+credential. Do not turn a selection into a separate score or require a second summary.
+
+Signed-in readers can switch to **Accounts I follow** in the Reviews region on either page. The selection applies to
+the same Subject and place, including unscored reviews unless the reader requests a rating filter. It combines with
+review search and order. Keep the rating chart stable. Do not publish a count, theme breakdown or average for a
+reader's follows. A single review could identify a private follow. Following implies neither friendship nor a
+library state. Keep the choice and continuation out of shared addresses and caches. Back repeats the private read
+for the same session and restores the review when still available. Switching off restores the ordinary window.
+
 The page projection uses already planned composition slots and preserves native reads, ids, order within a stream,
 counts, Context, historical evidence and bounded return addresses. Game and Screen link to existing secondary credit
 and relation destinations where available. Tags, names, editorial controls, Sources and Context tools stay reachable

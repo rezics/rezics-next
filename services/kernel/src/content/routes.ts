@@ -39,7 +39,7 @@ import { publicationPlaceControlRoutes } from './publication-place-controls.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
 import { readRealmThreadTags } from './realm-thread-tags.ts';
 import { RealmThreadTagsQuerySchema, RealmThreadTagsResponseSchema } from './realm-thread-tag-schemas.ts';
-import { listSubjectThreads } from './subject-threads.ts';
+import { listSubjectThreads, type SubjectThreadDependencies } from './subject-threads.ts';
 import { listSubjectCommunity } from './subject-community-feed.ts';
 import { InvalidSitemapCursorError, listSitemapThreads } from './sitemap.ts';
 import { withHeaders } from '@elysia/openapi';
@@ -192,6 +192,7 @@ import {
 import { BoardSlowAdmissionUnavailableError, BoardSlowModeError, BoardSlowModeInputError } from './board-slow.ts';
 
 export type Dependencies = ContentCommandDependencies &
+  Pick<SubjectThreadDependencies, 'readFollowedAccounts'> &
   ContentBoardDependencies &
   ContentRuntime &
   Pick<ModerationDirectoryDependencies, 'readModerationAuthority' | 'readModerationCandidates'> &
@@ -1721,6 +1722,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         query: subjectThreadsQuery(),
         response: {
           200: withHeaders(subjectThreadsResponse().wire, sessionHeader()),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
           ...readFailures(),
           400: t.Union([problemSchema('invalid_request'), problemSchema('invalid_cursor')]),
         },
@@ -1749,6 +1751,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
                   ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
                   ...(query.stars === undefined ? {} : { stars: query.stars as BookReviewStarBand }),
                 },
+                ...(query.following === '1' ? { following: true as const } : {}),
                 ...(query.reviewTotal === '1' ? { includeReviewTotal: true as const } : {}),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),
@@ -1763,6 +1766,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               next: page.nextCursor,
               context: page.context,
               ...(page.sort ? { sort: page.sort } : {}),
+              ...(page.following ? { following: true as const } : {}),
               ...(page.reviewQuery ? { reviewQuery: page.reviewQuery } : {}),
               ...(page.reviewTags ? { reviewTags: page.reviewTags } : {}),
               ...(page.selectedReviewTagName ? { selectedReviewTagName: page.selectedReviewTagName } : {}),

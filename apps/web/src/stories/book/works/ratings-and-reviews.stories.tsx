@@ -41,6 +41,48 @@ export const EditorialSummary: Story = {
   render: () => <BookStory view="reviews" />,
 };
 
+export const FollowedReviews: Story = {
+  name: 'Editorial picks and accounts I follow',
+  render: () => <BookStory state="following-reviews" view="reviews" />,
+};
+
+export const FollowingOverview: Story = {
+  name: 'Compare reviews from the work',
+  render: () => <BookStory state="following-reviews" />,
+};
+
+export const FollowingReturn: Story = {
+  name: 'Interaction · find a followed reviewer beyond the public window',
+  tags: ['!dev', 'interaction'],
+  render: () => <BookStory state="following-reviews" view="reviews" />,
+  play: async (context) => {
+    await atView(context, 'reviews');
+    const canvas = within(context.canvasElement);
+    const toggle = () => canvas.findByRole('button', { name: m.review_following() });
+    const title = 'I missed the harbour bell';
+    const row = () => canvas.findByRole('link', { name: title });
+    await expect(canvas.queryByRole('link', { name: title })).toBeNull();
+    (await toggle()).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await row()).toBeVisible();
+    await expect(
+      context.canvasElement.querySelector('[data-slot="review-themes"], [data-slot="book-review-window"]'),
+    ).toBeNull();
+    await userEvent.click(await row());
+    await expect(await canvas.findByRole('heading', { level: 1, name: title })).toBeVisible();
+    await historyTo(context, 'back', 'reviews');
+    await waitFor(async () => expect(await row()).toHaveFocus());
+    await userEvent.click(await toggle());
+    await expect(await canvas.findByRole('heading', { name: bookReviewTitles[0]! })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: title })).toBeNull();
+  },
+};
+
+export const GuestReviews: Story = {
+  name: 'Public reviews without the private filter',
+  render: () => <BookStory state="following-reviews" member={false} view="reviews" />,
+};
+
 export const WithdrawnSummary: Story = {
   render: () => <BookStory view="reviews" state="summary-withdrawn" />,
 };
@@ -339,8 +381,8 @@ export const SummaryReturnInteraction: Story = {
       return within(heading.closest('article')!);
     };
     const summary = await readSummary();
-    // This link names the same review as the first feed row, but opens the cited revision.
-    await userEvent.click(summary.getByRole('link', { name: bookReviewTitles[0]! }));
+    // The named link opens the recorded review, independently of the current feed row.
+    await userEvent.click(summary.getByRole('link', { name: 'Gwen Field' }));
     await expect(await canvas.findByRole('heading', { name: m.exact_revision_heading(), level: 1 })).toBeVisible();
     await historyTo(context, 'back', 'overview');
     await readSummary();

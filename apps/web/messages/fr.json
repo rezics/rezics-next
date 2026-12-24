@@ -15185,6 +15185,7 @@
   "subject_book_review_one_star": "1 étoile",
   "subject_book_review_prompt": "Qu’en avez-vous pensé ?",
   "subject_book_review_reset": "Voir tous les avis",
+  "review_following": "Comptes que je suis",
   "review_themes": "Thèmes des critiques",
   "review_theme_clear": "Retirer le thème",
   "review_theme_choose": "Thèmes de la critique (facultatif, jusqu’à {limit})",

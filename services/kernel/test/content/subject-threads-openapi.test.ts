@@ -4,7 +4,17 @@ import { committedOpenApi } from '../support/committed-openapi.ts';
 test('Subject thread OpenAPI exposes the closed contextual card envelope', () => {
   const operation = committedOpenApi().paths['/v1/subjects/{id}/threads']?.get;
   expect(operation).toMatchObject({ operationId: 'subject_threads.list', 'x-action': 'subject:read' });
-  for (const name of ['place', 'kind', 'q', 'reviewTagId', 'ratingQuestionId', 'stars', 'sort', 'reviewTotal']) {
+  for (const name of [
+    'place',
+    'kind',
+    'q',
+    'reviewTagId',
+    'ratingQuestionId',
+    'stars',
+    'sort',
+    'following',
+    'reviewTotal',
+  ]) {
     expect(operation?.parameters).toContainEqual(
       expect.objectContaining({ name, in: 'query', required: name === 'place' || name === 'kind' }),
     );
@@ -45,6 +55,7 @@ test('Subject thread OpenAPI exposes the closed contextual card envelope', () =>
   expect(Object.keys(schema.properties).sort()).toEqual([
     'context',
     'entry',
+    'following',
     'next',
     'reactionsAsOf',
     'reviewQuery',

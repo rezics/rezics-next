@@ -15185,6 +15185,7 @@
   "subject_book_review_one_star": "1 星",
   "subject_book_review_prompt": "你覺得這本書怎麼樣？",
   "subject_book_review_reset": "查看全部評論",
+  "review_following": "我追蹤的帳號",
   "review_themes": "評論主題",
   "review_theme_clear": "清除主題",
   "review_theme_choose": "評論主題（選填，最多 {limit} 個）",
