@@ -192,3 +192,8 @@ explicit cursor moves keep the current rows visible and inactive while waiting.
 The visit clears its selection index before dispatch. A failure drops the old display and retries the staged
 address. Denial or retirement removes all private rows, advice, receipts and the management return. Test these
 transitions with delayed reads, long names, duplicate names, a sparse page and an accepted but unconfirmed change.
+
+Inspect Members opens the private route through Community with a session fixture. Distinguish the two Mina
+Lee rows by handle, retry the failed second inspection and cancel the exact removal review. Removal Recovery
+uses a local command double to exercise an unknown result. Back and Escape must offer Stay before dropping
+that retry. Leaving does not cancel a submitted request.

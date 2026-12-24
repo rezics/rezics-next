@@ -436,8 +436,8 @@ function DepartureDialog({
                   ? (messages?.discardPending ?? m.thread_authoring_discard_pending())
                   : (messages?.discardUnsaved ?? m.thread_authoring_discard_unsaved())
                 : recovery
-                  ? (messages?.pending ?? m.thread_authoring_leave_pending())
-                  : (messages?.unsaved ?? m.thread_authoring_leave_unsaved())}
+                  ? (promptMessages?.pending ?? m.thread_authoring_leave_pending())
+                  : (promptMessages?.unsaved ?? m.thread_authoring_leave_unsaved())}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <AlertDialogFooter className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-stretch gap-3 sm:grid-cols-2">

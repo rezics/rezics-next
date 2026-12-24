@@ -2,6 +2,8 @@
 export type MemberIdentity = {
   accountId: string;
   reference: string;
+  /** Only supplied for active identities with a disclosed name or handle. */
+  accountKind?: 'actor' | 'organization';
   /** The current producer supplies a safe label, including its private-presentation fallback. */
   label: string;
 };

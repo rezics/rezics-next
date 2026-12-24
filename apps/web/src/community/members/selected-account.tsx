@@ -1,3 +1,4 @@
+import { m } from '../../paraglide/messages.js';
 import { createContext, useContext, useLayoutEffect, type Dispatch, type SetStateAction } from 'react';
 
 // A selected read unmounts the controls. Each owner independently protects its local work.
@@ -27,3 +28,7 @@ export type SelectedRealmMember = Readonly<{
 }>;
 
 export const SelectedRealmMemberContext = createContext<SelectedRealmMember | null>(null);
+
+export function memberDepartureMessages() {
+  return { title: m.access_leave_title(), unsaved: m.access_leave_unsaved(), pending: m.access_leave_pending() };
+}

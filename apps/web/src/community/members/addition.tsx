@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useMemberRefreshBlock } from './selected-account';
+import { memberDepartureMessages, useMemberRefreshBlock } from './selected-account';
 import { m } from '../../paraglide/messages.js';
 import { ManagementField, ManagementReference, ManagementReview } from './management-ui';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
@@ -77,6 +77,7 @@ export function MemberAddition({
       intentNow.current = null;
     },
     undefined,
+    memberDepartureMessages(),
   );
 
   function startReview() {

@@ -388,3 +388,19 @@ export const AcceptedAdditionWithUnavailableReadback: Story = {
     await expect(canvas.queryByText('selected-account-reference')).toBeNull();
   },
 };
+
+export const RemovalRecovery: Story = {
+  args: { source: fixture('removal') },
+  play: async ({ canvasElement }) => {
+    await inspect(canvasElement);
+    const canvas = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_remove() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.realm_members_remove() }));
+    const retry = await canvas.findByRole('button', { name: m.realm_members_retry_command() });
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_members_back() }));
+    await expect(await page.findByText(m.access_leave_pending())).toBeVisible();
+    await userEvent.click(page.getByRole('button', { name: m.thread_authoring_stay() }));
+    await expect(retry).toBeVisible();
+  },
+};

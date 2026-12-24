@@ -64,6 +64,9 @@ function selectedIdentity(member: NativeRealmMember) {
     accountId: member.accountId,
     reference: member.identity.state === 'active' ? (member.identity.handle ?? member.accountId) : member.accountId,
     label: member.displayName,
+    ...(member.identity.state === 'active' && (member.identity.displayName || member.identity.handle)
+      ? { accountKind: member.identity.kind }
+      : {}),
   };
 }
 
