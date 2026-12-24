@@ -140,11 +140,13 @@ function ExactLoanRead({
 
   if (ready && guard?.isCurrent()) {
     return (
-      <div className="space-y-4" aria-busy={query.isFetching}>
+      <div className="group/loan space-y-4" aria-busy={query.isFetching}>
         <div className="@container/loan border-y border-border py-5">
-          <div className="grid min-w-0 gap-4 @min-[34rem]/loan:grid-cols-2">
+          <div className="grid min-w-0 gap-4 @min-[34rem]/loan:grid-cols-2 group-has-[[data-slot=loan-receipt]]/loan:grid-cols-1">
             <LoanIdentity item={ready.item} />
-            <LoanFacts loan={ready.item.loan} today={ready.boundary.today} />
+            <div className="min-w-0 group-has-[[data-slot=loan-receipt]]/loan:hidden">
+              <LoanFacts loan={ready.item.loan} today={ready.boundary.today} />
+            </div>
           </div>
         </div>
         {query.isFetching ? <p role="status">{m.library_loan_exact_loading()}</p> : null}

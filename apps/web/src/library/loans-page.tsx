@@ -40,11 +40,16 @@ export function LoansPage({
   });
   const returnTrigger = useRef<HTMLButtonElement>(null);
   const pendingReturn = useRef(returnId);
+  // The loader can replace a cached row after we have already focused its Review button.
+  const trackReturnTrigger = useCallback((button: HTMLButtonElement | null) => {
+    const previous = returnTrigger.current;
+    if (!button && previous && previous.ownerDocument.activeElement === previous) pendingReturn.current = returnId;
+    returnTrigger.current = button;
+  }, [returnId]);
   const refreshFocus = useRef<{
     trigger: HTMLButtonElement;
     page: LoansPageData;
     address: LoansAddress;
-    guard: LoansOrigin['isCurrent'];
     moved: boolean;
   } | null>(null);
   const current = originating.isCurrent();
@@ -66,7 +71,9 @@ export function LoansPage({
     const destination = trigger ?? listHeading.current;
     if (!destination || destination.closest('[hidden]')) return;
     const doc = destination.ownerDocument;
-    if (doc.activeElement !== doc.body && doc.activeElement !== doc.documentElement) return;
+    // Route loading may already have focused the shell before the rows arrive.
+    const active = doc.activeElement;
+    if (active !== doc.body && active !== doc.documentElement && active !== destination.closest('main')) return;
     destination.focus();
     trigger?.closest('li')?.scrollIntoView({ block: 'nearest' });
   }, [originating, page, returnId]);
@@ -82,11 +89,7 @@ export function LoansPage({
   useLayoutEffect(() => {
     const pending = refreshFocus.current;
     if (!pending) return;
-    if (
-      pending.guard !== originating.isCurrent ||
-      !sameLoansAddress(pending.address, address) ||
-      !originating.isCurrent('copy.list')
-    ) {
+    if (!sameLoansAddress(pending.address, address) || !originating.isCurrent('copy.list')) {
       refreshFocus.current = null;
       return;
     }
@@ -97,7 +100,7 @@ export function LoansPage({
   }, [address, originating, page]);
   const refreshCurrent = (trigger: HTMLButtonElement) => {
     if (!originating.isCurrent('copy.list')) return;
-    refreshFocus.current = { trigger, page, address, guard: originating.isCurrent, moved: false };
+    refreshFocus.current = { trigger, page, address, moved: false };
     onRefresh();
   };
   const select = (item: LoanItem, trigger: HTMLButtonElement) => {
@@ -159,6 +162,7 @@ export function LoansPage({
           <Link
             to="/library/loans"
             search={loansFirstSearch(address, 'open')}
+            activeOptions={{ exact: true }}
             aria-current={address.filter === 'open' ? 'page' : undefined}
             className="ui-control inline-flex items-center border-b-2 border-transparent text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
             onClick={(event) => {
@@ -170,6 +174,7 @@ export function LoansPage({
           <Link
             to="/library/loans"
             search={loansFirstSearch(address, 'history')}
+            activeOptions={{ exact: true }}
             aria-current={address.filter === 'history' ? 'page' : undefined}
             className="ui-control inline-flex items-center border-b-2 border-transparent text-muted-foreground hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
             onClick={(event) => {
@@ -218,14 +223,16 @@ export function LoansPage({
       {!page.inventoryState && page.items.length ? (
         <ul role="list" className="m-0 min-w-0 list-none divide-y divide-border border-y border-border p-0">
           {page.items.map((item, index) => (
-            <li key={item.loan.id} className="min-w-0 space-y-4 py-5">
+            <li key={item.loan.id} className="group/loan min-w-0 space-y-4 py-5">
               <div className="grid min-w-0 items-start gap-3 @min-[44rem]/loans:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_10rem] @min-[44rem]/loans:gap-5">
                 <LoanIdentity item={item} id={`${listId}-identity-${index}`} />
-                <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
-                <div className="flex min-w-0 flex-wrap gap-2 @min-[44rem]/loans:justify-end">
+                <div className="min-w-0 group-has-[section:not([hidden])>[data-slot=loan-receipt]]/loan:hidden">
+                  <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
+                </div>
+                <div className="flex min-w-0 flex-wrap gap-2 @min-[44rem]/loans:col-start-3 @min-[44rem]/loans:justify-end">
                   <Button
                     size="sm"
-                    ref={returnId === item.loan.id ? returnTrigger : undefined}
+                    ref={returnId === item.loan.id ? trackReturnTrigger : undefined}
                     type="button"
                     variant={selected?.item === item && selected.expanded ? 'secondary' : 'outline'}
                     className="ui-control-sm"
@@ -315,7 +322,7 @@ function LoanFilterForm({ address, isCurrent }: { address: LoansAddress; isCurre
       method="get"
       action={`/${encodeURIComponent(address.locale)}/library/loans`}
       aria-label={m.collection_filter_apply()}
-      className="grid min-w-0 items-end gap-3 @min-[26rem]/loans:grid-cols-2 @min-[44rem]/loans:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+      className="grid min-w-0 items-end gap-3 @min-[20rem]/loans:grid-cols-2 @min-[44rem]/loans:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
       onSubmit={(event) => {
         if (!isCurrent()) event.preventDefault();
       }}
@@ -347,7 +354,7 @@ function LoanFilterForm({ address, isCurrent }: { address: LoansAddress; isCurre
           }}
         />
       ) : null}
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2 @max-[44rem]/loans:col-span-full">
         <Button className="ui-control" type="submit" variant="outline" disabled={!current}>
           {m.collection_filter_apply()}
         </Button>

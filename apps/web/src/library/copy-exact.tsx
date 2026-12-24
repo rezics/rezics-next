@@ -65,6 +65,7 @@ export function ExactCopyCurrent({
       ) : allowed ? (
         <ExactCopyRead
           key={`${origin.id}:${readVersion}`}
+          loanSearch={loanSearch}
           copyId={copyId}
           locale={locale}
           subject={subject}
@@ -82,11 +83,13 @@ export function ExactCopyCurrent({
 }
 
 function ExactCopyRead({
+  loanSearch,
   copyId,
   locale,
   subject,
   origin,
 }: {
+  loanSearch?: ReturnType<typeof loansReadQuery> | undefined;
   copyId: string;
   locale: Locale;
   subject: string;
@@ -122,6 +125,7 @@ function ExactCopyRead({
   if (accepted && guard?.isCurrent()) {
     return (
       <ExactCopyDetails
+        loanSearch={loanSearch}
         copy={accepted}
         viewer={subject}
         guard={guard}
@@ -150,11 +154,13 @@ function ExactCopyRead({
 }
 
 function ExactCopyDetails({
+  loanSearch,
   copy: initial,
   viewer,
   guard,
   readDetail,
 }: {
+  loanSearch?: ReturnType<typeof loansReadQuery> | undefined;
   copy: CopyItem;
   viewer: string;
   guard: ManagementGuard;
@@ -251,6 +257,7 @@ function ExactCopyDetails({
       <div id={panelId} hidden={review !== 'open'}>
         {reviewing ? (
           <CopyLoanPanel
+            loanSearch={loanSearch}
             copy={copy}
             originating={guard}
             viewer={viewer}

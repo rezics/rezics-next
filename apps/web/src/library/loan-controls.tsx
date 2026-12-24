@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalSto
 import type { Loan } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { CalendarDayField } from './calendar-day-field';
+import { CalendarDayField, calendarDayDate, calendarDayText } from './calendar-day-field';
 import { downloadLoanCalendar, loanCalendarDate } from './loan-calendar-export';
 import { LoanCommandIntent, dispatchLoan, type LoanCommand, type LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -12,6 +12,15 @@ import { LoanFacts, LoanReferences, loanFailure } from './loan-reading';
 import { loanVoidCopy } from './loans-void-copy';
 
 export type LoanCopyOperand = { id: string; revision: number };
+
+// The picker includes its minimum. Only an undated loan may use the start day itself.
+function firstExtensionDay(loan: Loan) {
+  if (!loan.dueOn) return loan.startedOn;
+  const day = calendarDayDate(loan.dueOn);
+  if (!day || loan.dueOn === '9999-12-31') return;
+  day.setDate(day.getDate() + 1);
+  return calendarDayText(day);
+}
 
 /** Mounted only for one selected copy/loan, never once per supplied row. */
 export function LoanControls({
@@ -112,7 +121,8 @@ export function LoanControls({
   const voidCopy = loanVoidCopy(getLocale());
   const openLoan = loan && loan.state !== 'returned' && loan.state !== 'voided';
   const canUpdate = originating.isCurrent('copy.update');
-  const canExtend = openLoan && canUpdate && loan.actions.extend.allowed;
+  const extensionMin = openLoan ? firstExtensionDay(loan) : undefined;
+  const canExtend = openLoan && canUpdate && loan.actions.extend.allowed && !!extensionMin;
   const canReturn = openLoan && canUpdate && loan.actions.return.allowed;
   const canVoid = openLoan && canUpdate && loan.actions.void?.allowed === true;
   const label =
@@ -127,7 +137,7 @@ export function LoanControls({
 
   if (state.phase === 'saved')
     return (
-      <div ref={controls} className="min-w-0 space-y-4">
+      <div ref={controls} data-slot="loan-receipt" data-operation={operation} className="min-w-0 space-y-3 rounded-lg bg-muted/50 p-4">
         <p
           ref={receipt}
           tabIndex={-1}
@@ -290,7 +300,7 @@ export function LoanControls({
           className="min-w-0 max-w-2xl space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!canEdit || !machine.current()) return;
+            if (!canEdit || !machine.current() || (operation === 'extend' && !day)) return;
             prepareReceiptFocus();
             if (operation === 'create' && copy)
               void machine.start({
@@ -315,12 +325,12 @@ export function LoanControls({
           <h4
             ref={formHeading}
             tabIndex={-1}
-            aria-describedby={loan && operation === 'return' ? `${id}-return-ids` : undefined}
+            aria-describedby={loan ? `${id}-command-ids` : undefined}
             className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {label}
           </h4>
-          {loan && operation === 'return' ? <LoanReferences id={`${id}-return-ids`} loan={loan} /> : null}
+          {loan ? <LoanReferences id={`${id}-command-ids`} loan={loan} /> : null}
           {operation === 'create' && copy ? (
             <>
               <p className="text-sm [overflow-wrap:anywhere]">
@@ -376,7 +386,7 @@ export function LoanControls({
               id={`${id}-day`}
               label={operation === 'extend' ? m.library_loans_due() : m.library_loans_returned()}
               value={day}
-              min={operation === 'extend' ? (loan.dueOn ?? loan.startedOn) : loan.startedOn}
+              min={operation === 'extend' ? extensionMin : loan.startedOn}
               max={operation === 'return' ? (today ?? undefined) : undefined}
               required
               disabled={!canEdit}
@@ -432,7 +442,7 @@ export function LoanControls({
                 type="submit"
                 variant={operation === 'void' ? 'destructive' : 'default'}
                 className="ui-control"
-                disabled={disabled || (operation === 'void' && !canVoid)}
+                disabled={disabled || (operation === 'extend' && !day) || (operation === 'void' && !canVoid)}
               >
                 {operation === 'create'
                   ? m.library_loans_submit()

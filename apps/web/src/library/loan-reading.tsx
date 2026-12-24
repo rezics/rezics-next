@@ -81,28 +81,23 @@ export function LoanFacts({ loan, today }: { loan: Loan; today: string | null })
   return (
     <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="font-medium">
+        <span className="rounded-sm bg-muted px-1.5 py-0.5 text-sm font-medium">
           {loan.direction === 'lent' ? m.library_loans_lent() : m.library_loans_borrowed()}
         </span>
-        <bdi className="min-w-0 whitespace-pre-wrap">{loanCounterparty(loan)}</bdi>
-        {urgency ? (
-          <span
-            className={loan.state === 'overdue' ? 'text-sm font-semibold text-destructive' : 'text-sm font-semibold'}
-          >
-            {urgency}
-          </span>
-        ) : null}
+        <bdi className="min-w-0 whitespace-pre-wrap font-medium">{loanCounterparty(loan)}</bdi>
       </p>
       <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm tabular-nums [&_dd]:font-medium">
+        <div>
+          <dt className={urgency ? (loan.state === 'overdue' ? 'font-semibold text-destructive' : 'font-semibold') : 'text-muted-foreground'}>
+            {urgency ?? m.library_loans_due()}
+          </dt>
+          <dd>{loan.dueOn ? <time dateTime={loan.dueOn}>{loan.dueOn}</time> : m.library_loans_undated()}</dd>
+        </div>
         <div>
           <dt className="text-muted-foreground">{m.library_loans_started()}</dt>
           <dd>
             <time dateTime={loan.startedOn}>{loan.startedOn}</time>
           </dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">{m.library_loans_due()}</dt>
-          <dd>{loan.dueOn ? <time dateTime={loan.dueOn}>{loan.dueOn}</time> : m.library_loans_undated()}</dd>
         </div>
         {loan.state === 'voided' && loan.voidedOn ? (
           <div>
