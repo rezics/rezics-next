@@ -8576,6 +8576,7 @@
   "library_member_move_up": "위로 이동",
   "library_member_note": "메모",
   "library_member_occurrence": "{title} (이 페이지의 {position}번째 항목)",
+  "library_member_original_position": "{title} (변경 전 이 페이지의 {position}번째)",
   "library_member_remove": "구성원 제거",
   "library_menu_back": "뒤로",
   "library_menu_open": "작품 페이지 열기",

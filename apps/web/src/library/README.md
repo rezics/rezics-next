@@ -762,11 +762,17 @@ the tools were collapsed during review. Recovery keeps independent source and de
 retries. Members/Details links reach both workbench regions without paging through a long phone canvas. Metadata, optional presentation and visibility/history remain in the same local draft. Creating a Collection first
 requires title and visibility; its members are added through the existing owner journey. Saving never publishes.
 
-The design reads were this README, [placement journey](collection-placement-journey.md), the editor, transfer,
-presentation, save and publication components, their route callers and regression/story sources, and the read-only
-main checkout's `.reference/INDEX.md`. Use the shared UI components and tokens. Focused acceptance source and named
-authoring stories accompany the change. Test, typing, build, browser, native and visual execution remain deferred to
-the verifier.
+Find on this page jumps to a draft position, title or visible note without filtering or changing the order.
+Keep the current draft position in the accessible name of each note field, including after a move.
+Removing rows changes the draft. At Save, show each affected title, original page position and a preview of
+the saved note when available. Keep those identities with individual Undo actions. A successful restore
+focuses the exact occurrence if it returns on this page. Do not jump to another copy of the same Subject.
+An interrupted Save focuses its results. Review against latest keeps the proposed edit for a fresh comparison
+before another Save.
+
+The [Collection Editor stories](../stories/library/collections/collection-editor.stories.tsx) use local commands.
+Try Selection with long notes beside an unavailable work, SelectedRemoval to cancel or confirm,
+RemovalAndUndo to restore one repeat, ExpiredUndo for refusal and StaleNote to review concurrent edits.
 
 Decision: new Collection drafts reuse `useCollectionDraftNavigation`; meaningful title/description, explicit
 visibility or a presentation choice requests Stay/Leave. Review disclosure and whitespace alone stay pristine.
