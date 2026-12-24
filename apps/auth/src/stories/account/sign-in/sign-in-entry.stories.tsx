@@ -64,7 +64,7 @@ function Page({ mode }: { mode: Mode }) {
         account_id: 'story-' + region,
         email: `international-reading-community.editor@${region}.example.test`,
       })),
-      { id: 'last', account_id: 'story-account-004', email: null },
+      { id: 'last', account_id: '58b9c810-e071-4d2f-a876-f77005630104', email: null },
     ];
     let current: (typeof accounts)[number] | null = accounts[0]!;
     globalThis.fetch = (async (input, init) => {
@@ -160,6 +160,25 @@ const submit = async (canvas: HTMLElement) => {
   button(canvas, m.auth_login_heading())!.click();
 };
 export const SavedAccounts = { render: () => <Page mode="saved" /> };
+export const ManageSavedAccounts = {
+  render: () => <Page mode="saved" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await waitFor(() => button(canvasElement, 'international-reading-community.editor@east.example.test'));
+    button(canvasElement, m.auth_login_manage())!.click();
+    await waitFor(() => button(canvasElement, m.auth_factor_done()));
+    if (button(canvasElement, 'international-reading-community.editor@east.example.test'))
+      throw new Error('Account selection remained active during sign-out management');
+  },
+};
+export const DifferentAccount = {
+  render: () => <Page mode="saved" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await waitFor(() => button(canvasElement, m.auth_login_switch_account())?.hasAttribute('aria-expanded'));
+    button(canvasElement, m.auth_login_switch_account())!.click();
+    await waitFor(() => button(canvasElement, m.auth_login_add_account()));
+    if (!button(canvasElement, m.auth_login_replace())) throw new Error('Missing replacement option');
+  },
+};
 export const PasskeyOptionsUnavailable = { render: () => <Page mode="passkey" /> };
 export const CurrentAccount = { render: () => <Page mode="current" /> };
 export const Switching = {
@@ -178,7 +197,8 @@ export const Pending = {
 export const ChangedViewer = {
   render: () => <Page mode="changed" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    (await waitFor(() => button(canvasElement, m.auth_login_review_session())))!.click();
+    (await waitFor(() => button(canvasElement, m.auth_login_manage()))).click();
+    (await waitFor(() => button(canvasElement, m.auth_login_review_session()))).click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_login_viewer_changed()));
     if (canvasElement.textContent?.includes('reader@example.test'))
       throw new Error('Old private label survived review');

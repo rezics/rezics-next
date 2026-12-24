@@ -533,7 +533,7 @@ function StepUpForm({
             ) : null}
             {page?.viewer.kind === 'signed-in' ? (
               <div className="mt-6">
-                <SignInIdentity account={page.viewer.email ?? page.viewer.account_id} />
+                <SignInIdentity current account={page.viewer} />
               </div>
             ) : null}
             <form className="auth-login-form" method="post" action="/signin" noValidate onSubmit={submit}>
