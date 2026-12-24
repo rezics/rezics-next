@@ -3,7 +3,11 @@
 Start with a published [interactive map](../threads/subject-boards/maps.md) or choose **New atlas**.
 For a new drawing, follow **Start a new thread**, use Blocks, add an interactive map and publish
 the Post. Return to **Add sheet** and paste the link to that exact Post revision. You can paste
-several links, one per line, and choose individual maps from each Post. A sheet needs its own title.
+several links, one per line, and choose individual maps from each Post.
+
+**Sheet settings** opens for an unnamed sheet. Give it a title, then close the settings to work
+on the drawing. Reopen them to change its floor, parent, dates or spoiler preferences, replace
+the map or remove the sheet.
 
 ## Organize the journey
 
@@ -58,3 +62,8 @@ draft, open it from the gallery, publish, copy and confirm independent progress.
 missing source, a stale save, a different account and lost Realm permissions. Check that a
 reader without Post access never sees the underlying drawing or its labels.
 [Draft and identity cases](studio-model.test.ts)
+
+The [Atlas editor stories](../stories/community/authoring/atlas-editor.stories.tsx) use local
+drawings and simulated saves. Copy the source link above a drawing to try **Add sheet**.
+In **Edit**, save a draft and compare publishing version 5 with withdrawing version 3.
+In **Missing map and conflict**, try replacing the drawing or saving the edits as a new atlas.

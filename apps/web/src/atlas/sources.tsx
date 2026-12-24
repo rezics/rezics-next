@@ -68,5 +68,13 @@ export function useAtlasSource(source: AtlasSource | null) {
   };
 }
 export function useAtlasPost(post: AtlasPost | null) {
-  return useAtlasRemote<{ maps: AtlasDrawing[] }, AtlasPost>(post, fetchPost);
+  const prepared = useContext(Prepared);
+  const remote = useAtlasRemote<{ maps: AtlasDrawing[] }, AtlasPost>(prepared ? null : post, fetchPost);
+  if (!prepared || !post) return remote;
+  const maps = prepared.filter(({ source }) => source.postId === post.postId && source.revisionId === post.revisionId);
+  return {
+    status: maps.length ? ('ready' as const) : ('unavailable' as const),
+    data: maps.length ? { maps } : null,
+    retry: remote.retry,
+  };
 }

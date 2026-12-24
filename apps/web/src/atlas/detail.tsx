@@ -109,7 +109,7 @@ type ReleaseProps = {
   refresh: (version?: number) => void;
 };
 
-function Versions({ atlas, writable, pending, before, turn, write, refresh }: ReleaseProps) {
+export function Versions({ atlas, writable, pending, before, turn, write, refresh }: ReleaseProps) {
   const [review, choose] = useState<ReleaseAction | null>(null);
   const { releases } = atlasActions(atlas, writable);
   const action = review && releases.includes(review) ? review : null;

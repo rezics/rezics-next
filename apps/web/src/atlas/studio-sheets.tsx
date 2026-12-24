@@ -137,9 +137,22 @@ function MarkerRules({ definition, sheet, update, marker }: ActiveSheet & { mark
   );
 }
 
-function SheetDrawing(props: ActiveSheet) {
+function ReplaceMap({ definition, sheet, update, select }: ActiveSheet) {
+  return (
+    <PickSheets
+      sheets={definition.sheets}
+      replace={sheet.source}
+      choose={(source) => {
+        const key = crypto.randomUUID();
+        update(replaceSource(definition, sheet, source, key));
+        select({ sheet: key });
+      }}
+    />
+  );
+}
+
+function SheetDrawing({ result, ...props }: ActiveSheet & { result: ReturnType<typeof useAtlasSource> }) {
   const { sheet, active, select } = props;
-  const result = useAtlasSource(sheet.source);
   const [revealed, reveal] = useState(false);
   const data = result.status === 'unavailable' ? null : result.data;
   const map = data?.map;
@@ -223,6 +236,7 @@ function SheetDrawing(props: ActiveSheet) {
           <Button className="ui-control" type="button" variant="outline" onClick={result.retry}>
             {m.board_directory_retry()}
           </Button>
+          <ReplaceMap {...props} />
         </div>
       )}
       <SheetEvents {...props} markers={choices} />
@@ -231,16 +245,14 @@ function SheetDrawing(props: ActiveSheet) {
 }
 
 export function SheetEditor(props: ActiveSheet) {
+  const result = useAtlasSource(props.sheet.source);
+  const missing = result.status === 'unavailable' || (result.status === 'error' && !result.data);
   const { definition, sheet, select, update } = props;
   const { sheets } = definition;
   const index = sheets.indexOf(sheet);
   const options = sheetOptions(sheets);
-  const parents = new Set(parentChoices(sheets, sheet).map((item) => item.key));
-  function edit(next: AtlasSheet) {
-    update({ ...definition, sheets: sheets.map((item) => (item === sheet ? next : item)) });
-  }
   return (
-    <div className="grid min-w-0 gap-3" data-studio="sheet">
+    <div className="grid min-w-0 gap-3">
       <div className="flex min-w-0 flex-wrap items-end gap-1">
         <div className="min-w-0 flex-1 basis-48">
           <ChoiceField
@@ -270,61 +282,72 @@ export function SheetEditor(props: ActiveSheet) {
           );
         })}
       </div>
-      <label className={fieldStyle}>
-        {m.atlas_studio_sheet_title()} *
-        <Input
-          dir="auto"
-          maxLength={100}
-          value={sheet.title}
-          aria-required
-          aria-invalid={!sheet.title.trim()}
-          onChange={(e) => edit({ ...sheet, title: e.currentTarget.value })}
-        />
-      </label>
-      <FormFields>
+      <SheetSettings missing={missing} key={'settings-' + sheet.key} {...props} />
+      <SheetDrawing result={result} key={sheet.key} {...props} />
+    </div>
+  );
+}
+
+function SheetSettings({ missing, ...props }: ActiveSheet & { missing: boolean }) {
+  const { definition, sheet, select, update } = props;
+  const { sheets } = definition;
+  const index = sheets.indexOf(sheet);
+  const [initiallyOpen] = useState(() => !sheet.title.trim());
+  const options = sheetOptions(sheets);
+  const parents = new Set(parentChoices(sheets, sheet).map((item) => item.key));
+  function edit(next: AtlasSheet) {
+    update({ ...definition, sheets: sheets.map((item) => (item === sheet ? next : item)) });
+  }
+  return (
+    <NativeDisclosure data-studio="sheet" label={m.atlas_studio_sheet_settings()} open={initiallyOpen}>
+      <div className="grid min-w-0 gap-3">
         <label className={fieldStyle}>
-          {m.atlas_studio_floor()}
+          {m.atlas_studio_sheet_title()} *
           <Input
             dir="auto"
-            value={sheet.floor ?? ''}
             maxLength={100}
-            onChange={(e) => edit(changeOptional(sheet, 'floor', e.currentTarget.value))}
+            value={sheet.title}
+            aria-required
+            aria-invalid={!sheet.title.trim()}
+            onChange={(e) => edit({ ...sheet, title: e.currentTarget.value })}
           />
         </label>
-        {index ? (
-          <ChoiceField
-            label={m.atlas_studio_parent()}
-            options={options.filter((option) => parents.has(option.value))}
-            value={sheet.parent}
-            empty={m.atlas_studio_root()}
-            change={(parent) => edit(changeOptional(sheet, 'parent', parent))}
+        <FormFields>
+          <label className={fieldStyle}>
+            {m.atlas_studio_floor()}
+            <Input
+              dir="auto"
+              value={sheet.floor ?? ''}
+              maxLength={100}
+              onChange={(e) => edit(changeOptional(sheet, 'floor', e.currentTarget.value))}
+            />
+          </label>
+          {index ? (
+            <ChoiceField
+              label={m.atlas_studio_parent()}
+              options={options.filter((option) => parents.has(option.value))}
+              value={sheet.parent}
+              empty={m.atlas_studio_root()}
+              change={(parent) => edit(changeOptional(sheet, 'parent', parent))}
+            />
+          ) : (
+            <p className="self-center text-sm text-muted-foreground">{m.atlas_studio_root_help()}</p>
+          )}
+        </FormFields>
+        <WindowFields item={sheet} definition={definition} change={edit} />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
+          {!missing ? <ReplaceMap {...props} /> : null}
+          <RemoveItem
+            label={m.atlas_studio_remove_sheet()}
+            detail={m.atlas_studio_remove_help()}
+            remove={() => {
+              const next = removeSheet(definition, sheet);
+              update(next);
+              select({ sheet: (next.sheets[index] ?? next.sheets.at(-1))?.key });
+            }}
           />
-        ) : (
-          <p className="self-center text-sm text-muted-foreground">{m.atlas_studio_root_help()}</p>
-        )}
-      </FormFields>
-      <WindowFields item={sheet} definition={definition} change={edit} />
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2">
-        <PickSheets
-          sheets={sheets}
-          replace={sheet.source}
-          choose={(source) => {
-            const key = crypto.randomUUID();
-            update(replaceSource(definition, sheet, source, key));
-            select({ sheet: key });
-          }}
-        />
-        <RemoveItem
-          label={m.atlas_studio_remove_sheet()}
-          detail={m.atlas_studio_remove_help()}
-          remove={() => {
-            const next = removeSheet(definition, sheet);
-            update(next);
-            select({ sheet: (next.sheets[index] ?? next.sheets.at(-1))?.key });
-          }}
-        />
+        </div>
       </div>
-      <SheetDrawing key={sheet.key} {...props} />
-    </div>
+    </NativeDisclosure>
   );
 }
