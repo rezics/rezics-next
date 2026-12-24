@@ -19,18 +19,8 @@ export function ConsolidationImpactPreview({
   stateLabel(state: string): string;
 }) {
   if (!items.length) return null;
-  const counts = new Map<ReviewItem['outcome'], number>();
-  for (const { outcome } of items) counts.set(outcome, (counts.get(outcome) ?? 0) + 1);
-
   return (
-    <section aria-label={m.library_consolidation_review()} className="space-y-3">
-      <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        {Array.from(counts, ([outcome, count]) => (
-          <li key={outcome}>
-            {stateLabel(outcome)} · {count}
-          </li>
-        ))}
-      </ul>
+    <section aria-label={m.library_consolidation_review()}>
       <ol role="list" className="divide-y divide-border">
         {items.map((item) => (
           <li key={item.selected.assignmentId} className="min-w-0 py-3">
@@ -38,10 +28,8 @@ export function ConsolidationImpactPreview({
               <span className="h-auto break-words font-medium">{titleFor(item.selected.subjectId)}</span>
               <span className="text-sm">{stateLabel(item.outcome)}</span>
             </div>
-            <details className="mt-2 text-sm">
-              <LibraryDisclosureSummary className="min-h-10 py-2">
-                {m.library_selection_heading()}
-              </LibraryDisclosureSummary>
+            <details className="text-sm">
+              <LibraryDisclosureSummary className="min-h-10 py-2">{m.subject_details()}</LibraryDisclosureSummary>
               <dl className="grid min-w-0 gap-x-4 gap-y-2 rounded bg-muted/50 p-3 sm:grid-cols-2">
                 <EvidenceValue label={sourceName}>
                   {item.source
