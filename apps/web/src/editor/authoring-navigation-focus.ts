@@ -1,5 +1,8 @@
 /** A deliberate keyboard action may orient only while it still owns the reader's attention. */
-export function createAuthoringNavigationFocus({ preventScroll = false } = {}) {
+export function createAuthoringNavigationFocus({
+  preventScroll = false,
+  routeFocus,
+}: { preventScroll?: boolean; routeFocus?: HTMLElement | null } = {}) {
   let pending: { source: HTMLElement; current: () => boolean; cleanup: () => void } | null = null;
   function cancel() {
     pending?.cleanup();
@@ -21,7 +24,11 @@ export function createAuthoringNavigationFocus({ preventScroll = false } = {}) {
       if (!keyboard || document.hidden || !current() || !available(source) || document.activeElement !== source)
         return false;
       const moved = (event: FocusEvent) => {
-        if (event.target === source || (event.target === document.body && lostSource(source))) return;
+        if (
+          event.target === source ||
+          ((event.target === document.body || event.target === routeFocus) && lostSource(source))
+        )
+          return;
         cancel();
       };
       const hidden = () => {
@@ -56,7 +63,9 @@ export function createAuthoringNavigationFocus({ preventScroll = false } = {}) {
       if (!request) return;
       const document = request.source.ownerDocument;
       const active = document.activeElement;
-      const stayed = active === request.source || (active === document.body && lostSource(request.source));
+      const stayed =
+        active === request.source ||
+        ((active === document.body || active === routeFocus) && lostSource(request.source));
       cancel();
       if (request.current() && stayed && target?.ownerDocument === document && available(target))
         target.focus({ preventScroll });

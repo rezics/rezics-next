@@ -298,9 +298,10 @@ export const ConflictRetainsDraft: Story = {
       canvas.queryByRole('button', { name: m.knowledge_private_use_reviewed_head() }),
     ).not.toBeInTheDocument();
     await expect(title).toHaveValue('My retained draft');
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_reread() }));
+    canvas.getByRole('button', { name: m.knowledge_private_reread() }).focus();
+    await userEvent.keyboard('{Enter}');
     const review = within(await canvas.findByRole('region', { name: m.knowledge_private_review_current_head() }));
-    await expect(review.getByRole('heading', { name: m.knowledge_private_review_current_head() })).toBeVisible();
+    await expect(review.getByRole('heading', { name: m.knowledge_private_review_current_head() })).toHaveFocus();
     await expect(review.getByText('Updated field note')).toBeVisible();
     await expect(review.getByText('My retained draft')).toBeVisible();
   },
@@ -319,8 +320,8 @@ export const UncertainExactReplay: Story = {
     await expect(title).toBeDisabled();
     await expect(canvas.getByRole('button', { name: m.knowledge_private_save() })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_retry_exact() }));
-    await waitFor(() => expect(canvas.getByText(m.knowledge_private_saved_receipt())).toBeVisible());
     await expect(await canvas.findByText(m.knowledge_private_readback_confirmed())).toBeVisible();
+    await expect(canvas.queryByText(m.knowledge_private_saved_receipt())).not.toBeInTheDocument();
     await expect(title).toBeEnabled();
     await expect(title).toHaveValue('Replay this exact draft');
     expect(uncertainReplay?.title).toBe('Replay this exact draft');
