@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { RecordAudience } from '../library/record-audience';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -29,6 +29,7 @@ export function LikeRecords({ accountId, audience }: Props) {
 function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
   const locale = getLocale();
   const [pages, setPages] = useState<string[]>([]);
+  const returnTo = useRef<{ id: string; index: number } | null>(null);
   const cursor = pages.at(-1);
   const query = useQuery({
     queryKey: ['content-likes', locale, accountId, subject, audience, cursor],
@@ -49,22 +50,33 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
   });
+  // A fresh owner read replaces the list while loading. Follow the edited record or its nearest survivor.
+  function restoreFocus(container: HTMLElement | null) {
+    const target = returnTo.current;
+    if (!container || !target) return;
+    returnTo.current = null;
+    if (document.activeElement !== document.body) return;
+    const links = container.querySelectorAll('li a');
+    const index = query.data?.entries.findIndex((entry) => entry.targetId === target.id) ?? -1;
+    const link = links.item(index >= 0 ? index : Math.min(target.index, links.length - 1));
+    (link instanceof HTMLElement ? link : container).focus();
+  }
   if (query.isError)
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-2">
-        {m.reaction_unavailable()}
+      <div ref={restoreFocus} tabIndex={-1} role="alert" className="flex flex-wrap items-center gap-2">
+        {m.library_diary_unavailable()}
         <Button type="button" variant="outline" onClick={() => (cursor ? setPages([]) : void query.refetch())}>
-          {cursor ? m.footprint_first() : m.editorial_retry()}
+          {cursor ? m.footprint_first() : m.library_progress_index_refresh()}
         </Button>
       </div>
     );
   if (!query.data || query.isFetching) return <p role="status">{m.candidate_loading()}</p>;
   const { entries, nextCursor: next } = query.data;
   return (
-    <div className="space-y-4">
+    <div ref={restoreFocus} tabIndex={-1} className="space-y-4">
       {!!entries.length && (
         <ul className="divide-y">
-          {entries.map((entry) => {
+          {entries.map((entry, index) => {
             const subjectTarget = entry.targetKind === 'subject';
             const type = subjectTarget
               ? m.home_card_kind_subject()
@@ -99,7 +111,10 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
                   <LikeAction
                     target={{ kind: entry.targetKind, id: entry.targetId }}
                     selected
-                    onChange={() => void query.refetch()}
+                    onChange={() => {
+                      returnTo.current = { id: entry.targetId, index };
+                      void query.refetch();
+                    }}
                   />
                 )}
               </li>
