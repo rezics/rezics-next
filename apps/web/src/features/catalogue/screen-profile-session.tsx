@@ -6,7 +6,7 @@ import { candidateSession } from '../../subject/candidate-lifetime';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import { releaseDigest } from '@rezics/definitions';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useId } from 'react';
+import { useId } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
@@ -16,7 +16,7 @@ import { readCorrection } from './statement-editor-actions';
 import { submitFactCorrection } from './subject-facts-actions';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
-import { relationTargetSearch } from './relation-editor-search';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 import { createCatalogueScreen, loadScreenProfile } from './screen-profile-actions';
 import { ScreenProfile } from './screen-profile-view';
 import { ScreenProfileReader } from './screen-profile-reader';
@@ -51,10 +51,7 @@ function ScreenProfileSessionLive({
 }) {
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   return (
     <ScreenProfile
       id={id}

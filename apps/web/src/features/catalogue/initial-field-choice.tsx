@@ -33,6 +33,7 @@ export function InitialFieldChoice({
   locale,
   disabled,
   addLabel,
+  fieldLabel,
   atLimit = false,
   fieldClassName,
   labelClassName,
@@ -47,6 +48,7 @@ export function InitialFieldChoice({
   locale: string;
   disabled: boolean;
   addLabel?: string | undefined;
+  fieldLabel?: (id: string) => string | undefined;
   atLimit?: boolean;
   fieldClassName: string;
   labelClassName: string;
@@ -79,7 +81,7 @@ export function InitialFieldChoice({
   });
   const offeredGroups = groups.map((group) => ({
     ...group,
-    properties: group.properties.filter(
+    properties: [...new Set(group.properties)].filter(
       (property) => release.properties[property]?.multivalued || !occupied.includes(property),
     ),
   }));
@@ -91,7 +93,8 @@ export function InitialFieldChoice({
   const explanation = withdrawn || choice.withdrawn;
   const options = (properties: string[]) =>
     properties.map((id) => {
-      const label = pickText(release.properties[id]!.labels, locale);
+      const local = fieldLabel?.(id);
+      const label = local ? { text: local, lang: locale } : pickText(release.properties[id]!.labels, locale);
       return (
         <SelectItem key={id} value={id} lang={label.lang ?? undefined}>
           {label.text}

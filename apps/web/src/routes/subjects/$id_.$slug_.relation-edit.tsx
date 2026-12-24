@@ -174,6 +174,14 @@ function RelationEditRoute() {
   const publicReturn =
     visit.kind === 'origin' ? visit.origin.returnHref : visit.kind === 'fresh' ? visit.returnHref : undefined;
   const initialSlot = visit.kind === 'legacy' ? requestedSlot(search) : undefined;
+  const addArtist =
+    visit.kind === 'legacy' &&
+    search.property === 'schema:contributor' &&
+    !search.target &&
+    !search.key &&
+    !search.sameAs &&
+    !creditHandoff &&
+    !relatedWorkHandoff;
   const observedUnsupported = visit.kind === 'origin' && !supported;
   const freshReturn =
     visit.kind === 'fresh' ? visit.returnHref : visit.kind === 'origin' ? visit.origin.returnHref : undefined;
@@ -187,6 +195,7 @@ function RelationEditRoute() {
     data.realm ?? '',
     page.catalogue?.digest ?? '',
     JSON.stringify(visit),
+    addArtist,
     via ?? '',
     creditHandoff ?? '',
     relatedWorkHandoff ?? '',
@@ -225,6 +234,7 @@ function RelationEditRoute() {
           key={editorKey}
           id={frame.id}
           locale={getLocale()}
+          addArtist={addArtist}
           initialSlot={initialSlot}
           {...(creditHandoff ? { creditHandoffToken: creditHandoff } : {})}
           {...(relatedWorkHandoff ? { relatedWorkHandoffToken: relatedWorkHandoff } : {})}

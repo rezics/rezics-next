@@ -159,7 +159,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 const fixtureFor = (element: HTMLElement) =>
   mounted.get(element.querySelector<HTMLElement>('[data-album-create-example]')!)!;
-const name = (fixture: Fixture, id: string) => pickText(fixture.release.properties[id]?.labels ?? {}, getLocale()).text;
+const name = (fixture: Fixture, id: string) =>
+  id === 'schema:contributor'
+    ? m.relation_credit_artist()
+    : id === 'wdt:P1932'
+      ? m.subject_credit_named()
+      : pickText(fixture.release.properties[id]?.labels ?? {}, getLocale()).text;
 const writes = (fixture: Fixture) => fixture.calls.filter((call) => call.method === 'POST');
 
 async function add(element: HTMLElement, id: string) {
@@ -203,12 +208,11 @@ async function fill(element: HTMLElement, complete = false) {
     await userEvent.click(
       await within(element.ownerDocument.body).findByRole('option', { name: /The Harbour Ensemble/ }),
     );
+    await userEvent.click(credit.getByText(m.relation_credit_details()));
     await chooseSelectValue(credit.getByRole('combobox', { name: m.relation_qualifier() }), 'wdt:P1932');
     await userEvent.click(credit.getByRole('button', { name: m.relation_add_qualifier() }));
     await userEvent.type(credit.getByRole('textbox', { name: name(fixture, 'wdt:P1932') }), longAlias);
-    await chooseSelectValue(credit.getByRole('combobox', { name: m.relation_qualifier() }), 'wdt:P3831');
-    await userEvent.click(credit.getByRole('button', { name: m.relation_add_qualifier() }));
-    await userEvent.type(credit.getByRole('combobox', { name: name(fixture, 'wdt:P3831') }), 'Performer');
+    await userEvent.type(credit.getByRole('combobox', { name: m.subject_credit_role() }), 'Performer');
     const popup = within(element.ownerDocument.body);
     await popup.findByRole('option', { name: /Performer/ });
     await expect(popup.queryByRole('option', { name: /The Harbour Ensemble/ })).toBeNull();

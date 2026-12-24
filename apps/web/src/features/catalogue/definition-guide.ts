@@ -407,7 +407,11 @@ export function guideReturnTo(value: unknown, locale: string): string | undefine
   if (url.origin !== 'https://guide.invalid') return;
   const path = url.pathname.slice(prefix.length);
   // A specialist draft or private handoff stays in its original tab. Only a direct entry can be reopened.
-  if (/^\/catalogue\/(?:addon|concept|file|game|literary|music-context|people|screen|story-arc)$/.test(path)) {
+  if (
+    /^\/catalogue\/(?:addon|album|character|concept|file|game|literary|manga|music-context|people|recipe|screen|story-arc)$/.test(
+      path,
+    )
+  ) {
     return value === prefix + path ? value : undefined;
   }
   if (path === '/catalogue/publication') return publicationEditorReturn(locale, value, url.searchParams);

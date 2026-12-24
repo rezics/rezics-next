@@ -74,9 +74,16 @@ test('Album creation composes complete terms and initial facts while preserving 
   const select = (scope: HTMLElement, name: string, label: string) =>
     chooseSelect(within(scope).getByRole('combobox', { name }), label.trim());
   type Fixture = ReturnType<typeof albumFixture>;
-  const name = (fixture: Fixture, id: string) => pickText(fixture.release.properties[id]?.labels ?? {}, 'en').text;
+  const name = (fixture: Fixture, id: string) =>
+    id === 'schema:contributor'
+      ? m.relation_credit_artist()
+      : id === 'wdt:P1932'
+        ? m.subject_credit_named()
+        : pickText(fixture.release.properties[id]?.labels ?? {}, 'en').text;
   const writes = (fixture: Fixture) => fixture.calls.filter((call) => call.method === 'POST');
   const addQualifier = async (scope: HTMLElement, label: string) => {
+    const details = scope.querySelector('details');
+    if (details && !details.open) await act(async () => user.click(details.querySelector('summary')!));
     await select(scope, m.relation_qualifier(), label);
     await click(scope, m.relation_add_qualifier());
   };
@@ -232,16 +239,16 @@ test('Album creation composes complete terms and initial facts while preserving 
     frame(credit, 3);
     const creditHeading = within(credit).getByRole('heading', {
       level: 3,
-      name: /^Artist credit — Full released multilingual name/,
+      name: m.relation_credit_artist(),
     });
-    expect(creditHeading.textContent).toBe(longLabel);
-    await chooseTarget(credit, longLabel, 'Harbour', /The Harbour Ensemble/);
+    expect(creditHeading.textContent).toBe(m.relation_credit_artist());
+    await chooseTarget(credit, m.relation_credit_artist(), 'Harbour', /The Harbour Ensemble/);
     await addQualifier(credit, name(fixture, 'wdt:P1932'));
+    expect(credit.querySelector('details')!.textContent).toContain(longLabel);
     const creditedAs = textbox(credit, name(fixture, 'wdt:P1932'));
     const creditedId = creditedAs.id;
     await replace(creditedAs, alias);
-    await addQualifier(credit, name(fixture, 'wdt:P3831'));
-    await chooseTarget(credit, name(fixture, 'wdt:P3831'), 'Performer', /Performer/);
+    await chooseTarget(credit, m.subject_credit_role(), 'Performer', /Performer/);
     await addQualifier(credit, name(fixture, 'schema:position'));
     await replace(textbox(credit, name(fixture, 'schema:position')), '1');
     await addQualifier(credit, name(fixture, 'wdt:P518'));
@@ -262,7 +269,7 @@ test('Album creation composes complete terms and initial facts while preserving 
     await chooseTarget(relation, name(fixture, 'wdt:P179'), 'Harbour', /Harbour concerts/);
     const classification = await add(scope, name(fixture, 'schema:genre'));
     await chooseTarget(classification, name(fixture, 'schema:genre'), 'Performer', /Performer/);
-    expect(await choices()).toContain(name(fixture, 'schema:genre'));
+    expect((await choices()).filter((label) => label === name(fixture, 'schema:genre'))).toHaveLength(1);
     const extra = await add(scope, name(fixture, 'schema:contributor'));
     await click(extra, m.recipe_remove_field());
     expect(extra.isConnected).toBe(false);

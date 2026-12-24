@@ -4,7 +4,7 @@ import { CandidateReaderBoundary, useCatalogueLifetime } from '../../../subject/
 import { browserObservation, cachedBrowserSession, type BrowserSession } from '../../../session';
 import { csrfHeaders } from '../../../session/browser-state';
 import { editorRequest } from '../editor-request';
-import { relationTargetSearch } from '../relation-editor-search';
+import { useCatalogueTargetSearch } from '../relation-editor-search';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from '../relation-editor-actions';
 import { loadCreditRevision } from './actions';
 import { CreditInspection } from './view';
@@ -30,6 +30,7 @@ function CreditInspectionBody({
   observed: BrowserSession;
 }) {
   const work = useCatalogueLifetime('credit-inspection');
+  const search = useCatalogueTargetSearch(locale);
   const csrf = observed.csrfToken;
   const transport = useMemo(() => {
     const headers = csrf ? { 'X-CSRF-Token': csrf } : csrfHeaders();
@@ -57,7 +58,7 @@ function CreditInspectionBody({
       transport={transport}
       signedIn={observed.state === 'signed-in'}
       isCurrent={work.active}
-      search={(text, signal) => relationTargetSearch(text, signal, locale)}
+      search={search}
       metadata={() => {
         if (!work.active()) return Promise.resolve({ kind: 'unavailable' as const });
         return loadCreditRevision({

@@ -30,7 +30,14 @@ test('Album qualifier cancellation, stable correction targets, selective removal
   const root = createRoot(host),
     client = new QueryClient();
   const { release, publicRead } = albumFixture();
-  const name = (id: string) => release.properties[id]!.labels.en!;
+  const name = (id: string) =>
+    id === 'schema:contributor'
+      ? m.relation_credit_artist()
+      : id === 'wdt:P1932'
+        ? m.subject_credit_named()
+        : id === 'wdt:P3831'
+          ? m.subject_credit_role()
+          : release.properties[id]!.labels.en!;
   const creditedNameDefinition = release.properties['wdt:P1932']!;
   const commands: AlbumCommand[] = [];
   let enabled = true,
@@ -133,6 +140,7 @@ test('Album qualifier cancellation, stable correction targets, selective removal
     const row = host.querySelector<HTMLElement>('fieldset[id^="album-row-"]')!;
     await choose(row, 'schema:contributor', artistId);
     await type(row, m.relation_citation(), 'https://example.test/source');
+    await act(async () => user.click(row.querySelector('details summary')!));
     await select(row, m.relation_qualifier(), 'wdt:P1932');
     expect(row.querySelector('[data-album-qualifier]')).toBeNull();
     delete release.properties['wdt:P1932'];
@@ -166,10 +174,6 @@ test('Album qualifier cancellation, stable correction targets, selective removal
     expect((within(row).getByRole('textbox', { name: m.relation_citation() }) as HTMLInputElement).value).toBe(
       'https://example.test/source/newer',
     );
-    await addQualifier(row, 'wdt:P3831');
-    expect(
-      row.querySelector<HTMLElement>('[data-album-qualifier="wdt:P3831"]')!.contains(window.document.activeElement),
-    ).toBe(false);
     await choose(row, 'wdt:P3831', roleId);
     const role = within(row).getByRole('combobox', { name: name('wdt:P3831') });
     const oldRole = pickerChange(role);
@@ -248,12 +252,12 @@ test('Album qualifier cancellation, stable correction targets, selective removal
     expect(commands[2]).toEqual(exact);
     await click(host, m.catalogue_create_review_new());
     await click(row, remove('wdt:P3831'));
-    expect(window.document.activeElement).toBe(within(row).getByRole('combobox', { name: m.relation_qualifier() }));
+    expect(window.document.activeElement).toBe(within(row).getByRole('combobox', { name: m.subject_credit_role() }));
     await click(host, m.album_create_review());
     await click(host, m.album_create());
     const facts = commands.at(-1)!.item.statements;
     await act(async () => oldRole([{ ...selected, id: roleId }]));
-    expect(within(row).queryByRole('combobox', { name: name('wdt:P3831') })).toBeNull();
+    expect((within(row).getByRole('combobox', { name: name('wdt:P3831') }) as HTMLInputElement).value).toBe('');
     expect(facts['schema:contributor']![0]!.qualifiers).toEqual([]);
     expect(facts['schema:contributor']![0]!.value).toEqual({ type: 'value', content: artistId });
     expect(facts['schema:contributor']![0]!.references[0]!.parts[0]!.value).toEqual({

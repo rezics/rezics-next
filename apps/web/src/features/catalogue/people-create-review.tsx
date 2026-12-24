@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -50,9 +51,9 @@ export function PeopleCreateReview({
       <div className="min-w-0 space-y-2">
         <h3 className="text-sm font-semibold">{m.people_profile_review_type({}, o)}</h3>
         <p lang={profile?.lang ?? undefined}>{profile?.label || item.type}</p>
-        <p>
-          <code className="break-all">{item.type}</code>
-        </p>
+        <ResourceDetails label={m.catalogue_creation_type_id({}, o)} locale={locale}>
+          <code className="select-all break-all">{item.type}</code>
+        </ResourceDetails>
         <Button type="button" variant="outline" className={wrap} onClick={() => onJump('create-type')}>
           {m.people_profile_review_open({}, o)}
         </Button>

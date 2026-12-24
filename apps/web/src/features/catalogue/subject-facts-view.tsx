@@ -1,3 +1,4 @@
+import { creditLabel, roleFirst } from './credit-fields';
 import { SubjectEditHeading, SubjectFieldIndex } from './subject-edit-layout';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Link } from '@tanstack/react-router';
@@ -166,8 +167,11 @@ function SelectedFacts({ property, read, locale }: { property: string; read: Fac
               </div>
               {!!statement.qualifiers.length && (
                 <FactRows>
-                  {statement.qualifiers.map((part, index) => {
-                    const label = pageText(read.release.properties[part.property.id]?.labels, locale);
+                  {roleFirst(statement.qualifiers).map((part, index) => {
+                    const friendly = creditLabel(part.property.id, locale);
+                    const label = friendly
+                      ? { text: friendly, lang: locale }
+                      : pageText(read.release.properties[part.property.id]?.labels, locale);
                     return (
                       <FactRow
                         key={index}

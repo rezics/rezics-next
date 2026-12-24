@@ -9,7 +9,7 @@ import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../threads/composer';
 import { m } from '../../paraglide/messages.js';
 import { RelationEditor } from './relation-editor';
-import { relationTargetSearch } from './relation-editor-search';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';
 import { claimCreditTargetReturn, discardCreditTargetHandoff, type CreditTargetHandoff } from './credit-target-handoff';
 import { claimRelatedWorkReturn, discardRelatedWorkHandoff, type RelatedWorkHandoff } from './related-work-handoff';
@@ -20,11 +20,13 @@ function RelationEditorSessionLive({
   id,
   locale,
   initialSlot,
+  addArtist,
   creditHandoffToken,
   relatedWorkHandoffToken,
 }: {
   id: string;
   locale: string;
+  addArtist?: boolean;
   initialSlot?: RelationSlot | undefined;
   creditHandoffToken?: string;
   relatedWorkHandoffToken?: string;
@@ -86,10 +88,7 @@ function RelationEditorSessionLive({
     if (activeRelatedWork.current === token) activeRelatedWork.current = undefined;
     setRelatedWorkHandoff(undefined);
   }, []);
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   if (state !== 'signed-in')
     return state === 'signed-out' ? (
       <RelationSignIn title={m.relation_title()} message={m.relation_sign_in()} />
@@ -100,7 +99,8 @@ function RelationEditorSessionLive({
     <RelationEditor
       id={id}
       locale={locale}
-      initialProperty={initialSlot?.property}
+      initialProperty={addArtist ? 'schema:contributor' : initialSlot?.property}
+      autoOpen={!!(addArtist || creditHandoff || relatedWorkHandoff)}
       initialSlot={initialSlot}
       handoffReader={editorWork.reader}
       handoffReaderLive={editorWork.live}

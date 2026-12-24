@@ -128,7 +128,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 const fieldName = (id: string) =>
-  pickText(definitions.release.properties[id as keyof typeof definitions.release.properties].labels, getLocale()).text;
+  id === 'schema:contributor'
+    ? m.relation_credit_artist()
+    : id === 'wdt:P1932'
+      ? m.subject_credit_named()
+      : pickText(definitions.release.properties[id as keyof typeof definitions.release.properties].labels, getLocale())
+          .text;
 
 async function fill(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
@@ -224,11 +229,12 @@ export const LanguageRowRecovery: Story = {
       artist.getByRole('textbox', { name: m.relation_citation() }),
       'https://artist.example/harbour',
     );
+    await userEvent.click(artist.getByText(m.relation_credit_details()));
     await chooseSelectValue(artist.getByRole('combobox', { name: m.relation_qualifier() }), 'wdt:P1932');
+    await userEvent.click(artist.getByRole('button', { name: m.relation_add_qualifier() }));
     const creditedAs = artist.getByRole('textbox', { name: fieldName('wdt:P1932') });
     await userEvent.type(creditedAs, 'The Harbour Ensemble');
-    await chooseSelectValue(artist.getByRole('combobox', { name: m.relation_qualifier() }), 'wdt:P3831');
-    await userEvent.type(artist.getByRole('combobox', { name: fieldName('wdt:P3831') }), 'Performer');
+    await userEvent.type(artist.getByRole('combobox', { name: m.subject_credit_role() }), 'Performer');
     await userEvent.click(await within(document.body).findByRole('option', { name: /Performer/ }));
     await phoneControls(form);
     const removeCredit = artist.getByRole('button', { name: `${m.relation_remove()}: ${fieldName('wdt:P1932')}` });
@@ -237,9 +243,12 @@ export const LanguageRowRecovery: Story = {
       creditedAs.getBoundingClientRect().bottom,
     );
     await userEvent.click(removeCredit);
-    await userEvent.click(artist.getByRole('button', { name: `${m.relation_remove()}: ${fieldName('wdt:P3831')}` }));
+    await userEvent.click(artist.getByRole('button', { name: `${m.relation_remove()}: ${fieldName('wdt:P1932')}` }));
+    const removeRole = artist.getByRole('button', { name: `${m.relation_remove()}: ${m.subject_credit_role()}` });
+    await userEvent.click(removeRole);
+    await userEvent.click(artist.getByRole('button', { name: `${m.relation_remove()}: ${m.subject_credit_role()}` }));
     await expect(artist.queryByRole('textbox', { name: fieldName('wdt:P1932') })).toBeNull();
-    await expect(artist.queryByRole('combobox', { name: fieldName('wdt:P3831') })).toBeNull();
+    await expect(artist.getByRole('combobox', { name: m.subject_credit_role() })).toHaveValue('');
     const observed = args.onCreate as ReturnType<typeof createObserver>;
     const terms = await recoverLanguageRow(
       canvasElement,
@@ -326,8 +335,7 @@ export const Created: Story = {
     await userEvent.click(
       await within(canvasElement.ownerDocument.body).findByRole('option', { name: /The Harbour Ensemble/ }),
     );
-    await chooseSelectValue(artist.getByRole('combobox', { name: m.relation_qualifier() }), 'wdt:P3831');
-    await userEvent.type(artist.getByRole('combobox', { name: fieldName('wdt:P3831') }), 'Performer');
+    await userEvent.type(artist.getByRole('combobox', { name: m.subject_credit_role() }), 'Performer');
     await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Performer/ }));
     await userEvent.type(
       artist.getByRole('textbox', { name: m.relation_citation() }),

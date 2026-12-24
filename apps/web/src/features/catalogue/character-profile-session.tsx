@@ -3,7 +3,6 @@ import { loadProfileCorrectionActions } from './profile-correction-actions';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
-import { useCallback } from 'react';
 import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../threads/composer';
 import { CharacterProfile } from './character-profile-view';
@@ -12,7 +11,7 @@ import { characterFacts, type CharacterAddress } from './character-profile';
 import { loadCharacterProfile, createCatalogueCharacter } from './character-profile-actions';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
 import { readCurrentTypeDescriptor } from './type-directory';
-import { relationTargetSearch } from './relation-editor-search';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 import { submitFactCorrection } from './subject-facts-actions';
 import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/curate-actions';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';
@@ -31,10 +30,7 @@ function CharacterProfileSessionLive({
 }) {
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   const load = async (data: CharacterAddress) => {
     const read = await loadCharacterProfile({ data });
     if (!read.ok || !read.character || data.realm || read.realm || read.context !== candidateContext) return read;

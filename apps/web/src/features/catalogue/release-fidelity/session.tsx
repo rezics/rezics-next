@@ -1,12 +1,12 @@
 import { candidateSession } from '../../../subject/candidate-lifetime';
 import { editorRequest } from '../editor-request';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
-import { useCallback, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useSession } from '../../../session/query';
 import { csrfHeaders } from '../../../threads/composer';
 import { m } from '../../../paraglide/messages.js';
 import { candidateContext } from '../../../subject/candidates';
-import { relationTargetSearch } from '../relation-editor-search';
+import { useCatalogueTargetSearch } from '../relation-editor-search';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from '../relation-editor-actions';
 import { readCorrection } from '../statement-editor-actions';
 import { submitFactCorrection } from '../subject-facts-actions';
@@ -35,10 +35,7 @@ function ReleaseFidelitySessionLive({
 }) {
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   const selectedContext = context ?? candidateContext;
   if (realm || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(selectedContext))
     return <p role="status">{m.relation_context({}, { locale: locale as never })}</p>;

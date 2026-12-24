@@ -322,7 +322,12 @@ function CreateSubjectFormLive({
       .fetchQuery({ queryKey, queryFn: () => loadDefinitions(true), retry: false, staleTime: 0 })
       .catch(() => undefined);
   }
-  const [type, setType] = useState(profile?.type ?? '');
+  const boundConcept = !!typeAdmission && profile?.scope === 'concept-create';
+  const soleConcept =
+    boundConcept && profile.metadata?.ready && profile.metadata.types.length === 1
+      ? profile.metadata.types[0]?.id
+      : undefined;
+  const [type, setType] = useState(profile?.type ?? soleConcept ?? '');
   const [directoryType, setDirectoryType] = useState<CreateType | null>(null);
   const [directoryPending, setDirectoryPending] = useState(false);
   const [directoryDescriptorState, setDirectoryDescriptorState] = useState<
@@ -456,6 +461,9 @@ function CreateSubjectFormLive({
   const specializedCreatePath =
     directoryMode && directoryType ? genericCreateSpecializedPath(directoryType) : undefined;
   const selectedTypeName = selectedType?.label.trim();
+  const showWorkHint =
+    directoryMode &&
+    (directoryType?.id === 'schema:CreativeWork' || directoryType?.bases?.includes('schema:CreativeWork'));
   const hasTypeName = !!selectedTypeName && selectedTypeName !== type;
   const uncertain = (failure?.reason === 'unavailable' && request.current !== null) || unresolvedDelivery.current;
   const locked = busy || uncertain || failure?.reason === 'conflict';
@@ -463,7 +471,7 @@ function CreateSubjectFormLive({
   const eligibilityBlocksNewCreate =
     !!transport.eligibility && !request.current && !isAllowedCreateAuthority(observedAuthority);
   const errors = failure?.errors ?? [];
-  const readOnlyType = !!profile?.type && profile.readOnlyType;
+  const readOnlyType = (!!profile?.type && profile.readOnlyType) || (!!soleConcept && type === soleConcept);
   const hasDraft = !!type || rows.some((row) => !!(row.label || row.description || row.aliases));
   const identityReleaseDigest = directoryType?.releaseDigest ?? profile?.releaseDigest;
   const identityTypeId = directoryType?.id ?? type;
@@ -485,7 +493,6 @@ function CreateSubjectFormLive({
   const identityKey = identityIntentKey(identityInput, identityRevision, identityIntake?.viewerKey ?? '');
   const identityConfirmed = !directIdentityIntake || (!!identityKey && identityConfirmation?.key === identityKey);
   const draftDisabled = directIdentityIntake ? locked : disabled;
-  const boundConcept = !!typeAdmission && profile?.scope === 'concept-create';
   const showDraft = directDirectory ? !!directoryType && !specializedCreatePath : !boundConcept || !!type;
   const needsReview = (directoryMode || !!profile?.review) && (!itemReview || itemReview.stale);
   // Retrying an uncertain command needs its original identity, even while definitions are unavailable.
@@ -844,7 +851,7 @@ function CreateSubjectFormLive({
     dirty:
       profileDirty ||
       Object.values(genericFactsByType).some((facts) => facts.length > 0) ||
-      hasInitialDraft(type, profile?.type ?? '', rows),
+      hasInitialDraft(type, profile?.type ?? soleConcept ?? '', rows),
     pending: !created && request.current !== null,
     confirmed: !!created,
     isActive: () => lifetime.active() && !confirmed.current,
@@ -1054,7 +1061,7 @@ function CreateSubjectFormLive({
                     tabIndex={-1}
                     aria-labelledby="create-type-label"
                     aria-invalid={invalid('create-type')}
-                    aria-describedby={`create-grain create-type-help${invalid('create-type') ? ' create-type-error' : ''}`}
+                    aria-describedby={`${showWorkHint ? 'create-grain ' : ''}create-type-help${invalid('create-type') ? ' create-type-error' : ''}`}
                   >
                     <p
                       id="create-type-label"
@@ -1068,7 +1075,7 @@ function CreateSubjectFormLive({
                       selected={directoryType}
                       disabled={directDirectory && session === 'signed-out' ? locked : draftDisabled}
                       invalid={invalid('create-type')}
-                      describedBy={`create-grain create-type-help${invalid('create-type') ? ' create-type-error' : ''}`}
+                      describedBy={`${showWorkHint ? 'create-grain ' : ''}create-type-help${invalid('create-type') ? ' create-type-error' : ''}`}
                       refreshToken={directoryRefreshToken}
                       onSelectionChange={(nextType) => {
                         const previous = directoryType;
@@ -1123,9 +1130,11 @@ function CreateSubjectFormLive({
                           )
                         : undefined}
                     </TypeDirectoryPicker>
-                    <FieldDescription id="create-grain" className="mt-3">
-                      {m.catalogue_create_grain({}, options)}
-                    </FieldDescription>
+                    {showWorkHint && (
+                      <FieldDescription id="create-grain" className="mt-3">
+                        {m.catalogue_create_grain({}, options)}
+                      </FieldDescription>
+                    )}
                   </div>
                 ) : (
                   <>
@@ -1210,7 +1219,13 @@ function CreateSubjectFormLive({
                     locale={locale}
                     address={{
                       type,
-                      returnTo: typeAdmission ? undefined : profile ? profile.href : `/${locale}/catalogue/new`,
+                      returnTo: typeAdmission
+                        ? undefined
+                        : profile
+                          ? profile.href
+                          : specializedCreatePath
+                            ? `/${locale}${specializedCreatePath}`
+                            : `/${locale}/catalogue/new`,
                     }}
                   />
                 </div>

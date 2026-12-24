@@ -2,12 +2,11 @@ import { candidateSession, useCandidateReading } from '../../pages/candidate-rea
 import { editorRequest } from '../editor-request';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
 import { useSession } from '../../../session/query';
 import { csrfHeaders } from '../../../threads/composer';
 import { m } from '../../../paraglide/messages.js';
 import { candidateContext } from '../../pages/visit-host-port';
-import { relationTargetSearch } from '../relation-editor-search';
+import { useCatalogueTargetSearch } from '../relation-editor-search';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from '../relation-editor-actions';
 import { readSubjectProducerHistory } from './actions';
 import { ProducerHistoryAdmission } from '../../pages/producer-history-reading/admission';
@@ -79,10 +78,7 @@ function ProducerHistorySessionLive({
   const client = useQueryClient();
   const observed = useSession();
   const { state } = observed;
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   if (realm || (context && context !== candidateContext))
     return <ProducerHistoryOriginChoice id={id} locale={locale} returnTo={via} />;
   if (state !== 'signed-in')

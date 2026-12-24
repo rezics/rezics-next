@@ -14,7 +14,8 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { quantityUnitLabel } from '../../subject/quantity-presentation';
 import { m } from '../../paraglide/messages.js';
-import { relationTargetSearch } from './relation-editor-search';
+import { targetChoices } from './credit-fields';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 import { pageText } from '../pages/data';
 import { presentStatementViolations } from './statement-validation-presentation';
 import { PartValue, StatementFields, type StatementFieldsRead } from './statement-editor-view';
@@ -91,6 +92,7 @@ function ItemTargetControl({
 }) {
   const o = { locale: locale as never };
   const label = m.relation_target({}, o);
+  const search = useCatalogueTargetSearch(locale);
   const selected = part.value.type === 'value' ? valueTarget(part.value.content, targets) : undefined;
   const setValue = (value: SnakInput['value'], item?: EntityPickerSubject) => {
     const previousId =
@@ -131,11 +133,7 @@ function ItemTargetControl({
             src={coverSrc}
             disabled={disabled}
             value={selected ? [selected] : []}
-            search={async (text, signal) =>
-              (await relationTargetSearch(text, signal, locale)).filter((item) =>
-                item.types.some((type) => definition.targets?.includes(type)),
-              )
-            }
+            search={targetChoices(search, definition.targets ?? [])}
             onValueChange={(items) => {
               const item = items[0];
               if (item && item.types.some((type) => definition.targets?.includes(type)))

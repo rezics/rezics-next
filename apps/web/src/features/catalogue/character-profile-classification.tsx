@@ -1,11 +1,12 @@
-import { Check, LockKeyhole, Plus, Tag, Pencil, Trash2 } from 'lucide-react';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Check, LockKeyhole, Plus, Tag, Pencil, Trash2 } from 'lucide-react';
+import { distinguishTargets, type ScopedTargetSearch } from './credit-fields';
 import { ClassificationId } from './classification-identity';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import type { Release } from '@rezics/definitions';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -101,7 +102,7 @@ export type CharacterClassificationProps = {
   property: string;
   read: FactsCurrent;
   locale: string;
-  search: EntityPickerSearch;
+  search: ScopedTargetSearch;
   transport: FactsTransport;
   review: (property: string, session?: string) => CandidateTransport;
   draft?: FactDraft | undefined;
@@ -1225,20 +1226,14 @@ function CharacterClassificationLive({
                                       : []
                                 }
                                 search={async (text, signal) => {
-                                  const matches = (await search(text, signal)).filter((entry) =>
+                                  const matches = (await search(text, signal, definition?.targets)).filter((entry) =>
                                     entry.types.some((type) =>
                                       definition?.targets?.some(
                                         (base) => type === base || read.release.types[type]?.bases.includes(base),
                                       ),
                                     ),
                                   );
-                                  const ids = matches.map((item) => item.id);
-                                  return matches.map((item) => ({
-                                    ...item,
-                                    typeLabel: [shortenIdentifier(item.id, ids), item.typeLabel]
-                                      .filter(Boolean)
-                                      .join(' · '),
-                                  }));
+                                  return distinguishTargets(matches);
                                 }}
                                 onValueChange={(items) => {
                                   if (

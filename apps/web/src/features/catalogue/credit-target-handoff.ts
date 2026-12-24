@@ -17,7 +17,9 @@ export type CreditTargetHandoff = {
   admittedTypes: CreditIdentityType[];
   draft: RelationDraft;
   citation: string;
-  phase: 'creating' | 'ready' | 'returning' | 'returned';
+  /** Display only. The exact qualifier value remains in the draft. */
+  roleLabel?: string;
+  phase: 'creating' | 'cancelled' | 'ready' | 'returning' | 'returned';
   createdId?: string;
   identity?: CreatedCreditIdentity;
 };
@@ -120,7 +122,9 @@ function decode(token: string, value: unknown): CreditTargetHandoff | undefined 
     ) ||
     typeof item.citation !== 'string' ||
     item.citation.length > 8192 ||
-    !['creating', 'ready', 'returning', 'returned'].includes(String(item.phase)) ||
+    (item.roleLabel !== undefined && (typeof item.roleLabel !== 'string' || item.roleLabel.length > 2048)) ||
+    (item.phase === 'cancelled' && (item.createdId || item.identity)) ||
+    !['creating', 'cancelled', 'ready', 'returning', 'returned'].includes(String(item.phase)) ||
     (item.createdId !== undefined && (typeof item.createdId !== 'string' || !uuid.test(item.createdId))) ||
     !validDraft(item.draft, item.propertyId)
   )
@@ -158,14 +162,7 @@ export function createCreditTargetHandoff(
     return undefined;
   const token = crypto.randomUUID();
   const value = { ...structuredClone(input), token, createdAt: Date.now(), phase: 'creating' as const };
-  const target = store();
-  if (!target) return undefined;
-  try {
-    target.setItem(`${prefix}${token}`, JSON.stringify({ ...value, version: 1 }));
-    return value;
-  } catch {
-    return undefined;
-  }
+  return persist(value) ? readCreditTargetHandoff(token) : undefined;
 }
 
 export function readCreditTargetHandoff(token: string): CreditTargetHandoff | undefined {
@@ -214,15 +211,32 @@ export function beginCreditTargetReturn(token: string, workId: string, reader: s
   return persist(value);
 }
 
+export function cancelCreditTargetCreation(token: string, workId: string, reader: string): boolean {
+  const value = readCreditTargetHandoff(token);
+  if (!value || value.phase !== 'creating' || value.createdId || value.workId !== workId || value.reader !== reader)
+    return false;
+  value.phase = 'cancelled';
+  return persist(value);
+}
+
 export function claimCreditTargetReturn(
   token: string,
   workId: string,
   reader: string,
 ): CreditTargetHandoff | undefined {
   const value = readCreditTargetHandoff(token);
-  if (!value || value.phase !== 'returning' || value.workId !== workId || value.reader !== reader || !value.identity) {
+  if (
+    !value ||
+    (value.phase !== 'returning' && value.phase !== 'cancelled') ||
+    value.workId !== workId ||
+    value.reader !== reader
+  ) {
     discardCreditTargetHandoff(token);
     return undefined;
+  }
+  if (value.phase === 'cancelled') {
+    discardCreditTargetHandoff(token);
+    return value;
   }
   value.phase = 'returned';
   return persist(value) ? value : undefined;

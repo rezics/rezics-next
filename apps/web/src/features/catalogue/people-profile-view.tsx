@@ -27,6 +27,7 @@ import { profileTarget } from './profile-sections';
 import { groupTitle, PeopleBiographyGroups } from './people-biography/groups';
 import {
   beginCreditTargetReturn,
+  cancelCreditTargetCreation,
   creditIdentityTypes,
   discardCreditTargetHandoff,
   readCreditTargetHandoff,
@@ -347,7 +348,7 @@ function PeopleProfileEditorLive({
     }
     setCreditHandoff(next);
   }
-  function returnToCreditDraft(identity: CreatedCreditIdentity) {
+  function returnToCreditDraft(identity?: CreatedCreditIdentity) {
     const handoff = creditHandoff;
     const workSubject = retained.current?.work?.subject;
     if (
@@ -355,11 +356,10 @@ function PeopleProfileEditorLive({
       !workSubject ||
       workSubject.id !== handoff.workId ||
       handoff.reader !== handoffReader ||
-      handoff.identity?.id !== identity.id ||
-      !handoff.admittedTypes.includes(identity.type) ||
+      (identity && (handoff.identity?.id !== identity.id || !handoff.admittedTypes.includes(identity.type))) ||
       !lifetime.active() ||
       !handoffReaderLive() ||
-      !beginCreditTargetReturn(handoff.token, handoff.workId, handoffReader)
+      !(identity ? beginCreditTargetReturn : cancelCreditTargetCreation)(handoff.token, handoff.workId, handoffReader)
     ) {
       if (handoff) discardCreditTargetHandoff(handoff.token);
       setCreditHandoff(undefined);
@@ -368,7 +368,7 @@ function PeopleProfileEditorLive({
     returningToCreditDraft.current = true;
     const workLabel = definitionText(workSubject.labels, locale).text;
     const href = `${subjectHref({ id: workSubject.id, label: workLabel }, locale).href}/relation-edit?creditHandoff=${encodeURIComponent(handoff.token)}`;
-    window.location.assign(href);
+    onNavigate(href);
   }
   const query = useQuery({
     queryKey: [
@@ -664,8 +664,25 @@ function PeopleProfileEditorLive({
         {...(creditHandoff ? { handoff: creditHandoff } : {})}
         onCreated={recordCreditHandoffCreated}
         onReturnToCreditDraft={returnToCreditDraft}
+        returningToCreditDraft={() => returningToCreditDraft.current}
         headingRef={retryHeading}
-        intro={<ProfileIntro read={retained.current} locale={locale} {...(returnHref ? { returnHref } : {})} />}
+        intro={
+          creditHandoff && retained.current.work ? (
+            <div className="space-y-1">
+              <p className="font-medium">
+                {definitionText(retained.current.work.subject.labels, locale).text} ·{' '}
+                {creditHandoff.roleLabel ||
+                  (creditHandoff.propertyId === 'schema:contributor'
+                    ? m.relation_credit_artist({}, o)
+                    : definitionText(retained.current.release.properties[creditHandoff.propertyId]?.labels, locale)
+                        .text)}
+              </p>
+              <p className="text-sm text-muted-foreground">{m.people_profile_review_credit({}, o)}</p>
+            </div>
+          ) : (
+            <ProfileIntro read={retained.current} locale={locale} {...(returnHref ? { returnHref } : {})} />
+          )
+        }
         admittedProfiles={
           creditHandoff ? admittedCreditProfileTypes(retained.current, creditHandoff) : retained.current.profiles
         }

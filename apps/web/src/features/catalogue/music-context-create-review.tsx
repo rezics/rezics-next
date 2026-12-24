@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { CreateReviewEdit, CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { pickText } from '@rezics/composition';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -72,9 +73,9 @@ export function MusicContextCreateReview({
             {typeMeaning.text}
           </p>
         )}
-        <p>
-          <code className="break-all">{item.type}</code>
-        </p>
+        <ResourceDetails label={m.catalogue_creation_type_id({}, o)} locale={locale}>
+          <code className="select-all break-all">{item.type}</code>
+        </ResourceDetails>
       </div>
       <CreateTermsReview
         terms={item}

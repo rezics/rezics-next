@@ -1,3 +1,12 @@
+import {
+  AddArtist,
+  roleFirst,
+  creditLabel,
+  targetChoices,
+  targetPeers,
+  type ScopedTargetSearch,
+} from './credit-fields';
+import { ClassificationId } from './classification-identity';
 import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -17,7 +26,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { EntityPicker, type EntityPickerSubject, type EntityPickerSearch } from '@rezics/ui/entity-picker';
+import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { CandidateValue } from '../pages/scalar-value';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
@@ -133,6 +142,8 @@ function RelationEditorLive({
   onRelatedWorkHandoffConsumed,
   propertyIds,
   excludedProperties,
+  autoOpen = false,
+  openCreditCreator,
   initialProperty,
   initialSlot,
   initialTarget,
@@ -141,7 +152,7 @@ function RelationEditorLive({
   id: string;
   locale: string;
   transport: RelationTransport;
-  search: EntityPickerSearch;
+  search: ScopedTargetSearch;
   initial?: RelationRead;
   onSelected?: () => void | Promise<void>;
   onClose?: () => void;
@@ -160,6 +171,8 @@ function RelationEditorLive({
   /** Restricts this embedded editor to a profile-owned relation workspace. */
   propertyIds?: readonly string[] | undefined;
   excludedProperties?: readonly string[] | undefined;
+  autoOpen?: boolean;
+  openCreditCreator?: (href: string) => void;
   /** Preselects one admitted field after the current subject read arrives. */
   initialProperty?: string | undefined;
   initialSlot?: RelationSlot | undefined;
@@ -262,6 +275,9 @@ function RelationEditorLive({
   const [proposedId, setProposedId] = useState<string>();
   const [ownConsent, setOwnConsent] = useState(false);
   const [consentEntry, setConsentEntry] = useState<ConsentAddress>();
+  const creditOffer = useRef<HTMLButtonElement>(null);
+  const creditSearch = useRef<HTMLDivElement>(null);
+  const roleSearch = useRef<HTMLDivElement>(null);
   const [createdCreditIdentity, setCreatedCreditIdentity] = useState<CreatedCreditIdentity>();
   const [createdRelatedWork, setCreatedRelatedWork] = useState<CreatedRelatedWork>();
   const [relatedWorkBlocked, setRelatedWorkBlocked] = useState(false);
@@ -333,10 +349,28 @@ function RelationEditorLive({
       (propertyIds === undefined || propertyIds.includes(item.id)) && !(excludedProperties ?? []).includes(item.id),
   );
   const field = fields?.find((item) => item.id === draft.property.id);
+  const artist = field?.group === 'credit' && field.id === 'schema:contributor';
+  const targetLabel = artist ? m.relation_credit_artist({}, options) : m.relation_target({}, options);
+  const role =
+    artist && field?.slotKey === 'wdt:P3831' && !composition
+      ? field.qualifiers.find((item) => item.id === field.slotKey && item.datatype === 'wikibase-item')
+      : undefined;
+  const rolePart = role && draft.qualifiers.find((item) => item.property.id === role.id);
+  const opened = useRef(false);
+  const transferringCredit = useRef(false);
+  useEffect(() => {
+    if (!autoOpen || !visible || opened.current || initial || !mount.active()) return;
+    opened.current = true;
+    void load();
+  }, [autoOpen, visible, initial, mount]);
+  useEffect(() => {
+    if (createdCreditIdentity && document.activeElement === document.body) creditOffer.current?.focus();
+  }, [createdCreditIdentity]);
+
   useEffect(() => {
     const handoff = creditTargetHandoff;
     const identity = handoff?.identity;
-    if (!handoff || !identity || restoredHandoff.current === handoff.token) return;
+    if (!handoff || (!identity && handoff.phase !== 'cancelled') || restoredHandoff.current === handoff.token) return;
     if (!visible || !current?.descriptor || !mount.active()) return;
     const admittedField = fields?.find((item) => item.id === handoff.propertyId);
     const sameTargets =
@@ -347,6 +381,7 @@ function RelationEditorLive({
       handoff.reader === handoffReader &&
       handoffReaderLive?.() === true &&
       handoff.context === candidateContext &&
+      current.public.subject.context === candidateContext &&
       handoff.releaseDigest === current.descriptor.releaseDigest &&
       current.public.subject.id === id &&
       admittedField?.group === 'credit' &&
@@ -357,18 +392,31 @@ function RelationEditorLive({
           (definition) => definition.id === snak.property.id && definition.datatype === snak.property.data_type,
         ),
       ) &&
-      handoff.admittedTypes.includes(identity.type) &&
-      admittedField.targets.includes(identity.type) &&
-      identity.id === handoff.createdId;
+      (!identity ||
+        (handoff.admittedTypes.includes(identity.type) &&
+          admittedField.targets.includes(identity.type) &&
+          identity.id === handoff.createdId));
     restoredHandoff.current = handoff.token;
-    if (!valid || !editable()) {
+    if (!valid || !editable() || draftRevision.current !== 0 || citation) {
+      setFailure({ ok: false, reason: 'stale' });
       discardCreditTargetHandoff(handoff.token);
       onCreditTargetHandoffConsumed?.(handoff.token);
       return;
     }
+    if (handoff.roleLabel && admittedField?.slotKey && current.authority?.disclosure !== 'unreadable') {
+      const key = handoff.draft.qualifiers.find((q) => q.property.id === admittedField.slotKey)?.value;
+      if (key?.type === 'value' && typeof key.content === 'string')
+        remember([{ id: key.content, title: handoff.roleLabel, types: [], typeLabel: '', cover: null }]);
+    }
     edit(structuredClone(handoff.draft));
     setCitation(handoff.citation);
     setCreatedCreditIdentity(identity);
+    if (!identity) {
+      onCreditTargetHandoffConsumed?.(handoff.token);
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) creditSearch.current?.querySelector('input')?.focus();
+      });
+    }
   }, [
     creditTargetHandoff,
     current,
@@ -468,6 +516,7 @@ function RelationEditorLive({
     (['string', 'external-id', 'url', 'wikibase-item'].includes(definition.datatype) ||
       (sourceSpoiler(draft.property.id, definition) &&
         !draft.qualifiers.some((part) => part.property.id === definition.id))) &&
+    definition.id !== role?.id &&
     draft.qualifiers.length < 16 &&
     !listingQualifiers?.has(definition.id) &&
     (!composition ||
@@ -538,7 +587,9 @@ function RelationEditorLive({
   nativeFrozenNow.current = nativeFrozen;
   const frozen = nativeFrozen || !!draftDecision;
   const name = (property: string) =>
-    pickText(current?.names[property] ?? {}, locale).text || m.subject_value_unlabelled({}, options);
+    creditLabel(property, locale) ||
+    pickText(current?.names[property] ?? {}, locale).text ||
+    m.subject_value_unlabelled({}, options);
   const pinnedNames = (release: string | undefined) =>
     current && current.descriptor && release === current.descriptor.releaseDigest ? current.names : {};
   const pinnedName = (property: string, release: string | undefined) =>
@@ -558,14 +609,27 @@ function RelationEditorLive({
           },
         ]
       : [];
+  const chosen = draft.value.type === 'value' ? target(draft.value.content)[0] : undefined;
+  const identity = createdCreditIdentity ?? (chosen && { id: chosen.id, label: chosen.title });
+  const peers =
+    identity && current && current.authority?.disclosure !== 'unreadable'
+      ? Object.keys(current.public.related).filter(
+          (id) =>
+            id !== identity.id && pickText(current.public.related[id]?.labels ?? {}, locale).text === identity.label,
+        )
+      : [];
+  // A newly created participant may be absent from the source's published connections.
+  // Use its draft label only after the exact participants have passed disclosure.
+  const comparison =
+    current && slot && current.authority?.disclosure === 'available' && field?.group === 'credit'
+      ? creditComparison(current.public, slot, picked.current, locale)
+      : current?.public;
+  const currentSlot =
+    slot && field
+      ? publicRead?.subject.statements[slot.property]?.filter((item) => relationSlotMatches(item, slot, field))
+      : undefined;
   const selected =
-    !!candidate &&
-    !!slot &&
-    !!field &&
-    !!publicRead?.subject.statements[slot.property]?.some(
-      (statement) =>
-        statement.id === candidate.id && statement.rank !== 'deprecated' && relationSlotMatches(statement, slot, field),
-    );
+    !!candidate && !!currentSlot?.some((statement) => statement.id === candidate.id && statement.rank !== 'deprecated');
   const dirty = !proposed && JSON.stringify([draft, citation]) !== initialProposal.current;
 
   function retireCompositionClose() {
@@ -880,7 +944,13 @@ function RelationEditorLive({
       return;
     const admittedTypes = creditIdentityTypes.filter((type) => field.targets.includes(type));
     if (!admittedTypes.length) return;
+    const slotRole = draft.qualifiers.find((item) => item.property.id === field.slotKey)?.value;
+    const roleLabel =
+      slotRole?.type === 'value' && typeof slotRole.content === 'string'
+        ? picked.current[slotRole.content]?.title
+        : undefined;
     const handoff = createCreditTargetHandoff({
+      ...(roleLabel ? { roleLabel } : {}),
       workId: id,
       reader: handoffReader,
       context: candidateContext,
@@ -891,9 +961,25 @@ function RelationEditorLive({
       draft: structuredClone(draft),
       citation,
     });
-    if (!handoff) return;
+    if (!handoff) {
+      setTargetFailure('unavailable');
+      return;
+    }
     const query = new URLSearchParams({ work: id, creditHandoff: handoff.token });
-    window.location.assign(`/${locale}/catalogue/people?${query.toString()}`);
+    const href = `/${locale}/catalogue/people?${query.toString()}`;
+    if (openCreditCreator) openCreditCreator(href);
+    else {
+      // The credit has already been preserved in this tab. Other editors keep their own departure guards.
+      transferringCredit.current = true;
+      window.location.assign(href);
+    }
+  }
+  function finishCreditOffer() {
+    if (!creditTargetHandoff) return;
+    discardCreditTargetHandoff(creditTargetHandoff.token);
+    setCreatedCreditIdentity(undefined);
+    onCreditTargetHandoffConsumed?.(creditTargetHandoff.token);
+    creditSearch.current?.querySelector('input')?.focus();
   }
   function chooseCreatedCreditIdentity() {
     const identity = createdCreditIdentity;
@@ -922,9 +1008,7 @@ function RelationEditorLive({
       cover: null,
     };
     edit({ ...draft, value: { type: 'value', content: identity.id } });
-    discardCreditTargetHandoff(handoff.token);
-    setCreatedCreditIdentity(undefined);
-    onCreditTargetHandoffConsumed?.(handoff.token);
+    finishCreditOffer();
   }
   function createMissingRelatedWork() {
     if (
@@ -995,6 +1079,7 @@ function RelationEditorLive({
     }
   }
   function applyEdit(next: RelationDraft) {
+    transferringCredit.current = false;
     targetCheck.current++;
     setTargetChecking(false);
     setTargetFailure(undefined);
@@ -1071,9 +1156,10 @@ function RelationEditorLive({
     if (intent.target.kind === 'trigger') target = intent.trigger.isConnected ? intent.trigger : null;
     else if (intent.target.kind === 'qualifier')
       target = qualifierRemoveButtons.current.get(intent.target.identity) ?? null;
-    else if (intent.target.kind === 'add-qualifier') target = document.getElementById(`${formId}-add-qualifier`);
+    else if (intent.target.kind === 'add-qualifier')
+      target = roleSearch.current?.querySelector('input') ?? document.getElementById(`${formId}-add-qualifier`);
     else target = document.getElementById(`${formId}-property`);
-    (target ?? document.getElementById(`${formId}-property`))?.focus();
+    (target ?? document.getElementById(`${formId}-property`) ?? creditSearch.current?.querySelector('input'))?.focus();
   }, [draftDecision, draft, read, field, visible, nativeFrozen, mount, formId]);
 
   function failed(next: CandidateFailure) {
@@ -1368,7 +1454,11 @@ function RelationEditorLive({
       : draftDecision?.kind === 'edit-existing'
         ? m.relation_edit_existing({}, options)
         : m.work_parts_draft_discard({}, options);
-  const navigationState = { dirty, pending: !!request.current, isCurrent: () => lifetime.active() };
+  const navigationState = {
+    dirty,
+    pending: !!request.current,
+    isCurrent: () => lifetime.active() && !transferringCredit.current,
+  };
   const departure = navigation?.(navigationState);
   const content = visible ? (
     <section aria-label={m.relation_title({}, options)} className={relationSurface} aria-busy={busy}>
@@ -1489,7 +1579,11 @@ function RelationEditorLive({
           </ContentItemFrame>
         </div>
       )}
-      {!current && !reading.current && !busy && <Button className="ui-control" onClick={open}>{m.relation_open({}, options)}</Button>}
+      {!current && !reading.current && !busy && (
+        <Button className="ui-control" onClick={open}>
+          {m.relation_open({}, options)}
+        </Button>
+      )}
       {current &&
       current.authority?.actions.state === 'available' &&
       current.authority.actions.context !== current.public.subject.context ? (
@@ -1534,65 +1628,72 @@ function RelationEditorLive({
                   >
                     <legend className="mb-4 px-1">
                       <ContentItemHeading level={2} className="text-lg font-semibold">
-                        {m.relation_draft({}, options)}
+                        {artist ? m.facts_private({}, options) : m.relation_draft({}, options)}
                       </ContentItemHeading>
                     </legend>
-                    <Field>
-                      <FieldLabel htmlFor={`${formId}-property`}>{m.relation_property({}, options)}</FieldLabel>
-                      <DefinitionGuideLink
-                        locale={locale}
-                        field={!!field}
-                        address={{
-                          type: current.public.subject.type,
-                          property: field?.id,
-                          ...(candidate?.release ? { release: candidate.release } : {}),
-                          returnTo: `${subjectHref({ id, label: pickText(current.public.subject.labels, locale).text }, locale).href}/relation-edit`,
-                        }}
-                      />
-                      <Select
-                        disabled={!!composition}
-                        value={draft.property.id === '' ? null : draft.property.id}
-                        onValueChange={(nextSelectValue) => {
-                          if (!editable()) return;
-                          const property = nextSelectValue ?? '';
-                          const replacement = blankDraft(property);
-                          if (hasLocalDraftWork())
-                            requestDraftDecision(
-                              {
-                                kind: 'replace-property',
-                                propertyName: fields?.find((item) => item.id === property)?.label ?? property,
-                                replacement,
-                              },
-                              openingControl.current!,
-                            );
-                          else {
-                            edit(replacement);
-                            setCitation('');
-                          }
-                        }}
-                      >
-                        <SelectTrigger ref={openingControl} id={`${formId}-property`}>
-                          <SelectValue>{field?.label ?? m.candidate_choose_field({}, options)}</SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            <SelectItem value={null}>{m.candidate_choose_field({}, options)}</SelectItem>
-                            {(fields ?? []).map((item) => (
-                              <SelectItem key={item.id} value={item.id}>
-                                {item.label}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                    </Field>
+                    {opened.current && artist ? (
+                      <p className="text-sm text-muted-foreground">{m.relation_credit_role_hint({}, options)}</p>
+                    ) : (
+                      <Field>
+                        <FieldLabel htmlFor={`${formId}-property`}>{m.relation_property({}, options)}</FieldLabel>
+                        <DefinitionGuideLink
+                          locale={locale}
+                          field={!!field}
+                          address={{
+                            type: current.public.subject.type,
+                            property: field?.id,
+                            ...(candidate?.release ? { release: candidate.release } : {}),
+                            returnTo: `${subjectHref({ id, label: pickText(current.public.subject.labels, locale).text }, locale).href}/relation-edit`,
+                          }}
+                        />
+                        <Select
+                          disabled={!!composition}
+                          value={draft.property.id === '' ? null : draft.property.id}
+                          onValueChange={(nextSelectValue) => {
+                            if (!editable()) return;
+                            const property = nextSelectValue ?? '';
+                            const replacement = blankDraft(property);
+                            if (hasLocalDraftWork())
+                              requestDraftDecision(
+                                {
+                                  kind: 'replace-property',
+                                  propertyName: fields?.find((item) => item.id === property)?.label ?? property,
+                                  replacement,
+                                },
+                                openingControl.current!,
+                              );
+                            else {
+                              edit(replacement);
+                              setCitation('');
+                            }
+                          }}
+                        >
+                          <SelectTrigger ref={openingControl} id={`${formId}-property`}>
+                            <SelectValue>{field?.label ?? m.candidate_choose_field({}, options)}</SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              <SelectItem value={null}>{m.candidate_choose_field({}, options)}</SelectItem>
+                              {(fields ?? []).map((item) => (
+                                <SelectItem key={item.id} value={item.id}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    )}
                     {field && (
                       <>
                         {!composition && (
                           <>
                             {!!current.public.subject.statements[field.id]?.length && (
-                              <div className="space-y-2">
-                                <p className="text-sm font-medium">{m.relation_existing({}, options)}</p>
+                              <details open={!artist || !opened.current} className="space-y-2">
+                                <summary className="ui-control cursor-pointer text-sm font-medium">
+                                  {m.relation_existing({}, options)} (
+                                  {current.public.subject.statements[field.id]!.length})
+                                </summary>
                                 {current.public.subject.statements[field.id]!.map((statement) => (
                                   <ContentItemFrame
                                     key={statement.id}
@@ -1600,7 +1701,7 @@ function RelationEditorLive({
                                     className="grid min-w-0 items-start gap-3 border-b py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:[&>h3]:col-span-2"
                                   >
                                     <ContentItemHeading level={3} className="text-base font-semibold">
-                                      {name(statement.property.id)}
+                                      {artist ? targetLabel : name(statement.property.id)}
                                     </ContentItemHeading>
                                     <Statement
                                       statement={statement}
@@ -1629,25 +1730,23 @@ function RelationEditorLive({
                                     </Button>
                                   </ContentItemFrame>
                                 ))}
-                              </div>
+                              </details>
                             )}
                           </>
                         )}
-                        <Field className="gap-2">
-                          <FieldTitle>{m.relation_target({}, options)}</FieldTitle>
+                        <Field ref={creditSearch} className="gap-2">
+                          <FieldTitle>{targetLabel}</FieldTitle>
                           <EntityPicker
-                            label={m.relation_target({}, options)}
-                            search={async (text, signal) =>
-                              (await search(text, signal)).filter((item) =>
-                                item.types.some((type) => field.targets.includes(type)),
-                              )
-                            }
+                            label={targetLabel}
+                            placeholder={m.classification_search({}, options)}
+                            search={targetChoices(search, field.targets)}
                             src={coverSrc}
                             disabled={frozen}
                             {...(composition ? { disabled: true } : {})}
                             value={draft.value.type === 'value' ? target(draft.value.content) : []}
                             onValueChange={(items) => {
                               if (!editable()) return;
+                              if (items.length && createdCreditIdentity) finishCreditOffer();
                               remember(items);
                               edit({
                                 ...draft,
@@ -1655,23 +1754,83 @@ function RelationEditorLive({
                               });
                             }}
                           />
+                          {chosen &&
+                            field.group === 'credit' &&
+                            (peers.length > 0 ||
+                              !chosen.title ||
+                              chosen.title === m.subject_value_unlabelled({}, options) ||
+                              targetPeers(chosen).length > 0) && (
+                              <ClassificationId
+                                id={chosen.id}
+                                peers={[...peers, ...targetPeers(chosen)]}
+                                locale={locale}
+                              />
+                            )}
                           {targetChecking && <p role="status">{m.candidate_loading({}, options)}</p>}
                           {targetFailureText && <p role="alert">{targetFailureText}</p>}
                           {createdCreditIdentity && draft.value.type === 'somevalue' && (
-                            <div className="space-y-2 rounded-lg bg-muted/30 p-3">
-                              <p>
-                                {createdCreditIdentity.label} · {createdCreditIdentity.type} ·{' '}
-                                <code className="break-all">{createdCreditIdentity.id}</code>
-                              </p>
-                              <Button
-                                className="ui-control"
-                                type="button"
-                                variant="outline"
-                                disabled={!editable() || !handoffReaderLive?.()}
-                                onClick={chooseCreatedCreditIdentity}
-                              >
-                                {m.relation_use_created_target({ label: createdCreditIdentity.label }, options)}
-                              </Button>
+                            <div className="space-y-2 border-s-2 ps-3">
+                              {peers.length > 0 && (
+                                <p className="text-sm text-muted-foreground">
+                                  {m.catalogue_create_search({}, options)}
+                                </p>
+                              )}
+                              {peers.map((id) => (
+                                <div
+                                  key={id}
+                                  className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground"
+                                >
+                                  <a
+                                    href={subjectHref({ id, label: createdCreditIdentity.label }, locale).href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="underline"
+                                  >
+                                    {createdCreditIdentity.label}
+                                  </a>{' '}
+                                  <ClassificationId
+                                    id={id}
+                                    peers={[...peers, createdCreditIdentity.id]}
+                                    locale={locale}
+                                  />
+                                </div>
+                              ))}
+                              <div className="flex flex-wrap items-center gap-x-2">
+                                <p className="w-full text-sm text-muted-foreground">
+                                  {m.catalogue_create_created({}, options)}
+                                </p>
+                                <strong>{createdCreditIdentity.label}</strong>
+                                <span className="text-sm text-muted-foreground">
+                                  {createdCreditIdentity.type === 'schema:Person'
+                                    ? m.work_franchise_kind_person({}, options)
+                                    : m.work_franchise_kind_organization({}, options)}
+                                </span>
+                                {peers.length > 0 && (
+                                  <ClassificationId id={createdCreditIdentity.id} peers={peers} locale={locale} />
+                                )}
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                <Button
+                                  ref={creditOffer}
+                                  className="ui-control"
+                                  type="button"
+                                  aria-label={
+                                    m.classification_create_choose({}, options) + ' · ' + createdCreditIdentity.label
+                                  }
+                                  disabled={!editable() || !handoffReaderLive?.()}
+                                  onClick={chooseCreatedCreditIdentity}
+                                >
+                                  {m.classification_create_choose({}, options)}
+                                </Button>
+                                <Button
+                                  className="ui-control"
+                                  type="button"
+                                  variant="outline"
+                                  onClick={finishCreditOffer}
+                                >
+                                  {m.classification_create_cancel_return({}, options)}
+                                </Button>
+                              </div>
                             </div>
                           )}
                           {createdRelatedWork && draft.value.type === 'somevalue' && (
@@ -1710,7 +1869,7 @@ function RelationEditorLive({
                             !!handoffReaderLive?.() &&
                             creditIdentityTypes.some((type) => field.targets.includes(type)) && (
                               <Button
-                                className="ui-control"
+                                className="ui-control h-auto w-fit max-w-full whitespace-normal"
                                 type="button"
                                 variant="outline"
                                 disabled={!editable()}
@@ -1739,11 +1898,47 @@ function RelationEditorLive({
                               </Button>
                             )}
                         </Field>
-                        {draft.value.type === 'somevalue' && (
+                        {artist && !handoffReader && !composition && draft.value.type === 'somevalue' && (
+                          <AddArtist
+                            href={
+                              subjectHref({ id, label: pickText(current.public.subject.labels, locale).text }, locale)
+                                .href
+                            }
+                            locale={locale}
+                          />
+                        )}
+                        {role && !rolePart && draft.qualifiers.length < 16 && (
+                          <Field ref={roleSearch} className="gap-2">
+                            <FieldTitle>{name(role.id)}</FieldTitle>
+                            <EntityPicker
+                              label={name(role.id)}
+                              placeholder={m.classification_search({}, options)}
+                              search={targetChoices(search, role.targets)}
+                              src={coverSrc}
+                              disabled={frozen}
+                              value={[]}
+                              onValueChange={(items) => {
+                                if (!editable() || !items[0]) return;
+                                remember(items);
+                                edit({
+                                  ...draft,
+                                  qualifiers: [
+                                    {
+                                      property: { id: role.id, data_type: role.datatype },
+                                      value: { type: 'value', content: items[0].id },
+                                    },
+                                    ...draft.qualifiers,
+                                  ],
+                                });
+                              }}
+                            />
+                          </Field>
+                        )}
+                        {draft.value.type === 'somevalue' && !artist && (
                           <p className="text-sm">{m.relation_unresolved({}, options)}</p>
                         )}
                         <div className="space-y-3">
-                          {draft.qualifiers.map((snak, index) => {
+                          {roleFirst(draft.qualifiers).map((snak) => {
                             const identity = qualifierIdentity(snak);
                             return (
                               <div
@@ -1785,8 +1980,8 @@ function RelationEditorLive({
                                       remember={remember}
                                       disabled={frozen}
                                       onChange={(value) => {
-                                        const qualifiers = draft.qualifiers.map((item, at) => {
-                                          if (at !== index) return item;
+                                        const qualifiers = draft.qualifiers.map((item) => {
+                                          if (item !== snak) return item;
                                           const changed = { ...item, value };
                                           qualifierIdentities.current.set(changed, identity);
                                           return changed;
@@ -1828,47 +2023,52 @@ function RelationEditorLive({
                               </div>
                             );
                           })}
-                          <Field>
-                            <FieldLabel htmlFor={`${formId}-add-qualifier`}>
-                              {m.relation_qualifier({}, options)}
-                            </FieldLabel>
-                            <Select
-                              disabled={!field.qualifiers.some(qualifierAvailable)}
-                              value={qualifierDefinition?.id ?? null}
-                              onValueChange={(nextSelectValue) => {
-                                if (qualifierAdmission.current !== admission || !visible || !editable()) return;
-                                const definition = field.qualifiers.find(
-                                  (item) => item.id === (nextSelectValue ?? '') && qualifierAvailable(item),
-                                );
-                                setQualifierChoice(definition ? { field, definition } : undefined);
-                              }}
-                            >
-                              <SelectTrigger id={`${formId}-add-qualifier`}>
-                                <SelectValue>
-                                  {qualifierDefinition?.label ?? m.relation_add_qualifier({}, options)}
-                                </SelectValue>
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectGroup>
-                                  <SelectItem value={null}>{m.relation_add_qualifier({}, options)}</SelectItem>
-                                  {field.qualifiers.filter(qualifierAvailable).map((item) => (
-                                    <SelectItem key={item.id} value={item.id}>
-                                      {item.label}
-                                    </SelectItem>
-                                  ))}
-                                </SelectGroup>
-                              </SelectContent>
-                            </Select>
-                            <Button
-                              className="ui-control"
-                              type="button"
-                              variant="outline"
-                              disabled={!qualifierDefinition && !qualifierHandoff}
-                              onClick={addQualifier}
-                            >
-                              {m.relation_add_qualifier({}, options)}
-                            </Button>
-                          </Field>
+                          <details open={!artist}>
+                            <summary className={artist ? 'ui-control cursor-pointer text-sm' : 'hidden'}>
+                              {m.relation_credit_details({}, options)}
+                            </summary>
+                            <Field>
+                              <FieldLabel htmlFor={`${formId}-add-qualifier`}>
+                                {m.relation_qualifier({}, options)}
+                              </FieldLabel>
+                              <Select
+                                disabled={!field.qualifiers.some(qualifierAvailable)}
+                                value={qualifierDefinition?.id ?? null}
+                                onValueChange={(nextSelectValue) => {
+                                  if (qualifierAdmission.current !== admission || !visible || !editable()) return;
+                                  const definition = field.qualifiers.find(
+                                    (item) => item.id === (nextSelectValue ?? '') && qualifierAvailable(item),
+                                  );
+                                  setQualifierChoice(definition ? { field, definition } : undefined);
+                                }}
+                              >
+                                <SelectTrigger id={`${formId}-add-qualifier`}>
+                                  <SelectValue>
+                                    {qualifierDefinition?.label ?? m.relation_add_qualifier({}, options)}
+                                  </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectGroup>
+                                    <SelectItem value={null}>{m.relation_add_qualifier({}, options)}</SelectItem>
+                                    {field.qualifiers.filter(qualifierAvailable).map((item) => (
+                                      <SelectItem key={item.id} value={item.id}>
+                                        {item.label}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                </SelectContent>
+                              </Select>
+                              <Button
+                                className="ui-control"
+                                type="button"
+                                variant="outline"
+                                disabled={!qualifierDefinition && !qualifierHandoff}
+                                onClick={addQualifier}
+                              >
+                                {m.relation_add_qualifier({}, options)}
+                              </Button>
+                            </Field>
+                          </details>
                         </div>
                         {!!draft.references.length && (
                           <div className="space-y-2">
@@ -1990,16 +2190,16 @@ function RelationEditorLive({
                     )}
                     <p className="text-sm text-muted-foreground">{m.relation_slot_hint({}, options)}</p>
                     <p className="min-w-0 font-medium">
-                      {field.label} ·{' '}
+                      {artist ? targetLabel : field.label} ·{' '}
                       {slot.target
-                        ? pickText(current.public.related[slot.target]?.labels ?? {}, locale).text ||
+                        ? pickText(comparison?.related[slot.target]?.labels ?? {}, locale).text ||
                           m.subject_value_unlabelled({}, options)
                         : slot.sameAs}
                       {slot.key && (
                         <>
                           {' '}
                           ·{' '}
-                          {pickText(current.public.related[slot.key]?.labels ?? {}, locale).text ||
+                          {pickText(comparison?.related[slot.key]?.labels ?? {}, locale).text ||
                             m.subject_value_unlabelled({}, options)}
                         </>
                       )}
@@ -2028,7 +2228,7 @@ function RelationEditorLive({
                             </ContentItemHeading>
                             <Statement
                               statement={item.statement}
-                              publicRead={current.public}
+                              publicRead={comparison ?? current.public}
                               names={pinnedNames(item.release)}
                               locale={locale}
                             />
@@ -2117,12 +2317,8 @@ function RelationEditorLive({
                               <ContentItemHeading level={3} className="font-semibold">
                                 {m.candidate_current({}, options)}
                               </ContentItemHeading>
-                              {publicRead?.subject.statements[slot.property]?.filter((item) =>
-                                relationSlotMatches(item, slot, field),
-                              ).length ? (
-                                publicRead.subject.statements[slot.property]!.filter((item) =>
-                                  relationSlotMatches(item, slot, field),
-                                ).map((item) => (
+                              {publicRead && currentSlot?.length ? (
+                                currentSlot.map((item) => (
                                   <Statement
                                     key={item.id}
                                     statement={item}
@@ -2143,7 +2339,7 @@ function RelationEditorLive({
                               </ContentItemHeading>
                               <Statement
                                 statement={candidate.statement}
-                                publicRead={current.public}
+                                publicRead={comparison ?? current.public}
                                 names={pinnedNames(candidate.release)}
                                 locale={locale}
                               />
@@ -2262,13 +2458,34 @@ function RelationEditorLive({
                   ? m.relation_confirm_reject({}, options)
                   : m.relation_confirm_propose({}, options)}
           </p>
+          {confirmation === 'propose' && artist && publicRead && !!currentSlot?.length && (
+            <div className="space-y-3">
+              <h3 className="font-medium">{m.candidate_current({}, options)}</h3>
+              {currentSlot.map((item) => (
+                <Statement
+                  key={item.id}
+                  statement={item}
+                  publicRead={publicRead}
+                  names={pinnedNames(item.rezics?.release)}
+                  locale={locale}
+                />
+              ))}
+              <h3 className="font-medium">{m.candidate_proposed({}, options)}</h3>
+            </div>
+          )}
           {confirmation === 'propose' && current && (
-            <Statement statement={draft} publicRead={current.public} names={current.names} locale={locale} />
+            <Statement
+              statement={draft}
+              publicRead={comparison ?? current.public}
+              names={current.names}
+              locale={locale}
+              peerIds={targetPeers(chosen)}
+            />
           )}
           {confirmation !== 'propose' && candidate && current && (
             <Statement
               statement={candidate.statement}
-              publicRead={current.public}
+              publicRead={comparison ?? current.public}
               names={pinnedNames(candidate.release)}
               locale={locale}
             />
@@ -2342,7 +2559,7 @@ function QualifierInput({
   label: string;
   purchaseUrlHint?: string | undefined;
   scope?: string | undefined;
-  search: EntityPickerSearch;
+  search: ScopedTargetSearch;
   target: (value: unknown) => EntityPickerSubject[];
   remember: (items: EntityPickerSubject[]) => void;
   disabled: boolean;
@@ -2392,7 +2609,7 @@ function QualifierInput({
         <FieldTitle>{label}</FieldTitle>
         <EntityPicker
           label={label}
-          search={search}
+          search={definition.targets.length ? targetChoices(search, definition.targets) : search}
           src={coverSrc}
           disabled={disabled}
           value={value ? target(value) : []}
@@ -2422,24 +2639,56 @@ function QualifierInput({
   );
 }
 
+function creditComparison(
+  read: SubjectRead,
+  slot: RelationSlot,
+  picked: Record<string, EntityPickerSubject>,
+  locale: string,
+) {
+  const related = { ...read.related };
+  for (const id of [slot.target, slot.key]) {
+    if (!id || related[id] || !picked[id]?.title) continue;
+    related[id] = { labels: { [locale]: picked[id].title } };
+  }
+  return { ...read, related };
+}
+
 function Statement({
+  peerIds = [],
   statement,
   publicRead,
   names,
   locale,
 }: {
+  peerIds?: string[];
   statement: RelationDraft;
   publicRead: SubjectRead;
   names: Record<string, Record<string, string>>;
   locale: string;
 }) {
+  const subject =
+    statement.value.type === 'value' && typeof statement.value.content === 'string'
+      ? statement.value.content
+      : undefined;
+  const label = subject && pickText(publicRead.related[subject]?.labels ?? {}, locale).text;
+  const peers = label
+    ? Object.keys(publicRead.related).filter(
+        (id) => id !== subject && pickText(publicRead.related[id]?.labels ?? {}, locale).text === label,
+      )
+    : [];
   return (
     <div data-relation-statement className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
       <CandidateValue snak={statement} related={publicRead.related} locale={locale} />
-      {statement.qualifiers.map((snak, index) => (
+      {subject && (peers.length > 0 || peerIds.length > 0) && (
+        <ClassificationId id={subject} peers={[...peers, ...peerIds]} locale={locale} />
+      )}
+      {roleFirst(statement.qualifiers).map((snak, index) => (
         <div key={index}>
           <span className="text-muted-foreground">
-            {pickText(names[snak.property.id] ?? {}, locale).text || snak.property.id}:{' '}
+            {creditLabel(snak.property.id, locale) ||
+              pickText(names[snak.property.id] ?? {}, locale).text ||
+              snak.property.id}
+            :{' '}
           </span>
           <CandidateValue snak={snak} related={publicRead.related} locale={locale} />
         </div>

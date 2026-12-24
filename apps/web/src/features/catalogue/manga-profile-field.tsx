@@ -1,3 +1,4 @@
+import { distinguishTargets, type ScopedTargetSearch } from './credit-fields';
 import { firstStatementControl } from './statement-focus';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -497,7 +498,7 @@ function PickedTarget({
   part: SnakInput;
   label: string;
   read: MangaReady;
-  search: EntityPickerSearch;
+  search: ScopedTargetSearch;
   disabled: boolean;
   mangaWork: boolean;
   picked: EntityPickerSubject[];
@@ -510,10 +511,18 @@ function PickedTarget({
       value={picked}
       src={coverSrc}
       search={async (query, signal) =>
-        (await search(query, signal)).filter((entry) =>
-          entry.types.some(
-            (type) =>
-              mangaTarget(read.release, part.property.id, type) && (!mangaWork || type === 'schema:ComicSeries'),
+        distinguishTargets(
+          (
+            await search(
+              query,
+              signal,
+              mangaWork ? ['schema:ComicSeries'] : read.release.properties[part.property.id]?.targets,
+            )
+          ).filter((entry) =>
+            entry.types.some(
+              (type) =>
+                mangaTarget(read.release, part.property.id, type) && (!mangaWork || type === 'schema:ComicSeries'),
+            ),
           ),
         )
       }
