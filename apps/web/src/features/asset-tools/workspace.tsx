@@ -1,7 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Columns2, FolderOpen, RotateCcw } from 'lucide-react';
-import { Component, lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { acceptsFile, tools, type Settings, type Tool } from './catalogue';
 
@@ -28,7 +28,18 @@ class EngineBoundary extends Component<{ children: ReactNode; locale: string }, 
   }
 }
 
-function Preview({ tool, locale, settings, side }: { side: 'A' | 'B' | undefined } & Workspace) {
+function Preview({
+  tool,
+  locale,
+  settings,
+  side,
+  trigger,
+  other,
+}: {
+  trigger: RefObject<HTMLButtonElement | null>;
+  other: RefObject<HTMLButtonElement | null>;
+  side: 'A' | 'B' | undefined;
+} & Workspace) {
   const Engine = engines[tool];
   const [mounted, setMounted] = useState(false);
   const [source, setSource] = useState<{ file: File | null; revision: number }>({ file: null, revision: 0 });
@@ -77,7 +88,28 @@ function Preview({ tool, locale, settings, side }: { side: 'A' | 'B' | undefined
           else setInvalid(true);
         }}
       >
-        {side && <strong className="text-sm">{side}</strong>}
+        {side && (
+          <div className="flex w-full items-center gap-2">
+            <strong className="text-sm">{side}</strong>
+            <span className="min-w-0 flex-1 wrap-anywhere text-sm font-medium" aria-live="polite">
+              <bdi>{source.file?.name ?? m.asset_tool_sample({}, o)}</bdi>
+            </span>
+            <Button
+              className="@min-[56rem]:hidden"
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={tools[tool].label({}, o) + ' ' + (side === 'A' ? 'B' : 'A')}
+              onClick={() => {
+                other.current?.focus({ preventScroll: true });
+                other.current?.scrollIntoView({ block: 'center' });
+              }}
+            >
+              <Columns2 aria-hidden />
+              {side === 'A' ? 'B' : 'A'}
+            </Button>
+          </div>
+        )}
         <input
           hidden
           type="file"
@@ -94,17 +126,28 @@ function Preview({ tool, locale, settings, side }: { side: 'A' | 'B' | undefined
           type="button"
           size="sm"
           variant="outline"
+          ref={trigger}
           aria-describedby={instructions}
           onClick={() => picker.current?.click()}
         >
           <FolderOpen aria-hidden />
           {m.asset_tool_file({}, o)}
         </Button>
-        <span className="min-w-0 flex-1 basis-32 text-sm font-medium wrap-anywhere" aria-live="polite">
-          <bdi>{source.file?.name ?? m.asset_tool_sample({}, o)}</bdi>
-        </span>
-        {(source.file || invalid) && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => open(null)}>
+        {!side && (
+          <span className="min-w-0 flex-1 basis-32 text-sm font-medium wrap-anywhere" aria-live="polite">
+            <bdi>{source.file?.name ?? m.asset_tool_sample({}, o)}</bdi>
+          </span>
+        )}
+        {source.file && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              open(null);
+              trigger.current?.focus();
+            }}
+          >
             <RotateCcw aria-hidden />
             {m.asset_tool_reset({}, o)}
           </Button>
@@ -147,6 +190,8 @@ export function FilePreview({ tool, file, locale }: { tool: Tool; file: File; lo
 export function ToolWorkspace(props: Workspace) {
   const { locale } = props;
   const o = { locale: locale as never };
+  const first = useRef<HTMLButtonElement>(null);
+  const second = useRef<HTMLButtonElement>(null);
   const [compare, setCompare] = useState(false);
   return (
     <div className="@container min-w-0 space-y-3">
@@ -158,8 +203,8 @@ export function ToolWorkspace(props: Workspace) {
         </Button>
       </div>
       <div className={cn('grid min-w-0 grid-cols-1 gap-6', compare && '@min-[56rem]:grid-cols-2')}>
-        <Preview {...props} side={compare ? 'A' : undefined} />
-        {compare && <Preview tool={props.tool} locale={locale} side="B" />}
+        <Preview trigger={first} other={second} {...props} side={compare ? 'A' : undefined} />
+        {compare && <Preview trigger={second} other={first} tool={props.tool} locale={locale} side="B" />}
       </div>
     </div>
   );

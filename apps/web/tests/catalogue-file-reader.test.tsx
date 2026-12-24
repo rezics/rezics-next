@@ -162,7 +162,8 @@ test('ordinary Subject separates file facts from its directed episode relation a
     ),
   ).toBe(true);
   expect(catalogueFileSourceReturnHref(catalogueFile, 'en')).toContain('#catalogue-file-reader');
-  expect(html).toContain('not proof of possession');
+  expect(html).toContain(m.catalogue_file_disclaimer({}, { locale: 'en' }));
+  expect(html).toContain('123456789 byte');
   expect(html).toContain('data-slot="catalogue-file-reader-correction"');
   const correction = html.match(/<nav[^>]*data-slot="catalogue-file-reader-correction"[^>]*>[\s\S]*?href="([^"]+)"/);
   expect(correction?.[1]).toContain('?fileSource=' + catalogueFile);

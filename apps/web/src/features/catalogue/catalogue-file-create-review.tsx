@@ -84,22 +84,30 @@ export function CatalogueFileCreateReview({
         </p>
       )}
       <div className="min-w-0 space-y-2">
-        <h3 className="font-semibold">{m.catalogue_file_create_review_type({}, o)}</h3>
-        <p lang={typeLabel.lang ?? undefined}>{typeLabel.text || item.type}</p>
-        {typeMeaning.text && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">
+            {typeLabel.text ? <span lang={typeLabel.lang ?? undefined}>{typeLabel.text}</span> : item.type}
+          </h3>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className={actionClass}
+            onClick={() => onJump('create-type')}
+          >
+            {m.catalogue_file_create_review_open({ field: m.catalogue_file_create_review_type({}, o) }, o)}
+          </Button>
+        </div>
+        {typeMeaning.text ? (
           <p lang={typeMeaning.lang ?? undefined} className="text-sm text-muted-foreground">
             {typeMeaning.text}
           </p>
-        )}
-        {grain === 'file' && <p>{m.catalogue_file_create_file_grain({}, o)}</p>}
-        {grain === 'group' && <p>{m.catalogue_file_create_group_grain({}, o)}</p>}
+        ) : grain === 'file' ? (
+          <p>{m.catalogue_file_create_file_grain({}, o)}</p>
+        ) : grain === 'group' ? (
+          <p>{m.catalogue_file_create_group_grain({}, o)}</p>
+        ) : null}
         <p className="text-sm text-muted-foreground">{m.catalogue_file_create_identity({}, o)}</p>
-        <p>
-          <code className="break-all">{item.type}</code>
-        </p>
-        <Button type="button" variant="outline" className={actionClass} onClick={() => onJump('create-type')}>
-          {m.catalogue_file_create_review_open({}, o)}
-        </Button>
       </div>
       <CreateTermsReview
         terms={item}
@@ -109,7 +117,7 @@ export function CatalogueFileCreateReview({
       />
       <div className="min-w-0 space-y-3">
         <h3 className="font-semibold">{m.catalogue_file_create_review_facts({}, o)}</h3>
-        {!Object.keys(item.statements).length && <p>{m.catalogue_file_create_no_fields({}, o)}</p>}
+        {!Object.keys(item.statements).length && <p>{m.catalogue_terms_review_none({}, o)}</p>}
         {Object.entries(item.statements).map(([property, rows]) => {
           const label = pickText(release.properties[property]?.labels ?? {}, locale);
           const sameProperty = holders.filter((holder) => holder.property === property);
@@ -130,7 +138,7 @@ export function CatalogueFileCreateReview({
                   <div key={holder?.key ?? index} className="min-w-0 space-y-2">
                     <CatalogueFileStatementSummary statement={statement} read={read} locale={locale} />
                     <Button type="button" variant="outline" className={actionClass} onClick={() => onJump(target)}>
-                      {m.catalogue_file_create_review_open({}, o)}
+                      {m.catalogue_file_create_review_open({ field: label.text || property }, o)}
                     </Button>
                   </div>
                 );

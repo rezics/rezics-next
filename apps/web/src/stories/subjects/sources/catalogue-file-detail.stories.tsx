@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent } from 'storybook/test';
+import { expect, userEvent, within, waitFor } from 'storybook/test';
 import { useEffect, useMemo, useState } from 'react';
 import {
   catalogueFileReaderVisit,
@@ -117,16 +117,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 const inspectByKeyboard: NonNullable<Story['play']> = async ({ canvasElement }) => {
-  const trigger = canvasElement.querySelector<HTMLButtonElement>('[data-inspection-kind="association"]');
-  if (!trigger) throw new Error('Expected an admitted association inspection control');
-  trigger.focus();
+  const canvas = within(canvasElement);
+  const [trigger] = await canvas.findAllByRole('button', { name: m.catalogue_file_inspect_association() });
+  trigger!.focus();
   await userEvent.keyboard('{Enter}');
-  const heading = canvasElement.querySelector<HTMLElement>('#catalogue-file-inspection-heading');
-  await expect(heading).toHaveFocus();
-  const close = canvasElement.querySelector<HTMLButtonElement>('[data-slot="catalogue-file-inspection"] button');
-  if (!close) throw new Error('Expected a close control in the selected inspection');
-  await userEvent.click(close);
-  await expect(trigger).toHaveFocus();
+  const heading = await canvas.findByRole('heading', { name: m.catalogue_file_inspection_title() });
+  await waitFor(() => expect(heading).toHaveFocus());
+  const close = canvas.getByRole('button', { name: m.catalogue_file_inspection_close() });
+  close.focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(trigger).toHaveFocus());
 };
 
 export const AdmittedFile: Story = {};

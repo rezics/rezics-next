@@ -234,7 +234,7 @@ export function rawIdentifier(statement: Statement): { raw: string; display: str
   return;
 }
 
-export function quantityDisplay(statement: Statement, related: SubjectRead['related'], locale: string) {
+export function quantityDisplay(statement: Pick<Statement, 'value'>, related: SubjectRead['related'], locale: string) {
   if (statement.value.type !== 'value' || !statement.value.content || typeof statement.value.content !== 'object')
     return;
   const content = statement.value.content as { amount?: unknown; unit?: unknown };

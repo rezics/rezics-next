@@ -7,10 +7,7 @@ import type { Release } from '@rezics/definitions';
 import { catalogueFileCorrectionHref } from '../catalogue-file-reader/navigation';
 import { catalogueFileCorrectionOriginParam, type CatalogueFileCorrectionOrigin } from './origin';
 
-const entryClass = cn(
-  buttonVariants({ variant: 'outline', size: 'sm' }),
-  'ui-control-sm justify-start text-start',
-);
+const entryClass = cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm justify-start text-start');
 
 function admittedFileType(
   type: string | undefined,
@@ -56,7 +53,7 @@ export function CatalogueFileProfileEntry({
     return (
       <a className={entryClass} href={href}>
         {origin
-          ? m.catalogue_file_title({}, { locale: locale as never })
+          ? m.correction_title({}, { locale: locale as never })
           : m.catalogue_file_global_correction_entry({}, { locale: locale as never })}
       </a>
     );
