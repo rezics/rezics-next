@@ -9530,6 +9530,8 @@
   "library_team_terms": "利用条件",
   "library_team_title": "個人と組織のアセット",
   "library_title_order_preparing": "タイトル順を準備しています。",
+  "library_title_prefix": "タイトルの先頭で検索",
+  "library_title_prefix_empty": "一致するタイトルはありません",
   "library_title_prepare_next": "準備を続ける",
   "library_title_prepare_progress": "{prepared} 件を準備しました。",
   "library_title_prepare_retry": "この手順を再試行",

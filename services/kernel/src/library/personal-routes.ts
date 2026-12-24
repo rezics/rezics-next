@@ -1,3 +1,4 @@
+import { sortName } from '../semantic/title-sort-key.ts';
 import { memoizedValue } from '../memoized.ts';
 import { createShelfTitlePreparation } from './shelf-title-maintenance.ts';
 import type { ShelfTitleSource } from './shelf-title-source.ts';
@@ -1477,6 +1478,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         set.headers['cache-control'] = 'private, no-store';
         account(actor);
         const languages = languageRanges(request.headers.get('accept-language'));
+        if (query.titlePrefix !== undefined && query.orderBy !== 'title') throw new ProblemError('invalid_request');
         if (query.orderBy !== undefined) {
           shelfOwner(actor);
           const pageQuery = basicQuery(query);
@@ -1497,18 +1499,21 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
             });
           const result = await readPage();
           const revalidate = async () => assertShelfPageCurrent(result, await readPage());
-          const libraryEntries =
+          const entries = result.entries.map(shelfEntryView);
+          const full =
             query.view === 'FULL'
-              ? await attachLibraryListFacts(
-                  actor,
-                  result.entries.map(shelfEntryView),
-                  job.deadline,
-                  languages,
-                  revalidate,
-                )
-              : result.entries.map(shelfEntryView);
+              ? await attachLibraryListFacts(actor, entries, job.deadline, languages, revalidate)
+              : undefined;
+          if (query.titlePrefix !== undefined && full) {
+            const prefix = sortName(query.titlePrefix.trim());
+            if (
+              full.length !== entries.length ||
+              full.some(({ subject }) => !subject.label || !sortName(subject.label.value).startsWith(prefix))
+            )
+              throw new ProblemError('semantic_not_ready');
+          }
           const response = {
-            libraryEntries,
+            libraryEntries: full ?? entries,
             ...(result.scoreQuestion ? { scoreQuestion: result.scoreQuestion } : {}),
             next: result.next,
           };

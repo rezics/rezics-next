@@ -102,7 +102,8 @@ export function ShelfListRow({
               </Field>
             </ListRowControl>
           )}
-          <div className="w-[72px] shrink-0 sm:w-24">
+          {/* Let the row receive artwork taps while keeping reveal, preview and credit controls independent. */}
+          <div className="pointer-events-none w-[72px] shrink-0 sm:w-24 [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
             <Cover {...cover} size="fill" decorative />
           </div>
         </div>

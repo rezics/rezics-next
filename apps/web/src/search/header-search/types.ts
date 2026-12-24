@@ -16,6 +16,7 @@ export type HeaderSearchPage = Readonly<{ href: string; label: string }>;
 
 /** A primary list owns its query grammar and submission, including empty text for clear. */
 export type ListSearch = Readonly<{
+  placeholder?: string;
   label: string;
   scopeLabel?: string;
   clearLabel?: string;

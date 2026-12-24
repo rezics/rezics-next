@@ -68,6 +68,14 @@ export function createShelfTitleReader(): ShelfDateReader {
       const predicate = and(conditions);
       let labelled = pg`${predicate} AND NOT missing`;
       let missing = pg`${predicate} AND missing`;
+      if (query.titlePrefix) {
+        const lower = Buffer.from(query.titlePrefix, 'utf8');
+        const upper = Buffer.from(lower);
+        // UTF-8 never ends in 0xff. The successor is a byte bound, not necessarily text.
+        upper.writeUInt8(upper.readUInt8(upper.length - 1) + 1, upper.length - 1);
+        labelled = pg`${labelled} AND key >= ${lower}::bytea AND key < ${upper}::bytea`;
+        missing = pg`FALSE`;
+      }
       if (after) {
         const subject = pg`${after.subjectId}::uuid`;
         if (after.key === 'm:') {

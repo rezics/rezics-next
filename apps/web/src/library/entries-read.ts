@@ -288,11 +288,18 @@ export async function readEntryPage(
   limit?: number,
   sort?: ShelfSort,
   type?: string,
+  titlePrefix?: string,
 ) {
-  const addressIssues = shelfAddressIssues({ type, state, cursor });
+  const addressIssues = shelfAddressIssues({ type, state, cursor, titlePrefix, orderBy: sort?.orderBy });
   if (addressIssues.length) throw new InvalidShelfAddressError(addressIssues);
   const result = await client.libraryEntries.get({
-    query: { ...libraryListQuery(cursor, limit), ...(state ? { state } : {}), ...sort, ...(type ? { type } : {}) },
+    query: {
+      ...libraryListQuery(cursor, limit),
+      ...(titlePrefix ? { titlePrefix } : {}),
+      ...(state ? { state } : {}),
+      ...sort,
+      ...(type ? { type } : {}),
+    },
     headers: { authorization },
     fetch: { cache: 'no-store', redirect: 'manual' },
   });
@@ -300,8 +307,11 @@ export async function readEntryPage(
     const status = statusOf(result);
     const code = codeOf(result.error);
     if (status === 400 && code === 'invalid_cursor') throw new StaleCursorError();
+    if (titlePrefix && status === 400) throw new ShelfPageUnavailableError('unavailable');
     if (status === 403 && code !== 'platform_closed') throw new ShelfPageUnavailableError('denied');
     if (status === 503) {
+      if (titlePrefix && code === 'dependency_unavailable' && detailOf(result.error)?.includes('Content '))
+        throw new ShelfPageUnavailableError('unavailable');
       const scoreState = sort.orderBy === 'personalScore' ? scoreOrderReadState(detailOf(result.error)) : undefined;
       throw new ShelfPageUnavailableError(
         scoreState ?? (code === 'dependency_unavailable' ? 'preparing' : 'unavailable'),
@@ -362,6 +372,7 @@ export async function loadPersonalLibrary(
     type?: string;
     state?: string;
     cursor?: string;
+    titlePrefix?: string;
     orderBy?: ShelfSort['orderBy'];
     direction?: ShelfSort['direction'];
   },
@@ -390,15 +401,17 @@ export async function loadPersonalLibrary(
       next: null,
     };
   }
+  const read = (cursor?: string) =>
+    readEntryPage(client, authorization, cursor, state, PERSONAL_SHELF_PAGE_LIMIT, sort, type, input.titlePrefix);
   let cursorReset = false;
   let page: Awaited<ReturnType<typeof readEntryPage>>;
   try {
     try {
-      page = await readEntryPage(client, authorization, input.cursor, state, PERSONAL_SHELF_PAGE_LIMIT, sort, type);
+      page = await read(input.cursor);
     } catch (error) {
       if (!(error instanceof StaleCursorError) || !input.cursor) throw error;
       cursorReset = true;
-      page = await readEntryPage(client, authorization, undefined, state, PERSONAL_SHELF_PAGE_LIMIT, sort, type);
+      page = await read();
     }
   } catch (error) {
     const readState = isPlatformClosedError(error)

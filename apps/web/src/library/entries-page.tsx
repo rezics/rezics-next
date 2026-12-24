@@ -1,3 +1,4 @@
+import { ShelfTitleSearch } from './shelf-title-search';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useId, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -293,16 +294,17 @@ export function PersonalLibraryPage({
   delete clearStateView.state;
   const clearStateHref = shelfHref(locale, clearStateView);
   const typeLabel = page.typeLabel ?? m.library_type_unnamed();
-  const firstUse = entriesAdmitted && shelfSummaryFirstUse(summary?.page, page, effectiveCursor);
+  const prefix = firstPage.titlePrefix;
+  const firstUse = !prefix && entriesAdmitted && shelfSummaryFirstUse(summary?.page, page, effectiveCursor);
   const emptyPage = !page.readState && page.entries.length === 0;
   const windowEmpty = Boolean(effectiveCursor || page.next);
-  const unfilteredStart = !windowEmpty && !page.type && !page.state;
+  const unfilteredStart = !prefix && !windowEmpty && !page.type && !page.state;
   const offerDiscovery = entriesAdmitted && emptyPage && unfilteredStart;
   const showFilterRecovery = emptyPage && !windowEmpty && !unfilteredStart;
   const heading = page.state
     ? m.library_tracked_entries_state({ status: page.stateLabel ?? m.library_other() })
     : m.library_tracked_entries();
-  const landing = !effectiveCursor && !page.type && !page.state;
+  const landing = !prefix && !effectiveCursor && !page.type && !page.state;
   const activity =
     continueAbsent || !continueAdmitted ? null : (
       <ContinueSection
@@ -331,7 +333,7 @@ export function PersonalLibraryPage({
       <a className="ui-menu-row" href={assetShelfHref(locale)}>
         {m.library_asset_library()}
       </a>
-      {entriesAdmitted && !page.readState && page.entries.length ? (
+      {entriesAdmitted && !prefix && !page.readState && page.entries.length ? (
         <div className="border-t pt-2">
           <p className="px-3 text-xs font-medium text-muted-foreground">{m.library_records()}</p>
           <RecordAudienceLinks
@@ -353,7 +355,7 @@ export function PersonalLibraryPage({
       {entriesAdmitted ? (
         <ShelfStateFilter
           interactive={hydrated}
-          summary={summary}
+          summary={prefix ? undefined : summary}
           locale={locale}
           view={firstPage}
           stateLabel={page.stateLabel}
@@ -379,7 +381,7 @@ export function PersonalLibraryPage({
           ) : null}
         </div>
       ) : null}
-      {page.type || page.state ? (
+      {!prefix && (page.type || page.state) ? (
         <Exposure operation="collection.create">
           {saveQuerySelection.state === 'invalid' ? (
             <NativeDisclosure label={m.library_shelf_save_limit()}>
@@ -399,7 +401,7 @@ export function PersonalLibraryPage({
       <>
         <div className="flex min-w-0 items-center">
           <PageHeading tabIndex={-1} className="flex items-center gap-2 text-2xl md:text-3xl">
-            {m.library_heading()}
+            <a href={`/${locale}/library`}>{m.library_heading()}</a>
             <LockKeyholeIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </PageHeading>
           <span className="sr-only">{m.library_shelf_private()}</span>
@@ -481,7 +483,7 @@ export function PersonalLibraryPage({
           {activity}
         </div>
       ) : null}
-      {summary ? <ShelfSummaryNotice summary={summary} /> : null}
+      {summary && !prefix ? <ShelfSummaryNotice summary={summary} /> : null}
       <section
         hidden={!entriesAdmitted}
         aria-labelledby="tracked-entries-heading"
@@ -492,9 +494,18 @@ export function PersonalLibraryPage({
             <h2 tabIndex={-1} id="tracked-entries-heading" className="text-lg font-semibold tracking-tight">
               {heading}
             </h2>
-            {summary && !page.state && !firstUse ? <ShelfSummaryCount page={summary.page} locale={locale} /> : null}
+            {summary && !prefix && !page.state && !firstUse ? (
+              <ShelfSummaryCount page={summary.page} locale={locale} />
+            ) : null}
           </div>
-          {!emptyPage ? (
+          {prefix ? (
+            <a
+              className="ui-control content-center underline underline-offset-4 text-sm"
+              href={shelfHref(locale, { ...firstPage, direction: sort.direction === 'asc' ? 'desc' : 'asc' })}
+            >
+              {m.library_column_title()} {sort.direction === 'asc' ? 'A–Z' : 'Z–A'}
+            </a>
+          ) : !emptyPage ? (
             <SortControls
               compact
               locale={locale}
@@ -507,8 +518,11 @@ export function PersonalLibraryPage({
             />
           ) : null}
         </div>
+        {entriesAdmitted && (
+          <ShelfTitleSearch view={firstPage} locale={locale} direction={sort.direction} isCurrent={isCurrent} />
+        )}
         {page.readState ? filters : null}
-        {page.cursorReset ? <p role="status">{m.library_sort_restarted()}</p> : null}
+        {page.cursorReset && !prefix ? <p role="status">{m.library_sort_restarted()}</p> : null}
         {page.readState ? (
           <div className="space-y-3" data-shelf-recovery>
             {page.readState === 'score-unavailable' ? (
@@ -529,7 +543,7 @@ export function PersonalLibraryPage({
                   prepare={titlePreparation.prepare}
                   refresh={titlePreparation.refresh}
                 />
-                <EntriesFirstPage locale={locale} view={firstPage} />
+                {!prefix || effectiveCursor ? <EntriesFirstPage locale={locale} view={firstPage} /> : null}
               </div>
             ) : (
               <div className="flex flex-col items-start gap-3">
@@ -542,7 +556,7 @@ export function PersonalLibraryPage({
                         ? m.library_sort_preparing()
                         : m.error_message()}
                 </p>
-                <EntriesFirstPage locale={locale} view={firstPage} />
+                {!prefix || effectiveCursor ? <EntriesFirstPage locale={locale} view={firstPage} /> : null}
               </div>
             )}
             {windowRetry}
@@ -562,13 +576,13 @@ export function PersonalLibraryPage({
                     {...(presentation ? { presentation } : {})}
                     {...(isCurrent ? { isCurrent } : {})}
                     tableAvailable
-                    {...(filterSort ? { filterSort } : {})}
+                    {...(prefix ? { filterSort: { ...sort, titlePrefix: prefix } } : filterSort ? { filterSort } : {})}
                     {...(effectiveCursor ? { cursor: effectiveCursor } : {})}
                   />
                 </Exposure>
               ) : null
             }
-            key={`${page.type ?? ''}:${page.state ?? 'all'}:${sort.orderBy}:${sort.direction}:${effectiveCursor ?? ''}`}
+            key={`${prefix ?? ''}:${page.type ?? ''}:${page.state ?? 'all'}:${sort.orderBy}:${sort.direction}:${effectiveCursor ?? ''}`}
             mutationLease={mutationLease}
             {...(titlePreparation || scorePreparation
               ? { refreshEntries: (scorePreparation ?? titlePreparation)!.refresh }
@@ -578,7 +592,7 @@ export function PersonalLibraryPage({
             {...(isCurrent ? { isCurrent } : {})}
             {...typeSearch}
             sort={sort}
-            {...(filterSort ? { filterSort } : {})}
+            {...(prefix ? { filterSort: { ...sort, titlePrefix: prefix } } : filterSort ? { filterSort } : {})}
             {...(page.state ? { state: page.state } : {})}
             entries={page.entries}
             {...(effectiveCursor ? { cursor: effectiveCursor } : {})}
@@ -600,13 +614,15 @@ export function PersonalLibraryPage({
                   headingLevel={3}
                   role="status"
                   title={
-                    page.type
-                      ? m.library_type_empty_title({ type: typeLabel })
-                      : page.state
-                        ? m.library_filter_empty_title({ status: page.stateLabel ?? m.library_other() })
-                        : firstUse
-                          ? m.library_empty_title()
-                          : m.library_entries_page_empty()
+                    prefix
+                      ? m.library_title_prefix_empty()
+                      : page.type
+                        ? m.library_type_empty_title({ type: typeLabel })
+                        : page.state
+                          ? m.library_filter_empty_title({ status: page.stateLabel ?? m.library_other() })
+                          : firstUse
+                            ? m.library_empty_title()
+                            : m.library_entries_page_empty()
                   }
                   {...(unfilteredStart && !firstUse ? { description: m.library_empty_description() } : {})}
                   actions={
@@ -684,7 +700,7 @@ export function PersonalLibraryPage({
           ) : null}
         </nav>
       </section>
-      {landing ? null : activity}
+      {landing || prefix ? null : activity}
     </div>
   );
 }

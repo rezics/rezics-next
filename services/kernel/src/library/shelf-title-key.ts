@@ -4,6 +4,12 @@ import { sortName } from '../semantic/title-sort-key.ts';
 export const SHELF_TITLE_KEY_POLICY = 'semantic-sort-name-v1';
 const KEY_CODEPOINT_LIMIT = 256;
 
+export function shelfTitlePrefix(raw: unknown): string | null {
+  if (typeof raw !== 'string' || raw.length > 128 || /[\p{Cc}\p{Cs}]/u.test(raw)) return null;
+  const prefix = sortName(raw.trim());
+  return prefix && [...prefix].length <= KEY_CODEPOINT_LIMIT ? prefix : null;
+}
+
 export type ShelfTitleKey =
   | { coverage: 'labelled'; language: string; bytes: Uint8Array }
   | { coverage: 'missing'; language: string | null; bytes: null };

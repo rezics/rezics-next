@@ -9530,6 +9530,8 @@
   "library_team_terms": "Nutzungsbedingungen",
   "library_team_title": "Private und Organisations-Assets",
   "library_title_order_preparing": "Titelsortierung wird vorbereitet.",
+  "library_title_prefix": "Titel beginnt mit",
+  "library_title_prefix_empty": "Keine passenden Titel",
   "library_title_prepare_next": "Vorbereitung fortsetzen",
   "library_title_prepare_progress": "{prepared} Einträge vorbereitet.",
   "library_title_prepare_retry": "Diesen Schritt wiederholen",

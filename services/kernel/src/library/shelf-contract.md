@@ -551,6 +551,12 @@ preparation command. No label string or normalized ordering key appears on the w
 labels, use Subject UUID in the selected direction. Selection covers the entire native selected shelf, using separate
 indexed labelled/missing ranges before the bounded Entry/session enrichment.
 
+Optional `titlePrefix` requires title order. Accept up to 128 UTF-16 units without controls or unpaired surrogates.
+Trim and apply Semantic `sortName`. Reject empty keys or expansions beyond 256 code points. Bind this normalized
+predicate to the cursor. Seek only disclosed labelled keys in the half-open byte range from the prefix through
+the exclusive successor obtained by incrementing its final byte. FULL must still resolve every selected row to a
+matching title or refuse the page. State, Type, direction and the Subject tie-breaker apply unchanged.
+
 `POST /v1/libraryShelfTitlePreparation` has no body and uses the existing idempotency header and `library_entry:list`
 authority. Its response is `{installation:'pending'|'installed',prepared:number}` (0 through 100). The caller uses a new
 request key for each next page and retains the original key for retry. A replay returns the original preparation effect;

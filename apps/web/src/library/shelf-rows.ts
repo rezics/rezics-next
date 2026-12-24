@@ -883,12 +883,13 @@ export function useShelfRows(
   const recheckLabelTargets = (targets: readonly ShelfLabelTarget[], current: () => boolean) => {
     const viewer = shelfOrigin ? shelfOrigin.viewer() : session.subject;
     if (!labelSelection || !viewer || !current()) return Promise.resolve(undefined);
-    const { type, state, orderBy, direction } = labelSelection.address;
+    const { type, state, orderBy, direction, titlePrefix } = labelSelection.address;
     return reviewShelfLabelTargets(targets, current, async (cursor) => {
       const requested = { ...labelSelection.address, cursor };
       const search: ShelfSearch = {
         orderBy,
         direction,
+        ...(titlePrefix ? { titlePrefix } : {}),
         ...(type ? { type } : {}),
         ...(state ? { state } : {}),
         ...(cursor ? { cursor } : {}),

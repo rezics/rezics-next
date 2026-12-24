@@ -41,6 +41,14 @@ test('shelf selection, reading links and actions retain their own targets on des
       if (!touch) await page.mouse.move(width - 1, 899);
       const frame = row.locator('[data-slot="cover"]');
       const box = (await frame.boundingBox())!;
+      // Selection also handles bubbled clicks. Verify the cover reaches the actual navigation link.
+      expect(
+        await title.evaluate(
+          (link, { x, y, width, height }) =>
+            document.elementFromPoint(x + width / 2, y + height / 2)?.closest('a') === link,
+          box,
+        ),
+      ).toBe(true);
       expect(box.width).toBe(width === 390 ? 72 : 96);
       expect(box.width / box.height).toBeCloseTo(5 / 7, 2);
       expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(box.height);

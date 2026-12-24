@@ -188,8 +188,10 @@ export function createMemberShelfFixture() {
   let population: MemberEntry[] = [];
   const current = (request: Request) => {
     const query = new URL(request.url).searchParams;
+    const prefix = query.get('titlePrefix')?.normalize('NFKC').toLowerCase();
     return population.filter(
       (row) =>
+        (!prefix || row.subject.label.value.normalize('NFKC').toLowerCase().startsWith(prefix)) &&
         (!query.get('type') || row.subject.type === query.get('type')) &&
         (!query.get('state') || row.state === query.get('state')),
     );
@@ -212,7 +214,8 @@ export function createMemberShelfFixture() {
   const entries = (request: Request): KernelRecording | undefined => {
     if (!state) return undefined;
     if (state === 'unavailable') return unavailable;
-    if (state === 'preparing' && !titlePrepared) return preparing;
+    if (state === 'preparing' && !titlePrepared && new URL(request.url).searchParams.get('orderBy') === 'title')
+      return preparing;
     const query = new URL(request.url).searchParams;
     const requestedLimit = Number(query.get('limit'));
     const limit =

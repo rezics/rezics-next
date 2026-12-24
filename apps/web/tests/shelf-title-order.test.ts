@@ -10,6 +10,7 @@ test('title URLs retain native intent across filters and display changes, with a
     direction: 'asc',
     state: 'planned',
     type: 'schema:Book',
+    titlePrefix: '川',
     cursor: 'native-page',
     layout: 'table',
     size: 's',
@@ -19,6 +20,7 @@ test('title URLs retain native intent across filters and display changes, with a
   const { cursor: _cursor, ...first } = search;
   const href = shelfHref('en', { ...first, layout: 'list' });
   expect(href).toContain('orderBy=title');
+  expect(new URL(href, 'https://rezics.invalid').searchParams.get('titlePrefix')).toBe('川');
   expect(href).toContain('direction=asc');
   expect(href).toContain('type=schema%3ABook');
   expect(href).not.toContain('cursor=');
@@ -62,6 +64,7 @@ test('localized title order reads one native FULL page in the selected direction
       20,
       { orderBy: 'title', direction },
       'schema:Book',
+      '川',
     );
     expect(Object.fromEntries(requests.at(-1)!.url.searchParams)).toEqual({
       view: 'FULL',
@@ -70,6 +73,7 @@ test('localized title order reads one native FULL page in the selected direction
       orderBy: 'title',
       direction,
       type: 'schema:Book',
+      titlePrefix: '川',
     });
     expect(requests.at(-1)!.headers.get('authorization')).toBe('Bearer current');
     expect(requests.at(-1)!.headers.get('accept-language')).toBe('ja-JP, ja;q=0.9');
@@ -83,6 +87,7 @@ test('localized title order reads one native FULL page in the selected direction
       20,
       { orderBy: 'title', direction },
       'schema:Book',
+      '川',
     );
     expect(Object.fromEntries(requests.at(-1)!.url.searchParams)).toEqual({
       view: 'FULL',
@@ -92,6 +97,7 @@ test('localized title order reads one native FULL page in the selected direction
       orderBy: 'title',
       direction,
       type: 'schema:Book',
+      titlePrefix: '川',
     });
     expect(next.libraryEntries.map((entry) => entry.subjectId)).toEqual(['z-native-first', 'a-native-second']);
     expect(next.next).toBeNull();

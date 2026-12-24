@@ -121,7 +121,7 @@ type Controls = ReturnType<typeof useShelfRows> & {
   toggleSelection: () => void;
   correctionAvailable: boolean;
   sort?: ShelfSort;
-  filterSort?: ShelfSort;
+  filterSort?: ShelfSort & { titlePrefix?: string };
   type?: string;
   layout: ShelfLayout;
   size: ShelfSize;
@@ -717,7 +717,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
   const navigate = useNavigate();
   const entries = useOperation('library_entry.list');
   const progress = useOperation('progress_session.list');
-  const sortable = entries && progress && !!controls.sort;
+  const sortable = entries && progress && !!controls.sort && !controls.filterSort?.titlePrefix;
   const chosen = (shelfColumns(controls.columns) ?? shelfColumnIds.join(',')).split(',');
   const activityVisible = chosen.includes('lastActivity');
   const statusVisible = chosen.includes('status');
@@ -859,7 +859,7 @@ type ShelfEntriesProps = {
   layout: ShelfLayout;
   size: ShelfSize;
   sort?: ShelfSort;
-  filterSort?: ShelfSort;
+  filterSort?: ShelfSort & { titlePrefix?: string };
   columns?: string;
   cursor?: string;
   state?: string;

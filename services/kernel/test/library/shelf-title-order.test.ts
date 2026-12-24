@@ -32,6 +32,7 @@ test('title policy and cursor query distinguish language precedence, state, Type
   const query = { orderBy: 'title' as const, direction: 'asc' as const, state: 'planned', typeId: newId(route) };
   const first = shelfCursorBinding(accountId, query);
   for (const changed of [
+    { titlePrefix: 'road' },
     { state: 'completed' },
     { typeId: null },
     { direction: 'desc' as const },

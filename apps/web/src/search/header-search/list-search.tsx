@@ -75,7 +75,7 @@ export function ListSearchField({
           autoComplete="off"
           aria-label={list.label}
           aria-keyshortcuts="Control+k Meta+k"
-          placeholder={m.search_submit()}
+          placeholder={list.placeholder ?? m.search_submit()}
           maxLength={list.maxLength}
           className="min-w-0 px-1 text-ellipsis focus:text-clip [&::-webkit-search-cancel-button]:hidden"
           value={draft}
