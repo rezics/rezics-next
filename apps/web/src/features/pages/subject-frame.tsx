@@ -2,7 +2,7 @@ import { subjectBody } from './subject-read';
 import { subjectPageRealm } from './subject-page-summary';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
 import { BookReviewsContext } from './subject-community-view';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { isMangaReaderType } from '../catalogue/manga-reader/model';
 import { literaryReaderType } from '../catalogue/literary-reader/model';
 import { SubjectStreamDirectory } from './subject-streams';
@@ -547,17 +547,35 @@ export function SubjectViewPage({
   const ownHeading =
     !credits && visibleStreams.length === 1 && !bookContents && !gameContents && !literaryEditions && !catalogueDetail;
   const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
+  const streamDirectory = (
+    <SubjectStreamDirectory
+      streams={directory}
+      document={page.page.document}
+      locale={page.locale}
+      relations={page.relations}
+    />
+  );
+  const personRoles =
+    page.view === 'works' &&
+    catalogue?.state === 'released' &&
+    catalogue.type === 'schema:Person' &&
+    directory &&
+    directory.entries.length > 1;
   return (
     <div className={cn('flex w-full min-w-0 flex-col', page.view === 'reviews' ? 'gap-4' : 'gap-8')}>
       {frame}
-      {!catalogueDetail && !credits && (
-        <SubjectStreamDirectory
-          streams={directory}
-          document={page.page.document}
-          locale={page.locale}
-          relations={page.relations}
-        />
-      )}
+      {!catalogueDetail &&
+        !credits &&
+        (personRoles ? (
+          <NativeDisclosure
+            key={directory.selected}
+            label={m.subject_credit_role({}, { locale: page.locale as never })}
+          >
+            {streamDirectory}
+          </NativeDisclosure>
+        ) : (
+          streamDirectory
+        ))}
       {!credits &&
         (ownHeading ? (
           actions ? (
@@ -588,14 +606,7 @@ export function SubjectViewPage({
               actions={actions}
               showOrder={showOrder}
             >
-              {directory?.selected && (
-                <SubjectStreamDirectory
-                  streams={directory}
-                  document={page.page.document}
-                  locale={page.locale}
-                  relations={page.relations}
-                />
-              )}
+              {directory?.selected && streamDirectory}
               {emptyCredits && (
                 <p role="status">{m.subject_relation_empty_page({}, { locale: page.locale as never })}</p>
               )}
