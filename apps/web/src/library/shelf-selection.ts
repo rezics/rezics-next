@@ -74,7 +74,13 @@ export function commonShelfStates(entries: readonly ShelfSelectionCandidate[]): 
 
 export function shelfStateIntent(entry: PersonalLibraryEntry, state: string): ShelfStateIntent | undefined {
   const writable = libraryEntryStateWrite(state);
-  if (!writable || !selectableEntry(entry) || !entry.stateOptions?.some((option) => option.id === writable))
+  // Immediate shelf edits must never save a public status. The full editor reviews that change.
+  if (
+    entry.audience !== 'private' ||
+    !writable ||
+    !selectableEntry(entry) ||
+    !entry.stateOptions?.some((option) => option.id === writable)
+  )
     return undefined;
   return {
     subjectId: entry.subjectId,

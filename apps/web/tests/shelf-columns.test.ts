@@ -96,6 +96,7 @@ test('a reader chooses personal Library table columns on the actual page and ret
   const stamp = '2026-01-01T00:00:00.000Z';
   const row = (n: number) => ({
     subjectId: id(n),
+    audience: 'private' as const,
     state: options[0]!.id,
     revision: 2,
     incarnationId: id(900 + n),

@@ -201,6 +201,9 @@ and purge cases stay on the shared erasure fixture. Native shelf-maintenance jou
 
 ## Bounded viewer facts
 
+An admitted present entry includes its own audience in the private snapshot and final currentness check.
+A vote has a separate audience. Neither can supply the other. Keep unavailable and absent results value-free.
+
 `viewer-facts.ts` composes Content's installed staged counted-own-vote factory from `rating/register.ts` for every
 standard-question requested Subject, including survivors with inherited source votes. `prepareViewerFacts` runs
 before the caller checkout; `readViewerFacts` uses the existing account-home repeatable-read client;

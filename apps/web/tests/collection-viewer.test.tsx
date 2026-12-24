@@ -49,6 +49,7 @@ const facts: CollectionViewerFacts = {
       entry: {
         state: 'present',
         incarnationId: '00000000-0000-4000-8000-000000000301',
+        audience: 'private' as const,
         entryState: 'in_progress',
         revision: 7,
       },

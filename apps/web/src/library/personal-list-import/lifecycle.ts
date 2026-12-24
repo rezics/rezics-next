@@ -362,12 +362,14 @@ export function vndbLifecycleLibraryPage(): ImportLibraryPage {
           entry: {
             state: 'present',
             incarnationId: null,
+            audience: 'private' as const,
             entryState: entries[0]!.state,
             revision: entries[0]!.revision,
           },
           vote: {
             state: 'present',
             questionId: VNDB_LIFECYCLE_QUESTION.id,
+            audience: 'private',
             questionRevision: 1,
             units: 0,
             revision: 4,
@@ -379,6 +381,7 @@ export function vndbLifecycleLibraryPage(): ImportLibraryPage {
           entry: {
             state: 'present',
             incarnationId: null,
+            audience: 'private' as const,
             entryState: entries[1]!.state,
             revision: entries[1]!.revision,
           },
@@ -390,6 +393,7 @@ export function vndbLifecycleLibraryPage(): ImportLibraryPage {
           entry: {
             state: 'present',
             incarnationId: null,
+            audience: 'private' as const,
             entryState: entries[2]!.state,
             revision: entries[2]!.revision,
           },

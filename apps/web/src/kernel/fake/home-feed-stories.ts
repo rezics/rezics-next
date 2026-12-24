@@ -304,7 +304,13 @@ function readingPage(
               {
                 rowKey: continued.id,
                 subjectId: continued.key.id,
-                entry: { state: 'present', incarnationId: null, entryState: entry.state, revision: entry.revision },
+                entry: {
+                  state: 'present',
+                  incarnationId: null,
+                  audience: 'private' as const,
+                  entryState: entry.state,
+                  revision: entry.revision,
+                },
                 vote: {
                   state: 'present',
                   questionId: QUESTION,
@@ -322,6 +328,7 @@ function readingPage(
                   ? {
                       state: 'present',
                       incarnationId: null,
+                      audience: featuredEntry.audience ?? 'private',
                       entryState: featuredEntry.state,
                       revision: featuredEntry.revision,
                     }

@@ -381,6 +381,7 @@ const viewerEntry = v.variant('state', [
     state: v.literal('present'),
     incarnationId: v.nullable(resourceId),
     entryState: v.nullable(v.string()),
+    audience: v.picklist(['private', 'public']),
     revision: v.pipe(v.number(), v.integer(), v.minValue(0)),
   }),
   v.strictObject({ state: v.literal('absent') }),

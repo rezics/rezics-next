@@ -671,7 +671,13 @@ test('later occurrences keep local shared detail and a semantic adjacent table r
   page.viewerFacts.rows = page.viewerFacts.rows.map((facts, index) => ({
     ...facts,
     subjectId: first.subjectId,
-    entry: { state: 'present', incarnationId: null, entryState: first.state, revision: first.revision },
+    entry: {
+      state: 'present',
+      incarnationId: null,
+      audience: 'private' as const,
+      entryState: first.state,
+      revision: first.revision,
+    },
     vote: index === 1 ? zeroVote : facts.vote,
   }));
   const rows = importLibraryRows(page, 'en');

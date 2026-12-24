@@ -43,9 +43,11 @@ counts for television series and seasons, and disclosed membership counts for se
 Keep the byline and rating together and avoid repeating these facts above the synopsis.
 
 Group the [Library actions](../apps/web/src/library/subject-collection-journey.md#placement-on-subject-pages)
-with the work. The status menu shows the audience before a selection saves. Choose a different status
-to save immediately, or open the visibility row to review status and audience together before saving.
-The status menu also links directly to the reader’s private
+with the work. Show the saved audience in the status menu. Choosing a different private status saves it.
+A public choice opens the status editor and requires explicit confirmation. The visibility row opens
+that same editor to change either the status or its audience. On status, rating, Collections and Like
+buttons, a long press, the context menu key, right-click or Shift+F10 opens the corresponding choices.
+Releasing the press never submits a choice. The status menu also links directly to the reader’s private
 [management page](../apps/web/src/library/README.md#manage-one-subjects-status). Keep personal status
 history, export and removal there. Public Subject tabs describe the work.
 
@@ -603,8 +605,8 @@ return to the same work after signing in.
 Ratings and Reviews uses the same width, heading and spacing as the surrounding Book Overview sections.
 Name the book at the review invitation. Label the audience for each Library state, rating and author
 follow independently. Center the portrait, prompt and actions within the section. Place the
-second control inside a native **Your rating** disclosure beside **Write a Review** under **What do you think?**
-On narrow screens the review link follows the disclosure. Show the reader’s available portrait or a reading illustration.
+same personal rating action beside **Write a Review** under **What do you think?** Open the editor from
+either placement and save explicitly. Only a confirmed change updates both scores. Show the reader’s available portrait or a reading illustration.
 The link opens the dedicated review page for the displayed Subject and the place admitted by the review list.
 Guests sign in on the way to that page. Returning restores the review section of the same Book visit.
 The standalone Reviews page places the same link by the list heading and preserves its search, filters and cursor.

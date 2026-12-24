@@ -175,9 +175,9 @@ export const SpoilerLongSummary: Story = {
 };
 
 const currentLike = likeVisit(true);
-function prepareCollectionVisit() {
+function prepareCollectionVisit(publishOnAdd = false) {
   const releaseLike = currentLike.prepareFixture();
-  const releaseCollections = prepareSubjectCollections();
+  const releaseCollections = prepareSubjectCollections(publishOnAdd);
   return () => {
     releaseCollections();
     releaseLike();
@@ -199,6 +199,37 @@ export const LikeWithoutCollections: Story = {
     await expect(panel.querySelector('[data-collection-rows]')).toBeNull();
   },
 };
+export const ChangedCollectionVisibility: Story = {
+  name: 'Private destination published during review',
+  render: () => (
+    <PageStory visitor="Signed In" {...currentLike} prepareFixture={preparePublishingVisit} path={pagePaths.subject} />
+  ),
+  play: async (context) => {
+    await subjectReady(context);
+    const trigger = await within(context.canvasElement).findByRole('button', {
+      name: m.library_subject_add_collection(),
+      exact: true,
+    });
+    await waitFor(() => expect(trigger).toHaveAttribute('data-add-to-collection'));
+    trigger.focus();
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    const sheet = await within(document.body).findByRole('dialog', { name: m.library_subject_add_collection() });
+    const view = within(sheet);
+    const target = await view.findByRole('button', { name: /To read this winter/, pressed: false });
+    await expect(target).toHaveTextContent(m.library_visibility_private());
+    await userEvent.click(target);
+    const add = await view.findByRole('button', { name: m.library_subject_add_confirm() });
+    await userEvent.click(add);
+    await expect(await view.findByRole('alert')).toHaveTextContent(m.library_subject_add_destination_changed());
+    await expect(add).toBeDisabled();
+    await expect(view.queryByText(m.library_subject_collection_added())).toBeNull();
+  },
+};
+
+function preparePublishingVisit() {
+  return prepareCollectionVisit(true);
+}
+
 export const CollectionMenuOpen: Story = {
   play: async (context) => {
     await subjectReady(context);

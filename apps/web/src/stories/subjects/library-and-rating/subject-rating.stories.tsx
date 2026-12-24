@@ -56,6 +56,7 @@ function Figures({
 
 function Vote({ failed = false, pending = false }: { failed?: boolean; pending?: boolean }) {
   const [units, setUnits] = useState<number | null>(pending ? 15 : null);
+  const [audience, setAudience] = useState<'private' | 'public'>('private');
   const [failure, setFailure] = useState<string | null>(null);
   const locale = getLocale();
   return (
@@ -65,12 +66,15 @@ function Vote({ failed = false, pending = false }: { failed?: boolean; pending?:
         subjectId={subject}
         locale={locale}
         returnTo={`/${locale}/subjects/${subject}/kokoro`}
-        state={{ kind: 'ready', units }}
+        state={{ kind: 'ready', units, audience }}
         pending={pending}
         failure={failure}
-        onSet={(value) => {
+        onSet={(value, nextAudience) => {
           if (failed) setFailure(m.subject_rating_control_error());
-          else setUnits(value);
+          else {
+            setUnits(value);
+            setAudience(nextAudience);
+          }
         }}
         onClear={() => setUnits(null)}
       />
@@ -167,6 +171,9 @@ export const SaveClearZero: Story = {
     await expect(slider).toHaveAttribute('aria-valuetext', `${new Intl.NumberFormat(getLocale()).format(0.5)} / 10`);
     await userEvent.keyboard('{Home}');
     await userEvent.tab();
+    const audience = view.getByRole('combobox', { name: m.rating_visibility() });
+    await expect(audience).toHaveFocus();
+    await userEvent.tab();
     await expectKeyboardFocus(save);
     await expectSubjectPointerTarget(save);
     await userEvent.keyboard('{Enter}');
@@ -175,6 +182,10 @@ export const SaveClearZero: Story = {
     await expect(save).toBeDisabled();
     // Simulated Tab needs a starting node after the browser blurs the disabled Save button.
     slider.focus();
+    await userEvent.tab();
+    await expect(audience).toHaveFocus();
+    await userEvent.keyboard('{Backspace}');
+    await expect(clear).toBeEnabled();
     await userEvent.tab();
     await expectKeyboardFocus(clear);
     await expectSubjectPointerTarget(clear);

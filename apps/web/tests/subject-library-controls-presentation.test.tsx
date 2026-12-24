@@ -143,6 +143,7 @@ const collection = (owner: string) => ({
   id: id(owner === 'A' ? 41 : 42),
   title: `${owner} private Collection`,
   memberCount: 2,
+  visibility: 'private' as const,
   curatorAccountId: owner,
   curator: null,
 });
@@ -478,6 +479,9 @@ test('Complete Collection names, native order and literal zero survive focus, an
   const original = entries[0]!.data;
   expect(original).toEqual({
     intent: 'member',
+    expectedReader: 'A',
+    expectedCredential: 'csrf-A',
+    expectedVisibility: 'private',
     subjectId: subject.id,
     collectionId: id(43),
     idempotencyKey: expect.any(String),

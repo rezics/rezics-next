@@ -33,7 +33,13 @@ test('native personal facts map by original occurrence and Subject, and never fi
       {
         rowKey: 'occurrence-1',
         subjectId: 'work-1',
-        entry: { state: 'present', incarnationId: 'incarnation-1', entryState: 'reading', revision: 4 },
+        entry: {
+          state: 'present',
+          incarnationId: 'incarnation-1',
+          audience: 'public',
+          entryState: 'reading',
+          revision: 4,
+        },
         vote: {
           state: 'present',
           questionId: standardQuestion.id,
@@ -47,7 +53,7 @@ test('native personal facts map by original occurrence and Subject, and never fi
       {
         rowKey: 'occurrence-2',
         subjectId: 'work-2',
-        entry: { state: 'present', incarnationId: null, entryState: null, revision: 1 },
+        entry: { state: 'present', incarnationId: null, audience: 'private' as const, entryState: null, revision: 1 },
         vote: { state: 'absent', questionId: 'other-question', questionRevision: 3 },
         actions: { state: 'unavailable', reason: 'dependency' },
       },
@@ -59,7 +65,7 @@ test('native personal facts map by original occurrence and Subject, and never fi
     subjectId: 'work-1',
     entry: {
       state: 'present',
-      value: { subjectId: 'work-1', state: 'reading', revision: 4, incarnationId: 'incarnation-1' },
+      value: { subjectId: 'work-1', state: 'reading', audience: 'public', revision: 4, incarnationId: 'incarnation-1' },
     },
     score: {
       state: 'present',

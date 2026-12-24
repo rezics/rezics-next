@@ -117,6 +117,8 @@ export async function applyOptimisticRatingChange(input: {
     operation.commit(accepted);
     if (current && binding.isCurrent()) queryClient.setQueryData(ownKey, accepted);
     if (binding.isCurrent()) {
+      // Refresh the authoritative audience and revision for subsequent edits.
+      if (current && input.request?.audience) void queryClient.invalidateQueries({ queryKey: ownKey, exact: true });
       void queryClient.invalidateQueries({ queryKey: ['personal-library-current'] });
       void queryClient.invalidateQueries({ queryKey: ['own-votes'] });
       void queryClient.invalidateQueries({ queryKey: ['work-rating-sources', binding.reader, subjectId] });
@@ -179,19 +181,24 @@ export function RatingControlView({
   const cover = useContext(CoverRatingContext);
   const starChoices = bookStars ? bookStarUnits(question) : undefined;
   const defaultAudience = useRecordDefault('rating');
+  const [initialAudience] = useState(defaultAudience);
   const savedAudience =
-    state.kind === 'ready' && state.units !== null ? (state.audience ?? 'private') : defaultAudience;
+    state.kind === 'ready' && state.units !== null
+      ? (state.audience ?? 'private')
+      : bookStars
+        ? initialAudience
+        : defaultAudience;
   const [choice, setChoice] = useState<RecordAudience | null>(null);
   const audience = choice ?? savedAudience;
   const visibility =
     state.kind === 'ready' && !hideValue ? (
       <RecordAudienceField
-        {...(starChoices ? { label: m.rating_visibility({}, options) } : {})}
+        label={m.rating_visibility({}, options)}
         value={audience}
         disabled={pending || recovering}
         onChange={(next) => {
-          if (starChoices && !cover && state.units !== null) onSet(state.units, next);
-          else setChoice(next);
+          editing.current = true;
+          setChoice(next);
         }}
       />
     ) : null;
@@ -205,7 +212,7 @@ export function RatingControlView({
     state.kind === 'ready' ? state.units : null,
   ]);
   const fallback =
-    nativeFallback && !cover ? (
+    nativeFallback && !cover && !(bookStars && (state.kind === 'ready' || recovering)) ? (
       <NoScriptForm
         question={question}
         subjectId={subjectId}
@@ -221,7 +228,7 @@ export function RatingControlView({
   }, [pending, preserveDraft, state.kind, state.kind === 'ready' ? state.units : null]);
 
   if (starChoices) {
-    const staged = cover && state.kind === 'ready' && !recovering;
+    const staged = state.kind === 'ready' && !recovering;
     return (
       <div aria-busy={pending} className="min-w-0 space-y-2" data-slot="rating-control-reserved">
         <BookRatingStars
@@ -234,21 +241,14 @@ export function RatingControlView({
           locale={locale}
           returnTo={returnTo}
           onSet={(units) => {
-            if (staged) {
-              setChoice(audience);
-              setDraft(units);
-            } else onSet(units, audience);
+            if (!staged || pending) return;
+            editing.current = true;
+            setChoice(audience);
+            setDraft(units);
           }}
-          {...(!staged ? { onClear } : {})}
         />
         {visibility && (
-          <div
-            className={
-              staged
-                ? 'flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm'
-                : 'flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground'
-            }
-          >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
             {m.rating_visibility({}, options)}
             {visibility}
           </div>
@@ -263,7 +263,11 @@ export function RatingControlView({
             <Button
               type="button"
               disabled={pending || draft === null || (state.units === draft && audience === savedAudience)}
-              onClick={() => draft !== null && onSet(draft, audience)}
+              onClick={() => {
+                if (draft === null || pending || recovering) return;
+                editing.current = false;
+                onSet(draft, audience);
+              }}
               className="h-auto min-h-11 grow whitespace-normal"
             >
               {audience === 'public'
@@ -327,7 +331,9 @@ export function RatingControlView({
       : `${displayNumber.value(units)} / ${displayNumber.max}`;
   const valueText = display(value);
   const clearOnKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'Home' && !locked && event.target instanceof HTMLInputElement && event.target.type === 'range') {
+    if (!(event.target instanceof HTMLInputElement) || event.target.type !== 'range') return;
+    if (event.key === 'Home' && !locked) {
+      setChoice(audience);
       editing.current = true;
       setDraft(scale.min);
     }
@@ -391,6 +397,7 @@ export function RatingControlView({
           onValueChange={(next) => {
             const units = Array.isArray(next) ? next[0] : next;
             if (!locked && typeof units === 'number') {
+              setChoice(audience);
               editing.current = true;
               setDraft(
                 Math.min(
@@ -425,7 +432,12 @@ export function RatingControlView({
         <p id={scaleId} className="text-xs text-muted-foreground tabular-nums">
           {m.rating_native_scale({ min: displayNumber.min, max: displayNumber.max, step: displayNumber.step }, options)}
         </p>
-        {visibility}
+        {visibility && (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            {m.rating_visibility({}, options)}
+            {visibility}
+          </div>
+        )}
         <div className="flex flex-wrap gap-5">
           <Button
             className={actionClassName}
@@ -437,7 +449,9 @@ export function RatingControlView({
             }}
             type="button"
           >
-            {m.subject_rating_control_save({}, options)}
+            {audience === 'public'
+              ? m.subject_rating_control_save_public({}, options)
+              : m.subject_rating_control_save({}, options)}
           </Button>
           <Button
             className={actionClassName}
@@ -886,6 +900,7 @@ function MountedSubjectRatingControl({
   const control = (
     <CoverRating
       saved={savedCount}
+      bookStars={bookStars}
       state={state}
       question={question}
       locale={locale}
@@ -906,6 +921,7 @@ function MountedSubjectRatingControl({
     >
       <div className="min-w-0 space-y-3">
         <RatingControlView
+          key={JSON.stringify([question.id, question.revision])}
           question={question}
           hideQuestionLabel={hideQuestionLabel}
           bookStars={bookStars}

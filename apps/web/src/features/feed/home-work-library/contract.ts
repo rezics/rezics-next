@@ -189,7 +189,13 @@ function entryFact(entry: NativeRow['entry'], subjectId: string): HomeWorkLibrar
   if (entry.state !== 'present' || entry.entryState === null) return { state: 'unavailable' };
   return {
     state: 'present',
-    value: { subjectId, state: entry.entryState, revision: entry.revision, incarnationId: entry.incarnationId },
+    value: {
+      subjectId,
+      state: entry.entryState,
+      audience: entry.audience,
+      revision: entry.revision,
+      incarnationId: entry.incarnationId,
+    },
   };
 }
 

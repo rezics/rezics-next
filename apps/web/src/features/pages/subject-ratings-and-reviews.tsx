@@ -1,6 +1,5 @@
 import { useContext, useId, type ReactNode } from 'react';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ChevronDown, UserRound } from 'lucide-react';
+import { UserRound } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import type { PageAuthor } from '../../identity/read-contract';
 import { m } from '../../paraglide/messages.js';
@@ -77,24 +76,7 @@ function RatingInvitation({
           data-slot="book-ratings-actions"
           className="flex w-full min-w-0 flex-wrap items-center justify-center gap-x-7 gap-y-4"
         >
-          {rating && (
-            <div className="w-60 min-w-0 max-w-full">
-              {literary ? (
-                <NativeDisclosure
-                  label={
-                    <span className="inline-flex items-center gap-1">
-                      {m.subject_rating_control_label({}, options)}
-                      <ChevronDown aria-hidden="true" className="size-4 group-open/disclosure:rotate-180" />
-                    </span>
-                  }
-                >
-                  {rating}
-                </NativeDisclosure>
-              ) : (
-                rating
-              )}
-            </div>
-          )}
+          {rating && <div className="min-w-0 max-w-full">{rating}</div>}
           {invitation}
         </div>
       </div>

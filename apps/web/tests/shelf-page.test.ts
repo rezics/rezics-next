@@ -31,6 +31,7 @@ const statuses: EntryState[] = ['in_progress', 'planned', 'completed', 'paused',
 type Entry = {
   subjectId: string;
   state: EntryState;
+  audience: 'private' | 'public';
   revision: number;
   createdAt: string;
   updatedAt: string;
@@ -49,6 +50,7 @@ function summary(n: number, label: string) {
 function entry(n: number, state: EntryState, label: string, ago: number, revision = 1): Entry {
   return {
     subjectId: id(n),
+    audience: 'private' as const,
     state,
     revision,
     createdAt: daysAgo(ago),

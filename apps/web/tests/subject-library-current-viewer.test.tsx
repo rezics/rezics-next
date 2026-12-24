@@ -119,6 +119,7 @@ const collection = (owner: string) => ({
   id: id(owner === 'A' ? 41 : 42),
   title: `${owner} private Collection`,
   memberCount: 2,
+  visibility: 'private' as const,
   curatorAccountId: owner,
   curator: null,
 });
@@ -699,6 +700,9 @@ test('Subject labels, picker and collection actions retire old continuations whe
   await click(m.library_subject_add_confirm());
   expect(entries[0]!.data).toEqual({
     intent: 'member',
+    expectedReader: 'A',
+    expectedCredential: 'rotated',
+    expectedVisibility: 'private',
     subjectId: subject.id,
     collectionId: id(41),
     idempotencyKey: expect.any(String),

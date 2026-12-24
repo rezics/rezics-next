@@ -54,7 +54,9 @@ callbacks before reading and allows one request at a time, independently of priv
 
 Opening Collections starts the first owner read when the hydrated panel has no supplied page or
 failure. Keep the GET form before hydration and require explicit recovery on failure. Show the supplied
-visibility beside each choice and carry it into the review, including an unknown state when absent.
+visibility beside each choice. Keep destinations with unknown visibility available for inspection only.
+Show the destination and who can see it before confirmation. Adding an occurrence inherits that Collection’s
+visibility. Editing the Collection itself is a separate action in the Collection editor.
 Freeze other choices during a write or uncertain outcome so the visible destination matches the retry. It keeps the current viewer, exact
 Subject, selected page and native `next`. One owner list request (`GET /v1/collections?curatorAccountId=…`) returns
 the current page. Dynamic and built-in identities are not curated write destinations: `membershipKind === 'dynamic'`
@@ -66,7 +68,10 @@ Show existing occurrences only for a matching public row with a supplied multipl
 add on this visit. The owner list alone establishes no membership. An unchecked box would imply absence
 and a toggle would obscure the ability to add twice. Selecting a row captures its id, title and visibility
 for review. Show the new occurrence consequence before confirmation. Cancel returns to the initiating row.
-After success, show the receipt and destination link. A second add needs a new selection and confirmation.
+Send the reviewed visibility as `expectedVisibility` on the member command. Verify the reader and credential
+against the current session. Kernel binds the visibility to the idempotency key and checks it under the
+Collection lock before placement. A conflict requires reopening Collections and choosing again. After success,
+show the receipt and destination link. A second add needs a new selection and confirmation.
 Paging, refresh or a later page response
 cannot change that captured target or mint a replacement command key. Previous steps back once; Restart rereads page
 one; Next consumes the opaque frontier. Closing the chooser returns focus to its trigger. Next and Restart expose the

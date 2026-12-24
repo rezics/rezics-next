@@ -18,12 +18,19 @@ function member(id: string, type = 'schema:Book', displayedId = 'book'): Collect
 
 const positive = {
   state: 'present',
+  audience: 'private' as const,
   entryState: 'finished',
   incarnationId: null,
   revision: 4,
   bookCompleted: true,
 } as const;
-const uncertain = { state: 'present', entryState: 'completed', incarnationId: null, revision: 3 } as const;
+const uncertain = {
+  state: 'present',
+  audience: 'private' as const,
+  entryState: 'completed',
+  incarnationId: null,
+  revision: 3,
+} as const;
 function fact(rowKey: string, entry: CollectionViewerFact['entry'] = positive): CollectionViewerFact {
   return { rowKey, subjectId: 'book', entry, vote: { state: 'unavailable', reason: 'scope' } };
 }

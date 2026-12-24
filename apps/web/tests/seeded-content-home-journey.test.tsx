@@ -86,7 +86,13 @@ function withPersonalFacts(page: FeedPage): FeedPage {
         {
           rowKey: work.id,
           subjectId: work.destination.id,
-          entry: { state: 'present', incarnationId: null, entryState: 'reading', revision: 4 },
+          entry: {
+            state: 'present',
+            incarnationId: null,
+            audience: 'private' as const,
+            entryState: 'reading',
+            revision: 4,
+          },
           vote: {
             state: 'present',
             questionId: standardQuestion.id,

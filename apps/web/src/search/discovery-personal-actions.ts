@@ -1,3 +1,4 @@
+import type { RecordAudience } from '../library/record-audience';
 import type { SubjectLibraryMutation, SubjectLibraryMutationResponse } from '../library/subject-slot';
 import type {
   DiscoveryCommandResult,
@@ -27,11 +28,13 @@ export function discoveryEntryOutcome(response: SubjectLibraryMutationResponse):
   return 'uncertain';
 }
 
+type EntryAction = { state: string; audience: RecordAudience } | { remove: true };
+
 /** Construct only the installed native entry command, retaining the observed incarnation and revision. */
 export function discoveryEntryInput(
   target: DiscoveryPersonalTarget,
   capability: DiscoveryEntryCapability,
-  action: { state: string } | { remove: true },
+  action: EntryAction,
   idempotencyKey: string,
 ): SubjectLibraryMutation | undefined {
   if (capability.state !== 'ready' || target.entry.state === 'unavailable') return;
@@ -47,12 +50,18 @@ export function discoveryEntryInput(
     };
   }
   if (!capability.save || !capability.states.some((state) => state.id === action.state)) return;
-  if (target.entry.state === 'present' && target.entry.revision < 1) return;
+  if (
+    target.entry.state === 'present' &&
+    (target.entry.revision < 1 ||
+      (target.entry.entryState === action.state && target.entry.audience === action.audience))
+  )
+    return;
   return {
     intent: 'entry',
     subjectId: target.subjectId,
     action: 'save',
     state: action.state,
+    audience: action.audience,
     idempotencyKey,
     ...(target.entry.state === 'present'
       ? { revision: target.entry.revision, incarnationId: target.entry.incarnationId }
@@ -65,7 +74,7 @@ export function changeDiscoveryEntry(input: {
   page: DiscoveryPersonalPage;
   rowKey: string;
   capability: DiscoveryEntryCapability;
-  action: { state: string } | { remove: true };
+  action: EntryAction;
   write: (command: SubjectLibraryMutation) => Promise<SubjectLibraryMutationResponse>;
 }) {
   // Clone before yielding so an external capability or draft cannot change a dispatched command.

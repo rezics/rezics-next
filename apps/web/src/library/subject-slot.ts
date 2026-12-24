@@ -49,6 +49,7 @@ export type SubjectLibrarySlotResult =
   | 'saved'
   | 'cleared'
   | 'collection-full'
+  | 'destination-changed'
   | 'conflict'
   | 'closed'
   | 'unsupported_library_profile'
@@ -102,6 +103,7 @@ export type SubjectLibraryMutation = {
   revision?: number;
   incarnationId?: string | null;
   collectionId?: string;
+  expectedVisibility?: NonNullable<ChooserCollectionRow['visibility']>;
   idempotencyKey: string;
 };
 export type SubjectLibraryMutationResponse = {

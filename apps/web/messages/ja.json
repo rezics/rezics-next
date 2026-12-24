@@ -9423,6 +9423,7 @@
   "library_subject_add": "ライブラリに追加",
   "library_subject_add_collection": "コレクション",
   "library_subject_add_confirm": "このコレクションに追加",
+  "library_subject_add_destination_changed": "コレクションが変更されました。公開範囲を確認し、もう一度選択してください。",
   "library_subject_add_occurrence": "同じ項目でも、追加するたびに新しいエントリが作成されます。",
   "library_subject_chooser_empty_page": "このページにキュレーション済みコレクションはありません。続けるか、最初からやり直してください。",
   "library_subject_chooser_heading": "あなたのコレクション",

@@ -88,6 +88,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
   const stamp = '2026-01-01T00:00:00.000Z';
   const raw = (n: number, state = before) => ({
     subjectId: id(n),
+    audience: 'private' as const,
     state,
     revision: 2,
     incarnationId: id(900 + n),
@@ -286,6 +287,9 @@ test('the selected shelf reviews a persisted native status operation, confirms i
       ]),
     ).toEqual([]);
     expect(commonShelfStates([initial[0]!, { ...initial[1]!, stateOptions: [] }])).toEqual([]);
+    expect(shelfStateIntent({ ...initial[0]!, audience: 'public' }, chosen)).toBeUndefined();
+    const { audience: _audience, ...withoutAudience } = initial[0]!;
+    expect(shelfStateIntent(withoutAudience, chosen)).toBeUndefined();
     const captured = shelfStateIntent(initial[0]!, chosen)!;
     expect(matchesShelfIntent({ ...initial[0]!, incarnationId: id(777) }, captured)).toBe(false);
     await router.load();

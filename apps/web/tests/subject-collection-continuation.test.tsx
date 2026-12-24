@@ -108,6 +108,7 @@ const owned = (n: number, extra: Record<string, unknown> = {}) => ({
   id: id(100 + n),
   title: `Owned ${n}`,
   memberCount: 2,
+  visibility: 'private' as const,
   curatorAccountId: 'A',
   curator: null,
   membershipKind: 'curated' as const,
@@ -330,6 +331,9 @@ test('a Subject reader continues three public pages, adds a later curated Collec
   await click(m.library_subject_add_confirm());
   expect(members[0]!.data).toEqual({
     intent: 'member',
+    expectedReader: 'A',
+    expectedCredential: 'csrf-A',
+    expectedVisibility: 'private',
     subjectId: subject.id,
     collectionId: id(141),
     idempotencyKey: expect.any(String),

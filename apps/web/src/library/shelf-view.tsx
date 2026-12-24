@@ -170,6 +170,7 @@ function EntryMenu({
   const entries: ItemMenuEntry[] = [];
   if (
     controls.writeAdmitted &&
+    entry.audience === 'private' &&
     entry.stateOptions?.length &&
     !row.unknownIntent &&
     !row.unknownLabelIntent &&
@@ -177,7 +178,7 @@ function EntryMenu({
   ) {
     entries.push({
       type: 'submenu',
-      label: m.library_menu_status(),
+      label: [m.library_menu_status(), m.library_visibility_private()].join(' · '),
       entries: [
         {
           type: 'radio',
@@ -199,7 +200,10 @@ function EntryMenu({
   if (entry.subject && controls.managementAdmitted) {
     entries.push({
       type: 'item',
-      label: libraryEntryTitle(entry.subject.type, controls.locale),
+      label:
+        entry.audience === 'public'
+          ? [libraryEntryTitle(entry.subject.type, controls.locale), m.library_visibility_public()].join(' · ')
+          : libraryEntryTitle(entry.subject.type, controls.locale),
       onSelect: () => {
         if (!controls.isCurrent()) return;
         void navigate({
@@ -325,7 +329,7 @@ function ShelfSelectionBar({
     subjectId: entry.subjectId,
     title: titleOf(entry, controls.locale).text,
     context: currentShelfWorkContext(entry, controls.locale),
-    ...(stateLabel(entry.state, entry.stateLabel) ? { stateLabel: stateLabel(entry.state, entry.stateLabel)! } : {}),
+    ...reviewStatus(entry),
   }));
   const signature = selectionReviewSignature(controls.selectedEntries);
   const reviewOpen = pageOnly && !!reviewSnapshot && reviewSnapshot === signature && controls.isCurrent();
@@ -478,6 +482,7 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
       (entry) => [entry.subjectId, currentShelfWorkContext(entry, controls.locale)] as const,
     ),
   );
+  const statuses = new Map(controls.selectedEntries.map((entry) => [entry.subjectId, reviewStatus(entry)] as const));
   const targetTitles = new Map(review.targets.map((target) => [target.subjectId, target.title]));
   const results = review.outcomes.map((outcome) => ({
     key: `${outcome.ordinal}:${outcome.subjectId}`,
@@ -505,7 +510,11 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
       ) : null}
       {hasOutstandingTargets(review.targets, review.outcomes) ? (
         <SelectionReviewList
-          items={review.targets.map((target) => ({ ...target, context: contexts.get(target.subjectId) ?? null }))}
+          items={review.targets.map((target) => ({
+            ...target,
+            context: contexts.get(target.subjectId) ?? null,
+            ...statuses.get(target.subjectId),
+          }))}
           labelledBy={m.library_selection_heading()}
         />
       ) : null}
@@ -573,6 +582,11 @@ function ShelfEntryIdentity({
       />
     </span>
   );
+}
+
+function reviewStatus(entry: PersonalLibraryEntry) {
+  const stateLabel = visibleStateLabel(entry);
+  return stateLabel ? { stateLabel } : {};
 }
 
 function visibleStateLabel(entry: PersonalLibraryEntry) {

@@ -9423,6 +9423,7 @@
   "library_subject_add": "Add to library",
   "library_subject_add_collection": "Collections",
   "library_subject_add_confirm": "Add to this collection",
+  "library_subject_add_destination_changed": "This collection changed. Check its visibility and select it again.",
   "library_subject_add_occurrence": "Each add creates a new entry, even for the same subject.",
   "library_subject_chooser_empty_page": "No curated collections on this page. Continue or restart.",
   "library_subject_chooser_heading": "Your collections",

@@ -17,6 +17,7 @@ export const viewerFactSchema = t.Object(
           state: t.Literal('present'),
           incarnationId: t.Union([idSchema, t.Null()]),
           entryState: nullableStringSchema,
+          audience: t.Union([t.Literal('public'), t.Literal('private')]),
           revision: t.Integer({ minimum: 0 }),
           bookCompleted: t.Optional(t.Literal(true)),
         },

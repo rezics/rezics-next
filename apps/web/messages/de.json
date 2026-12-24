@@ -9423,6 +9423,7 @@
   "library_subject_add": "Zur Bibliothek hinzufügen",
   "library_subject_add_collection": "Sammlungen",
   "library_subject_add_confirm": "Zu dieser Sammlung hinzufügen",
+  "library_subject_add_destination_changed": "Diese Sammlung hat sich geändert. Prüfe die Sichtbarkeit und wähle die Sammlung erneut aus.",
   "library_subject_add_occurrence": "Jedes Hinzufügen erstellt einen neuen Eintrag, auch für dasselbe Thema.",
   "library_subject_chooser_empty_page": "Keine kuratierten Sammlungen auf dieser Seite. Fortfahren oder neu starten.",
   "library_subject_chooser_heading": "Deine Sammlungen",

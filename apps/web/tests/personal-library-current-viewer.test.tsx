@@ -82,6 +82,7 @@ const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')
 function entry(viewer: string, n: number): PersonalLibraryEntry {
   return {
     subjectId: id(n),
+    audience: 'private' as const,
     state: 'planned',
     revision: 7,
     incarnationId: id(90),

@@ -4,10 +4,12 @@ import book from '../recorded/subject-page.json';
 import { likeReader } from './like-choice';
 
 // The owner list reports occurrences. Retrying the same command must not increment the count twice.
-let visit: Map<string, Set<string>> | undefined;
+let visit: Map<string, { keys: Set<string>; visibility: string; publishOnAdd: boolean }> | undefined;
 
-export function prepareSubjectCollections() {
-  const current = new Map(collections.collections.map(({ id }) => [id, new Set<string>()]));
+export function prepareSubjectCollections(publishOnAdd = false) {
+  const current = new Map(
+    collections.collections.map(({ id, visibility }) => [id, { keys: new Set<string>(), visibility, publishOnAdd }]),
+  );
   visit = current;
   return () => {
     if (visit === current) visit = undefined;
@@ -31,7 +33,7 @@ export const routes: FakeRoute[] = [
             title: row.title,
             curatorAccountId: likeReader,
             curator: { ...row.curator, id: likeReader },
-            multiplicity: 1 + visit.get(row.id)!.size,
+            multiplicity: 1 + visit.get(row.id)!.keys.size,
           },
         ],
       };
@@ -55,7 +57,8 @@ export const routes: FakeRoute[] = [
           ...row,
           curatorAccountId: likeReader,
           curator: { ...row.curator, id: likeReader },
-          memberCount: row.memberCount + commands.get(row.id)!.size,
+          visibility: commands.get(row.id)!.visibility,
+          memberCount: row.memberCount + commands.get(row.id)!.keys.size,
         })),
       };
     },
@@ -67,9 +70,12 @@ export const routes: FakeRoute[] = [
       const commands = visit?.get(match?.[1] ?? '');
       if (!commands || !request.headers.has('authorization')) return;
       const key = request.headers.get('idempotency-key');
-      const body = (await request.json()) as { subjectId?: string };
+      const body = (await request.json()) as { subjectId?: string; expectedVisibility?: string };
       if (!key || body.subjectId !== book.subject) return { status: 400, code: 'invalid_request' };
-      commands.add(key);
+      if (commands.keys.has(key)) return { status: 201 };
+      if (commands.publishOnAdd) commands.visibility = 'public';
+      if (commands.visibility !== body.expectedVisibility) return { status: 409, code: 'conflict' };
+      commands.keys.add(key);
       return { status: 201 };
     },
   },

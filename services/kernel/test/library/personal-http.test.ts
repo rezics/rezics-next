@@ -283,6 +283,7 @@ test('entry states revisions deletion and signed pages use the frozen HTTP views
           entry: {
             state: 'present',
             entryState: current.state,
+            audience: current.audience,
             revision: current.revision,
             incarnationId: current.incarnationId,
           },
