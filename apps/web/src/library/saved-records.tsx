@@ -6,12 +6,13 @@ import { favoriteHref } from '../favorites/destination';
 import { useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { discoveryCollectionHref } from '../search/discovery-public-links';
 import { useSession } from '../session/query';
 import { LibrarySignInLink } from './page-status';
 import { recordHref, recordKindLabel } from './record-links';
 import { RecordVisibility, useRecordReturn } from './record-visibility';
 import { audienceLabel, type RecordAudience } from './record-audience';
-import { changeSavedAudience, readSavedRecords, type SavedTarget } from './saved-record-actions';
+import { changeSavedAudience, readSavedRecords, type SavedTarget, type SavedDestination } from './saved-record-actions';
 
 type Selection = { kind: 'following' | 'favorites'; accountId?: string; audience: 'all' | RecordAudience };
 
@@ -38,6 +39,13 @@ function savedLink(target: SavedTarget) {
   };
 }
 
+function destinationLabel(destination: SavedDestination, unavailable: string, duplicate: boolean) {
+  if (!destination) return m.favorites_destination_unavailable() + ' · ' + unavailable;
+  if (destination.kind === 'favorites') return m.favorites_heading();
+  const { id, title } = destination;
+  return m.favorites_destination_collection({ title: !title ? id : duplicate ? title + ' · ' + id : title });
+}
+
 export function SavedRecords({ kind, accountId, audience }: Selection) {
   const reader = useFavoritesReader();
   const session = useSession();
@@ -50,7 +58,9 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const [pages, setPages] = useState<string[]>([]);
   const flight = useRef(false);
   const [saving, setSaving] = useState(false);
-  const [outcome, setOutcome] = useState<RecordAudience | 'failed' | null>(null);
+  const [outcome, setOutcome] = useState<{ audience: RecordAudience; label?: string | undefined } | 'failed' | null>(
+    null,
+  );
   const cursor = pages.at(-1);
   const query = useQuery({
     queryKey: ['saved-records', getLocale(), reader?.id, kind, accountId, audience, cursor],
@@ -70,7 +80,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const busy = saving || query.isFetching;
 
   const focus = useRecordReturn(busy);
-  async function change(id: string, next: RecordAudience, transactionId?: string) {
+  async function change(id: string, next: RecordAudience, transactionId?: string, label?: string) {
     if (publicView || flight.current || !reader?.csrfToken || !reader.current() || busy || canEdit !== 'available')
       return;
     focus.remember(id);
@@ -98,7 +108,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
       const confirmed = actual
         ? actual.transactionId === transactionId && actual.audience === next
         : saved && audience !== 'all';
-      setOutcome(confirmed ? next : 'failed');
+      setOutcome(confirmed ? { audience: next, label } : 'failed');
     } finally {
       flight.current = false;
       setSaving(false);
@@ -124,14 +134,28 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   if (!query.data || query.isFetching || (!publicView && !reader?.current()))
     return <p role="status">{m.candidate_loading()}</p>;
   const { entries, next } = query.data;
+  const savedDates = entries.map(({ destination, savedAt }) =>
+    destination === null && savedAt
+      ? new Date(savedAt).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' })
+      : null,
+  );
   return (
     <div ref={focus.restore} tabIndex={-1} className="min-w-0 space-y-3" aria-busy={busy}>
+      {!publicView && kind === 'favorites' && entries.length > 0 && (
+        <p className="text-sm text-muted-foreground">{m.favorites_link_visibility()}</p>
+      )}
       {outcome === 'failed' ? (
         <p role="alert">{m.favorites_action_failed()}</p>
       ) : (
         outcome && (
-          <p role="status" tabIndex={-1}>
-            {m.settings_saved()} · {audienceLabel(outcome)}
+          <p role="status" tabIndex={-1} className="wrap-anywhere">
+            {m.settings_saved()} · {audienceLabel(outcome.audience)}
+            {outcome.label && (
+              <>
+                {' '}
+                · <bdi>{outcome.label}</bdi>
+              </>
+            )}
           </p>
         )
       )}
@@ -141,36 +165,67 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
         </p>
       )}
       <ul className="divide-y">
-        {entries.map(({ target, id, audience: value, transactionId }, index) => {
+        {entries.map(({ target, id, audience: value, transactionId, destination }, index) => {
           const link = target ? savedLink(target) : null;
+          const title = link?.title ?? m.favorites_content_unavailable();
+          const duplicate =
+            destination?.kind === 'collection' &&
+            entries.some(
+              ({ destination: other }) =>
+                other?.kind === 'collection' && other.id !== destination.id && other.title === destination.title,
+            );
+          const date = savedDates[index];
+          const unavailable =
+            date && savedDates.indexOf(date) === savedDates.lastIndexOf(date) ? m.favorites_saved() + ' · ' + date : id;
+          const location =
+            !publicView && kind === 'favorites' && id
+              ? destinationLabel(destination ?? null, unavailable ?? id, duplicate)
+              : null;
           return (
             <li key={id ?? index} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
-              {link ? (
-                <a
-                  className="ui-control flex min-w-0 flex-1 basis-36 items-center font-medium wrap-anywhere hover:underline"
-                  href={link.href}
-                  dir="auto"
-                >
-                  {link.title}
-                </a>
-              ) : (
-                <span className="text-muted-foreground">{m.favorites_content_unavailable()}</span>
-              )}
+              <div className="min-w-0 flex-1 basis-36 wrap-anywhere">
+                {link ? (
+                  <a
+                    className="ui-control inline-flex max-w-full items-center font-medium hover:underline"
+                    href={link.href}
+                    dir="auto"
+                  >
+                    {title}
+                  </a>
+                ) : (
+                  <span className="text-muted-foreground">{title}</span>
+                )}
+                {location && (
+                  <div className="text-sm text-muted-foreground">
+                    {destination?.kind === 'collection' ? (
+                      <a
+                        href={discoveryCollectionHref(destination.id, getLocale())}
+                        className="underline-offset-4 hover:underline"
+                      >
+                        <bdi>{location}</bdi>
+                      </a>
+                    ) : (
+                      <bdi>{location}</bdi>
+                    )}
+                  </div>
+                )}
+              </div>
               {!publicView && id && value && (
                 <RecordVisibility
                   id={id}
-                  title={link?.title ?? m.favorites_content_unavailable()}
-                  detail={recordKindLabel(kind)}
+                  title={title}
+                  detail={location ?? recordKindLabel(kind)}
                   value={value}
                   disabled={
                     busy ||
                     !reader?.csrfToken ||
                     canEdit !== 'available' ||
-                    (!link && value === 'private') ||
+                    ((!link || (kind === 'favorites' && !destination)) && value === 'private') ||
                     (kind === 'following' && !transactionId)
                   }
                   onSave={(selected) => {
-                    if (selected !== value) void change(id, selected, transactionId);
+                    if (selected !== value)
+                      void change(id, selected, transactionId, location ? title + ' · ' + location : undefined);
                   }}
                 />
               )}

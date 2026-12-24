@@ -4,7 +4,9 @@ import { SaveDialog, SavedPagesContext } from '../../../favorites/save-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useRef, useState } from 'react';
 import type { FavoriteEntry, FavoriteSort } from '@rezics/client';
-import { PageStory, PatternStory } from '../../page';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareSavedLinks } from '../../../kernel/fake/favorite-records';
+import { PageStory, PatternStory, type PageStoryContext } from '../../page';
 import { FavoritesList } from '../../../favorites/list';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -127,6 +129,77 @@ const meta = {
 } satisfies Meta<typeof PrivateFavoritesFixture>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+function prepareFinder() {
+  const release = prepareStoryServerRequests();
+  const reset = prepareSavedLinks();
+  return () => {
+    reset();
+    release();
+  };
+}
+
+let finder: PageStoryContext | undefined;
+
+function captureFinder(page: PageStoryContext) {
+  finder = page;
+  return () => {
+    if (finder === page) finder = undefined;
+  };
+}
+
+export const HeaderFinder: Story = {
+  parameters: { admitted: ['content_favorite.list', 'content_favorite.update', 'personal_library'] },
+  render: () => (
+    <PageStory
+      path="/favorites?sort=oldest"
+      visitor="Signed In"
+      credentialMode="session"
+      accountId="01a17a3a-20f5-72aa-9f14-f4cc56678189"
+      prepareFixture={prepareFinder}
+      onReady={captureFinder}
+    />
+  ),
+};
+
+export const KeepPrivateFilter: Story = {
+  ...HeaderFinder,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const canvas = within(canvasElement);
+    const name = [m.favorites_heading(), m.favorites_filter_page(), m.favorites_filter_note()].join(' · ');
+    const field = () => canvas.getByRole('searchbox', { name });
+    const scope = () => canvas.getByRole('button', { name: m.favorites_filter_page() });
+    await canvas.findByText('Compare the earlier translation.');
+    await userEvent.type(field(), 'translation{Enter}');
+    await waitFor(() => expect(canvas.queryByText('Kokoro')).toBeNull());
+    await expect(canvas.getByText('Compare the earlier translation.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.favorites_next() }));
+    await canvas.findByText('Read the translation aloud.');
+    await expect(field()).toHaveValue('translation');
+    await expect(canvas.getByRole('button', { name: m.favorites_previous() })).toBeVisible();
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.favorites_filter_kind() }), 'resource');
+    await userEvent.click(canvas.getByRole('button', { name: m.favorites_edit_note() }));
+    await expect(field()).toBeDisabled();
+    await expect(scope()).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.action_cancel() }));
+    const { router } = finder!;
+    const { history } = router;
+    const origin = history.location.href;
+    await expect(JSON.stringify(history.location)).not.toContain('translation');
+    await userEvent.clear(field());
+    await userEvent.type(field(), 'unsubmitted');
+    await userEvent.click(scope());
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByText(m.header_search_global()));
+    await waitFor(() => expect(router.state.resolvedLocation?.publicHref).toBe(`/${getLocale()}/search`));
+    await expect(JSON.stringify(history.location)).not.toMatch(/translation|unsubmitted/);
+    history.back();
+    await canvas.findByText('Read the translation aloud.');
+    await expect(history.location.href).toBe(origin);
+    await expect(field()).toHaveValue('translation');
+    await expect(canvas.getByRole('combobox', { name: m.favorites_filter_kind() })).toHaveValue('resource');
+  },
+};
 
 export const PrivateList: Story = {};
 

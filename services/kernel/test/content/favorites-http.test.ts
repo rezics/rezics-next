@@ -179,6 +179,28 @@ test('native private favorites preserve the owner’s notes and order through cu
       entries: [{ target: { ...target, title: 'Reading notes' } }],
       next: null,
     });
+    // The same public source in a private Collection has a distinct record. Only the owner learns where.
+    const second = await call(owner, 'PUT', favorites + '/target', {
+      ...target,
+      collectionId: reference,
+      audience: 'public',
+    });
+    expect(second.status).toBe(200);
+    expect((await get(owner, favorites + '/records?audience=public')).value.entries).toMatchObject([
+      { id: second.value.id, destination: { kind: 'collection', id: reference, title: 'Reference' } },
+      { id: bookmark.value.id, destination: { kind: 'favorites' } },
+    ]);
+    const publicEntry = { target: { ...target, title: 'Reading notes' } };
+    expect((await get(owner, shared)).value.entries).toEqual([publicEntry, publicEntry]);
+    const revision = (await get(owner, '/v1/collections/' + reference)).value.collection.revision;
+    expect((await call(owner, 'DELETE', '/v1/collections/' + reference + '?revision=' + revision)).status).toBe(204);
+    expect((await get(owner, favorites + '/records?audience=public')).value.entries[0]).toMatchObject({
+      id: second.value.id,
+      destination: null,
+    });
+    expect((await call(owner, 'PATCH', favorites + '/' + second.value.id, { audience: 'private' })).status).toBe(200);
+    expect((await get(null, shared)).value.entries).toEqual([publicEntry]);
+    expect((await remove(owner, second.value.id)).status).toBe(200);
     expect((await get(owner, favorites + '/records?audience=private')).value.entries).toMatchObject([
       { id: saved.value.id, audience: 'private', target: resource },
     ]);

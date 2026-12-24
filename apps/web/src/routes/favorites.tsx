@@ -19,11 +19,5 @@ export const Route = createFileRoute('/favorites')({
 });
 
 function FavoritesRoute() {
-  const navigate = Route.useNavigate();
-  return (
-    <FavoritesPage
-      address={Route.useSearch()}
-      change={(search) => void navigate({ search, replace: true, resetScroll: false })}
-    />
-  );
+  return <FavoritesPage address={Route.useSearch()} />;
 }

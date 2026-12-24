@@ -368,6 +368,7 @@ export function createCollectionReads(
   return {
     readCollection,
     readCollectionSummary,
+    readOwnedCuratedSummary,
     readPrivateCopySelection,
     readCollectionMetadataHistory,
     readCollectionMetadataHistoryChange,
@@ -525,6 +526,18 @@ export function createCollectionReads(
     work?: AccessWorkAccounting,
   ): Promise<StoredCollection | null> {
     return withReadableCollection(viewer, id, deadline, async (_client, row) => row, observation, work);
+  }
+
+  /** Private link destinations need the current curator and title only. */
+  async function readOwnedCuratedSummary(viewer: Actor, id: string, deadline: number) {
+    if (viewer.kind !== 'account') return null;
+    const row = await loadCollection(viewer, id, deadline);
+    return row &&
+      row.curatorAccountId === viewer.accountId &&
+      row.membershipKind === 'curated' &&
+      row.builtinKind === null
+      ? { id: row.id, title: row.title }
+      : null;
   }
 
   /** Following needs the authorized title, without unrelated cover/editor presentation. */

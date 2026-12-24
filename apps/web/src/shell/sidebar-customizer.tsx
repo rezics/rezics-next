@@ -404,7 +404,7 @@ export function SidebarCustomizer({ items, pathname }: { items: ShellCommunity[]
               else setError(true);
             }}
           >
-            {m.favorites_save()}
+            {m.library_subject_save()}
           </Button>
         </div>
       </DialogContent>

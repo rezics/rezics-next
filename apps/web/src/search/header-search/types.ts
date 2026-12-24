@@ -20,6 +20,8 @@ export type ListSearch = Readonly<{
   label: string;
   scopeLabel?: string;
   clearLabel?: string;
+  disabled?: boolean;
+  spellCheck?: boolean;
   query: string;
   maxLength?: number;
   onSubmit(query: string): void;

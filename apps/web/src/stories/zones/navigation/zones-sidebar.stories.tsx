@@ -288,7 +288,7 @@ export const PersonalSections: Story = {
     const editor = within(section);
     await userEvent.type(editor.getByRole('textbox', { name: m.sidebar_link_name() }), 'Browse this weekend');
     await userEvent.click(editor.getByRole('button', { name: m.sidebar_add_link() }));
-    await userEvent.click(panel.getByRole('button', { name: m.favorites_save() }));
+    await userEvent.click(panel.getByRole('button', { name: m.library_subject_save() }));
     await expect(await rail.findByRole('link', { name: 'Browse this weekend' })).toHaveAttribute(
       'href',
       `/${getLocale()}${zonePath}`,
@@ -310,7 +310,7 @@ export const PersonalSections: Story = {
     preferences.concurrent({
       sidebar: { ...saved, feeds: saved.feeds!.map((feed) => ({ ...feed, title: 'Reading club' })) },
     });
-    await userEvent.click(draft.getByRole('button', { name: m.favorites_save() }));
+    await userEvent.click(draft.getByRole('button', { name: m.library_subject_save() }));
     await expect(await draft.findByRole('alert')).toHaveTextContent(m.sidebar_conflict());
     await userEvent.click(draft.getByRole('button', { name: m.action_cancel() }));
     await expect(await rail.findByRole('link', { name: 'Reading club' })).toHaveAttribute(

@@ -644,7 +644,6 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
   });
   const contentDependencies = {
     async favoriteDestination(actor: Actor, id: string, deadline: number) {
-      if (actor.kind !== 'account') return false;
       const reads = createCollectionReads({
         pool: dependencies.pool,
         routeKey: dependencies.routeKey,
@@ -652,8 +651,7 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
         clock,
         access: resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
       });
-      const collection = await reads.readCollection(actor, id, deadline, undefined, true);
-      return collection.curatorAccountId === actor.accountId && collection.membershipKind === 'curated';
+      return reads.readOwnedCuratedSummary(actor, id, deadline);
     },
     async favoritePages(actor: Actor, keys: readonly FavoriteLibraryKey[], deadline: number) {
       const entries = keys.map(({ resourceKind, resourceId }) => ({ targetId: resourceId, targetType: resourceKind }));

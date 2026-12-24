@@ -1,4 +1,14 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
 import { recordHref } from '../library/record-links';
 import { Bookmark, ChevronDown, MessageCircle, MessagesSquare, Unlink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -10,6 +20,7 @@ import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { PageHeading } from '../shell/page-heading';
 import { favoriteHref } from './destination';
 import {
@@ -37,6 +48,7 @@ export function FavoritesList({
   returnEntry,
   onVisit,
   onEditing,
+  onFilters,
   entries,
   sort,
   loading,
@@ -68,6 +80,7 @@ export function FavoritesList({
   returnEntry?: string | undefined;
   onVisit?: (event: MouseEvent<HTMLAnchorElement>, id: string, filters: FavoriteFilters) => void;
   onEditing?: (editing: boolean) => void;
+  onFilters?: (filters: FavoriteFilters) => void;
   entries: FavoriteEntry[];
   sort: FavoriteSort;
   loading: boolean;
@@ -85,6 +98,7 @@ export function FavoritesList({
 }) {
   const [attempt, setAttempt] = useState<string>();
   const [filters, setFilters] = useState(initialFilters ?? allEntries);
+  useLayoutEffect(() => onFilters?.(filters), [onFilters, filters]);
   // A refresh can replace every row. Keep only the local edit, never a former source projection.
   const [draft, setDraft] = useState<{ id: string; text: string | null; base: string | null } | null>(null);
   const editor = canUpdate ? draft?.id : undefined;
@@ -100,6 +114,32 @@ export function FavoritesList({
   const needle = fold(filters.text.trim());
   const filtered = !!needle || filters.kind !== 'all';
   const showControls = entries.length > 0 || hasPrevious || hasNext || filtered;
+  // Keep the scoped field mounted through edits and refreshes. A private query belongs only to this visit.
+  const disabled = editing || updating || loading || !!recovery;
+  const placeholder = m.favorites_filter_note();
+  const scopeLabel = m.favorites_filter_page();
+  const label = [m.favorites_heading(), scopeLabel, placeholder].join(' · ');
+  const inHeader = useRegisterHeaderSearchPreset(
+    useMemo(
+      () => ({
+        isCurrent: () => !disabled && (linkVisit?.() ?? true),
+        list: {
+          label,
+          scopeLabel,
+          placeholder,
+          query: filters.text,
+          maxLength: favoriteNoteLimit,
+          spellCheck: false,
+          disabled,
+          onSubmit(text: string) {
+            if (disabled || linkVisit?.() === false) return;
+            setFilters((previous) => (previous.text === text ? previous : { ...previous, text }));
+          },
+        },
+      }),
+      [label, scopeLabel, placeholder, filters.text, disabled, linkVisit],
+    ),
+  );
   const visible = entries.filter(({ id, target, note }) => {
     if (editing && editor === id) return true;
     const kind = !target
@@ -163,7 +203,7 @@ export function FavoritesList({
       const id = savedEntry.current;
       savedEntry.current = null;
       if (document.activeElement === document.body && !visible.some((entry) => entry.id === id))
-        document.getElementById(textId)?.focus();
+        (document.getElementById(textId) ?? heading.current)?.focus();
     }
     if (!moving.current) return;
     moving.current = false;
@@ -227,23 +267,31 @@ export function FavoritesList({
       {detached}
       {showControls ? (
         <fieldset disabled={editing || updating || loading} className="min-w-0 space-y-2 text-sm">
-          <legend className="font-medium">{m.favorites_filter_page()}</legend>
-          <div className="grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_auto_auto]">
-            <div className="col-span-2 min-w-0 sm:col-span-1">
-              <label className="sr-only" htmlFor={textId}>
-                {m.favorites_filter_note()}
-              </label>
-              <Input
-                id={textId}
-                placeholder={m.favorites_filter_note()}
-                type="search"
-                autoComplete="off"
-                spellCheck={false}
-                maxLength={favoriteNoteLimit}
-                value={filters.text}
-                onChange={(event) => setFilters({ ...filters, text: event.currentTarget.value })}
-              />
-            </div>
+          <legend className={inHeader ? 'sr-only' : 'font-medium'}>{m.favorites_filter_page()}</legend>
+          <div
+            className={
+              inHeader
+                ? 'grid grid-cols-2 gap-2 sm:flex'
+                : 'grid grid-cols-2 items-end gap-2 sm:grid-cols-[1fr_auto_auto]'
+            }
+          >
+            {!inHeader && (
+              <div className="col-span-2 min-w-0 sm:col-span-1">
+                <label className="sr-only" htmlFor={textId}>
+                  {m.favorites_filter_note()}
+                </label>
+                <Input
+                  id={textId}
+                  placeholder={m.favorites_filter_note()}
+                  type="search"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={favoriteNoteLimit}
+                  value={filters.text}
+                  onChange={(event) => setFilters({ ...filters, text: event.currentTarget.value })}
+                />
+              </div>
+            )}
             <div className="min-w-0">
               <label className="sr-only" htmlFor={kindId}>
                 {m.favorites_filter_kind()}
@@ -294,7 +342,7 @@ export function FavoritesList({
                 className={controlClass}
                 onClick={() => {
                   setFilters(allEntries);
-                  document.getElementById(textId)?.focus();
+                  (document.getElementById(textId) ?? heading.current)?.focus();
                 }}
               >
                 {m.favorites_filter_clear()}
