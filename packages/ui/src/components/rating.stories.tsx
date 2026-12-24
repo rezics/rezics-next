@@ -22,7 +22,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The rating figures of one subject and the control that writes the reader’s vote. A score always appears with its population and count; the page’s own population is the headline and every other population is a labelled list, never averaged or substituted. The mean and the distribution appear only from the threshold the aggregate returns; below it only the count, the votes still needed and the reason appear, and with no votes nothing is drawn. Imported scores keep their source and scale. The reader rates with one slider and can clear the vote.',
+          'Subject pages use the same ten score ranges as the standard summary. On a Subject, each range opens matching reviews. Custom questions and imported scores keep their own scales. The standalone slider examples show how to submit and clear a vote.',
       },
     },
   },
@@ -31,7 +31,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /** The standard question: stored as integer units 0 to 20, shown as 0 to 10 in steps of 0.5. */
-const scale: RatingScale = { minimum: 0, maximum: 20, unitsPerPoint: 2 };
+const scale: RatingScale = { minimum: 0, maximum: 20, unitsPerPoint: 2, wholePointBands: true };
 
 const rezics: RatingPopulation = { id: 'population-global', kind: 'global', label: 'REZICS' };
 const realm = (id: string, label: string): RatingPopulation => ({ id, kind: 'realm', label });
@@ -93,7 +93,7 @@ const bangumi: ImportedRating = {
   asOf: '2026-09-28',
 };
 
-const mean = (value: RatingAggregate) => ratingMean(value, scale)!.toFixed(1);
+const mean = (value: RatingAggregate) => ratingMean(value, scale)!.toFixed(2);
 
 const summary = (canvasElement: HTMLElement) => within(canvasElement).getByRole('region', { name: 'Ratings' });
 
@@ -106,8 +106,24 @@ export const HeadlineShowsPopulationAndCount: Story = {
     await expect(within(headline).getByText('1,203 ratings on REZICS')).toBeVisible();
     await expect(headline.textContent).toContain(`${mean(global)} out of 10`);
     await expect(within(region).getByRole('figure', { name: 'Distribution of ratings' })).toBeVisible();
-    await expect(within(region).getAllByRole('row')).toHaveLength(22);
+    const ranges = within(region).getAllByRole('listitem');
+    await expect(ranges).toHaveLength(10);
+    await expect(ranges[3]).toHaveTextContent('3 (<1%)');
     await expect(region.querySelector('[data-slot="rating-populations"]')).toBeNull();
+  },
+};
+
+export const CustomScale: Story = {
+  args: {
+    headline: aggregate(rezics, [0, 1, 3, 3, 2]),
+    scale: { minimum: 0, maximum: 4, unitsPerPoint: 1 },
+    locale: 'en',
+    question: 'Translation quality',
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(view.getAllByRole('row')).toHaveLength(6);
+    await expect(view.getByText('/4')).toBeVisible();
   },
 };
 
@@ -242,10 +258,10 @@ export const AtThresholdShowsDistribution: Story = {
     const headline = region.querySelector('[data-slot="rating-headline"]') as HTMLElement;
     await expect(headline).toHaveAttribute('data-state', 'published');
     // 14 + 16 + 17 + 17 + 18 = 82 units over 5 votes is 8.2 points.
-    await expect(headline).toHaveTextContent('8.2 out of 10');
+    await expect(headline).toHaveTextContent('8.20 out of 10');
     await expect(within(headline).getByText('5 ratings on REZICS')).toBeVisible();
     const figure = within(region).getByRole('figure', { name: 'Distribution of ratings' });
-    await expect(within(figure).getByRole('row', { name: '8.5 2' })).toBeInTheDocument();
+    await expect(within(figure).getByText('8.5–9').closest('li')).toHaveTextContent('3 (60%)');
     await expect(within(region).queryByText(/appears from/)).not.toBeInTheDocument();
   },
 };
@@ -265,7 +281,7 @@ export const OwnVoteShownOnce: Story = {
   args: { headline: global, own: 17, scale, locale: 'en' },
   async play({ canvasElement }) {
     const own = summary(canvasElement).querySelector('[data-slot="rating-own"]') as HTMLElement;
-    await expect(own).toHaveTextContent('Your rating8.5Only you can see this.');
+    await expect(own).toHaveTextContent('Your rating8.50 / 10Only you can see this.');
   },
 };
 
