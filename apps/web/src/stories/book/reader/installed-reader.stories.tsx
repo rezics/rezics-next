@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor } from 'storybook/test';
-import { Suspense, use } from 'react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
+import { Suspense, use, useState } from 'react';
 import { hostedBookAddressHref, hostedBookSubjectHref } from '../../../books/reader/address';
 import {
   prepareStressCheckpoint,
@@ -130,6 +132,65 @@ function ExactRelease({ edition, withdrawn }: { edition: ReleaseStoryEdition; wi
     />
   );
 }
+
+function MobileReturn() {
+  const { address } = use(releaseStoryChapter('earlier'));
+  const [pending, setPending] = useState<string>();
+  const [returned, setReturned] = useState<{ path: string; withdrawn: boolean }>();
+  const complete = (withdrawn: boolean) => {
+    if (pending) setReturned({ path: pending, withdrawn });
+    setPending(undefined);
+  };
+  return (
+    <div
+      className="contents"
+      onClickCapture={(event) => {
+        const link = (event.target as Element).closest('a[href^="/auth/sign-in"]');
+        if (!(link instanceof HTMLAnchorElement)) return;
+        event.preventDefault();
+        const query = new URL(link.href).searchParams;
+        if (query.size === 1) setPending(query.get('return_to') ?? undefined);
+      }}
+    >
+      <PageStory
+        path={returned?.path ?? hostedBookAddressHref(address, 'en')}
+        visitor={returned ? 'Signed In' : 'Signed Out'}
+        {...(returned ? { accountId: stressCheckpointReader, credentialMode: 'session' as const } : {})}
+        {...(returned?.withdrawn ? { prepareFixture: prepareWithdrawnRelease } : {})}
+      />
+      <Dialog
+        open={!!pending}
+        onOpenChange={(open) => {
+          if (!open) setPending(undefined);
+        }}
+      >
+        <DialogContent showCloseButton={false} className="max-h-[calc(100dvh-2rem)] gap-3 overflow-y-auto p-5">
+          <DialogTitle>Simulated browser sign-in</DialogTitle>
+          <DialogDescription>This preview uses a local account. Cancel to keep reading signed out.</DialogDescription>
+          <div className="grid gap-2">
+            <Button className="h-auto min-h-11 whitespace-normal" onClick={() => complete(false)}>
+              Sign in and return
+            </Button>
+            <Button className="h-auto min-h-11 whitespace-normal" variant="outline" onClick={() => complete(true)}>
+              Sign in after edition removal
+            </Button>
+            <Button className="h-auto min-h-11 whitespace-normal" variant="ghost" onClick={() => setPending(undefined)}>
+              Cancel
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export const MobileSignIn: Story = {
+  render: () => (
+    <Suspense fallback={null}>
+      <MobileReturn />
+    </Suspense>
+  ),
+};
 
 export const EarlierPublishedVersion: Story = {
   render: () => (
