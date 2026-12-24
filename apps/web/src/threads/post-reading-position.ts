@@ -235,6 +235,8 @@ export class PostReadingPosition {
   }
   private focusReader() {
     if (!this.isCurrent()) return;
+    // A return to the reader ends the previous jump. Its destination must not seed the next bookmark.
+    this.readingFocus = null;
     this.root?.focus({ preventScroll: true });
   }
   private scrollAndFocus(target: HTMLElement, focusBlock = false) {

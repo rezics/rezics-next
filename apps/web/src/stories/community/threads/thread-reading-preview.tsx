@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { fromPlainText } from '@rezics/document';
+import { useMemo, useState } from 'react';
+import { fromMarkdown } from '@rezics/document';
 import { ThreadReading } from '../../../threads/thread-reading';
 import { AuthoringDepartureProvider } from '../../../threads/authoring-departure';
 import type { ThreadPost } from '../../../threads/thread-page';
@@ -19,13 +19,16 @@ import owned from '../../../kernel/recorded/thread-owned.json';
 import history from '../../../kernel/recorded/thread-history-thread.json';
 import community from '../../../kernel/recorded/board-realm-thread.json';
 
-const longDocument = fromPlainText(
+const longDocument = fromMarkdown(
   [
+    '## Harbour',
     ...Array.from(
       { length: 24 },
       (_, index) =>
         `Canonical paragraph ${index + 1}: a full discussion remains readable at its original length, with its own complete text and paragraph boundaries.`,
     ),
+    '## Notes',
+    'Read the [field notebook](https://example.org/notebook).',
     'The final canonical paragraph remains visible in the complete discussion document.',
   ].join('\n\n'),
   'blocks',
@@ -77,12 +80,10 @@ function Connected({ state }: { state: ReadingState }) {
     ),
     enabled: session === 'signed-in' && loaded !== undefined,
   });
-  if (pageQuery.isPending) return <PendingPage />;
-  if (pageQuery.isError) return <ErrorPage />;
-  if (!loaded) return <ErrorPage />;
-  // Explicit lifecycle examples replace the current payload; no earlier revision body is used as a fallback.
-  const page =
-    state === 'deleted' || state === 'withheld' || state === 'restorable'
+  // Reporting visible post IDs rerenders this preview. A new post list would trigger another report.
+  const page = useMemo(() => {
+    if (!loaded) return undefined;
+    return state === 'deleted' || state === 'withheld' || state === 'restorable'
       ? {
           ...loaded,
           posts: {
@@ -118,6 +119,10 @@ function Connected({ state }: { state: ReadingState }) {
             },
           }
         : loaded;
+  }, [loaded, state]);
+  if (pageQuery.isPending) return <PendingPage />;
+  if (pageQuery.isError) return <ErrorPage />;
+  if (!page) return <ErrorPage />;
   return (
     <ThreadReading
       key={`${id}-${state}`}
