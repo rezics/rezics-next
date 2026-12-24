@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:6990c2bc1ef4769247a6390a8fcc61bd9e878a862b2ccdf6df9f77678abf7001",
+  "digest": "sha256:669c92bf12b9653e617675b8282eafd2f35fd142a0a41617fde0c78416522d0c",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -168,7 +168,6 @@
           "rezics:galleryVideo",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -276,7 +275,6 @@
           "rezics:gameStoreUrl",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -382,7 +380,6 @@
           "rezics:furtherReading",
           "rezics:furtherReadingUrl",
           "rezics:history",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -489,7 +486,6 @@
           "rezics:furtherReadingUrl",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -639,7 +635,6 @@
           "rezics:furtherReadingUrl",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -729,7 +724,6 @@
           "rezics:galleryVideo",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -1097,7 +1091,6 @@
           "rezics:galleryVideo",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -1210,7 +1203,6 @@
           "rezics:galleryVideo",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -1323,7 +1315,6 @@
           "rezics:galleryVideo",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -1443,7 +1434,6 @@
           "rezics:gameStoreUrl",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -1542,7 +1532,6 @@
           "rezics:furtherReadingUrl",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -1627,7 +1616,6 @@
           "rezics:furtherReadingUrl",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -1713,7 +1701,6 @@
           "rezics:furtherReadingUrl",
           "rezics:history",
           "rezics:representativeEdition",
-          "rezics:reviewSummaryPost",
           "rezics:sameCharacters",
           "rezics:sameSetting",
           "rezics:sideStoryOf",
@@ -2089,7 +2076,6 @@
           "rezics:galleryImage",
           "rezics:galleryVideo",
           "rezics:history",
-          "rezics:reviewSummaryPost",
           "rezics:softwareLicense",
           "schema:author",
           "schema:contributor",
@@ -4565,7 +4551,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.33" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.34" },
     "generator": { "name": "@neverblink/linkml", "version": "0.19.2" },
     "properties": {
       "wdt:P31": {
@@ -15253,47 +15239,6 @@
           "ko": "이 항목을 언급한 공개 버전의 링크를 붙여넣고 게시물 언어를 선택하세요.",
           "zh-Hans": "粘贴提及此条目的已发布版本链接，选择帖子语言。",
           "zh-Hant": "貼上提及此條目的已發佈版本連結，選擇文章語言。"
-        }
-      },
-      "rezics:reviewSummaryPost": {
-        "iri": "https://rezics.com/vocab/reviewSummaryPost",
-        "labels": {
-          "de": "Redaktionelle Zusammenfassung der Rezensionen",
-          "en": "Editorial review summary",
-          "es": "Resumen editorial de reseñas",
-          "fr": "Synthèse éditoriale des critiques",
-          "ja": "編集部によるレビューのまとめ",
-          "ko": "편집자가 정리한 리뷰",
-          "zh-Hans": "编辑精选评论综述",
-          "zh-Hant": "編輯精選評論綜述"
-        },
-        "mappings": [],
-        "datatype": "monolingualtext",
-        "multivalued": true,
-        "qualifiers": [],
-        "value": {
-          "type": "object",
-          "required": ["text", "language"],
-          "additionalProperties": false,
-          "properties": {
-            "text": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 1500,
-              "pattern": "^/posts/[0-9a-f-]+/revisions/[0-9a-f-]+$"
-            },
-            "language": { "type": "string", "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$" }
-          }
-        },
-        "descriptions": {
-          "de": "Verlinke eine veröffentlichte Version zu diesem Thema. Nenne im Beitrag die ausgewählten öffentlichen Rezensionen und ihre Versionen.",
-          "en": "Link a published revision about this subject. State which public reviews it covers and cite their versions in the post.",
-          "es": "Enlaza una versión publicada sobre este tema. Indica en la publicación qué reseñas públicas cubre y cita sus versiones.",
-          "fr": "Indiquez une version publiée sur ce sujet. Précisez dans le billet les critiques publiques retenues et citez leurs versions.",
-          "ja": "この項目に関する公開済みの版を指定します。投稿には対象とした公開レビューとその版を明記してください。",
-          "ko": "이 주제에 관한 공개 게시물 버전을 연결하세요. 게시물에 다룬 공개 리뷰와 해당 버전을 명시하세요.",
-          "zh-Hans": "链接到提及此条目的已发布版本。在帖子中注明涵盖的公开评论并引用具体版本。",
-          "zh-Hant": "連結至提及此條目的已發布版本。在貼文中註明涵蓋的公開評論並引用具體版本。"
         }
       }
     },
