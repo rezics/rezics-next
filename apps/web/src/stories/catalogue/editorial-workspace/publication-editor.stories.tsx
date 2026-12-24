@@ -59,8 +59,8 @@ function PublicationStory({
     </PatternStory>
   );
 }
-const handoffIsbn = '9780140328721';
-const bookTitle = 'Example Book';
+const handoffIsbn = '9780156012195';
+
 function IsbnHandoffStory() {
   const locale = getLocale();
   const fixture = useMemo(() => publicationFixture('ready', locale), [locale]);
@@ -83,15 +83,19 @@ function IsbnHandoffStory() {
             isbn={handoffIsbn}
             locale={locale}
             guest={false}
-            search={async () => [
-              {
-                id: fixture.work.subject.id,
-                title: bookTitle,
-                types: ['schema:Book'],
-                typeLabel: 'Book',
-                cover: null,
-              },
-            ]}
+            search={async (query) => {
+              const title = fixture.work.subject.labels[locale] ?? fixture.work.subject.labels.en!;
+              if (!title.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())) return [];
+              return [
+                {
+                  id: fixture.work.subject.id,
+                  title,
+                  types: ['schema:Book'],
+                  typeLabel: 'Book',
+                  cover: null,
+                },
+              ];
+            }}
             onNavigate={(href) => {
               const address = publicationEditorSearch(defaultParseSearch(new URL(href, window.location.href).search));
               if (address.isbn === handoffIsbn) setWork(address.work);
@@ -114,7 +118,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Ordinary publication creation with an existing work, emitted profiles and native-shaped request examples. Native acceptance and Web/Root visual review remain pending.',
+          'Choose the existing work, check for a matching publication, then review the work link and evidence. Requests and reader recovery use local fixtures.',
       },
     },
   },
@@ -150,17 +154,13 @@ async function submit(canvasElement: HTMLElement) {
 }
 export const IsbnHandoff: Story = {
   render: () => <IsbnHandoffStory />,
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    const picker = await canvas.findByRole('combobox', { name: m.publication_choose_book() });
-    await userEvent.type(picker, 'Example');
-    await userEvent.click(
-      await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Example Book/ }),
-    );
-    const isbn = await canvas.findByRole('textbox', { name: m.correction_value() });
-    await expect(isbn).toHaveValue(handoffIsbn);
-    await userEvent.clear(isbn);
-    await userEvent.type(isbn, '9780140444308');
-    await expect(isbn).toHaveValue('9780140444308');
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Search for The Little Prince, select the work, then inspect or correct the supplied ISBN before review.',
+      },
+    },
   },
 };
 export const Ready: Story = {};

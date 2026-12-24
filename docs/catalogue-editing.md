@@ -1151,7 +1151,8 @@ released Book and BookSeries descriptors remain readable. It rechecks before the
 reauthorizes the command. Decision: Literary initial entry remains scalar-only; relation qualifiers stay in the existing
 post-creation relation editor. The form retains independent drafts across Type choices. Native rejection refreshes
 metadata while retaining the draft. Uncertain delivery retains the exact command and key. A valid native 201
-acknowledges the exact identity and unlocks the publication entry while the first public read is still in flight.
+acknowledges the exact identity. A Book unlocks its publication entry while the first public read is still in flight.
+BookSeries has no edition profile. New work intake links to Book search for contributors with edition facts.
 The same private response streams the result of that anonymous read with the native write session carried only to
 Kernel. The canonical reader link requires the exact returned ID and submitted Type. If the reader is unavailable
 or its response is interrupted, the form keeps the acknowledged ID and offers a separate read retry of that UUID.
@@ -1524,6 +1525,12 @@ Only a released `bf:Instance` profile with an editable ISBN field admits the che
 editable initial fact. Sign-in returns to the same ISBN and retains a selected Work when present. The handoff
 supplies no reference, while independent identification, current create eligibility, review and submission still
 apply. An existing exact Edition takes its ordinary Identifier evidence path.
+
+Show the selected Work as a linked title with its exact ID. Choosing another Work starts again from the
+original ISBN and leaves the current draft under the usual exit protection. Check for existing publications
+in a new tab, using the admitted publication Type and the first entered title or the Work title. Search
+results never establish identity. Correct a match on its existing record. Show the confirmed publication
+ID even when its reader cannot be opened.
 
 The contributor enters multiple language rows with labels, descriptions and aliases using native initial-term
 semantics. Duplicate languages and invalid language or term input are explained before sealing. Rows keep a

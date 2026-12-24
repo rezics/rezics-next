@@ -249,9 +249,13 @@ test('independent publication creation, local corrections, immutable recovery an
     ).href;
     expect(scope().getByRole('link', { name: m.publication_back() }).getAttribute('href')).toBe(back);
     expect(scope().getByRole('link', { name: first.fixture.work.subject.labels.en }).getAttribute('href')).toBe(back);
-    expect(scope().getByRole('link', { name: m.publication_search() }).getAttribute('href')).toBe(
-      `/en/search?q=${encodeURIComponent(first.fixture.work.subject.labels.en!)}`,
+    const lookup = new URL(
+      scope().getByRole('link', { name: m.publication_search() }).getAttribute('href')!,
+      'https://example.org',
     );
+    expect(lookup.pathname).toBe('/en/search');
+    expect(lookup.searchParams.get('q')).toBe(first.fixture.work.subject.labels.en);
+    expect(lookup.searchParams.get('type')).toBe(profile.id);
     const beforeValidation = first.fixture.calls.length;
     await replace(input(m.catalogue_create_label(), 1), 'Untouched second draft');
     await review();
@@ -768,7 +772,10 @@ test('independent publication creation, local corrections, immutable recovery an
     await mount(film);
     await ready();
     const relation = scope().getByRole('combobox', { name: m.relation_property() });
-    expect((await selectOptions(relation)).map((option) => option.dataset.value)).toEqual(['schema:exampleOfWork', 'bf:hasPart']);
+    expect((await selectOptions(relation)).map((option) => option.dataset.value)).toEqual([
+      'schema:exampleOfWork',
+      'bf:hasPart',
+    ]);
     await chooseSelect(relation, 'bf:hasPart');
     await create();
     await scope().findByRole('link', { name: m.catalogue_create_open() });
@@ -1192,7 +1199,7 @@ test('publication creation uses Global Context eligibility independently of the 
     unsupportedHandoff.initialIsbn = isbn;
     await mount(unsupportedHandoff);
     await scope().findByText(m.publication_empty());
-    expect(scope().getByRole('link', { name: m.publication_choose_book() }).getAttribute('href')).toBe(zeroHref);
+    expect(scope().getByRole('link', { name: m.publication_change_work() }).getAttribute('href')).toBe(zeroHref);
     expect(canvas.queryByRole('textbox', { name: m.catalogue_create_label() })).toBeNull();
     expect(unsupportedHandoff.commands).toEqual([]);
 

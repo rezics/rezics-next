@@ -388,11 +388,11 @@ export function PublicationFacts({
                   {name(property) || m.correction_preserved({}, o)}
                 </ContentItemHeading>
               </FieldLegend>
-              <p className="text-sm text-muted-foreground">
-                <DefinitionMeaning values={release.properties[property]?.descriptions} locale={locale} />
-              </p>
               {withdrawn ? (
                 <>
+                  <p className="text-sm text-muted-foreground">
+                    <DefinitionMeaning values={release.properties[property]?.descriptions} locale={locale} />
+                  </p>
                   <FieldError>{m.publication_choice_review({}, o)}</FieldError>
                   <details>
                     <NativeDisclosureSummary className={linkClassName}>
@@ -452,7 +452,7 @@ export function PublicationFacts({
               onValueChange={(nextSelectValue) => onFieldChoice(nextSelectValue ?? '')}
             >
               <SelectTrigger className={selectClassName} id={`${id}-field`}>
-                <SelectValue />
+                <SelectValue>{field ? name(field) || field : m.correction_choose({}, o)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
