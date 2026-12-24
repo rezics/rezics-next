@@ -8,7 +8,7 @@ import { permissionRemovalLabel } from '../../../permission-description';
 import { AuthStory, button, waitFor, preparingInventory, unavailableInventory } from '../../support/auth-story';
 
 export default {
-  title: 'Account/Connected Applications/Consent Permissions',
+  title: 'Account/Connected Applications/Review App Permissions',
   id: 'pages-account-consent-permissions',
 };
 const consent: GrantedConsent = {
@@ -43,6 +43,7 @@ const anonymous = [
 const readOnlyAccess = inventory(() => anonymous.map((app) => ({ ...app, reducible: false })));
 const editableAccess = inventory(() => anonymous);
 export const UnnamedApplications = {
+  name: 'Connected apps without names',
   render: () => (
     <AuthStory>
       <SecurityPage initial={initial} identitySource={identitySource} inventorySource={readOnlyAccess} />
@@ -88,6 +89,7 @@ async function selectSubset(canvas: HTMLElement) {
 }
 
 export const SubsetReduction = {
+  name: 'Reduce app permissions',
   render: () => (
     <AuthStory>
       <SecurityPage initial={initial} identitySource={identitySource} inventorySource={current} />

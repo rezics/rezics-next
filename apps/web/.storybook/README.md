@@ -245,6 +245,11 @@ Give each component one location and use its recognizable name in the leaf label
 
 ### Finding a composed story locally
 
+Search by the task or visible outcome. For “search history”, choose **Search History Page** for a synced visit,
+**Local search history** for the isolated list, **Clear search history** for the completed action or
+**Search history in site navigation** for the open header. In child catalogues try “Connected apps without names”,
+“Review package updates”, “Clip a Wikipedia passage” or “Deleted and withheld content”.
+
 Start Web and the child catalogues in either order. If Web is already open when a local child starts,
 reload the Web tab to include that child in **Find components**. Search for “Studio mail login” and
 select the result under **Vault → Items → Logins**. Check the standalone sidebar if the child is missing.
@@ -264,6 +269,11 @@ setup stories in both managers and standalone canvases.
 - **Access** separates sharing, profile setup, profile recovery and device approval.
 
 ### Sidebar changes
+
+Use the words someone can see or act on in the product. Put the distinction early in the story name because
+search shortens long breadcrumbs. When the same task has several examples, distinguish the page, the part
+and the outcome. Keep the component name in its title for API lookup. Change the display name with CSF
+`name` and keep the export that supplies the URL.
 
 Set literal CSF `title` values and keep the sidebar order in `storySorts` in the [Web config](main.ts),
 [UI config](../../../packages/ui/.storybook/main.ts), [Launcher config](../../launcher/.storybook/main.ts),

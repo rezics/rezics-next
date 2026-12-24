@@ -39,6 +39,7 @@ type Story = StoryObj<typeof meta>;
 export const SavedResearch: Story = { name: 'Saved research' };
 export const PrivateAnnotation: Story = { args: { view: 'annotation' } };
 export const ArticlePreview: Story = {
+  name: 'Preview an article clip',
   args: { view: 'article' },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Preview clip' }));

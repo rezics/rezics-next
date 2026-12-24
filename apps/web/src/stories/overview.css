@@ -1,0 +1,106 @@
+.catalogue-directory,
+.catalogue-groups {
+  --rule: color-mix(in srgb, currentColor 18%, transparent);
+  container-type: inline-size;
+  margin-block: 24px;
+}
+
+.catalogue-directory > div {
+  display: grid;
+  grid-template-columns: 25% 32% 1fr;
+  align-items: center;
+  border-bottom: 1px solid var(--rule);
+  padding-block: 6px;
+}
+
+.catalogue-directory .catalogue-labels {
+  font-size: 13px;
+  font-weight: 600;
+  padding-bottom: 12px;
+}
+
+.catalogue-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 245px), 1fr));
+  gap: 24px;
+}
+
+.catalogue-groups > div {
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+
+.catalogue-directory h3,
+.catalogue-groups h3 {
+  margin: 0;
+  line-height: 1.4;
+  font-size: 17px;
+}
+
+.catalogue-directory .catalogue-row a,
+.catalogue-groups > div a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-right: 8px;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  color: color-mix(in srgb, #0074ce 80%, currentColor);
+  font-size: 16px;
+  line-height: 1.35;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+}
+
+.catalogue-directory a:is(:hover, :focus-visible),
+.catalogue-groups a:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, currentColor 7%, transparent);
+  text-decoration-color: currentColor;
+}
+
+.catalogue-directory a:focus-visible,
+.catalogue-groups a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+@container (width < 680px) {
+  .catalogue-directory .catalogue-labels {
+    display: none;
+  }
+
+  .catalogue-directory .catalogue-row {
+    grid-template-columns: 44% 56%;
+    padding-block: 7px 2px;
+  }
+
+  .catalogue-row h3 {
+    grid-column: 1 / -1;
+  }
+}
+
+.catalogue-groups .catalogue-guides {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  border: 0;
+  padding: 0;
+}
+
+@container (width < 480px) {
+  .catalogue-groups > div {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 12px;
+  }
+
+  .catalogue-groups h3 {
+    grid-column: 1 / -1;
+  }
+
+  .catalogue-directory .catalogue-row a,
+  .catalogue-groups > div a {
+    font-size: 15px;
+  }
+}

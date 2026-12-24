@@ -13,7 +13,7 @@ import { initialHeaderSearchState, reduceHeaderSearchState } from '../../../sear
 import { m } from '../../../paraglide/messages.js';
 
 const meta = {
-  title: 'Discover/Search/History',
+  title: 'Discover/Search/Recent Searches',
   id: 'patterns-search-history',
   parameters: { layout: 'padded' },
 } satisfies Meta;
@@ -56,6 +56,7 @@ function Example({
   );
 }
 export const LocalQueries: Story = {
+  name: 'Recent searches in the header',
   render: () => <Example />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -71,6 +72,7 @@ export const LocalQueries: Story = {
 };
 export const Empty: Story = { render: () => <Example initial={emptyRecent()} /> };
 export const History: Story = {
+  name: 'Local search history',
   render: () => <Example history />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -27,7 +27,7 @@ const config: StorybookConfig = {
         'Scripts',
         ['Manager', ['Catalogue', '*']],
         'Website integration',
-        ['Web clipper', ['Wikipedia passage', '*'], 'User scripts', ['Reading Assistant', '*']],
+        ['Web clipper', ['Clip a Wikipedia passage', '*'], 'User scripts', ['Reading Assistant', '*']],
       ],
     },
   ],

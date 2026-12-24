@@ -6,7 +6,7 @@ import type { SecurityLoadResult } from '../../../security';
 import { AuthStory, storyAccount, populatedInventory, button, waitFor } from '../../support/auth-story';
 
 export default {
-  title: 'Account/Connected Applications/Connected Application Return',
+  title: 'Account/Connected Applications/Revoke Access',
   id: 'pages-account-connected-application-return',
 };
 
@@ -33,6 +33,7 @@ function canvas(children: ReactNode) {
 }
 
 export const CurrentReview = {
+  name: 'Review access before removal',
   render: () => (
     <AuthStory>
       {canvas(<SecurityPage initial={initial} identitySource={identitySource} inventorySource={populatedInventory} />)}
@@ -48,6 +49,7 @@ export const CurrentReview = {
 };
 
 export const UnknownReturn = {
+  name: 'Removal outcome unknown',
   render: () => (
     <AuthStory mode="unknown">
       {canvas(<SecurityPage initial={initial} identitySource={identitySource} inventorySource={populatedInventory} />)}

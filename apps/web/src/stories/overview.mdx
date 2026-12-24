@@ -1,3 +1,4 @@
+import './overview.css';
 import { Meta } from '@storybook/addon-docs/blocks';
 import { BuildMetadata } from './build-metadata';
 
@@ -5,138 +6,182 @@ import { BuildMetadata } from './build-metadata';
 
 # Storybook catalogue
 
-Use **Find components** to search for a page, component or example. On a phone, tap the menu at the bottom left first.
-Try “Studio mail login” under **Vault → Items → Logins**.
+Open a sample visit. Use Back to return.
 
-## Open a story
+<nav className="catalogue-directory" aria-label="Catalogue examples">
+  <div className="catalogue-labels" aria-hidden="true">
+    <span>Catalogue</span>
+    <span>Start here</span>
+    <span>Try a harder task</span>
+  </div>
+  <div className="catalogue-row">
+    <h3>Web</h3>
+    <a href="/?path=/story/pages-library-entries--signed-in" target="_parent">Personal library</a>
+    <a href="/?path=/story/pages-library-entries--filtered-empty" target="_parent">Clear a filter</a>
+  </div>
+  <div className="catalogue-row">
+    <h3>Account Web</h3>
+    <a href="/?path=/story/account_account-site-home--signed-in" target="_parent">Account home</a>
+    <a href="/?path=/story/account_pages-account-consent-permissions--unnamed-applications" target="_parent">Check unnamed apps</a>
+  </div>
+  <div className="catalogue-row">
+    <h3>Vault</h3>
+    <a href="/?path=/story/vault_everyday--studio-accounts" target="_parent">Studio mail login</a>
+    <a href="/?path=/story/vault_sync--two-conflicting-edits" target="_parent">Compare two edits</a>
+  </div>
+  <div className="catalogue-row">
+    <h3>Launcher</h3>
+    <a href="/?path=/story/launcher_library-installed-games--returning-player" target="_parent">Launcher library</a>
+    <a href="/?path=/story/launcher_hosts-launcher-package-install-review--catalogue-unavailable" target="_parent">Retry install review</a>
+  </div>
+  <div className="catalogue-row">
+    <h3>Browser Extensions</h3>
+    <a href="/?path=/story/browser_connect-side-panel--saved-conversations" target="_parent">Saved chats</a>
+    <a href="/?path=/story/browser_website-integration-web-clipper--changed-passage" target="_parent">Check a changed clip</a>
+  </div>
+  <div className="catalogue-row">
+    <h3>UI Library</h3>
+    <a href="/?path=/story/ui_forms-entity-picker--search-as-you-type" target="_parent">Subject search</a>
+    <a href="/?path=/story/ui_forms-entity-picker--select-with-keyboard" target="_parent">Select by keyboard</a>
+  </div>
+</nav>
 
-- **Web** · <a href="/?path=/story/pages-discovery-home--signed-in" target="_parent">Home feed</a> · <a href="/?path=/story/pages-discovery-search--signed-out" target="_parent">Search results</a> · <a href="/?path=/story/pages-library-entries--state-selector" target="_parent">Library</a>
-- **Account Web** · <a href="/?path=/story/account_account-site-home--signed-in" target="_parent">Home</a> · <a href="/?path=/story/account_pages-account-account-security--owner" target="_parent">Security</a>
-- **Vault** · <a href="/?path=/story/vault_everyday--studio-accounts" target="_parent">Studio mail login</a> · <a href="/?path=/story/vault_authenticator--all-vaults" target="_parent">Authenticator</a> · <a href="/?path=/story/vault_items-recovery-codes--spent-recovery-code" target="_parent">Recovery codes</a> · <a href="/?path=/story/vault_items-trash--deleted-note" target="_parent">Trash</a>
-- **Launcher** · <a href="/?path=/story/launcher_library-installed-games--returning-player" target="_parent">Launcher library</a>
-- **Browser Extensions** · <a href="/?path=/story/browser_connect-side-panel--saved-conversations" target="_parent">Saved conversations</a>
-- **UI Library** · <a href="/?path=/docs/ui_overview--docs" target="_parent">Overview</a>
+In **Find components**, try “Studio mail login”. On a phone, open the bottom left menu first.
+Reset **Tag filters** if an example is missing.
 
-## Follow a journey
+## Explore by task
 
-Use controls inside the preview to keep your place. Opening another story starts a fresh visit with recorded responses or illustrative data.
+<nav className="catalogue-groups" aria-label="Explore by task">
+  <div>
+    <h3>Find a book</h3>
+    <a href="/?path=/story/pages-discovery-home--signed-in" target="_parent">Web home</a>
+    <a href="/?path=/story/pages-discovery-search--signed-out" target="_parent">Search results</a>
+    <a href="/?path=/story/pages-discover-search-history--synced-history" target="_parent">Search history</a>
+    <a href="/?path=/story/zones-books--home" target="_parent">Books home</a>
+    <a href="/?path=/story/pages-books-catalogue--anonymous-browse" target="_parent">Books catalogue</a>
+    <a href="/?path=/story/pages-library-books--rich-member" target="_parent">Book details</a>
+  </div>
+  <div>
+    <h3>Read and organize</h3>
+    <a href="/?path=/story/pages-books-catalogue--member-shelf-handoff" target="_parent">Save a book to your shelf</a>
+    <a href="/?path=/story/patterns-library-continue-reader--region-navigation" target="_parent">Continue Reading</a>
+    <a href="/?path=/story/patterns-collection-editor--details" target="_parent">Collection Editor</a>
+    <a href="/?path=/story/pages-collections-showcase--mixed-media" target="_parent">Mixed collection</a>
+    <a href="/?path=/story/pages-library-entries--state-selector" target="_parent">Filter by reading state</a>
+  </div>
+  <div>
+    <h3>Write and publish</h3>
+    <a href="/?path=/story/pages-studio-entry--drafts" target="_parent">Studio drafts</a>
+    <a href="/?path=/story/book-works-review-composer--write-a-review" target="_parent">Write a book review</a>
+    <a href="/?path=/story/patterns-community-realm-publications--later-items" target="_parent">Realm Publications</a>
+  </div>
+  <div>
+    <h3>Plan an evening</h3>
+    <a href="/?path=/story/zones-candidates-anime--admitted-preview-deferred" target="_parent">Anime home</a>
+    <a href="/?path=/story/zones-candidates-anime--index" target="_parent">Anime catalogue</a>
+    <a href="/?path=/story/zones-candidates-anime--after-dark" target="_parent">After dark</a>
+    <a href="/?path=/story/pages-library-anime--series" target="_parent">Seasons and episodes</a>
+    <a href="/?path=/story/zones-game--home" target="_parent">Game Zone</a>
+    <a href="/?path=/story/zones-candidates-manga--admitted-preview" target="_parent">Manga</a>
+  </div>
+  <div>
+    <h3>Explore a world</h3>
+    <a href="/?path=/story/zones-work-encyclopedia--home" target="_parent">Siltglass Meridian Wiki</a>
+    <a href="/?path=/story/zones-work-encyclopedia--timeline" target="_parent">Trace the missing hour</a>
+    <a href="/?path=/story/pages-community-realm-board--home" target="_parent">Little Prince Readers</a>
+    <a href="/?path=/story/realms-readers-across-languages--home" target="_parent">Realm - Readers Across Languages</a>
+  </div>
+  <div>
+    <h3>Browse directories</h3>
+    <a href="/?path=/story/discover-browse-by-type--home" target="_parent">Discover</a>
+    <a href="/?path=/story/zones-realm-directory--home" target="_parent">Realms discovery home</a>
+    <a href="/?path=/story/zones-zone-directory--home" target="_parent">Zones discovery home</a>
+    <a href="/?path=/story/zones-software--audio-editing-on-linux" target="_parent">Audio tools for Linux</a>
+    <a href="/?path=/story/discovery-browse-lists-configured-type-list--filtered-preview" target="_parent">Configured list</a>
+  </div>
+  <div>
+    <h3>Manage access</h3>
+    <a href="/?path=/story/account_pages-account-account-security--owner" target="_parent">Security</a>
+    <a href="/?path=/story/vault_authenticator--all-vaults" target="_parent">Authenticator</a>
+    <a href="/?path=/story/vault_items-recovery-codes--spent-recovery-code" target="_parent">Check a spent recovery code</a>
+    <a href="/?path=/story/vault_items-trash--deleted-note" target="_parent">Recover a deleted note</a>
+    <a href="/?path=/story/vault_history--before-password-rotation" target="_parent">Inspect an earlier password</a>
+  </div>
+  <div>
+    <h3>Install and share</h3>
+    <a href="/?path=/story/launcher_hosts-launcher-package-install-review--changes-ready" target="_parent">Review package changes</a>
+    <a href="/?path=/story/browser_website-integration-web-clipper--wikipedia-passage" target="_parent">Clip a Wikipedia passage</a>
+    <a href="/?path=/story/browser_scripts-manager--catalogue" target="_parent">Scripts catalogue</a>
+  </div>
+  <div>
+    <h3>Run the platform</h3>
+    <a href="/?path=/story/account-account-access-staff-tools--responsibilities" target="_parent">Staff workspace</a>
+    <a href="/?path=/story/staff-moderation-my-tasks--accept-handoff" target="_parent">Accept a case handoff</a>
+    <a href="/?path=/story/staff-platform-staff-permissions--assign-account-duty" target="_parent">Delegate an account duty</a>
+  </div>
+</nav>
 
-- **Find a book.** Compare Trending and Popular on <a href="/?path=/story/zones-books--home" target="_parent">Books home</a>.
-  Open a chapter from Latest Chapters, or try the final page of the
-  <a href="/?path=/story/pages-books-catalogue--anonymous-browse" target="_parent">Books catalogue</a>.
-  Open a book and return to its original row.
-- **Write a review.** Open the <a href="/?path=/story/book-works-review-composer--write-a-review" target="_parent">review composer</a>
-  to check the selected work, choose a publication destination and decide whether to cite a rating.
-- **Plan an evening.** Browse <a href="/?path=/story/zones-candidates-anime--admitted-preview-deferred" target="_parent">Anime home</a>
-  by broadcast week, quarter or runtime. Compare the
-  <a href="/?path=/story/zones-candidates-anime--index" target="_parent">Anime catalogue</a>
-  with the <a href="/?path=/story/zones-candidates-anime--after-dark" target="_parent">After dark</a> pairing.
-  The <a href="/?path=/story/pages-library-anime--series" target="_parent">series page</a> owns seasons, episodes and credits.
-- **Investigate a fictional world.** Open the independent
-  <a href="/?path=/story/zones-work-encyclopedia--home" target="_parent">Siltglass Meridian Wiki</a>.
-  Find a character by first appearance or trace the missing hour from the
-  <a href="/?path=/story/zones-work-encyclopedia--timeline" target="_parent">timeline</a> to a passage in a volume.
-- **Choose an edition together.** Visit <a href="/?path=/story/pages-community-realm-board--home" target="_parent">Little Prince Readers</a>,
-  open the edition discussion and follow its Realm link back. Compare the community’s selection with a
-  <a href="/?path=/story/pages-collections-showcase--mixed-media" target="_parent">mixed collection</a>.
-- **Write or read.** Visit <a href="/?path=/story/pages-studio-entry--drafts" target="_parent">Studio drafts</a>
-  or start a <a href="/?path=/story/pages-books-catalogue--member-shelf-handoff" target="_parent">member Library visit</a>
-  and follow a result to the reader’s shelf.
-- **Return to a game.** Search the Launcher library,
-  favorite a title or open the Night Train journal. The
-  <a href="/?path=/docs/launcher_overview--docs" target="_parent">Launcher guide</a> explains the desktop fixtures.
-  <a href="/?path=/story/launcher_hosts-launcher-package-install-review--changes-ready" target="_parent">Review an installation</a>
-  before confirming its dependency update.
-- **Run the platform.** Open the <a href="/?path=/story/account-account-access-staff-tools--responsibilities" target="_parent">Staff workspace</a>
-  to review reports, verify accounts, publish catalogue changes or manage public availability.
-  Follow a <a href="/?path=/story/staff-moderation-my-tasks--accept-handoff" target="_parent">case handoff</a> or
-  <a href="/?path=/story/staff-platform-staff-permissions--assign-account-duty" target="_parent">delegate an account duty</a>.
-  Browse **Staff** for individual queues and recovery states.
-- **Manage an account.** Open Account Security from Account Home.
-  The <a href="/?path=/docs/account_overview--docs" target="_parent">Account Web guide</a> covers sign-in and recovery.
-- **Bring research into REZICS.** Open saved conversations
-  or clip a <a href="/?path=/story/browser_website-integration-web-clipper--wikipedia-passage" target="_parent">passage from an article</a>.
-  Review a release in the <a href="/?path=/story/browser_scripts-manager--catalogue" target="_parent">Scripts catalogue</a>.
-  The <a href="/?path=/docs/browser_overview--docs" target="_parent">Browser Extensions guide</a> explains the simulated device.
-- **Recover an earlier login.** In Vault, compare <a href="/?path=/story/vault_sync--two-conflicting-edits" target="_parent">two device edits</a>
-  or inspect the <a href="/?path=/story/vault_history--before-password-rotation" target="_parent">earlier password</a>.
-  The <a href="/?path=/docs/vault_overview--docs" target="_parent">Vault guide</a> explains which actions are simulated.
+## Shared components
 
-## Browse by feature
+<nav className="catalogue-groups" aria-label="Shared components">
+  <div>
+    <h3>Build a page</h3>
+    <a href="/?path=/story/ui_actions-button--default" target="_parent">Button</a>
+    <a href="/?path=/story/ui_media-cover--states" target="_parent">Cover</a>
+    <a href="/?path=/story/ui_editor-reading-document-body--text-profile" target="_parent">Document Body</a>
+    <a href="/?path=/docs/discovery-directories-discovery-card--docs" target="_parent">Discovery Card</a>
+    <a href="/?path=/story/discover-search-result-components--subjects" target="_parent">Search result components</a>
+  </div>
+  <div>
+    <h3>Browse a shelf</h3>
+    <a href="/?path=/story/ui_media-cover-card--grid" target="_parent">Cover Card</a>
+    <a href="/?path=/story/ui_media-cover-card--row" target="_parent">Work Shelf</a>
+    <a href="/?path=/story/ui_media-cover-card--fixed-shelf" target="_parent">Fixed Work Shelf</a>
+    <a href="/?path=/story/ui_data-display-section-carousel--reading-shelf" target="_parent">Work Shelf Carousel</a>
+  </div>
+  <div>
+    <h3>Manage a shelf</h3>
+    <a href="/?path=/story/ui_data-display-shelves-list-row--independent-controls" target="_parent">Shelf List Row</a>
+    <a href="/?path=/story/ui_data-display-shelf-table--editable" target="_parent">Shelf Table</a>
+    <a href="/?path=/story/ui_data-display-shelf-page--configurable" target="_parent">Shelf Toolbar</a>
+    <a href="/?path=/story/ui_actions-shelf-selection--selection" target="_parent">Selection Bar</a>
+  </div>
+  <div>
+    <h3>Present results</h3>
+    <a href="/?path=/docs/ui_shadcn-card--docs" target="_parent">Content Section</a>
+    <a href="/?path=/story/ui_data-display-content-item--composed" target="_parent">Content Item</a>
+    <a href="/?path=/story/ui_data-display-list-row--selection-and-controls" target="_parent">List Row</a>
+    <a href="/?path=/docs/ui_data-display-list-presentation--docs" target="_parent">List Presentation</a>
+    <a href="/?path=/story/ui_data-display-search-result--with-match-and-credit" target="_parent">Search Result</a>
+  </div>
+  <div>
+    <h3>Act on content</h3>
+    <a href="/?path=/story/ui_actions-content-actions--menu-keyboard" target="_parent">Content Actions</a>
+    <a href="/?path=/story/patterns-feed-action-bar--signed-in" target="_parent">Reaction Bar</a>
+    <a href="/?path=/story/ui_overlays-report-dialog--report-reasons" target="_parent">Report Dialog</a>
+    <a href="/?path=/story/ui_overlays-responsive-dialog--draft" target="_parent">Responsive Dialog</a>
+  </div>
+  <div>
+    <h3>Explain missing data</h3>
+    <a href="/?path=/docs/ui_feedback-empty-state--docs" target="_parent">Empty State</a>
+    <a href="/?path=/story/ui_feedback-tombstone--unavailable-states" target="_parent">Deleted and withheld content</a>
+  </div>
+</nav>
 
+## Catalogue guides
+
+<nav className="catalogue-groups" aria-label="Catalogue guides">
+  <div className="catalogue-guides">
+    <a href="/?path=/docs/account_overview--docs" target="_parent">Account Web guide</a>
+    <a href="/?path=/docs/vault_overview--docs" target="_parent">Vault guide</a>
+    <a href="/?path=/docs/launcher_overview--docs" target="_parent">Launcher guide</a>
+    <a href="/?path=/docs/browser_overview--docs" target="_parent">Browser Extensions guide</a>
+    <a href="/?path=/docs/ui_overview--docs" target="_parent">UI guide</a>
+  </div>
+</nav>
+
+In **Account home**, set **identity** to **recovers-on-retry** in Controls and choose **Retry account check**.
 The [coverage map](https://github.com/rezics/rezics-next/blob/dev/docs/development/page-stories.md) tracks implemented and pending outcomes.
-
-- **Product pages and workflows** live under their product area and feature. Find the
-  <a href="/?path=/story/patterns-collection-editor--details" target="_parent">
-    Collection Editor
-  </a>
-  under Library → Collections.
-- **General-purpose components** live under **UI Library** in the sidebar.
-  Find <a href="/?path=/story/ui_actions-button--default" target="_parent">Button</a> under Actions,
-  <a href="/?path=/story/ui_media-cover--states" target="_parent">
-    Cover
-  </a>
-  under Media, and
-  <a href="/?path=/story/ui_editor-reading-document-body--text-profile" target="_parent">
-    Document Body
-  </a>
-  under Editor → Reading.
-
-Search by feature or story name. Open **Tag filters** to narrow the sidebar and search results. Try the
-`illustrative` tag with “Exact Saved Version Review” to find a labelled fixture. Reset filters before returning
-to the full catalogue. Hidden regression stories run separately from the sidebar review.
-
-## Realms and Zones
-
-- **Browse by type.** Open <a href="/?path=/story/discover-browse-by-type--home" target="_parent">Discover</a>
-  to find a Zone, Realm, work or creator.
-- **Realms.** Start at the <a href="/?path=/story/zones-realm-directory--home" target="_parent">Realms discovery home</a> or browse the
-  <a href="/?path=/story/realms-readers-across-languages--home" target="_parent">
-    Realm - Readers Across Languages
-  </a>
-  for Home, Categories and Catalogue.
-- **Zones.** Start at the <a href="/?path=/story/zones-zone-directory--home" target="_parent">Zones discovery home</a> or browse
-  the <a href="/?path=/story/zones-game--home" target="_parent">Game Zone</a>. Compare local co-op with
-  <a href="/?path=/story/zones-software--audio-editing-on-linux" target="_parent">audio tools for Linux</a>
-  or browse <a href="/?path=/story/zones-candidates-manga--admitted-preview" target="_parent">Manga</a> by publication status.
-- **Discovery Card.** See the card used by both directories in
-  <a href="/?path=/docs/discovery-directories-discovery-card--docs" target="_parent">
-    Discover → Components
-  </a>
-  .
-
-The editorial homes and named sites use illustrative data. Public Home and All Zones or All Realms exercise the routed inventory.
-
-## Pages and shared results
-
-- <a href="/?path=/story/pages-library-books--rich-member" target="_parent">Book work page</a> opens one work with its details, editions and reading destinations. Book → Works groups examples by reader task, including comparing editions, rating a book and exploring a series.
-- <a href="/?path=/story/discovery-browse-lists-configured-type-list--filtered-preview" target="_parent">Configured list</a> opens a bounded catalogue window under Lists.
-- <a href="/?path=/story/discover-search-result-components--subjects" target="_parent">Search result components</a> shows individual result types with synthetic data.
-
-## Shared components by task
-
-- Browse works with <a href="/?path=/story/ui_media-cover-card--grid" target="_parent">Cover Card</a>,
-  <a href="/?path=/story/ui_media-cover-card--row" target="_parent">Work Shelf</a> and
-  <a href="/?path=/story/ui_media-cover-card--fixed-shelf" target="_parent">Fixed Work Shelf</a>.
-  See the loaded window in <a href="/?path=/story/patterns-library-continue-reader--region-navigation" target="_parent">Continue Reading</a>
-  and explicit continuation in <a href="/?path=/story/patterns-community-realm-publications--later-items" target="_parent">Realm Publications</a>.
-  The <a href="/?path=/story/ui_data-display-section-carousel--reading-shelf" target="_parent">Work Shelf Carousel</a> shows automatic continuation with fixtures.
-- Read sections and results with <a href="/?path=/docs/ui_shadcn-card--docs" target="_parent">Content Section</a>,
-  <a href="/?path=/story/ui_data-display-content-item--composed" target="_parent">Content Item</a>,
-  <a href="/?path=/story/ui_data-display-list-row--selection-and-controls" target="_parent">List Row</a>,
-  <a href="/?path=/docs/ui_data-display-list-presentation--docs" target="_parent">List Presentation</a> and
-  <a href="/?path=/story/ui_data-display-search-result--with-match-and-credit" target="_parent">Search Result</a>.
-- Manage a shelf with <a href="/?path=/story/ui_data-display-shelves-list-row--independent-controls" target="_parent">Shelf List Row</a>,
-  <a href="/?path=/story/ui_data-display-shelf-table--editable" target="_parent">Shelf Table</a>,
-  <a href="/?path=/story/ui_data-display-shelf-page--configurable" target="_parent">Shelf Toolbar</a> and
-  <a href="/?path=/story/ui_actions-shelf-selection--selection" target="_parent">Selection Bar</a>.
-- Act on content with <a href="/?path=/story/ui_actions-content-actions--menu-keyboard" target="_parent">Content Actions</a>,
-  <a href="/?path=/story/patterns-feed-action-bar--signed-in" target="_parent">Reaction Bar</a> and
-  <a href="/?path=/story/ui_overlays-report-dialog--report-reasons" target="_parent">Report Dialog</a>.
-- Choose an item or recover a result with <a href="/?path=/story/ui_forms-entity-picker--select-with-keyboard" target="_parent">Entity Picker</a>,
-  <a href="/?path=/story/ui_overlays-responsive-dialog--draft" target="_parent">Responsive Dialog</a>,
-  <a href="/?path=/docs/ui_feedback-empty-state--docs" target="_parent">Empty State</a> and
-  <a href="/?path=/story/ui_feedback-tombstone--unavailable-states" target="_parent">Tombstone</a>.
 
 ## Review and share a state
 
