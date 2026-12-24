@@ -66,7 +66,6 @@ type Ready = Extract<LiteraryRead, { ok: true }>;
 type InitialRow = { id: string; statement: StatementInput };
 const editableInitialFacts = () => true;
 const keyboardFocus = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
-const touchAction = 'max-md:w-full pointer-coarse:w-full';
 const disclosureSummary = `min-h-7 min-w-0 cursor-pointer break-words text-xl font-semibold ${keyboardFocus} [overflow-wrap:anywhere]`;
 
 const initialAction = `ui-control ${keyboardFocus} max-md:w-full pointer-coarse:w-full`;
@@ -1007,83 +1006,107 @@ function LiteraryCorrection({
   if (observation.current.visible !== visible) observation.current = { visible, token: {} };
   const token = observation.current.token;
   const canOpen = () => lifetime.active() && visible && observation.current.token === token;
+  const reloadButton = useRef<HTMLButtonElement>(null);
+  const keyboardReload = useRef(false);
+  useLayoutEffect(() => {
+    if (!keyboardReload.current || pending || fetching) return;
+    keyboardReload.current = false;
+    const button = reloadButton.current;
+    if (button && button.ownerDocument.activeElement === button.ownerDocument.body) button.focus();
+  }, [pending, fetching]);
+  const reloadFields = (
+    <Button
+      ref={reloadButton}
+      variant="ghost"
+      size="sm"
+      className="ui-control-sm"
+      disabled={fetching || pending}
+      onClick={(event) => {
+        keyboardReload.current = event.detail === 0;
+        reload();
+      }}
+    >
+      {m.correction_reload({}, o)}
+    </Button>
+  );
   const privateFields = privateRead?.current
     ? literaryFields(privateRead.release, privateRead.current.public.subject.type, locale)
     : undefined;
   return (
     <CatalogueCurrentReading visible={visible} ready={visible} revision={revision}>
-      <article className="mx-auto min-w-0 w-full max-w-4xl space-y-6 py-6">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0 flex-1 basis-64">{heading}</div>
-          <Button variant="outline" className={touchAction} disabled={fetching} onClick={reload}>
-            {m.correction_reload({}, o)}
-          </Button>
-        </div>
+      <article className="mx-auto min-w-0 w-full max-w-4xl space-y-3 py-3">
+        {!subject && (
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            {heading}
+            {reloadFields}
+          </div>
+        )}
         {pending && <p role="status">{m.candidate_loading({}, o)}</p>}
         {!current && !pending && <EditorFailure locale={locale} reason={failure ?? 'unavailable'} />}
         {subject && read && (
-          <>
-            <WorkIdentity
-              subject={subject}
-              release={read.release}
-              locale={locale}
-              name={m.literary_identity({}, o)}
-              href={href}
-              help={
-                <>
-                  <p>{m.literary_intro({}, o)}</p>
-                  <p>{m.literary_grain({}, o)}</p>
-                  <p>{m.facts_intro({}, o)}</p>
-                </>
-              }
-            >
-              {visit && (
-                <a className={workLink} href={visit.source}>
-                  {m.literary_visit_return({}, o)}
-                </a>
-              )}
-              <a className={workLink} href={`${href}/changes`}>
-                {m.changes_title({}, o)}
+          <WorkIdentity
+            heading="h1"
+            actions={reloadFields}
+            subject={subject}
+            release={read.release}
+            locale={locale}
+            name={m.literary_identity({}, o)}
+            href={href}
+            help={
+              <>
+                <p>{m.literary_intro({}, o)}</p>
+                <p>{m.literary_grain({}, o)}</p>
+                <p>{m.facts_intro({}, o)}</p>
+              </>
+            }
+          >
+            {visit && (
+              <a className={workLink} href={visit.source}>
+                {m.literary_visit_return({}, o)}
               </a>
-              {subject.type === 'schema:Book' && <PublicationEditorEntry work={subject.id} locale={locale} />}
-            </WorkIdentity>
-            {visible && privateFields && (
-              <WorkSections
-                title={m.literary_title({}, o)}
-                locale={locale}
-                sections={[
-                  { id: section + '-bibliography', label: m.literary_bibliography({}, o) },
-                  ...(privateFields.relations.length
-                    ? [{ id: section + '-relations', label: m.literary_relations({}, o) }]
-                    : []),
-                  ...(privateFields.authored.length
-                    ? [{ id: section + '-authored', label: m.authored_title({}, o) }]
-                    : []),
-                  ...(subject.type === 'schema:Book'
-                    ? [{ id: section + '-publication', label: m.rw_works_publication({}, o) }]
-                    : []),
-                ]}
-              />
             )}
-          </>
+            <a className={workLink} href={`${href}/changes`}>
+              {m.changes_title({}, o)}
+            </a>
+            {subject.type === 'schema:Book' && <PublicationEditorEntry work={subject.id} locale={locale} />}
+          </WorkIdentity>
         )}
         {current && session !== 'signed-in' && (
           <EditorFailure locale={locale} reason={session === 'signed-out' ? 'denied' : 'unavailable'} />
         )}
         {session === 'signed-in' && privateRead?.current && (
           <>
-            {visible && current && (
-              <LiteraryCurrentAssertionInspection
-                read={current}
-                locale={locale}
-                visit={visit}
-                reader={reader}
-                effectiveReader={() => lifetime.reader}
-                revision={revision}
-                active={canOpen}
-                refresh={facts.read}
-                observe={observe}
-              />
+            {visible && current && privateFields && subject && (
+              <div className="flex min-w-0 flex-wrap items-start gap-x-6 border-y border-border">
+                <WorkSections
+                  compact
+                  title={title.text || m.subject_value_unlabelled({}, o)}
+                  locale={locale}
+                  sections={[
+                    { id: section + '-bibliography', label: m.literary_bibliography({}, o) },
+                    ...(privateFields.relations.length
+                      ? [{ id: section + '-relations', label: m.literary_relations({}, o) }]
+                      : []),
+                    ...(privateFields.authored.length
+                      ? [{ id: section + '-authored', label: m.authored_title({}, o) }]
+                      : []),
+                    ...(subject.type === 'schema:Book'
+                      ? [{ id: section + '-publication', label: m.rw_works_publication({}, o) }]
+                      : []),
+                  ]}
+                />
+                <LiteraryCurrentAssertionInspection
+                  read={current}
+                  locale={locale}
+                  visit={visit}
+                  reader={reader}
+                  effectiveReader={() => lifetime.reader}
+                  revision={revision}
+                  active={canOpen}
+                  refresh={facts.read}
+                  observe={observe}
+                />
+              </div>
             )}
             <section
               aria-label={visible ? m.literary_bibliography({}, o) : undefined}
