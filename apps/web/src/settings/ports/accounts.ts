@@ -20,6 +20,7 @@ export interface AccountSessionSource {
   subscribe(changed: (removed: boolean) => void): () => void;
 }
 export interface AccountsCapability {
+  readonly PublishedProfile?: import('react').ComponentType<{ accountId: string; handle: string | null }>;
   readonly session: AccountSession;
   readonly sessionSource: AccountSessionSource | undefined;
   readonly profileHref: (accountId: string) => string | null;

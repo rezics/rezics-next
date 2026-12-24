@@ -3,6 +3,7 @@ import { workAudienceFixtures } from './support/work-audience-fixture';
 import { StorySavedResources } from './support/story-saved-resources';
 import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
+import { PublishedProfile } from '../accounts/public-profile/reader-presentation/published-profile';
 import { accountProfileHref } from '../accounts/profile-editor/address';
 import { selectHomeFeedStory, type HomeFeedStory } from '../kernel/fake/home-feed-stories';
 import { prepareZoneFollow } from '../kernel/fake/zone-follow';
@@ -330,7 +331,7 @@ export function PatternStory({
     <PatternChildren.Provider value={children}>
       <QueryClientProvider client={queryClient}>
         <DefaultReaderProvider>
-          <NativeAccountsProvider profileHref={accountProfileHref}>
+          <NativeAccountsProvider PublishedProfile={PublishedProfile} profileHref={accountProfileHref}>
             <RouterProvider router={router} />
           </NativeAccountsProvider>
         </DefaultReaderProvider>

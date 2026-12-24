@@ -339,6 +339,8 @@ type PreviewReads = { editor: boolean[]; pages: boolean[]; personal: string[] };
 let previewReads: PreviewReads | undefined;
 
 function prepareVisitorPreview() {
+  const currentPage = structuredClone(publishedProfile);
+  const currentAccount = currentPage.reads.r1.body.accounts[0]!;
   const previousFetch = globalThis.fetch;
   const reads: PreviewReads = { editor: [], pages: [], personal: [] };
   previewReads = reads;
@@ -347,6 +349,14 @@ function prepareVisitorPreview() {
     if (url.origin !== storyKernelOrigin) return previousFetch(input, init);
     const request = new Request(input, init);
     const authenticated = request.headers.has('authorization');
+    if (request.method === 'PATCH' && url.pathname === `/v1/accounts/${published.id}`) {
+      if (!authenticated) return Response.json({ code: 'authentication_required' }, { status: 401 });
+      const patch = await request.json();
+      if (typeof patch.displayName !== 'string' || Object.keys(patch).length !== 1)
+        return Response.json({ code: 'invalid_patch' }, { status: 400 });
+      currentAccount.displayName = patch.displayName;
+      return Response.json({ accountId: published.id });
+    }
     if (request.method === 'GET' && url.pathname === `/v1/accounts/${published.id}/profile`) {
       reads.editor.push(authenticated);
       if (!authenticated) return Response.json({ code: 'authentication_required' }, { status: 401 });
@@ -355,7 +365,7 @@ function prepareVisitorPreview() {
           id: published.id,
           kind: 'actor',
           handle: published.handle,
-          displayName: published.displayName,
+          displayName: currentAccount.displayName,
           bio: ownerBiography,
           links: [],
           avatar: null,
@@ -391,7 +401,7 @@ function prepareVisitorPreview() {
             },
           });
         }
-        return Response.json(publishedProfile);
+        return Response.json(currentPage);
       }
     }
     if (
@@ -399,7 +409,7 @@ function prepareVisitorPreview() {
       url.pathname === '/v1/accounts' &&
       (url.searchParams.get('ids') === published.id || url.searchParams.get('handle') === published.handle)
     )
-      return Response.json({ accounts: [published], next: null });
+      return Response.json({ accounts: [currentAccount], next: null });
     if (request.method === 'POST' && url.pathname === '/v1/viewerActions') {
       const body: unknown = await request.clone().json();
       if (
@@ -478,4 +488,35 @@ export const VisitorPreview: Story = {
     await waitFor(() => expect(trigger).toHaveFocus());
     await expect(biography()).toHaveValue(ownerBiography);
   },
+};
+
+export const SettingsVisitorPreview: Story = {
+  play: async (context) => {
+    await VisitorPreview.play!(context);
+    const view = within(context.canvasElement);
+    const name = view.getByRole('textbox', { name: m.settings_profile_display_name() });
+    const updated = 'Haruka Lane';
+    await userEvent.clear(name);
+    await userEvent.type(name, updated);
+    await userEvent.click(view.getByRole('button', { name: m.settings_profile_save() }));
+    await view.findByText(m.settings_saved());
+    const trigger = await view.findByRole('button', { name: m.settings_profile_visitor_preview() });
+    await userEvent.click(trigger);
+    const body = within(context.canvasElement.ownerDocument.body);
+    const dialog = within(await body.findByRole('dialog', { name: m.settings_profile_visitor_preview() }));
+    await dialog.findByRole('heading', { level: 1, name: updated });
+    await expect(previewReads?.pages).toEqual([false, false]);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(name).toHaveValue(updated);
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={published.id}
+      path="/settings#profile"
+      credentialMode="session"
+      prepareFixture={prepareVisitorPreview}
+    />
+  ),
 };

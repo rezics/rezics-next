@@ -15,29 +15,31 @@ export default meta;
 type Story = StoryObj;
 const selfProfileWrites: Promise<unknown>[] = [];
 
+function recordSelfWrites() {
+  selfProfileWrites.length = 0;
+  const original = globalThis.fetch;
+  function recordSelf(...[input, init]: Parameters<typeof fetch>) {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+    if (
+      url.origin !== storyKernelOrigin ||
+      method.toUpperCase() !== 'PATCH' ||
+      !/^\/v1\/accounts\/[^/]+$/.test(url.pathname)
+    )
+      return original(input, init);
+    const request = new Request(input, init);
+    selfProfileWrites.push(request.clone().json());
+    return original(request);
+  }
+  globalThis.fetch = Object.assign(recordSelf, { preconnect: original.preconnect });
+  return () => {
+    if (globalThis.fetch === recordSelf) globalThis.fetch = original;
+  };
+}
 export const Self: Story = {
-  beforeEach: () => {
-    selfProfileWrites.length = 0;
-    const original = globalThis.fetch;
-    function recordSelf(...[input, init]: Parameters<typeof fetch>) {
-      const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-      const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
-      if (
-        url.origin !== storyKernelOrigin ||
-        method.toUpperCase() !== 'PATCH' ||
-        !/^\/v1\/accounts\/[^/]+$/.test(url.pathname)
-      )
-        return original(input, init);
-      const request = new Request(input, init);
-      selfProfileWrites.push(request.clone().json());
-      return original(request);
-    }
-    globalThis.fetch = Object.assign(recordSelf, { preconnect: original.preconnect });
-    return () => {
-      if (globalThis.fetch === recordSelf) globalThis.fetch = original;
-    };
-  },
-  render: () => <PageStory visitor="Signed In" path="/settings?profile=self#profile" />,
+  render: () => (
+    <PageStory visitor="Signed In" path="/settings?profile=self#profile" prepareFixture={recordSelfWrites} />
+  ),
   play: async (context) => {
     await pageReady(context);
     const profile = within(
@@ -87,6 +89,8 @@ export const Handleless: Story = {
     );
     const name = await profile.findByRole('textbox', { name: m.settings_profile_display_name() });
     await expect(name).toHaveValue('Avery Reader');
+    await expect(profile.getByText(m.managed_handleless())).toBeVisible();
+    await expect(profile.queryByRole('button', { name: m.settings_profile_visitor_preview() })).toBeNull();
     await expect(profile.getByRole('textbox', { name: m.settings_profile_biography() })).not.toHaveValue('');
     await userEvent.clear(name);
     await userEvent.type(name, 'Handleless Reader');

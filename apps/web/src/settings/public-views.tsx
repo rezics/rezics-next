@@ -10,7 +10,7 @@ import {
 import { Field, FieldContent, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Switch } from '@rezics/ui/shadcn/switch';
 import { m } from '../paraglide/messages.js';
-import { ProfileFeedback } from './profile';
+import { ProfileFeedback, PublishedProfileActions } from './profile';
 import { usePublicActivityNavigation } from './profile-navigation';
 import { profileChanges, profilePatchAdmitted, profileFieldAdmitted } from './profile-model';
 import type { ProfileEditor } from './profile-write';
@@ -58,15 +58,12 @@ export function PublicViewsCard({
   };
   return (
     <ContentSection>
-      <ContentSectionHeader className="space-y-3">
+      <ContentSectionHeader className="space-y-1">
         <ContentSectionTitle>
           <h2>{m.settings_public_activity_heading()}</h2>
         </ContentSectionTitle>
         <ContentSectionDescription className="max-w-3xl leading-6">
-          {m.settings_public_activity_text()}
-        </ContentSectionDescription>
-        <ContentSectionDescription className="max-w-3xl leading-6">
-          {m.settings_profile_visibility_help()}
+          {m.settings_public_activity_text()} {m.settings_profile_visibility_help()}
         </ContentSectionDescription>
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-5" aria-busy={busy}>
@@ -74,7 +71,7 @@ export function PublicViewsCard({
           {profile ? (
             <div className="divide-y divide-border">
               {(['posts', 'reviews', 'collections', 'realms'] as const).map((view) => (
-                <label key={view} htmlFor={`${ids}-${view}`} className="block w-full cursor-pointer py-2">
+                <label key={view} htmlFor={`${ids}-${view}`} className="block w-full cursor-pointer py-3.5">
                   <Field orientation="horizontal">
                     <FieldContent className="min-w-0 flex-1">
                       <FieldTitle className="whitespace-normal break-words">{viewLabels[view]}</FieldTitle>
@@ -92,7 +89,7 @@ export function PublicViewsCard({
                 </label>
               ))}
               {profile.kind === 'organization' ? (
-                <label htmlFor={`${ids}-speakers`} className="block w-full cursor-pointer py-2">
+                <label htmlFor={`${ids}-speakers`} className="block w-full cursor-pointer py-3.5">
                   <Field orientation="horizontal">
                     <FieldContent className="min-w-0 flex-1">
                       <FieldTitle className="whitespace-normal break-words">{m.settings_public_speakers()}</FieldTitle>
@@ -111,32 +108,39 @@ export function PublicViewsCard({
               ) : null}
             </div>
           ) : null}
-          <div className="space-y-4 border-t bg-muted/20 p-4 sm:p-5">
-            {profile && !closed && !changed && !state.attempt && !busy ? (
+          <div className="space-y-3 border-t pt-4">
+            {profile &&
+            !closed &&
+            !changed &&
+            !state.attempt &&
+            !busy &&
+            !(state.phase === 'saved' && state.scope === 'views') ? (
               <p className="break-words text-sm leading-6 text-muted-foreground">
                 {m.settings_public_activity_save_help()}
               </p>
             ) : null}
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div role="status" aria-live="polite" aria-atomic="true" className="text-sm font-medium">
-                {changed && !closed && !busy && !state.attempt && state.phase !== 'uncertain'
-                  ? m.settings_public_activity_unsaved()
-                  : null}
+            {changed && (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div role="status" aria-live="polite" aria-atomic="true" className="text-sm font-medium">
+                  {!closed && !busy && !state.attempt && state.phase !== 'uncertain'
+                    ? m.settings_public_activity_unsaved()
+                    : null}
+                </div>
+                {!busy ? (
+                  <Button
+                    type="button"
+                    className="ui-control w-full sm:w-auto"
+                    disabled={closed || !!state.attempt || commandWaiting || !canSubmitPatch}
+                    onClick={() => void editor.submit('views')}
+                  >
+                    {m.settings_profile_save_activity()}
+                  </Button>
+                ) : null}
               </div>
-              {changed && !busy ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="ui-control w-full max-w-sm justify-start text-left sm:w-auto"
-                  disabled={closed || !!state.attempt || commandWaiting || !canSubmitPatch}
-                  onClick={() => void editor.submit('views')}
-                >
-                  {m.settings_profile_save_activity()}
-                </Button>
-              ) : null}
-            </div>
+            )}
             <ProfileFeedback editor={editor} scope="views" writable={writable} readable={canRead} showReaderReload />
           </div>
+          {profile && <PublishedProfileActions state={state} />}
         </div>
       </ContentSectionBody>
     </ContentSection>

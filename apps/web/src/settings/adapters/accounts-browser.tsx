@@ -29,9 +29,11 @@ const readDetail: AccountsCapability['readDetail'] = (data, signal) =>
 const loadRename: AccountsCapability['loadRename'] = () => import('./accounts');
 export function NativeAccountsProvider({
   profileHref,
+  PublishedProfile,
   children,
 }: {
   profileHref: AccountsCapability['profileHref'];
+  PublishedProfile: NonNullable<AccountsCapability['PublishedProfile']>;
   children: ReactNode;
 }) {
   const client = useContext(QueryClientContext);
@@ -47,12 +49,13 @@ export function NativeAccountsProvider({
       session,
       sessionSource: accountSessionSource(client),
       profileHref,
+      PublishedProfile,
       readActions,
       readDetail,
       loadRename,
       refreshSession,
     }),
-    [client, session, profileHref, refreshSession],
+    [client, session, profileHref, PublishedProfile, refreshSession],
   );
   return <AccountsProvider value={value}>{children}</AccountsProvider>;
 }

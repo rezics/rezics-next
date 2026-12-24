@@ -33,6 +33,11 @@ the private navigation, identity and all its panels. The shell never receives ac
 The Settings header links back to other admitted sections whose mounted editors still require a departure
 decision. These links use the existing section selection and show only labels. They never replay a save or
 expose draft values. Library view defaults return to Display and Collection privacy returns to Privacy.
+On phones show the admitted Profile, Public activity and Privacy destinations together above these panels.
+Use the same fragment, focus and draft rules as the rail. Keep public list choices separate from record
+defaults and per-Collection visibility. Offer one retry for an initial failed Collection read. Once a page
+has loaded, keep refreshing from the start available separately from retrying a continuation.
+
 Profile and Public activity share one editor, but either can open first. Each edit or unresolved command
 points to its own section. Canceling departure preserves the current section and restores the initiating
 control. If that control disappeared with the phone Menu, focus falls back to the first review link or the
@@ -579,7 +584,11 @@ stays open, normal navigation still reviews unresolved drafts and never resubmit
 rename navigation, current session observation and deliberate session recovery. `adapters/accounts.ts` owns the native
 management/viewer-actions requests, cookie-viewer binding and server-function envelopes. `adapters/accounts-browser.tsx`
 binds those operations and observes the installed session query through the Settings shell port. Ordinary Settings route composition supplies Accounts'
-`profile-editor/address.ts` destination. Settings and Inbox have no dependency on Accounts page or request implementations;
+`profile-editor/address.ts` destination and public profile actions. The editable read supplies the address alongside
+field advice. Keep it out of drafts and commands. Show the link and signed-out preview only for a canonical
+handle on the current actor's own admitted read. Withdraw them during saving, recovery and readback.
+A missing handle leaves local preview available. After a confirmed profile save, group the published actions
+with Saved. The visitor dialog uses an independent anonymous read and returns to its trigger. Settings and Inbox have no dependency on Accounts page or request implementations;
 web-performance no longer declares web-accounts as a dependency.
 
 `managed-account-vocabulary.ts` owns action names and availability; `managed-account-contract.ts` owns detail wire

@@ -27,7 +27,7 @@ export type ProfileEditorIO = {
   read: (signal?: AbortSignal) => Promise<ObservedProfile>;
   save: (attempt: ProfileAttempt, signal?: AbortSignal) => Promise<ProfileSaveResult>;
   mediaFailure?: SettingsContentFailureReader;
-  confirmed?: (profile: ProfileValues) => void;
+  confirmed?: (profile: ObservedProfile) => void;
   isCurrent?: () => boolean;
   canWrite?: () => boolean;
   ambient: SettingsAmbient;
@@ -44,6 +44,7 @@ export type ProfileEditorState = {
   readStatus?: 'checking' | 'confirming' | 'failed' | undefined;
   commandRetryAt: number;
   readRetryAt: number;
+  publishedHandle?: string | null | undefined;
   /** Current field advice; null retires action authority, undefined keeps test/local drafts writable. */
   editing?: ProfileEditing | null | undefined;
   failure?: (EditableProfileFailure & { message: string }) | undefined;
@@ -210,6 +211,7 @@ export class ProfileEditor {
       commandRetryAt: 0,
       readRetryAt: 0,
       editing: undefined,
+      publishedHandle: undefined,
       failure: undefined,
     });
     this.listeners.clear();
@@ -234,6 +236,7 @@ export class ProfileEditor {
       phase: this.state.phase === 'loading' || this.state.phase === 'unavailable' ? 'idle' : this.state.phase,
       readAuthority: 'allowed',
       editing: observationEditing(current),
+      publishedHandle: current.publishedHandle,
       ...(this.state.phase === 'loading' || this.state.phase === 'unavailable' ? { readStatus: undefined } : {}),
     });
   }
@@ -248,6 +251,7 @@ export class ProfileEditor {
       readRetryAt: extendRetryDeadline(this.state.readRetryAt, failure?.retryAfter, this.io.ambient.now()),
       failure: failure ? { ...failure, message: '' } : undefined,
       editing: null,
+      publishedHandle: undefined,
       ...(denied ? { readAuthority: 'denied' as const } : {}),
     });
   }
@@ -423,6 +427,7 @@ export class ProfileEditor {
         readAuthority: 'allowed',
         readStatus: undefined,
         editing,
+        publishedHandle: current.publishedHandle,
         failure: undefined,
       });
     } else if (attempt) {
@@ -443,6 +448,7 @@ export class ProfileEditor {
         readAuthority: 'allowed',
         readStatus: undefined,
         editing,
+        publishedHandle: current.publishedHandle,
       });
     } else {
       const nextDraft = this.preserveLaterEdits(known ? rebaseProfile(known, draft, values) : values, draft);
@@ -455,6 +461,7 @@ export class ProfileEditor {
         readAuthority: 'allowed',
         readStatus: undefined,
         editing,
+        publishedHandle: current.publishedHandle,
       });
     }
     if (!this.state.attempt) this.laterEdits = {};

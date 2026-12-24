@@ -160,7 +160,7 @@ export const preferenceControls: Story = {
     await expect(reads()).toHaveLength(initialReads + 2);
 
     await selectSettingsCategory(context.canvasElement, m.settings_privacy_heading());
-    const privacyElement = await view.findByRole('region', { name: m.settings_privacy_heading() });
+    const privacyElement = await view.findByRole('region', { name: m.library_collections_heading() });
     const privacy = within(privacyElement);
     await privacy.findAllByRole('combobox', { name: m.settings_privacy_visibility_label() });
     await comfortableControls(privacyElement);
@@ -205,7 +205,7 @@ export const preferenceControls: Story = {
     await expect(reads().at(-1)!.path).toBe('/v1/collections/settings-collection-conflict');
     await expect(writes()).toHaveLength(7);
     await expect(within(conflictRow).queryByText(m.settings_saved())).toBeNull();
-    await expect(privacy.getByRole('heading', { name: m.settings_privacy_heading() })).toBeVisible();
+    await expect(privacy.getByRole('heading', { name: m.library_collections_heading() })).toBeVisible();
 
     await selectSettingsCategory(context.canvasElement, m.settings_notifications_heading());
     await expect(reply).not.toBeChecked();
