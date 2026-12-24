@@ -492,26 +492,24 @@ test('People credit and Addon base references share installed parts without chan
       containment(frame());
       const identity = host.querySelector<HTMLElement>('[data-slot="profile-addon-reference"]')!;
       containment(identity);
-      expect(within(identity).getByRole('heading', { level: 2, name: addonTitle }).textContent).toBe(addonTitle);
+      expect(within(identity).getByRole('heading', { level: 1, name: addonTitle }).textContent).toBe(addonTitle);
       expect(within(frame()).getByRole('heading', { level: 3, name: workTitle }).textContent).toBe(workTitle);
       expect(frame().closest('section')?.querySelector('h2')?.textContent).toBe(m.addon_base_context_title());
       expect(within(host).getByRole('heading', { name: m.addon_base_current_title() })).toBeDefined();
       expect(within(frame()).getByRole('link', { name: workTitle }).getAttribute('href')).toBe(
         subjectHref({ id: addonWorkId, label: workTitle }, 'en').href,
       );
-      const publicLinks = within(host).getAllByRole('link', { name: m.candidate_view_public() });
+      const publicLinks = within(identity).getAllByRole('link', { name: addonTitle });
       expect(publicLinks.map((link) => link.getAttribute('href'))).toContain(
         subjectHref({ id: addonProfileId, label: addonTitle }, 'en').href,
       );
       expect(readingText()).not.toContain(addonType);
       expect(readingText()).toContain(addonSupplied.release.types[addonType]!.labels.en!);
-      await references(host, [addonType, addonProfileId, addonWorkId]);
+      await references(frame(), [addonWorkId]);
       expect(host.querySelectorAll('form')).toHaveLength(1);
       expect(addonLoads).toBe(1);
       expect(searches).toBe(0);
       const form = host.querySelector('form')!;
-      expect(host.querySelector('form')).toBe(form);
-      expect(addonLoads).toBe(1);
 
       // Same-address reload failure retains the original mounted correction tree, hidden by current-success.
       for (let attempt = 0; attempt < 2; attempt++) {

@@ -90,6 +90,7 @@ type Story = StoryObj<typeof meta>;
 
 async function laterReleases(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
+  await chooseSelectOptionByName(await canvas.findByRole('combobox', { name: m.work_parts_relation() }), 'based on');
   const next = await canvas.findByRole('button', { name: m.release_fidelity_next() });
   const related = within(next.closest<HTMLElement>('[data-slot="release-related"]')!);
   await userEvent.click(next);
@@ -105,7 +106,6 @@ async function laterReleases(canvasElement: HTMLElement) {
 export const AdmittedLaterPage: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await chooseSelectOptionByName(await canvas.findByRole('combobox', { name: m.work_parts_relation() }), 'based on');
     const repeated = await laterReleases(canvasElement);
     const chosen = repeated[0]!.closest('li')!;
     await userEvent.click(repeated[0]!);

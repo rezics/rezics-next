@@ -1,13 +1,8 @@
+import { WorkIdentity, workLink } from './work-identity';
+import { WorkSections, workSectionTarget } from './work-sections';
 import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import {
-  ProfileTask,
-  SpecialistSignIn,
-  specialistPage,
-  specialistHeading,
-  specialistTitle,
-  specialistRow,
-} from './specialist-profile';
+import { ProfileTask, SpecialistSignIn, specialistPage, specialistRow } from './specialist-profile';
 import { spoilerLevel } from '../pages/shared';
 import { SpoilerBlur } from '../pages/values';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -186,16 +181,30 @@ function AddonProfileLive({
       return { ok: false as const, reason: 'invalid' as const };
     return { ok: true as const, type: current.work.subject.type };
   };
+  const reloadFields = (
+    <Button
+      type="button"
+      disabled={query.isFetching}
+      variant="link"
+      size="sm"
+      className={workLink}
+      onClick={() => {
+        void query.refetch();
+      }}
+    >
+      {m.correction_reload({}, o)}
+    </Button>
+  );
   return (
     <article
       className={
         id ? specialistPage : 'mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-8 sm:px-6 [overflow-wrap:anywhere]'
       }
     >
-      {admitted && (
+      {admitted && (!visible || !read?.public) && (
         <ViewHeadingActions
           label={m.addon_title({}, o)}
-          headingClassName={id ? specialistHeading : 'font-sans'}
+          headingClassName="font-sans"
           actions={
             href &&
             (visible || visit) && (
@@ -220,22 +229,46 @@ function AddonProfileLive({
           <div hidden={!visible} className={id ? 'min-w-0 space-y-5' : 'min-w-0 space-y-8'}>
             <section className="min-w-0 space-y-3">
               {read.public && (
-                <ContentItemFrame
-                  as="div"
-                  data-slot="profile-addon-reference"
-                  className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1"
-                >
-                  <ContentItemHeading level={2} lang={label.lang} className={specialistTitle}>
-                    {label.text || m.subject_value_unlabelled({}, o)}
-                  </ContentItemHeading>
-                  <p lang={profileLabel.lang} className="text-sm text-muted-foreground">
-                    {profileLabel.text}
-                  </p>
-                </ContentItemFrame>
+                <div data-slot="profile-addon-reference">
+                  <WorkIdentity
+                    subject={read.public.subject}
+                    release={read.release}
+                    locale={locale}
+                    href={subjectHref({ id: read.public.subject.id, label: label.text }, locale).href}
+                    name={m.addon_title({}, o)}
+                    heading="h1"
+                    actions={reloadFields}
+                    help={
+                      <>
+                        <p>{m.addon_intro({}, o)}</p>
+                        <DefinitionMeaning values={read.release.types[addonType]?.descriptions} locale={locale} />
+                      </>
+                    }
+                  >
+                    {visit && href && (
+                      <a href={href} className={workLink}>
+                        {m.addon_origin_return({}, o)}
+                      </a>
+                    )}
+                    {session === 'signed-in' && (
+                      <WorkSections
+                        compact
+                        locale={locale}
+                        title={label.text}
+                        sections={[
+                          { id: 'addon-current', label: m.addon_base_current_title({}, o) },
+                          { id: 'addon-edit', label: m.addon_base_workspace_title({}, o) },
+                        ]}
+                      />
+                    )}
+                  </WorkIdentity>
+                </div>
               )}
               {read.public && (
                 <section className="min-w-0 space-y-3">
-                  <h2 className="text-xl font-semibold">{m.addon_base_current_title({}, o)}</h2>
+                  <h2 id="addon-current" tabIndex={-1} className={workSectionTarget + ' text-xl font-semibold'}>
+                    {m.addon_base_current_title({}, o)}
+                  </h2>
                   {!addonFields(read.release).includes(addonBase) && (
                     <p role="status">{m.addon_base_withdrawn({}, o)}</p>
                   )}
@@ -248,7 +281,11 @@ function AddonProfileLive({
               {id && read.workId && (
                 <section className="min-w-0 space-y-2 border-t border-border pt-3">
                   <h2 className="text-sm font-medium text-muted-foreground">{m.addon_base_context_title({}, o)}</h2>
-                  <ContentItemFrame as="div" data-slot="profile-work-reference" className="min-w-0 space-y-2">
+                  <ContentItemFrame
+                    as="div"
+                    data-slot="profile-work-reference"
+                    className="flex min-w-0 items-start justify-between gap-2"
+                  >
                     {read.work ? (
                       <>
                         <ContentItemHeading level={3} className="min-w-0 text-lg leading-snug font-semibold md:text-xl">
@@ -271,63 +308,47 @@ function AddonProfileLive({
                     ) : (
                       <EditorFailure locale={locale} reason={read.workIssue ?? 'unavailable'} />
                     )}
+                    {read.work && (
+                      <ResourceDetails label={m.profile_work_reference_details({}, o)} locale={locale}>
+                        <code tabIndex={0} className="block select-text wrap-anywhere">
+                          {read.work.subject.id}
+                        </code>
+                      </ResourceDetails>
+                    )}
                   </ContentItemFrame>
                 </section>
               )}
-              <ResourceDetails
-                label={m.profile_work_reference_details({}, o)}
-                locale={locale}
-                triggerLabel={`${m.addon_title({}, o)} · ${m.profile_work_reference_details({}, o)}`}
-              >
-                <div className="space-y-2 py-2 text-sm text-muted-foreground">
-                  {!id && profileLabel.text && <p lang={profileLabel.lang}>{profileLabel.text}</p>}
-                  <p>{m.addon_intro({}, o)}</p>
-                  <DefinitionMeaning values={read.release.types[addonType]?.descriptions} locale={locale} />
-                </div>
-                <dl className="grid min-w-0 gap-3 py-2">
-                  <div className="min-w-0">
-                    <dt className="text-muted-foreground">{m.profile_work_reference_type({}, o)}</dt>
-                    <dd>
-                      <code
-                        tabIndex={0}
-                        className="block max-w-full select-text whitespace-normal [overflow-wrap:anywhere]"
-                      >
-                        {addonType}
-                      </code>
-                    </dd>
+              {!id && (
+                <ResourceDetails
+                  label={m.profile_work_reference_details({}, o)}
+                  locale={locale}
+                  triggerLabel={`${m.addon_title({}, o)} · ${m.profile_work_reference_details({}, o)}`}
+                >
+                  <div className="space-y-2 py-2 text-sm text-muted-foreground">
+                    {profileLabel.text && <p lang={profileLabel.lang}>{profileLabel.text}</p>}
+                    <p>{m.addon_intro({}, o)}</p>
+                    <DefinitionMeaning values={read.release.types[addonType]?.descriptions} locale={locale} />
                   </div>
-                  {read.public && (
+                  <dl className="grid min-w-0 gap-3 py-2">
                     <div className="min-w-0">
-                      <dt className="text-muted-foreground">{m.profile_work_reference_subject({}, o)}</dt>
+                      <dt className="text-muted-foreground">{m.profile_work_reference_type({}, o)}</dt>
                       <dd>
                         <code
                           tabIndex={0}
                           className="block max-w-full select-text whitespace-normal [overflow-wrap:anywhere]"
                         >
-                          {read.public.subject.id}
+                          {addonType}
                         </code>
                       </dd>
                     </div>
-                  )}
-                  {read.work && (
-                    <div className="min-w-0">
-                      <dt className="text-muted-foreground">{m.addon_base_context_title({}, o)}</dt>
-                      <dd>
-                        <code
-                          tabIndex={0}
-                          className="block max-w-full select-text whitespace-normal [overflow-wrap:anywhere]"
-                        >
-                          {read.work.subject.id}
-                        </code>
-                      </dd>
-                    </div>
-                  )}
-                </dl>
-              </ResourceDetails>
+                  </dl>
+                </ResourceDetails>
+              )}
             </section>
             {!id && (
               <>
                 <EntityPicker
+                  placeholder={m.addon_choose_existing({}, o)}
                   label={m.addon_choose_existing({}, o)}
                   value={[]}
                   src={coverSrc}
@@ -356,31 +377,7 @@ function AddonProfileLive({
               </>
             )}
             {read.public && session === 'signed-in' && (
-              <div className="min-w-0 border-b border-border">
-                <ProfileTask label={m.facts_title({}, o)}>
-                  <SubjectFacts
-                    embedded
-                    key={`facts:${id}`}
-                    initial={addonFacts(read)}
-                    locale={locale}
-                    transport={facts(read.public.subject.id)}
-                    review={(property, token) => review(read.public!.subject.id, property, token)}
-                  />
-                </ProfileTask>
-                <ProfileTask label={m.addon_classification_title({}, o)} expanded={!!classificationHandoffToken}>
-                  <AddonClassifications
-                    read={{ ok: true, release: read.release, public: read.public, source: null }}
-                    locale={locale}
-                    search={search}
-                    transport={facts(read.public.subject.id)}
-                    review={(field, token) => review(read.public!.subject.id, field, token)}
-                    visible={visible && session === 'signed-in'}
-                    revision={`${id}:${session}`}
-                    {...(classificationHandoffToken ? { handoffToken: classificationHandoffToken } : {})}
-                    {...(handoffReader ? { handoffReader } : {})}
-                    {...(handoffReaderLive ? { handoffReaderLive } : {})}
-                  />
-                </ProfileTask>
+              <div id="addon-edit" tabIndex={-1} className={workSectionTarget + ' border-b border-border'}>
                 <ProfileTask label={m.addon_base_workspace_title({}, o)}>
                   <RelationEditor
                     embedded
@@ -412,7 +409,31 @@ function AddonProfileLive({
                     transport={relations(read.public.subject.id)}
                   />
                 </ProfileTask>
-                <ProfileTask label={m.addon_relations({}, o)}>
+                <ProfileTask label={m.facts_title({}, o)}>
+                  <SubjectFacts
+                    embedded
+                    key={`facts:${id}`}
+                    initial={addonFacts(read)}
+                    locale={locale}
+                    transport={facts(read.public.subject.id)}
+                    review={(property, token) => review(read.public!.subject.id, property, token)}
+                  />
+                </ProfileTask>
+                <ProfileTask label={m.addon_classification_title({}, o)} expanded={!!classificationHandoffToken}>
+                  <AddonClassifications
+                    read={{ ok: true, release: read.release, public: read.public, source: null }}
+                    locale={locale}
+                    search={search}
+                    transport={facts(read.public.subject.id)}
+                    review={(field, token) => review(read.public!.subject.id, field, token)}
+                    visible={visible && session === 'signed-in'}
+                    revision={`${id}:${session}`}
+                    {...(classificationHandoffToken ? { handoffToken: classificationHandoffToken } : {})}
+                    {...(handoffReader ? { handoffReader } : {})}
+                    {...(handoffReaderLive ? { handoffReaderLive } : {})}
+                  />
+                </ProfileTask>
+                <ProfileTask label={m.relation_title({}, o)}>
                   <RelationEditor
                     embedded
                     key={`relations:${id}`}
@@ -442,17 +463,7 @@ function AddonProfileLive({
           {session === 'signed-out' && <SpecialistSignIn locale={locale} />}
         </div>
       )}
-      <Button
-        type="button"
-        disabled={query.isFetching}
-        variant="outline"
-        className={addonActionTarget}
-        onClick={() => {
-          void query.refetch();
-        }}
-      >
-        {m.correction_reload({}, o)}
-      </Button>
+      {(!visible || !read?.public) && reloadFields}
     </article>
   );
 }
