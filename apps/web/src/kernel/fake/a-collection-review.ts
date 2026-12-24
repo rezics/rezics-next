@@ -9,7 +9,12 @@ import {
   type PresentationProfile,
   type View,
 } from '@rezics/composition';
-import { calendarRangeMatches, compareDecimals, type DiscoveryFilterDocument } from '@rezics/filter';
+import {
+  calendarRangeMatches,
+  compareDecimals,
+  parseDiscoveryFilter,
+  type DiscoveryFilterDocument,
+} from '@rezics/filter';
 import profileJson from '@rezics/composition/profiles/platform.json';
 import type { FakeRoute } from '../fake-modules';
 import type { DiscoveryHit, DiscoveryPage } from '../../search/discovery';
@@ -418,6 +423,32 @@ function directoryAnswer(input: SearchInput) {
     as_of: reviewDate,
   };
 }
+const bookSuggestions: NonNullable<FakeRoute['story']> = ({ request }) => {
+  if (!activeBookList) return;
+  const params = new URL(request.url).searchParams;
+  const text = params.get('q')?.trim();
+  if (!text) return;
+  const locale = params.get('languages') ?? localeOf(request);
+  const limit = Math.min(8, Number(params.get('limit')) || 8);
+  const filter = params.get('filter');
+  const input: SearchInput = { text };
+  if (filter !== null) {
+    try {
+      input.filter = parseDiscoveryFilter(JSON.parse(filter));
+    } catch {
+      return { status: 400, code: 'invalid_request' };
+    }
+  }
+  const subjects = [];
+  if (activeBookList !== 'empty') {
+    for (const entry of searchEntries(input)) {
+      subjects.push({ id: entry.id, type: entry.type, labels: entry.labels, summary: reviewSummary(entry, locale) });
+      if (subjects.length >= limit) break;
+    }
+  }
+  return { status: 200, subjects, as_of: reviewDate };
+};
+
 const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as SearchInput;
   const discovery = input.representation === 'discovery-v1';
@@ -597,6 +628,7 @@ const subjectPageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) =
 export const routes: FakeRoute[] = [
   { method: 'GET', path: /^\/v1\/collections\/([^/]+)(\/members)?$/, story: collectionAnswer },
   { method: 'POST', path: '/v1/subjects:search', story: searchAnswer },
+  { method: 'GET', path: '/v1/subjects:suggest', story: bookSuggestions },
   { method: 'POST', path: '/v1/subjects:facets', story: facetsAnswer },
   { method: 'POST', path: '/v1/pages:read', story: subjectPageAnswer },
   {
