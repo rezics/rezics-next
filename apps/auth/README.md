@@ -1178,6 +1178,10 @@ profile writer's 4,096 UTF-16-unit admission limit (the database column is unbou
 refuses larger output). The browser still admits only lowercase UUID IDs for sessions and descriptors; the larger
 native opaque-ID allowance does not widen that established browser rule. The confirmation phrase remains `@handle`,
 then display name, then localized fallback, with no truncation.
+Start the admitted review at the organization identity. Show available name and handle together, the exact
+organization ID and the initiating human before irreversible effects and typed confirmation. Personal access
+remains separate. With an unresolved send, lead with generic history and a read-only check. A readable
+organization cannot settle the request. Acknowledgement establishes no cleanup status.
 Submission revalidates the review and uses the installed approval, execution and step-up protocol. Accepted deletion
 is distinct from cleanup completion. The browser shares `account-operation-response-bounds.ts`: approval is exactly
 `{reference,expiresAt}` with
@@ -1238,7 +1242,8 @@ reveal private organization labels even when current advice is readable. No auto
 Protect nonblank handles and unresolved creation with Stay/Leave and an unload warning; current refusal or loss of session authority retires controls but preserves the earlier unknown attempt and its departure protection. Only a known first mounted refusal releases its continuation; restored hints are conservatively unresolved, regardless of their submitted marker.
 
 `/organizations/new` reads the current session and asks for one handle, using sign-up's lowercase 3–64 ASCII
-claim rule. Unavailable entry offers read-only Retry. Auth retains the organizations exposure gate, fresh-human
+claim rule. Show the initiating account and explain first ownership before submission. Keep the handle
+beside the request status during a send. Unavailable entry offers read-only Retry. Auth retains the organizations exposure gate, fresh-human
 proof, exact scope, approval resolution, preparation, uniqueness and native workflow/CAS authority. Success names
 `@<handle>` and links to membership only when the native opaque account ID passes the destination's existing
 validator; Security remains the fallback. Each deliberate submission preserves the original account/client/profile,

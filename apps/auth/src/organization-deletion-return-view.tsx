@@ -19,6 +19,7 @@ export function OrganizationDeletionReturnView({
   readCurrent: (() => void) | undefined;
   headingRef?: Ref<HTMLHeadingElement>;
 }) {
+  if (!history.length) return null;
   let headingAssigned = false;
   const heading = () => {
     if (headingAssigned) return undefined;
@@ -27,7 +28,7 @@ export function OrganizationDeletionReturnView({
   };
 
   return (
-    <div className="auth-login-form min-w-0 break-words">
+    <div className="grid min-w-0 gap-4 break-words">
       {history.includes('unresolved') ? (
         <OrganizationDeletionRecovery advice={advice} pending={pending} readback={readCurrent} headingRef={heading()} />
       ) : null}

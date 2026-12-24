@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { AuthPage } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import type { OrganizationDeletionLoad } from '../../../organization-deletion';
 import type { OrganizationDeletionHistoryView } from '../../../organization-deletion-return';
@@ -29,18 +30,17 @@ function ReturnStory({
   };
   return (
     <AuthStory>
-      <main className="auth-login-form min-w-0 p-6">
-        <h1>{m.auth_organization_delete_heading()}</h1>
-        <p>{m.auth_organization_delete_effect()}</p>
-        <p>{m.auth_organization_delete_remedies()}</p>
-        <OrganizationDeletionReturnView
-          history={history}
-          advice={advice}
-          pending={pending}
-          readCurrent={readCurrent}
-          headingRef={heading}
-        />
-      </main>
+      <AuthPage heading={m.auth_organization_delete_heading()} returnToSecurity showLeaveNotice={false}>
+        <div className="auth-login-form">
+          <OrganizationDeletionReturnView
+            history={history}
+            advice={advice}
+            pending={pending}
+            readCurrent={readCurrent}
+            headingRef={heading}
+          />
+        </div>
+      </AuthPage>
     </AuthStory>
   );
 }
@@ -55,8 +55,4 @@ export const DispatchedUnresolved = {
 
 export const DispatchedUnresolvedSignedOut = {
   render: () => <ReturnStory history={['unresolved']} initialAdvice={{ kind: 'signed-out' }} />,
-};
-
-export const Acknowledged = {
-  render: () => <ReturnStory history={['acknowledged']} />,
 };

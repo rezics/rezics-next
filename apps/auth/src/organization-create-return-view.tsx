@@ -95,16 +95,18 @@ export function OrganizationCreateReturnView({
         );
       case 'acknowledged':
         return currentSuccess ? (
-          <div className="auth-account-operation-success" role="status">
+          <div className="mt-6 grid gap-4 text-start [overflow-wrap:anywhere]" role="status">
             <p>{m.auth_organization_created({ handle: handle! })}</p>
             {membershipId(accountId ?? '') ? (
               <p>
-                <a href={`/organizations/members?${new URLSearchParams({ organizationId: accountId! })}`}>
+                <a
+                  className="underline underline-offset-2"
+                  href={`/organizations/members?${new URLSearchParams({ organizationId: accountId! })}`}
+                >
                   {m.auth_members_heading()}
                 </a>
               </p>
             ) : null}
-            <a href="/security">{m.auth_security_heading()}</a>
           </div>
         ) : null;
     }
@@ -151,8 +153,16 @@ export function OrganizationCreateReturnView({
               {m.auth_organization_return_creation_retry()}
             </Button>
           ) : null}
-          {signedOut ? <a href="/login">{m.auth_security_sign_in()}</a> : null}
-          {!signedOut ? <a href="/security">{m.auth_security_heading()}</a> : null}
+          {signedOut ? (
+            <a className="underline underline-offset-2" href="/login">
+              {m.auth_security_sign_in()}
+            </a>
+          ) : null}
+          {!signedOut ? (
+            <a className="underline underline-offset-2" href="/security">
+              {m.auth_security_heading()}
+            </a>
+          ) : null}
         </div>
       ) : null}
     </div>

@@ -88,7 +88,7 @@ test('dispatched history survives BFCache and failed review; late acknowledgemen
 
   await flush(() => page.calls[1]!.resolve(Response.json({ accountId: organization })));
   expect(page.host.textContent).toContain('Deletion was committed.');
-  expect(page.host.textContent).toContain('Cleanup is still pending.');
+  expect(page.host.textContent).toContain(m.auth_organization_delete_return_acknowledged());
   expect(page.host.textContent).not.toContain('Private organization');
   expect(page.host.querySelector('form')).toBeNull();
   expect(readOrganizationDeleteUnknown(organization).kind).toBe('absent');

@@ -7,10 +7,11 @@ import type { GrantedConsent, InventoryPage, InventoryView } from '../../securit
 import type { InventorySource } from '../../security-inventory-view';
 
 export const storyAccount = 'story-account';
+const organizationHuman = '10000000-0000-7000-8000-000000000001';
 export function session(kind: 'organization' | 'delete'): AccountSessionResult {
   return {
     kind: 'ready',
-    accountId: storyAccount,
+    accountId: kind === 'organization' ? organizationHuman : storyAccount,
     clientId: AUTH_PAGE_OPERATION_CLIENT_ID,
     scopes: [...AUTH_PAGE_OPERATION_SCOPES[kind]],
   };
@@ -118,12 +119,13 @@ export function AuthStory({
         returning === 'delete'
           ? { kind: 'delete' as const, accountId: storyAccount }
           : { kind: 'organization' as const, handle: 'reading-group' };
-      const keyResult = operationKeyFor(operation, storyAccount);
+      const accountId = returning === 'organization' ? organizationHuman : storyAccount;
+      const keyResult = operationKeyFor(operation, accountId);
       if (keyResult.kind === 'refused') throw new Error('Story operation-key storage is unavailable.');
       const operationKey = keyResult.key;
       storePendingAccountOperationStepUp({
         kind: returning,
-        accountId: storyAccount,
+        accountId,
         operationKey,
         operation,
         ...(returningSubmitted === undefined ? {} : { submitted: returningSubmitted }),
@@ -190,7 +192,7 @@ export function AuthStory({
       }
       if (path === '/passkeys/remove') return Response.json({});
       const body = JSON.parse(String(init?.body)) as { operation: { kind: string; accountId?: string } };
-      return Response.json({ accountId: body.operation.accountId ?? 'story-organization' });
+      return Response.json({ accountId: body.operation.accountId ?? '20000000-0000-7000-8000-000000000002' });
     }) as typeof fetch;
     return () => {
       globalThis.fetch = originalFetch;

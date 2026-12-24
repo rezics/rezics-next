@@ -78,7 +78,10 @@ function OrganizationDeparture({
   );
 }
 
-export function NewOrganizationPage({ initial }: { initial?: AccountSessionResult } = {}) {
+export function NewOrganizationPage({
+  initial,
+  readSession = loadAccountSession,
+}: { initial?: AccountSessionResult; readSession?: typeof loadAccountSession } = {}) {
   const [loadState, setLoadState] = useState<LoadState>('loading');
   const [accountId, setAccountId] = useState('');
   const [needsProfile, setNeedsProfile] = useState(false);
@@ -221,7 +224,7 @@ export function NewOrganizationPage({ initial }: { initial?: AccountSessionResul
     };
     window.addEventListener('pagehide', leaveDocument);
     window.addEventListener('pageshow', restore);
-    void (initial && reload === 0 ? Promise.resolve(initial) : loadAccountSession(current.signal)).then((result) => {
+    void (initial && reload === 0 ? Promise.resolve(initial) : readSession(current.signal)).then((result) => {
       if (lifetime.current !== current) return;
       if (result.kind === 'ready') {
         if (acknowledged.current) {
@@ -290,7 +293,7 @@ export function NewOrganizationPage({ initial }: { initial?: AccountSessionResul
       window.removeEventListener('pagehide', leaveDocument);
       window.removeEventListener('pageshow', restore);
     };
-  }, [initial, reload, depart, recordReturn]);
+  }, [initial, readSession, reload, depart, recordReturn]);
 
   useLayoutEffect(() => {
     if (handleError) handleInput.current?.focus();
@@ -380,7 +383,7 @@ export function NewOrganizationPage({ initial }: { initial?: AccountSessionResul
       retirePrivate('failure', { type: 'unresumable' }, true, m.auth_account_operation_failure());
       return false;
     };
-    const before = await loadAccountSession(current.signal);
+    const before = await readSession(current.signal);
     if (!isCurrent()) return;
     if (
       before.kind !== 'ready' ||
@@ -464,7 +467,7 @@ export function NewOrganizationPage({ initial }: { initial?: AccountSessionResul
         setShowRetry(false);
       });
     }
-    const after = await loadAccountSession(current.signal);
+    const after = await readSession(current.signal);
     if (!isCurrent()) return;
     if (
       after.kind !== 'ready' ||
@@ -589,6 +592,7 @@ export function NewOrganizationPage({ initial }: { initial?: AccountSessionResul
     !recoveryUnavailable &&
     unresolvedAttempt.current !== null &&
     (returnState.history === 'unconfirmed' || showRetry);
+  const showHandleHelp = !handleError && !unknown && !returned && !pending;
   const returnView = (
     <OrganizationCreateReturnView
       phase={returnPhase}
@@ -613,7 +617,7 @@ export function NewOrganizationPage({ initial }: { initial?: AccountSessionResul
 
   if (loadState === 'signed-out')
     return (
-      <AuthPage returnToSecurity heading={m.auth_organization_heading()}>
+      <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
         {departure}
         {returnView}
         <div className="auth-login-form">
@@ -624,7 +628,7 @@ export function NewOrganizationPage({ initial }: { initial?: AccountSessionResul
 
   if (loadState === 'failure')
     return (
-      <AuthPage returnToSecurity heading={m.auth_organization_heading()}>
+      <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
         {departure}
         {returnView}
         <ErrorAlert>{loadMessage}</ErrorAlert>
@@ -633,7 +637,7 @@ export function NewOrganizationPage({ initial }: { initial?: AccountSessionResul
 
   if (loadState === 'loading')
     return (
-      <AuthPage returnToSecurity heading={m.auth_organization_heading()}>
+      <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
         {departure}
         {returnView}
         <p role="status">{m.auth_inventory_loading()}</p>
@@ -642,7 +646,7 @@ export function NewOrganizationPage({ initial }: { initial?: AccountSessionResul
 
   if (recoveryUnavailable)
     return (
-      <AuthPage returnToSecurity heading={m.auth_organization_heading()}>
+      <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
         {departure}
         {returnView}
       </AuthPage>
@@ -650,21 +654,22 @@ export function NewOrganizationPage({ initial }: { initial?: AccountSessionResul
 
   if (createdHandle || acknowledged.current)
     return (
-      <AuthPage returnToSecurity heading={m.auth_organization_heading()}>
+      <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
         {departure}
         {returnView}
       </AuthPage>
     );
 
   return (
-    <AuthPage returnToSecurity heading={m.auth_organization_heading()}>
+    <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
       {departure}
       <form className="auth-login-form" method="post" action="/account-operations/approve" noValidate onSubmit={submit}>
-        <p>{m.auth_organization_explanation()}</p>
-        {returnView}
+        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+          {m.auth_transfer_acting_as({ account: accountId })}
+        </p>
+        {!unknown ? <p>{m.auth_organization_explanation()}</p> : null}
         <Field data-invalid={Boolean(handleError)}>
           <FieldLabel htmlFor={handleId}>{m.auth_signup_handle()}</FieldLabel>
-          <p id="organization-handle-help">{m.auth_organization_handle_invalid()}</p>
           <Input
             ref={handleInput}
             id={handleId}
@@ -681,12 +686,18 @@ export function NewOrganizationPage({ initial }: { initial?: AccountSessionResul
               storePendingOrganizationHandle(event.target.value);
             }}
             aria-invalid={handleError ? true : undefined}
-            aria-describedby={handleError ? `organization-handle-help ${handleErrorId}` : 'organization-handle-help'}
+            aria-describedby={handleError ? handleErrorId : showHandleHelp ? 'organization-handle-help' : undefined}
             readOnly={pending || unknown || returned}
             required
           />
           {handleError ? <FieldError id={handleErrorId}>{handleError}</FieldError> : null}
+          {showHandleHelp ? (
+            <p className="text-sm text-muted-foreground" id="organization-handle-help">
+              {m.auth_organization_handle_invalid()}
+            </p>
+          ) : null}
         </Field>
+        {returnView}
         {message ? (
           <ErrorAlert tabIndex={-1} ref={alert}>
             <p>{message}</p>
