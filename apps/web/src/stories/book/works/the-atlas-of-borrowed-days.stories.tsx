@@ -193,9 +193,10 @@ export const CreditsAndReviewActions: Story = {
     await waitFor(() => expect(marks).toHaveTextContent(`${formatCount.format(3.5)} / ${formatCount.format(5)}`));
     const profile = rows[0]!.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
     await expect(within(profile).getByRole('link', { name: atlasShowcaseReviewer.displayName })).toBeVisible();
+    profile.scrollIntoView({ block: 'center' });
     await expect(
       await within(profile).findByRole('button', {
-        name: m.post_author_follow_options({ handle: atlasShowcaseReviewer.handle }),
+        name: `${m.library_follow()}: @${atlasShowcaseReviewer.handle}`,
       }),
     ).toBeVisible();
     await expect(profile.querySelector('[data-slot="avatar"]')?.getBoundingClientRect().width).toBeCloseTo(44);

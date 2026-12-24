@@ -359,10 +359,10 @@ function FollowControlState({
             ? m.error_message({}, options)
             : '';
   const menuTrigger = useRef<HTMLButtonElement | null>(null);
-  function renderMenu(choose: () => void, openOptions: (source?: HTMLButtonElement) => void) {
+  function renderMenu(label: string, choose: () => void, openOptions: (source?: HTMLButtonElement) => void) {
     const entry: MenuEntry = { type: 'item', label, disabled, onSelect: choose };
     const visibility: MenuEntry | null =
-      active && !intent.current && !manageOnly
+      (active || action === 'follow') && !intent.current && !manageOnly
         ? {
             type: 'item',
             label: m.library_follow_visibility({}, options),

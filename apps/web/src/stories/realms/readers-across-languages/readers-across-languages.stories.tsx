@@ -85,7 +85,14 @@ async function dismissMenu(menu: HTMLElement, opener: () => HTMLElement) {
 }
 
 export const Home: Story = {
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path={realmPath} />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={realmPath}
+      prepareFixture={() => prepareRealmParticipationFixture(true, 'allowed', false)}
+    />
+  ),
   play: async (context) => {
     const view = await realmHome(context);
     const header = within(view.getByRole('region', { name: interfaceRealmTitle }));
@@ -665,6 +672,7 @@ export const Participation: Story = {
     await userEvent.click(bell);
     await userEvent.click(await portal.findByText(m.library_follow_unfollow(), { exact: true }));
     await waitFor(() => expect(view.queryByRole('button', { name: bellName })).toBeNull());
+    await waitFor(() => expect(header.getByRole('button', { name: m.report_more() })).toHaveFocus());
     await expect(join()).toBeVisible();
   },
 };

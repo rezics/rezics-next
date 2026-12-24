@@ -283,7 +283,7 @@ export function SubjectReviewRow({
         author.id === thread.authorId &&
         author.state !== 'deleted' &&
         isMentionHandle(author.handle) ? (
-          <PostAuthorFollow label {...followReader} authorId={author.id} handle={author.handle} />
+          <PostAuthorFollow {...followReader} authorId={author.id} handle={author.handle} />
         ) : null}
       </div>
       <div data-slot="subject-review-content" className="w-full min-w-0 space-y-3 @min-[38rem]/review:flex-1">

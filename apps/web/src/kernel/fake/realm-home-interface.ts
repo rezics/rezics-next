@@ -470,11 +470,15 @@ let participationFixture:
     }
   | undefined;
 
-export function prepareRealmParticipationFixture(member: boolean, access: ParticipationAccess = 'allowed') {
+export function prepareRealmParticipationFixture(
+  member: boolean,
+  access: ParticipationAccess = 'allowed',
+  following = member,
+) {
   participationFixture = {
     member,
     access,
-    following: member,
+    following,
     followReadsUntilJoined: 0,
     watching: false,
     watchRevision: 0,
