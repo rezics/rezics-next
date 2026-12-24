@@ -1,6 +1,6 @@
 import { useBlocker, useRouter } from '@tanstack/react-router';
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { ChevronRight, Globe2, Plus, Users } from 'lucide-react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { ChevronRight, Globe2, Plus, RefreshCw, Users } from 'lucide-react';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ContextReturnLink } from './return-link';
 import { openSubjectReview, restoreSubjectChooser } from './subject-return';
@@ -26,6 +26,7 @@ import {
 import { ContentItem } from '@rezics/ui/content-item';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Tombstone } from '@rezics/ui/tombstone';
+import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
 import { subjectViewHref } from '../../subject/subject-href';
@@ -66,8 +67,7 @@ import {
 import { CapturedSettings, ContextLabelRows, SettingsPicker, SettingsReview } from './settings-view';
 
 const width = '@container/contexts mx-auto w-full min-w-0 max-w-4xl space-y-6 [overflow-wrap:anywhere]';
-const actionClassName =
-  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const actionClassName = 'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const linkClassName =
   'inline-flex ui-touch-target min-h-9 max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const options = (locale: string) => ({ locale: locale as never });
@@ -206,13 +206,32 @@ function ContextRouterDeparture({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="ui-control" ref={stayButton}>{m.thread_authoring_stay({}, o)}</AlertDialogCancel>
+          <AlertDialogCancel className="ui-control" ref={stayButton}>
+            {m.thread_authoring_stay({}, o)}
+          </AlertDialogCancel>
           <AlertDialogAction className="ui-control" variant="destructive" onClick={() => resolve(true)}>
             {unsettled ? m.thread_authoring_leave({}, o) : m.zone_editor_discard({}, o)}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
+  );
+}
+function RefreshContext({ locale, disabled, onRefresh }: { locale: string; disabled: boolean; onRefresh: () => void }) {
+  const label = m.ctxw_reread({}, options(locale));
+  return (
+    <Button
+      type="button"
+      title={label}
+      variant="ghost"
+      size="icon"
+      className="size-11 shrink-0"
+      disabled={disabled}
+      onClick={onRefresh}
+    >
+      <RefreshCw aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </Button>
   );
 }
 function CreationPermission({ actions, locale }: { actions: Result<Actions> | null; locale: string }) {
@@ -241,7 +260,7 @@ function MutationFeedback({ intent, locale }: { intent: ReturnType<typeof useCon
       className="space-y-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <p>{result.kind === 'confirmed' ? m.ctxw_confirmed({}, o) : failureText(result.kind, locale)}</p>
-      {result.kind === 'confirmed' && result.current.kind !== 'ready' ? (
+      {result.kind === 'confirmed' && result.operation === 'create' && result.current.kind !== 'ready' ? (
         <ContextFeedback failure={result.current} locale={locale} />
       ) : null}
       {result.kind === 'unknown' && intent.pending ? (
@@ -304,6 +323,23 @@ export function ContextDirectoryView({
     };
   const searchId = useId();
   const page = data?.page;
+  const inHeader = useRegisterHeaderSearchPreset(
+    useMemo(() => {
+      if (!router || (page?.kind !== 'ready' && page?.kind !== 'stale')) return null;
+      return {
+        isCurrent: live,
+        list: {
+          label: m.ctxw_search({}, options(locale)),
+          scopeLabel: m.ctxw_scope({}, options(locale)),
+          query: input.query ?? '',
+          maxLength: 256,
+          onSubmit(query: string) {
+            if (live()) void router.navigate({ href: directoryHref(locale, { query, deleted: input.deleted }) });
+          },
+        },
+      };
+    }, [router, page?.kind, live, locale, input.query, input.deleted]),
+  );
   const canCreate = data && admits(data.creation, 'create');
   const emptyTitle =
     page?.kind === 'ready' && page.value.next
@@ -369,31 +405,33 @@ export function ContextDirectoryView({
             {m.ctxw_deleted({}, o)}
           </a>
         </nav>
-        <form
-          action={directoryHref(locale)}
-          method="get"
-          role="search"
-          aria-label={m.ctxw_search({}, o)}
-          className="flex w-full min-w-0 max-w-md flex-wrap items-end gap-2 sm:flex-1"
-        >
-          <Field className="min-w-0 flex-1 basis-36">
-            <FieldLabel className="sr-only" htmlFor={searchId}>
-              {m.ctxw_search({}, o)}
-            </FieldLabel>
-            <Input
-              id={searchId}
-              name="query"
-              type="search"
-              placeholder={m.ctxw_search({}, o)}
-              maxLength={256}
-              defaultValue={input.query ?? ''}
-            />
-          </Field>
-          {input.deleted ? <input type="hidden" name="deleted" value="true" /> : null}
-          <Button className={actionClassName} type="submit" variant="outline">
-            {m.ctxw_search_action({}, o)}
-          </Button>
-        </form>
+        {!inHeader && (
+          <form
+            action={directoryHref(locale)}
+            method="get"
+            role="search"
+            aria-label={m.ctxw_search({}, o)}
+            className="flex w-full min-w-0 max-w-md flex-wrap items-end gap-2 sm:flex-1"
+          >
+            <Field className="min-w-0 flex-1 basis-36">
+              <FieldLabel className="sr-only" htmlFor={searchId}>
+                {m.ctxw_search({}, o)}
+              </FieldLabel>
+              <Input
+                id={searchId}
+                name="query"
+                type="search"
+                placeholder={m.ctxw_search({}, o)}
+                maxLength={256}
+                defaultValue={input.query ?? ''}
+              />
+            </Field>
+            {input.deleted ? <input type="hidden" name="deleted" value="true" /> : null}
+            <Button className={actionClassName} type="submit" variant="outline">
+              {m.ctxw_search_action({}, o)}
+            </Button>
+          </form>
+        )}
       </div>
       {!page ? (
         <div role="status" className="space-y-4">
@@ -404,18 +442,20 @@ export function ContextDirectoryView({
       ) : page.kind !== 'ready' ? (
         <>
           <ContextFeedback failure={page} locale={locale} />
-          <Button
-            className={actionClassName}
-            variant="outline"
-            onClick={(event) => {
-              if (live()) {
-                navigation?.retry(input.cursor, event.detail === 0 ? event.currentTarget : undefined);
-                void reload();
-              }
-            }}
-          >
-            {m.prq_retry_page({}, o)}
-          </Button>
+          {page.kind !== 'stale' && (
+            <Button
+              className={actionClassName}
+              variant="outline"
+              onClick={(event) => {
+                if (live()) {
+                  navigation?.retry(input.cursor, event.detail === 0 ? event.currentTarget : undefined);
+                  void reload();
+                }
+              }}
+            >
+              {m.prq_retry_page({}, o)}
+            </Button>
+          )}
         </>
       ) : page.value.contexts.length === 0 ? (
         <Empty>
@@ -641,9 +681,37 @@ export function ContextCreateView({
     <article className={width}>
       <header className="space-y-2">
         <ContextReturnLink locale={locale} />
-        <PageHeading lang={createdName?.lang ?? undefined} dir="auto">
-          {createdName?.text || m.ctxw_create({}, o)}
-        </PageHeading>
+        <div className="flex items-center justify-between gap-2">
+          <PageHeading lang={createdName?.lang ?? undefined} dir="auto">
+            {created && createdName?.text ? (
+              <ShellPathLink
+                className="hover:underline"
+                path={`/my/contexts/${encodeURIComponent(created.id)}`}
+                href={detailHref(locale, created.id)}
+              >
+                {createdName.text}
+              </ShellPathLink>
+            ) : (
+              m.ctxw_create({}, o)
+            )}
+          </PageHeading>
+          {!created &&
+            actions &&
+            !intent.pending &&
+            (admits(actions, 'create') ? (
+              <RefreshContext locale={locale} disabled={locked} onRefresh={() => void intent.refresh()} />
+            ) : (
+              <Button
+                className={actionClassName}
+                variant="outline"
+                disabled={locked}
+                onClick={() => void intent.refresh()}
+              >
+                {m.ctxw_reread({}, o)}
+              </Button>
+            ))}
+        </div>
+        {!created && <p className="max-w-prose text-sm text-muted-foreground">{m.editorial_intro({}, o)}</p>}
         {!created && <CreationPermission actions={actions} locale={locale} />}
       </header>
       <MutationFeedback intent={intent} locale={locale} />
@@ -737,15 +805,6 @@ export function ContextCreateView({
                 disabled={locked || !actions || !admits(actions, 'create') || !settingsReady || !draftLabels}
               >
                 {m.ctxw_create({}, o)}
-              </Button>
-              <Button
-                className={actionClassName}
-                type="button"
-                variant="outline"
-                disabled={locked}
-                onClick={() => void intent.refresh()}
-              >
-                {m.ctxw_reread({}, o)}
               </Button>
             </div>
           </div>
@@ -995,16 +1054,21 @@ export function ContextDetailView({
               </p>
             ) : null}
           </div>
-          {!intent.pending && data && data.kind !== 'signed-out' && (
-            <Button
-              className={actionClassName}
-              variant="outline"
-              disabled={intent.busy}
-              onClick={() => void intent.refresh()}
-            >
-              {m.ctxw_reread({}, o)}
-            </Button>
-          )}
+          {!intent.pending &&
+            data &&
+            data.kind !== 'signed-out' &&
+            (resource && current?.actions.kind === 'ready' && !current.lifecycleUnavailable ? (
+              <RefreshContext locale={locale} disabled={intent.busy} onRefresh={() => void intent.refresh()} />
+            ) : (
+              <Button
+                className={actionClassName}
+                variant="outline"
+                disabled={intent.busy}
+                onClick={() => void intent.refresh()}
+              >
+                {m.ctxw_reread({}, o)}
+              </Button>
+            ))}
         </div>
       </header>
       <MutationFeedback intent={intent} locale={locale} />
@@ -1044,7 +1108,8 @@ export function ContextDetailView({
             <div
               className={cn(
                 'grid min-w-0 gap-6',
-                canChoose && '@min-[42rem]/contexts:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[42rem]/contexts:gap-8',
+                canChoose &&
+                  '@min-[42rem]/contexts:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[42rem]/contexts:gap-8',
               )}
             >
               {canChoose && search && (

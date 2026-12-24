@@ -1,3 +1,4 @@
+import { PageHeading } from '../../shell/page-heading';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { pickText } from '@rezics/composition';
@@ -39,6 +40,7 @@ function EditorialContextWorkspaceLive({
   transport,
   reviewHref,
   createHref,
+  standalone = false,
   children,
 }: {
   id?: string;
@@ -46,6 +48,7 @@ function EditorialContextWorkspaceLive({
   transport: EditorialTransport;
   reviewHref?: (id: string) => string;
   createHref?: string;
+  standalone?: boolean;
   children?: ((id: string) => ReactNode) | undefined;
 }) {
   const lifetime = useEditorLifetime();
@@ -367,15 +370,25 @@ function EditorialContextWorkspaceLive({
               )}
             </p>
           )}
-          <ContentItemHeading
-            level={2}
-            id={`${fieldId}-title`}
-            dir="auto"
-            lang={name?.lang ?? undefined}
-            className="text-xl leading-snug font-semibold"
-          >
-            {displayedContext ? name?.text || m.context_unnamed({}, o) : m.editorial_title({}, o)}
-          </ContentItemHeading>
+          {standalone ? (
+            <PageHeading id={`${fieldId}-title`} dir="auto" lang={name?.lang ?? undefined}>
+              {displayedContext
+                ? name?.text || m.context_unnamed({}, o)
+                : currentId
+                  ? m.editorial_title({}, o)
+                  : m.editorial_create({}, o)}
+            </PageHeading>
+          ) : (
+            <ContentItemHeading
+              level={2}
+              id={`${fieldId}-title`}
+              dir="auto"
+              lang={name?.lang ?? undefined}
+              className="text-xl leading-snug font-semibold"
+            >
+              {displayedContext ? name?.text || m.context_unnamed({}, o) : m.editorial_title({}, o)}
+            </ContentItemHeading>
+          )}
           {!currentId && <p className="text-sm text-muted-foreground">{m.editorial_intro({}, o)}</p>}
           {active && reading?.ok && reading.lifecycleUnavailable && (
             <p role="status" className="text-sm text-muted-foreground">
@@ -449,14 +462,12 @@ function EditorialContextWorkspaceLive({
               void submit('create');
             }}
           >
-            <p>{m.editorial_empty({}, o)}</p>
             <ContextLabelRows
               locale={locale}
               rows={rows}
               disabled={busy || !!pending}
               languageLabel={m.catalogue_create_language({}, o)}
               nameLabel={m.catalogue_create_label({}, o)}
-              nameHelp={m.ctxw_label_help({}, o)}
               control=""
               onChange={(next) => {
                 if (!admitted() || pending) return;
@@ -538,10 +549,7 @@ function EditorialContextWorkspaceLive({
           </form>
         )}
         {review && (
-          <div
-            className="grid min-w-0 items-center gap-3 sm:grid-cols-[auto_minmax(0,1fr)]"
-            data-editorial-action-row
-          >
+          <div className="grid min-w-0 items-center gap-3 sm:grid-cols-[auto_minmax(0,1fr)]" data-editorial-action-row>
             <a
               href={review}
               aria-describedby={`${fieldId}-title ${fieldId}-review`}
@@ -577,7 +585,11 @@ function EditorialContextWorkspaceLive({
             data-content-item-slot="state"
           >
             {currentId && (
-              <ContentItemHeading id={`${fieldId}-status`} level={3} className="text-base font-semibold">
+              <ContentItemHeading
+                id={`${fieldId}-status`}
+                level={standalone ? 2 : 3}
+                className="text-base font-semibold"
+              >
                 {m.rwcontextselect_status({}, o)}
               </ContentItemHeading>
             )}
@@ -588,20 +600,6 @@ function EditorialContextWorkspaceLive({
                   ? m.ctxw_denied({}, o)
                   : m.ctxw_actions_unavailable({}, o)}
               </p>
-            ) : null}
-            {currentId &&
-            !pending &&
-            ((reading && !reading.ok && reading.reason === 'unavailable') ||
-              (reading?.ok && (reading.lifecycleUnavailable || reading.actions.kind === 'unavailable'))) ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={actionControlClass}
-                disabled={busy}
-                onClick={() => void refresh()}
-              >
-                {m.ctxw_reread({}, o)}
-              </Button>
             ) : null}
             {currentId &&
             reading?.ok &&

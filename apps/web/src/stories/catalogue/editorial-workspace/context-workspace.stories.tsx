@@ -39,6 +39,36 @@ const policies: SettingsRead = {
   },
 };
 const longContextTitle = '旅の読者たちと物語を読み続けるための、とても長い多言語の編集コミュニティ';
+function multilingualContexts() {
+  const labels: Record<string, string>[] = [
+    { ja: longContextTitle },
+    { 'zh-Hant': '一起閱讀的讀者' },
+    { en: 'Night Train · Translation notes' },
+    { en: 'Night Train · First editions' },
+    { fr: 'Correspondance de George Sand' },
+    { en: 'Readers’ selections' },
+    { ja: '夏目漱石の注釈' },
+    { es: 'Taller de traducción' },
+    { en: 'Folklore and oral histories' },
+    { en: 'Recordings from the Pacific Northwest' },
+    { de: 'Erstausgaben' },
+    { ko: '독서 모임' },
+    { en: 'Vienna concert programmes' },
+    { en: 'Silent film scores' },
+    { en: 'Stage adaptations' },
+    { en: 'Restored prints' },
+    { en: 'Modern poetry in translation' },
+    { en: 'Pocket editions' },
+    { en: 'Serial fiction' },
+    { en: 'Serial fiction · Magazine index' },
+  ];
+  return [
+    contextFixture('global', { labels: { en: 'Global catalogue' } }),
+    ...labels.map((names, index) =>
+      contextFixture('active', { id: `018f1234-5678-7000-8000-0000000000${31 + index}`, labels: names }),
+    ),
+  ];
+}
 const reviewSubject = { id: '018f1234-5678-7000-8000-000000000022', label: 'Kokoro' };
 const rereadSubject = { id: reviewSubject.id, label: 'Kokoro (The Heart of Things)' };
 type WorkspaceScenario = Scenario | 'loading' | 'search-empty' | 'directory-deleted' | 'directory-multilingual';
@@ -51,9 +81,11 @@ function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenar
           ? 'deleted'
           : scenario === 'search-empty'
             ? 'active'
-            : scenario === 'loading' || scenario === 'directory-multilingual'
-              ? 'directory'
-              : scenario,
+            : scenario === 'directory-multilingual'
+              ? 'empty'
+              : scenario === 'loading'
+                ? 'directory'
+                : scenario,
       ),
     [scenario],
   );
@@ -72,13 +104,15 @@ function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenar
     ? '/my/contexts/new'
     : scenario === 'directory-deleted'
       ? '/my/contexts?deleted=true'
-      : scenario === 'search-empty'
-        ? '/my/contexts?query=No%20matches'
-        : scenario === 'directory-review'
-          ? '/my/contexts?query=Readers&cursor=opaque%2B%2Fpage%3D%3D'
-          : list
-            ? '/my/contexts'
-            : `/my/contexts/${fixture.id}`;
+      : scenario === 'stale'
+        ? '/my/contexts?query=Readers&cursor=expired'
+        : scenario === 'search-empty'
+          ? '/my/contexts?query=No%20matches'
+          : scenario === 'directory-review'
+            ? '/my/contexts?query=Readers&cursor=opaque%2B%2Fpage%3D%3D'
+            : list
+              ? '/my/contexts'
+              : `/my/contexts/${fixture.id}`;
   return (
     <PatternStory path={path} visitor="Signed In">
       <AppShell navigation={contextsNavigation}>
@@ -96,6 +130,10 @@ function WorkspaceVisit({
   scenario: WorkspaceScenario;
 }) {
   const { pathname, searchStr } = useLocation();
+  const entries = useMemo(
+    () => (scenario === 'directory-multilingual' ? [...multilingualContexts(), fixture] : []),
+    [scenario, fixture],
+  );
   const locale = getLocale();
   const path = navigationPathname({ locale, pathname });
   if (
@@ -107,9 +145,20 @@ function WorkspaceVisit({
     )
   )
     return <ReviewWorkspace fixture={fixture} />;
-  if (path !== '/my/contexts' && path !== '/my/contexts/new' && path !== `/my/contexts/${fixture.id}`) return null;
+  const selected = entries.find((entry) => path === `/my/contexts/${entry.id}`);
+  if (!selected && path !== '/my/contexts' && path !== '/my/contexts/new' && path !== `/my/contexts/${fixture.id}`)
+    return null;
   const input = directoryInput(Object.fromEntries(new URLSearchParams(searchStr)));
-  return <WorkspacePage key={path + searchStr} fixture={fixture} scenario={scenario} input={input} path={path} />;
+  return (
+    <WorkspacePage
+      key={path + searchStr}
+      fixture={selected ?? fixture}
+      entries={entries}
+      scenario={scenario}
+      input={input}
+      path={path}
+    />
+  );
 }
 
 function ReviewWorkspace({ fixture }: { fixture: ReturnType<typeof contextFixture> }) {
@@ -143,6 +192,7 @@ function ReviewWorkspace({ fixture }: { fixture: ReturnType<typeof contextFixtur
 }
 
 function WorkspacePage({
+  entries,
   fixture,
   scenario,
   input,
@@ -150,11 +200,15 @@ function WorkspacePage({
 }: {
   fixture: ReturnType<typeof contextFixture>;
   scenario: WorkspaceScenario;
+  entries: ReturnType<typeof contextFixture>[];
   input: ReturnType<typeof directoryInput>;
   path: string;
 }) {
   const locale = getLocale();
-  const directoryScope = useMemo(() => ({ key: fixture, version: scenario }), [fixture, scenario]);
+  const directoryScope = useMemo(
+    () => ({ key: entries.length ? entries : fixture, version: scenario }),
+    [entries, fixture, scenario],
+  );
   const restoreChoice = useMemo(
     () => async (id: string, signal: AbortSignal) => {
       signal.throwIfAborted();
@@ -165,16 +219,18 @@ function WorkspacePage({
   );
   const [directory, setDirectory] = useState(() => {
     const supplied = fixture.initialDirectory(input);
-    if (scenario === 'directory-multilingual' && supplied.page.kind === 'ready') {
-      supplied.page.value.contexts = supplied.page.value.contexts.flatMap((entry) => [
-        { ...entry, labels: { ja: longContextTitle } },
-        { ...entry, id: '018f1234-5678-7000-8000-000000000023', labels: { 'zh-Hant': '一起閱讀的讀者' } },
-      ]);
-      const global = contextFixture('global').initialDirectory(input);
-      if (global.page.kind === 'ready')
-        supplied.page.value.contexts.unshift(
-          ...global.page.value.contexts.map((entry) => ({ ...entry, labels: { en: 'Global catalogue' } })),
-        );
+    if (entries.length && supplied.page.kind === 'ready') {
+      const matching = entries.flatMap((entry) => {
+        const { page } = entry.initialDirectory({
+          deleted: input.deleted,
+          limit: input.limit,
+          ...(input.query ? { query: input.query } : {}),
+        });
+        return page.kind === 'ready' ? page.value.contexts : [];
+      });
+      const start = input.cursor ? input.limit : 0;
+      supplied.page.value.contexts = matching.slice(start, start + input.limit);
+      supplied.page.value.next = matching.length > start + input.limit ? 'second' : null;
     }
     return supplied;
   });
@@ -249,10 +305,7 @@ export const Directory: Story = {
     await expect(link).toHaveAttribute('aria-labelledby', heading.id);
     await expect(link).toHaveAttribute('href', `/${getLocale()}/my/contexts/${fixtureId}`);
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('search', { name: m.ctxw_search() })).toHaveAttribute(
-      'action',
-      `/${getLocale()}/my/contexts`,
-    );
+    await expect(canvas.getByRole('searchbox', { name: m.ctxw_search() })).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.ctxw_active() })).toHaveAttribute('aria-current', 'page');
     link.focus();
     await expect(link).toHaveFocus();
