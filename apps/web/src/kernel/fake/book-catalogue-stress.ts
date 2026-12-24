@@ -1,4 +1,5 @@
-import { documentVersion, serializeDocument } from '@rezics/document';
+import { documentVersion, fromMarkdown, serializeDocument } from '@rezics/document';
+import { createIllustrativeBookBody, registerChapters } from '../../books/reader/illustrative-source';
 import type { HostedDiscoveryPage } from '../../books/reader/discovery';
 import type { HostedOccurrence, HostedResolution, HostedRevision } from '../../books/reader/native-api';
 import {
@@ -147,6 +148,18 @@ function chapterBody(series: Catalogue['series'], number: number): Promise<Chapt
   if (existing) return existing;
   const create = async (): Promise<ChapterBody> => {
     const offset = { novel: 0, manga: 2_000, classic: 4_000 }[series.kind];
+    if (series.kind === 'novel') {
+      const paragraphs = registerChapters[(number - 1) % registerChapters.length]!;
+      const { exact, exactDocument } = await createIllustrativeBookBody(
+        fromMarkdown(paragraphs.join('\n\n'), 'blocks'),
+        catalogueStressId(10_000 + number),
+        catalogueStressId(20_000 + number),
+      );
+      return {
+        target: { threadId: catalogueStressId(5_000), ...exact },
+        document: exactDocument,
+      };
+    }
     const text =
       series.kind === 'classic'
         ? `Reading sample for chapter ${number}. In the courtyard, a breeze turned the pages of an open book. A petal settled between the leaves and kept the reader’s place.`
@@ -366,7 +379,8 @@ const readCheckpoint: NonNullable<FakeRoute['story']> = async ({ request }) => {
         targetPostId: metadata.target.postId,
         targetRevisionId: metadata.target.revisionId,
         targetSha256: metadata.target.sha256,
-        documentPosition: null,
+        documentPosition:
+          subjectId === novelCatalogueStress.id ? { blockId: `${metadata.target.revisionId}-4`, offset: 0 } : null,
       },
       metadata,
     },
