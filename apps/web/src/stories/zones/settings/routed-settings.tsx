@@ -75,7 +75,7 @@ export function savedReaderJourney(
       const section = view.getByRole('region', { name: m.zone_editor_preview() });
       await within(section).findAllByRole('heading', { name: heading });
       if (sample) await within(section).findByRole('link', { name: sample });
-      const link = within(section).getByRole('link', { name: m.zone_editor_open() });
+      const link = within(section).getByTitle(m.zone_editor_open());
       await expect(link).toHaveAttribute('href', readerHref(fixture.id, route, getLocale()));
       await userEvent.click(link);
       await view.findAllByRole('heading', { name: heading });

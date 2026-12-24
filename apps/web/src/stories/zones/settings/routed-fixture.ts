@@ -6,6 +6,7 @@ import type { ZoneConfigureInput, ZonePageResponse, ZonePublic } from '../../../
 
 export type RoutedZoneFixture = {
   id: string;
+  advanceBeforePreview?: boolean;
   scope?: readonly string[];
   /** Routes whose public example is already backed by a Storybook presentation. */
   recordedPage?: (route: string) => ZonePageResponse | undefined;
@@ -124,6 +125,10 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
         if (saved?.zone.visibility === 'private' && !owner) return problem(404, 'not_found');
         if (typeof target?.route !== 'string') return previous(input, init);
         const originalResponse = await recordedRead(request, target.route);
+        if (saved && !changed && fixture.advanceBeforePreview) {
+          saved.zone = { ...saved.zone, revision: (BigInt(saved.zone.revision) + 1n).toString() };
+          changed = true;
+        }
         if (!saved || !changed) return originalResponse;
         const page = saved.configuration.pages.find(({ route }) => route === target.route);
         if (!page) return problem(404, 'not_found');

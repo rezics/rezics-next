@@ -309,6 +309,11 @@ read key and filter, separately from Zone-wide filters. A shared read can supply
 Returning selects the block by ID in the current page or restores the originating control. Draft content,
 editor selection and preview responses stay out of the reader link.
 
+The linked saved page title opens the reader in a new tab. Inline static preview renders the saved
+content and appearance inside the editor. The reader owns Zone navigation, actions and search scope.
+When a preview reveals a different revision, withhold the outdated destination and offer a fresh read.
+A static subpage ends with a return to the named Zone only when its navigation discloses Home.
+
 Configured-route preview and eligible-subject navigation use the existing two page target kinds. Subject
 pages inherit the active common type/base/generic profile; there is no per-Zone subject-template editor.
 Code-owned list descriptors inherit the Zone's source restriction, including their default filters and

@@ -713,10 +713,23 @@ export function ZoneComposedPage({
             </ZoneGeoClusterContext.Provider>
           );
           if (books) return <BookPage context={books}>{content}</BookPage>;
+          const home = reading &&
+            route &&
+            !Object.keys(page.reads).length &&
+            page.zone.navigation.some((entry) => entry.route === '') && (
+              <a
+                href={zoneRouteHref(visit.locale, page.zone.id, '')}
+                className="ui-touch-target mt-5 flex min-h-11 items-center gap-2 border-t py-3 text-sm font-medium wrap-anywhere underline-offset-4 hover:underline"
+              >
+                <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+                {m.zone_subject_return({ name: zoneLabel(page.zone, visit.locale)?.text ?? m.zone_home() })}
+              </a>
+            );
           if (reading && (sections.length || slots.readableLists.size))
             return (
               <ZoneReadingSections address={slots.currentHref} sections={sections} readableLists={slots.readableLists}>
                 {content}
+                {home}
               </ZoneReadingSections>
             );
           return (
@@ -727,6 +740,7 @@ export function ZoneComposedPage({
                   {m.rw_zones_empty_page()}
                 </p>
               )}
+              {home}
             </>
           );
         }}
