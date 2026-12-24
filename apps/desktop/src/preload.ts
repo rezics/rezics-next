@@ -3,6 +3,7 @@ import {
   backChannel,
   cancelLinkChannel,
   openLinkChannel,
+  pasteChannel,
   retryChannel,
   shellStateChannel,
   type DesktopShell,
@@ -12,6 +13,7 @@ import {
 const desktop: DesktopShell = {
   back: () => ipcRenderer.invoke(backChannel),
   retry: () => ipcRenderer.invoke(retryChannel),
+  paste: () => ipcRenderer.invoke(pasteChannel),
   openLink: (link) => ipcRenderer.invoke(openLinkChannel, link),
   cancelLink: () => ipcRenderer.invoke(cancelLinkChannel),
   onState: (listener) => {

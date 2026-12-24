@@ -1,4 +1,4 @@
-:root {
+.desktop-shell {
   color-scheme: light dark;
   font:
     1rem/1.5 system-ui,
@@ -8,8 +8,6 @@
   --muted: light-dark(#525d6b, #bbc5d1);
   --accent: light-dark(#245aca, #a9c6ff);
   --error: light-dark(#af283b, #ff9fa8);
-}
-body {
   display: grid;
   min-height: 100vh;
   margin: 0;
@@ -31,6 +29,19 @@ h1 {
 p {
   margin: 0.5rem 0 1.25rem;
   color: var(--muted);
+}
+.address {
+  position: relative;
+}
+#paste {
+  position: absolute;
+  inset: 0.25rem 0.25rem 0.25rem auto;
+  padding: 0 0.75rem;
+  background: transparent;
+  color: var(--accent);
+}
+.address:has(#paste:not([hidden])) input {
+  padding-right: 5rem;
 }
 input,
 button {
@@ -77,13 +88,20 @@ button {
   background: transparent;
   border-color: light-dark(#bac2ce, #667180);
 }
-button:hover {
+button:disabled {
+  background: light-dark(#e4e8ee, #363c46);
+  color: var(--muted);
+}
+button:enabled:hover {
   box-shadow: inset 0 0 0 3rem #85858526;
 }
 button:active {
   transform: translateY(1px);
 }
 @media (min-width: 50rem) {
+  #open {
+    min-width: 10rem;
+  }
   main:has(form:not([hidden])) {
     width: min(100%, 52rem);
   }

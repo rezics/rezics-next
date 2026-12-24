@@ -3,15 +3,17 @@ export const shellOrigin = `${shellScheme}://app`;
 export const shellUrl = `${shellOrigin}/`;
 export const backChannel = 'rezics-desktop:back';
 export const retryChannel = 'rezics-desktop:retry';
+export const pasteChannel = 'rezics-desktop:paste';
 export const openLinkChannel = 'rezics-desktop:open-link';
 export const cancelLinkChannel = 'rezics-desktop:cancel-link';
 export const shellStateChannel = 'rezics-desktop:shell-state';
 
-export type ShellState = { entry: boolean; recovery: boolean; canGoBack: boolean };
+export type ShellState = { webOrigin: string; entry: boolean; recovery: boolean; canGoBack: boolean };
 
 export type DesktopShell = {
   back(): Promise<void>;
   retry(): Promise<void>;
+  paste(): Promise<void>;
   openLink(link: string): Promise<boolean>;
   cancelLink(): Promise<void>;
   onState(listener: (state: ShellState) => void): void;

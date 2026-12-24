@@ -186,6 +186,10 @@ async function acceptSubjects(): Promise<void> {
   const child = await observeSubject(coldId, coldTitle);
   assert.notEqual(child.id, warm.id, 'The first-party link replaced the active Web view.');
   assert.equal((await observeSubject(warmId, warmTitle)).url, warm.url);
+  const childPin = { id: coldId, locale: 'en' };
+  await pinCurrentSubject(childPin, child.id);
+  assert.equal(await evaluate(`Boolean(${pinnedSubjectItem(warmPin)})`), false, 'The popup pinned the main window.');
+  await clickMenuItem(`${pinnedSubjectItem(childPin)}.submenu.items.find(item => item.label === 'Remove Pin')`);
   await evaluate(websiteAction(warm.id, "document.getElementById('desktop-acceptance-subject').remove()"));
   await evaluate(
     `require('electron').BrowserWindow.fromWebContents(require('electron').webContents.fromId(${child.id})).close()`,
@@ -509,13 +513,15 @@ function pinnedSubjectItem({ id, locale }: WorkspacePin): string {
   return `${fileMenuItem('Pinned Subjects')}.submenu.items.find(item => item.label === ${JSON.stringify(`${locale} · ${id}`)})`;
 }
 
-async function clickMenuItem(item: string): Promise<void> {
+async function clickMenuItem(item: string, source?: number): Promise<void> {
   assert.equal(
     await evaluate(
       `(() => {
     const item = ${item};
     if (!item?.enabled) return false;
-    item.click();
+    const { BrowserWindow, webContents } = require('electron');
+    const source = ${source ?? 'undefined'};
+    item.click(undefined, source === undefined ? undefined : BrowserWindow.fromWebContents(webContents.fromId(source)));
     return true;
   })()`,
       'activate the native menu item',
@@ -525,8 +531,8 @@ async function clickMenuItem(item: string): Promise<void> {
   );
 }
 
-async function pinCurrentSubject(pin: WorkspacePin): Promise<void> {
-  await clickMenuItem(fileMenuItem('Pin Current Subject'));
+async function pinCurrentSubject(pin: WorkspacePin, source?: number): Promise<void> {
+  await clickMenuItem(fileMenuItem('Pin Current Subject'), source);
   await until(`The native menu did not retain ${pin.locale} · ${pin.id}`, () =>
     evaluate<boolean>(`Boolean(${pinnedSubjectItem(pin)})`),
   );
@@ -577,6 +583,7 @@ async function submitLinkEntry(contents: number, input: string): Promise<void> {
     websiteAction(
       contents,
       `document.querySelector('#link-url').value = ${JSON.stringify(input)};
+       document.querySelector('#link-url').dispatchEvent(new Event('input'));
        document.querySelector('#link-entry').requestSubmit();`,
     ),
     'submit the local link form',
