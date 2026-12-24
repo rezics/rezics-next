@@ -18,7 +18,9 @@ Each pass gives one turn to each distinct product and sidebar title, regardless 
 stories share that title. The first two sidebar levels group related titles. Draw from the
 least sampled groups with titles left in this pass. Rotate products and Web areas, then pick one
 title per group. A batch can be short at a group boundary. New titles join the earliest open pass.
-The first visit favors an ordinary page. On later visits, try another state while any remain.
+The first visit favors a settled example over a loading screen. When a draw still lands on a transient
+state or an isolated control, open its populated caller alongside it. On later visits, try another state
+while any remain.
 Shared UI examples belong with their callers. Interaction-only checks stay out of the draw.
 
 Treat the grouping as a lead. A rename can create a fresh ticket, a broad section can hide multiple

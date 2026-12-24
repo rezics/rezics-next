@@ -81,14 +81,17 @@ while (pool.length && draw.length < count) {
     draw.push(choose(fresh.length ? fresh : stories));
     continue;
   }
-  // Prefer a page in catalogue order before trying an isolated pattern.
-  const ordinary = stories.filter(
+  // A mixed list such as “Pending, resolved and withheld” is a useful first visit.
+  // Keep transitional snapshots eligible if they are the only examples or this title returns.
+  const settled = stories.filter((s) => !/^(loading|preparing|checking)\b|^pending$/i.test(s.name));
+  const examples = settled.length ? settled : stories;
+  const ordinary = examples.filter(
     (s) =>
-      !/recovery|unavailable|denied|loading|empty|error|invalid|conflict|prototype|archive|failure|pending|signed out|family|controls|stress|interrupted|long multilingual/i.test(
-        s.title + ' ' + s.name,
+      !/recovery|unavailable|denied|empty|error|invalid|conflict|prototype|archive|failure|signed out|controls|stress|interrupted|long multilingual/i.test(
+        s.name,
       ),
   );
-  const options = ordinary.length ? ordinary : stories;
+  const options = ordinary.length ? ordinary : examples;
   draw.push(options.find((s) => s.id.startsWith('pages-')) ?? options[0]!);
 }
 const path = join(dir, 'draw-' + (Math.max(0, ...files.map((file) => Number(file.slice(5, -5)))) + 1) + '.json');
