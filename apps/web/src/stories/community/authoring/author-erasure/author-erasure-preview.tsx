@@ -1,24 +1,55 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { parseAuthorErasureAdmission } from '../../../../threads/author-erasure-admission';
+import { AuthoringDepartureProvider } from '../../../../threads/authoring-departure';
 import { AuthorErasureOperationPage } from '../../../../threads/author-erasure-operation';
-import { ThreadReading } from '../../../../threads/thread-reading';
+import { ThreadReading, type ThreadReadingPage } from '../../../../threads/thread-reading';
 import { ThreadReadingHeader, ThreadReadingPost } from '../../../../threads/thread-page-view';
-import { needsThreadReviewVotes, threadPageQuery, threadPersonalQuery } from '../../../../threads/thread-queries';
 import { threadHref } from '../../../../threads/thread-href';
 import type { ErasureIntent, ErasureOperation, ErasureRead } from '../../../../threads/author-erasure';
-import { useSession } from '../../../../session/query';
-import { AppShell, ErrorPage } from '../../../../shell/shell';
-import { PendingPage } from '../../../../shell/pending';
+import { sessionQuery } from '../../../../session/query';
+import { AppShell } from '../../../../shell/shell';
 import { PatternStory } from '../../../page';
-import { storyViewerId } from '../../../../kernel/fake/identities';
 import owned from '../../../../kernel/recorded/thread-owned.json';
+import posts from '../../../../kernel/recorded/thread-owned-posts.json';
+import accounts from '../../../../kernel/recorded/accounts.json';
+
+const viewerId = owned.thread.authorId;
+const source: ThreadReadingPage = {
+  viewerId,
+  thread: { ...owned.thread, placeId: PAGE_GLOBAL_CONTEXT } as ThreadReadingPage['thread'],
+  posts: posts as ThreadReadingPage['posts'],
+  authors: { [viewerId]: { ...accounts.accounts[0]!, id: viewerId, kind: 'actor', state: 'active' } },
+  mentions: {},
+  subjects: [],
+  provenanceSubjects: [],
+  verification: { sitekey: '', scriptUrl: '' },
+  now: '2026-10-27T12:00:00.000Z',
+};
+
+const erasedPosts = source.posts.posts.map(({ id, threadId, route, parentId }) => ({
+  id,
+  threadId,
+  route,
+  parentId,
+  availability: 'erased' as const,
+  removed: true as const,
+  body: null,
+  sha256: null,
+}));
+const erased: ThreadReadingPage = {
+  ...source,
+  authors: null,
+  thread: { ...source.thread, title: null, firstPost: erasedPosts[0]! } as ThreadReadingPage['thread'],
+  posts: { posts: erasedPosts, next: null, reactionsAsOf: null },
+};
 
 export type ErasureStoryState =
   | 'unavailable-entry'
   | 'available-entry'
   | 'denied-entry'
   | 'lost-response'
+  | 'unavailable-read'
   | 'queued'
   | 'running'
   | 'permission-denied'
@@ -33,112 +64,117 @@ export function erasureStoryOperation(state: ErasureStoryState): ErasureOperatio
       type: 'content.author_erasure' as const,
       threadId: owned.thread.id,
       authorId: owned.thread.authorId,
-      processedPosts: state === 'queued' ? 0 : 8,
+      processedPosts: state === 'queued' ? 0 : 2,
       erasedRevisions: state === 'queued' ? 0 : 19,
       steps: state === 'queued' ? 0 : 2,
     },
   };
   if (state === 'permission-denied') return { ...base, done: true, error: { code: 7, message: 'Permission denied' } };
-  if (state === 'completed') return { ...base, done: true, response: { processedPosts: 8, erasedRevisions: 19 } };
+  if (state === 'completed') return { ...base, done: true, response: { processedPosts: 2, erasedRevisions: 19 } };
   return { ...base, done: false };
 }
 
-function EntryThread({ state, onAccepted }: { state: ErasureStoryState; onAccepted: () => void }) {
-  const client = useQueryClient();
-  const { state: session } = useSession();
-  const page = useQuery(threadPageQuery(owned.thread.id, undefined, 'anonymous'));
-  const loaded = page.data && !('redirect' in page.data) ? page.data : undefined;
-  const [postIds, setPostIds] = useState<string[]>([]);
-  const personal = useQuery({
-    ...threadPersonalQuery(
-      owned.thread.id,
-      undefined,
-      postIds.length ? postIds : (loaded?.posts.posts.map((p) => p.id) ?? []),
-      { readReactions: !loaded?.composed, readReviewVotes: needsThreadReviewVotes(loaded) },
-    ),
-    enabled: session === 'signed-in' && !!loaded,
-  });
+function EntryThread({
+  page,
+  state,
+  onAccepted,
+}: {
+  page: ThreadReadingPage;
+  state: ErasureStoryState;
+  onAccepted: () => void;
+}) {
   const original = useRef<ErasureIntent | null>(null);
-  if (page.isPending) return <PendingPage />;
-  if (!loaded) return <ErrorPage />;
   return (
     <ThreadReading
-      page={loaded}
-      personal={personal.data}
-      session={session}
+      page={page}
+      personal={{ viewerId, idempotencyKey: operationId, reactions: {}, reviewVotes: {} }}
+      session="signed-in"
       Post={ThreadReadingPost}
       signedOut={null}
-      returnTo={threadHref(owned.thread)}
-      onPostIdsChange={setPostIds}
-      renderHeader={(title) => <ThreadReadingHeader page={loaded} title={title} />}
-      onMutation={async () => {
-        await client.invalidateQueries();
-      }}
-      onPageRefresh={async () => {
-        const next = await page.refetch();
-        return next.data && !('redirect' in next.data) ? next.data : undefined;
-      }}
-      {...(state === 'lost-response'
-        ? {
-            authorErasure: {
-              admission: { kind: 'current' as const, mayErase: true },
-              onAccepted,
-              send: async (intent: ErasureIntent) => {
-                if (!original.current) {
-                  original.current = intent;
-                  return { kind: 'uncertain' as const };
-                }
-                if (
-                  intent.threadId !== original.current.threadId ||
-                  intent.idempotencyKey !== original.current.idempotencyKey
-                )
-                  throw new Error('Uncertain retries must retain the original intent');
-                return { kind: 'accepted' as const, operationId };
-              },
-            },
+      returnTo={threadHref(page.thread)}
+      renderHeader={(title) => <ThreadReadingHeader page={page} title={title} />}
+      onMutation={async () => {}}
+      onPageRefresh={async () => page}
+      authorErasure={{
+        readAdmission: async () =>
+          state === 'unavailable-entry'
+            ? { kind: 'unavailable' }
+            : { kind: 'current', authorId: viewerId, mayErase: page === source && state !== 'denied-entry' },
+        onAccepted,
+        send: async (intent: ErasureIntent) => {
+          if (state === 'lost-response') {
+            if (!original.current) {
+              original.current = intent;
+              return { kind: 'uncertain' };
+            }
+            if (
+              intent.threadId !== original.current.threadId ||
+              intent.idempotencyKey !== original.current.idempotencyKey
+            )
+              throw new Error('Uncertain retries must retain the original intent');
           }
-        : {
-            authorErasure: {
-              ...(state === 'available-entry' || state === 'denied-entry'
-                ? {
-                    send: async () => ({ kind: 'unavailable' as const }),
-                    readAdmission: async (threadId: string) =>
-                      parseAuthorErasureAdmission(
-                        {
-                          thread: { id: owned.thread.id },
-                          authorErasure: { authorId: storyViewerId, mayErase: state === 'available-entry' },
-                        },
-                        threadId,
-                        storyViewerId,
-                      ),
-                  }
-                : { admission: { kind: 'unavailable' as const } }),
-            },
-          })}
+          return { kind: 'accepted', operationId };
+        },
+      }}
     />
   );
 }
 
-export function AuthorErasurePreview({
-  state = 'running',
-  shell = false,
-}: {
-  state?: ErasureStoryState;
-  shell?: boolean;
-}) {
+export function AuthorErasurePreview({ state = 'running' }: { state?: ErasureStoryState }) {
+  const [client] = useState(() => {
+    const fixture = new QueryClient();
+    fixture.setQueryData(sessionQuery.queryKey, {
+      state: 'signed-in',
+      subject: viewerId,
+      csrfToken: 'prepared-author-session',
+    });
+    return fixture;
+  });
+  const [returned, setReturned] = useState(false);
   const [accepted, setAccepted] = useState(false);
   const entry = (state === 'lost-response' || state.endsWith('-entry')) && !accepted;
-  const operation = useMemo(() => erasureStoryOperation(accepted ? 'queued' : state), [accepted, state]);
-  const current: ErasureRead = useMemo(() => ({ kind: 'available', operation }), [operation]);
-  const read = useCallback(async () => current, [current]);
-  const content = entry ? (
-    <EntryThread state={state} onAccepted={() => setAccepted(true)} />
-  ) : (
-    <AuthorErasureOperationPage initial={current} operationId={operationId} read={read} />
+  const current = useMemo<ErasureRead>(
+    () =>
+      state === 'unavailable-read'
+        ? { kind: 'unavailable' }
+        : { kind: 'available', operation: erasureStoryOperation(accepted ? 'queued' : state) },
+    [accepted, state],
   );
+  const checks = useRef(0);
+  const read = useCallback(async (): Promise<ErasureRead> => {
+    if (accepted)
+      return { kind: 'available', operation: erasureStoryOperation(++checks.current === 1 ? 'running' : 'completed') };
+    if (state === 'unavailable-read') return { kind: 'forbidden' };
+    return current;
+  }, [current, accepted, state]);
   return (
-    <PatternStory visitor="Signed In" path={entry ? threadHref(owned.thread) : `/operations/${operationId}`}>
-      {shell ? <AppShell>{content}</AppShell> : <div className="p-3 md:p-6">{content}</div>}
+    <PatternStory
+      key={returned ? 'returned' : entry ? 'entry' : 'receipt'}
+      visitor="Signed In"
+      path={returned ? threadHref(erased.thread) : entry ? threadHref(owned.thread) : `/operations/${operationId}`}
+    >
+      <QueryClientProvider client={client}>
+        <AppShell>
+          <AuthoringDepartureProvider>
+            {entry || returned ? (
+              <EntryThread page={returned ? erased : source} state={state} onAccepted={() => setAccepted(true)} />
+            ) : (
+              <div
+                onClick={(event) => {
+                  // The iframe cannot serve app routes. Only replay a known completed return.
+                  if (state !== 'completed' && checks.current < 2) return;
+                  const anchor = event.target instanceof Element ? event.target.closest('a') : null;
+                  if (!anchor?.pathname.endsWith('/threads/' + source.thread.id)) return;
+                  event.preventDefault();
+                  setReturned(true);
+                }}
+              >
+                <AuthorErasureOperationPage initial={current} operationId={operationId} read={read} />
+              </div>
+            )}
+          </AuthoringDepartureProvider>
+        </AppShell>
+      </QueryClientProvider>
     </PatternStory>
   );
 }

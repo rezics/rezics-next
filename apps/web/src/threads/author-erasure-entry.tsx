@@ -161,7 +161,9 @@ function AuthorErasureEntryVisit({
   }, []);
 
   useLayoutEffect(() => {
-    if (open) document.getElementById(heading)?.focus();
+    if (!open) return;
+    const title = document.getElementById(heading);
+    title?.focus({ preventScroll: true });
   }, [heading, open]);
 
   const isCurrent = (ticket = connection.current) =>
@@ -218,6 +220,13 @@ function AuthorErasureEntryVisit({
   const canSubmit = sessionReady && canRecover && (allowed || retrying);
   const accepted = result?.kind === 'accepted';
   const stopped = result && result.kind !== 'uncertain' && result.kind !== 'accepted';
+
+  const showConfirmation = !stopped && (allowed || retrying);
+
+  useLayoutEffect(() => {
+    const title = document.getElementById(heading);
+    if (open && title && document.activeElement === title) title.scrollIntoView?.({ block: 'start' });
+  }, [heading, open, checking, showConfirmation]);
 
   async function submit() {
     if (!canSubmit || !confirmed || busy.current || accepted || stopped) return;
@@ -277,14 +286,18 @@ function AuthorErasureEntryVisit({
           as="div"
           id={review}
           data-slot="content-item-frame"
-          className="mt-3 min-w-0 space-y-4 p-4 sm:p-5"
+          className="mt-3 min-w-0 max-w-2xl space-y-3 border-s-2 border-destructive ps-4 [overflow-wrap:anywhere]"
           aria-labelledby={heading}
         >
-          <ContentItemHeading id={heading} tabIndex={-1} level={2} className="font-semibold">
+          <ContentItemHeading id={heading} tabIndex={-1} level={2} className="scroll-mt-24 text-lg font-semibold">
             {m.author_erasure_confirm_title()}
           </ContentItemHeading>
-          <p className="max-w-prose break-words leading-relaxed text-muted-foreground">{m.author_erasure_scope()}</p>
-          <p className="max-w-prose break-words leading-relaxed">{m.author_erasure_irreversible()}</p>
+          {allowed || request.current ? (
+            <>
+              <p className="max-w-prose break-words leading-relaxed">{m.author_erasure_scope()}</p>
+              <p className="max-w-prose break-words leading-relaxed">{m.author_erasure_irreversible()}</p>
+            </>
+          ) : null}
           {checking ? (
             <p role="status" className="text-muted-foreground">
               {m.author_erasure_checking()}
@@ -315,36 +328,30 @@ function AuthorErasureEntryVisit({
             </a>
           ) : (
             <>
-              <label className="relative z-10 flex min-w-0 items-start gap-3 break-words leading-relaxed">
-                <Checkbox
-                  className="mt-0.5"
-                  checked={confirmed}
-                  disabled={!allowed || pending || !!request.current}
-                  onCheckedChange={(checked) => setConfirmed(checked === true)}
-                />
-                {m.author_erasure_confirmation()}
-              </label>
+              {showConfirmation ? (
+                <label className="relative z-10 flex min-w-0 items-start gap-3 break-words leading-relaxed">
+                  <Checkbox
+                    className="mt-0.5"
+                    checked={confirmed}
+                    disabled={!allowed || pending || !!request.current}
+                    onCheckedChange={(checked) => setConfirmed(checked === true)}
+                  />
+                  {m.author_erasure_confirmation()}
+                </label>
+              ) : null}
               <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="destructive"
-                  className="ui-control text-left"
-                  disabled={!canSubmit || !confirmed || pending || !!stopped}
-                  onClick={submit}
-                >
-                  {pending
-                    ? m.author_erasure_submitting()
-                    : result?.kind === 'uncertain'
-                      ? m.author_erasure_retry()
-                      : m.author_erasure_confirm()}
-                </Button>
-                {!seeded ? (
+                {showConfirmation ? (
                   <Button
-                    variant="outline"
+                    variant="destructive"
                     className="ui-control text-left"
-                    disabled={pending || checking || !sessionReady}
-                    onClick={() => void refresh()}
+                    disabled={!canSubmit || !confirmed || pending}
+                    onClick={submit}
                   >
-                    {m.author_erasure_check_again()}
+                    {pending
+                      ? m.author_erasure_submitting()
+                      : result?.kind === 'uncertain'
+                        ? m.author_erasure_retry()
+                        : m.author_erasure_confirm()}
                   </Button>
                 ) : null}
                 <Button
@@ -358,6 +365,16 @@ function AuthorErasureEntryVisit({
                 >
                   {m.author_erasure_close()}
                 </Button>
+                {!seeded && !retrying && !stopped ? (
+                  <Button
+                    variant={allowed ? 'ghost' : 'outline'}
+                    className="ui-control text-left"
+                    disabled={pending || checking || !sessionReady}
+                    onClick={() => void refresh()}
+                  >
+                    {m.author_erasure_check_again()}
+                  </Button>
+                ) : null}
               </div>
             </>
           )}
