@@ -1,7 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, reviewTagIds, rankReviewThemes } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
+import {
+  documentText,
+  fromPlainText,
+  subjectDefinition,
+  subjectExtension,
+  normalizeDocument,
+  type DocumentSnapshot,
+} from '@rezics/document';
 import { env } from '../../../../.storybook/cloudflare-workers';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import accountRecording from '../../../kernel/recorded/accounts.json';
@@ -87,10 +94,34 @@ function fixtureDirectoryPage<Row>(rows: Row[], search: URLSearchParams, directo
   return { rows: rows.slice(offset, end), next: end < rows.length ? directory + '/' + end + '+==' : null };
 }
 
-type Revision = { body: DocumentSnapshot; voteCitations: VoteCitation[] };
+type Revision = { body: DocumentSnapshot; voteCitations?: VoteCitation[]; reviewTagIds?: string[] };
+const themeExamples = ['Friendship', 'Illustrations', 'Narrative voice', 'Memory', 'Translation'].map(
+  (name, index) => ({
+    id: directoryId(2020 + index),
+    name,
+  }),
+);
+const linkedConcept = themeExamples[0]!;
+function withConcept() {
+  const body = structuredClone(fromPlainText(initialText + ' ', 'blocks'));
+  body.doc.content![0]!.content!.push({
+    type: 'extensionInline',
+    attrs: {
+      id: 'friendship',
+      version: '1',
+      definition: subjectDefinition,
+      payload: { subjectId: linkedConcept.id, label: linkedConcept.name },
+      fallback: linkedConcept.name,
+    },
+  });
+  return normalizeDocument(body);
+}
+
 let revision: Revision | undefined;
 
-function installFixture(large = false) {
+function installFixture(large = false, themes = false) {
+  let author = themeExamples.slice(0, 2);
+  let version = 0;
   revision = undefined;
   const base = threadRecording.thread as unknown as ReadingPage['thread'];
   if (base.firstPost.availability !== 'available') throw new Error('Expected an available recorded opening post');
@@ -105,12 +136,28 @@ function installFixture(large = false) {
       authorId: reviewer,
       availability: 'available' as const,
       title: reviewTitle,
-      body: fromPlainText(initialText, 'blocks'),
+      body: themes ? withConcept() : fromPlainText(initialText, 'blocks'),
       subjectIds: [workId],
       voteCitation: citations[0] as VoteCitation | null,
       voteCitations: [...citations],
     },
   };
+  const automatic = () =>
+    thread.firstPost.body.doc.content?.some(
+      (node) =>
+        !node.attrs?.conceal &&
+        node.content?.some((child) => {
+          const preview = subjectExtension(child);
+          return (
+            preview &&
+            'subjectId' in preview &&
+            preview.subjectId === linkedConcept.id &&
+            !child.marks?.some((mark) => mark.type === 'spoiler')
+          );
+        }),
+    )
+      ? [linkedConcept]
+      : [];
   const nativeQuestion = (row: (typeof questions)[number]) => ({
     id: row.id,
     label: row.label,
@@ -129,28 +176,73 @@ function installFixture(large = false) {
   const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
     const { origin, pathname, searchParams } = new URL(request.url);
+    if (
+      pathname === '/api/search/suggestions' &&
+      searchParams.get('filter') === JSON.stringify({ type: { in: ['skos:Concept'] } })
+    ) {
+      const text = searchParams.get('q')?.toLowerCase() ?? '';
+      return Response.json({
+        types: { 'skos:Concept': { en: 'Concept', 'zh-Hant': '概念' } },
+        subjects: themeExamples
+          .filter(({ name }) => name.toLowerCase().includes(text))
+          .map(({ id, name }) => ({ id, type: 'skos:Concept', labels: { en: name }, facts: {}, summary: null })),
+      });
+    }
     if (origin !== storyKernelOrigin) return previous(input, init);
+    if (themes && pathname === '/v1/subjects/previews' && searchParams.get('ids') === linkedConcept.id)
+      return Response.json({
+        previews: [
+          {
+            original: linkedConcept.id,
+            summary: {
+              id: linkedConcept.id,
+              label: { value: linkedConcept.name },
+              types: ['skos:Concept'],
+              cover: null,
+            },
+            artwork: [],
+          },
+        ],
+      });
     if (request.method === 'GET') {
       if (
         pathname === `/v1/subjects/${workId}/threads` &&
         searchParams.get('place') === PAGE_GLOBAL_CONTEXT &&
         searchParams.get('kind') === 'review'
-      )
-        return Response.json(
-          communityThreadPage(
+      ) {
+        const ids = reviewTagIds(
+          author.map((tag) => tag.id),
+          automatic().map((tag) => tag.id),
+        );
+        const selected = searchParams.get('reviewTagId');
+        const name = (id: string) => themeExamples.find((item) => item.id === id)?.name;
+        const rows = themes && (!selected || ids.has(selected)) ? [thread] : [];
+        const page = communityThreadPage(
+          'review',
+          subject,
+          rows,
+          null,
+          PAGE_GLOBAL_CONTEXT,
+          communityCurrentEntry(
             'review',
             subject,
-            [],
-            null,
             PAGE_GLOBAL_CONTEXT,
-            communityCurrentEntry(
-              'review',
-              subject,
-              PAGE_GLOBAL_CONTEXT,
-              request.headers.has('authorization') ? 'allowed' : 'sign-in',
-            ),
+            request.headers.has('authorization') ? 'allowed' : 'sign-in',
           ),
         );
+        if (!themes) return Response.json(page);
+        const reviewTags = rankReviewThemes(new Map([...ids].map((id) => [id, 1])), name);
+        const total = searchParams.get('reviewTotal') === '1' && !searchParams.get('cursor');
+        return Response.json({
+          ...page,
+          ...(total ? { reviewTotal: { state: 'exact', value: rows.length } } : {}),
+          ...(selected
+            ? { reviewQuery: { reviewTagId: selected }, selectedReviewTagName: name(selected) }
+            : total && reviewTags.length
+              ? { reviewTags }
+              : {}),
+        });
+      }
       if (
         pathname === `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/slow-mode` &&
         searchParams.get('kind') === 'review'
@@ -211,6 +303,7 @@ function installFixture(large = false) {
           currentness: { ...page.currentness, watch: 'current' },
           reviewContext: {
             source,
+            ...(themes && request.headers.has('authorization') ? { themes: { author, automatic: automatic() } } : {}),
             target: {
               state: 'available',
               subject: {
@@ -232,9 +325,13 @@ function installFixture(large = false) {
     if (request.method === 'POST' && pathname === `/v1/posts/${thread.firstPost.id}/revisions`) {
       revision = (await request.json()) as Revision;
       thread.firstPost.body = revision.body;
-      thread.firstPost.revisionId = '019384da-715b-7000-8000-000000000021';
-      thread.firstPost.voteCitation = revision.voteCitations[0] ?? null;
-      thread.firstPost.voteCitations = revision.voteCitations;
+      thread.firstPost.revisionId = directoryId(3000 + version++);
+      if (revision.voteCitations) {
+        thread.firstPost.voteCitation = revision.voteCitations[0] ?? null;
+        thread.firstPost.voteCitations = revision.voteCitations;
+      }
+      if (revision.reviewTagIds)
+        author = revision.reviewTagIds.map((id) => themeExamples.find((item) => item.id === id)!);
       return Response.json({ post: thread.firstPost });
     }
     return previous(input, init);
@@ -249,7 +346,8 @@ function installFixture(large = false) {
 
 const installLargeFixture = () => installFixture(true);
 
-function ReviewStory({ edit, large = false }: { edit?: boolean; large?: boolean }) {
+const installThemes = () => installFixture(false, true);
+function ReviewStory({ edit, large = false, themes = false }: { edit?: boolean; large?: boolean; themes?: boolean }) {
   const locale = getLocale();
   const entry = edit
     ? threadLocation(locale, { id: threadRecording.thread.id, title: reviewTitle })
@@ -260,7 +358,7 @@ function ReviewStory({ edit, large = false }: { edit?: boolean; large?: boolean 
       accountId={reviewer}
       credentialMode="session"
       path={entry}
-      prepareFixture={large ? installLargeFixture : installFixture}
+      prepareFixture={themes ? installThemes : large ? installLargeFixture : installFixture}
     />
   );
 }
@@ -307,6 +405,18 @@ export const Create: Story = {
     await expect(ui.queryByText(m.thread_review_vote_none())).not.toBeInTheDocument();
     await expect(title).toHaveValue(reviewTitle);
     await expect(body).toHaveTextContent(initialText);
+  },
+};
+
+export const AuthorThemes: Story = {
+  render: () => <ReviewStory edit themes />,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Edit the opening. Friendship comes from both the author and a Concept preview. Clear the selection, save and reopen, or try Memory in theme search.',
+      },
+    },
   },
 };
 

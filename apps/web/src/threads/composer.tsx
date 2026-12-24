@@ -1832,6 +1832,7 @@ type InlinePostEditorProps = {
   initialBody: DocumentSnapshot;
   initialTitle?: string | undefined;
   reviewSelectionKey?: string | undefined;
+  reviewOpening?: boolean;
   onReviewSelectionLock?: (locked: boolean) => void;
   initialMediaIds?: readonly string[];
   allowPublish?: boolean;
@@ -1861,7 +1862,7 @@ type InlinePostEditorProps = {
     mediaIds: string[];
   }) => Promise<{ ok: true; post: RevisedPost } | EditFailure>;
   onCancel: () => void;
-  onRevisionReplacement?: () => void;
+  onRevisionReplacement?: (() => void) | undefined;
   onSuccess: (post: RevisedPost, title?: string) => void;
 };
 
@@ -1878,6 +1879,7 @@ function InlinePostEditorContent({
   initialTitle,
   initialMediaIds = [],
   reviewScope,
+  reviewOpening,
   reviewSelectionKey,
   onReviewSelectionLock,
   allowPublish = false,
@@ -1897,9 +1899,11 @@ function InlinePostEditorContent({
   const revealCaret = useRef<EditorEditPositionRestorer | null>(null);
   const bodyLabel = ownDraftContext
     ? m.own_drafts_body_heading()
-    : reviewScope
-      ? m.thread_new_body_label()
-      : m.thread_reply_body_label();
+    : reviewOpening
+      ? m.thread_review_body()
+      : reviewScope
+        ? m.thread_new_body_label()
+        : m.thread_reply_body_label();
   const appendBlocks = useRef<((reviewed: DocumentSnapshot, blocks: readonly DocumentNode[]) => boolean) | null>(null);
   const [editorGeneration, setEditorGeneration] = useState(0);
   const discardAction = useRef(onCancel);

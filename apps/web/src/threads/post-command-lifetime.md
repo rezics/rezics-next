@@ -54,9 +54,19 @@ The composed regressions are [`post-command-lifetime.test.tsx`](../../tests/post
 [`post-edit-conflict-recovery.test.tsx`](../../tests/post-edit-conflict-recovery.test.tsx) and
 [`19-edit-conflict-inspection.test.tsx`](../../tests/19-edit-conflict-inspection.test.tsx).
 
+## Review opening edits
+
+Bind the theme picker to the current signed-in author and the exact reading-page opening revision.
+Keep only edited author IDs in the command. An omitted selection retains the existing set and an
+empty array clears it. Automatic assignments belong to the published document. Lock theme and rating
+changes while sending or retaining an uncertain command. After save, invalidate the Subject overview
+and filtered pages and refresh the opening through the original caller. The revised Post alone cannot
+supply the new selection or its provenance. On confirmed conflict replacement with a mounted picker,
+close the old editor and read the current page before admitting another edit.
+
 ## Cost
 
 The caller adds one constant-size read-only observer per `QueryClient`, constant bookkeeping per mounted post
-caller, one original native command per intent, and only the existing explicit current-page refreshes. It adds no
-post request, session read, polling or per-post query. Acceptance must retain exact command/key/payload counts and
+caller, one original native command per intent and an explicit current-page refresh for a changed
+review opening or discussion title. It adds no separate theme request, session read, polling or per-post query. Acceptance must retain exact command/key/payload counts and
 show zero obsolete queued sends, reads or callback effects.

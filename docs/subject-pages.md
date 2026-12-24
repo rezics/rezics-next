@@ -390,8 +390,10 @@ starting at the first window and retaining the review order, text, question and 
 and going Back restores that filtered window. Clear the selected theme independently, even when its current
 name or the matching list is unavailable. On continuation retain the choice without repeating old counts.
 
-When writing a review, the author can choose up to five Concepts. Selection is optional. A theme describes
-what the author chose to tag, with no implied judgment about the work.
+When writing or editing a review, the author can choose up to five Concepts or clear their selection.
+Show automatic themes from the saved opening separately. Removing an embedded public Concept preview
+and saving withdraws its automatic contribution. Either source can keep a theme counted. Neither
+source implies a judgment about the work.
 
 ### Editorial review summaries
 

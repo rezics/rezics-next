@@ -63,7 +63,7 @@ export type ThreadReadingPage = LoadedThreadPage & {
   now: string;
 };
 export type ThreadReadingPersonal = Awaited<ReturnType<typeof readThreadPersonal>> & { idempotencyKey: string };
-export type ThreadPageRefreshReason = 'discussion-title';
+export type ThreadPageRefreshReason = 'discussion-title' | 'review-opening';
 
 function PollDirectoryReturn({ href, current }: { href: string; current: () => boolean }) {
   const admission = usePollDirectoryAdmission();

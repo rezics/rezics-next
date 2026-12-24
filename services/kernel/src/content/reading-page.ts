@@ -1,4 +1,5 @@
 import { hasQueryAccounting } from '../database/pool.ts';
+import { disclosedReviewSelection } from './review-tags.ts';
 import { discussionActionResources } from './viewer-actions.ts';
 import { readRealm } from '../community/realm-read.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
@@ -19,6 +20,7 @@ import {
   ContentNotFoundError,
   withThreadReadAdmission,
   prepareThreadPostPage,
+  ownReviewSelection,
   readReplyClosures,
   readThread,
   readPost,
@@ -1656,6 +1658,15 @@ export async function readContentReadingPage(
   const displayThread = { ...countedThread, firstPost: opening };
 
   const reviewContext = await reviewContextPreparation.finish();
+  const selection = reviewContext && ownReviewSelection(thread.firstPost);
+  let themes;
+  if (selection) {
+    try {
+      themes = await disclosedReviewSelection({ ...dependencies, actor, deadline }, selection);
+    } catch (error) {
+      if (!selectedCardUnavailable(error)) throw error;
+    }
+  }
   const confirmedActivity = await activity.confirm();
   const documentMedia = await readReadingPageDocumentMedia(
     dependencies,
@@ -1802,7 +1813,14 @@ export async function readContentReadingPage(
       : {}),
     ...(answerSelectionEnabled ? { answerSelectionEnabled: true as const } : {}),
     ...(answer ? { acceptedAnswer: answer.value } : {}),
-    ...(reviewContext ? { reviewContext } : {}),
+    ...(reviewContext
+      ? {
+          reviewContext: {
+            ...reviewContext,
+            ...(themes && ownReviewSelection(finalThread.value.firstPost) ? { themes } : {}),
+          },
+        }
+      : {}),
     ...(erasure ? { authorErasure: { authorId: erasure.authorId, mayErase: erasure.mayErase } } : {}),
   };
   if (responseBytes(output) > READING_PAGE_RESPONSE_BYTES()) throw new ProblemError('content_too_large');

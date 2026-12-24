@@ -38,7 +38,7 @@ import { withConnection } from '../database/pool.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { isStoredRatingUnit, ratingQuestionHistogramIndex } from '../rating/question-scale.ts';
-import { requireReviewTags } from './review-tags.ts';
+import { automaticReviewTags, requireReviewTags } from './review-tags.ts';
 import { MAX_REVIEW_CITATIONS, type StoredReviewCitations } from './review-citations.ts';
 import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
 import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
@@ -532,7 +532,11 @@ function containerAuthorization(
     get placeId() {
       return currentPlaceId;
     },
-    wrap(base: CommandAuthorization, admission?: ReturnType<typeof boardSlowAdmission>): CommandAuthorization {
+    wrap(
+      base: CommandAuthorization,
+      admission?: ReturnType<typeof boardSlowAdmission>,
+      onPrepared?: (source: Chain) => Promise<void>,
+    ): CommandAuthorization {
       const actionCheck = commandActionCheck(dependencies, actor, base, context.deadline);
       return {
         ...base,
@@ -598,6 +602,7 @@ function containerAuthorization(
           await actionCheck.prepare(attempt);
           if (admission)
             await admission.prepare(prepared.thread.board_id, prepared.thread.publication_place_id!, attempt.time);
+          await onPrepared?.(prepared);
           return evidence;
         },
         async authorize(tx, attempt, evidence) {
@@ -688,6 +693,7 @@ async function appendRevision(
   time: AuthoritativeTime,
   voteCitation: StoredReviewCitations = null,
   reviewTagIds: string[] = [],
+  platformReviewTagIds: string[] = [],
 ) {
   await insertRevision.run(tx, {
     route: route(value.threadId),
@@ -703,6 +709,7 @@ async function appendRevision(
     media_ids: [...mediaIds],
     vote_citation: voteCitation,
     review_tag_ids: reviewTagIds,
+    platform_review_tag_ids: platformReviewTagIds,
     transaction_id: transactionId,
     at: authoritativeTimeValue(time),
   });
@@ -985,7 +992,12 @@ export async function createThread(
       poll = normalizeCommunityPoll(body.poll);
     }
     if (publication?.reviewTagIds !== undefined && threadKind !== 'review') throw new InvalidDocumentError();
-    await requireReviewTags({ ...dependencies, actor, deadline: context.deadline }, publication?.reviewTagIds);
+    const reviewReader = { ...dependencies, actor, deadline: context.deadline };
+    await requireReviewTags(reviewReader, publication?.reviewTagIds);
+    const automaticTags =
+      threadKind === 'review' && body.visibility === 'published'
+        ? await automaticReviewTags(reviewReader, body.body, primarySubject)
+        : [];
     const citations = proposedReviewCitations(body);
     if (threadKind === 'review') await requireReviewQuestions(dependencies, author, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
@@ -1067,6 +1079,7 @@ export async function createThread(
         command.time,
         citation,
         publication?.reviewTagIds,
+        automaticTags,
       );
       if (poll) await insertCommunityPoll(tx, target.route, value.threadId, poll);
       inserted.set(tx, command.transactionId);
@@ -1357,7 +1370,22 @@ async function writePostRevision(
   });
   const slow = boardSlowAdmission(dependencies, actor, context, r, commandOptions.receipt);
   const preflightAuthorization = container.wrap(baseAuthorization);
-  const authorization = container.wrap(baseAuthorization, slow);
+  let automaticTags: string[] = [];
+  const authorization = container.wrap(baseAuthorization, slow, async ({ thread, posts }) => {
+    automaticTags = [];
+    if (
+      'block' in body ||
+      thread.kind !== 'review' ||
+      thread.first_post_id !== body.itemId ||
+      (revision.visibility ?? posts[0]?.visibility) !== 'published'
+    )
+      return;
+    automaticTags = await automaticReviewTags(
+      { ...dependencies, actor, deadline: context.deadline },
+      body.body,
+      thread.review_subject_id,
+    );
+  });
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
@@ -1453,6 +1481,7 @@ async function writePostRevision(
         command.time,
         currentCitation,
         revision.reviewTagIds ?? storedSubjectIds(previous.review_tag_ids),
+        automaticTags,
       );
       if (
         revision.subjectIds !== undefined &&
