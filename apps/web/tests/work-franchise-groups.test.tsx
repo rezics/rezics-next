@@ -1,3 +1,4 @@
+import { closeResourceDetails, openResourceDetails } from './support/resource-details';
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
@@ -135,7 +136,10 @@ test('mounted groups preserve originals, gated evidence, human labels and exact 
   const survivor = { ...row(10).summary, id: id(3) };
   const merged = { ...row(10), summary: survivor, related: { [id(2)]: { ...survivor, redirect: id(3) } } };
   const windows = [
-    { ...windowFor('forward', [merged, row(11), row(12, false, true)]), count: { value: 3, relation: 'exact' as const } },
+    {
+      ...windowFor('forward', [merged, row(11), row(12, false, true)]),
+      count: { value: 3, relation: 'exact' as const },
+    },
     { ...windowFor('inverse', [row(20, true)], true), count: { value: 1, relation: 'exact' as const } },
     { ...windowFor('empty'), property: 'wdt:P156' },
     { ...windowFor('failed'), property: 'wdt:P144', status: 503 },
@@ -212,9 +216,11 @@ test('mounted groups preserve originals, gated evidence, human labels and exact 
     expect(inverse.dataset.workHolder).toBe(id(2));
     expect(inverse.textContent).toContain('original-20');
     expect(inverse.textContent).not.toContain('original-10');
-    expect(inverse.textContent).toContain('sha256:original-release');
     const explanation = inverse.querySelector<HTMLDetailsElement>('details')!;
     explanation.open = true;
+    const technical = await openResourceDetails(inverse, 'Technical details');
+    expect(technical.textContent).toContain('sha256:original-release');
+    await closeResourceDetails(technical);
     await act(async () =>
       explanation.dispatchEvent(new browser.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
     );
@@ -244,9 +250,9 @@ test('mounted groups preserve originals, gated evidence, human labels and exact 
     const returned = structuredClone(windows);
     await draw(returned);
     expect(document.activeElement?.closest('[data-work-statement]')?.getAttribute('data-work-statement')).toBe(id(20));
-    const continuation = host.querySelector<HTMLAnchorElement>('[data-work-stream="in:wdt:P155"] > a')!;
+    const continuation = host.querySelector<HTMLAnchorElement>('[data-work-stream="in:wdt:P155"] h3 a')!;
     expect(new URL(continuation.href).hash).toBe('#connections?stream=in%3Awdt%3AP155');
-    const reveal = host.querySelector<HTMLButtonElement>('button')!;
+    const reveal = host.querySelector<HTMLButtonElement>('[data-work-node="forward"] button[aria-label="Reveal"]')!;
     await act(async () => reveal.click());
     expect(host.textContent).toContain('Secret sequel');
     await draw(returned, { ...value, releaseDigest: 'sha256:changed-definitions' });

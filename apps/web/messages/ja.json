@@ -9982,6 +9982,8 @@
   "literary_reader_stale": "この作品の表示は最新ではありません。主題を読み直してください。",
   "literary_reader_title": "文学作品",
   "literary_reader_titles": "題名",
+  "literary_series_missing": "この巻は一覧から外れました。シリーズの別の巻を選んでください。",
+  "literary_series_return": "シリーズに戻る",
   "literary_relations": "作者・シリーズ・分類",
   "literary_relations_help": "既存の項目と、正しい関係を使ってください。叢書への所属は、各構成作品に追加してください。構成数は自動では作られません。",
   "literary_remove_fact": "初期の事実を削除",

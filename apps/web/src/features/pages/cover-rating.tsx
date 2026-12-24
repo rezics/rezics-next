@@ -56,11 +56,11 @@ export function CoverRating({
       <div data-slot="rating-control-reserved">
         <a
           href={websiteSignInHref(returnTo)}
-          aria-label={m.subject_rating_control_signed_out({}, options)}
           className="flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
         >
           <Pencil aria-hidden className="size-3.5" />
           {label}
+          <span className="sr-only"> {m.subject_rating_control_signed_out({}, options)}</span>
         </a>
       </div>
     );

@@ -1,22 +1,19 @@
-import { useState } from 'react';
-import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { literaryGrainExample } from '../../features/catalogue/literary-reader/examples';
-import { literaryEssentialFields } from '../../features/catalogue/literary-reader/presentation';
+import { useState, useCallback } from 'react';
+import { book, bookEditions, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
+import { prepareBookShowcase, type BookScenario } from '../../kernel/fake/book-showcase';
+import accounts from '../../kernel/recorded/accounts.json';
+import { subjectViewHref } from '../../subject/subject-href';
 import { SubjectPage, subjectBody, type SubjectPageData } from '../../features/pages/subject';
 import { subjectPageMessages, viewTabLabels } from '../../features/pages/route-support';
 import { subjectTabs } from '../../features/pages/views';
 import { getLocale } from '../../paraglide/runtime';
 import { AppShell } from '../../shell/shell';
-import { PatternStory, pagePaths } from '../page';
+import { PageStory, PatternStory, pagePaths } from '../page';
 import recording from '../../kernel/recorded/subject-page.json';
 import recordedSubject from '../../kernel/recorded/subject.json';
 
 /** Supplied native response shape with a supplied cover; illustrative density, not new native evidence. */
-export function LiteraryOverviewStory({
-  type = 'schema:Book',
-}: {
-  type?: 'schema:Book' | 'schema:BookSeries' | 'bf:Instance';
-}) {
+export function LiteraryOverviewStory() {
   const [page] = useState(() => {
     const page = structuredClone(recording) as unknown as SubjectPageData;
     const read = subjectBody(page)!;
@@ -33,77 +30,6 @@ export function LiteraryOverviewStory({
         rezics: { release: read.subject.release, revision: read.subject.revision },
       },
     ];
-    if (type !== 'schema:Book') {
-      const example = literaryGrainExample(type);
-      const original = structuredClone(read.subject);
-      read.subject = {
-        ...original,
-        ...example.work,
-        descriptions: {
-          en:
-            type === 'schema:BookSeries'
-              ? 'Stories of a changing port town, told through the lives of its readers, boat builders and visiting families. Each book retains its own place in the series.'
-              : 'An illustrated edition of the harbour novel. Publication and translation details belong to this edition; the original work remains a separate reading.',
-        },
-      };
-      read.related = example.related;
-      if (read.summary) {
-        read.summary.id = example.work.id;
-        read.summary.type = type;
-        read.summary.types = [type, ...(example.definitions.types[type]?.bases ?? [])];
-        read.summary.label = { value: example.work.labels.en!, language: 'en' };
-      }
-      page.subject = example.work.id;
-      page.context = example.context;
-      page.catalogue = {
-        state: 'released',
-        type,
-        definitions: example.definitions,
-        digest: example.digest,
-        directions: example.directions,
-      };
-      const document: CompositionDocument = {
-        root: { props: {} },
-        content: [
-          { type: 'SubjectHeader', props: { id: 'subject-header' } },
-          { type: 'Summary', props: { id: 'summary' } },
-          {
-            type: 'Statements',
-            props: {
-              id: 'statements',
-              properties: literaryEssentialFields.filter((property) =>
-                example.definitions.types[type]!.properties.includes(property),
-              ),
-            },
-          },
-          ...example.windows.map((window) => ({
-            type: 'SubjectList',
-            props: { id: window.node, property: window.property, limit: window.limit },
-          })),
-        ],
-      };
-      page.document = document as typeof page.document;
-      page.views =
-        type === 'schema:BookSeries' ? ['overview', 'contents', 'relations', 'details'] : ['overview', 'details'];
-      const plan = planReads(platformRegistry, document, {
-        subject: page.subject,
-        account: null,
-        context: example.context,
-      });
-      page.reads = {};
-      for (const [key, planned] of Object.entries(plan.reads)) {
-        const window = example.windows.find(
-          (window) =>
-            (planned.kind === 'links' || planned.kind === 'relations') && window.property === planned.property,
-        );
-        page.reads[key] =
-          planned.kind === 'subject'
-            ? { status: 200, body: read }
-            : window
-              ? { status: 200, body: { links: window.rows, next: window.next, freshness: { caught_up: true } } }
-              : { status: 200, body: { relations: [] } };
-      }
-    }
     return page;
   });
   return (
@@ -119,5 +45,58 @@ export function LiteraryOverviewStory({
         />
       </AppShell>
     </PatternStory>
+  );
+}
+
+// An exact edition opens separately. The originating bibliography retains its own filters and comparison.
+function editionPreview(url: URL, visitor: boolean) {
+  const [, locale, resource, id] = url.pathname.split('/');
+  if (locale !== getLocale() || resource !== 'subjects' || !bookEditions.some((item) => item.id === id)) return;
+  const preview = new URL('iframe.html', window.location.href);
+  preview.searchParams.set('viewMode', 'story');
+  preview.searchParams.set(
+    'id',
+    visitor ? 'pages-subjects-literary-work--edition' : 'pages-subjects-literary-grain-visit--edition-and-work',
+  );
+  preview.searchParams.set('globals', 'locale:' + locale);
+  preview.searchParams.set('edition', url.pathname + url.search);
+  return preview;
+}
+const publicEdition = (url: URL) => editionPreview(url, true);
+const memberEdition = (url: URL) => editionPreview(url, false);
+
+/** The ordinary Subject route supplies the frame, tabs, synopsis, reviews and current reader. */
+export function LiteraryVisit({
+  subject,
+  view,
+  state = 'rich',
+  visitor = false,
+}: {
+  subject: 'series' | 'work' | 'edition';
+  view: 'overview' | 'contents' | 'editions';
+  state?: BookScenario;
+  visitor?: boolean;
+}) {
+  const locale = getLocale();
+  const prepareFixture = useCallback(() => prepareBookShowcase(state), [state]);
+  const selected = new URLSearchParams(window.location.search).get('edition');
+  const edition = bookEditions.find((item) => item.id === selected?.split('/')[3]);
+  const id = subject === 'series' ? bookSeries.id : subject === 'edition' ? (edition ?? bookEditions[2]!).id : book.id;
+  const label = bookSummary(id, locale).label.value;
+  return (
+    <PageStory
+      previewNewTabs={visitor ? publicEdition : memberEdition}
+      accountId={visitor ? undefined : accounts.accounts[0]!.id}
+      visitor={visitor ? 'Signed Out' : 'Signed In'}
+      credentialMode={visitor ? 'anonymous' : 'session'}
+      path={
+        subject === 'edition' && edition && selected?.startsWith(`/${locale}/subjects/${edition.id}/`)
+          ? selected
+          : subjectViewHref({ id, label }, locale, view)
+      }
+      prepareFixture={prepareFixture}
+      audienceFixture={state === 'rich' ? 'book' : undefined}
+      ratingsFixture="subject-ratings-global"
+    />
   );
 }

@@ -90,7 +90,7 @@ export function GalleryFilmstrip({
               key={item.id}
               type="button"
               aria-pressed={item === entry}
-              aria-label={item.title}
+              aria-label={item.kind === 'image' ? `${number + 1}. ${item.title}` : item.title}
               lang={item.lang}
               title={item.title}
               tabIndex={item === entry ? 0 : -1}

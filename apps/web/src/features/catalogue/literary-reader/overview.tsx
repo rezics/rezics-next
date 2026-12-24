@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 import { cn } from '@rezics/ui/utils';
 import { useLiteraryVisitLocation } from '../literary-visit/location';
 import { literaryFocusId } from '../literary-visit/navigation';
@@ -9,9 +11,12 @@ import { literaryStyle } from './style';
 import { formatCount } from '../../count';
 import type { ViewTab } from '../../pages/views';
 
-/** Keep literary return addresses and translator focus independent of navigation. */
+/** Restore only a visible translator or the current membership link of the visited volume. */
 export function LiteraryOverviewFocus({
   restoreCredit,
+  preferencesPending,
+  series,
+  reader,
   subject,
   label,
   locale,
@@ -23,14 +28,35 @@ export function LiteraryOverviewFocus({
   locale: string;
   context?: SelectedContext | null | undefined;
   source: object;
+  preferencesPending: boolean;
+  series: boolean;
+  reader: string | undefined;
   restoreCredit: RefObject<((id: string) => boolean) | null>;
 }) {
   const visit = useLiteraryVisitLocation();
   const heading = useRef<HTMLSpanElement>(null);
   const requestedFocus = !visit.invalid ? visit.focus : undefined;
   const contextMatches = !visit.hasContext || visit.context === context?.id;
+  const router = useRouter({ warn: false });
+  // The first personal preferences replace the conservative series panel. Wait for its durable links.
+  const awaitingPanel = series && preferencesPending;
   const [missingFocus, setMissingFocus] = useState(false);
   useEffect(() => {
+    if (series) {
+      if (awaitingPanel) return;
+      const frame = requestAnimationFrame(() => {
+        const section = document.querySelector<HTMLElement>('[data-slot="literary-series-preview"]');
+        // A Back step from a later volume takes precedence over an older address in this history entry.
+        if (section && router && restoreHistoryReturnFocus(router, 'series-overview', section, reader)) return;
+        if (!requestedFocus) return;
+        const row = contextMatches ? document.getElementById(literaryFocusId(requestedFocus)) : null;
+        const link = row && section?.contains(row) ? row.querySelector<HTMLAnchorElement>('a[href]') : null;
+        setMissingFocus(!link);
+        if (document.activeElement === document.body || document.activeElement?.id === 'main-content')
+          (link ?? heading.current)?.focus();
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     if (!requestedFocus) {
       setMissingFocus(false);
       return;
@@ -50,7 +76,7 @@ export function LiteraryOverviewFocus({
     }
     setMissingFocus(!target);
     if (document.activeElement === document.body) (target ?? heading.current)?.focus();
-  }, [requestedFocus, contextMatches, subject, source, restoreCredit]);
+  }, [requestedFocus, contextMatches, subject, source, restoreCredit, series, awaitingPanel, router, reader]);
   const o = { locale: locale as never };
   return (
     <>
@@ -59,7 +85,7 @@ export function LiteraryOverviewFocus({
       </span>
       {requestedFocus && missingFocus && (
         <p role="status" className={literaryStyle.muted}>
-          {m.literary_visit_currentness({}, o)}
+          {series ? m.literary_series_missing({}, o) : m.literary_visit_currentness({}, o)}
         </p>
       )}
     </>

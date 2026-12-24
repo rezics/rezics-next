@@ -32,6 +32,7 @@ function ExactEditionLink(props: LinkProps) {
 export function QualifiedCredit({
   title,
   titleLang,
+  linkLabel,
   href,
   cover,
   notes,
@@ -44,6 +45,7 @@ export function QualifiedCredit({
 }: {
   title: string;
   titleLang?: string | undefined;
+  linkLabel?: string | undefined;
   href: string;
   cover: Omit<CoverProps, 'size'>;
   notes: readonly ReactNode[];
@@ -70,6 +72,7 @@ export function QualifiedCredit({
         density="small"
         creditAvatar={avatar}
         title={title}
+        {...(linkLabel ? { linkLabel } : {})}
         {...(titleLang ? { titleLang } : {})}
         href={href}
         link={openInNewTab ? ExactEditionLink : value.link}

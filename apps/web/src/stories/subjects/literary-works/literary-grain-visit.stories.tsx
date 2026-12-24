@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, type ComponentProps } from 'react';
+import { useEffect, useRef, type ComponentProps } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LiteraryReaderEntry } from '../../../features/catalogue/literary-reader/entry';
@@ -7,11 +7,7 @@ import {
   literaryGrainRow,
   literaryIds,
 } from '../../../features/catalogue/literary-reader/examples';
-import { book, bookEditions, bookSeries, bookSummary } from '../../../kernel/fixtures/book-showcase';
-import { prepareBookShowcase, type BookScenario } from '../../../kernel/fake/book-showcase';
-import { getLocale } from '../../../paraglide/runtime';
-import { subjectViewHref } from '../../../subject/subject-href';
-import { PageStory } from '../../page';
+import { LiteraryVisit } from '../../support/literary-overview-story';
 
 const client = new QueryClient();
 const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000941';
@@ -50,35 +46,6 @@ function Addressed({ args, search = '' }: { args: ComponentProps<typeof Literary
         <LiteraryReaderEntry {...args} />
       </div>
     </QueryClientProvider>
-  );
-}
-
-/** The ordinary Subject route supplies the frame, tabs, synopsis, reviews and current reader. */
-function LiteraryVisit({
-  subject,
-  view,
-  state = 'rich',
-  visitor = false,
-}: {
-  subject: 'series' | 'work' | 'edition';
-  view: 'overview' | 'contents' | 'editions';
-  state?: BookScenario;
-  visitor?: boolean;
-}) {
-  const locale = getLocale();
-  const prepareFixture = useCallback(() => prepareBookShowcase(state), [state]);
-  const id = subject === 'series' ? bookSeries.id : subject === 'edition' ? bookEditions[2]!.id : book.id;
-  const label = bookSummary(id, locale).label.value;
-  return (
-    <PageStory
-      previewNewTabs
-      visitor={visitor ? 'Signed Out' : 'Signed In'}
-      credentialMode={visitor ? 'anonymous' : 'session'}
-      path={subjectViewHref({ id, label }, locale, view)}
-      prepareFixture={prepareFixture}
-      audienceFixture={state === 'rich' ? 'book' : undefined}
-      ratingsFixture="subject-ratings-global"
-    />
   );
 }
 

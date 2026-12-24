@@ -66,6 +66,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
   const value = useContext(OverviewContext);
   const journey = useWorkRegionReturn({
     sources: page ? [definitions, page] : [subject, related, definitions, windows],
+    reader: page?.requestedReader ?? value?.cacheReader ?? null,
     descriptor: JSON.stringify([
       value?.context,
       value?.cacheReader,
@@ -139,7 +140,17 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
           const gated = group.relations.some((relation) => spoilerLevel(relation.statement) > readerSpoiler);
           const streamReturn = journey.returnToFor({ stream, node: window.node });
           const href = withSubjectVisitReturn(connections, streamReturn, locale);
-          const preview = group.state === 'ready' && group.more && !page && group.label;
+          const linkedHeading = group.state === 'ready' && !page && group.label;
+          const title =
+            linkedHeading &&
+            direction === 'in' &&
+            window.property === 'wdt:P179' &&
+            subject.type === 'schema:BookSeries' &&
+            !gated &&
+            group.relations.length &&
+            group.relations.every((relation) => relation.kind === 'book')
+              ? m.book_contents_published_volumes({}, options)
+              : group.label || m.work_franchise_relation_label_unavailable({}, options);
           const section: Section = {
             ok: true,
             read: {
@@ -165,16 +176,16 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
             >
               <header className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
                 <h3 ref={journey.streamFocusFor(stream, window.node)} tabIndex={-1} className="text-lg font-semibold">
-                  <OverviewTitle
-                    title={group.label || m.work_franchise_relation_label_unavailable({}, options)}
-                    href={preview ? href : undefined}
-                    link={Link}
-                  />
+                  <OverviewTitle title={title} href={linkedHeading ? href : undefined} link={Link} />
                 </h3>
                 {items && !group.unavailable && !gated && <OverviewSectionCount count={window.count} locale={locale} />}
-                <span className="text-sm text-muted-foreground">
-                  {direction === 'in' ? m.subject_connections_in({}, options) : m.subject_connections_out({}, options)}
-                </span>
+                {!linkedHeading && (
+                  <span className="text-sm text-muted-foreground">
+                    {direction === 'in'
+                      ? m.subject_connections_in({}, options)
+                      : m.subject_connections_out({}, options)}
+                  </span>
+                )}
               </header>
               {group.state === 'absent' ? (
                 <p role="status">{m.work_franchise_stream_absent({}, options)}</p>
@@ -268,7 +279,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
                     next
                   );
                 })()}
-              {!preview && (
+              {!linkedHeading && (
                 <Link href={href} className={`${workLink} ui-touch-target text-sm font-medium`}>
                   {m.subject_connections_title({}, options)}
                 </Link>

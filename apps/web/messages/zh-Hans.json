@@ -9982,6 +9982,8 @@
   "literary_reader_stale": "此作品视图已不再是当前内容。请重新查看条目。",
   "literary_reader_title": "文学作品",
   "literary_reader_titles": "标题",
+  "literary_series_missing": "此卷已不在列表中，请选择该系列的其他卷。",
+  "literary_series_return": "返回系列",
   "literary_relations": "创作者、系列与分类",
   "literary_relations_help": "请使用已有项目和正确的关系。丛书成员关系要添加在每个成员作品上。成员数量不会自动创建。",
   "literary_remove_fact": "移除初始事实",

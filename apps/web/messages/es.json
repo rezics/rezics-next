@@ -9982,6 +9982,8 @@
   "literary_reader_stale": "Esta vista de la obra ya no está actualizada. Lee de nuevo la ficha.",
   "literary_reader_title": "Obra literaria",
   "literary_reader_titles": "Títulos",
+  "literary_series_missing": "Este volumen ya no aparece aquí. Elige otro de la serie.",
+  "literary_series_return": "Volver a la serie",
   "literary_relations": "Creadores, series y clasificaciones",
   "literary_relations_help": "Usa un elemento existente y la relación correcta. Añade la pertenencia a la serie de libros en cada obra integrante. No se crea automáticamente un recuento de miembros.",
   "literary_remove_fact": "Quitar dato inicial",

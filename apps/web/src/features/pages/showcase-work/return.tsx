@@ -18,6 +18,7 @@ const noSubscription = () => () => {};
 export function useWorkRegionReturn({
   sources,
   descriptor,
+  reader,
   currentHref,
   fallbackHref,
   locale,
@@ -28,6 +29,7 @@ export function useWorkRegionReturn({
 }: {
   sources: readonly unknown[];
   descriptor: string;
+  reader: string | null;
   currentHref?: string | undefined;
   fallbackHref: string;
   locale: string;
@@ -56,17 +58,27 @@ export function useWorkRegionReturn({
   const retiredSources = useRef(new WeakSet<object>());
   const source = sources.at(-1) ?? sources[0];
   const objectSource = source !== null && typeof source === 'object' ? source : undefined;
-  const initialized = useRef(false);
   const subscribe = useCallback(
     (notify: () => void) => {
       if (!store) return noSubscription();
+      // A session may resolve after subscription. Bind that first observation in-stack,
+      // before React can coalesce it with a subsequent reader or credential change.
+      const observe = () => {
+        const binding = previous.current;
+        if (!binding || binding.store !== store) return;
+        const next = store.getSnapshot();
+        if (binding.observation === next) return;
+        if (binding.observation?.state === 'unknown' || binding.observation?.state === 'inactive')
+          binding.observation = next;
+        else binding.lease.retire();
+      };
+      const detach = store.subscribeRetirement(observe);
+      observe();
       const stop = store.subscribe(notify);
-      // The first browser observation binds the already prepared server reading during hydration.
-      if (!initialized.current && previous.current?.store === store) {
-        previous.current.observation = store.getSnapshot();
-        initialized.current = true;
-      }
-      return stop;
+      return () => {
+        detach();
+        stop();
+      };
     },
     [store],
   );
@@ -87,7 +99,14 @@ export function useWorkRegionReturn({
       store,
       observation,
       serial: (old?.serial ?? 0) + 1,
-      lease: addressLease(() => !store || store.getSnapshot() === previous.current?.observation),
+      lease: addressLease(() => {
+        const current = store?.getSnapshot();
+        if (current !== previous.current?.observation) return false;
+        if (reader === null) return true;
+        return current?.state === 'signed-in'
+          ? current.observation.subject === reader
+          : current?.state !== 'signed-out';
+      }),
     };
   }
   const binding = previous.current!;

@@ -7,6 +7,7 @@ type ReturnScope =
   | 'browse-by-type'
   | 'encyclopedia'
   | 'visual-novel'
+  | 'series-overview'
   | 'platform-overview'
   | 'platform-copies'
   | 'global-discussions'
@@ -40,6 +41,7 @@ const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['browse-by-type', new WeakMap()],
   ['encyclopedia', new WeakMap()],
   ['visual-novel', new WeakMap()],
+  ['series-overview', new WeakMap()],
   ['platform-overview', new WeakMap()],
   ['platform-copies', new WeakMap()],
 ]);
