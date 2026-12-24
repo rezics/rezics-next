@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { useCandidateWork, type CandidateWork } from '../../subject/candidate-lifetime';
@@ -27,9 +28,9 @@ import { subjectHref } from '../../subject/subject-href';
 import { nativeOperationAvailability } from '../../subject/candidates';
 import { m } from '../../paraglide/messages.js';
 import { editorLabels } from '../../threads/composer';
-import { CandidateValue, pageText } from '../pages/data';
+import { CandidateValue } from '../pages/scalar-value';
+import { pageText, spoilerLevel } from '../pages/shared';
 import { SpoilerBlur } from '../pages/values';
-import { spoilerLevel } from '../pages/shared';
 import {
   EditorFailure,
   PartValue,
@@ -104,15 +105,7 @@ function Provenance({ body, locale }: { body: AuthoredBody | null | undefined; l
   );
 }
 
-function Body({
-  body,
-  locale,
-  includeProvenance = true,
-}: {
-  body: AuthoredBody | null | undefined;
-  locale: string;
-  includeProvenance?: boolean;
-}) {
+function Body({ body, locale }: { body: AuthoredBody | null | undefined; locale: string }) {
   const o = { locale: locale as never };
   if (!body?.ok || body.document.availability !== 'available' || !body.document.body)
     return <p role="status">{m.authored_body_unavailable({}, o)}</p>;
@@ -126,7 +119,7 @@ function Body({
           labels={{ revealSpoiler: m.thread_reveal_spoiler({}, o) }}
         />
       </div>
-      {includeProvenance && <Provenance body={body} locale={locale} />}
+      <Provenance body={body} locale={locale} />
     </div>
   );
 }
@@ -477,6 +470,7 @@ function AuthoredFieldLive({
     void refresh(requestedProperty.current, false, true);
   }, [visible]);
   const property = current?.property ?? requestedProperty.current;
+  const propertyLabel = pageText(current?.release.properties[property]?.labels, locale);
   const sectionHelp = encyclopediaProperty(property)
     ? pageText(current?.release.properties[property]?.descriptions, locale)
     : undefined;
@@ -926,7 +920,7 @@ function AuthoredFieldLive({
   if (!visible) return <>{navigation}</>;
   const selectedContent = current?.selected && (
     <>
-      <Body body={current.body} locale={locale} includeProvenance={false} />
+      <Body body={current.body} locale={locale} />
       <details>
         <NativeDisclosureSummary className={summaryClassName}>
           {m.authored_current_citations({}, o)}
@@ -953,7 +947,6 @@ function AuthoredFieldLive({
           {m.authored_language({}, o)}: {selectedLanguage(current) ?? m.authored_body_unavailable({}, o)}
         </p>
       )}
-      <Provenance body={current.body} locale={locale} />
     </>
   );
   const selectedHeading = stage === 'compose' ? m.authored_selected({}, o) : m.authored_current_comparison({}, o);
@@ -1055,10 +1048,11 @@ function AuthoredFieldLive({
         {current && (
           <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-sm">
             <a
-              className={linkClassName}
+              className={linkClassName + ' ui-touch-target min-h-9 gap-2 font-medium'}
               lang={pageText(current.public.subject.labels, locale).lang}
               href={subjectHref({ id: current.public.subject.id, label: title }, locale).href}
             >
+              <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
               {title || m.subject_value_unlabelled({}, o)}
             </a>
             <span
@@ -1146,15 +1140,18 @@ function AuthoredFieldLive({
               onValueChange={(nextSelectValue) => void refresh(nextSelectValue ?? '')}
             >
               <SelectTrigger id={ids.property} className={selectClassName}>
-                <SelectValue />
+                <SelectValue lang={propertyLabel.lang}>{propertyLabel.text || property}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  {authoredProperties(current.release, current.public.subject.type).map((id) => (
-                    <SelectItem key={id} value={id}>
-                      {pageText(current.release.properties[id]!.labels, locale).text}
-                    </SelectItem>
-                  ))}
+                  {authoredProperties(current.release, current.public.subject.type).map((id) => {
+                    const label = pageText(current.release.properties[id]!.labels, locale);
+                    return (
+                      <SelectItem key={id} value={id} lang={label.lang}>
+                        {label.text || id}
+                      </SelectItem>
+                    );
+                  })}
                 </SelectGroup>
               </SelectContent>
             </Select>

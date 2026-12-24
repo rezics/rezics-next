@@ -169,11 +169,14 @@ test('Statement consent composes the complete family with isolated confirmation,
       for (const identity of assertion.querySelectorAll('dd')) {
         expect(identity.compareDocumentPosition(share) & window.Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
       }
-      for (const help of [m.statement_consent_share_help(), m.statement_consent_retract_help()]) {
+      for (const [action, help] of [
+        [share, m.statement_consent_share_help()],
+        [button(scope, m.statement_consent_retract()), m.statement_consent_retract_help()],
+      ] as const) {
         const warning = [...assertion.querySelectorAll('p')].find((node) => node.textContent === help)!;
         expect(warning).toBeDefined();
         expect(warning.closest('details')).toBeNull();
-        expect(warning.compareDocumentPosition(share) & window.Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+        expect(warning.compareDocumentPosition(action) & window.Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
       }
       expect(scope.querySelector('[data-slot="list-row-link"], [role="feed"], h2 a, details')).toBeNull();
       for (const control of scope.querySelectorAll<HTMLButtonElement>('button')) {
@@ -187,10 +190,7 @@ test('Statement consent composes the complete family with isolated confirmation,
     const firstHeading = firstConfirmation.querySelector('h3')!;
     expect(window.document.activeElement).toBe(firstHeading);
     expect(firstConfirmation.parentElement?.getAttribute('aria-labelledby')).toBe(firstHeading.id);
-    expect([...left.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([
-      'River Ink',
-      'pen name of',
-      'The person behind the name',
+    expect([...firstConfirmation.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([
       'River Ink',
       'pen name of',
       'The person behind the name',

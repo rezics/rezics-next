@@ -1,5 +1,4 @@
 import { SubjectEditHeading } from './subject-edit-layout';
-import { FormActions } from '@rezics/ui/form-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCallback, useId, useRef, useState, type MouseEvent } from 'react';
 import { pickText } from '@rezics/composition';
@@ -26,8 +25,7 @@ import {
   type ConsentTransport,
 } from './statement-consent';
 
-const consentAction =
-  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const consentAction = 'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const consentDestination =
   'inline-flex ui-touch-target min-h-9 min-w-0 max-w-full items-center text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-8';
 
@@ -131,6 +129,8 @@ function StatementConsentPageLive({
   const lifetime = useEditorLifetime();
   const options = { locale: locale as never };
   const confirmationId = useId();
+  const shareHelp = useId();
+  const retractHelp = useId();
   const ownershipId = useId();
   const actionButtons = useRef<Partial<Record<ConsentCommand['operation'], HTMLButtonElement | null>>>({});
   const readFocusTarget = useRef<HTMLElement | null>(null);
@@ -208,7 +208,7 @@ function StatementConsentPageLive({
   const observedAtRender = observation.current;
   const actionEpochAtRender = actionEpoch.current;
   const assertionView = (
-    <dl className="grid min-w-0 gap-3 border-y border-border py-4 break-words [overflow-wrap:anywhere] sm:grid-cols-3 sm:gap-6">
+    <dl className="grid min-w-0 gap-2 border-y border-border py-3 wrap-anywhere sm:grid-cols-3 sm:gap-6">
       {(
         [
           [m.statement_consent_subject({}, options), assertion?.subject],
@@ -216,9 +216,9 @@ function StatementConsentPageLive({
           [m.statement_consent_target({}, options), assertion?.target],
         ] as const
       ).map(([label, value]) => (
-        <div key={label} className="min-w-0">
+        <div key={label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.8fr)] gap-x-3 sm:block">
           <dt className="text-sm text-muted-foreground">{label}</dt>
-          <dd lang={value?.lang ?? undefined} className="mt-1 font-medium leading-snug">
+          <dd lang={value?.lang ?? undefined} dir="auto" className="font-medium leading-snug sm:mt-1">
             {value?.text || m.statement_consent_identity_unavailable({}, options)}
           </dd>
         </div>
@@ -474,9 +474,11 @@ function StatementConsentPageLive({
           label: publicLabel || m.sources_back({}, options),
         }}
       >
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.statement_consent_intro({}, options)}
-        </p>
+        {!candidate && !terminal && (
+          <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+            {m.statement_consent_intro({}, options)}
+          </p>
+        )}
       </SubjectEditHeading>
       {busy && (
         <ContentItemFrame as="div" data-consent-part="loading" className="py-3">
@@ -585,45 +587,46 @@ function StatementConsentPageLive({
               <ContentItemFrame
                 as="div"
                 data-consent-part="assertion"
-                className="flex min-w-0 flex-col gap-3 py-2 leading-relaxed"
+                className="flex min-w-0 flex-col gap-3 text-sm leading-relaxed [&_dl]:text-base"
               >
-                <ContentItemHeading className="text-lg font-semibold">
+                <ContentItemHeading lang={assertion?.relationship.lang ?? undefined} className="sr-only">
                   {pickText(current.field, locale).text || m.subject_value_unlabelled({}, options)}
                 </ContentItemHeading>
-                {assertionView}
+                {result?.kind === 'disclosed' && (
+                  <p data-consent-part="shared" role="status" className="text-base font-medium">
+                    {m.statement_consent_shared({}, options)}
+                  </p>
+                )}
+                {!confirmation && assertionView}
                 {!assertion?.identified && <p>{m.statement_consent_identity_help({}, options)}</p>}
-                <p>
-                  {candidate.statement.references.length
-                    ? m.statement_consent_sourced({}, options)
-                    : m.statement_consent_unsourced({}, options)}
-                </p>
+                {result?.kind !== 'disclosed' && (
+                  <p>
+                    {candidate.statement.references.length
+                      ? m.statement_consent_sourced({}, options)
+                      : m.statement_consent_unsourced({}, options)}
+                  </p>
+                )}
                 {!current.disclosure && <p>{m.statement_consent_not_applicable({}, options)}</p>}
                 {attempt && (
                   <>
-                    <p className="text-sm text-muted-foreground">{m.statement_consent_authority({}, options)}</p>
+                    {!confirmation && (
+                      <p className="text-sm text-muted-foreground">{m.statement_consent_authority({}, options)}</p>
+                    )}
                     {actions?.state === 'refused' && <p role="status">{m.statement_consent_denied({}, options)}</p>}
                     {actions?.state === 'unavailable' && (
                       <p role="status">{m.statement_consent_actions_unavailable({}, options)}</p>
                     )}
-                    {canDisclose && (
-                      <p role="status" className="text-sm">
-                        {m.statement_consent_share_available({}, options)}
-                      </p>
-                    )}
-                    {canRetract && (
-                      <p role="status" className="text-sm">
-                        {m.statement_consent_retract_available({}, options)}
-                      </p>
-                    )}
                     {!confirmation && !uncertain && (canDisclose || canRetract) && (
-                      <div className="flex min-w-0 flex-col items-start gap-3">
-                        <div className="grid min-w-0 gap-4 border-t border-border pt-4 text-sm leading-relaxed sm:grid-cols-2">
-                          {canDisclose && <p>{m.statement_consent_share_help({}, options)}</p>}
-                          {canRetract && <p className="font-medium">{m.statement_consent_retract_help({}, options)}</p>}
-                        </div>
-                        <FormActions className="w-full border-0 pt-0">
-                          {canDisclose && (
+                      <div
+                        className={`grid min-w-0 gap-5 border-t border-border pt-4 text-sm leading-relaxed ${canDisclose && canRetract ? 'sm:grid-cols-2 sm:gap-8' : ''}`}
+                      >
+                        {canDisclose && (
+                          <div className="flex min-w-0 flex-col items-start gap-3">
+                            <p id={shareHelp} className="flex-1">
+                              {m.statement_consent_share_help({}, options)}
+                            </p>
                             <Button
+                              aria-describedby={shareHelp}
                               className={consentAction}
                               ref={(node) => {
                                 actionButtons.current.disclose = node;
@@ -635,9 +638,15 @@ function StatementConsentPageLive({
                             >
                               {m.statement_consent_share({}, options)}
                             </Button>
-                          )}
-                          {canRetract && (
+                          </div>
+                        )}
+                        {canRetract && (
+                          <div className="flex min-w-0 flex-col items-start gap-3">
+                            <p id={retractHelp} className="flex-1 font-medium">
+                              {m.statement_consent_retract_help({}, options)}
+                            </p>
                             <Button
+                              aria-describedby={retractHelp}
                               variant="outline"
                               className={consentAction}
                               ref={(node) => {
@@ -650,8 +659,8 @@ function StatementConsentPageLive({
                             >
                               {m.statement_consent_retract({}, options)}
                             </Button>
-                          )}
-                        </FormActions>
+                          </div>
+                        )}
                       </div>
                     )}
                     {confirmation && (
@@ -738,11 +747,6 @@ function StatementConsentPageLive({
             </section>
           )}
         </>
-      )}
-      {result?.kind === 'disclosed' && (
-        <ContentItemFrame as="div" data-consent-part="shared" className="py-3">
-          <p role="status">{m.statement_consent_shared({}, options)}</p>
-        </ContentItemFrame>
       )}
       {publicRead && <PublicResult value={publicRead} locale={locale} />}
       {(publicRead || failure || (read && !read.ok)) && (

@@ -82,8 +82,7 @@ const frameClassName = 'm-1 flex min-w-0 flex-col gap-4 p-3 sm:p-4';
 const selectClassName = 'w-full min-w-0 max-w-full';
 const linkClassName = buttonVariants({
   variant: 'link',
-  className:
-    'ui-control justify-start',
+  className: 'ui-control justify-start',
 });
 
 export const SubjectTermsPage = catalogueEditor(SubjectTermsPageLive);
@@ -463,11 +462,7 @@ function SubjectTermsPageLive({
     generation: lifetime.generation,
     active: lifetime.active,
     available:
-      !busy &&
-      !saved &&
-      session === 'signed-in' &&
-      !stale &&
-      !(failure?.reason === 'unavailable' && pending.current),
+      !busy && !saved && session === 'signed-in' && !stale && !(failure?.reason === 'unavailable' && pending.current),
   };
   const uncertain =
     (unknownPending && pending.current !== null) || (failure?.reason === 'unavailable' && pending.current !== null);
@@ -1007,6 +1002,11 @@ function SubjectTermsPageLive({
   const dirty = !!base && !saved && hasEffectiveTermsPatch(base.subject, drafts);
   const storedLanguage = !!base && termFields.some((field) => Object.hasOwn(base.subject[field], language));
   const canRemoveLanguage = !storedLanguage && addedLanguages.includes(language);
+  const actions = [
+    { value: 'keep', label: m.catalogue_terms_keep({}, options) },
+    { value: 'set', label: m.catalogue_terms_replace({}, options) },
+    { value: 'remove', label: m.catalogue_terms_remove({}, options) },
+  ] as const;
   const identity = base && !saved ? pickText(base.subject.labels, locale) : undefined;
   const typeLabel = base ? typeLabels?.[base.subject.type] : undefined;
   const errors = failure?.errors ?? [];
@@ -1092,7 +1092,9 @@ function SubjectTermsPageLive({
             <AlertDialogDescription>{m.catalogue_terms_discard_help({}, options)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="ui-control" ref={cancelDecision}>{m.candidate_cancel({}, options)}</AlertDialogCancel>
+            <AlertDialogCancel className="ui-control" ref={cancelDecision}>
+              {m.candidate_cancel({}, options)}
+            </AlertDialogCancel>
             <AlertDialogAction
               className="ui-control"
               variant="destructive"
@@ -1110,7 +1112,12 @@ function SubjectTermsPageLive({
         title={m.catalogue_terms_title({}, options)}
         identity={
           base && identity
-            ? { href: base.href, label: identity.text || m.subject_value_unlabelled({}, options), type: typeLabel }
+            ? {
+                href: base.href,
+                label: identity.text || m.subject_value_unlabelled({}, options),
+                lang: identity.lang ?? undefined,
+                type: typeLabel,
+              }
             : undefined
         }
       >
@@ -1272,11 +1279,7 @@ function SubjectTermsPageLive({
                     disabled={busy || !!activeDecision}
                     onValueChange={(nextSelectValue) => navigateLanguage(nextSelectValue ?? '')}
                   >
-                    <SelectTrigger
-                      className={selectClassName}
-                      id={domId('language')}
-                      aria-describedby={domId('language-help')}
-                    >
+                    <SelectTrigger className={selectClassName} id={domId('language')}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -1289,11 +1292,8 @@ function SubjectTermsPageLive({
                       </SelectGroup>
                     </SelectContent>
                   </Select>
-                  <FieldDescription id={domId('language-help')}>
-                    {m.catalogue_create_language_help({}, options)}
-                  </FieldDescription>
                 </Field>
-                <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">
+                <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_fit-content(56%)] items-end gap-x-3 gap-y-2">
                   <Field
                     className="min-w-0 flex-1"
                     data-invalid={languageError || undefined}
@@ -1308,18 +1308,13 @@ function SubjectTermsPageLive({
                       disabled={locked}
                       maxLength={64}
                       aria-invalid={languageError}
-                      aria-describedby={languageError ? domId('new-language-error') : undefined}
+                      aria-describedby={languageError ? domId('new-language-error') : domId('language-help')}
                       onChange={(event) => {
                         if (!canEditWorkspace()) return;
                         setNewLanguage(event.target.value);
                         setLanguageError(false);
                       }}
                     />
-                    {languageError && (
-                      <FieldError id={domId('new-language-error')}>
-                        {m.catalogue_terms_validation_language({}, options)}
-                      </FieldError>
-                    )}
                   </Field>
                   <Button
                     className={actionClassName}
@@ -1330,6 +1325,14 @@ function SubjectTermsPageLive({
                   >
                     {m.catalogue_create_add_language({}, options)}
                   </Button>
+                  {languageError && (
+                    <FieldError className="col-span-full" id={domId('new-language-error')}>
+                      {m.catalogue_terms_validation_language({}, options)}
+                    </FieldError>
+                  )}
+                  <FieldDescription className="col-span-full" id={domId('language-help')}>
+                    {m.catalogue_create_language_help({}, options)}
+                  </FieldDescription>
                 </div>
               </FormFields>
               {!storedLanguage && <p role="status">{m.catalogue_terms_empty({}, options)}</p>}
@@ -1382,6 +1385,7 @@ function SubjectTermsPageLive({
                             </FieldLabel>
                             <Select
                               disabled={locked}
+                              items={actions}
                               value={row[field].mode}
                               onValueChange={(mode) => {
                                 if (mode === 'keep' || mode === 'set' || mode === 'remove') update(field, { mode });
@@ -1397,15 +1401,11 @@ function SubjectTermsPageLive({
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectGroup>
-                                  <SelectItem data-value="keep" value="keep">
-                                    {m.catalogue_terms_keep({}, options)}
-                                  </SelectItem>
-                                  <SelectItem data-value="set" value="set">
-                                    {m.catalogue_terms_replace({}, options)}
-                                  </SelectItem>
-                                  <SelectItem data-value="remove" value="remove">
-                                    {m.catalogue_terms_remove({}, options)}
-                                  </SelectItem>
+                                  {actions.map(({ value, label }) => (
+                                    <SelectItem key={value} data-value={value} value={value}>
+                                      {label}
+                                    </SelectItem>
+                                  ))}
                                 </SelectGroup>
                               </SelectContent>
                             </Select>
@@ -1571,7 +1571,9 @@ function SubjectTermsPageLive({
                           variant="outline"
                           disabled={busy}
                           aria-controls={domId('resolve')}
-                          onClick={(event) => event.currentTarget.ownerDocument.getElementById(domId('resolve'))?.focus()}
+                          onClick={(event) =>
+                            event.currentTarget.ownerDocument.getElementById(domId('resolve'))?.focus()
+                          }
                         >
                           {m.rwtermsresolve_decisions({}, options)}
                         </Button>

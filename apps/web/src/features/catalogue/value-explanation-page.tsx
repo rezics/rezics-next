@@ -1,17 +1,17 @@
 import { ResourceDetails } from '../../resource-details';
-import { Link2 } from 'lucide-react';
+import { ArrowLeft, Link2 } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
-import { CandidateValue } from '../pages/data';
-import { ViewHeading } from '../pages/subject-frame';
+import { CandidateValue } from '../pages/scalar-value';
+import { ViewHeading } from '../pages/view-heading';
 import { PlainLink, type PageLink, type Snak } from '../pages/shared';
 import { candidateContext } from '../../subject/candidates';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { m } from '../../paraglide/messages.js';
 import { matchesValueRevision, type ValuePage, type ValueRead, type ValueTransport } from './value-explanation';
 import { subjectRevisionHref } from './subject-changes-navigation';
-import { ChangeExplanation } from './subject-changes-page';
+import { ChangeExplanation } from './subject-changes-explanation';
 import { useValueEvidence } from './value-evidence';
 import { useEvidenceFocus } from './source-field-index';
 import { contextHref } from '../pages/context-navigation';
@@ -80,7 +80,14 @@ function CopyPublicFactLink({
   }
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button className="ui-control" type="button" variant="outline" disabled={busy} aria-disabled={outcome === 'pending'} onClick={copy}>
+      <Button
+        className="ui-control"
+        type="button"
+        variant="outline"
+        disabled={busy}
+        aria-disabled={outcome === 'pending'}
+        onClick={copy}
+      >
         {m.value_copy_public_link({}, o)}
       </Button>
       <p role="status" className="text-sm text-muted-foreground">
@@ -259,8 +266,9 @@ export function ValueExplanationPage({
           <a
             href={contextHref(page.href, page.realm)}
             lang={page.title.lang}
-            className="inline-flex max-w-full items-center text-base font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="inline-flex max-w-full items-center gap-2 text-base font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
+            <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
             {page.title.text || m.subject_value_unlabelled({}, o)}
           </a>
           {page.typeLabel.text && (
@@ -352,7 +360,7 @@ export function ValueExplanationPage({
                     {m.sources_citations({}, o)}
                   </ContentItemHeading>
                   {statement.references.length ? (
-                    <ol className="min-w-0 list-decimal space-y-4 ps-5">
+                    <ol className="min-w-0 list-decimal space-y-4 ps-5 text-sm [&_a]:underline [&_a]:underline-offset-4">
                       {statement.references.map((reference, index) => (
                         <li key={index} className="min-w-0 ps-1">
                           <ContentItemFrame as="div" className="min-w-0 space-y-3 border-s-2 border-border ps-4">
@@ -367,6 +375,14 @@ export function ValueExplanationPage({
                     </ol>
                   ) : (
                     <p>{m.sources_no_citations({}, o)}</p>
+                  )}
+                  {evidence.href && (
+                    <Link
+                      className="text-sm font-medium text-primary underline underline-offset-4"
+                      href={evidence.href}
+                    >
+                      {m.rwfieldwhy_open({}, o)}
+                    </Link>
                   )}
                 </section>
               </div>
@@ -392,9 +408,7 @@ export function ValueExplanationPage({
                     <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
                       <div>
                         <dt className="text-muted-foreground">{m.context_title({}, o)}</dt>
-                        <dd>
-                          {contextLabel}
-                        </dd>
+                        <dd>{contextLabel}</dd>
                       </div>
                       <div>
                         <dt className="text-muted-foreground">{m.candidate_rank({}, o)}</dt>
@@ -462,6 +476,11 @@ export function ValueExplanationPage({
             </div>
           ) : (
             <div className="space-y-3">
+              {page.propertyLabel.text && (
+                <ContentItemHeading lang={page.propertyLabel.lang} className="text-xl font-semibold">
+                  {page.propertyLabel.text}
+                </ContentItemHeading>
+              )}
               <p role="status">
                 {page.absence === 'unresolved'
                   ? m.context_unresolved({}, o)
@@ -472,8 +491,7 @@ export function ValueExplanationPage({
                       : m.value_not_selected({}, o)}
               </p>
               <p className="text-sm">
-                {m.context_title({}, o)}:{' '}
-                {contextLabel}
+                {m.context_title({}, o)}: {contextLabel}
               </p>
             </div>
           )}
@@ -482,9 +500,11 @@ export function ValueExplanationPage({
             className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 border-t border-border pt-3 text-sm [&_a]:min-h-11 text-primary [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
           >
             <Link href={contextHref(page.href, page.realm)}>{m.changes_current({}, o)}</Link>
-            <Link href={evidence.href ?? contextHref(`${page.href}/sources`, page.realm ?? evidence.realm)}>
-              {evidence.href ? m.rwfieldwhy_open({}, o) : m.subject_sources({}, o)}
-            </Link>
+            {!evidence.href && (
+              <Link href={contextHref(`${page.href}/sources`, page.realm ?? evidence.realm)}>
+                {m.subject_sources({}, o)}
+              </Link>
+            )}
             {!page.realm && <Link href={`${page.href}/changes`}>{m.changes_title({}, o)}</Link>}
             {page.reviewHref && <Link href={page.reviewHref}>{m.sources_compare({}, o)}</Link>}
           </nav>

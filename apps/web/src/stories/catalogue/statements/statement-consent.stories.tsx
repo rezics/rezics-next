@@ -119,8 +119,6 @@ export const Confirmation: Story = {
     share.focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('heading', { level: 3, name: m.statement_consent_share() })).toHaveFocus();
-    await expect(canvas.getAllByText('River Ink')).toHaveLength(2);
-    await expect(canvas.getAllByText('The person behind the name')).toHaveLength(2);
     await expect(await canvas.findByRole('button', { name: m.statement_consent_confirm() })).toBeDisabled();
     const cancel = await canvas.findByRole('button', { name: m.candidate_cancel() });
     cancel.focus();
@@ -287,13 +285,15 @@ export const RetractionConfirmation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
     const retract = canvas.getByRole('button', { name: m.statement_consent_retract() });
-    await userEvent.click(retract);
+    retract.focus();
+    await userEvent.keyboard('{Enter}');
     const confirmation = canvas.getByRole('region', { name: m.statement_consent_retract() });
     await expect(within(confirmation).getByText('River Ink')).toBeVisible();
     await expect(within(confirmation).getByText('The person behind the name')).toBeVisible();
     await expect(within(confirmation).getByRole('heading')).toHaveFocus();
     await expect(within(confirmation).getByRole('button', { name: m.statement_consent_confirm() })).toBeDisabled();
-    await userEvent.click(within(confirmation).getByRole('button', { name: m.candidate_cancel() }));
+    within(confirmation).getByRole('button', { name: m.candidate_cancel() }).focus();
+    await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('button', { name: m.statement_consent_retract() })).toHaveFocus();
   },
 };
@@ -336,7 +336,8 @@ export const IndependentPanels: Story = {
     await expect(first.getByRole('button', { name: m.statement_consent_confirm() })).toBeEnabled();
     await expect(second.getByRole('button', { name: m.statement_consent_confirm() })).toBeDisabled();
     await expect(secondCheckbox).not.toBeChecked();
-    await userEvent.click(first.getByRole('button', { name: m.candidate_cancel() }));
+    first.getByRole('button', { name: m.candidate_cancel() }).focus();
+    await userEvent.keyboard('{Enter}');
     await expect(first.getByRole('button', { name: m.statement_consent_share() })).toHaveFocus();
     await expect(second.getByRole('region', { name: m.statement_consent_share() })).toBeVisible();
     await expect(second.getByRole('button', { name: m.statement_consent_confirm() })).toBeDisabled();
@@ -349,7 +350,8 @@ export const LongLocalizedConfirmation: Story = {
     const canvas = within(canvasElement);
     const options = { locale: 'de' as const };
     await userEvent.click(canvas.getByRole('button', { name: m.statement_consent_open({}, options) }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.statement_consent_retract({}, options) }));
+    (await canvas.findByRole('button', { name: m.statement_consent_retract({}, options) })).focus();
+    await userEvent.keyboard('{Enter}');
     const confirmation = canvas.getByRole('region', { name: m.statement_consent_retract({}, options) });
     await expect(within(confirmation).getByRole('heading', { level: 3 })).toHaveFocus();
     await expect(within(confirmation).getByText(m.statement_consent_retract_help({}, options))).toBeVisible();

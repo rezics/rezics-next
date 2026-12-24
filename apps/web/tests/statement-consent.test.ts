@@ -54,8 +54,6 @@ test('Share or retract consent for an own unsourced catalogue assertion through 
   );
   expect(initial).toContain('Share consent');
   expect(initial).toContain(m.statement_consent_authority({}, { locale: 'en' }));
-  expect(initial).toContain(m.statement_consent_share_available({}, { locale: 'en' }));
-  expect(initial).toContain(m.statement_consent_retract_available({}, { locale: 'en' }));
   expect(initial).not.toContain('Truth');
   const advice = fixture.calls.find((call) => call.path === `/v1/statements/${fixture.address.candidate}/consent`);
   expect(advice).toMatchObject({
@@ -152,7 +150,7 @@ test('Exact native consent advice controls actions independently of the readable
     ['actions-refused', 'refused', m.statement_consent_denied],
     ['actions-unavailable', 'unavailable', m.statement_consent_actions_unavailable],
     ['actions-terminal', 'terminal', m.statement_consent_terminal],
-    ['public', 'available', m.statement_consent_retract_available],
+    ['public', 'available', m.statement_consent_retract_help],
   ] as const) {
     const fixture = consentFixture(scenario);
     const read = await fixture.transport.read();

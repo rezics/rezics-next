@@ -14,6 +14,7 @@ import { readIdentifierOrigin } from './identifier-current-visit-actions';
 
 function IdentifiersProfileSessionLive({
   id,
+  publicLabel,
   locale,
   initialReview,
   initialInspection,
@@ -24,7 +25,7 @@ function IdentifiersProfileSessionLive({
 }: Pick<
   IdentifiersProfileProps,
   'id' | 'locale' | 'initialReview' | 'initialInspection' | 'origin' | 'editorHref' | 'originHref' | 'globalHref'
->) {
+> & { publicLabel: string }) {
   const [globalChoice, setGlobalChoice] = useState(!origin || origin.kind === 'global');
   const [reviewRevision, setReviewRevision] = useState(0);
   const publicWork = useCatalogueLifetime('identifier-public-origin');
@@ -59,6 +60,7 @@ function IdentifiersProfileSessionLive({
       )}
       {!globalChoice && origin ? (
         <IdentifierOriginChoice
+          publicLabel={publicLabel}
           locale={locale}
           origin={origin}
           originHref={origin.kind === 'realm' ? originHref : undefined}
