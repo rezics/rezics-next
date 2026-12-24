@@ -11,7 +11,8 @@ import { Users, Clock, Pencil, UserRoundMinus, ArrowRightLeft } from 'lucide-rea
 import { useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { ResourceDetails } from '../../resource-details';
-import type { AccessSnapshot, Grant, Identity, Subject } from './data';
+import { usePageFind } from '../../search/header-search/page-find';
+import { routedId, type AccessSnapshot, type Grant, type Identity, type Subject } from './data';
 import { grantReference } from './draft';
 import { PermissionExpansion, grantInterval } from './grant-review';
 import { transferableOwner } from './owner-transfer.ts';
@@ -89,6 +90,17 @@ export function GrantList({
   const prefix = useId();
   const [filter, setFilter] = useState(initialFilter);
   const query = filter.trim().toLocaleLowerCase();
+  // Keep an account handoff bound to its exact ID even when a second handle shares the same prefix.
+  const exact = routedId(query);
+  const recipient = exact ? page.identities.find((identity) => identity.id === query) : null;
+  const display = recipient?.state === 'active' && recipient.handle ? `@${recipient.handle}` : filter;
+  const searchable = page.grants.length > 1 || (page.grants.length > 0 && Boolean(filter));
+  const inHeader = usePageFind({
+    label: m.rw_access_filter_grants(),
+    query: display,
+    enabled: searchable,
+    onSubmit: (text) => setFilter(text === display ? filter : text),
+  });
   const rows = page.grants.map((grant) => {
     const identity = subjectIdentity(page, grant.subject);
     const title = subjectTitle(grant.subject, identity);
@@ -97,19 +109,21 @@ export function GrantList({
     const status = grantState(grant);
     return { grant, identity, title, handle, label, status };
   });
-  const visible = query
-    ? rows.filter(({ grant, title, handle, label, status }) =>
-        [
-          title,
-          handle,
-          label,
-          status,
-          grant.subject.kind === 'active_accounts' ? null : grant.subject.id,
-          grant.role,
-          ...grant.actions.flatMap((id) => [id, permissionPresentation(id).label]),
-        ].some((part) => part?.toLocaleLowerCase().includes(query)),
-      )
-    : rows;
+  const visible = exact
+    ? rows.filter(({ grant }) => grant.subject.kind !== 'active_accounts' && grant.subject.id === query)
+    : query
+      ? rows.filter(({ grant, title, handle, label, status }) =>
+          [
+            title,
+            handle,
+            label,
+            status,
+            grant.subject.kind === 'active_accounts' ? null : grant.subject.id,
+            grant.role,
+            ...grant.actions.flatMap((id) => [id, permissionPresentation(id).label]),
+          ].some((part) => part?.toLocaleLowerCase().includes(query)),
+        )
+      : rows;
   if (!rows.length)
     return (
       <p role="status" className="py-6 text-muted-foreground">
@@ -118,13 +132,13 @@ export function GrantList({
     );
   return (
     <div className="min-w-0">
-      {(rows.length > 1 || filter) && (
+      {searchable && !inHeader && (
         <Input
           className="mb-2 max-w-lg"
           type="search"
           aria-label={m.rw_access_filter_grants()}
           placeholder={m.rw_access_filter_grants()}
-          value={filter}
+          value={display}
           onChange={(event) => setFilter(event.target.value)}
         />
       )}
