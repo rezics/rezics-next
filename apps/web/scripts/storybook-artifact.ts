@@ -215,8 +215,9 @@ export async function readStorybookArtifactIdentity(
     'apps/web/public',
     'fixtures/literature',
     'scripts/storybook',
+    'packages/ui/brand',
     ...childApps.flatMap((workspace) => [`${workspace}/src`, `${workspace}/.storybook`]),
-    ...(mode === 'full' ? ['apps/launcher/assets', 'apps/browser-scripts/examples', 'packages/vault/core/pkg'] : []),
+    ...(mode === 'full' ? ['apps/browser-scripts/examples', 'packages/vault/core/pkg'] : []),
   ]) {
     const absolute = join(root, path);
     if (path.includes('/')) await collectTree(root, absolute, files);
