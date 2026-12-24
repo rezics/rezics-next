@@ -377,7 +377,7 @@ test('an invalid device observation leaves the admitted server restore and resum
   const write = mock(async (request: CheckpointDispatch) => acknowledgement(request));
   await mount({ read: async () => observation(), write });
   expect(props.position.restore).toHaveBeenCalledWith(saved, host.querySelector('section'));
-  expect(host.querySelector('a')?.textContent).toBe(m.book_reader_checkpoint_resume());
+  expect(host.querySelector('a bdi')?.textContent).toBe('Previously saved chapter');
   expect(host.querySelector('fieldset')).toBeNull();
   expect(button(m.book_reader_checkpoint_save()).disabled).toBe(true);
   expect(write).not.toHaveBeenCalled();

@@ -118,12 +118,15 @@ export function HostedBookCheckpointControls({
         {resume ? (
           <a
             href={resume.href}
+            data-slot="checkpoint-resume"
             aria-description={resume.title}
             title={chapter ? `${m.book_reader_checkpoint_resume({}, options)} · ${resume.title}` : resume.title}
             className={buttonVariants({
               size: 'sm',
               variant: chapter ? 'ghost' : 'outline',
-              className: chapter ? `${control} px-2` : control,
+              className: chapter
+                ? `${control} flex-col items-start gap-0 px-2 leading-tight sm:flex-row sm:items-center sm:gap-2`
+                : control,
             })}
             onClick={(event) => {
               if (!isCurrent()) return event.preventDefault();
@@ -140,6 +143,9 @@ export function HostedBookCheckpointControls({
             }}
           >
             {m.book_reader_checkpoint_resume({}, options)}
+            {chapter && (
+              <bdi aria-hidden="true" className="max-w-[7rem] truncate text-xs text-muted-foreground sm:max-w-[16rem]">{resume.title}</bdi>
+            )}
           </a>
         ) : null}
         {!chapter && resume ? <bdi className="min-w-0 text-sm">{resume.title}</bdi> : null}

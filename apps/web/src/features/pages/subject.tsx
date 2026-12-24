@@ -1906,7 +1906,8 @@ export function SubjectPage({
     </>
   );
   const literaryReading =
-    literarySubject && ((!bookOverview && overview) || view === 'contents' || view === 'editions') ? (
+    literarySubject &&
+    ((!bookOverview && overview) || view === 'contents' || (view === 'editions' && pageStreamHeading === undefined)) ? (
       <LiteraryReaderEntry
         work={literarySubject}
         related={bookRead!.related}

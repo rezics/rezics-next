@@ -5,6 +5,7 @@ import type { CreditAssertion, CreditVisit } from '../catalogue/credit-inspectio
 import { CreditInspectionSession } from '../catalogue/credit-inspection/session';
 import { withSubjectVisitReturn } from './subject-visit-navigation';
 import {
+  Cover,
   fallbackListFactProperties,
   fallbackListPresentation,
   parseListPresentation,
@@ -14,6 +15,7 @@ import {
 import { Button } from '@rezics/ui/shadcn/button';
 import { SubjectDetailContext } from './reading-overview';
 import { SubjectListPreview } from './subject-list-preview';
+import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { CoverCard, CoverGrid, CoverPreview } from '@rezics/ui/cover-card';
 import { coverSrc } from '../../media/cover-src';
@@ -56,6 +58,7 @@ export function ItemCard({
   credit = false,
   creditRole,
   openExactEdition = false,
+  editionRow = false,
   catalogue,
   inspect,
   showSources = true,
@@ -74,6 +77,7 @@ export function ItemCard({
   credit?: boolean;
   creditRole?: string | undefined;
   openExactEdition?: boolean;
+  editionRow?: boolean;
   catalogue?: CatalogueRowContext;
   inspect?: (trigger: HTMLButtonElement) => void;
   showSources?: boolean;
@@ -131,6 +135,7 @@ export function ItemCard({
         }
       : value;
   const exactEdition = openExactEdition && isExactEdition(item);
+  const TitleLink = link ?? (exactEdition ? ExactEditionLink : value.link);
   const renderCard = (preview: boolean) =>
     credit ? (
       <QualifiedCredit
@@ -161,16 +166,31 @@ export function ItemCard({
           ) : undefined
         }
       />
+    ) : editionRow ? (
+      <ContentItemFrame className="flex min-w-0 items-center gap-3 py-1">
+        <Cover {...cover} decorative size="xs" />
+        <div className="min-w-0 flex-1 space-y-1">
+          <ContentItemHeading level={3} className="text-sm font-semibold leading-snug wrap-anywhere">
+            {preview ? (
+              <bdi lang={item.label.lang}>{title}</bdi>
+            ) : (
+              <ContentItemTitleLink
+                as={TitleLink}
+                data-slot="cover-card-title"
+                href={href}
+                lang={item.label.lang}
+                className="focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {title}
+              </ContentItemTitleLink>
+            )}
+          </ContentItemHeading>
+          {notes.length > 0 && <MetaLine items={notes} className="block text-sm text-muted-foreground wrap-anywhere" />}
+        </div>
+      </ContentItemFrame>
     ) : (
       <CoverCard
-        link={
-          link ??
-          (catalogue
-            ? (props) => <CatalogueTargetLink {...props} locale={value.locale} />
-            : exactEdition
-              ? ExactEditionLink
-              : value.link)
-        }
+        link={link ?? (catalogue ? (props) => <CatalogueTargetLink {...props} locale={value.locale} /> : TitleLink)}
         {...(!preview && (!catalogue || catalogue.context.target) ? { href } : {})}
         title={title}
         {...(item.label.lang ? { titleLang: item.label.lang } : {})}
@@ -231,6 +251,7 @@ export function CoverList({
   listPresentationFor,
   memberFacts,
   openExactEditions = false,
+  editionRows = false,
   memberCatalogue,
   creditRole,
   creditVisit,
@@ -250,6 +271,8 @@ export function CoverList({
   memberFacts?: Readonly<Record<string, Readonly<Record<string, readonly Fact[]>>>>;
   /** Open only exact released bf:Instance destinations in a separate tab. */
   openExactEditions?: boolean;
+  /** The full edition chooser keeps identifying notes alongside a small cover. */
+  editionRows?: boolean;
   /** Current native TypeList rows only; this public seam never carries personal state or actions. */
   memberCatalogue?: Readonly<Record<string, CatalogueRowContext>>;
   /** The current role heading. An unqualified credit still uses the same compact list. */
@@ -358,6 +381,7 @@ export function CoverList({
             }
           : {})}
         openExactEdition={openExactEditions}
+        editionRow={editionRows}
         {...(memberCatalogue && Object.hasOwn(memberCatalogue, item.id) ? { catalogue: memberCatalogue[item.id] } : {})}
         {...(listPresentationFor ? { listPresentationFor } : {})}
         {...(facts ? { facts } : {})}
@@ -443,6 +467,13 @@ export function CoverList({
             <span className="sr-only"> {label}</span>
           </Button>
         )}
+      </div>
+    );
+  }
+  if (editionRows) {
+    return (
+      <div role="list" aria-label={label} className="grid min-w-0 grid-cols-1 gap-x-6 gap-y-1 sm:grid-cols-2">
+        {cards}
       </div>
     );
   }

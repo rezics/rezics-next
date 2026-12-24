@@ -498,7 +498,10 @@ export const ReadingChapter: Story = {
     const article = await canvas.findByRole('article');
     await expect(article).toHaveTextContent('The keeper opened the eastern shutters.');
     await expect(canvas.getByRole('button', { name: m.book_reader_checkpoint_save() })).toBeEnabled();
-    await expect(canvas.queryByRole('button', { name: m.reader_find_open() })).toBeNull();
+    await expect((await summaryFor(canvasElement, m.book_reader_tools())).parentElement).not.toHaveAttribute('open');
+    await expect(canvas.getByRole('link', { name: m.book_reader_checkpoint_resume() })).toHaveTextContent(
+      'Dawn, an echo / 再読',
+    );
     const navigation = canvas.getByRole('navigation', { name: m.book_reader_navigation() });
     const first = article.querySelector<HTMLElement>('[data-block-id]')!;
     const view = canvasElement.ownerDocument.defaultView!;

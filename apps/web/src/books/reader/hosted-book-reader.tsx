@@ -1,3 +1,4 @@
+import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { QueryClientContext } from '@tanstack/react-query';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -658,7 +659,7 @@ function BookReaderView({
               {checkpoint}
               {!checkpoint && contentsLink}
               <details
-                key={JSON.stringify(page.address)}
+                key={`tools-${JSON.stringify(page.address)}`}
                 data-slot="chapter-tools"
                 className="group/tools ms-auto min-w-0 open:basis-full"
                 onToggle={(event) => {
@@ -669,10 +670,12 @@ function BookReaderView({
                     child.open = false;
                 }}
               >
-                <NativeDisclosureSummary className="ui-control-sm ms-auto flex w-fit items-center gap-2 rounded-md bg-background px-2 text-sm font-medium hover:bg-muted group-open/tools:sticky group-open/tools:top-0 group-open/tools:z-10">
+                <NativeDisclosureSummary className="ui-control-sm ms-auto flex w-fit min-w-11 justify-center items-center gap-2 rounded-md bg-background px-2 text-sm font-medium hover:bg-muted group-open/tools:sticky group-open/tools:top-0 group-open/tools:z-10">
                   <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0 group-open/tools:hidden" />
                   <X aria-hidden="true" className="hidden size-4 shrink-0 group-open/tools:block" />
-                  {m.book_reader_tools({}, options)}
+                  <span className={checkpoint ? 'sr-only sm:not-sr-only group-open/tools:not-sr-only' : undefined}>
+                    {m.book_reader_tools({}, options)}
+                  </span>
                 </NativeDisclosureSummary>
                 <div className="flex min-w-0 flex-wrap items-center gap-1 border-t py-1">
                   {checkpoint && contentsLink}
@@ -952,7 +955,8 @@ function ChapterTrail({
   destination: BookDestination;
 }) {
   const ancestors = page.ancestors;
-  const compact = ancestors.length > 2;
+  const mobile = useIsMobile();
+  const compact = ancestors.length > (mobile ? 1 : 2);
   const trail = (items: BookPage['ancestors']) =>
     items.map((ancestor) => (
       <li key={ancestor.occurrenceId} className="flex min-w-0 max-w-full items-center gap-1">
