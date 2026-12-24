@@ -2695,6 +2695,7 @@ export declare const SubjectThreadsQuerySchema: import("typebox").TObject<{
     q: import("typebox").TOptional<import("typebox").TString>;
     ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
     stars: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
+    sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
     reviewTotal: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
     cursor: import("typebox").TOptional<import("typebox").TString>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
@@ -2777,6 +2778,7 @@ export declare function SubjectThreadCardSchema(): import("typebox").TUnsafe<Rea
     }>;
 }>>;
 export declare function SubjectThreadsResponseSchema(): import("typebox").TObject<{
+    sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
     reviewTotal: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
         state: import("typebox").TLiteral<"exact">;
         value: import("typebox").TInteger;
@@ -2821,6 +2823,7 @@ export declare function SubjectThreadsResponseSchema(): import("typebox").TObjec
     }>;
 }>;
 export declare const SubjectCommunityQuerySchema: import("typebox").TObject<{
+    sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
     kind: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"all">, import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">, import("typebox").TLiteral<"question">]>, import("typebox").TLiteral<"quotation">]>>;
     cursor: import("typebox").TOptional<import("typebox").TString>;
     limit: import("typebox").TOptional<import("typebox").TString>;
@@ -2864,11 +2867,13 @@ export declare function SubjectCommunityResponseSchema(): import("typebox").TObj
     next: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
 }>;
 export declare const AuthorPostsQuerySchema: import("typebox").TObject<{
+    order: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"oldest">, import("typebox").TLiteral<"newest">]>>;
     realmId: import("typebox").TOptional<import("typebox").TString>;
     cursor: import("typebox").TOptional<import("typebox").TString>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
 }>;
 export declare const AuthorThreadsQuerySchema: import("typebox").TObject<{
+    order: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"oldest">, import("typebox").TLiteral<"newest">]>>;
     realmId: import("typebox").TOptional<import("typebox").TString>;
     cursor: import("typebox").TOptional<import("typebox").TString>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
@@ -2876,6 +2881,7 @@ export declare const AuthorThreadsQuerySchema: import("typebox").TObject<{
 }>;
 export declare function AuthorThreadsResponseSchema(): import("typebox").TObject<{
     actionSelection: import("typebox").TOptional<import("typebox").TObject<{
+        order: import("typebox").TOptional<import("typebox").TLiteral<"oldest">>;
         proof: import("typebox").TString;
         references: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
             type: import("typebox").TLiteral<"content.thread">;
@@ -2896,6 +2902,7 @@ export declare function AuthorThreadsResponseSchema(): import("typebox").TObject
 }>;
 export declare function AuthorPostsResponseSchema(): import("typebox").TObject<{
     actionSelection: import("typebox").TOptional<import("typebox").TObject<{
+        order: import("typebox").TOptional<import("typebox").TLiteral<"oldest">>;
         proof: import("typebox").TString;
         references: import("typebox").TArray<import("typebox").TUnion<[import("typebox").TObject<{
             type: import("typebox").TLiteral<"content.thread">;

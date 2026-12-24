@@ -9635,6 +9635,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                     limit?: string | number;
                     curatorAccountId: string | null;
                     ownerManagement?: boolean;
+                    title?: string;
                     preview?: string | number;
                 };
                 headers: unknown;

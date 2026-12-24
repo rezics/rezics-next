@@ -10319,6 +10319,13 @@ CREATE INDEX collection_curator_public_page ON library.collection USING btree (r
 
 
 --
+-- Name: collection_curator_title; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_curator_title ON library.collection USING btree (route, curator_account_id, "left"(lower(NORMALIZE(title, NFKC)), 600) COLLATE "C", collection_id) WHERE ((state = 'active'::text) AND (builtin_kind IS NULL));
+
+
+--
 -- Name: collection_deletion_due; Type: INDEX; Schema: library; Owner: -
 --
 

@@ -16296,6 +16296,10 @@
                       "null"
                     ]
                   },
+                  "order": {
+                    "const": "oldest",
+                    "type": "string"
+                  },
                   "proof": {
                     "maxLength": 4096,
                     "minLength": 1,
@@ -68741,6 +68745,18 @@
           },
           {
             "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "oldest",
+                "newest"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "realmId",
             "required": false,
             "schema": {
@@ -68778,6 +68794,10 @@
                     "actionSelection": {
                       "additionalProperties": false,
                       "properties": {
+                        "order": {
+                          "const": "oldest",
+                          "type": "string"
+                        },
                         "proof": {
                           "maxLength": 4096,
                           "minLength": 1,
@@ -85425,6 +85445,18 @@
           },
           {
             "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "oldest",
+                "newest"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "realmId",
             "required": false,
             "schema": {
@@ -85474,6 +85506,10 @@
                     "actionSelection": {
                       "additionalProperties": false,
                       "properties": {
+                        "order": {
+                          "const": "oldest",
+                          "type": "string"
+                        },
                         "proof": {
                           "maxLength": 4096,
                           "minLength": 1,
@@ -133660,6 +133696,16 @@
             "required": false,
             "schema": {
               "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "title",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
             }
           },
           {
@@ -405683,6 +405729,16 @@
             "required": false,
             "schema": {
               "pattern": "^[a-z][a-z0-9_.-]{0,63}(?![\\s\\S])",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "titlePrefix",
+            "required": false,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
               "type": "string"
             }
           },
@@ -753976,6 +754032,18 @@
           },
           {
             "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "newest",
+                "oldest"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "kind",
             "required": false,
             "schema": {
@@ -794667,6 +794735,18 @@
           },
           {
             "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "enum": [
+                "newest",
+                "oldest"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "reviewTotal",
             "required": false,
             "schema": {
@@ -795859,6 +795939,13 @@
                           "type": "object"
                         }
                       ]
+                    },
+                    "sort": {
+                      "enum": [
+                        "newest",
+                        "oldest"
+                      ],
+                      "type": "string"
                     },
                     "threads": {
                       "items": {

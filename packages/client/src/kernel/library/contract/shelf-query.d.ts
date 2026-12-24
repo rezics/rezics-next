@@ -22,6 +22,7 @@ export type ShelfQuery = {
     limit: number;
     cursor?: string;
     /** Internal native binding, resolved only after currentness admission. */
+    titlePrefix?: string;
     titleGeneration?: string;
 };
 export type ShelfCursorBinding = {

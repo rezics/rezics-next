@@ -6,6 +6,7 @@ export type { AuthorItemCursorKey } from './author-item-cursor.ts';
 import { type AuthorItemContext } from './author-item-context.ts';
 export type AuthorThreadKind = 'discussion' | 'review';
 export type AuthorPageInput = {
+    order?: 'oldest' | 'newest';
     cursor?: string;
     limit?: number;
     realmId?: string;

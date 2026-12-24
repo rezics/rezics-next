@@ -17559,6 +17559,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 accountId: string;
                             };
                             query: {
+                                order?: "newest" | "oldest";
                                 realmId?: string;
                                 cursor?: string;
                                 kind?: "discussion" | "review";
@@ -17568,6 +17569,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                             response: {
                                 200: {
                                     actionSelection?: {
+                                        order?: "oldest";
                                         proof: string;
                                         references: ({
                                             type: "content.thread";
@@ -17674,6 +17676,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 accountId: string;
                             };
                             query: {
+                                order?: "newest" | "oldest";
                                 realmId?: string;
                                 cursor?: string;
                                 limit?: string;
@@ -17682,6 +17685,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                             response: {
                                 200: {
                                     actionSelection?: {
+                                        order?: "oldest";
                                         proof: string;
                                         references: ({
                                             type: "content.thread";
@@ -17784,6 +17788,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                     "contribution-actions": {
                         post: {
                             body: {
+                                order?: "oldest";
                                 proof: string;
                                 references: ({
                                     type: "content.thread";
@@ -17982,6 +17987,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 q?: string;
                                 ratingQuestionId?: string;
                                 stars?: string | number;
+                                sort?: "newest" | "oldest";
                                 reviewTotal?: "1";
                                 cursor?: string;
                                 limit?: string;
@@ -17989,6 +17995,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                             headers: unknown;
                             response: {
                                 200: {
+                                    sort?: "newest" | "oldest";
                                     reviewTotal?: {
                                         state: "exact";
                                         value: number;
@@ -18120,6 +18127,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 id: string;
                             };
                             query: {
+                                sort?: "newest" | "oldest";
                                 kind?: "all" | "discussion" | "question" | "quotation" | "review";
                                 cursor?: string;
                                 limit?: string;
