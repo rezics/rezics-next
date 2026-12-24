@@ -18,6 +18,11 @@ type Account = { view: View; groups: Groups; row: Entry };
 const codeKey = (view: View, revision: string) => view.directory.id + '/' + view.directory.epoch + '/' + revision;
 const identity = ({ view, row }: Account) => codeKey(view, row.id);
 
+function focusAccount(button: HTMLButtonElement) {
+  button.focus({ preventScroll: true });
+  button.closest('li')?.scrollIntoView({ block: 'center' });
+}
+
 function folderFilters(vaults: View[], scope: string) {
   const folders = new Map<string, { label: string; vault: string; id: string }>();
   for (const view of vaults) {
@@ -196,11 +201,13 @@ export function AuthenticatorPage({
   vaults,
   profile,
   preferred,
+  selectVault,
   initialFolder,
 }: {
   vaults: View[];
   profile: string;
   preferred: string;
+  selectVault: (id: string) => void;
   initialFolder?: string;
 }) {
   const client = useClient();
@@ -253,7 +260,8 @@ export function AuthenticatorPage({
       const button = [...(grid.current?.querySelectorAll<HTMLButtonElement>('[data-account]') ?? [])].find(
         (target) => target.dataset.account === origin.current,
       );
-      (button ?? list.search.current)?.focus();
+      if (button) focusAccount(button);
+      else list.search.current?.focus();
       origin.current = '';
     }
   }, [selected, !!versions]);
@@ -262,11 +270,11 @@ export function AuthenticatorPage({
     <div className="mx-auto min-w-0 max-w-[78rem] px-4 pb-8 sm:px-7 lg:px-9">
       {view && versions ? (
         <article className="mx-auto max-w-xl pt-5 outline-none" tabIndex={-1} ref={detail}>
-          <Button className="ui-control" variant="ghost" onClick={() => select(undefined)}>
+          <Button className="ui-control mb-5" variant="ghost" onClick={() => select(undefined)}>
             <ArrowLeft />
             {codes.back}
           </Button>
-          <h1 className="mt-6 mb-2 text-sm font-semibold text-muted-foreground">{view.name}</h1>
+          <h1 className="sr-only">{items.otp}</h1>
           <ItemDetails
             view={view}
             profile={profile}
@@ -279,7 +287,7 @@ export function AuthenticatorPage({
       ) : (
         <div ref={grid}>
           <header className="sticky top-0 z-10 grid gap-4 bg-background pt-4 pb-4 sm:gap-5 sm:pt-8">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1 min-[360px]:gap-2">
               <h1 className="mr-auto text-[clamp(1.25rem,6vw,1.5rem)] font-bold tracking-tight sm:text-3xl">
                 {items.otp}
               </h1>
@@ -294,8 +302,8 @@ export function AuthenticatorPage({
                 {hidden ? <Eye /> : <EyeOff />}
               </Button>
               {destination && (
-                <Button className="ui-control" onClick={() => create('totp')}>
-                  <Plus />
+                <Button className="ui-control max-[360px]:px-2" onClick={() => create('totp')}>
+                  <Plus className="max-[360px]:hidden" />
                   {codes.add}
                 </Button>
               )}
@@ -309,6 +317,7 @@ export function AuthenticatorPage({
                     className="min-w-0 flex-1 md:w-40 md:flex-initial"
                     value={activeScope}
                     onChange={(event) => {
+                      if (event.target.value) selectVault(event.target.value);
                       setScope(event.target.value);
                       setFolder('');
                       list.first();
@@ -328,6 +337,8 @@ export function AuthenticatorPage({
                     className="min-w-0 flex-1 md:w-48 md:flex-initial"
                     value={activeFolder}
                     onChange={(event) => {
+                      const folder = folders.get(event.target.value);
+                      if (folder) selectVault(folder.vault);
                       setFolder(event.target.value);
                       list.first();
                     }}
@@ -376,6 +387,7 @@ export function AuthenticatorPage({
                 visible={list.slice(results)}
                 hidden={hidden}
                 open={(account) => {
+                  selectVault(account.view.directory.id);
                   origin.current = identity(account);
                   select({ vault: account.view.directory.id, item: account.row.item });
                 }}
@@ -421,15 +433,26 @@ export function AuthenticatorPage({
           close={() => setEditor(undefined)}
           done={(item) => {
             setEditor(undefined);
-            if (editor.draft.parents.length) return;
-            const nextScope = activeScope && editor.vault !== activeScope ? '' : activeScope;
+            const latest = client.snapshot().vaults;
+            if (editor.draft.parents.length) {
+              // The original button belonged to the previous revision. Follow the edited
+              // account only when the new revision is unambiguous and still in the list.
+              const matches = accounts(latest, activeScope, activeFolder).filter(
+                ({ view, row }) => view.directory.id === editor.vault && row.item === item,
+              );
+              if (editor.draft.parents.some((id) => codeKey(editing, id) === origin.current) && matches.length === 1)
+                origin.current = identity(matches[0]!);
+              requestAnimationFrame(() => detail.current?.focus());
+              return;
+            }
+            selectVault(editor.vault);
+            const nextScope = activeScope ? editor.vault : '';
             if (editor.draft.value.kind === 'folder') {
               setScope(nextScope);
               setFolder(editor.vault + '/' + item);
               list.update('');
               return;
             }
-            const latest = client.snapshot().vaults;
             const saved = latest.find((v) => v.directory.id === editor.vault)?.heads.find((row) => row.item === item);
             const savedFolder = saved?.value.folder ? editor.vault + '/' + saved.value.folder : 'none';
             const nextFolder = activeFolder === savedFolder ? activeFolder : '';
@@ -444,7 +467,7 @@ export function AuthenticatorPage({
                 const button = grid.current?.querySelector<HTMLButtonElement>(
                   '[data-account="' + CSS.escape(key) + '"]',
                 );
-                button?.focus();
+                if (button) focusAccount(button);
               });
             }
           }}

@@ -217,6 +217,20 @@ export const automatic = {
 
 export const access = {
   manage: 'Access and activity',
+  readers: (count: number) =>
+    count === 0
+      ? 'Only this profile'
+      : count === 1
+        ? 'Shared with 1 other profile'
+        : 'Shared with ' + count.toLocaleString() + ' other profiles',
+  standby: (count: number) =>
+    count === 1
+      ? '1 emergency contact could gain access later.'
+      : count.toLocaleString() + ' emergency contacts could gain access later.',
+  changed: 'Access changed while you were editing. Your draft is still here.',
+  changeVault: 'Access changed. Choose a different vault above or review the new sharing settings here.',
+  reviewed: 'I accept the new sharing settings',
+  lost: 'This profile can no longer save to that vault.',
   sharing: 'Share access',
   scope: 'Share',
   whole: 'Entire vault',
@@ -425,7 +439,7 @@ export const items = {
   generate: 'Generate password',
   reveal: 'Show secret',
   hide: 'Hide secret',
-  warning: 'Saving here does not change the credential at the issuing service.',
+  warning: 'Saving here won’t change this credential at the service.',
   id: 'Item ID',
   revision: 'Version ID',
   details: 'Version details',

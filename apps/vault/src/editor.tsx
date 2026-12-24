@@ -1,5 +1,5 @@
 import { CertificateEditor, certificatePem } from './certificates';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { defaultOtp } from './authenticator';
 import { AuthenticatorFields } from './authenticator-setup';
 import type { Content, Entry, Kind, View } from '@rezics/vault';
@@ -16,8 +16,9 @@ import { CancelPrompt, Field, Failure, Prompt, kinds, useClient, useReveal, useT
 import { ReadStatus, useEntries } from './entries';
 import { folderChoices } from './folders';
 import { Fields } from './details';
-import { group, password, writable, type Groups } from './model';
-import { codes, items, text } from './messages';
+import { group, itemAudience, password, writable, type Groups } from './model';
+import { access, codes, items, text } from './messages';
+import { ItemAudience } from './item-audience';
 
 export type Draft = {
   item: string;
@@ -106,7 +107,12 @@ function SaveOptions({
   draft,
   disabled,
   review,
-}: Omit<EditorProps, 'done' | 'close'> & { disabled: boolean; review?: Entry[] }) {
+  audience,
+}: Omit<EditorProps, 'done' | 'close'> & {
+  disabled: boolean;
+  review?: Entry[];
+  audience: ReturnType<typeof itemAudience>;
+}) {
   const [choice, setChoice] = useState('');
   return (
     <>
@@ -146,11 +152,16 @@ function SaveOptions({
           {choice && <p className="text-sm">{choice === 'merge' ? items.mergeAllHelp : items.separateHelp}</p>}
         </FormSection>
       )}
-      <FormActions>
-        <Button type="submit" disabled={disabled || (!!review && !choice)}>
-          {review ? items.saveDraft : draft.parents.length > 1 ? items.resolve : text.save}
-        </Button>
-        <CancelPrompt />
+      <FormActions className="justify-between">
+        <div className="min-w-0 flex-auto">
+          <ItemAudience view={view} audience={audience} />
+        </div>
+        <div className="ml-auto flex gap-2">
+          <CancelPrompt />
+          <Button className="ui-touch-target" type="submit" disabled={disabled || (!!review && !choice)}>
+            {review ? items.saveDraft : draft.parents.length > 1 ? items.resolve : text.save}
+          </Button>
+        </div>
       </FormActions>
     </>
   );
@@ -161,7 +172,14 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
   const [value, setValue] = useState(draft.value);
   const [show, setShow] = useReveal();
   const [importing, setImporting] = useState(false);
-  const { pending, error, run } = useTask();
+  const { pending, error, run, clearError } = useTask();
+  const profile = client.snapshot().profileId!;
+  const audience = itemAudience(view, profile, draft.item);
+  const [chosen, setChosen] = useState(audience.key);
+  const [confirmed, setConfirmed] = useState<string>();
+  const review = useRef<HTMLSpanElement>(null);
+  const readersChanged = audience.key !== chosen;
+  const needsReview = readersChanged && confirmed !== audience.key;
   const change = (patch: Partial<Content>) => setValue((current) => ({ ...current, ...patch }));
   const { kind, fields = [], otp = defaultOtp } = value;
   const options = view.heads.filter((row) => !row.deleted && row.item !== draft.item);
@@ -174,6 +192,8 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
   const supportsOtp = attached || ['login', 'password', 'server', 'website', 'database'].includes(kind);
   const { site } = draft;
   const compact = Boolean(destinations || site || draft.value.kind === 'folder');
+  const chooseVault = destinations && destinations.views.length > 1 ? destinations : undefined;
+  const chooseKind = !compact && !draft.parents.length;
   const merging = draft.parents.length > 1;
   const title = merging
     ? items.merge
@@ -211,25 +231,29 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
     <Prompt
       title={site ? 'Add login for this site' : title}
       description={
-        site
-          ? 'Saving a login does not fill or submit a form.'
-          : merging
-            ? changed
-              ? items.changed
-              : items.mergeDraft(draft.startVersion, draft.parents.length)
-            : kind === 'folder'
-              ? items.folderHelp
-              : items.warning
+        <span role="status" className="block pb-2 sm:pb-0">
+          <ItemAudience audience={audience} />
+          {site
+            ? 'Saving a login does not fill or submit a form.'
+            : merging
+              ? changed
+                ? items.changed
+                : items.mergeDraft(draft.startVersion, draft.parents.length)
+              : kind === 'folder'
+                ? items.folderHelp
+                : undefined}
+        </span>
       }
       close={close}
     >
       <form
-        className="grid gap-4"
+        className={compact ? 'grid gap-4 sm:gap-3' : 'grid gap-4'}
         autoComplete="off"
         spellCheck={false}
         onSubmit={(event) => {
           event.preventDefault();
-          if (importing || incomplete) return;
+          if (importing || incomplete || needsReview) return;
+          const trigger = document.activeElement;
           const data = new FormData(event.currentTarget);
           const file = data.get('file');
           const choice = data.get('resolution');
@@ -249,11 +273,19 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
             if (content.otp && (!content.localOtp || content.localOtp.seed !== undefined)) await client.otp(content);
             const state = client.snapshot();
             const latest = state.vaults.find((v) => v.directory.id === view.directory.id);
+            if (!latest || state.locked || state.profileId !== profile || !writable(latest, profile, draft.item))
+              throw Error(access.lost);
+            // A setup-key check can yield to a sync that changes this item's readers.
+            if (itemAudience(latest, profile, draft.item).key !== audience.key) {
+              requestAnimationFrame(() => {
+                if (document.activeElement !== trigger && document.activeElement !== document.body) return;
+                review.current?.focus({ preventScroll: true });
+                review.current?.scrollIntoView({ block: 'center' });
+              });
+              return;
+            }
             if (site) {
               if (
-                !latest ||
-                state.locked ||
-                !state.profileId ||
                 state.delegation ||
                 latest.directory.id !== site.vault ||
                 latest.directory.epoch !== site.epoch ||
@@ -271,7 +303,6 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
                 throw Error('Enter a username and password for this site.');
             }
             if (
-              !latest ||
               !sameVersions(
                 latest.heads.filter((row) => row.item === draft.item),
                 versions,
@@ -294,35 +325,41 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
             <p className="break-all font-semibold">
               <bdi>{site.origin}</bdi>
             </p>
-            <p>
-              Save in <bdi>{view.name}</bdi>
-            </p>
-            {view.directory.members.some((m) => m.item === null && m.id !== view.directory.owner) && (
-              <p role="status">This vault is shared. Its readers will have access to this login.</p>
-            )}
           </div>
         )}
-        {destinations && (
+        {chooseVault ? (
           <Label className="grid gap-2">
             {codes.choose}
             <NativeSelect
               className="w-full"
-              disabled={pending || importing || destinations.views.length === 1}
+              disabled={pending || importing}
               value={view.directory.id}
               onChange={(event) => {
+                const destination = chooseVault.views.find(
+                  (candidate) => candidate.directory.id === event.target.value,
+                );
+                if (!destination) return;
+                setChosen(itemAudience(destination, profile, draft.item).key);
+                setConfirmed(undefined);
+                clearError();
                 change({ folder: undefined, links: undefined, tags: undefined });
-                destinations.choose(event.target.value);
+                chooseVault.choose(destination.directory.id);
               }}
             >
-              {destinations.views.map((v) => (
+              {chooseVault.views.map((v) => (
                 <option key={v.directory.id} value={v.directory.id}>
                   {v.name}
                 </option>
               ))}
             </NativeSelect>
           </Label>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {text.vault} · <bdi className="font-semibold text-foreground">{view.name}</bdi>
+            {!compact && !chooseKind && ' · ' + kinds[kind]}
+          </p>
         )}
-        <FormFields className={compact ? 'sm:grid-cols-1' : undefined}>
+        <FormFields className={!chooseKind ? 'sm:grid-cols-1' : undefined}>
           <Field
             label={items.title}
             disabled={importing}
@@ -330,13 +367,13 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
             value={value.title}
             onChange={(e) => change({ title: e.target.value })}
           />
-          {!compact && (
+          {chooseKind && (
             <Label className="grid gap-2">
               {items.type}
               <NativeSelect
                 value={kind}
                 className="w-full"
-                disabled={importing || draft.parents.length > 0}
+                disabled={importing}
                 onChange={(e) => {
                   const next = e.target.value as Kind;
                   // Never turn a password into a setup key or vice versa.
@@ -387,6 +424,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
               <>
                 <Field
                   label={secretLabel}
+                  hint={!site ? items.warning : undefined}
                   type={show ? 'text' : 'password'}
                   required={!!site}
                   value={value.secret ?? ''}
@@ -539,6 +577,20 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
             required={kind === 'attachment' && !value.file}
           />
         </ExtraFields>
+        {readersChanged && (
+          <div className="grid gap-2">
+            {needsReview && <Failure message={chooseVault ? access.changeVault : access.changed} />}
+            <Label className="ui-touch-target leading-snug">
+              <Checkbox
+                ref={review}
+                checked={!needsReview}
+                disabled={pending}
+                onCheckedChange={(checked) => setConfirmed(checked ? audience.key : undefined)}
+              />
+              {access.reviewed}
+            </Label>
+          </div>
+        )}
         <Failure message={error} />
         {incomplete && <ReadStatus retry={failed || rows ? retry : undefined} />}
         {/* A new revision invalidates the choice and remasks the review without remounting the draft. */}
@@ -547,7 +599,8 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
           view={view}
           groups={groups}
           draft={draft}
-          disabled={pending || importing || incomplete}
+          audience={audience}
+          disabled={pending || importing || incomplete || needsReview}
           review={changed && !incomplete ? current.map((row) => rows?.get(row.id) ?? row) : undefined}
         />
       </form>
