@@ -138,6 +138,7 @@ function sample(mode: Mode): OwnClassificationsPage {
   };
 }
 function StoryScreen({ mode }: { mode: Mode }) {
+  const refreshed = useRef<OwnClassificationsPage | null>(null);
   const [page, replace] = useState(() => sample(mode));
   const [state, setState] = useState<OwnClassificationsState>(
     mode === 'unavailable' ? 'unavailable' : mode === 'preparing' ? 'preparing' : 'ready',
@@ -155,7 +156,7 @@ function StoryScreen({ mode }: { mode: Mode }) {
       locale={getLocale()}
       isCurrent={() => true}
       onRetry={async () => {
-        replace(sample('sparse'));
+        replace(refreshed.current ?? sample('sparse'));
         setState('ready');
       }}
       onNext={() => replace(sample('empty'))}
@@ -186,7 +187,25 @@ function StoryScreen({ mode }: { mode: Mode }) {
           observation: 'cd'.repeat(32),
         },
         csrfToken: () => 'story-csrf',
-        send: async () => ({ kind: mode === 'uncertain' ? 'uncertain' : 'acknowledged' }),
+        send: async (intent) => {
+          if (mode === 'uncertain') return { kind: 'uncertain' };
+          const next = structuredClone(page);
+          if (intent.method === 'DELETE')
+            next.items = next.items.filter(
+              (item) => item.associationId !== intent.associationId || item.subjectId !== intent.subjectId,
+            );
+          else {
+            const item = next.items.find(
+              (item) => item.associationId === intent.associationId && item.subjectId === intent.subjectId,
+            );
+            if (item && intent.body) {
+              item.own = { ...item.own, ...intent.body, revision: '2' };
+              item.actions = { state: 'read-only', set: null, clear: null, readback: intent.readback };
+            }
+          }
+          refreshed.current = next;
+          return { kind: 'acknowledged' };
+        },
         review: async () => ({
           kind: 'current',
           own: {
@@ -333,7 +352,7 @@ export const KeyboardAssessmentChange: StoryType = {
     await selectSharedOption(assessment, m.subject_classification_assessment_oppose());
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_change() }));
     await expect(canvas.getByText(m.own_classifications_acknowledged())).toBeVisible();
-    await expect(assessment).toBeDisabled();
+    await expect(canvas.queryByRole('combobox')).toBeNull();
   },
 };
 export const SelectedOffPage: StoryType = { args: { mode: 'selected' } };

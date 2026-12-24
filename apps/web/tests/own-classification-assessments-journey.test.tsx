@@ -385,7 +385,7 @@ test('local close/switch preserves the inventory; Stay keeps drafts and unknown 
       false,
     );
     await act(async () => button(body, m.library_my_ratings_stay()).click());
-    expect(host.querySelector('fieldset')?.disabled).toBe(true);
+    expect(host.querySelector('[role="combobox"]')).toBeNull();
     await act(async () => button(host, m.subject_classification_assessment_retry()).click());
     expect(sent).toHaveLength(2);
     expect(sent[1]).toBe(sent[0]);

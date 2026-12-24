@@ -15,7 +15,7 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import type { OwnVoteEntry } from './types';
 import { m } from '../../paraglide/messages.js';
-import { ownVoteReviewComparison, ownVoteScale } from './presentation';
+import { ownVoteReviewComparison, ownVoteScale, ownVoteSubjectLabel, ownVoteValue } from './presentation';
 import { isAdmittedVoteAction } from './intent';
 
 export type OwnVoteFeedback =
@@ -37,6 +37,7 @@ export function OwnVoteEditor({
   entry,
   locale,
   editing,
+  dirty,
   draft,
   audience,
   onAudience,
@@ -55,6 +56,7 @@ export function OwnVoteEditor({
   entry: OwnVoteEntry;
   locale: string;
   editing: boolean;
+  dirty: boolean;
   draft: string;
   audience: RecordAudience;
   onAudience: (value: RecordAudience) => void;
@@ -130,6 +132,11 @@ export function OwnVoteEditor({
             if (validDraft && !locked && !busy) onSave();
           }}
         >
+          {dirty && !locked ? (
+            <p role="status" className="w-full text-sm font-medium">
+              {m.library_my_ratings_unsaved()}
+            </p>
+          ) : null}
           <label className="grid gap-1 text-sm font-medium">
             {m.library_my_ratings_value()}
             <Input
@@ -212,10 +219,18 @@ export function OwnVoteEditor({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{m.library_my_ratings_confirm_clear_title()}</AlertDialogTitle>
-            <AlertDialogDescription>{m.library_my_ratings_confirm_clear_text()}</AlertDialogDescription>
+            <AlertDialogDescription>
+              <span className="block font-semibold text-foreground wrap-anywhere">
+                {ownVoteSubjectLabel(entry, locale)}
+              </span>
+              <span className="mb-2 block wrap-anywhere">
+                {entry.question.label} · {ownVoteValue(entry, locale)}
+              </span>
+              {m.library_my_ratings_confirm_clear_text()}
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="ui-control">{m.library_my_ratings_cancel()}</AlertDialogCancel>
+            <AlertDialogCancel className="ui-control">{m.action_cancel()}</AlertDialogCancel>
             <AlertDialogAction
               className="ui-control"
               onClick={(event) => {

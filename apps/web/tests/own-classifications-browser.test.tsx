@@ -291,14 +291,12 @@ test('browser admission refreshes the selected frontier; readback leaves the ori
     expect(host.querySelector('section')).not.toBeNull();
     expect(host.textContent).toContain(m.own_classifications_coverage());
     await act(async () => button(host, m.subject_classification_assessment_withdraw()).click());
-    await act(async () =>
-      button(host.querySelector('[role="group"]')!, m.library_my_ratings_confirm_clear()).click(),
-    );
+    await act(async () => button(host.querySelector('[role="group"]')!, m.library_my_ratings_confirm_clear()).click());
     expect(sent).toHaveLength(1);
     await act(async () => button(host, m.own_classifications_readback()).click());
     expect(host.textContent).toContain(m.own_classifications_readback_separate());
     expect(host.textContent).toContain(m.subject_classification_assessment_absent());
-    expect(host.querySelector('[role="combobox"]')?.closest('fieldset')?.disabled).toBe(true);
+    expect(host.querySelector('[role="combobox"]')).toBeNull();
     await act(async () => button(host, m.subject_classification_assessment_retry()).click());
     expect(sent).toHaveLength(2);
     expect(sent[1]).toBe(sent[0]);
@@ -392,7 +390,7 @@ test('an acknowledged classification stays locked for reinspection without prote
     await act(async () => button(host, m.subject_classification_assessment_change()).click());
     expect(host.textContent).toContain(m.own_classifications_acknowledged());
     expect(host.querySelector('[data-protection]')?.textContent).toBe('false:false');
-    expect(select.closest('fieldset')?.disabled).toBe(true);
+    expect(host.contains(select)).toBe(false);
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -439,9 +437,7 @@ test('reader replacement aborts a dispatched classification command before its l
     await act(async () => render('original'));
     await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
     await act(async () => button(host, m.subject_classification_assessment_withdraw()).click());
-    await act(async () =>
-      button(host.querySelector('[role="group"]')!, m.library_my_ratings_confirm_clear()).click(),
-    );
+    await act(async () => button(host.querySelector('[role="group"]')!, m.library_my_ratings_confirm_clear()).click());
     expect(intents).toHaveLength(1);
     expect(signals[0]?.aborted).toBe(false);
     retirements.at(-1)?.();

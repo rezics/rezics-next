@@ -150,24 +150,19 @@ export function OwnVotesDeparture({
           }
         >
           <AlertDialogHeader>
-            <AlertDialogTitle>{m.library_my_ratings_departure_title()}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {locked ? m.library_my_ratings_departure_pending() : m.library_my_ratings_departure_title()}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {locked ? m.library_my_ratings_departure_locked() : m.library_my_ratings_departure_description()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel
-              ref={stay}
-              className="ui-control"
-              onClick={() => choose(false)}
-            >
+            <AlertDialogCancel ref={stay} className="ui-control" onClick={() => choose(false)}>
               {m.library_my_ratings_stay()}
             </AlertDialogCancel>
             {!locked ? (
-              <AlertDialogAction
-                className="ui-control"
-                onClick={() => choose(true)}
-              >
+              <AlertDialogAction className="ui-control" onClick={() => choose(true)}>
                 {m.library_my_ratings_leave()}
               </AlertDialogAction>
             ) : null}

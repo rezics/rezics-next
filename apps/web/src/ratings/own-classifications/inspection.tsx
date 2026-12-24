@@ -35,7 +35,7 @@ export function ClassificationInspection({
       id={id}
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="col-span-full min-w-0 space-y-4 border-s-2 ps-4 wrap-anywhere sm:ps-6"
+      className="col-span-full min-w-0 space-y-4 border-s-2 border-primary ps-4 wrap-anywhere sm:ps-6"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -61,6 +61,7 @@ export function ClassificationInspection({
       )}
       {row.state === 'available' ? (
         <>
+          <Aggregate row={row} locale={locale} />
           <details>
             <NativeDisclosureSummary className={`${classificationControl} cursor-pointer underline`}>
               {m.own_classifications_technical({}, options)}
@@ -78,19 +79,20 @@ export function ClassificationInspection({
                   <dt>{m.own_classifications_revision({}, options)}</dt>
                   <dd>{row.own.revision}</dd>
                 </div>
-                {Object.entries(row.association).map(([name, value]) => (
-                  <div key={name}>
-                    <dt>{name}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
+                {Object.entries(row.association)
+                  .filter(([key]) => key !== 'subjectId' && key !== 'associationId')
+                  .map(([name, value]) => (
+                    <div key={name}>
+                      <dt>{name}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
               </dl>
               {row.aggregate?.state === 'published' ? (
                 <p>{m.library_publication_published_generation({ generation: row.aggregate.generation }, options)}</p>
               ) : null}
             </div>
           </details>
-          <Aggregate row={row} locale={locale} />
         </>
       ) : null}
     </section>

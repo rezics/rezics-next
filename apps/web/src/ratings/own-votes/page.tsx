@@ -1,7 +1,7 @@
 import type { RecordAudience } from '../../library/record-audience';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from 'react';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { PageHeading } from '../../shell/page-heading';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -631,11 +631,14 @@ export function OwnVotesWorkspace({
           <PageHeading ref={headingRef} tabIndex={-1}>
             {m.library_my_ratings_heading()}
           </PageHeading>
-          <nav aria-label={m.rating_visibility()} className="flex flex-wrap gap-4">
+          <nav aria-label={m.rating_visibility()} className="flex flex-wrap gap-1">
             {([undefined, 'public', 'private'] as const).map((filter) => (
               <Link
                 key={filter ?? 'all'}
-                className={filter === audience ? windowLink + ' underline' : windowLink}
+                className={buttonVariants({
+                  variant: filter === audience ? 'secondary' : 'ghost',
+                  className: 'ui-control',
+                })}
                 to="/library/ratings"
                 search={filter ? { audience: filter } : {}}
                 aria-current={filter === audience ? 'page' : undefined}
@@ -704,6 +707,7 @@ export function OwnVotesWorkspace({
                     entry={activeEntry}
                     locale={locale}
                     editing={editing}
+                    dirty={dirty}
                     draft={draft}
                     audience={draftAudience}
                     onAudience={setDraftAudience}

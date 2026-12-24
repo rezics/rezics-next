@@ -65,7 +65,9 @@ Decision: during an eligible My ratings visit, retain up to eight admitted prede
 ## Answer presentation
 
 Decision: lead each row with its supplied Subject identity and exact original question, show native units including
-zero, and mount editing, clear confirmation and exact readback inside that selected row. Show the scale once and
+zero, and keep saved visibility and time together. Mark retired and read-only answers before opening the editor.
+Keep unsaved edits separate from the saved score. Repeat the work, question and saved value inside clear
+confirmation so a narrow screen does not hide the affected answer. Show the scale once and
 place original identifiers in a dialog opened from More in the editor. Selection mounts a fresh editor, so confirmation never moves to another
 pair. Show order guidance below populated pages with a frontier. Reviewing the selected answer again
 focuses its first available control and retains any unsaved value. Ordinary review entries

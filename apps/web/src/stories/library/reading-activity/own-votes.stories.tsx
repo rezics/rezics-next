@@ -117,7 +117,7 @@ function fixture(mode: Mode): OwnVotesPage {
     retired.own = { ...retired.own, units: 3 };
     return {
       viewer: { accountId: subjectId },
-      votes: [editableA, translation, readOnly, retired],
+      votes: [editableA, readOnly, translation, retired],
       next: 'sealed-continuation',
     };
   }
@@ -150,7 +150,16 @@ function fixture(mode: Mode): OwnVotesPage {
       next: null,
     };
 
-  return { viewer: { accountId: subjectId }, votes: [editableA, entry(targetB, questionB)], next: null };
+  const other = entry(targetB, questionB);
+  other.subject.label = { value: 'Snow Country', language: 'en' };
+  other.question.label = 'Would you read this work again?';
+  other.own.units = 16;
+  other.own.audience = 'public';
+  return {
+    viewer: { accountId: subjectId },
+    votes: [mode === 'return-missing' ? { ...entry(targetA, questionB), question: other.question } : editableA, other],
+    next: null,
+  };
 }
 
 function StoryScreen() {
@@ -269,7 +278,7 @@ const requestAnotherAnswer = async (canvasElement: HTMLElement) => {
   await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_edit() }));
   await userEvent.clear(canvas.getByRole('spinbutton'));
   await userEvent.type(canvas.getByRole('spinbutton'), '2');
-  await userEvent.click(canvas.getAllByRole('button', { name: m.library_my_ratings_inspect() })[1]!);
+  await userEvent.click(canvas.getAllByRole('button', { name: m.library_my_ratings_inspect() })[2]!);
   return { canvas, dialog: within(canvasElement.ownerDocument.body) };
 };
 export const UnsavedSelectionDecision: StoryType = {
@@ -291,7 +300,7 @@ export const SelectionStayAndDiscard: StoryType = {
     await expect(canvas.getByRole('spinbutton')).toHaveValue(2);
     await expect(canvas.getByRole('spinbutton')).toHaveFocus();
     await expect(dialog.queryByRole('alertdialog')).toBeNull();
-    await userEvent.click(canvas.getAllByRole('button', { name: m.library_my_ratings_inspect() })[1]!);
+    await userEvent.click(canvas.getAllByRole('button', { name: m.library_my_ratings_inspect() })[2]!);
     await userEvent.click(dialog.getByRole('button', { name: m.library_my_ratings_leave() }));
     const selected = canvasElement.querySelector<HTMLElement>('[data-selected]')!;
     await expect(selected).toHaveAttribute('data-own-vote-target', targetA);
@@ -333,7 +342,7 @@ export const KeyboardCorrection: StoryType = {
     await expect(await canvas.findByText(m.library_my_ratings_saved())).toBeVisible();
     const rows = canvasElement.querySelectorAll('[data-own-vote-pair]');
     await expect(rows[0]).toHaveTextContent('2 / 20');
-    await expect(rows[1]).toHaveTextContent('4 / 4');
+    await expect(rows[2]).toHaveTextContent('4 / 4');
   },
 };
 export const PreviousPage: StoryType = {
