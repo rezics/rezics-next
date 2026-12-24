@@ -1452,7 +1452,7 @@ async function writePostRevision(
         command.transactionId,
         command.time,
         currentCitation,
-        revision.reviewTagIds ?? previous.review_tag_ids,
+        revision.reviewTagIds ?? storedSubjectIds(previous.review_tag_ids),
       );
       if (
         revision.subjectIds !== undefined &&
