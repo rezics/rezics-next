@@ -119,6 +119,10 @@ let lost = false;
 let conflicted = false;
 const receipts = new Map<string, { body: string; loan: Loan }>();
 
+export function hasOpenStoryLoan(copyId: string) {
+  return !!page?.items.some(({ loan }) => loan.copyId === copyId && loanIsOpen(loan));
+}
+
 export function setLoansStoryMode(next: LoansStoryMode) {
   mode = next;
   page = illustrativeLoanPage(next);

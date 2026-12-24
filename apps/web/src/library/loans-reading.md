@@ -6,6 +6,13 @@ one retained command intent. It neither resolves identities nor invents a return
 
 ## Finding a holding and reviewing a loan
 
+A nonempty Copies inventory makes one owner-scoped Open read of up to 100 loans per requested window.
+Return only the viewer, cursor coordinates, holding IDs, directions, due days and overdue flags to this
+surface. Keep matches by exact ID on the current inventory page. A matching loan can be shown immediately.
+Only exhaustion establishes that another holding has no open loan. Offer More for an unfinished lookup and
+Refresh for a failed one. A failed loan read leaves the inventory usable. Ignore retired visits, responses
+for another viewer and replaced inventory pages. A fresh review supplies the actual commands.
+
 From Loans, Record a loan leads to Copies. Open the holding by its label or inventory row. Review loan on
 the exact holding starts the same bounded lookup as the editor. A continuation offers More. Only exhaustion
 on an eligible holding can offer creation. A result for a different viewer or holding supplies neither facts

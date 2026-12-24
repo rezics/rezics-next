@@ -10,6 +10,7 @@ type ReturnScope =
   | 'zone-directory'
   | 'my-realms'
   | 'published-logs'
+  | 'library-copies'
   | 'saved-chapters'
   | 'work-audience'
   | 'profile-activity'
@@ -78,6 +79,7 @@ export function rememberHistoryReturnFocus(
     ...((scope === 'home-feed' ||
       scope === 'global-discussions' ||
       scope === 'public-collections' ||
+      scope === 'library-copies' ||
       scope === 'saved-chapters') && {
       viewportTop: link.getBoundingClientRect().top,
     }),

@@ -4,7 +4,7 @@ import { env } from 'cloudflare:workers';
 import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
-import { loanAddressId, loansAddress, loansReadQuery, type LoansAddress } from './loans-query';
+import { loanAddressId, loanCalendarDay, loansAddress, loansReadQuery, type LoansAddress } from './loans-query';
 import {
   extendLoan,
   loadExactLoan,
@@ -202,3 +202,63 @@ export const readOpenCopyLoan = createServerFn({ method: 'GET' })
       outcome,
     };
   });
+
+/** The inventory needs no names, loan IDs or actions. Commands always use a fresh exact review. */
+export type CopyLoanSummary = {
+  copyId: string;
+  direction: 'lent' | 'borrowed';
+  dueOn: string | null;
+  overdue: boolean;
+};
+
+export const readCopyLoanSummaries = createServerFn({ method: 'GET' })
+  .validator((input: { cursor?: string }) => input)
+  .handler(
+    async ({
+      data,
+    }): Promise<{
+      sessionSubject: string;
+      cursor: string | null;
+      open: CopyLoanSummary[];
+      next: string | null;
+    } | null> => {
+      setResponseHeader('cache-control', 'private, no-store');
+      const request = new Request(getRequest());
+      const address = loansAddress({ filter: 'open', cursor: data?.cursor }, requestLocale(request) ?? 'en');
+      if (address.issue || request.headers.has('authorization')) return null;
+      const page = await loadLoansPage(kernelClient(address.locale), request, env as Partial<SessionEnv>, {
+        filter: 'open',
+        limit: 100,
+        ...(address.cursor ? { cursor: address.cursor } : {}),
+      });
+      const subject = viewerCredential(request) && sessionSubject(request);
+      if (
+        !subject ||
+        !page.signedIn ||
+        page.inventoryState ||
+        !page.boundary ||
+        page.requestedCursor !== address.cursor ||
+        page.items.some(
+          ({ loan, copy }) =>
+            !loanAddressId(loan.copyId) ||
+            loan.copyId !== copy.id ||
+            copy.state !== 'available' ||
+            loan.viewer.state !== 'owner' ||
+            (loan.direction !== 'lent' && loan.direction !== 'borrowed') ||
+            (loan.dueOn !== null && !loanCalendarDay(loan.dueOn)),
+        )
+      )
+        return null;
+      return {
+        sessionSubject: subject,
+        cursor: address.cursor,
+        open: page.items.map(({ loan }) => ({
+          copyId: loan.copyId,
+          direction: loan.direction,
+          dueOn: loan.dueOn,
+          overdue: loan.state === 'overdue',
+        })),
+        next: page.next,
+      };
+    },
+  );
