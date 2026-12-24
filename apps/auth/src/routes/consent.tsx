@@ -1,3 +1,4 @@
+import { AppMark } from '../connected-app-row';
 import { ClientIdentifier, PermissionAccount } from '../permission-identity';
 import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthButton as Button } from '../button';
@@ -207,27 +208,34 @@ function ConsentRequest({
         {state === 'not-found' ? <p>{m.auth_consent_not_found()}</p> : null}
         {consent && (state === 'ready' || state === 'approved' || state === 'declined') ? (
           <>
-            <div className="grid gap-1 wrap-anywhere">
-              <h2 className="text-xl font-semibold">
-                {consent.display_name?.trim() ? (
-                  <bdi>{consent.display_name}</bdi>
-                ) : (
-                  <ClientIdentifier id={consent.client_id} />
-                )}
-              </h2>
-              {consent.display_name?.trim() ? (
-                <p className="text-sm text-muted-foreground">
-                  <ClientIdentifier id={consent.client_id} />
-                </p>
-              ) : null}
-              <PermissionAccount
-                account={{ email: consent.acting_account.email, accountId: consent.acting_account.account_id }}
-              />
-              {state === 'ready' && consent.decisions.switch_account ? (
-                <a className="w-fit py-2 text-sm underline underline-offset-4" href={signIn} onClick={navigate}>
-                  {m.auth_login_switch_account()}
-                </a>
-              ) : null}
+            <div className="grid gap-4 wrap-anywhere">
+              <div className="flex items-center gap-3">
+                <AppMark id={consent.client_id} />
+                <div className="grid min-w-0 gap-1">
+                  <h2 className="text-xl font-semibold">
+                    {consent.display_name?.trim() ? (
+                      <bdi>{consent.display_name}</bdi>
+                    ) : (
+                      <ClientIdentifier id={consent.client_id} />
+                    )}
+                  </h2>
+                  {consent.display_name?.trim() ? (
+                    <p className="text-sm text-muted-foreground">
+                      <ClientIdentifier id={consent.client_id} />
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <PermissionAccount
+                  account={{ email: consent.acting_account.email, accountId: consent.acting_account.account_id }}
+                />
+                {state === 'ready' && consent.decisions.switch_account ? (
+                  <a className="w-fit py-2 text-sm underline underline-offset-4" href={signIn} onClick={navigate}>
+                    {m.auth_login_switch_account()}
+                  </a>
+                ) : null}
+              </div>
             </div>
             {state === 'approved' ? (
               <div role="status" className="grid gap-4">

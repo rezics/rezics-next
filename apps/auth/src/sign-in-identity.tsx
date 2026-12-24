@@ -21,7 +21,7 @@ export function SignInIdentity({
       fallback={
         <>
           <span className="text-base font-medium">{m.auth_login_no_email()}</span>
-          <AccountIdentifier accountId={account.account_id} peers={peers} />
+          <AccountIdentifier peers={peers} accountId={account.account_id} />
         </>
       }
     />

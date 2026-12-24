@@ -167,6 +167,7 @@ function BrowserChoices({
   const [mode, setMode] = useState<'choose' | 'manage' | 'switch'>('choose');
   const manage = mode === 'manage';
   const others = saved?.others ?? [];
+
   const peers = others.map((row) => row.account_id);
   const canAdd = !!saved?.current && others.length < 4;
   const manageButton = (
@@ -192,26 +193,37 @@ function BrowserChoices({
       {others.length > 0 && (
         <div className="grid min-w-0">
           {others.map((other) =>
-            manage ? (
+            manage || !other.email ? (
               <div
                 key={other.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b py-3 last:border-0 sm:px-4"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b px-2 py-3 last:border-0 sm:px-4"
               >
-                <SignInIdentity account={other} />
-                <Button
-                  variant="outline"
-                  disabled={pending}
-                  aria-label={m.auth_security_sign_out() + ' ' + (other.email ?? other.account_id)}
-                  onClick={() => onSaved('forget', other.id)}
-                >
-                  {m.auth_security_sign_out()}
-                </Button>
+                <SignInIdentity account={other} peers={peers} />
+                {manage ? (
+                  <Button
+                    variant="outline"
+                    disabled={pending}
+                    aria-label={m.auth_security_sign_out() + ' ' + (other.email ?? other.account_id)}
+                    onClick={() => onSaved('forget', other.id)}
+                  >
+                    {m.auth_security_sign_out()}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    disabled={pending}
+                    aria-label={m.auth_login_switch_saved() + ' ' + other.account_id}
+                    onClick={() => onSaved('select', other.id)}
+                  >
+                    {m.auth_login_switch_saved()}
+                  </Button>
+                )}
               </div>
             ) : (
               <Button
                 key={other.id}
                 variant="ghost"
-                aria-label={other.email ?? undefined}
+                aria-label={other.email}
                 className="h-auto rounded-none border-0 border-b border-border px-2 py-3 last:border-0 sm:px-4 [&>span]:w-full"
                 disabled={pending}
                 onClick={() => onSaved('select', other.id)}

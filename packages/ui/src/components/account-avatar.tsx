@@ -3,14 +3,14 @@ import { Avatar, AvatarFallback } from '../shadcn/avatar';
 import { cn } from '../utils';
 
 const tones = [
-  'bg-indigo-100 text-indigo-900 dark:bg-indigo-950 dark:text-indigo-200',
-  'bg-teal-100 text-teal-900 dark:bg-teal-950 dark:text-teal-200',
-  'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
-  'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200',
-  'bg-rose-100 text-rose-900 dark:bg-rose-950 dark:text-rose-200',
-  'bg-violet-100 text-violet-900 dark:bg-violet-950 dark:text-violet-200',
-  'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
-  'bg-orange-100 text-orange-900 dark:bg-orange-950 dark:text-orange-200',
+  'bg-indigo-800 text-white dark:bg-indigo-200 dark:text-indigo-950',
+  'bg-teal-800 text-white dark:bg-teal-200 dark:text-teal-950',
+  'bg-amber-800 text-white dark:bg-amber-200 dark:text-amber-950',
+  'bg-sky-800 text-white dark:bg-sky-200 dark:text-sky-950',
+  'bg-rose-800 text-white dark:bg-rose-200 dark:text-rose-950',
+  'bg-violet-800 text-white dark:bg-violet-200 dark:text-violet-950',
+  'bg-emerald-800 text-white dark:bg-emerald-200 dark:text-emerald-950',
+  'bg-orange-800 text-white dark:bg-orange-200 dark:text-orange-950',
 ];
 
 // A local recognition cue. No account identifier or image URL is attached to the element.

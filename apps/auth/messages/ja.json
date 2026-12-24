@@ -465,6 +465,7 @@
   "auth_login_add_account": "アカウントを追加",
   "auth_login_add_help": "このブラウザでは現在のアカウントのログイン状態が維持されます。信頼できる端末でのみ使用してください。",
   "auth_login_switch_account": "別のアカウントを使用",
+  "auth_login_switch_saved": "切り替える",
   "auth_login_switching": "別のアカウントでログインします。",
   "auth_login_uncertain": "サインインは確認できませんでした。完了している可能性があります。続行する前に、誰がサインインしているかを確認してください。アカウントが一致しても、この試行が確認されたことにはなりません。",
   "auth_login_viewer_changed": "ログイン中のアカウントが変わりました。続行する前にこのアカウントを確認してください。",

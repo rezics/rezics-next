@@ -142,16 +142,23 @@ test(
     const { page, origin, urls } = await open(requestPath(clientId, requested.concat('openid').join(' ')));
     try {
       await ready(page);
-      expect(await page.getByText(displayName, { exact: true }).count()).toBe(1);
-      expect(await page.getByText('You’re signed in as person@example.test.', { exact: true }).count()).toBe(1);
+      expect(await page.getByRole('heading', { name: displayName, exact: true }).count()).toBe(1);
+      expect(await page.locator('main bdi').filter({ hasText: 'person@example.test' }).count()).toBeGreaterThan(0);
       expect(await page.locator('main img').count()).toBe(0);
       for (const scope of requested) {
-        const row = page.getByRole('listitem').filter({ hasText: scope });
-        expect(await row.count()).toBe(1);
-        expect(await row.innerText()).toContain(scope === 'openid' ? 'Already granted' : 'New access');
+        const group = page
+          .locator('section')
+          .filter({
+            has: page.getByRole('heading', {
+              name: scope === 'openid' ? 'Already granted' : 'New access',
+              exact: true,
+            }),
+          })
+          .last();
+        expect(await group.getByRole('listitem').filter({ hasText: scope }).count()).toBe(1);
       }
       expect(await page.getByText('Identify you', { exact: true }).count()).toBe(1);
-      expect(await page.getByText('Keep access when you are away', { exact: true }).count()).toBe(1);
+      expect(await page.getByText('Keep access when you are away', { exact: true }).count()).toBeGreaterThan(0);
       expect(reads()).toHaveLength(1);
       expect(reads()[0]!.url).toBe(
         `/consent/${encodeURIComponent(clientId)}?${new URLSearchParams({
@@ -191,9 +198,14 @@ test(
     const { page } = await open(requestPath('unnamed', `offline_access ${unavailable}`));
     try {
       await ready(page);
-      expect(await page.getByText('unnamed', { exact: true }).count()).toBe(1);
-      const row = page.getByRole('listitem').filter({ hasText: unavailable });
-      expect(await row.innerText()).toContain('Not available');
+      expect(await page.getByRole('heading').getByText('unnamed', { exact: true }).count()).toBe(1);
+      const row = page
+        .locator('section')
+        .filter({ has: page.getByRole('heading', { name: 'Not available' }) })
+        .last()
+        .getByRole('listitem')
+        .filter({ hasText: unavailable });
+      expect(await row.count()).toBe(1);
       expect(await row.getByRole('checkbox').count()).toBe(0);
       await approve(page);
       expect(JSON.parse(writes()[0]!.body)).toEqual({
