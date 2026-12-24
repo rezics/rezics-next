@@ -264,36 +264,25 @@ function LabelsRead({
     refetchOnReconnect: false,
   });
   const previousLoader = useRef(initial);
-  const [loader, setLoader] = useState(initial);
-  if (loader !== initial) {
-    setLoader(initial);
-    if (!matches(initial, subject, address)) origin.rejectRead();
-  }
-  useEffect(() => {
+  const loaderRejected = previousLoader.current !== initial && !matches(initial, subject, address);
+  useLayoutEffect(() => {
     if (previousLoader.current === initial) return;
     previousLoader.current = initial;
     if (!origin.isCurrent()) return;
     if (matches(initial, subject, address)) client.setQueryData(queryKey, initial);
     else origin.rejectRead();
   }, [initial, subject, address, client, origin, queryKey]);
-  const accepted = !query.isError && matches(query.data, subject, address) ? query.data : undefined;
-  const guard = accepted
-    ? origin.accept(
-        queryKey,
-        (value) => {
-          const current = value as LabelsCurrentRead;
-          const recoverableCursor =
-            current.page.state === 'unavailable' &&
-            (current.page.feedback?.reason === 'invalid_cursor' || current.page.feedback?.reason === 'stale_cursor');
-          return (
-            matches(current, subject, address) &&
-            current.page.operations.includes('library_label.list') &&
-            (!current.page.state || current.page.state === 'loaded' || recoverableCursor)
-          );
-        },
-        labelOperations,
-      )
-    : null;
+  const accepted = !loaderRejected && !query.isError && matches(query.data, subject, address) ? query.data : undefined;
+  // An unavailable page can explain a failure without acquiring a management guard.
+  function authorizes(value: unknown) {
+    const current = value as LabelsCurrentRead;
+    if (!matches(current, subject, address)) return false;
+    const { state, feedback, operations } = current.page;
+    const recoverableCursor =
+      state === 'unavailable' && (feedback?.reason === 'invalid_cursor' || feedback?.reason === 'stale_cursor');
+    return operations.includes('library_label.list') && (!state || state === 'loaded' || recoverableCursor);
+  }
+  const guard = accepted && authorizes(accepted) ? origin.accept(queryKey, authorizes, labelOperations) : null;
   const page = accepted?.page;
   const currentCursor = address.cursor;
   const visit = labelsWindowVisit(client, visitId, owner);

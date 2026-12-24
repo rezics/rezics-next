@@ -11,6 +11,7 @@ import type { ConsolidationResult, SelectedAssignment } from './client';
 import type { ConsolidationVisit, VisitOutcome } from './visit';
 import { ConsolidationImpactPreview, EvidenceValue } from './impact-preview';
 
+const control = 'ui-control h-auto max-w-full whitespace-normal';
 type Catalogue = Awaited<ReturnType<typeof readSubjectLabelPage>>;
 export type ConsolidationPicked = { selected: SelectedAssignment; title: string };
 type LabelContext = { id: string; name: string; revision?: number };
@@ -97,15 +98,13 @@ export function ConsolidationPanel({
   const reviewItems = evidence.flatMap((page) => page.items);
   const ready = !!visit?.review.confirmation();
   const reviewNeedsRefresh = visit?.reviewNeedsRefresh ?? false;
-  const stage = !visit ? 'target' : confirmation ? 'result' : 'review';
+  const finished = result && result.status !== 'active';
   const reviewedSource = evidence[0]?.sourceLabel;
   const reviewedTarget = evidence[0]?.targetLabel;
   const sourceName = reviewedSource?.name ?? source.name;
   const targetName = reviewedTarget?.name ?? target?.name ?? m.library_consolidation_target();
   const sourceId = reviewedSource?.id ?? source.id;
   const targetId = reviewedTarget?.id ?? target?.id;
-  const sourceRevision = reviewedSource?.revision ?? source.revision;
-  const targetRevision = reviewedTarget?.revision;
   const titleFor = (subjectId: string) =>
     picked.find((item) => item.selected.subjectId === subjectId)?.title ?? subjectId;
 
@@ -119,56 +118,53 @@ export function ConsolidationPanel({
       <DialogContent
         showCloseButton={false}
         finalFocus={finalFocus}
-        className="flex max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] min-w-0 max-w-5xl flex-col overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)]"
+        className="flex gap-0 max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] min-w-0 sm:max-w-3xl flex-col overflow-hidden p-0 sm:max-h-[calc(100dvh-2rem)]"
       >
-        <header className="shrink-0 space-y-3 border-b px-4 py-4 sm:px-6">
-          <DialogTitle>{m.library_consolidation_heading()}</DialogTitle>
-          <DialogDescription>{m.library_consolidation_meaning()}</DialogDescription>
-          <ol aria-label={m.library_consolidation_heading()} className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
-            {[
-              [m.library_selection_heading(), 'selection'],
-              [m.library_consolidation_target(), 'target'],
-              [m.library_consolidation_review(), 'review'],
-              [m.library_consolidation_result(), 'result'],
-            ].map(([label, name]) => (
-              <li
-                key={name}
-                aria-current={stage === name ? 'step' : undefined}
-                className={`rounded-md border px-3 py-2 ${stage === name ? 'border-primary bg-muted font-medium' : 'text-muted-foreground'}`}
-              >
-                {label}
-              </li>
-            ))}
-          </ol>
-          <div
-            role="group"
-            aria-label={m.library_consolidation_heading()}
-            className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm"
-          >
-            <span className="font-medium">{sourceName}</span>
-            <span aria-hidden="true">→</span>
-            <span className="font-medium">{targetName}</span>
-            <details className="basis-full text-xs text-muted-foreground sm:basis-auto">
-              <LibraryDisclosureSummary className="min-h-8 py-1">
-                {m.library_selection_heading()}
-              </LibraryDisclosureSummary>
-              <code className="block break-all">
-                {sourceId}
-                {sourceRevision !== undefined ? ` · ${sourceRevision}` : ''}
-                {targetId ? ` → ${targetId}${targetRevision !== undefined ? ` · ${targetRevision}` : ''}` : ''}
-              </code>
-            </details>
-          </div>
-        </header>
-
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-6">
+        <div
+          key={confirmation ? 'result' : visit ? 'review' : 'target'}
+          className="min-h-0 space-y-4 overflow-y-auto px-4 py-4 [overflow-wrap:anywhere] sm:px-6"
+        >
+          <header className="space-y-2">
+            <DialogTitle>
+              {!visit
+                ? m.library_consolidation_heading()
+                : result
+                  ? m.library_archive_results_step()
+                  : m.library_consolidation_review()}
+            </DialogTitle>
+            <DialogDescription className="text-base font-medium text-foreground">
+              {result ? (
+                <a
+                  className="border-b border-current"
+                  href={shelfHref(locale, { label: sourceId })}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {sourceName}
+                </a>
+              ) : (
+                sourceName
+              )}{' '}
+              →{' '}
+              {result && targetId ? (
+                <a
+                  className="border-b border-current"
+                  aria-label={m.library_consolidation_destination({ name: targetName })}
+                  href={shelfHref(locale, { label: targetId })}
+                  target="_blank"
+                  rel="noopener"
+                >
+                  {targetName}
+                </a>
+              ) : (
+                targetName
+              )}
+            </DialogDescription>
+            {!visit ? <p className="text-sm text-muted-foreground">{m.library_consolidation_meaning()}</p> : null}
+          </header>
           {!visit ? (
-            <div className="grid gap-5 lg:grid-cols-2 lg:gap-7">
-              <SelectedAssignments picked={picked} />
-              <section aria-labelledby="consolidation-target-heading" className="min-w-0 space-y-3">
-                <h3 id="consolidation-target-heading" className="text-base font-semibold">
-                  {m.library_consolidation_target()}
-                </h3>
+            <div className="grid gap-5 sm:grid-cols-2">
+              <section aria-label={m.library_consolidation_target()} className="min-w-0 space-y-3">
                 <form
                   className="flex flex-wrap items-end gap-2"
                   onSubmit={(event) => {
@@ -177,7 +173,7 @@ export function ConsolidationPanel({
                   }}
                 >
                   <label className="min-w-0 flex-1 space-y-1">
-                    <span className="text-sm">{m.library_consolidation_target()}</span>
+                    <span className="text-sm">{m.library_labels_prefix()}</span>
                     <Input
                       value={query}
                       maxLength={4096}
@@ -185,20 +181,20 @@ export function ConsolidationPanel({
                       onChange={(event) => onQueryChange(event.target.value)}
                     />
                   </label>
-                  <Button className="ui-control" type="submit" disabled={busy}>
+                  <Button className={control} type="submit" disabled={busy}>
                     {m.library_consolidation_search()}
                   </Button>
                 </form>
                 {cataloguePage?.state === 'loaded' ? (
                   <>
-                    <fieldset className="max-h-60 space-y-1 overflow-y-auto rounded-md border p-3">
-                      <legend className="px-1">{m.library_consolidation_target()}</legend>
+                    <fieldset className="min-w-0 divide-y">
+                      <legend className="sr-only">{m.library_consolidation_target()}</legend>
                       {cataloguePage.labels
                         .filter((label) => label.id !== source.id)
                         .map((label) => (
                           <label
                             key={label.id}
-                            className="flex min-w-0 items-center gap-3 rounded px-2 py-1 hover:bg-muted/50"
+                            className="flex min-h-11 min-w-0 items-center gap-3 rounded px-2 py-2 hover:bg-muted/50"
                           >
                             <input
                               type="radio"
@@ -211,7 +207,6 @@ export function ConsolidationPanel({
                             />
                             <span className="min-w-0">
                               <span className="h-auto block break-words">{label.name}</span>
-                              <code className="block break-all text-xs text-muted-foreground">{label.id}</code>
                             </span>
                           </label>
                         ))}
@@ -221,7 +216,12 @@ export function ConsolidationPanel({
                     ) : null}
                     {cataloguePage.next ? (
                       <div className="border-t pt-3">
-                        <Button className="ui-control" variant="outline" disabled={busy || !catalogueRequest} onClick={onMoreTargets}>
+                        <Button
+                          className={control}
+                          variant="outline"
+                          disabled={busy || !catalogueRequest}
+                          onClick={onMoreTargets}
+                        >
                           {m.library_more()}
                         </Button>
                       </div>
@@ -235,65 +235,55 @@ export function ConsolidationPanel({
                         : m.library_labels_unavailable()}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      <Button className="ui-control" variant="outline" disabled={busy || !catalogueRequest} onClick={onRetryTargets}>
+                      <Button
+                        className={control}
+                        variant="outline"
+                        disabled={busy || !catalogueRequest}
+                        onClick={onRetryTargets}
+                      >
                         {m.subject_view_retry()}
                       </Button>
-                      <Button className="ui-control" variant="outline" disabled={busy} onClick={onRestartPrefix}>
+                      <Button className={control} variant="outline" disabled={busy} onClick={onRestartPrefix}>
                         {m.library_consolidation_restart_prefix()}
                       </Button>
                     </div>
                   </div>
                 ) : null}
-                {target ? (
-                  <p className="rounded-md bg-muted p-3 text-sm">
-                    {m.library_consolidation_destination({ name: target.name })}
-                    <code className="mt-1 block break-all text-xs text-muted-foreground">{target.id}</code>
-                  </p>
-                ) : null}
               </section>
+              <SelectedAssignments picked={picked} />
             </div>
           ) : (
             <>
-              <section aria-labelledby="consolidation-review-heading" className="space-y-3">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <h3 id="consolidation-review-heading" className="text-base font-semibold">
-                    {confirmation ? m.library_consolidation_result() : m.library_consolidation_review()}
-                  </h3>
-                  <span className="text-sm text-muted-foreground">
-                    {m.library_selection_count({ count: visit.review.total })}
-                  </span>
-                </div>
-                {!confirmation ? (
-                  <p role="status">
-                    {m.library_consolidation_reviewed({ count: visit.review.reviewed, total: visit.review.total })}
-                  </p>
-                ) : (
-                  <p role="status">{m.library_consolidation_expiry({ time: confirmation.expiresAt })}</p>
-                )}
-              </section>
-
               {!confirmation ? (
-                <>
-                  <details className="min-w-0 border-t border-border">
-                    <LibraryDisclosureSummary className="py-3">
-                      {m.library_selection_heading()} · {m.library_selection_count({ count: picked.length })}
-                    </LibraryDisclosureSummary>
-                    <SelectedAssignments picked={picked} compact />
-                  </details>
-                  <ConsolidationImpactPreview
-                    items={reviewItems}
-                    titleFor={titleFor}
-                    sourceName={sourceName}
-                    targetName={targetName}
-                    stateLabel={stateLabel}
-                  />
-                </>
+                <p role="status">
+                  {m.library_consolidation_reviewed({ count: visit.review.reviewed, total: visit.review.total })}
+                </p>
+              ) : (
+                <p role="status">{stateLabel(result?.status ?? 'active')}</p>
+              )}
+              {confirmation && !finished ? (
+                <p className="text-sm">
+                  {m.library_consolidation_expiry({ time: new Date(confirmation.expiresAt).toLocaleString(locale) })}
+                </p>
+              ) : null}
+              {visit.review.complete && !ready && !confirmation ? (
+                <p role="alert" className="border-l-2 border-foreground pl-3 font-medium">
+                  {m.library_consolidation_blocked()}
+                </p>
+              ) : null}
+              {!result ? (
+                <ConsolidationImpactPreview
+                  items={reviewItems}
+                  titleFor={titleFor}
+                  sourceName={sourceName}
+                  targetName={targetName}
+                  stateLabel={stateLabel}
+                />
               ) : null}
 
               {result ? (
                 <ResultAssignments
                   items={result.items}
-                  status={result.status}
                   titleFor={titleFor}
                   sourceName={sourceName}
                   targetName={targetName}
@@ -323,63 +313,59 @@ export function ConsolidationPanel({
           {busy ? <p role="status">{m.library_consolidation_working()}</p> : null}
         </div>
 
-        <footer className="shrink-0 border-t px-4 py-3 sm:px-6">
+        <footer className="max-h-[35dvh] shrink-0 overflow-y-auto border-t px-4 py-3 sm:px-6">
           <div className="flex flex-wrap justify-end gap-2">
             {visit?.hasRetainedCommand && !reviewNeedsRefresh ? (
-              <Button className="ui-control" disabled={busy} onClick={onReplay}>
+              <Button className={control} disabled={busy} onClick={onReplay}>
                 {m.library_consolidation_replay()}
               </Button>
             ) : null}
             {!visit ? (
-              <Button className="ui-control" disabled={!target || !picked.length || busy} onClick={onStart}>
+              <Button className={control} disabled={!target || !picked.length || busy} onClick={onStart}>
                 {m.library_consolidation_review()}
               </Button>
             ) : !confirmation ? (
               reviewNeedsRefresh ? (
-                <Button className="ui-control" disabled={busy} onClick={onRefreshReview}>
+                <Button className={control} disabled={busy} onClick={onRefreshReview}>
                   {m.library_consolidation_review()}
                 </Button>
-              ) : visit.hasRetainedCommand ? null : visit.review.complete ? (
-                <Button className="ui-control" disabled={!ready || busy || visit.hasRetainedCommand} onClick={onConfirm}>
+              ) : visit.hasRetainedCommand || (visit.review.complete && !ready) ? null : visit.review.complete ? (
+                <Button className={control} disabled={busy} onClick={onConfirm}>
                   {m.library_consolidation_confirm()}
                 </Button>
               ) : (
-                <Button className="ui-control" disabled={busy} onClick={onNextReview}>
+                <Button className={control} disabled={busy} onClick={onNextReview}>
                   {m.library_consolidation_next_review()}
                 </Button>
               )
             ) : (
               <>
-                <Button
-                  className="ui-control"
-                  disabled={
-                    busy || visit.hasRetainedCommand || (result?.status !== undefined && result.status !== 'active')
-                  }
-                  onClick={onApply}
-                >
-                  {m.library_consolidation_apply()}
-                </Button>
-                <Button
-                  className="ui-control"
-                  variant="outline"
-                  disabled={
-                    busy || visit.hasRetainedCommand || (result?.status !== undefined && result.status !== 'active')
-                  }
-                  onClick={onCancel}
-                >
-                  {m.library_consolidation_cancel()}
-                </Button>
-                <Button className="ui-control" variant="outline" disabled={busy} onClick={onReadResult}>
+                {!finished ? (
+                  <>
+                    <Button className={control} disabled={busy || visit.hasRetainedCommand} onClick={onApply}>
+                      {m.library_consolidation_apply()}
+                    </Button>
+                    <Button
+                      className={control}
+                      variant="outline"
+                      disabled={busy || visit.hasRetainedCommand}
+                      onClick={onCancel}
+                    >
+                      {m.library_consolidation_cancel()}
+                    </Button>
+                  </>
+                ) : null}
+                <Button className={control} variant="outline" disabled={busy} onClick={onReadResult}>
                   {m.library_consolidation_result()}
                 </Button>
               </>
             )}
-            {visit ? (
-              <Button className="ui-control" variant="outline" disabled={busy} onClick={onReset}>
+            {visit && (!confirmation || finished || outcome === 'rejected') ? (
+              <Button className={control} variant="outline" disabled={busy} onClick={onReset}>
                 {m.library_consolidation_new_review()}
               </Button>
             ) : null}
-            <Button className="ui-control" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+            <Button className={control} variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
               {m.library_selection_review_close()}
             </Button>
           </div>
@@ -389,30 +375,14 @@ export function ConsolidationPanel({
   );
 }
 
-function SelectedAssignments({
-  picked,
-  compact = false,
-}: {
-  picked: readonly ConsolidationPicked[];
-  compact?: boolean;
-}) {
+function SelectedAssignments({ picked }: { picked: readonly ConsolidationPicked[] }) {
   return (
-    <section aria-labelledby={compact ? undefined : 'consolidation-selection-heading'} className="min-w-0 space-y-3">
-      {!compact ? (
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 id="consolidation-selection-heading" className="text-base font-semibold">
-            {m.library_selection_heading()}
-          </h3>
-          <span className="text-sm text-muted-foreground">{m.library_selection_count({ count: picked.length })}</span>
-        </div>
-      ) : null}
+    <section className="min-w-0 space-y-2">
+      <h3 className="font-medium">{m.library_consolidation_limit({ count: picked.length })}</h3>
       <ol role="list" className="divide-y divide-border">
         {picked.map((item) => (
           <li key={item.selected.assignmentId} className="min-w-0 py-2">
             <span className="h-auto block break-words font-medium">{item.title}</span>
-            <code className="mt-1 block break-all text-xs text-muted-foreground">
-              {item.selected.subjectId} · {item.selected.assignmentId} · {item.selected.revision}
-            </code>
           </li>
         ))}
       </ol>
@@ -422,7 +392,6 @@ function SelectedAssignments({
 
 function ResultAssignments({
   items,
-  status,
   titleFor,
   sourceName,
   targetName,
@@ -439,7 +408,6 @@ function ResultAssignments({
   onUndoSubmit,
 }: {
   items: readonly ResultItem[];
-  status: string;
   titleFor(subjectId: string): string;
   sourceName: string;
   targetName: string;
@@ -456,34 +424,28 @@ function ResultAssignments({
   onUndoSubmit(event: FormEvent<HTMLFormElement>): void;
 }) {
   return (
-    <section aria-labelledby="consolidation-result-items-heading" className="space-y-3">
-      <h4 id="consolidation-result-items-heading" className="font-medium">
-        {m.library_consolidation_result()}
-      </h4>
-      <p role="status">{stateLabel(status)}</p>
-      <ol className="space-y-3">
-        {items.map((item) => (
-          <ResultAssignment
-            key={item.item}
-            item={item}
-            title={item.selected ? titleFor(item.selected.subjectId) : m.library_subject_unavailable()}
-            sourceName={sourceName}
-            targetName={targetName}
-            stateLabel={stateLabel}
-            busy={busy}
-            hasRetainedCommand={hasRetainedCommand}
-            canUndo={canUndo}
-            csrfToken={csrfToken}
-            isCurrent={isCurrent}
-            locale={locale}
-            sourceLabelId={sourceLabelId}
-            undoKey={undoKey(item)}
-            onRetryItem={onRetryItem}
-            onUndoSubmit={onUndoSubmit}
-          />
-        ))}
-      </ol>
-    </section>
+    <ol>
+      {items.map((item) => (
+        <ResultAssignment
+          key={item.item}
+          item={item}
+          title={item.selected ? titleFor(item.selected.subjectId) : m.library_subject_unavailable()}
+          sourceName={sourceName}
+          targetName={targetName}
+          stateLabel={stateLabel}
+          busy={busy}
+          hasRetainedCommand={hasRetainedCommand}
+          canUndo={canUndo}
+          csrfToken={csrfToken}
+          isCurrent={isCurrent}
+          locale={locale}
+          sourceLabelId={sourceLabelId}
+          undoKey={undoKey(item)}
+          onRetryItem={onRetryItem}
+          onUndoSubmit={onUndoSubmit}
+        />
+      ))}
+    </ol>
   );
 }
 
@@ -526,12 +488,18 @@ function ResultAssignment({
         <span className="h-auto break-words font-medium">{title}</span>
         <span className="text-sm">{stateLabel(item.status)}</span>
       </div>
-      {item.targetAssignment ? (
-        <p className="mt-2 text-sm">{m.library_consolidation_destination({ name: targetName })}</p>
-      ) : null}
       {item.targetUnchanged ? <p className="mt-2 text-sm">{m.library_consolidation_target_unchanged()}</p> : null}
-      <details className="mt-2 text-sm">
-        <LibraryDisclosureSummary className="min-h-10 py-2">{m.library_selection_heading()}</LibraryDisclosureSummary>
+      {item.status === 'processing' ? (
+        <Button className={control} disabled={busy || hasRetainedCommand} onClick={() => onRetryItem(item.item)}>
+          {m.library_consolidation_retry()}
+        </Button>
+      ) : null}
+      <details className="text-sm">
+        <LibraryDisclosureSummary className="min-h-10 py-2">
+          {item.sourceUnassignRevision !== undefined
+            ? m.subject_details() + ' · ' + m.library_subject_label_undo()
+            : m.subject_details()}
+        </LibraryDisclosureSummary>
         <dl className="grid min-w-0 gap-x-4 gap-y-2 rounded bg-muted/50 p-3 sm:grid-cols-2">
           {item.selected ? (
             <EvidenceValue label={sourceName}>
@@ -544,18 +512,10 @@ function ResultAssignment({
             </EvidenceValue>
           ) : null}
           {item.sourceUnassignRevision !== undefined ? (
-            <EvidenceValue label={m.library_consolidation_undo_hint()}>
-              {String(item.sourceUnassignRevision)}
-            </EvidenceValue>
+            <EvidenceValue label={m.library_subject_label_undo()}>{String(item.sourceUnassignRevision)}</EvidenceValue>
           ) : null}
         </dl>
-      </details>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {item.status === 'processing' ? (
-          <Button className="ui-control" disabled={busy || hasRetainedCommand} onClick={() => onRetryItem(item.item)}>
-            {m.library_consolidation_retry()}
-          </Button>
-        ) : null}
+
         {item.selected && item.sourceUnassignRevision !== undefined ? (
           <form method="post" action={shelfHref(locale, { label: sourceLabelId })} onSubmit={onUndoSubmit}>
             <p className="mb-2 text-sm text-muted-foreground">{m.library_consolidation_undo_hint()}</p>
@@ -566,12 +526,12 @@ function ResultAssignment({
             <input type="hidden" name="revision" value={item.sourceUnassignRevision} />
             <input type="hidden" name="idempotencyKey" value={undoKey} />
             <input type="hidden" name="csrf_token" value={csrfToken()} />
-            <Button className="ui-control" type="submit" variant="outline" disabled={busy || !canUndo() || !isCurrent()}>
+            <Button className={control} type="submit" variant="outline" disabled={busy || !canUndo() || !isCurrent()}>
               {m.library_subject_label_undo()}
             </Button>
           </form>
         ) : null}
-      </div>
+      </details>
     </li>
   );
 }

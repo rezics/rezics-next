@@ -119,6 +119,12 @@ Decision: selection is limited to 16 visible assignments on the current shelf pa
 inferred from a filter or accumulated by an automatic page walk. Closing review retains its draft and operands;
 discarding requires explicit reselection. Undo uses the original native source revision and finite deadline.
 
+Show destination prefix search before the selected titles on narrow screens. An existing target needs only
+source removal. Any blocked item prevents the whole confirmation. Keep the reviewed order and report each
+native outcome separately, including retained sources. A completed plan may contain partial moves. Pending
+items have not started, even when the plan is cancelled. Link both label names in the receipt to their
+exact shelves in separate tabs so checking membership preserves the visit and its recovery commands.
+
 The interaction comparison used `legacy-final:apps/web/features/library/library-list.tsx` for named row selection
 and `legacy-main-final:apps/web/features/library/library-page.tsx` for phone shelf organization. The shared shelf
 controls preserve row titles and touch selection, while the selection bar wraps its phone actions and the review

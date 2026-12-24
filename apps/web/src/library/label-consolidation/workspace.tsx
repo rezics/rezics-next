@@ -208,6 +208,8 @@ export function ConsolidationWorkspace({
         item.selected.subjectId === entry.subjectId,
     );
   const controls = current() && !!envelope.capture('review');
+  const result = visit?.result;
+  const openLabel = result ? m.library_archive_results_step() : m.library_consolidation_open();
   const move =
     controls && (active || page.entries.some((entry) => entry.subject)) ? (
       <section aria-label={m.library_consolidation_heading()} className="space-y-2">
@@ -223,13 +225,9 @@ export function ConsolidationWorkspace({
             else setActive((value) => !value);
           }}
         >
-          {picked.length || visit
-            ? m.library_consolidation_open()
-            : active
-              ? m.action_cancel()
-              : m.library_consolidation_select()}
+          {picked.length || visit ? openLabel : active ? m.action_cancel() : m.library_consolidation_select()}
         </Button>
-        {active ? (
+        {active && !visit ? (
           <p role="status" className="text-sm text-muted-foreground">
             {m.library_consolidation_hint()}
           </p>
@@ -261,11 +259,11 @@ export function ConsolidationWorkspace({
       {active && picked.length > 0 && !open && controls ? (
         <SelectionBar
           count={picked.length}
-          label={(count) => m.library_consolidation_limit({ count })}
+          label={(count) => (result ? consolidationState(result.status) : m.library_consolidation_limit({ count }))}
           actions={null}
           primaryAction={
             <Button className="ui-control" onClick={() => setOpen(true)}>
-              {m.library_consolidation_open()}
+              {openLabel}
             </Button>
           }
           onCancel={() => {
