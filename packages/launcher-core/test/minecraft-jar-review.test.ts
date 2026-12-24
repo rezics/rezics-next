@@ -13,9 +13,9 @@ afterEach(directories.cleanup);
 const signal = new AbortController().signal;
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
 
-async function jar(version = '1.0', id = 'twig') {
+async function jar(version = '1.0', id = 'twig', fields: Record<string, unknown> = {}) {
   const archive = new ZipFile();
-  archive.addBuffer(Buffer.from(JSON.stringify({ id, version, name: 'Twig' })), 'fabric.mod.json');
+  archive.addBuffer(Buffer.from(JSON.stringify({ id, version, name: 'Twig', ...fields })), 'fabric.mod.json');
   archive.end();
   return buffer(archive.outputStream);
 }
@@ -47,6 +47,37 @@ async function fixture() {
   const install = (preview: Awaited<ReturnType<typeof inspect>>) => service.install(id, file, preview, { signal });
   return { root, home, mods, id, file, launcher, service, data, inspect, install, minecraft };
 }
+
+test('Fabric review and installed inventory follow a disabled alias without treating optional or runtime IDs as mods', async () => {
+  const { id, launcher, mods, file, inspect, install } = await fixture();
+  await mkdir(mods, { recursive: true });
+  await writeFile(
+    join(mods, 'bridge.jar.disabled'),
+    await jar('2.1', 'bridge', { schemaVersion: 1, provides: ['map_core'] }),
+  );
+  await writeFile(
+    file,
+    await jar('1.3', 'atlas', {
+      schemaVersion: 1,
+      depends: { minecraft: '*', java: '>=21', fabricloader: '*', map_core: ['>=2', '1.9'], waypoints: '*' },
+      suggests: { optional: '*' },
+    }),
+  );
+  const checked = await inspect();
+  expect(checked.plan.fabric?.requires).toEqual([
+    {
+      id: 'map_core',
+      versions: ['>=2', '1.9'],
+      match: { name: 'bridge.jar.disabled', version: '2.1', enabled: false },
+    },
+    { id: 'waypoints', versions: ['*'] },
+  ]);
+  await install(checked);
+  const { files } = await launcher.readMinecraftModFolder(id);
+  expect(files.find((file) => file.name === 'bridge.jar.disabled')).toMatchObject({
+    fabric: { requiredBy: [checked.plan.fileName] },
+  });
+});
 
 test('review reads only committed files and publishes the exact enabled local JAR after approval', async () => {
   const { home, mods, id, file, launcher, data, inspect, install, minecraft } = await fixture();

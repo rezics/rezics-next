@@ -4,6 +4,7 @@ import type { BigIntStats } from 'node:fs';
 import { link, lstat, readdir, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { maxArtifactSize, readMinecraftMod } from './artifact.ts';
+import { fabricIndex } from './fabric-mods.ts';
 import { isPortableSaveName } from './saved-worlds.ts';
 import { checkLocalDirectory, fileInfo, isMissing } from './storage.ts';
 
@@ -85,6 +86,12 @@ export async function inspectModFolder(folder: string, target: Target, owned: Ow
       else declarations.set(id, [name]);
     }
   }
+  if (target.loader === 'fabric') {
+    const inspect = fabricIndex(files);
+    for (const file of files) {
+      if (file.status === 'identified' && file.fabric) file.fabric = inspect(file.fabric, file.ids);
+    }
+  }
   const duplicates = [...declarations].flatMap(([id, copies]) => (copies.length > 1 ? [{ id, files: copies }] : []));
   return { exists: true, files, duplicates };
 }
@@ -157,8 +164,8 @@ async function inspectArchive(path: string, loader: Target['loader'], info: BigI
   try {
     if (info?.isSymbolicLink()) return { status: 'linked' as const };
     if (info?.isFile() && info.size > 0n && info.size <= BigInt(maxArtifactSize)) {
-      const { title, version, ids } = await readMinecraftMod(path, loader);
-      return { status: 'identified' as const, title, version, ids };
+      const { title, version, ids, fabric } = await readMinecraftMod(path, loader);
+      return { status: 'identified' as const, title, version, ids, ...(fabric && { fabric }) };
     }
   } catch {
     // A broken or unreadable archive still belongs in the folder view.

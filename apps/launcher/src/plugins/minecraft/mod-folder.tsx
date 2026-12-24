@@ -1,3 +1,4 @@
+import { FabricRequirements } from './fabric-requirements';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { MinecraftModFolder, MinecraftModFolderFile } from '@rezics/launcher-contract';
 import { MetaLine } from '@rezics/ui/meta-line';
@@ -183,6 +184,7 @@ function ModFolderRow({ file, action }: { file: MinecraftModFolderFile; action: 
         </div>
         {action}
       </div>
+      {file.status === 'identified' && file.state !== 'ignored' && <FabricRequirements info={file.fabric} />}
     </li>
   );
 }

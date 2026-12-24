@@ -22,7 +22,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Compare a Fabric instance with a separate copy. The release catalogue and installed mods are simulated. Preparing files requires the desktop host.',
+          'Review versions and installed files for a Fabric instance. The release catalogue, mod manifests and file changes are simulated.',
       },
     },
   },
@@ -50,5 +50,63 @@ export const KeepInstalledMods: Story = {
     await userEvent.click(await page.findByRole('option', { name: /0\.16\.14/ }));
     await expect(await canvas.findByText(/This instance has mods/)).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Apply to this instance' })).toBeDisabled();
+  },
+};
+
+export const LocalRequirements: Story = {
+  beforeEach: withDesktop('returning', () => {
+    let enabled = false;
+    let revision = 1;
+    return {
+      listInstalled: async () => [],
+      readMinecraftModFolder: async () => ({
+        exists: true,
+        duplicates: [],
+        files: [
+          {
+            name: 'atlas.jar',
+            title: 'Trail atlas',
+            ids: ['atlas'],
+            owner: 'pack',
+            state: 'active',
+            status: 'identified',
+            version: '1.3',
+            fabric: {
+              requires: [
+                {
+                  id: 'map_core',
+                  match: { name: 'bridge.jar' + (enabled ? '' : '.disabled'), version: '2.1', enabled },
+                  versions: ['>=2.0', '1.9.3'],
+                },
+                { id: 'waypoints', versions: ['*'] },
+              ],
+              provides: [],
+            },
+          },
+          {
+            name: 'bridge.jar' + (enabled ? '' : '.disabled'),
+            title: 'Map bridge',
+            ids: ['map_bridge'],
+            owner: 'manual',
+            state: enabled ? 'active' : 'disabled',
+            status: 'identified',
+            version: '2.1',
+            revision: String(revision),
+            fabric: { requires: [], provides: ['map_core'], requiredBy: ['atlas.jar'] },
+          },
+        ],
+      }),
+      async setMinecraftManualModEnabled(_id, _name, next, reviewed) {
+        if (String(revision) !== reviewed) throw new Error('Rescan before changing this file.');
+        revision++;
+        enabled = next;
+        return { name: 'bridge.jar' + (enabled ? '' : '.disabled'), enabled };
+      },
+    };
+  }),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
+    await userEvent.click(await canvas.findByRole('tab', { name: 'Mods' }));
+    await expect(await canvas.findByText('Trail atlas')).toBeVisible();
   },
 };

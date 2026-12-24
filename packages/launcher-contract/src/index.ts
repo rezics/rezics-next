@@ -500,12 +500,27 @@ export type MinecraftModStatePreview = {
   changes: Pick<InstalledPackage, 'id' | 'title' | 'version'>[];
 };
 
+export type FabricModInfo = {
+  provides: string[];
+  requires: {
+    id: string;
+    versions: string[];
+    /** One matching top-level ID or alias, preferring an active file. Versions are unchecked. */
+    match?: { name: string; version: string; enabled: boolean };
+  }[];
+  /** Up to eight active files declaring a requirement on this ID or its aliases. */
+  requiredBy?: string[];
+};
+
 export type MinecraftModFolderFile = {
   name: string;
   owner: 'launcher' | 'pack' | 'manual';
   state: 'active' | 'disabled' | 'ignored';
   revision?: string;
-} & ({ status: 'identified'; title: string; version: string; ids: string[] } | { status: 'linked' | 'unknown' });
+} & (
+  | { status: 'identified'; title: string; version: string; ids: string[]; fabric?: FabricModInfo }
+  | { status: 'linked' | 'unknown' }
+);
 
 export type MinecraftModFolder = {
   exists: boolean;

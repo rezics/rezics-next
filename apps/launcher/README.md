@@ -379,7 +379,9 @@ has started publication, it finishes or recovers the transaction. Read the insta
 interrupt to see the committed release. On desktop, **Cancel installation** keeps the review available for retry.
 
 Use `minecraft-mod-folder <instance-id>` to inspect the actual JARs and repeated IDs in a modded
-instance. For manual files with a `revision`, pass a JSON file to `set-minecraft-mod-file` with
+instance. Identified Fabric v1 files can include `fabric.provides`, `fabric.requires` (declared versions and
+an optional top-level ID match) and `fabric.requiredBy`. See [scan limits](../../docs/launcher/minecraft-mods.md#trace-a-local-fabric-requirement).
+For manual files with a `revision`, pass a JSON file to `set-minecraft-mod-file` with
 `instanceId`, the exact current `name`, boolean `enabled` and that `revision`. The reply contains the
 resulting file name and state. Rescan after an external change.
 
