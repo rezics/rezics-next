@@ -1,3 +1,4 @@
+import { relationActions } from './catalogue-actions';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
@@ -167,6 +168,9 @@ export function albumFixture(scenario: AlbumScenario = 'ready', locale = 'en') {
         authorization: request.headers.get('authorization'),
         session: request.headers.get('rezics-session-token'),
       });
+      if (url.pathname === '/v1/viewerActions') {
+        return relationActions(request, body, [albumId, artistId, roleId, seriesId, partId], active !== 'denied');
+      }
       if (path === '/v1/definitions/active') {
         if (active === 'loading') return new Promise<Response>(() => {});
         return active === 'unavailable' ? json({ code: 'semantic_not_ready' }, 503) : json({ digest });

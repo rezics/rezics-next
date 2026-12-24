@@ -397,7 +397,7 @@ export const Proposed: Story = {
   },
 };
 export const CreditCorrection: Story = {
-  name: 'Edit a credit with unavailable permissions',
+  name: 'Review a credit correction',
   args: { correction: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -407,8 +407,12 @@ export const CreditCorrection: Story = {
     await userEvent.clear(position);
     await userEvent.type(position, '2');
     await expect(position).toHaveValue('2');
-    await expect(canvas.getByText(m.relation_actions_unavailable())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.relation_propose() })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.relation_propose() }));
+    const review = await canvas.findByRole('group', {
+      name: m.candidate_confirm_title({ action: m.relation_propose() }),
+    });
+    await expect(review).toHaveTextContent('2');
+    await expect(within(review).getByRole('button', { name: m.relation_propose() })).toBeEnabled();
   },
 };
 

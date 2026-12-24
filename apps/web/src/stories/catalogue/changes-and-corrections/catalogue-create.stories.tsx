@@ -1,3 +1,4 @@
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { openResourceDetails } from '../../support/resource-details';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -119,10 +120,13 @@ async function submit(canvasElement: HTMLElement) {
 }
 
 export const Ready: Story = {
-  render: () => <PageStory path="/catalogue/new" visitor="Signed In" prepareSessionOnEntry />,
+  render: () => (
+    <PageStory path="/catalogue/new" visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const directory = await canvas.findByRole('navigation', { name: m.rw_catalogue_choices() });
+    await expect(await canvas.findByText(m.identity_intake_authority_allowed())).toBeVisible();
     const choices = within(directory);
     await expect(choices.getAllByRole('list')).toHaveLength(4);
     await expect(choices.getAllByRole('link')).toHaveLength(13);
@@ -138,7 +142,9 @@ export const ChooseMangaAndReturn: Story = {
     selectMangaStory('ready', getLocale());
     return () => clearMangaStory();
   },
-  render: () => <PageStory path="/catalogue/new" visitor="Signed In" prepareSessionOnEntry />,
+  render: () => (
+    <PageStory path="/catalogue/new" visitor="Signed In" accountId={catalogueContributor} prepareSessionOnEntry />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const link = await canvas.findByRole('link', { name: m.rw_catalogue_manga() });
@@ -174,7 +180,14 @@ export const StandaloneEditor: Story = {
       ],
     },
   },
-  render: ({ editor }) => <PageStory path={`/catalogue/${editor}`} visitor="Signed In" prepareSessionOnEntry />,
+  render: ({ editor }) => (
+    <PageStory
+      path={`/catalogue/${editor}`}
+      visitor="Signed In"
+      accountId={catalogueContributor}
+      prepareSessionOnEntry
+    />
+  ),
   play: async ({ canvasElement }) => {
     const back = await within(canvasElement).findByRole('link', { name: m.rw_catalogue_choices() });
     await expect(back).toHaveAttribute('href', `/${getLocale()}/catalogue/new`);

@@ -470,7 +470,7 @@ function CreateSubjectFormLive({
   const selectedTypeName = selectedType?.label.trim();
   const showWorkHint =
     directoryMode &&
-    (directoryType?.id === 'schema:CreativeWork' || directoryType?.bases?.includes('schema:CreativeWork'));
+    (directoryType?.id === 'schema:CreativeWork' || directoryType?.id === 'bf:Instance' || directoryType?.id === 'schema:Book');
   const hasTypeName = !!selectedTypeName && selectedTypeName !== type;
   const uncertain = (failure?.reason === 'unavailable' && request.current !== null) || unresolvedDelivery.current;
   const locked = busy || uncertain || failure?.reason === 'conflict';
@@ -500,7 +500,7 @@ function CreateSubjectFormLive({
   const identityKey = identityIntentKey(identityInput, identityRevision, identityIntake?.viewerKey ?? '');
   const identityConfirmed = !directIdentityIntake || (!!identityKey && identityConfirmation?.key === identityKey);
   const draftDisabled = directIdentityIntake ? locked : disabled;
-  const showDraft = directDirectory ? !!directoryType && !specializedCreatePath : !boundConcept || !!type;
+  const showDraft = directoryMode ? !!directoryType && !specializedCreatePath : !boundConcept || !!type;
   const needsReview = (directoryMode || !!profile?.review) && (!itemReview || itemReview.stale);
   // Retrying an uncertain command needs its original identity, even while definitions are unavailable.
   const definitionsFailed =
@@ -1532,7 +1532,7 @@ function CreateSubjectFormLive({
                       variant="outline"
                       onClick={() => {
                         request.current = null;
-                        if (directDirectory) invalidateReview();
+                        if (directoryMode) invalidateReview();
                         setFailure(undefined);
                       }}
                     >
@@ -1581,7 +1581,7 @@ function CreateSubjectFormLive({
                         : m.catalogue_create_saving({}, options)
                       : uncertain
                         ? m.catalogue_create_retry({}, options)
-                        : (directDirectory || boundConcept) && needsReview
+                        : (directoryMode || boundConcept) && needsReview
                           ? m.rw_catalogue_review({}, options)
                           : m.catalogue_create_submit({}, options)}
                     {!busy && !uncertain && needsReview && <ArrowRight aria-hidden className="rtl:rotate-180" />}

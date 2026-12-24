@@ -590,7 +590,7 @@ function WorkPartsPageLive({
                             className="min-w-0 space-y-3 text-sm leading-relaxed [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center [&_summary]:min-h-11 [&_a]:relative [&_a]:z-10 [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_button]:relative [&_button]:z-10 [&_summary]:relative [&_summary]:z-10"
                           >
                             {row.statement ? (
-                              <div className="grid min-w-0 items-start gap-3 text-sm sm:grid-cols-2 [&>*]:min-w-0">
+                              <div className="grid min-w-0 grid-cols-2 items-start gap-3 text-sm [&>*]:min-w-0">
                                 <div>
                                   <p
                                     lang={read.labels[row.statement.property.id]?.lang ?? undefined}
@@ -617,7 +617,7 @@ function WorkPartsPageLive({
                                   </div>
                                 ))}
                                 <section
-                                  className="space-y-2 border-s-2 border-border ps-3 sm:col-span-2"
+                                  className="col-span-2 space-y-1 border-s-2 border-border ps-3"
                                   aria-label={m.sources_citations({}, o)}
                                 >
                                   <h3 className="font-medium">{m.sources_citations({}, o)}</h3>
@@ -626,7 +626,7 @@ function WorkPartsPageLive({
                                       <div key={index} className="space-y-2">
                                         {reference.parts.length ? (
                                           reference.parts.map((snak, at) => (
-                                            <div key={at}>
+                                            <div key={at} className="flex flex-wrap items-baseline gap-x-2">
                                               <p
                                                 lang={read.labels[snak.property.id]?.lang ?? undefined}
                                                 className="text-muted-foreground"
@@ -647,7 +647,7 @@ function WorkPartsPageLive({
                                   )}
                                 </section>
                                 {correction && (
-                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                  <div className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 sm:col-span-1">
                                     <Button
                                       id={correctionId(stream.key, key)}
                                       aria-describedby={`${streamId}-part-${index}`}

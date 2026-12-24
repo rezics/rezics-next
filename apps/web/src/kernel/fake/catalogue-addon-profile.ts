@@ -1,3 +1,4 @@
+import { relationActions } from './catalogue-actions';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import { releaseDigest, type Release } from '@rezics/definitions';
@@ -122,6 +123,9 @@ export function addonProfileFixture(scenario: AddonScenario = 'ready', locale = 
       const key = request.headers.get('idempotency-key');
       const body = request.method === 'POST' ? await request.json() : null;
       calls.push({ path, query: url.search, method: request.method, body, key });
+      if (url.pathname === '/v1/viewerActions') {
+        return relationActions(request, body, [addonProfileId, addonCreatedId, addonWorkId, addonCreatorId, addonPlatformId], scenario !== 'denied');
+      }
       if (path === '/v1/definitions/active') {
         if (scenario === 'loading') return new Promise<Response>(() => {});
         return scenario === 'unavailable' ? json({}, 503) : json({ digest, head: 1 });

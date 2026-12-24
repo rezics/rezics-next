@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { ResourceDetails } from '../../resource-details';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   AlertDialog,
@@ -196,7 +197,7 @@ export function RelatedWorkCreate({
       return;
     }
     returning.current = true;
-    window.location.assign(
+    onNavigate(
       `${subjectHref({ id: current.workId, label: current.sourceLabel }, locale).href}/relation-edit?relatedWorkHandoff=${encodeURIComponent(current.token)}`,
     );
   }
@@ -209,7 +210,7 @@ export function RelatedWorkCreate({
       return;
     }
     returning.current = true;
-    window.location.assign(
+    onNavigate(
       `${subjectHref({ id: current.workId, label: current.sourceLabel }, locale).href}/relation-edit?relatedWorkHandoff=${encodeURIComponent(current.token)}`,
     );
   }
@@ -250,27 +251,71 @@ export function RelatedWorkCreate({
         <p role="alert">{m.related_work_handoff_invalid({}, options)}</p>
       )}
       {visibleHandoff && (
-        <section aria-labelledby={titleId} className="space-y-3 rounded-xl bg-muted/30 p-4">
-          <h2 id={titleId} className="text-lg font-semibold">
+        <section aria-labelledby={titleId} className="space-y-1 border-b pb-4">
+          <h2 id={titleId} className="text-sm text-muted-foreground">
             {m.related_work_source({}, options)}
           </h2>
-          <p>
-            {m.related_work_create_context(
-              { relation: visibleHandoff.propertyLabel, source: visibleHandoff.sourceLabel },
-              options,
+          <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 wrap-anywhere">
+            {sourceHref && (
+              <a
+                className="font-semibold underline underline-offset-4"
+                href={sourceHref}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <bdi>{visibleHandoff.sourceLabel || visibleHandoff.workId}</bdi>
+              </a>
             )}
-          </p>
-          {sourceHref && (
-            <a className={`${buttonVariants({ variant: 'outline' })}`} href={sourceHref}>
-              {visibleHandoff.sourceLabel || visibleHandoff.workId}
-            </a>
-          )}
-          <p className="text-sm text-muted-foreground">{m.related_work_distinct({}, options)}</p>
+            <span>
+              · <bdi>{visibleHandoff.propertyLabel}</bdi>
+            </span>
+          </div>
+          <p className="text-sm leading-5 text-muted-foreground">{m.related_work_distinct({}, options)}</p>
         </section>
       )}
       {(!token || visibleHandoff) && (
         <div ref={createRoot}>
           <CreateSubjectForm
+            {...(returnedIdentity && !restoredId
+              ? {
+                  readyReceipt: {
+                    id: returnedIdentity.id,
+                    content: (href: string) => (
+                      <>
+                        <div className="space-y-1 wrap-anywhere">
+                          <p className="text-sm text-muted-foreground">{m.catalogue_create_created({}, options)}</p>
+                          <p className="text-xl font-semibold">
+                            <bdi>{returnedIdentity.label}</bdi>
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            className="ui-control h-auto max-w-full whitespace-normal"
+                            type="button"
+                            ref={returnButton}
+                            onClick={() => returnWithIdentity(returnedIdentity)}
+                          >
+                            {m.related_work_return_to_draft({}, options)}
+                          </Button>
+                          <a
+                            className={buttonVariants({ className: 'ui-control', variant: 'outline' })}
+                            href={href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            {m.catalogue_create_open({}, options)}
+                          </a>
+                          <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
+                            <p className="break-all">
+                              {returnedIdentity.type} · <code>{returnedIdentity.id}</code>
+                            </p>
+                          </ResourceDetails>
+                        </div>
+                      </>
+                    ),
+                  },
+                }
+              : {})}
             locale={locale}
             session={session}
             transport={transport}
@@ -279,7 +324,7 @@ export function RelatedWorkCreate({
             }}
             onNavigate={visibleHandoff ? () => setInlineDestination((value) => value + 1) : onNavigate}
             {...(restoredId ? { restoredAcknowledgementId: restoredId } : {})}
-            {...(!token && identityIntake ? { identityIntake } : {})}
+            {...(identityIntake ? { identityIntake } : {})}
             {...(visibleHandoff
               ? {
                   typeAdmission: {
@@ -296,7 +341,7 @@ export function RelatedWorkCreate({
           />
         </div>
       )}
-      {returnedIdentity && (
+      {returnedIdentity && restoredId && (
         <div className="flex flex-wrap gap-3">
           <Button
             className="ui-control"
@@ -308,7 +353,10 @@ export function RelatedWorkCreate({
             {m.related_work_return_to_draft({}, options)}
           </Button>
           {restoredId && (
-            <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={subjectHref(returnedIdentity, locale).href}>
+            <a
+              className={buttonVariants({ className: 'ui-control', variant: 'outline' })}
+              href={subjectHref(returnedIdentity, locale).href}
+            >
               {m.catalogue_create_open({}, options)}
             </a>
           )}

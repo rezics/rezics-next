@@ -78,7 +78,7 @@ const meta = {
 } satisfies Meta<typeof WorkPartsExample>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-async function proposeCorrection(canvasElement: HTMLElement) {
+async function editPosition(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const correct = await canvas.findByRole('button', { name: m.work_parts_correct() });
   correct.focus();
@@ -93,6 +93,12 @@ async function proposeCorrection(canvasElement: HTMLElement) {
   await userEvent.clear(position);
   await userEvent.type(position, '10');
   await expect(position).toHaveValue('10');
+  return { draft, position };
+}
+
+async function proposeCorrection(canvasElement: HTMLElement) {
+  const { draft } = await editPosition(canvasElement);
+  await expect(draft.getByRole('button', { name: m.relation_propose() })).toBeEnabled();
   await userEvent.click(draft.getByRole('button', { name: m.relation_propose() }));
   const confirmation = await draft.findByRole('group', {
     name: m.candidate_confirm_title({ action: m.relation_propose() }),
@@ -101,11 +107,35 @@ async function proposeCorrection(canvasElement: HTMLElement) {
   await userEvent.click(within(confirmation).getByRole('button', { name: m.relation_propose() }));
   return draft;
 }
-export const Current: Story = {
+export const Current: Story = {};
+export const ReadOnly: Story = {
+  args: { scenario: 'read-only' },
+  play: async ({ canvasElement }) => {
+    const { draft } = await editPosition(canvasElement);
+    await expect(draft.getByText(m.relation_actions_read_only())).toBeVisible();
+    await expect(draft.getByRole('button', { name: m.relation_propose() })).toBeDisabled();
+  },
+};
+export const RecoverActions: Story = {
+  args: { scenario: 'actions-unavailable' },
+  play: async ({ canvasElement }) => {
+    const { draft, position } = await editPosition(canvasElement);
+    await expect(draft.getByText(m.relation_actions_unavailable())).toBeVisible();
+    await expect(draft.getByRole('button', { name: m.relation_propose() })).toBeDisabled();
+    draft.getByRole('button', { name: m.candidate_reload() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(draft.getByRole('button', { name: m.relation_propose() })).toBeEnabled());
+    await expect(position).toHaveValue('10');
+    await expect(draft.queryByText(m.relation_actions_unavailable())).toBeNull();
+  },
+};
+export const ProposeCorrection: Story = {
+  tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const draft = await proposeCorrection(canvasElement);
     await expect(await draft.findByText(m.relation_proposed())).toBeVisible();
     const review = within(await draft.findByRole('region', { name: m.relation_review_slot() }));
+    await userEvent.click(review.getByText(m.candidate_editorial()));
     await expect(
       review.findByText(m.work_parts_candidate({ candidate: '00000000-0000-4000-8000-000000000804' })),
     ).resolves.toBeVisible();

@@ -1412,9 +1412,7 @@ test('mounted relationship preparation uses fresh proposal authority, participan
     fixture.setActions(['subject.propose']);
     await draw();
     await click(region(), m.candidate_review());
-    expect((within(region()).getByRole('button', { name: m.candidate_accept() }) as HTMLButtonElement).disabled).toBe(
-      true,
-    );
+    expect(within(region()).queryByRole('button', { name: m.candidate_accept() })).toBeNull();
     fixture.setActions([]); // Revoked after the initial read, before deliberate preparation.
     await click(region(), m.relation_propose());
     expect(

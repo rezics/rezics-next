@@ -32,12 +32,18 @@ export function createStoryFetch(liveFetch: typeof fetch, recordedFetch?: typeof
       url.origin !== window.location.origin ||
       (url.pathname !== '/api/search/suggestions' &&
         url.pathname !== '/api/search/trending' &&
+        url.pathname !== '/api/catalogue/identity-intake' &&
         url.pathname !== '/media/avatar-upload-advice') ||
       method.toUpperCase() !== 'GET'
     )
       return liveFetch(input, init);
     const request = requestForStory(input instanceof Request ? input : url, init);
     request.signal.throwIfAborted();
+    if (url.pathname === '/api/catalogue/identity-intake') {
+      const { identityIntakeResponse } = await import('../src/features/catalogue/identity-intake-server');
+      request.signal.throwIfAborted();
+      return identityIntakeResponse(request, env);
+    }
     if (url.pathname === '/media/avatar-upload-advice') {
       // Prepare the same request the site handler checks. No storage or upload route is installed.
       const [{ prepareSession }, { avatarUploadAdvice }, { problemResponse }] = await Promise.all([

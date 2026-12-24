@@ -588,16 +588,6 @@ function GameCorrection({
     () => relationFields(read.release, subject.type, locale),
     [read.release, subject.type, locale],
   );
-  const relationRead = useMemo(
-    () => ({
-      ok: true as const,
-      public: read.public,
-      fields,
-      page: null,
-      names: Object.fromEntries(Object.entries(read.release.properties).map(([id, field]) => [id, field.labels])),
-    }),
-    [read.public, read.release, fields],
-  );
   const reloadFields = (
     <Button
       className={workLink}
@@ -794,7 +784,7 @@ function GameCorrection({
                 embedded
                 id={subject.id}
                 locale={locale}
-                initial={relationRead}
+                autoOpen={visible}
                 search={search}
                 transport={transport.relations}
                 navigation={(state) => <GameDraftDeparture {...state} />}

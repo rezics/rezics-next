@@ -69,7 +69,7 @@ function MissingArtist() {
                 handoffReaderLive={live}
                 {...(returned ? { creditTargetHandoff: returned } : {})}
                 onCreditTargetHandoffConsumed={() => setReturned(undefined)}
-                openCreditCreator={(href) =>
+                openCreator={(href) =>
                   setToken(new URL(href, location.origin).searchParams.get('creditHandoff')!)
                 }
                 search={async (text) =>

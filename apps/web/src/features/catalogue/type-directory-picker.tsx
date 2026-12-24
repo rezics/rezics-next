@@ -275,13 +275,13 @@ export function TypeDirectoryPicker({
         {!!offered?.length && (
           <div className="min-w-0 space-y-2">
             <p className="text-sm font-medium">{m.related_work_offered_types({}, options)}</p>
-            <ul className="min-w-0 space-y-2">
+            <ul className="grid min-w-0 gap-3 sm:grid-cols-2">
               {offered.map((type) => (
                 <li key={type.id} className="min-w-0">
                   <Button
                     type="button"
                     variant="outline"
-                    className="ui-control"
+                    className="ui-control h-auto max-w-full whitespace-normal wrap-anywhere"
                     disabled={disabled || selectionPending}
                     onClick={(event) => void readDescriptor(type.id, event.currentTarget)}
                   >
@@ -303,8 +303,8 @@ export function TypeDirectoryPicker({
             ))}
           </ul>
         )}
-        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,auto)]">
-          <div className="col-span-2 min-w-0 space-y-2 sm:col-span-1">
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.86fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,auto)] sm:gap-3">
+          <div className="min-w-0 space-y-2">
             <FieldLabel htmlFor="create-type-query">{m.catalogue_create_type_search({}, options)}</FieldLabel>
             <Input
               id="create-type-query"
@@ -343,7 +343,11 @@ export function TypeDirectoryPicker({
                 className="w-full min-w-0 whitespace-normal wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
                 id="create-type-search-mode"
               >
-                <SelectValue />
+                <SelectValue>
+                  {mode === 'id'
+                    ? m.catalogue_create_type_exact_id({}, options)
+                    : m.catalogue_create_type_prefix({}, options)}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -353,9 +357,14 @@ export function TypeDirectoryPicker({
               </SelectContent>
             </Select>
           </div>
-          <Button type="button" className="ui-control" disabled={disabled} onClick={runSearch}>
+          <Button
+            type="button"
+            className="ui-control max-sm:size-11 max-sm:px-0"
+            disabled={disabled}
+            onClick={runSearch}
+          >
             <Search aria-hidden />
-            {m.catalogue_create_type_search_action({}, options)}
+            <span className="max-sm:sr-only">{m.catalogue_create_type_search_action({}, options)}</span>
           </Button>
         </div>
 

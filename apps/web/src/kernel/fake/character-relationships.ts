@@ -1,3 +1,4 @@
+import { relationActions } from './catalogue-actions';
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { Release } from '@rezics/definitions';
@@ -248,6 +249,9 @@ export function characterRelationshipsFixture(
       });
       if (scenario === 'denied') return json({ code: 'forbidden' }, 403);
       if (scenario === 'unavailable') return json({ code: 'semantic_not_ready' }, 503);
+      if (url.pathname === '/v1/viewerActions') {
+        return relationActions(request, body, [characterRelationshipsId, appearanceWorkA, appearanceWorkB, relatedCharacterId, voicePersonId], true);
+      }
       if (url.pathname.startsWith('/v1/definitionTypes/')) {
         const typeId = decodeURIComponent(url.pathname.replace('/v1/definitionTypes/', ''));
         const definition = release.types[typeId];
