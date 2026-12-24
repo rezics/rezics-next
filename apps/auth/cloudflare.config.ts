@@ -1,4 +1,7 @@
-import { authUiPagePaths } from './src/route-failure.ts';
+import { readFileSync } from 'node:fs';
+
+// Cloudflare keeps configuration imports private in development. The Worker also needs these public paths.
+const authUiPagePaths: string[] = JSON.parse(readFileSync(new URL('./src/ui-pages.json', import.meta.url), 'utf8'));
 
 export default {
   worker: {

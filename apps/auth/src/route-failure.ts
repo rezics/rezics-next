@@ -1,32 +1,8 @@
+import uiPages from './ui-pages.json';
+
 export type RouteRetryState = 'ready' | 'pending' | 'failed';
 
-export const authUiPagePaths = new Set([
-  '/',
-  '/login',
-  '/signup',
-  '/consent',
-  '/device',
-  '/vault-pair',
-  '/developers',
-  '/apps',
-  '/activity',
-  '/admin',
-  '/data',
-  '/sharing',
-  '/connect/authorize',
-  '/recovery',
-  '/privacy-contact',
-  '/security',
-  '/step-up',
-  '/account/delete',
-  '/account/rename',
-  '/organizations/new',
-  '/automated/new',
-  '/automated/open',
-  '/organizations/delete',
-  '/organizations/members',
-  '/operators/transfer',
-]);
+export const authUiPagePaths = new Set(uiPages);
 
 export const authAssetPrefix = '/auth-assets/';
 
