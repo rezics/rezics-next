@@ -5428,6 +5428,8 @@
   "identity_intake_choose_type": "请先选择类型，再搜索。",
   "identity_intake_continue": "继续新建条目",
   "identity_intake_denied": "目前无法搜索。请重试或更改名称。",
+  "identity_intake_draft": "目前只是草稿，尚未创建条目。",
+  "identity_intake_draft_unverified": "目前只是草稿，仍有可能与现有条目重复。",
   "identity_intake_empty": "这次搜索没有匹配结果。",
   "identity_intake_enter_terms": "填写名称及其语言即可搜索。",
   "identity_intake_grain_work": "创作作品",

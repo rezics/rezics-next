@@ -304,7 +304,7 @@ export function TypeDirectoryPicker({
           </ul>
         )}
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,0.86fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)_minmax(0,auto)] sm:gap-3">
-          <div className="min-w-0 space-y-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <FieldLabel htmlFor="create-type-query">{m.catalogue_create_type_search({}, options)}</FieldLabel>
             <Input
               id="create-type-query"
@@ -327,7 +327,7 @@ export function TypeDirectoryPicker({
               }}
             />
           </div>
-          <div className="min-w-0 space-y-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <FieldLabel htmlFor="create-type-search-mode">
               {m.catalogue_create_type_search_mode({}, options)}
             </FieldLabel>

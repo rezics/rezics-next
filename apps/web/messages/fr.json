@@ -5428,6 +5428,8 @@
   "identity_intake_choose_type": "Choisissez un type avant de rechercher.",
   "identity_intake_continue": "Continuer avec une nouvelle fiche",
   "identity_intake_denied": "La recherche vous est actuellement inaccessible. Réessayez ou modifiez le nom.",
+  "identity_intake_draft": "Brouillon uniquement. Aucune fiche n’a été créée.",
+  "identity_intake_draft_unverified": "Brouillon uniquement. Il peut encore s’agir d’un doublon.",
   "identity_intake_empty": "Aucune correspondance pour cette recherche.",
   "identity_intake_enter_terms": "Saisissez le nom et sa langue pour lancer la recherche.",
   "identity_intake_grain_work": "Œuvre de création",

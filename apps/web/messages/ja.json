@@ -5428,6 +5428,8 @@
   "identity_intake_choose_type": "検索する前にタイプを選んでください。",
   "identity_intake_continue": "新しい項目の作成に進む",
   "identity_intake_denied": "現在検索できません。再試行するか、名前を変更してください。",
+  "identity_intake_draft": "まだ下書きです。項目は作成されていません。",
+  "identity_intake_draft_unverified": "まだ下書きです。重複の可能性があります。",
   "identity_intake_empty": "この検索に一致するものはありません。",
   "identity_intake_enter_terms": "名前とその言語を入力して検索してください。",
   "identity_intake_grain_work": "創作作品",

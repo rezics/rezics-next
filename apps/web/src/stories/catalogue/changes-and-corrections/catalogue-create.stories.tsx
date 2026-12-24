@@ -256,6 +256,8 @@ export const GateClosed: Story = {
     await enterTerms(canvas);
     await checkIdentity(canvas);
     await expect(canvas.getByText(m.identity_intake_authority_refused_gate())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.identity_intake_authority_retry() })).toHaveFocus();
+    await expect(canvas.getByText(m.identity_intake_draft())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeDisabled();
   },
 };
@@ -562,6 +564,7 @@ export const UncertainSubmitRetry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.catalogue_create_uncertain());
+    expect(canvas.queryByText(m.identity_intake_draft())).toBeNull();
     expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
     expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(

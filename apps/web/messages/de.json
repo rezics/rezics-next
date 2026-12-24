@@ -5428,6 +5428,8 @@
   "identity_intake_choose_type": "Wähle vor der Suche einen Typ aus.",
   "identity_intake_continue": "Mit einem neuen Eintrag fortfahren",
   "identity_intake_denied": "Du kannst gerade nicht suchen. Versuche es erneut oder ändere den Namen.",
+  "identity_intake_draft": "Nur ein Entwurf. Es wurde kein Eintrag erstellt.",
+  "identity_intake_draft_unverified": "Nur ein Entwurf. Ein doppelter Eintrag ist weiterhin möglich.",
   "identity_intake_empty": "Keine Treffer für diese Suche.",
   "identity_intake_enter_terms": "Gib den Namen und seine Sprache ein, um zu suchen.",
   "identity_intake_grain_work": "Kreatives Werk",
