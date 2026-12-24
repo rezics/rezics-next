@@ -1,18 +1,23 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import {
-  cancelSubjectChannel,
-  openSubjectChannel,
+  backChannel,
+  cancelLinkChannel,
+  openLinkChannel,
+  pasteChannel,
   retryChannel,
-  showSubjectEntryChannel,
+  shellStateChannel,
   type DesktopShell,
+  type ShellState,
 } from './shell-bridge';
 
 const desktop: DesktopShell = {
+  back: () => ipcRenderer.invoke(backChannel),
   retry: () => ipcRenderer.invoke(retryChannel),
-  openSubject: (link) => ipcRenderer.invoke(openSubjectChannel, link),
-  cancelSubject: () => ipcRenderer.invoke(cancelSubjectChannel),
-  onSubjectEntry: (listener) => {
-    ipcRenderer.on(showSubjectEntryChannel, (_event, visible: boolean) => listener(visible));
+  paste: () => ipcRenderer.invoke(pasteChannel),
+  openLink: (link) => ipcRenderer.invoke(openLinkChannel, link),
+  cancelLink: () => ipcRenderer.invoke(cancelLinkChannel),
+  onState: (listener) => {
+    ipcRenderer.on(shellStateChannel, (_event, state: ShellState) => listener(state));
   },
 };
 

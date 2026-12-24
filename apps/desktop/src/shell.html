@@ -11,28 +11,35 @@
     <link rel="stylesheet" href="shell.css" />
     <script src="shell.js" defer></script>
   </head>
-  <body>
+  <body class="desktop-shell">
     <main>
-      <section id="recovery">
+      <section id="recovery" hidden>
         <h1>REZICS couldn’t load</h1>
-        <p>Check your connection and try again.</p>
-        <button type="button" id="retry">Try again</button>
+        <p>Check your connection, then try again.</p>
+        <div class="actions">
+          <button type="button" id="retry">Try again</button>
+          <button type="button" id="back" hidden>Go back</button>
+        </div>
       </section>
-      <form id="subject-entry" hidden>
-        <h1>Open a Subject link</h1>
-        <label for="subject-url">REZICS Subject URL</label>
-        <input
-          type="text"
-          id="subject-url"
-          maxlength="16384"
-          required
-          autocomplete="off"
-          spellcheck="false"
-          aria-describedby="subject-error"
-        />
-        <p id="subject-error" role="alert" hidden>Enter a valid REZICS Subject URL.</p>
-        <button type="submit">Open Subject</button>
-        <button type="button" id="cancel">Cancel</button>
+      <form id="link-entry" hidden novalidate>
+        <h1><label for="link-url">Open a REZICS link</label></h1>
+        <p id="hint">Paste a Subject or chapter link to open it in this window.</p>
+        <div class="address">
+          <input
+            type="text"
+            id="link-url"
+            required
+            autocomplete="off"
+            spellcheck="false"
+            aria-describedby="hint link-error"
+          />
+          <button type="button" id="paste">Paste</button>
+        </div>
+        <p id="link-error" role="alert" hidden></p>
+        <div class="actions">
+          <button type="submit" id="open" disabled>Open</button>
+          <button type="button" id="cancel">Cancel</button>
+        </div>
       </form>
     </main>
   </body>

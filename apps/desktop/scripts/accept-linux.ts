@@ -186,6 +186,10 @@ async function acceptSubjects(): Promise<void> {
   const child = await observeSubject(coldId, coldTitle);
   assert.notEqual(child.id, warm.id, 'The first-party link replaced the active Web view.');
   assert.equal((await observeSubject(warmId, warmTitle)).url, warm.url);
+  const childPin = { id: coldId, locale: 'en' };
+  await pinCurrentSubject(childPin, child.id);
+  assert.equal(await evaluate(`Boolean(${pinnedSubjectItem(warmPin)})`), false, 'The popup pinned the main window.');
+  await clickMenuItem(`${pinnedSubjectItem(childPin)}.submenu.items.find(item => item.label === 'Remove Pin')`);
   await evaluate(websiteAction(warm.id, "document.getElementById('desktop-acceptance-subject').remove()"));
   await evaluate(
     `require('electron').BrowserWindow.fromWebContents(require('electron').webContents.fromId(${child.id})).close()`,
@@ -239,18 +243,18 @@ async function acceptSubjects(): Promise<void> {
   await observeSubject(warmId, warmTitle);
 
   const shell = await evaluate<number>("require('electron').BrowserWindow.getAllWindows()[0].webContents.id");
-  await clickMenuItem(fileMenuItem('Open Subject Link…'));
-  await until('The local Subject form did not appear', () =>
-    evaluate<boolean>(websiteAction(shell, "document.querySelector('#subject-entry').hidden === false")),
+  await clickMenuItem(fileMenuItem('Open REZICS Link…'));
+  await until('The local link form did not appear', () =>
+    evaluate<boolean>(websiteAction(shell, "document.querySelector('#link-entry').hidden === false")),
   );
-  await submitSubjectEntry(shell, 'file:///unselected.jsonld');
-  await until('The Subject form did not refuse a file URL', () =>
-    evaluate<boolean>(websiteAction(shell, "document.querySelector('#subject-error').hidden === false")),
+  await submitLinkEntry(shell, 'file:///unselected.jsonld');
+  await until('The link form did not refuse a file URL', () =>
+    evaluate<boolean>(websiteAction(shell, "document.querySelector('#link-error').hidden === false")),
   );
   assert.equal((await observeSubject(warmId, warmTitle)).url, warm.url);
-  await submitSubjectEntry(shell, `${webOrigin}/en/subjects/${coldId}`);
+  await submitLinkEntry(shell, `${webOrigin}/en/subjects/${coldId}`);
   await observeSubject(coldId, coldTitle);
-  console.log('The native Subject form refused a file URL and opened an existing Web Subject URL.');
+  console.log('The native link form refused a file URL and opened an existing Web Subject URL.');
 
   if (acceptPinWithdrawal) {
     await openPinnedSubject(warmPin);
@@ -358,6 +362,19 @@ async function acceptChapters({ cold, warm, refusalText }: ChapterFixture): Prom
   await launchPackaged('rezics-desktop://open' + cold.path);
   const opened = await observe(coldUrl, cold.text);
   console.log('Cold GIO activation rendered the exact hosted chapter ' + cold.path + '.');
+
+  const shell = await evaluate<number>("require('electron').BrowserWindow.getAllWindows()[0].webContents.id");
+  for (const [url, text] of [
+    [warmUrl, warm.text],
+    [coldUrl, cold.text],
+  ] as const) {
+    await clickMenuItem(fileMenuItem('Open REZICS Link…'));
+    await until('The link form did not receive focus', () =>
+      evaluate<boolean>(websiteAction(shell, "document.activeElement.id === 'link-url'")),
+    );
+    await submitLinkEntry(shell, url);
+    assert.equal((await observe(url, text)).id, opened.id, 'Pasting a chapter replaced the Web view.');
+  }
 
   await evaluate(
     "void require('electron').app.on('second-instance', () => { globalThis.deliveries = (globalThis.deliveries ?? 0) + 1; })",
@@ -496,13 +513,15 @@ function pinnedSubjectItem({ id, locale }: WorkspacePin): string {
   return `${fileMenuItem('Pinned Subjects')}.submenu.items.find(item => item.label === ${JSON.stringify(`${locale} · ${id}`)})`;
 }
 
-async function clickMenuItem(item: string): Promise<void> {
+async function clickMenuItem(item: string, source?: number): Promise<void> {
   assert.equal(
     await evaluate(
       `(() => {
     const item = ${item};
     if (!item?.enabled) return false;
-    item.click();
+    const { BrowserWindow, webContents } = require('electron');
+    const source = ${source ?? 'undefined'};
+    item.click(undefined, source === undefined ? undefined : BrowserWindow.fromWebContents(webContents.fromId(source)));
     return true;
   })()`,
       'activate the native menu item',
@@ -512,8 +531,8 @@ async function clickMenuItem(item: string): Promise<void> {
   );
 }
 
-async function pinCurrentSubject(pin: WorkspacePin): Promise<void> {
-  await clickMenuItem(fileMenuItem('Pin Current Subject'));
+async function pinCurrentSubject(pin: WorkspacePin, source?: number): Promise<void> {
+  await clickMenuItem(fileMenuItem('Pin Current Subject'), source);
   await until(`The native menu did not retain ${pin.locale} · ${pin.id}`, () =>
     evaluate<boolean>(`Boolean(${pinnedSubjectItem(pin)})`),
   );
@@ -559,14 +578,15 @@ function websiteAction(contents: number, script: string): string {
   );
 }
 
-async function submitSubjectEntry(contents: number, input: string): Promise<void> {
+async function submitLinkEntry(contents: number, input: string): Promise<void> {
   await evaluate(
     websiteAction(
       contents,
-      `document.querySelector('#subject-url').value = ${JSON.stringify(input)};
-       document.querySelector('#subject-entry').requestSubmit();`,
+      `document.querySelector('#link-url').value = ${JSON.stringify(input)};
+       document.querySelector('#link-url').dispatchEvent(new Event('input'));
+       document.querySelector('#link-entry').requestSubmit();`,
     ),
-    'submit the local Subject form',
+    'submit the local link form',
     true,
   );
 }

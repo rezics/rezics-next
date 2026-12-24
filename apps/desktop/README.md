@@ -5,10 +5,17 @@ request a new window open a separate Web view in the same profile. Sign-in and s
 Website client and the same Auth issuer and callbacks as Web. The desktop window has its own
 persistent Chromium profile for these sessions.
 
-## Open a Subject
+## Open a shared link
 
-Use **File → Open Subject Link…** to paste a normal REZICS Subject URL, or use the registered
-`rezics-desktop://open/` protocol with the same Web path:
+Use **File → Open REZICS Link…** (Ctrl+L or Command+L) to paste a Subject or complete Book chapter
+link into the main window. Choose **Paste** or use the usual paste shortcut. Desktop checks the text in
+the field locally and suggests **Open Subject** or **Open chapter** for a recognized address. Desktop
+does not monitor the clipboard. Only clicking Open or pressing Enter submits the address.
+Escape, Cancel or Back returns to your previous view.
+If the page fails to load, try again or go back when history is available. Each Web window has its own
+Back, Forward and Reload commands. The windows share the Website session.
+
+The registered `rezics-desktop://open/` protocol accepts the same Web path:
 
 ```text
 https://rezics.com/en/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01/kokoro
@@ -29,7 +36,8 @@ locale. The Web app loads current data and permissions. The desktop workspace fi
 coordinates and the maximized state. Auth credentials and page contents stay in their existing
 Web and Auth paths. If a monitor moves or disconnects, Desktop fits the window on an available display.
 
-Use **File → Pin Current Subject** from a public Subject overview. **File → Pinned Subjects** opens or removes
+Use **File → Pin Current Subject** from a public Subject overview in the main window or a second Web window.
+The command uses the window where you invoked it. Both windows share the list. **File → Pinned Subjects** opens or removes
 up to five pins, each identified by its exact Subject ID and language. Desktop saves those two fields locally
 and checks the current anonymous Web classification before saving or reopening a pin. Opening delegates the
 localized Subject route to Web. Confirmed withdrawal retires the pin. A temporary check failure leaves it
@@ -70,6 +78,14 @@ or the library under the last verified Website session. Account replacement reti
 view. Online chapter refusals stay with the Website. The library omits invalid retained records.
 The packaged reader runs in a separate sandboxed session and uses the shared Web reader, document
 renderer and download format.
+
+## Preview the shell
+
+In Web Storybook, open **Site Shell → Desktop → Shared Link → Open and Recover**. The story mounts
+the packaged shell’s form and recovery controls. Select a fictional clipboard in Controls and choose
+**Paste**. Try an incomplete or external link, replace it, open a chapter, then retry or go back.
+The story simulates a failed connection and reports the handoff to Web. It never reads the system
+clipboard. Use the Web stories for the destination pages and Electron for native menus and windows.
 
 ## Build and check
 
@@ -113,8 +129,9 @@ The fixture owner revokes the warm chapter's native source when the driver repor
 ## Native boundary
 
 The bundled shell and the Web app run in separate sandboxed renderers. The shell bridge handles
-the Subject entry form and connection retry. Its handlers check the exact shell WebContents and
-main frame. Only the bundled shell has a preload bridge. Main-frame documents and redirects stay on
+link entry, retry and return from a failed load. Its handlers check the exact shell WebContents and
+main frame. Only the bundled shell has the shell bridge. The main Web view has a separate, scoped chapter
+download bridge when the packaged reader is available. Main-frame documents and redirects stay on
 the exact Web or Auth origin. The Web view admits a new window only for a first-party Web destination,
 and applies the same sandbox and navigation policy to that window. Both renderers deny embedded
 webviews and permission requests. External browser and file-open handoffs originate from native

@@ -18,13 +18,15 @@ import {
 import { checkPublicBookChapter } from './public-book-chapter';
 import { checkPublicSubjectPin, pinnedSubjectUrl, sameSubjectPin, subjectPinAt } from './public-subject-pin';
 import {
-  cancelSubjectChannel,
-  openSubjectChannel,
+  backChannel,
+  cancelLinkChannel,
+  openLinkChannel,
+  pasteChannel,
   retryChannel,
   shellOrigin,
   shellScheme,
   shellUrl,
-  showSubjectEntryChannel,
+  shellStateChannel,
 } from './shell-bridge';
 import {
   maximumWorkspacePins,
@@ -134,6 +136,7 @@ function start(): (route?: LaunchRoute) => void {
     partition.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
   }
   const productContents = new Set<Electron.WebContents>();
+  const admittedPages = new WeakSet<Electron.WebContents>();
   const pendingSave = new WeakSet<Electron.WebContents>();
   session.defaultSession.on('will-download', (event) => event.preventDefault());
   webSession.on('will-download', (event, item, contents, frame) => {
@@ -172,9 +175,11 @@ function start(): (route?: LaunchRoute) => void {
     | {
         navigate(href: string): void;
         retry(): void;
-        setSubjectEntry(visible: boolean): void;
-        openSubject(input: unknown): boolean;
-        pinSubject(): Promise<void>;
+        leaveRecovery(): void;
+        setLinkEntry(visible: boolean): void;
+        paste(): void;
+        openLink(input: unknown): boolean;
+        pinSubject(source: BrowserWindow): Promise<void>;
         openPin(pin: WorkspacePin): Promise<void>;
         openDownloads(): Promise<void>;
         back(): void;
@@ -192,15 +197,31 @@ function start(): (route?: LaunchRoute) => void {
       event.senderFrame?.url === shellUrl
     );
   };
+  ipcMain.handle(backChannel, (event, ...args: unknown[]) => {
+    if (fromShell(event) && args.length === 0) actions?.leaveRecovery();
+  });
   ipcMain.handle(retryChannel, (event, ...args: unknown[]) => {
     if (fromShell(event) && args.length === 0) actions?.retry();
   });
-  ipcMain.handle(openSubjectChannel, (event, ...args: unknown[]) =>
-    fromShell(event) && args.length === 1 ? (actions?.openSubject(args[0]) ?? false) : false,
-  );
-  ipcMain.handle(cancelSubjectChannel, (event, ...args: unknown[]) => {
-    if (fromShell(event) && args.length === 0) actions?.setSubjectEntry(false);
+  ipcMain.handle(pasteChannel, (event, ...args: unknown[]) => {
+    if (fromShell(event) && args.length === 0) actions?.paste();
   });
+  ipcMain.handle(openLinkChannel, (event, ...args: unknown[]) =>
+    fromShell(event) && args.length === 1 ? (actions?.openLink(args[0]) ?? false) : false,
+  );
+  ipcMain.handle(cancelLinkChannel, (event, ...args: unknown[]) => {
+    if (fromShell(event) && args.length === 0) actions?.setLinkEntry(false);
+  });
+
+  function navigateWindow(focused: Electron.BaseWindow | undefined, command: 'back' | 'forward' | 'reload') {
+    if (!focused || focused === current) return actions?.[command]();
+    if (!(focused instanceof BrowserWindow)) return;
+    const contents = focused.webContents;
+    if (!productContents.has(contents)) return;
+    if (command === 'reload') contents.reload();
+    else if (command === 'back') contents.navigationHistory.goBack();
+    else contents.navigationHistory.goForward();
+  }
 
   function setMenu() {
     const pins: Electron.MenuItemConstructorOptions[] = (state.pins ?? []).map((pin) => ({
@@ -220,11 +241,19 @@ function start(): (route?: LaunchRoute) => void {
         label: 'File',
         submenu: [
           {
-            label: 'Open Subject Link…',
+            label: 'Open REZICS Link…',
             accelerator: 'CmdOrCtrl+L',
-            click: () => actions?.setSubjectEntry(true),
+            click: () => {
+              current?.show();
+              actions?.setLinkEntry(true);
+            },
           },
-          { label: 'Pin Current Subject', click: () => void actions?.pinSubject() },
+          {
+            label: 'Pin Current Subject',
+            click: (_item, source = BrowserWindow.getFocusedWindow() ?? current) => {
+              if (source instanceof BrowserWindow) void actions?.pinSubject(source);
+            },
+          },
           { label: 'Pinned Subjects', enabled: pins.length !== 0, submenu: pins },
           ...(offlineBooks.available
             ? [{ label: 'Downloaded Chapters', click: () => void actions?.openDownloads() }]
@@ -243,9 +272,9 @@ function start(): (route?: LaunchRoute) => void {
       {
         label: 'View',
         submenu: [
-          { label: 'Back', accelerator: 'Alt+Left', click: () => actions?.back() },
-          { label: 'Forward', accelerator: 'Alt+Right', click: () => actions?.forward() },
-          { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: () => actions?.reload() },
+          { label: 'Back', accelerator: 'Alt+Left', click: (_item, window) => navigateWindow(window, 'back') },
+          { label: 'Forward', accelerator: 'Alt+Right', click: (_item, window) => navigateWindow(window, 'forward') },
+          { label: 'Reload', accelerator: 'CmdOrCtrl+R', click: (_item, window) => navigateWindow(window, 'reload') },
         ],
       },
     ];
@@ -292,6 +321,14 @@ function start(): (route?: LaunchRoute) => void {
 
   function guardProductContents(contents: Electron.WebContents, window: BrowserWindow) {
     productContents.add(contents);
+    contents.on('did-navigate', (_event, _url, status) => {
+      if (status >= 200 && status < 300) admittedPages.add(contents);
+      else admittedPages.delete(contents);
+    });
+    contents.on('did-fail-load', (_event, code, _description, _url, mainFrame) => {
+      if (mainFrame && code !== -3) admittedPages.delete(contents);
+    });
+    contents.on('render-process-gone', () => admittedPages.delete(contents));
     contents.once('destroyed', () => productContents.delete(contents));
     contents.on('will-attach-webview', (event) => event.preventDefault());
     contents.on('content-bounds-updated', (event) => event.preventDefault());
@@ -386,30 +423,38 @@ function start(): (route?: LaunchRoute) => void {
     const restoredChapter = requested ? undefined : state.chapter;
     let lastWebsiteUrl = requested?.href ?? (restoredPin ? origins.webOrigin : restoredWebsiteUrl(state));
     let checkpointTimer: NodeJS.Timeout | undefined;
-    let committedResponseAdmitted = false;
     let pinCheck: AbortController | undefined;
     let chapterCheck: AbortController | undefined;
     let pinnedNavigation: { pin: WorkspacePin; restoring: boolean } | undefined;
-    let subjectEntry = false;
+    let linkEntry = false;
     let recovery = false;
     let navigationIntent = 0;
     const updateVisibleView = () => {
       const offline = offlineBooks.localView;
-      view.setVisible(!offline && !subjectEntry && !recovery);
-      offline?.setVisible(!subjectEntry);
+      view.setVisible(!offline && !linkEntry && !recovery);
+      offline?.setVisible(!linkEntry);
       if (!window.isFocused()) return;
       if (offline?.getVisible()) offline.webContents.focus();
       else if (view.getVisible()) contents.focus();
       else window.webContents.focus();
     };
-    const setSubjectEntry = (visible: boolean) => {
-      if (visible === subjectEntry) return;
-      subjectEntry = visible;
+    const syncShell = () => {
+      window.webContents.send(shellStateChannel, {
+        webOrigin: origins.webOrigin,
+        entry: linkEntry,
+        recovery,
+        canGoBack: contents.navigationHistory.canGoBack(),
+      });
+    };
+    const setLinkEntry = (visible: boolean) => {
+      if (visible === linkEntry) return;
+      linkEntry = visible;
       updateVisibleView();
-      window.webContents.send(showSubjectEntryChannel, visible);
+      syncShell();
     };
     const showRecovery = () => {
       recovery = true;
+      syncShell();
       updateVisibleView();
     };
     const fit = () => {
@@ -497,15 +542,15 @@ function start(): (route?: LaunchRoute) => void {
       )
         event.preventDefault();
     });
-    contents.on('did-navigate', (_event, url, status) => {
+    contents.on('did-navigate', (_event, url) => {
       pinnedNavigation = undefined;
-      committedResponseAdmitted = status >= 200 && status < 300;
-      if (committedResponseAdmitted) remember(url);
+      if (admittedPages.has(contents)) remember(url);
       recovery = false;
+      syncShell();
       updateVisibleView();
     });
     contents.on('did-navigate-in-page', (_event, url, mainFrame) => {
-      if (mainFrame && committedResponseAdmitted) remember(url);
+      if (mainFrame && admittedPages.has(contents)) remember(url);
     });
     contents.on('did-fail-load', (_event, code, _description, url, mainFrame) => {
       if (!mainFrame || code === -3 || offlineBooks.localView) return;
@@ -514,6 +559,9 @@ function start(): (route?: LaunchRoute) => void {
         const chapter = parseBookChapterLink(url, origins.webOrigin)?.chapter;
         void offlineBooks.open(chapter ?? '/', true).catch(() => {});
       }
+    });
+    contents.on('did-stop-loading', () => {
+      if (recovery || linkEntry) updateVisibleView();
     });
     contents.on('render-process-gone', () => {
       cancelPinCheck();
@@ -528,7 +576,7 @@ function start(): (route?: LaunchRoute) => void {
       cancelChapterCheck();
       const visit = pin ? { pin, restoring } : undefined;
       pinnedNavigation = visit;
-      if (!restoring) setSubjectEntry(false);
+      if (!restoring) setLinkEntry(false);
       void contents.loadURL(href).catch(() => {
         if (visit && pinnedNavigation === visit && !contents.isDestroyed()) {
           pinnedNavigation = undefined;
@@ -582,43 +630,51 @@ function start(): (route?: LaunchRoute) => void {
     };
     actions = {
       navigate,
-      retry,
-      setSubjectEntry,
-      openSubject(input) {
-        if (!subjectEntry) return false;
-        const route = parseSubjectLink(input, origins.webOrigin);
+      leaveRecovery: () => {
+        if (recovery && !linkEntry && !offlineBooks.localView && contents.navigationHistory.canGoBack())
+          contents.navigationHistory.goBack();
+      },
+      retry: () => {
+        if (recovery && !linkEntry && !offlineBooks.localView) retry();
+      },
+      setLinkEntry,
+      paste() {
+        if (linkEntry && window.isFocused() && window.webContents.isFocused()) window.webContents.paste();
+      },
+      openLink(input) {
+        if (!linkEntry) return false;
+        const route = parseLaunchLink(input, origins.webOrigin);
         if (!route) return false;
         navigate(route.href);
         return true;
       },
-      async pinSubject() {
-        const pin =
-          committedResponseAdmitted &&
-          !offlineBooks.localView &&
-          !subjectEntry &&
-          !recovery &&
-          !contents.isLoadingMainFrame()
-            ? subjectPinAt(contents.getURL(), origins.webOrigin)
-            : undefined;
+      async pinSubject(source) {
+        const currentPin = () => {
+          if (source.isDestroyed() || (source === window && !view.getVisible())) return;
+          const page = source === window ? contents : source.webContents;
+          if (page.isDestroyed() || !admittedPages.has(page) || page.isLoadingMainFrame()) return;
+          return subjectPinAt(page.getURL(), origins.webOrigin);
+        };
+        const pin = currentPin();
         if (!pin) {
-          pinNotice(window, 'Open a public Subject overview to pin it.');
+          pinNotice(source, 'Open a public Subject overview to pin it.');
           return;
         }
         if (hasPin(pin)) return;
         if ((state.pins?.length ?? 0) >= maximumWorkspacePins) {
-          pinNotice(window, `Remove a pin before adding more than ${maximumWorkspacePins}.`);
+          pinNotice(source, `Remove a pin before adding more than ${maximumWorkspacePins}.`);
           return;
         }
         const outcome = await verifyPin(pin);
-        if (!outcome || hasPin(pin)) return;
+        if (!outcome || hasPin(pin) || !sameSubjectPin(pin, currentPin())) return;
         if (outcome !== 'public') {
           pinNotice(
-            window,
+            source,
             outcome === 'concealed' ? 'This Subject is not public.' : 'The Subject could not be checked.',
           );
           return;
         }
-        if (!updatePins([...(state.pins ?? []), pin])) pinNotice(window, 'The pin could not be saved.');
+        if (!updatePins([...(state.pins ?? []), pin])) pinNotice(source, 'The pin could not be saved.');
       },
       openPin,
       async openDownloads() {
@@ -629,14 +685,17 @@ function start(): (route?: LaunchRoute) => void {
         pinNotice(window, 'The download library is unavailable for this Website session.');
       },
       back: () => {
+        if (linkEntry) return setLinkEntry(false);
         const history = activeContents().navigationHistory;
         if (history.canGoBack()) history.goBack();
       },
       forward: () => {
+        if (linkEntry) return;
         const history = activeContents().navigationHistory;
         if (history.canGoForward()) history.goForward();
       },
       reload: () => {
+        if (linkEntry) return;
         const offline = offlineBooks.localView;
         if (offline) {
           const path = offlineBookFrame(offline.webContents.getURL());
@@ -675,6 +734,7 @@ function start(): (route?: LaunchRoute) => void {
       .loadURL(shellUrl)
       .then(() => {
         if (window.isDestroyed()) return;
+        syncShell();
         if (maximized) window.maximize();
         window.show();
       })
