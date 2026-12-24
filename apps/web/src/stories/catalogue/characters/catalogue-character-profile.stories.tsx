@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { pickText } from '@rezics/composition';
@@ -186,7 +187,9 @@ export const LanguageRowRecovery: Story = {
 export const CurrentIdentity: Story = {
   args: { existing: true },
   play: async ({ canvasElement }) => {
-    const button = await within(canvasElement).findByRole('button', { name: m.character_credits() });
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(m.thread_inspect_sections()));
+    const button = canvas.getByRole('button', { name: m.character_credits() });
     button.focus();
     await userEvent.keyboard('{Enter}');
     const target = canvasElement.ownerDocument.getElementById(button.getAttribute('aria-controls')!)!;
@@ -408,7 +411,6 @@ export const ConcealedReader: Story = {
 };
 export const PendingSelection: Story = { args: { scenario: 'pending', existing: true, work: true } };
 
-// Illustrative production compositions only. All added play assertions are authored UNRUN.
 export const LongWorkReference: Story = {
   args: { existing: true, work: true, workLabel: 'long' },
   play: async ({ canvasElement }) => {
@@ -419,13 +421,13 @@ export const LongWorkReference: Story = {
     await expect(title.getAttribute('lang')).toBe(getLocale() === 'ja' ? null : 'ja');
     title.focus();
     await userEvent.tab();
-    const summary = reference.querySelector('summary')!;
-    await expect(summary).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
-    await expect(reference.querySelector('details')).toHaveAttribute('open');
-    for (const text of reference.querySelectorAll<HTMLElement>('a, code')) {
-      await expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth + 1);
-    }
+    await expect(reference.querySelector('[data-slot="resource-details"] button')).toHaveFocus();
+    const details = await openResourceDetails(reference, m.fictional_work_technical_details());
+    const code = details.getByText(characterProfileFixture().work.id);
+    await expect(code).toBeVisible();
+    await expect(code.scrollWidth).toBeLessThanOrEqual(code.clientWidth + 1);
+    await userEvent.keyboard('{Escape}');
+    await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
   },
 };

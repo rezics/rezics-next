@@ -2020,7 +2020,7 @@
   "classification_create_blocked_unadmitted": "Esta versión ya no permite este Type para el campo. Se conservan los calificadores y las evidencias que introdujiste.",
   "classification_create_cancel": "Volver sin crear",
   "classification_create_cancel_confirm": "¿Volver sin crear este concepto? Los términos introducidos aquí se descartan. Se conserva el borrador de la clasificación.",
-  "classification_create_cancel_return": "Seguir creando",
+  "classification_create_cancel_return": "Omitir este concepto",
   "classification_create_choose": "Elegir este concepto",
   "classification_create_context": "Clasificación prevista: {relation}. Origen: {source}. Solo es contexto; no se copia al concepto nuevo.",
   "classification_create_created_identity": "Se ha creado {label} ({type}). Elígelo para rellenar el destino abierto.",

@@ -2,8 +2,7 @@ import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { ListRowLink } from '@rezics/ui/list-row';
+import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useMemo, type MouseEvent, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -100,34 +99,38 @@ function AssociationStatement({
   const showValue = row.statement.value.type !== 'value' || row.statement.value.content !== target;
   return (
     <div className="space-y-3 text-sm">
-      {showValue && (
-        <div>
-          <p lang={read.labels[row.statement.property.id]?.lang ?? undefined} className="text-muted-foreground">
-            {read.labels[row.statement.property.id]?.text || m.subject_value_unlabelled({}, o)}
-          </p>
-          <CandidateValue snak={row.statement} related={row.related} locale={locale} link={link} />
-        </div>
-      )}
-      {row.statement.qualifiers.map((snak, index) => {
-        const unadmitted = admitted && !admitted.includes(snak.property.id);
-        const age = snak.property.data_type === 'quantity' && snak.property.id !== spoilerProperty;
-        const role = snak.property.id === appearanceRoleProperty;
-        return (
-          <div
-            key={index}
-            data-qualifier={snak.property.id}
-            data-appearance-age={age ? 'true' : undefined}
-            data-appearance-role={role ? 'true' : undefined}
-            data-unadmitted={unadmitted ? 'true' : undefined}
-          >
-            <p lang={read.labels[snak.property.id]?.lang ?? undefined} className="text-muted-foreground">
-              {read.labels[snak.property.id]?.text || m.subject_value_unlabelled({}, o)}
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2 sm:gap-x-6">
+        {showValue && (
+          <div>
+            <p lang={read.labels[row.statement.property.id]?.lang ?? undefined} className="text-muted-foreground">
+              {read.labels[row.statement.property.id]?.text || m.subject_value_unlabelled({}, o)}
             </p>
-            <CandidateValue snak={snak} related={row.related} locale={locale} link={link} />
-            {unadmitted && <p className="text-muted-foreground">{m.character_relationships_field_unreleased({}, o)}</p>}
+            <CandidateValue snak={row.statement} related={row.related} locale={locale} link={link} />
           </div>
-        );
-      })}
+        )}
+        {row.statement.qualifiers.map((snak, index) => {
+          const unadmitted = admitted && !admitted.includes(snak.property.id);
+          const age = snak.property.data_type === 'quantity' && snak.property.id !== spoilerProperty;
+          const role = snak.property.id === appearanceRoleProperty;
+          return (
+            <div
+              key={index}
+              data-qualifier={snak.property.id}
+              data-appearance-age={age ? 'true' : undefined}
+              data-appearance-role={role ? 'true' : undefined}
+              data-unadmitted={unadmitted ? 'true' : undefined}
+            >
+              <p lang={read.labels[snak.property.id]?.lang ?? undefined} className="text-muted-foreground">
+                {read.labels[snak.property.id]?.text || m.subject_value_unlabelled({}, o)}
+              </p>
+              <CandidateValue snak={snak} related={row.related} locale={locale} link={link} />
+              {unadmitted && (
+                <p className="text-muted-foreground">{m.character_relationships_field_unreleased({}, o)}</p>
+              )}
+            </div>
+          );
+        })}
+      </div>
       {descriptorFailed && <p role="status">{m.character_relationships_descriptor_unavailable({}, o)}</p>}
       {!!row.statement.references.length && (
         <details className="space-y-2">
@@ -152,7 +155,7 @@ function AssociationStatement({
           ))}
         </details>
       )}
-      {onCorrect && (
+      {onCorrect && !descriptorFailed && (
         <Button
           className={characterRelationshipsActionClass}
           variant="outline"
@@ -231,13 +234,16 @@ export function CharacterRelationshipsGroups({
       }
     >
       {onSelectStream && (
-        <a
-          className={`${characterRelationshipsLinkClass} text-xl`}
-          lang={title.lang ?? undefined}
-          href={subjectHref({ id, label: title.text }, locale).href}
-        >
-          {title.text || m.subject_value_unlabelled({}, o)}
-        </a>
+        <h2>
+          <ContentItemTitleLink
+            stretch={false}
+            className={`${characterRelationshipsLinkClass} text-xl`}
+            lang={title.lang ?? undefined}
+            href={subjectHref({ id, label: title.text }, locale).href}
+          >
+            {title.text || m.subject_value_unlabelled({}, o)}
+          </ContentItemTitleLink>
+        </h2>
       )}
       {!read.streams.length && (
         <p ref={sliceStatus} role="status" tabIndex={-1}>
@@ -352,24 +358,23 @@ export function CharacterRelationshipsGroups({
               const level = row.statement ? spoilerLevel(row.statement) : 0;
               const item = (
                 <>
-                  {row.summary && (
-                    <ListRowLink
-                      href={subjectHref({ id: row.summary.id, label: row.summary.label?.value ?? '' }, locale).href}
-                      lang={row.summary.label?.language}
-                      aria-labelledby={headingId}
-                      onClick={(event) => onTargetVisit?.(row, event)}
-                    >
-                      {row.summary.label?.value || m.subject_value_unlabelled({}, o)}
-                    </ListRowLink>
-                  )}
                   <ContentItemHeading
+                    level={onSelectStream ? 3 : 2}
                     id={headingId}
                     lang={row.summary?.label?.language}
                     className="font-sans text-[17px] leading-snug font-semibold whitespace-normal [overflow-wrap:anywhere] sm:text-lg md:text-xl"
                   >
-                    {row.summary
-                      ? row.summary.label?.value || m.subject_value_unlabelled({}, o)
-                      : m.character_relationships_vanished({}, o)}
+                    {row.summary ? (
+                      <ContentItemTitleLink
+                        href={subjectHref({ id: row.summary.id, label: row.summary.label?.value ?? '' }, locale).href}
+                        className="hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                        onClick={(event) => onTargetVisit?.(row, event)}
+                      >
+                        {row.summary.label?.value || m.subject_value_unlabelled({}, o)}
+                      </ContentItemTitleLink>
+                    ) : (
+                      m.character_relationships_vanished({}, o)
+                    )}
                   </ContentItemHeading>
                   {stream.kind === 'appearance' && onSelectWork && read.rows.length > 1 && (selected || !vanished) && (
                     <Button
@@ -434,6 +439,7 @@ export function CharacterRelationshipsGroups({
                       <SpoilerBlur
                         label={m.character_relationships_spoiler_show({}, o)}
                         hideLabel={m.character_relationships_spoiler_hide({}, o)}
+                        resetKey={row.statement?.rezics?.revision}
                         defer
                       >
                         {item}

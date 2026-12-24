@@ -21,7 +21,6 @@ import {
   voicePersonId,
 } from '../../../kernel/fake/character-relationships';
 import { relationFixture } from '../../../kernel/fake/catalogue-relations';
-import { characterType } from '../../../features/catalogue/character-profile';
 import { candidateContext } from '../../../subject/candidates';
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
@@ -39,45 +38,6 @@ type Scenario =
   | 'denied'
   | 'changed'
   | 'late';
-
-function makeVoiceRead(read: CharacterRelationshipsRead): CharacterRelationshipsRead {
-  if (!read.ok) return read;
-  const row = read.rows[0];
-  const statement = row?.statement;
-  if (!row || !statement) return read;
-  const voice = read.streams.find((stream) => stream.property === 'wdt:P725');
-  if (!voice) return read;
-  return {
-    ...read,
-    stream: voice,
-    rows: [
-      {
-        ...row,
-        statement: {
-          ...statement,
-          property: { id: 'wdt:P725', data_type: 'wikibase-item' },
-          value: { type: 'value', content: voicePersonId },
-          qualifiers: [
-            {
-              property: { id: 'wdt:P453', data_type: 'wikibase-item' },
-              value: { type: 'value', content: characterRelationshipsId },
-            },
-          ],
-        },
-        related: {
-          ...row.related,
-          [voicePersonId]: { type: 'schema:Person', labels: { en: 'Mika Voice' } },
-          [characterRelationshipsId]: { type: characterType, labels: { en: 'The traveler' } },
-        },
-      },
-    ],
-    labels: {
-      ...read.labels,
-      'wdt:P725': { text: 'Voice actor', lang: 'en' },
-      'wdt:P453': { text: 'Character', lang: 'en' },
-    },
-  };
-}
 
 function VisitExample({ scenario = 'appearance' }: { scenario?: Scenario }) {
   const locale = getLocale();
@@ -103,10 +63,15 @@ function VisitExample({ scenario = 'appearance' }: { scenario?: Scenario }) {
   };
   useEffect(() => {
     let active = true;
-    const stream = scenario === 'withheld' ? `forward:${fixture.identityProperty}` : undefined;
+    const stream =
+      scenario === 'voice'
+        ? 'inverse:wdt:P725'
+        : scenario === 'withheld'
+          ? `forward:${fixture.identityProperty}`
+          : undefined;
     void fixture.transport.read(stream).then((result) => {
       if (!active) return;
-      let current = scenario === 'voice' ? makeVoiceRead(result) : result;
+      let current = result;
       if (current.ok && scenario === 'changed')
         current = { ...current, rows: current.rows.filter((row) => row.holder !== appearanceWorkA) };
       if (current.ok && (scenario === 'appearance' || scenario === 'late'))
@@ -182,7 +147,7 @@ function VisitExample({ scenario = 'appearance' }: { scenario?: Scenario }) {
               </Button>
             </div>
           )}
-          {savedVisit && (
+          {savedVisit?.focus && !activeVisit && (
             <Button variant="outline" onClick={() => setRestoringVisit(savedVisit)}>
               Return to relationship
             </Button>

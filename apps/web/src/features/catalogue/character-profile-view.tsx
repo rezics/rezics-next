@@ -20,15 +20,16 @@ import type { RelationTransport } from '../../subject/relation-candidates';
 import { SubjectFacts } from './subject-facts-view';
 import type { FactsTransport } from './subject-facts';
 import { EditorFailure, PartValue } from './statement-editor-view';
-import { SubjectTermsEntry } from './subject-terms-entry';
-import { AuthoredFieldEntry } from './authored-field-entry';
+import { WorkIdentity, workLink } from './work-identity';
+import { WorkSections } from './work-sections';
+import { catalogueEntries } from './catalogue-entry';
 import { RelationEditor } from './relation-editor';
 import { FictionalReferenceDetails, FictionalWorkReference } from './fictional-work-reference';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
 import { CatalogueCurrentReading } from './editor-lifetime';
 import type { CreateResult } from './create-subject';
 import { CharacterProfileCreate } from './character-profile-create';
-import { profileTarget, ProfileSections } from './profile-sections';
+import { profileTarget } from './profile-sections';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { correctionProposalAvailability } from './statement-editor';
 import { CharacterClassifications, classificationFields } from './character-profile-classification';
@@ -162,31 +163,35 @@ function CharacterProfileLive({
       reloadInFlight.current = false;
       if (!mounted.current) return;
       setReloadPending(false);
-      const intent = reloadFocusIntent.current;
-      reloadFocusIntent.current = null;
-      const current = currentReloadContext.current;
-      if (
-        !intent ||
-        intent.id !== current.id ||
-        intent.work !== current.work ||
-        intent.context !== current.context ||
-        intent.realm !== current.realm ||
-        intent.locale !== current.locale ||
-        intent.session !== current.session ||
-        intent.generation !== current.generation ||
-        !lifetime.active()
-      )
-        return;
-      const button = reloadButton.current;
-      if (button?.isConnected && !button.disabled) {
-        button.focus();
-      } else {
-        const result = reloadResult.current;
-        const outcome = result && !result.hidden ? result : reloadFailure.current;
-        if (outcome?.isConnected && !outcome.closest('[hidden]')) outcome.focus();
-      }
     }
   };
+  useLayoutEffect(() => {
+    // Reload moves between the admitted identity and the recovery header.
+    if (reloadPending || query.isFetching || reloadInFlight.current) return;
+    const intent = reloadFocusIntent.current;
+    reloadFocusIntent.current = null;
+    const current = currentReloadContext.current;
+    if (
+      !intent ||
+      intent.id !== current.id ||
+      intent.work !== current.work ||
+      intent.context !== current.context ||
+      intent.realm !== current.realm ||
+      intent.locale !== current.locale ||
+      intent.session !== current.session ||
+      intent.generation !== current.generation ||
+      !lifetime.active()
+    )
+      return;
+    const button = reloadButton.current;
+    if (button?.isConnected && !button.disabled) {
+      button.focus();
+    } else {
+      const result = reloadResult.current;
+      const outcome = result && !result.hidden ? result : reloadFailure.current;
+      if (outcome?.isConnected && !outcome.closest('[hidden]')) outcome.focus();
+    }
+  }, [reloadPending, query.isFetching, lifetime]);
   const current = retained.current;
   const character = current?.character;
   const label = pageText(character?.subject.labels, locale);
@@ -221,23 +226,93 @@ function CharacterProfileLive({
     measurements: m.character_measurements({}, o),
     identifiers: m.character_identifiers({}, o),
   };
+  const reloadFields = (
+    <Button
+      ref={reloadButton}
+      className="ui-control-sm"
+      size="sm"
+      variant="ghost"
+      aria-busy={reloadPending}
+      aria-disabled={reloadPending || query.isFetching}
+      onKeyDown={(event) => {
+        if (!reloadInFlight.current && (event.key === 'Enter' || event.key === ' '))
+          keyboardReloadActivation.current = true;
+      }}
+      onBlur={() => {
+        keyboardReloadActivation.current = false;
+        if (!reloadInFlight.current) reloadFocusIntent.current = null;
+      }}
+      onClick={(event) => {
+        const keyboard = keyboardReloadActivation.current || event.detail === 0;
+        keyboardReloadActivation.current = false;
+        void reload(keyboard);
+      }}
+    >
+      {m.correction_reload({}, o)}
+    </Button>
+  );
+  const editing = !!(canCorrect && character && publicHref);
+  const description = pageText(character?.subject.descriptions, locale);
+  const relationships = editing
+    ? catalogueEntries.characterRelationships({ id: character.subject.id, label: label.text, locale, work })
+    : undefined;
+  const authored =
+    editing &&
+    current.release.types[characterType]!.properties.includes('schema:abstract') &&
+    current.release.properties['schema:abstract']?.datatype === 'document'
+      ? catalogueEntries.authored({ id: character.subject.id, title: label.text, locale })
+      : undefined;
   return (
     <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 px-4 py-5 [overflow-wrap:anywhere] sm:px-6 sm:py-8">
-      {currentRead && character && (
-        <p className="text-sm font-medium text-muted-foreground">{m.character_title({}, o)}</p>
-      )}
-      <ViewHeadingActions
-        label={currentRead && character ? label.text || m.subject_value_unlabelled({}, o) : m.character_title({}, o)}
-        headingClassName="text-2xl sm:text-3xl"
-        actions={
-          currentRead &&
-          publicHref && (
-            <a href={publicHref} className={buttonVariants({ className: 'ui-control', variant: 'outline' })}>
-              {m.candidate_view_public({}, o)}
+      {editing ? (
+        <WorkIdentity
+          heading="h1"
+          actions={reloadFields}
+          subject={character.subject}
+          release={current.release}
+          locale={locale}
+          name={m.character_title({}, o)}
+          href={publicHref}
+          help={
+            <>
+              <DefinitionMeaning values={current.release.types[characterType]!.descriptions} locale={locale} />
+              <p>{m.character_terms_help({}, o)}</p>
+            </>
+          }
+        >
+          {relationships && (
+            <a className={workLink} href={relationships.href}>
+              {relationships.label}
             </a>
-          )
-        }
-      />
+          )}
+          {authored && (
+            <a className={workLink} href={authored.href}>
+              {authored.label}
+            </a>
+          )}
+        </WorkIdentity>
+      ) : (
+        <>
+          {currentRead && character && (
+            <p className="text-sm font-medium text-muted-foreground">{m.character_title({}, o)}</p>
+          )}
+          <ViewHeadingActions
+            label={
+              currentRead && character ? label.text || m.subject_value_unlabelled({}, o) : m.character_title({}, o)
+            }
+            headingClassName="text-2xl sm:text-3xl"
+            actions={
+              currentRead &&
+              publicHref && (
+                <a href={publicHref} className={buttonVariants({ className: 'ui-control', variant: 'outline' })}>
+                  {m.candidate_view_public({}, o)}
+                </a>
+              )
+            }
+          />
+          {reloadFields}
+        </>
+      )}
       {currentRead && character ? (
         <p className="max-w-prose text-sm leading-6 text-muted-foreground">
           {globalMutation ? m.correction_global({}, o) : m.character_visit_context({ context: current.context }, o)}
@@ -277,28 +352,6 @@ function CharacterProfileLive({
           <EditorFailure locale={locale} reason={query.data && !query.data.ok ? query.data.reason : 'unavailable'} />
         </div>
       )}
-      <Button
-        ref={reloadButton}
-        className={createActionClass}
-        variant="outline"
-        aria-busy={reloadPending}
-        aria-disabled={reloadPending || query.isFetching}
-        onKeyDown={(event) => {
-          if (!reloadInFlight.current && (event.key === 'Enter' || event.key === ' '))
-            keyboardReloadActivation.current = true;
-        }}
-        onBlur={() => {
-          keyboardReloadActivation.current = false;
-          reloadFocusIntent.current = null;
-        }}
-        onClick={(event) => {
-          const keyboard = keyboardReloadActivation.current || event.detail === 0;
-          keyboardReloadActivation.current = false;
-          void reload(keyboard);
-        }}
-      >
-        {m.correction_reload({}, o)}
-      </Button>
       {session === 'unavailable' ? (
         <EditorFailure reason="unavailable" locale={locale} />
       ) : (
@@ -318,9 +371,10 @@ function CharacterProfileLive({
         </a>
       )}
       {current && (
-        <div ref={reloadResult} hidden={!currentRead} tabIndex={-1} className="space-y-8">
+        <div ref={reloadResult} hidden={!currentRead} tabIndex={-1} className="space-y-4">
           {currentRead && character && (
-            <ProfileSections
+            <WorkSections
+              compact
               title={m.character_title({}, o)}
               locale={locale}
               sections={[
@@ -335,6 +389,11 @@ function CharacterProfileLive({
           )}
           <section id={sectionId + '-identity'} tabIndex={-1} className={profileTarget + ' space-y-3'}>
             <h2 className="text-xl font-semibold tracking-tight">{m.character_identity({}, o)}</h2>
+            {editing && description.text && (
+              <p lang={description.lang} dir="auto">
+                {description.text}
+              </p>
+            )}
             {!character && (
               <>
                 <p lang={pageText(current.release.types[characterType]!.labels, locale).lang}>
@@ -346,7 +405,8 @@ function CharacterProfileLive({
               </>
             )}
             {character ? (
-              currentRead && (
+              currentRead &&
+              !canCorrect && (
                 <>
                   {Object.entries(character.subject.descriptions).map(([language, text]) => (
                     <p key={language} lang={language} dir="auto" className="max-w-prose leading-7">
@@ -390,21 +450,6 @@ function CharacterProfileLive({
                     locale={locale}
                     {...(work ? { work } : {})}
                   />
-                  {canCorrect && (
-                    <nav
-                      className={identityActionsClass + ' border-t border-border pt-3'}
-                      aria-label={m.facts_other_editors({}, o)}
-                    >
-                      <SubjectTermsEntry id={character.subject.id} label={label.text} locale={locale} />
-                      {current.release.types[characterType]!.properties.includes('schema:abstract') &&
-                        current.release.properties['schema:abstract']?.datatype === 'document' && (
-                          <AuthoredFieldEntry id={character.subject.id} title={label.text} locale={locale} />
-                        )}
-                      <p className="max-w-prose text-sm leading-6 text-muted-foreground">
-                        {m.character_terms_help({}, o)}
-                      </p>
-                    </nav>
-                  )}
                 </>
               )
             ) : created ? (

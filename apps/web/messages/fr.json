@@ -2020,7 +2020,7 @@
   "classification_create_blocked_unadmitted": "Cette version n’autorise plus ce Type pour le champ. Les qualificatifs et les preuves que vous avez saisis sont conservés.",
   "classification_create_cancel": "Revenir sans créer",
   "classification_create_cancel_confirm": "Revenir sans créer ce concept ? Les termes saisis ici sont abandonnés. Le brouillon de classification est conservé.",
-  "classification_create_cancel_return": "Continuer la création",
+  "classification_create_cancel_return": "Ignorer ce concept",
   "classification_create_choose": "Choisir ce concept",
   "classification_create_context": "Classification prévue : {relation}. Source : {source}. Ceci n’est qu’un contexte et n’est pas copié dans le nouveau concept.",
   "classification_create_created_identity": "{label} ({type}) a été créé. Choisissez-le pour remplir la cible ouverte.",

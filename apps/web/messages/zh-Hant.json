@@ -2020,7 +2020,7 @@
   "classification_create_blocked_unadmitted": "此發布已不再允許這個 Type 用於此欄位。你輸入的限定條件與證據會保留。",
   "classification_create_cancel": "不建立並返回",
   "classification_create_cancel_confirm": "不建立此概念就返回嗎？在此輸入的用語會捨棄。分類草稿會保留。",
-  "classification_create_cancel_return": "繼續建立",
+  "classification_create_cancel_return": "不使用此概念",
   "classification_create_choose": "選擇此概念",
   "classification_create_context": "預定分類：{relation}。來源：{source}。僅供參考，不會複製到新概念。",
   "classification_create_created_identity": "已建立 {label}（{type}）。請選擇它，以填入尚未完成的目標。",

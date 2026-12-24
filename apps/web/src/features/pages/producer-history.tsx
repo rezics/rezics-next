@@ -73,6 +73,7 @@ function ProducerHistoryPageLive({
   const [part, setPart] = useState<EntityPickerSubject[]>([]);
   const nextInstance = useRef(0);
   const sliceHeading = useRef<HTMLHeadingElement>(null);
+  const recoveryAction = useRef<HTMLButtonElement>(null);
   const readFocus = useConsentFocus();
   const correctionRefresh = useRef<number | undefined>(undefined);
   const focusAfterClose = useRef<{ target: HTMLElement; revision: number } | undefined>(undefined);
@@ -131,8 +132,8 @@ function ProducerHistoryPageLive({
       readFocus.begin(
         event,
         () => reader.owned(revision),
-        admittedFocus,
-        () => reader.admitted(revision),
+        () => recoveryAction.current ?? admittedFocus(),
+        () => !!recoveryAction.current || reader.admitted(revision),
       );
     void pending;
   }
@@ -199,6 +200,7 @@ function ProducerHistoryPageLive({
     if (!draft || !lifetime.active()) return;
     readFocus.cancel();
     if (correctionCurrent) focusAfterClose.current = { target: draft.returnFocus, revision: draft.revision };
+    else if (recoveryAction.current) recoveryAction.current.focus();
     setDraft(undefined);
   }
   const failed =
@@ -239,11 +241,21 @@ function ProducerHistoryPageLive({
         {failure && (
           <div className="flex flex-wrap gap-2">
             {failure.reason === 'unavailable' && (
-              <Button className={actionClass} variant="outline" onClick={(event) => load(slice.intent, event)}>
+              <Button
+                ref={recoveryAction}
+                className={actionClass}
+                variant="outline"
+                onClick={(event) => load(slice.intent, event)}
+              >
                 {m.producer_history_retry({}, o)}
               </Button>
             )}
-            <Button className={actionClass} variant="outline" onClick={(event) => load(reader.restart(), event)}>
+            <Button
+              ref={failure.reason === 'unavailable' ? undefined : recoveryAction}
+              className={actionClass}
+              variant="outline"
+              onClick={(event) => load(reader.restart(), event)}
+            >
               {m.producer_history_restart({}, o)}
             </Button>
           </div>
@@ -425,7 +437,7 @@ function ProducerHistoryPageLive({
               <Button className={actionClass} variant="outline" onClick={closeDraft}>
                 {m.producer_history_retired_close({}, o)}
               </Button>
-              {!busy && (
+              {!busy && !failure && (
                 <Button className={actionClass} variant="outline" onClick={(event) => load(reader.restart(), event)}>
                   {m.producer_history_restart({}, o)}
                 </Button>
