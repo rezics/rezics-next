@@ -749,6 +749,15 @@ test('Connect shares only reviewed values and withdraws fields without ending si
   const plain = await (await exchange(await login.decide([]))).json();
   expect(await info(plain.access_token)).toEqual({ sub });
   expect(await list()).toEqual([grant]);
+  const check = { action: 'check', account_id: person, client_id };
+  expect((await post('/connect/sharing', check, otherCookie)).status).toBe(409);
+  expect(await (await post('/connect/sharing', check)).json()).toEqual({ account_id: person, client_id, grant });
+  const other = { ...check, client_id: 'app-00000000-0000-4000-8000-000000000001' };
+  expect(await (await post('/connect/sharing', other)).json()).toEqual({
+    account_id: person,
+    client_id: other.client_id,
+    grant: null,
+  });
   const change = { action: 'revoke', account_id: person, client_id, revision: grant.revision, retain: ['profile'] };
   const previous = await begin();
   expect((await post('/connect/sharing', change, otherCookie)).status).toBe(409);

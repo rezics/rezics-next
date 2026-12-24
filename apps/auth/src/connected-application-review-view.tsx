@@ -7,6 +7,7 @@ import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
 import { AuthButton as Button } from './button';
 import { authFocusClass } from './auth-task-view';
+import { SelectedAppSharing } from './sharing-view';
 import { sharingMessages } from './sharing-messages';
 import { ErrorAlert } from './alert';
 import { m } from './paraglide/messages.js';
@@ -88,7 +89,15 @@ function ChangesUnavailable({ unknown = false }: { unknown?: boolean }) {
   );
 }
 
-function ApplicationIdentity({ row, peers }: { row: GrantedConsent; peers?: string[] }) {
+function ApplicationIdentity({
+  row,
+  peers,
+  sharing = false,
+}: {
+  row: GrantedConsent;
+  peers?: string[];
+  sharing?: boolean;
+}) {
   const name = row.display_name?.trim();
   return (
     <div className="grid min-w-0 gap-1">
@@ -97,13 +106,15 @@ function ApplicationIdentity({ row, peers }: { row: GrantedConsent; peers?: stri
           {name ? <bdi>{name}</bdi> : <ClientIdentifier id={row.client_id} />}
         </h3>
         <span className="text-sm text-muted-foreground">
-          {row.pending_reduction
-            ? m.auth_inventory_consent_pending()
-            : row.status === 'unavailable'
-              ? m.auth_inventory_consent_unavailable()
-              : row.status === 'inactive'
-                ? m.auth_inventory_consent_inactive()
-                : permissionCount(row.granted.length)}
+          {sharing
+            ? m.auth_connected_sign_in()
+            : row.pending_reduction
+              ? m.auth_inventory_consent_pending()
+              : row.status === 'unavailable'
+                ? m.auth_inventory_consent_unavailable()
+                : row.status === 'inactive'
+                  ? m.auth_inventory_consent_inactive()
+                  : permissionCount(row.granted.length)}
         </span>
       </div>
       {name ? (
@@ -136,6 +147,7 @@ function ApplicationIdentity({ row, peers }: { row: GrantedConsent; peers?: stri
 
 export function ConnectedApplicationReviewView({
   account,
+  onSessionEnded,
   page,
   pending,
   reducing,
@@ -152,6 +164,7 @@ export function ConnectedApplicationReviewView({
   onReloadCurrent,
   onRetryPage,
   onFirstPage,
+  onCheckSharing,
   onSelect,
   onRemovePermission,
   onRestorePermission,
@@ -166,7 +179,10 @@ export function ConnectedApplicationReviewView({
   canRetryPage,
   focusReturnClientId,
   onFocusReturned,
-}: ConnectedApplicationReviewViewProps & { account?: PermissionActor | undefined }) {
+}: ConnectedApplicationReviewViewProps & {
+  account?: PermissionActor | undefined;
+  onSessionEnded?: (() => void) | undefined;
+}) {
   const sectionRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const focusReturned = useRef(onFocusReturned);
@@ -221,6 +237,24 @@ export function ConnectedApplicationReviewView({
     if (!selection || selection.consent.client_id !== row.client_id || preflight) return null;
     const single = row.granted.length === 1;
     const disconnect = isDeveloperClientId(row.client_id);
+    if (selection.sharing && account && disconnect) {
+      return (
+        <SelectedAppSharing
+          key={JSON.stringify([account.accountId, row.client_id])}
+          account={account}
+          clientId={row.client_id}
+          operation={selection.sharing.operation}
+          onSessionEnded={onSessionEnded}
+          identity={
+            <div className="flex gap-3">
+              <AppMark id={row.client_id} />
+              <ApplicationIdentity row={row} sharing />
+            </div>
+          }
+          onBack={onCancel}
+        />
+      );
+    }
     const removed = row.granted.filter((scope) => !selection.retained.includes(scope));
     return (
       <fieldset
@@ -255,7 +289,13 @@ export function ConnectedApplicationReviewView({
         {disconnect && !selection.confirming ? (
           <div className="text-sm">
             <p>{sharingMessages().connection}</p>
-            {sharing}
+            {account ? (
+              <Button variant="outline" className="mt-3" onClick={onCheckSharing}>
+                {m.auth_connected_check_sharing()}
+              </Button>
+            ) : (
+              sharing
+            )}
           </div>
         ) : null}
         {selection.retained.length ? (
@@ -544,5 +584,11 @@ export function ConnectedApplicationReview({
   account,
   ...options
 }: ConnectedApplicationReviewOptions & { account?: PermissionActor | undefined }) {
-  return <ConnectedApplicationReviewView account={account} {...useConnectedApplicationReview(options)} />;
+  return (
+    <ConnectedApplicationReviewView
+      account={account}
+      onSessionEnded={options.onSessionEnded}
+      {...useConnectedApplicationReview(options)}
+    />
+  );
 }

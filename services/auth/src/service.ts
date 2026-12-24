@@ -3627,7 +3627,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
               body,
               body.action === 'list'
                 ? ['action', 'after']
-                : ['action', 'account_id', 'client_id', 'revision', 'retain'],
+                : body.action === 'check'
+                  ? ['action', 'account_id', 'client_id']
+                  : ['action', 'account_id', 'client_id', 'revision', 'retain'],
             );
             const result = await connect.sharing(viewer, body);
             await recheck();

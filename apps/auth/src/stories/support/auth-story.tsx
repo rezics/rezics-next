@@ -1,5 +1,6 @@
 import { useLayoutEffect, type ReactNode } from 'react';
 import { AUTH_PAGE_OPERATION_CLIENT_ID, AUTH_PAGE_OPERATION_SCOPES } from '@rezics/auth-contract';
+import type { SharingTransport } from '../../sharing-request';
 import { AuthShell } from '../../frame';
 import { operationKeyFor, storePendingOrganizationHandle, type AccountSessionResult } from '../../account-operations';
 import { storePendingAccountOperationStepUp } from '../../account-operation-step-up';
@@ -98,11 +99,13 @@ export function AuthStory({
   mode = 'success',
   grants = defaultGrants,
   onConsent,
+  sharing,
   returning,
   returningSubmitted,
 }: {
   children: ReactNode;
   mode?: Mode;
+  sharing?: SharingTransport;
   onConsent?: (client: string, retained: string[]) => void;
   grants?: Pick<GrantedConsent, 'client_id' | 'display_name' | 'granted'>[];
   returning?: 'delete' | 'organization';
@@ -139,6 +142,12 @@ export function AuthStory({
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
       const path = url.pathname;
+      if (path === '/connect/sharing') {
+        const request = JSON.parse(String(init?.body));
+        if (!sharing) return Response.json(null, { status: 503 });
+        const result = await sharing(request, init?.signal ?? new AbortController().signal);
+        return Response.json(result.body, { status: result.ok ? 200 : result.status });
+      }
       const grant = grants.find((candidate) => path === '/consent/' + encodeURIComponent(candidate.client_id));
       if (grant)
         return Response.json({
@@ -200,7 +209,7 @@ export function AuthStory({
     return () => {
       globalThis.fetch = originalFetch;
     };
-  }, [mode, returning, grants, onConsent]);
+  }, [mode, returning, grants, onConsent, sharing]);
   return <AuthShell>{children}</AuthShell>;
 }
 

@@ -729,7 +729,7 @@ access ends. Sign-in, cancellation and recovery never opt the reader in.
 Open `/sharing` from Account, Connected apps or a recent sharing event. Each page shows up to 20 current
 approvals, the client, selected categories and local expiry. Actual reads may stop earlier. An approval
 does not show whether a copy was fetched. Confirm the account and client before reducing the selection
-or stopping all sharing. A confirmed change reloads the first page. If the operation is uncertain or the
+or stopping all sharing. A confirmed change here reloads the first page. If the operation is uncertain or the
 review changed, read the current list before deciding again. Disconnect in Security to end sign-in access.
 
 ## Recent security activity
@@ -912,7 +912,7 @@ each selected clients/consents request retains its existing one-native-page read
 
 Replacement reads remove old rows and details while visibly pending. Failed navigation retains its exact intended
 cursor/direction for deliberate retry; only an accepted response commits navigation. Reload retains the accepted
-cursor, and an expired cursor offers a separate explicit first-page restart. Identifiers and scopes stay selectable
+cursor. Offer first-page restart only on later pages or after a failed read. Identifiers and scopes stay selectable
 text; deliberate local clipboard copy reports success or failure only within its exact expanded observation.
 Lifetime retirement synchronously clears private DOM, details, feedback and cursor-bearing controls. Source replacement,
 unmount and late read/clipboard replies cannot restore retired data; fresh reads require the current parent lifetime.
@@ -955,8 +955,12 @@ the draft. Return focus by client ID, including a newly read-only row after a si
 row disappears, focus the page heading. An unknown result offers a read-only check and keeps the history
 notice. Announce the page count and keep the visible empty state and paging controls in the list.
 
-For a client in the reserved developer namespace, explain the sign-in identifier and link to
-[Manage sharing](#manage-sharing) for optional access. The app cannot act on the person's behalf. Removal leaves the current sessions intact. An acknowledged
+For a developer client, show **Sign-in**. An `openid` grant can coexist with a current sharing approval.
+Keep [Manage sharing](#manage-sharing) available for comparing apps. Inside one connection, **Check sharing
+for this app** reads only that account and client on demand. Require an exact reply even for an empty result.
+Show the approved categories and deadline, then review what to stop and keep. A confirmed change rechecks
+the same client. An uncertain outcome allows a fresh check without replay. Return to the same connected row
+and page. The app cannot act on the person's behalf. Disconnecting sign-in leaves current sessions intact. An acknowledged
 removal reloads exactly one `/consents` page at the accepted cursor and keeps its navigation history. The existing
 acknowledgement remains separate from the new observation. A signed-out read still clears private presentation.
 Other clients retain their session-ending removal confirmation, including ordinary clients with only `openid`.
@@ -1042,8 +1046,13 @@ current viewer session, target session, reviewed scopes and retained scopes to
 acknowledgement. A lost or malformed response requires an explicit reload. Sign out removes the last permission
 by ending that session. The page never receives a grant ID, access token or refresh credential.
 
-Sign out other sessions uses the current Security page's complete session window and native action advice.
-The review holds the shared Security operation boundary and binds the exact account and current session in memory.
+Show each device and its own sign-out action before the group actions. **Sign out everywhere** includes
+this browser and connected Vault devices. Encrypted local copies remain. **Sign out other sessions**
+keeps this browser signed in, even when the displayed list shows only one other session. Both reviews
+require the Security page's complete session window and native action advice.
+
+The review for **Sign out other sessions** holds the shared Security operation boundary and binds the
+exact account and current session in memory.
 Step-up returns to Security for a new review. The BFF checks the same account and session through the native
 Security page before sending one `POST /sessions/revoke-others` with `{ current_session_id }`. An exact
 `{ revoked_count }` confirms the number of other active sessions ended, including zero. A fresh private Security

@@ -223,7 +223,68 @@ test('unnamed applications keep their own permission, review target and focus th
   expect(fetchCalls).toEqual([]);
 });
 
-test('removing sign-in-only access keeps the session and rechecks just the current permissions page', async () => {
+test('same-name clients check the selected approval after a page move and refuse different clients or accounts', async () => {
+  const name = 'Book club';
+  const first = 'app-322d80a7-e56a-4090-a028-f9376eb1983f';
+  const client_id = 'app-b927cca5-d169-4d8d-b421-e797e6d44c1c';
+  const t = sharingMessages();
+  const target = { account_id: accountId, client_id };
+  const grant = {
+    name,
+    client_id,
+    revision: '9834ba3f-e652-49af-9c52-34f7b3d61f21',
+    claims: ['profile', 'reading_status'],
+    expires_at: '2026-12-19T15:01:20.000Z',
+  };
+  await mount(
+    sourceFor((cursor) =>
+      cursor === undefined
+        ? ready([consent('reader', 'Reader', ['openid'])], nextCursor)
+        : ready([consent(first, name, ['openid']), consent(client_id, name, ['openid'])]),
+    ),
+  );
+  await flush(() => click(m.auth_inventory_next()));
+  await waitText(name);
+  const replies = [
+    { ...target, account_id: 'other', grant: null },
+    { ...target, grant: { ...grant, client_id: first } },
+    { ...target, grant },
+    { ...target, revision: grant.revision, claims: ['profile'] },
+    { ...target, grant: { ...grant, claims: ['profile'], revision: 'e11e8935-f40e-4057-846d-923b7dc7832f' } },
+  ];
+  fetchHandler = async () => Response.json(replies.shift());
+  await flush(() =>
+    consentSection()!
+      .querySelector<HTMLButtonElement>('[data-review-client="' + client_id + '"]')!
+      .click(),
+  );
+  await flush(() => click(m.auth_connected_check_sharing()));
+  for (let i = 0; i < 2; i++) {
+    await waitText(t.unavailable);
+    expect(consentSection()!.textContent).not.toContain(t.empty);
+    expect(findButton(t.stopReading)).toBeNull();
+    await flush(() => click(m.auth_connected_refresh_sharing()));
+  }
+  await waitText(t.stopReading);
+  await flush(() => click(t.stopReading));
+  await flush(() => click(t.confirm));
+  await waitText(t.updated);
+  expect(consentSection()!.textContent).not.toContain(t.reading_status);
+  expect(consentSection()!.textContent).toContain(t.profile);
+  const check = { action: 'check', ...target };
+  expect(fetchCalls.map((call) => call.body)).toEqual([
+    check,
+    check,
+    check,
+    { action: 'revoke', ...target, revision: grant.revision, retain: ['profile'] },
+    check,
+  ]);
+  await flush(() => click(m.auth_security_connections()));
+  expect(document.activeElement?.getAttribute('data-review-client')).toBe(client_id);
+  expect(readCalls.map((call) => call.cursor)).toEqual([undefined, nextCursor]);
+});
+
+test('disconnecting developer sign-in keeps the session and rechecks just the current permissions page', async () => {
   const name = 'Book club';
   const clientId = 'app-a2644599-13e2-445c-943b-4817793b9cc8';
   const ordinary = consent('app-ordinary', 'Ordinary app', ['openid']);
@@ -238,9 +299,9 @@ test('removing sign-in-only access keeps the session and rechecks just the curre
   await flush(() => click(m.auth_inventory_cancel()));
   await flush(() => click(m.auth_inventory_next()));
   await waitText(name);
-  expect(consentSection()?.textContent).toContain(m.auth_connected_sign_in_only());
+  expect(consentSection()?.textContent).toContain(m.auth_connected_sign_in());
   await flush(() => click(m.auth_inventory_review_named({ name })));
-  expect(consentSection()?.querySelector('a[href="/sharing"]')?.textContent).toBe(sharingMessages().heading);
+  expect(consentSection()?.textContent).toContain(m.auth_connected_check_sharing());
   expect(consentSection()?.textContent).toContain(sharingMessages().connection);
   await flush(() => click(m.auth_connected_disconnect_named({ name })));
   expect(consentSection()?.textContent).toContain(m.auth_inventory_remove_signin_confirm());

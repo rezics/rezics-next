@@ -82,7 +82,7 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
         {pending ? <p>{m.auth_inventory_loading()}</p> : null}
         {failure ? <p>{failureText}</p> : null}
         {page ? (
-          <p>
+          <p className={!page.rows.length && !page.next ? 'sr-only' : undefined}>
             {m.auth_owned_page_count({ count: page.rows.length })}{' '}
             {page.next ? m.auth_owned_next_available() : m.auth_owned_no_next()}
           </p>
@@ -215,9 +215,11 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
               {m.auth_owned_reload()}
             </Button>
           ) : null}
-          <Button type="button" size="sm" variant="outline" disabled={pending} onClick={review.restart}>
-            {m.auth_owned_restart()}
-          </Button>
+          {review.canRestart ? (
+            <Button type="button" size="sm" variant="outline" disabled={pending} onClick={review.restart}>
+              {m.auth_owned_restart()}
+            </Button>
+          ) : null}
         </nav>
       ) : null}
     </section>

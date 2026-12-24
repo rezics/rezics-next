@@ -90,8 +90,10 @@ export async function approveSharing(
   return approval;
 }
 
-export async function listSharing(db: Pool, account: string, after: unknown) {
-  if (after !== undefined && (typeof after !== 'string' || !isDeveloperClientId(after))) refused();
+export async function listSharing(db: Pool, account: string, selection: { after: unknown } | { client: string }) {
+  const exact = 'client' in selection;
+  const key = exact ? selection.client : selection.after;
+  if (key !== undefined && (typeof key !== 'string' || !isDeveloperClientId(key))) refused();
   const { rows } = await db.query<{
     client_id: string;
     name: string;
@@ -101,14 +103,14 @@ export async function listSharing(db: Pool, account: string, after: unknown) {
   }>(
     `SELECT a.client_id,c.display_name AS name,a.connect_shared AS claims,a.connect_until AS expires_at,
       a.connect_revision AS revision FROM auth_consent a JOIN auth_client c USING(client_id)
-     WHERE a.account_id=$1 AND a.connect_until>CURRENT_TIMESTAMP AND a.client_id>$2
+     WHERE a.account_id=$1 AND a.connect_until>CURRENT_TIMESTAMP AND a.client_id ${exact ? '=' : '>'} $2
        AND a.connect_approval IS NOT NULL AND a.connect_revision IS NOT NULL
        AND a.scopes=ARRAY['openid']::text[] AND a.pending_reference IS NULL
        AND NOT c.disabled AND NOT c.erasure_fenced AND NOT c.first_party AND c.display_name_writer=1
        AND c.developer_app IS NOT NULL AND (c.developer_status='published' OR
          ((c."userId"=$1 OR c.developer_organization_revision IS NOT NULL) AND c.developer_status IN ('testing','submitted')))
      ORDER BY a.client_id LIMIT 21`,
-    [account, after ?? ''],
+    [account, key ?? ''],
   );
   const grants = rows.slice(0, 20).map((row) => {
     if (!validDeveloperClaims(row.claims) || !row.claims.length || !isDeveloperClientId(row.client_id)) refused(503);

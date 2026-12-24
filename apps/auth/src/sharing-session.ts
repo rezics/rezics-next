@@ -2,7 +2,9 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { DeveloperClaim } from '@rezics/auth-contract';
 import {
+  checkSharing,
   listSharing,
+  type SharingTarget,
   postSharing,
   stopSharing,
   type SharingChange,
@@ -10,6 +12,7 @@ import {
   type SharingPage,
   type SharingTransport,
 } from './sharing-request';
+import type { ConsentReviewOperation } from './security-inventory';
 
 type Position = (string | undefined)[];
 const first: Position = [undefined];
@@ -17,7 +20,13 @@ type Ready = SharingPage & { kind: 'ready'; position: Position; updated: boolean
 type View = Ready | { kind: 'loading' | 'stale' | 'unconfirmed' | 'signedOut' | 'denied' | 'unavailable' };
 const loading = { kind: 'loading' } as const;
 
-export function useSharing(transport: SharingTransport = postSharing) {
+export function useSharing(
+  transport: SharingTransport = postSharing,
+  target?: SharingTarget,
+  operation?: ConsentReviewOperation | null,
+) {
+  const client_id = target?.client_id;
+  const account_id = target?.account_id;
   const [view, setView] = useState<View>(loading);
   const [review, setReview] = useState<SharingChange | null>(null);
   const accepted = useRef<Ready | null>(null);
@@ -28,16 +37,20 @@ export function useSharing(transport: SharingTransport = postSharing) {
 
   const load = useCallback(
     async (position: Position, account?: string, change?: SharingChange, manual = true) => {
-      if (!visible.current || active.current) return;
+      if (!visible.current || active.current || (operation && !operation.isCurrent())) return;
       const controller = new AbortController();
       active.current = controller;
       accepted.current = null;
       initiator.current = manual ? document.activeElement : null;
       setView(loading);
       setReview(null);
+      const signal = operation?.signal ? AbortSignal.any([controller.signal, operation.signal]) : controller.signal;
       if (change) {
-        const result = await stopSharing(transport, controller.signal, change).catch(() => 'unconfirmed' as const);
-        if (active.current !== controller) return;
+        operation?.record('dispatched');
+        const result = await stopSharing(transport, signal, change).catch(() => 'unconfirmed' as const);
+        if (active.current !== controller || signal.aborted) return;
+        // A viewer change during the final session check can follow a committed write.
+        operation?.record(result === 'confirmed' ? 'acknowledged' : 'unknown');
         if (result !== 'confirmed') {
           active.current = null;
           setView({ kind: result });
@@ -46,8 +59,12 @@ export function useSharing(transport: SharingTransport = postSharing) {
       }
 
       // A successful change invalidates the reviewed revision and may move the page boundary.
-      const page = await listSharing(transport, controller.signal, position.at(-1)).catch(() => 'unavailable' as const);
-      if (active.current !== controller) return;
+      const page = await (
+        client_id !== undefined && account_id !== undefined
+          ? checkSharing(transport, signal, { client_id, account_id })
+          : listSharing(transport, signal, position.at(-1))
+      ).catch(() => 'unavailable' as const);
+      if (active.current !== controller || signal.aborted) return;
       active.current = null;
       if (typeof page === 'string') {
         setView({ kind: page });
@@ -59,7 +76,7 @@ export function useSharing(transport: SharingTransport = postSharing) {
         setView(ready);
       }
     },
-    [transport],
+    [transport, client_id, account_id, operation],
   );
 
   useLayoutEffect(() => {
@@ -132,8 +149,6 @@ export function useSharing(transport: SharingTransport = postSharing) {
         ? () => void load(view.position.slice(0, -1), view.account_id)
         : null,
     next:
-      view.kind === 'ready' && after
-        ? () => void load([...view.position.slice(-31), after], view.account_id)
-        : null,
+      view.kind === 'ready' && after ? () => void load([...view.position.slice(-31), after], view.account_id) : null,
   };
 }
