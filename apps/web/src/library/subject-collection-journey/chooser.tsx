@@ -1,6 +1,6 @@
 import { collectionItemCount } from '../../shell/collection-item-count';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { visibilityLabel } from '../collection-visibility-field';
 import { Check, Info, Library } from 'lucide-react';
@@ -46,6 +46,7 @@ type ChooserFocusIntent = {
   mount: object;
   control: HTMLElement;
   startingFocus: HTMLElement;
+  receiptId?: string | undefined;
 };
 
 type ReceivedFocusRegion = 'inspection' | 'rows' | 'other';
@@ -74,34 +75,10 @@ function isVisibleAndExposed(element: HTMLElement | null): element is HTMLElemen
   return true;
 }
 
-export function CollectionChooserPanel({
-  subject,
-  locale,
-  action,
-  readerHref,
-  receipt,
-  publicRows,
-  notice,
-  destinationChanged = false,
-  csrfToken,
-  admitted,
-  hydrated,
-  loaded,
-  collections,
-  next,
-  problem,
-  pending,
-  retry,
-  addedId,
-  current,
-  readPage,
-  onSelect,
-  onConfirm,
-}: {
+type ChooserProps = {
   subject: SubjectReference;
   locale: string;
   action: string;
-  readerHref: string;
   receipt?: CapturedChooserTarget | null;
   publicRows?: PublicCollectionRow[] | null;
   notice?: string | null;
@@ -120,7 +97,74 @@ export function CollectionChooserPanel({
   readPage: (cursor?: string) => Promise<ChooserCollectionsRead>;
   onSelect: (target: CapturedChooserTarget | null) => void;
   onConfirm: (collectionId: string) => void;
-}) {
+};
+
+// A refreshed collection list gets a new visit. Keep an accepted receipt and its focus across that refresh.
+export function CollectionChooserPanel({
+  visit,
+  readerHref,
+  ...props
+}: ChooserProps & { visit?: number; readerHref: string }) {
+  const receiptStatus = useRef<HTMLParagraphElement>(null);
+  const { addedId, receipt, locale } = props;
+  return (
+    <>
+      <ChooserVisit key={visit} {...props} receiptStatus={receiptStatus} />
+      {addedId ? (
+        <nav className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label={m.library_subject_heading()}>
+          <p
+            ref={receiptStatus}
+            tabIndex={-1}
+            role="status"
+            className="w-full rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          >
+            {m.library_subject_collection_added()}
+            {receipt?.id === addedId && receipt.visibility && <> · {audience(receipt.visibility)}</>}
+          </p>
+          <a
+            className={buttonVariants({
+              variant: 'link',
+              className: 'ui-control h-auto whitespace-normal wrap-anywhere',
+            })}
+            href={`/${encodeURIComponent(locale)}/collections/${encodeURIComponent(addedId)}`}
+          >
+            {m.library_subject_collection_open({
+              title: receipt?.id === addedId ? receipt.title : addedId,
+            })}
+          </a>
+          <a className={buttonVariants({ variant: 'link' })} href={readerHref}>
+            {m.library_subject_return_reader()}
+          </a>
+        </nav>
+      ) : null}
+    </>
+  );
+}
+
+function ChooserVisit({
+  subject,
+  locale,
+  action,
+  receiptStatus,
+  receipt,
+  publicRows,
+  notice,
+  destinationChanged = false,
+  csrfToken,
+  admitted,
+  hydrated,
+  loaded,
+  collections,
+  next,
+  problem,
+  pending,
+  retry,
+  addedId,
+  current,
+  readPage,
+  onSelect,
+  onConfirm,
+}: ChooserProps & { receiptStatus: RefObject<HTMLParagraphElement | null> }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const live = useRef(true);
   const version = useRef(0);
@@ -149,6 +193,14 @@ export function CollectionChooserPanel({
   const issueRef = useRef(issue);
   issueRef.current = issue;
   const received = useRef({ collections, next, loaded, problem });
+
+  // Confirmation removes its own button. Continue from this receipt before a list refresh retires the page.
+  useEffect(() => {
+    const intent = focusIntent.current;
+    if (!intent?.receiptId) return;
+    if (addedId === intent.receiptId) finishFocusIntent(intent, receiptStatus.current);
+    else if (!pending || addedId) focusIntent.current = null;
+  }, [addedId, pending, receiptStatus]);
 
   // External refresh replaces the received page, independently of the captured add target.
   // An in-flight explicit read already retires its page and installs its own response below.
@@ -225,6 +277,9 @@ export function CollectionChooserPanel({
       if (intent.control.contains(target) || intent.startingFocus.contains(target)) return;
       focusIntent.current = null;
     };
+    const cancelReceiptFocus = () => {
+      if (focusIntent.current?.receiptId) focusIntent.current = null;
+    };
     const onWindowBlur = () => {
       windowBlurred.current = true;
       focusIntent.current = null;
@@ -236,11 +291,15 @@ export function CollectionChooserPanel({
     };
     document.addEventListener('focusin', onFocusIn, true);
     document.addEventListener('pointerdown', onPointerDown, true);
+    document.addEventListener('keydown', cancelReceiptFocus, true);
+    document.addEventListener('wheel', cancelReceiptFocus, { capture: true, passive: true });
     window.addEventListener('blur', onWindowBlur);
     window.addEventListener('focus', onWindowFocus);
     return () => {
       document.removeEventListener('focusin', onFocusIn, true);
       document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', cancelReceiptFocus, true);
+      document.removeEventListener('wheel', cancelReceiptFocus, true);
       window.removeEventListener('blur', onWindowBlur);
       window.removeEventListener('focus', onWindowFocus);
     };
@@ -258,16 +317,16 @@ export function CollectionChooserPanel({
     if (isVisibleAndExposed(target)) target.focus();
   }
 
-  function beginFocusIntent(episode: number, control: HTMLElement) {
+  function beginFocusIntent(episode: number, control: HTMLElement, receiptId?: string) {
     const document = control.ownerDocument;
     const activeElement = document.activeElement;
     const startingFocus = activeElement instanceof HTMLElement ? activeElement : control;
-    const intent = { episode, mount: mountEpisode.current, control, startingFocus };
+    const intent = { episode, mount: mountEpisode.current, control, startingFocus, receiptId };
     focusIntent.current = intent;
     return intent;
   }
 
-  function finishFocusIntent(intent: ChooserFocusIntent) {
+  function finishFocusIntent(intent: ChooserFocusIntent, target: HTMLElement | null = heading.current) {
     if (focusIntent.current !== intent) return;
     focusIntent.current = null;
     const document = intent.control.ownerDocument;
@@ -280,9 +339,10 @@ export function CollectionChooserPanel({
       intent.mount === mountEpisode.current &&
       intent.episode === version.current &&
       callbacks.current.current() &&
-      (activeElement === intent.startingFocus || activeElement === intent.control || sourceLostFocus)
+      (activeElement === intent.startingFocus || activeElement === intent.control || sourceLostFocus) &&
+      isVisibleAndExposed(target)
     )
-      focusVisibleHeading();
+      target.focus();
   }
 
   function rowCurrent(source: BoundCollectionPage<ChooserCollectionRow>, row: ChooserCollectionRow, episode: number) {
@@ -615,8 +675,11 @@ export function CollectionChooserPanel({
             type="button"
             disabled={!hydrated || !csrfToken || !admitted || pending || !selected.visibility || destinationChanged}
             aria-busy={pending || undefined}
-            onClick={() => {
+            onClick={(event) => {
               if (!callbacks.current.current() || !live.current || pending || addedId) return;
+              const button = event.currentTarget;
+              if (event.detail === 0 && button.ownerDocument.activeElement === button)
+                beginFocusIntent(version.current, button, selected.id);
               if (retry) retry();
               else onConfirm(selected.id);
             }}
@@ -628,28 +691,6 @@ export function CollectionChooserPanel({
                 : m.library_subject_add_confirm()}
           </Button>
         </div>
-      ) : null}
-      {addedId ? (
-        <nav className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label={m.library_subject_heading()}>
-          <p role="status" className="w-full">
-            {m.library_subject_collection_added()}
-            {receipt?.id === addedId && receipt.visibility && <> · {audience(receipt.visibility)}</>}
-          </p>
-          <a
-            className={buttonVariants({
-              variant: 'link',
-              className: 'ui-control h-auto whitespace-normal wrap-anywhere',
-            })}
-            href={`/${encodeURIComponent(locale)}/collections/${encodeURIComponent(addedId)}`}
-          >
-            {m.library_subject_collection_open({
-              title: receipt?.id === addedId ? receipt.title : addedId,
-            })}
-          </a>
-          <a className={buttonVariants({ variant: 'link' })} href={readerHref}>
-            {m.library_subject_return_reader()}
-          </a>
-        </nav>
       ) : null}
     </div>
   );
