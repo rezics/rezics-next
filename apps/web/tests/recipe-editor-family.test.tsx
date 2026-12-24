@@ -355,7 +355,7 @@ test('Recipe creation and current correction share complete frames with independ
     const current = section(b, longLabel);
     frame(current);
     expect(current.textContent).toContain(longValue);
-    expect(within(b).getByRole('link', { name: m.candidate_view_public() }).getAttribute('href')).toBe(
+    expect(within(b).getByRole('link', { name: 'Lentil soup' }).getAttribute('href')).toBe(
       `/en/subjects/${recipeId}/lentil-soup`,
     );
     expect(within(a).getByRole('link', { name: m.catalogue_create_search() }).getAttribute('href')).toBe('/en/search');

@@ -35,7 +35,7 @@ function RecipeEvidencePart({ part, read, locale }: { part: SnakInput; read: Sta
         {label.text || part.property.id}
       </dt>
       <dd className="min-w-0 space-y-1">
-        <code className="break-all">{part.property.id}</code>
+        <code className="block break-all text-xs text-muted-foreground">{part.property.id}</code>
         <PartValue part={part} read={read} locale={locale} />
       </dd>
     </div>
@@ -67,9 +67,10 @@ function RecipeAuthoredPreview({ statement, locale }: { statement: ReviewStateme
   const content = statement.value.type === 'value' ? statement.value.content : undefined;
   const authored =
     content && typeof content === 'object' && !Array.isArray(content)
-      ? (content as { language?: string; licence?: string; document?: unknown })
+      ? (content as { language?: string; licence?: string; document?: unknown; digest?: string })
       : undefined;
   const document = authored?.document;
+  const stored = typeof document === 'string' && typeof authored?.digest === 'string';
   if (!authored) return <p className="text-sm text-muted-foreground">{m.correction_error_required({}, o)}</p>;
   return (
     <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
@@ -82,16 +83,20 @@ function RecipeAuthoredPreview({ statement, locale }: { statement: ReviewStateme
               : m.correction_error_required({}, o)}
           </dd>
         </div>
-        <div className="min-w-0 space-y-1">
-          <dt className="text-muted-foreground">{m.subject_source_licence({}, o)}</dt>
-          <dd className="min-w-0">
-            {typeof authored.licence === 'string' && authored.licence
-              ? authored.licence
-              : m.correction_error_required({}, o)}
-          </dd>
-        </div>
+        {(!stored || authored.licence) && (
+          <div className="min-w-0 space-y-1">
+            <dt className="text-muted-foreground">{m.subject_source_licence({}, o)}</dt>
+            <dd className="min-w-0">
+              {typeof authored.licence === 'string' && authored.licence
+                ? authored.licence
+                : m.correction_error_required({}, o)}
+            </dd>
+          </div>
+        )}
       </dl>
-      {checkDocument(document) ? (
+      {stored ? (
+        <p className="text-muted-foreground">{m.candidate_value_unavailable({}, o)}</p>
+      ) : checkDocument(document) ? (
         <DocumentBody document={document} locale={locale} />
       ) : (
         <p role="status" className="text-sm">
@@ -246,7 +251,7 @@ export function RecipeCorrectionReview({
   read: StatementFieldsRead;
   locale: string;
   stale: boolean;
-  onJump: (target: string) => void;
+  onJump: (target: string, reference?: number) => void;
 }) {
   const o = { locale: locale as never };
   const label = pickText(row.definition.labels, locale);
@@ -279,7 +284,12 @@ export function RecipeCorrectionReview({
         <ContentItemFrame as="div" className="min-w-0 space-y-3">
           <h4 className="text-sm font-semibold text-muted-foreground">{m.recipe_review_current({}, o)}</h4>
           {current ? (
-            <RecipeAssertionPreview statement={current} definition={row.definition} read={read} locale={locale} />
+            <RecipeAssertionPreview
+              statement={{ ...current, references: [] }}
+              definition={row.definition}
+              read={read}
+              locale={locale}
+            />
           ) : (
             <p className="text-sm text-muted-foreground">{m.facts_no_value({}, o)}</p>
           )}
@@ -290,7 +300,7 @@ export function RecipeCorrectionReview({
         >
           <h4 className="text-sm font-semibold">{m.recipe_review_statement({}, o)}</h4>
           <RecipeAssertionPreview
-            statement={row.statement}
+            statement={{ ...row.statement, references: [] }}
             definition={row.definition}
             read={read}
             locale={locale}
@@ -298,6 +308,9 @@ export function RecipeCorrectionReview({
           />
         </ContentItemFrame>
       </div>
+      <Button type="button" variant="outline" className={wrap} onClick={() => onJump(row.id)}>
+        {m.facts_review_open_field({}, o)}
+      </Button>
       <ol className="min-w-0 divide-y divide-border text-sm" aria-label={m.correction_references({}, o)}>
         {groups.map((group, index) => (
           <li key={index} className="min-w-0 space-y-2 py-3">
@@ -305,7 +318,7 @@ export function RecipeCorrectionReview({
               {m.correction_references({}, o)} {index + 1} · {changeLabel[group.change]}
             </p>
             <div className="grid min-w-0 gap-3 @2xl:grid-cols-2">
-              {group.current && (
+              {group.change !== 'retained' && group.current && (
                 <div className="min-w-0 space-y-2">
                   <p className="font-medium text-muted-foreground">{m.recipe_review_current({}, o)}</p>
                   <RecipeReferenceGroup group={group.current} read={read} locale={locale} />
@@ -313,17 +326,23 @@ export function RecipeCorrectionReview({
               )}
               {group.next && (
                 <div className="min-w-0 space-y-2">
-                  <p className="font-medium">{m.recipe_review_statement({}, o)}</p>
+                  {group.change !== 'retained' && <p className="font-medium">{m.recipe_review_statement({}, o)}</p>}
                   <RecipeReferenceGroup group={group.next} read={read} locale={locale} />
+                  <Button
+                    type="button"
+                    variant="link"
+                    className={`${wrap} h-auto max-w-full whitespace-normal px-0 text-start wrap-anywhere`}
+                    aria-label={`${m.knowledge_reference_edit({}, o)} · ${m.correction_references({}, o)} ${index + 1}`}
+                    onClick={() => onJump(row.id, index)}
+                  >
+                    {m.knowledge_reference_edit({}, o)}
+                  </Button>
                 </div>
               )}
             </div>
           </li>
         ))}
       </ol>
-      <Button type="button" variant="outline" className={wrap} onClick={() => onJump(row.id)}>
-        {m.facts_review_open_field({}, o)}
-      </Button>
     </section>
   );
 }

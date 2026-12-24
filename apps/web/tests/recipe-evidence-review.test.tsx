@@ -98,6 +98,15 @@ test('authored current and proposed documents retain safe bodies and only suppli
   expect(html.match(new RegExp(m.recipe_original(), 'g'))).toHaveLength(1);
   expect(html).not.toContain(m.correction_error_required());
   expect(html).toContain('CC0-1.0');
+  source.value = part('unused', {
+    language: 'en',
+    document: crypto.randomUUID(),
+    digest: 'd'.repeat(64),
+  }).value;
+  const stored = render(<RecipeCorrectionReview {...props} row={{ ...props.row, source, original: true }} />);
+  expect(stored).toContain(m.candidate_value_unavailable());
+  expect(stored).not.toContain(m.correction_error_required());
+  expect(stored).not.toContain(m.correction_error_invalid_format());
   expect(html).toContain('schema:sameAs</code>');
   props.row.statement.value = part('unused', {
     language: 'en',

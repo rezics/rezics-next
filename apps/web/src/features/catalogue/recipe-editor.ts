@@ -123,13 +123,17 @@ function populatedSnak(part: { value: StatementInput['value'] }) {
   return part.value.type !== 'value' || content(part.value.content);
 }
 
+export function recipeEvidenceGroup(group: StatementInput['references'][number]) {
+  return group.parts.some(populatedSnak);
+}
+
 /** Empty citation scaffolds are omitted; typed zero, false and novalue remain. */
 export function recipeEvidence(statement: StatementInput): StatementInput {
   const next = structuredClone(statement);
   next.qualifiers = (next.qualifiers ?? []).filter(populatedSnak);
   next.references = next.references
-    .map((group) => ({ parts: group.parts.filter(populatedSnak) }))
-    .filter((group) => group.parts.length);
+    .filter(recipeEvidenceGroup)
+    .map((group) => ({ parts: group.parts.filter(populatedSnak) }));
   return next;
 }
 

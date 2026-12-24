@@ -162,7 +162,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
         search={async () => []}
       />,
     );
-    await until(() => loadCount === 1 && !!within(host).queryByRole('link', { name: m.candidate_view_public() }));
+    await until(() => loadCount === 1 && !!within(host).queryByRole('link', { name: 'Lentil soup' }));
     expect(window.document.activeElement).toBe(outside);
     const ingredient = 'schema:recipeIngredient';
     const cookTime = 'schema:cookTime';
@@ -235,7 +235,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     await until(() => loadCount === 2);
     outside.focus();
     await until(() => !currentIngredient.isConnected);
-    expect(within(host).queryByRole('link', { name: m.candidate_view_public() })).toBeNull();
+    expect(within(host).queryByRole('link', { name: 'Lentil soup' })).toBeNull();
     expect(within(host).queryByRole('heading', { name: untouchedLabel, level: 3 })).toBeNull();
     expect(ingredientDraft.isConnected).toBe(true);
     expect(secondIngredientDraft.isConnected).toBe(true);
@@ -258,7 +258,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     reads[0]!.resolve({ ok: false, reason: 'concealed' });
     await until(() => host.textContent!.includes(m.catalogue_create_concealed()));
     expect(window.document.activeElement).toBe(outside);
-    expect(within(host).queryByRole('link', { name: m.candidate_view_public() })).toBeNull();
+    expect(within(host).queryByRole('link', { name: 'Lentil soup' })).toBeNull();
     expect(sent).toHaveLength(2);
     await act(async () => oldCorrect());
     expect(window.document.activeElement).toBe(outside);
@@ -268,7 +268,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     reads[1]!.reject(new Error('reader unavailable'));
     await until(() => loadCount === 3 && host.textContent!.includes(m.correction_unavailable()));
     expect(window.document.activeElement).toBe(readRetry().parentElement);
-    expect(within(host).queryByRole('link', { name: m.candidate_view_public() })).toBeNull();
+    expect(within(host).queryByRole('link', { name: 'Lentil soup' })).toBeNull();
     expect(input(ingredientDraft, m.correction_value()).value).toBe(privateValue);
 
     const retiredRetry = queued(readRetry());
@@ -279,15 +279,13 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     await until(() => loadCount === 4);
     expect(readRetry().disabled).toBe(true);
     reads[2]!.resolve(initial);
-    await until(() => !!within(host).queryByRole('link', { name: m.candidate_view_public() }));
-    expect(window.document.activeElement).toBe(within(host).getByRole('heading', { level: 1 }));
+    await until(() => !!within(host).queryByRole('link', { name: 'Lentil soup' }));
+    expect(window.document.activeElement).toBe(within(host).getByRole('link', { name: 'Lentil soup' }));
     expect(methodDraft.isConnected).toBe(true);
     expect(methodEditor.textContent).toBe(privateMethod);
     expect(input(methodDraft, m.catalogue_create_language()).value).toBe('en');
     expect(input(methodDraft, m.subject_source_licence()).value).toBe('CC-BY-4.0');
-    expect(within(host).getByRole('link', { name: m.candidate_view_public() }).getAttribute('href')).toContain(
-      recipeId,
-    );
+    expect(within(host).getByRole('link', { name: 'Lentil soup' }).getAttribute('href')).toContain(recipeId);
     const untouchedHeadingCount = within(host).getAllByRole('heading', { name: untouchedLabel, level: 3 }).length;
     outside.focus();
     await act(async () => {
@@ -305,7 +303,7 @@ test('Recipe recovery retires current authority and keeps the private draft and 
     await click(cookTimeDraft, m.correction_retry());
     await until(() => sent.length === 3 && cookTimeDraft.textContent!.includes(m.correction_proposed()));
     expect(sent[2]).toEqual({ command: exactCommand, replay: true });
-    expect(window.document.activeElement).not.toBe(within(host).getByRole('heading', { level: 1 }));
+    expect(window.document.activeElement).not.toBe(within(host).getByRole('link', { name: 'Lentil soup' }));
 
     // Deliberate recovery lands on truthful non-field results; retired completions stay silent.
     for (const outcome of ['empty', 'concealed', 'unavailable', 'retired'] as const) {
