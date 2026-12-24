@@ -173,6 +173,10 @@ export declare function createCollectionReads(dependencies: PreviewPreparationDe
         id: string;
         title: string | null;
     }>;
+    readOwnedCuratedSummary: (viewer: Actor, id: string, deadline: number) => Promise<{
+        id: string;
+        title: string;
+    } | null>;
     readPrivateCopySelection: (viewer: AccountActor, collectionId: string, input: CollectionCopySelection, deadline: number) => Promise<CollectionCopyPreview>;
     readCollectionMetadataHistory: (viewer: Actor, id: string, options?: {
         cursor?: string | null;

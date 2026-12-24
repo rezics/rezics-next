@@ -952,25 +952,15 @@ export declare function DiscoveryPageSchema(): import("typebox").TObject<{
         state: import("typebox").TUnion<[import("typebox").TLiteral<"current">, import("typebox").TLiteral<"catching-up">, import("typebox").TLiteral<"unavailable">]>;
     }>>;
     viewerFacts: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TNull, import("typebox").TObject<{
-        state: import("typebox").TLiteral<"current">;
-        question: import("typebox").TUnion<[import("typebox").TObject<{
-            id: import("typebox").TString;
-            revision: import("typebox").TInteger;
-            grain: import("typebox").TString;
-            scale: import("typebox").TObject<{
-                min: import("typebox").TInteger;
-                max: import("typebox").TInteger;
-                displayStep: import("typebox").TInteger;
-            }>;
-            meaning: import("typebox").TString;
-        }>, import("typebox").TNull]>;
         rows: import("typebox").TArray<import("typebox").TObject<{
+            resolvedSubjectId: import("typebox").TOptional<import("typebox").TString>;
             rowKey: import("typebox").TString;
             subjectId: import("typebox").TString;
             entry: import("typebox").TUnion<[import("typebox").TObject<{
                 state: import("typebox").TLiteral<"present">;
                 incarnationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
                 entryState: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+                audience: import("typebox").TUnion<[import("typebox").TLiteral<"public">, import("typebox").TLiteral<"private">]>;
                 revision: import("typebox").TInteger;
                 bookCompleted: import("typebox").TOptional<import("typebox").TLiteral<true>>;
             }>, import("typebox").TObject<{
@@ -994,8 +984,19 @@ export declare function DiscoveryPageSchema(): import("typebox").TObject<{
                 state: import("typebox").TLiteral<"unavailable">;
                 reason: import("typebox").TUnion<[import("typebox").TLiteral<"scope">, import("typebox").TLiteral<"question">]>;
             }>]>;
-            resolvedSubjectId: import("typebox").TOptional<import("typebox").TString>;
         }>>;
+        state: import("typebox").TLiteral<"current">;
+        question: import("typebox").TUnion<[import("typebox").TObject<{
+            id: import("typebox").TString;
+            revision: import("typebox").TInteger;
+            grain: import("typebox").TString;
+            scale: import("typebox").TObject<{
+                min: import("typebox").TInteger;
+                max: import("typebox").TInteger;
+                displayStep: import("typebox").TInteger;
+            }>;
+            meaning: import("typebox").TString;
+        }>, import("typebox").TNull]>;
     }>, import("typebox").TObject<{
         state: import("typebox").TLiteral<"unavailable">;
         reason: import("typebox").TUnion<[import("typebox").TLiteral<"identity">, import("typebox").TLiteral<"currentness">, import("typebox").TLiteral<"response_limit">]>;

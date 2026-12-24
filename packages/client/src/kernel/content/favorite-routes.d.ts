@@ -7679,8 +7679,9 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                     response: {
                         200: {
                             entries: {
-                                id?: string;
-                                audience?: "private" | "public";
+                                id: string;
+                                audience: "private" | "public";
+                                savedAt: string;
                                 target: {
                                     threadId: string;
                                     postId: string | null;
@@ -7689,6 +7690,13 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                                     resourceKind: "collection" | "conversation" | "realm" | "subject" | "zone";
                                     resourceId: string;
                                     title: string | null;
+                                } | null;
+                                destination: {
+                                    kind: "favorites";
+                                } | {
+                                    kind: "collection";
+                                    id: string;
+                                    title: string;
                                 } | null;
                             }[];
                             next: string | null;
@@ -7794,8 +7802,6 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                 response: {
                     200: {
                         entries: {
-                            id?: string;
-                            audience?: "private" | "public";
                             target: {
                                 threadId: string;
                                 postId: string | null;

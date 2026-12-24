@@ -37,6 +37,8 @@ export declare function withReplayedRevision<T>(revisionId: string, read: () => 
 export type ViewerReactionKind = (typeof REACTION_KINDS)[number];
 /** Erased slots retain identity without disclosing bytes or a digest of erased text. */
 type AvailablePayload = Readonly<{
+    translations?: import('./post-languages.ts').PostLanguages;
+    translation?: import('./post-languages.ts').PostTranslation;
     availability: 'available';
     body: NonNullable<StoredItemView['body']>;
     sha256: string;
@@ -157,6 +159,8 @@ type Row = {
     board_purpose: 'discussion' | 'reviews' | null;
     pin_revision?: (typeof readBoardBatch)['~reylo']['element']['pin_revision'];
     vote_citation: StoredReviewCitations;
+    translations?: AvailablePayload['translations'] | null;
+    translation_body?: Buffer | null;
     review_tag_ids?: string[];
     platform_review_tag_ids?: string[];
     title: string | null;
@@ -185,6 +189,10 @@ type Key = {
     at: string;
     id: string;
 };
+export declare function ownReviewSelection(post: PostEntry): {
+    author: string[];
+    automatic: string[];
+} | undefined;
 export declare function publishedReviewTags(thread: ThreadView): ReadonlySet<string> | undefined;
 type ThreadPostSelectionWitness = Readonly<{
     interval: string;
@@ -396,7 +404,10 @@ export declare function readPost(dependencies: ContentReadDependencies, threadId
 export declare function readOwnDraftMetadata(dependencies: ContentReadDependencies, threadId: string, postId: string, context: ReadContext, retain?: RetainContentRead<NativeDraftMetadata>): Promise<Anchored<NativeDraftMetadata | null>>;
 /** Exact Post metadata follows the same native chain and current Access checks as
  * ordinary reads, while keeping canonical revision bytes out of the selected row. */
-export declare function readPostMetadata(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, revisionId?: RevisionId, retain?: RetainContentRead<NativePostMetadata>): Promise<Anchored<NativePostMetadata | null>>;
+export declare function readPostMetadata(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, revisionId?: RevisionId, retain?: RetainContentRead<NativePostMetadata>, subjectScope?: {
+    subjectId: string;
+    placeId: string;
+}): Promise<Anchored<NativePostMetadata | null>>;
 /** Current metadata under the same ancestry rules as the thread's reply list. */
 export declare function readThreadReplyMetadata(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, retain?: RetainContentRead<NativePostMetadata>): Promise<Anchored<NativePostMetadata | null>>;
 /** Retain the exact discussion and the candidate's complete read chain for one answer decision. */

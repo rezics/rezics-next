@@ -211,6 +211,8 @@ export type PostInput = Readonly<{
     mediaIds?: readonly MediaId[];
 }>;
 export type RevisionInput = Readonly<{
+    /** When supplied, body is the translation. The locked head supplies the original. */
+    translation?: import('./post-languages.ts').TranslationInput;
     threadId: ThreadId;
     /** Thread opening title, committed with this body revision. */
     title?: string;
@@ -251,6 +253,7 @@ export type Anchored<T> = Readonly<{
 export type ReadContext = Readonly<{
     actor: Actor;
     deadline: number;
+    translationRevisionId?: string;
 }>;
 export type Page<T> = Readonly<{
     entries: readonly T[];

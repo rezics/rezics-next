@@ -1,12 +1,13 @@
 import { type ModerationDirectoryDependencies } from './moderation-directory.ts';
 import { type ContentBoardDependencies } from './boards.ts';
+import { type SubjectThreadDependencies } from './subject-threads.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { createApp } from '../http/app.ts';
 import { type ContentCommandDependencies } from './commands.ts';
 import type { ContentRuntime } from './runtime.ts';
 import type { ReadingPageViewerActionRuntime } from './reading-page.ts';
 import { type ItemView, type PostEntry, type SubjectReactionKind } from './reads.ts';
-export type Dependencies = ContentCommandDependencies & ContentBoardDependencies & ContentRuntime & Pick<ModerationDirectoryDependencies, 'readModerationAuthority' | 'readModerationCandidates'> & Readonly<{
+export type Dependencies = ContentCommandDependencies & Pick<SubjectThreadDependencies, 'readFollowedAccounts'> & ContentBoardDependencies & ContentRuntime & Pick<ModerationDirectoryDependencies, 'readModerationAuthority' | 'readModerationCandidates'> & Readonly<{
     viewerActionRuntime?: () => ReadingPageViewerActionRuntime;
     now: () => number;
     id: () => string;
@@ -15754,6 +15755,16 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                 hasPoll?: true;
                                 answerSelectionEnabled?: true;
                                 reviewContext?: {
+                                    themes?: {
+                                        author: {
+                                            id: string;
+                                            name: string;
+                                        }[];
+                                        automatic: {
+                                            id: string;
+                                            name: string;
+                                        }[];
+                                    };
                                     source: {
                                         threadId: string;
                                         postId: string;
@@ -16190,6 +16201,11 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                     post: {
                         body: {
                             title?: string;
+                            translation?: {
+                                sourceLanguage: string;
+                                language: string;
+                                title?: string;
+                            };
                             visibility?: "draft" | "published";
                             body: import("@rezics/document").DocumentSnapshot;
                             licence?: string;
@@ -17981,6 +17997,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                             ratingQuestionId?: string;
                             stars?: string | number;
                             sort?: "newest" | "oldest";
+                            following?: "1";
                             reviewTotal?: "1";
                             cursor?: string;
                             limit?: string;
@@ -17989,6 +18006,7 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                         response: {
                             200: {
                                 sort?: "newest" | "oldest";
+                                following?: true;
                                 reviewTags?: {
                                     id: string;
                                     name: string;
@@ -18051,6 +18069,17 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                 errors: unknown;
                             };
                             401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
                                 type: unknown;
                                 title: unknown;
                                 status: number;
@@ -28914,6 +28943,306 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                 };
                                 error: never;
                             };
+                        };
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        "publication-places": {
+            ":placeId": {
+                "review-summaries": {
+                    ":subjectId": {
+                        get: {
+                            body: unknown;
+                            params: {
+                                placeId: string;
+                                subjectId: string;
+                            };
+                            query: {
+                                previewPostId?: string;
+                            };
+                            headers: unknown;
+                            response: {
+                                200: {
+                                    placeId: string;
+                                    subjectId: string;
+                                    article: {
+                                        postId: string;
+                                        revisionId: string;
+                                    } | null;
+                                    management?: {
+                                        selectionId: string | null;
+                                        canClear: boolean;
+                                    };
+                                };
+                                400: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                401: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                403: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                404: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                409: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                413: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                422: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                429: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                500: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                };
+                                503: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                            };
+                            error: never;
+                        };
+                    };
+                };
+            };
+        };
+    };
+} & {
+    v1: {
+        "publication-places": {
+            ":placeId": {
+                "review-summaries": {
+                    ":subjectId": {
+                        put: {
+                            body: {
+                                expectedSelectionId: string | null;
+                                article: {
+                                    postId: string;
+                                    revisionId: string;
+                                } | null;
+                            };
+                            params: {
+                                placeId: string;
+                                subjectId: string;
+                            };
+                            query: unknown;
+                            headers: {
+                                "idempotency-key": string;
+                            };
+                            response: {
+                                204: void;
+                                400: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                401: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                403: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                404: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                409: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                412: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                413: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                422: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                429: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                                500: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                };
+                                503: Response | {
+                                    type: unknown;
+                                    title: unknown;
+                                    status: number;
+                                    code: unknown;
+                                    retryable: unknown;
+                                    effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                    request_id: string;
+                                    detail: unknown;
+                                    errors: unknown;
+                                };
+                            };
+                            error: never;
                         };
                     };
                 };

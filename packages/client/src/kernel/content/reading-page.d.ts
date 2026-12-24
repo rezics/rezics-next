@@ -221,6 +221,16 @@ export declare function ReadingPageResponseSchema(): import("typebox").TObject<{
     hasPoll: import("typebox").TOptional<import("typebox").TLiteral<true>>;
     answerSelectionEnabled: import("typebox").TOptional<import("typebox").TLiteral<true>>;
     reviewContext: import("typebox").TOptional<import("typebox").TObject<{
+        themes: import("typebox").TOptional<import("typebox").TObject<{
+            author: import("typebox").TArray<import("typebox").TObject<{
+                id: import("typebox").TString;
+                name: import("typebox").TString;
+            }>>;
+            automatic: import("typebox").TArray<import("typebox").TObject<{
+                id: import("typebox").TString;
+                name: import("typebox").TString;
+            }>>;
+        }>>;
         source: import("typebox").TObject<{
             threadId: import("typebox").TString;
             postId: import("typebox").TString;
@@ -653,6 +663,16 @@ export declare function readContentReadingPage(dependencies: ReadingPageDependen
         hasPoll?: true;
         answerSelectionEnabled?: true;
         reviewContext?: {
+            themes?: {
+                author: {
+                    id: string;
+                    name: string;
+                }[];
+                automatic: {
+                    id: string;
+                    name: string;
+                }[];
+            };
             source: {
                 threadId: string;
                 postId: string;

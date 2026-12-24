@@ -8490,6 +8490,112 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
     };
 } & {
     v1: {
+        followedLibraryRecords: {
+            get: {
+                body: unknown;
+                params: {};
+                query: {
+                    subjectId: string;
+                };
+                headers: unknown;
+                response: {
+                    200: {
+                        subjectId: string;
+                        records: {
+                            accountId: string;
+                            handle: string;
+                            displayName: string | null;
+                            state: string;
+                            label: {
+                                value: string;
+                                language: string;
+                            };
+                        }[];
+                    };
+                    400: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                    401: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                    403: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                    404: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                    409: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                    422: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                    503: Response | {
+                        type: unknown;
+                        title: unknown;
+                        status: number;
+                        code: unknown;
+                        retryable: unknown;
+                        effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                        request_id: string;
+                        detail: unknown;
+                        errors: unknown;
+                    };
+                };
+                error: never;
+            };
+        };
+    };
+} & {
+    v1: {
         accounts: {
             ":accountId": {
                 libraryRecords: {
@@ -8857,6 +8963,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                     state: "present";
                                     incarnationId: string | null;
                                     entryState: string | null;
+                                    audience: "private" | "public";
                                     revision: number;
                                     bookCompleted?: true;
                                 } | {
@@ -13784,6 +13891,8 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 } | {
                                     status: "unavailable";
                                 };
+                                audience?: "private" | "public";
+                                transactionId?: string;
                             };
                         };
                         400: Response | {

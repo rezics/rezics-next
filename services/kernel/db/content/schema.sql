@@ -6443,6 +6443,8 @@ CREATE TABLE content.revision (
     post_id uuid NOT NULL,
     revision_id uuid NOT NULL,
     body bytea,
+    translations jsonb,
+    translation_body bytea,
     body_sha256 bytea,
     search_text text,
     licence text NOT NULL,
@@ -6459,10 +6461,11 @@ CREATE TABLE content.revision (
     CONSTRAINT revision_body_sha256_check CHECK ((octet_length(body_sha256) = 32)),
     CONSTRAINT revision_body_sha256_matches CHECK ((NOT (body_sha256 IS DISTINCT FROM sha256(body)))),
     CONSTRAINT revision_body_size_limit CHECK ((octet_length(body) <= 2097152)),
-    CONSTRAINT revision_check CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
-    CONSTRAINT revision_check1 CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
-    CONSTRAINT revision_check2 CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
-    CONSTRAINT revision_check3 CHECK ((((availability = 'erased'::text) AND (body IS NULL) AND (search_text IS NULL)) OR ((availability = 'available'::text) AND (body IS NOT NULL) AND (search_text IS NOT NULL)))),
+    CONSTRAINT revision_check CHECK (((availability <> 'erased'::text) OR ((translations IS NULL) AND (translation_body IS NULL)))),
+    CONSTRAINT revision_check1 CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
+    CONSTRAINT revision_check2 CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
+    CONSTRAINT revision_check3 CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
+    CONSTRAINT revision_check4 CHECK ((((availability = 'erased'::text) AND (body IS NULL) AND (search_text IS NULL)) OR ((availability = 'available'::text) AND (body IS NOT NULL) AND (search_text IS NOT NULL)))),
     CONSTRAINT revision_licence_size CHECK ((((char_length(licence) >= 1) AND (char_length(licence) <= 128)) AND ((licence ~ '^[A-Za-z0-9.+-]+$'::text) OR (licence ~ '^LicenseRef-[A-Za-z0-9.-]+$'::text)))),
     CONSTRAINT revision_media_ids_limit CHECK ((cardinality(media_ids) <= 32)),
     CONSTRAINT revision_media_routes_check CHECK (content.media_routes_match(route, media_ids)),
@@ -6473,6 +6476,7 @@ CREATE TABLE content.revision (
 )
 WITH (fillfactor='50');
 ALTER TABLE ONLY content.revision ALTER COLUMN body SET COMPRESSION lz4;
+ALTER TABLE ONLY content.revision ALTER COLUMN translation_body SET COMPRESSION lz4;
 
 
 --
@@ -6602,6 +6606,21 @@ CREATE TABLE content.subject_report_action (
     CONSTRAINT subject_report_action_check1 CHECK ((route = ((get_byte(uuid_send(action_id), 10) * 256) + get_byte(uuid_send(action_id), 11)))),
     CONSTRAINT subject_report_action_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT subject_report_action_security_revision_check CHECK ((security_revision > 0))
+);
+
+
+--
+-- Name: subject_review_summary; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.subject_review_summary (
+    route integer NOT NULL,
+    place_id uuid NOT NULL,
+    subject_id uuid NOT NULL,
+    selection_id uuid NOT NULL,
+    post_id uuid,
+    CONSTRAINT subject_review_summary_check CHECK ((route = ((get_byte(uuid_send(place_id), 10) * 256) + get_byte(uuid_send(place_id), 11)))),
+    CONSTRAINT subject_review_summary_check1 CHECK ((route = ((get_byte(uuid_send(selection_id), 10) * 256) + get_byte(uuid_send(selection_id), 11))))
 );
 
 
@@ -8570,6 +8589,14 @@ ALTER TABLE ONLY content.subject_reactor
 
 ALTER TABLE ONLY content.subject_report_action
     ADD CONSTRAINT subject_report_action_pkey PRIMARY KEY (route, subject_id);
+
+
+--
+-- Name: subject_review_summary subject_review_summary_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.subject_review_summary
+    ADD CONSTRAINT subject_review_summary_pkey PRIMARY KEY (route, place_id, subject_id);
 
 
 --

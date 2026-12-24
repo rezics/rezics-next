@@ -388,6 +388,10 @@ export declare function CONTENT_EVENTS(): {
         sourceEpoch: Type.TInteger;
         sourcePosition: Type.TString;
     }>;
+    readonly 'com.rezics.content.subject.review-summary.changed.v1': Type.TObject<{
+        subjectId: Type.TString;
+        actorId: Type.TString;
+    }>;
     readonly 'com.rezics.content.subject-thread.projected.v1': Type.TObject<{
         subjectId: Type.TString;
         threadId: Type.TString;

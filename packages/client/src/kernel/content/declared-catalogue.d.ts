@@ -387,6 +387,10 @@ export declare function contentDeclaredEvents(): Readonly<{
         sourceEpoch: Type.TInteger;
         sourcePosition: Type.TString;
     }>;
+    'com.rezics.content.subject.review-summary.changed.v1': Type.TObject<{
+        subjectId: Type.TString;
+        actorId: Type.TString;
+    }>;
     'com.rezics.content.subject-thread.projected.v1': Type.TObject<{
         subjectId: Type.TString;
         threadId: Type.TString;

@@ -2096,25 +2096,15 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                 reason: "currentness" | "identity" | "response_limit";
                                 retryable: boolean;
                             } | {
-                                state: "current";
-                                question: {
-                                    id: string;
-                                    revision: number;
-                                    grain: string;
-                                    scale: {
-                                        min: number;
-                                        max: number;
-                                        displayStep: number;
-                                    };
-                                    meaning: string;
-                                } | null;
                                 rows: {
+                                    resolvedSubjectId?: string;
                                     rowKey: string;
                                     subjectId: string;
                                     entry: {
                                         state: "present";
                                         incarnationId: string | null;
                                         entryState: string | null;
+                                        audience: "private" | "public";
                                         revision: number;
                                         bookCompleted?: true;
                                     } | {
@@ -2138,8 +2128,19 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
                                         state: "unavailable";
                                         reason: "question" | "scope";
                                     };
-                                    resolvedSubjectId?: string;
                                 }[];
+                                state: "current";
+                                question: {
+                                    id: string;
+                                    revision: number;
+                                    grain: string;
+                                    scale: {
+                                        min: number;
+                                        max: number;
+                                        displayStep: number;
+                                    };
+                                    meaning: string;
+                                } | null;
                             } | null;
                             collectionFollows?: {
                                 state: "signed-out";

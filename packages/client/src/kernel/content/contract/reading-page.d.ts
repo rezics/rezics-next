@@ -171,7 +171,15 @@ export type ReadingPagePublishedCitation = {
 } | {
     state: 'absent' | 'withheld';
 };
+type ReviewChoice = {
+    id: string;
+    name: string;
+};
 export type ReadingPageReviewContext = {
+    themes?: {
+        author: ReviewChoice[];
+        automatic: ReviewChoice[];
+    };
     source: {
         threadId: string;
         postId: string;
@@ -243,3 +251,4 @@ export type ReadingPageDocumentMedia<T extends ReadingPageBoundPresentation = Re
 export type ReadingPageDocumentPort<T extends ReadingPageBoundPresentation> = Readonly<{
     read(ids: readonly string[]): Promise<ReadingPageOptional<readonly T[]>>;
 }>;
+export {};

@@ -94,6 +94,7 @@ export declare function createNativeContentRealmApplication(producers: NativeRea
         }>[], context: Readonly<{
             actor: import("../reads.ts").Actor;
             deadline: number;
+            translationRevisionId?: string;
         }>) => Promise<{
             recent: Map<string, Readonly<{
                 state: 'current';

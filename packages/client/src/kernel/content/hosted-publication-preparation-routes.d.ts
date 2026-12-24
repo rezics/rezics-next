@@ -15743,6 +15743,16 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                 hasPoll?: true;
                                 answerSelectionEnabled?: true;
                                 reviewContext?: {
+                                    themes?: {
+                                        author: {
+                                            id: string;
+                                            name: string;
+                                        }[];
+                                        automatic: {
+                                            id: string;
+                                            name: string;
+                                        }[];
+                                    };
                                     source: {
                                         threadId: string;
                                         postId: string;
@@ -16179,6 +16189,11 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                     post: {
                         body: {
                             title?: string;
+                            translation?: {
+                                sourceLanguage: string;
+                                language: string;
+                                title?: string;
+                            };
                             visibility?: "draft" | "published";
                             body: import("@rezics/document").DocumentSnapshot;
                             licence?: string;
@@ -17970,6 +17985,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             ratingQuestionId?: string;
                             stars?: string | number;
                             sort?: "newest" | "oldest";
+                            following?: "1";
                             reviewTotal?: "1";
                             cursor?: string;
                             limit?: string;
@@ -17978,6 +17994,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                         response: {
                             200: {
                                 sort?: "newest" | "oldest";
+                                following?: true;
                                 reviewTags?: {
                                     id: string;
                                     name: string;
@@ -18040,6 +18057,17 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                 errors: unknown;
                             };
                             401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
                                 type: unknown;
                                 title: unknown;
                                 status: number;
@@ -39662,6 +39690,16 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                 hasPoll?: true;
                                 answerSelectionEnabled?: true;
                                 reviewContext?: {
+                                    themes?: {
+                                        author: {
+                                            id: string;
+                                            name: string;
+                                        }[];
+                                        automatic: {
+                                            id: string;
+                                            name: string;
+                                        }[];
+                                    };
                                     source: {
                                         threadId: string;
                                         postId: string;
@@ -40098,6 +40136,11 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                     post: {
                         body: {
                             title?: string;
+                            translation?: {
+                                sourceLanguage: string;
+                                language: string;
+                                title?: string;
+                            };
                             visibility?: "draft" | "published";
                             body: import("@rezics/document").DocumentSnapshot;
                             licence?: string;
@@ -41889,6 +41932,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             ratingQuestionId?: string;
                             stars?: string | number;
                             sort?: "newest" | "oldest";
+                            following?: "1";
                             reviewTotal?: "1";
                             cursor?: string;
                             limit?: string;
@@ -41897,6 +41941,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                         response: {
                             200: {
                                 sort?: "newest" | "oldest";
+                                following?: true;
                                 reviewTags?: {
                                     id: string;
                                     name: string;
@@ -41959,6 +42004,17 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                 errors: unknown;
                             };
                             401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
                                 type: unknown;
                                 title: unknown;
                                 status: number;

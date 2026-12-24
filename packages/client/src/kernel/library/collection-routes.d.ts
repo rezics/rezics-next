@@ -12269,6 +12269,7 @@ export declare function collectionRoutes(app: ReturnType<typeof definitionRoutes
                     post: {
                         body: {
                             subjectId: string;
+                            expectedVisibility?: "private" | "public" | "unlisted";
                             note?: string | null;
                             after?: string | null;
                         };

@@ -15929,6 +15929,16 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                 hasPoll?: true;
                                 answerSelectionEnabled?: true;
                                 reviewContext?: {
+                                    themes?: {
+                                        author: {
+                                            id: string;
+                                            name: string;
+                                        }[];
+                                        automatic: {
+                                            id: string;
+                                            name: string;
+                                        }[];
+                                    };
                                     source: {
                                         threadId: string;
                                         postId: string;
@@ -16365,6 +16375,11 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                     post: {
                         body: {
                             title?: string;
+                            translation?: {
+                                sourceLanguage: string;
+                                language: string;
+                                title?: string;
+                            };
                             visibility?: "draft" | "published";
                             body: import("@rezics/document").DocumentSnapshot;
                             licence?: string;
@@ -18156,6 +18171,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                             ratingQuestionId?: string;
                             stars?: string | number;
                             sort?: "newest" | "oldest";
+                            following?: "1";
                             reviewTotal?: "1";
                             cursor?: string;
                             limit?: string;
@@ -18164,6 +18180,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                         response: {
                             200: {
                                 sort?: "newest" | "oldest";
+                                following?: true;
                                 reviewTags?: {
                                     id: string;
                                     name: string;
@@ -18226,6 +18243,17 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                 errors: unknown;
                             };
                             401: Response | {
+                                type: unknown;
+                                title: unknown;
+                                status: number;
+                                code: unknown;
+                                retryable: unknown;
+                                effect_status: "applied" | "not_applicable" | "not_applied" | "unknown";
+                                request_id: string;
+                                detail: unknown;
+                                errors: unknown;
+                            };
+                            403: Response | {
                                 type: unknown;
                                 title: unknown;
                                 status: number;

@@ -8,6 +8,7 @@ export declare const viewerFactSchema: import("typebox").TObject<{
         state: import("typebox").TLiteral<"present">;
         incarnationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
         entryState: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+        audience: import("typebox").TUnion<[import("typebox").TLiteral<"public">, import("typebox").TLiteral<"private">]>;
         revision: import("typebox").TInteger;
         bookCompleted: import("typebox").TOptional<import("typebox").TLiteral<true>>;
     }>, import("typebox").TObject<{
@@ -53,6 +54,7 @@ export declare const viewerFactsResponseSchema: import("typebox").TUnion<[import
             state: import("typebox").TLiteral<"present">;
             incarnationId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
             entryState: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
+            audience: import("typebox").TUnion<[import("typebox").TLiteral<"public">, import("typebox").TLiteral<"private">]>;
             revision: import("typebox").TInteger;
             bookCompleted: import("typebox").TOptional<import("typebox").TLiteral<true>>;
         }>, import("typebox").TObject<{

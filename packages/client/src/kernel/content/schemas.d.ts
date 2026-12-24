@@ -291,6 +291,11 @@ export declare function PostInputSchema(): import("typebox").TObject<{
 }>;
 export declare function RevisionInputSchema(): import("typebox").TObject<{
     title: import("typebox").TOptional<import("typebox").TString>;
+    translation: import("typebox").TOptional<import("typebox").TObject<{
+        sourceLanguage: import("typebox").TString;
+        language: import("typebox").TString;
+        title: import("typebox").TOptional<import("typebox").TString>;
+    }>>;
     visibility: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"published">, import("typebox").TLiteral<"draft">]>>;
     body: import("typebox").TUnsafe<DocumentSnapshot>;
     licence: import("typebox").TOptional<import("typebox").TString>;
@@ -2699,6 +2704,7 @@ export declare const SubjectThreadsQuerySchema: import("typebox").TObject<{
     ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
     stars: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
     sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+    following: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
     reviewTotal: import("typebox").TOptional<import("typebox").TLiteral<"1">>;
     cursor: import("typebox").TOptional<import("typebox").TString>;
     limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
@@ -2782,6 +2788,7 @@ export declare function SubjectThreadCardSchema(): import("typebox").TUnsafe<Rea
 }>>;
 export declare function SubjectThreadsResponseSchema(): import("typebox").TObject<{
     sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+    following: import("typebox").TOptional<import("typebox").TLiteral<true>>;
     reviewTags: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
         id: import("typebox").TString;
         name: import("typebox").TString;
