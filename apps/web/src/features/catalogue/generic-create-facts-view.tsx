@@ -10,7 +10,7 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { quantityUnitLabel } from '../../subject/quantity-presentation';
 import { m } from '../../paraglide/messages.js';
@@ -43,7 +43,7 @@ import {
   type GenericCreateFact,
 } from './generic-create-facts';
 import type { InitialSubject } from './create-subject';
-import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
+import { CreateReviewEdit, CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import type { Violation } from '@rezics/definitions/validate';
 
 const wrap = 'ui-control';
@@ -261,7 +261,9 @@ function StatementReview({
   read,
   locale,
   targets,
+  edit,
 }: {
+  edit: ReactNode;
   statement: StatementInput;
   read: StatementFieldsRead;
   locale: string;
@@ -270,7 +272,10 @@ function StatementReview({
   const o = { locale: locale as never };
   return (
     <div className="min-w-0 space-y-3">
-      <p>{statementValue(statement, read, locale, targets)}</p>
+      <div className="flex min-w-0 items-start justify-between gap-2 wrap-anywhere">
+        <div className="min-w-0 pt-2">{statementValue(statement, read, locale, targets)}</div>
+        {edit}
+      </div>
       <p className="text-sm">
         {m.candidate_rank({}, o)}: {m.candidate_rank_normal({}, o)}
       </p>
@@ -303,6 +308,7 @@ export function GenericCreateReview({
   factTargets,
   locale,
   stale,
+  editableTargets,
   editTerm,
   onJump,
 }: {
@@ -312,6 +318,7 @@ export function GenericCreateReview({
   factTargets: Record<string, string>;
   locale: string;
   stale: boolean;
+  editableTargets: ReadonlySet<string>;
   editTerm: EditCreateTerm;
   onJump: (id: string) => void;
 }) {
@@ -340,7 +347,7 @@ export function GenericCreateReview({
   return (
     <section
       data-generic-create-review
-      className="min-w-0 space-y-4 border-t border-border pt-4"
+      className="@container min-w-0 space-y-4 border-t border-border pt-4"
       aria-label={m.catalogue_create_review_title({}, options)}
     >
       <ContentItemHeading level={2} className="text-lg font-semibold">
@@ -348,15 +355,18 @@ export function GenericCreateReview({
       </ContentItemHeading>
       <p className="text-sm text-muted-foreground">{m.people_profile_review_intro({}, options)}</p>
       {stale && <p role="status">{m.catalogue_create_review_stale({}, options)}</p>}
-      <div className="min-w-0 space-y-2">
-        <h3 className="text-sm font-semibold">{m.catalogue_create_type({}, options)}</h3>
-        <p lang={descriptor.labelLanguage ?? undefined}>{descriptor.label || item.type}</p>
-        <p>
-          <code className="break-all">{item.type}</code>
-        </p>
-        <Button type="button" variant="outline" className={wrap} onClick={() => onJump('create-type')}>
-          {m.people_profile_review_open({}, options)}
-        </Button>
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 pe-1 wrap-anywhere @lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] @lg:gap-x-4 @lg:ps-3">
+        <div className="min-w-0 @lg:contents">
+          <h3 className="text-sm font-semibold">{m.catalogue_create_type({}, options)}</h3>
+          <p className="flex flex-wrap items-baseline gap-x-2">
+            {descriptor.label && <bdi lang={descriptor.labelLanguage ?? undefined}>{descriptor.label}</bdi>}
+            <code dir="ltr" className={descriptor.label ? 'text-xs text-muted-foreground' : 'text-sm'}>{item.type}</code>
+          </p>
+        </div>
+        <CreateReviewEdit
+          label={`${m.people_profile_review_open({}, options)} · ${m.catalogue_create_type({}, options)}`}
+          edit={editableTargets.has('create-type') ? () => onJump('create-type') : undefined}
+        />
       </div>
       <CreateTermsReview
         terms={item}
@@ -384,15 +394,13 @@ export function GenericCreateReview({
                       read={read}
                       locale={locale}
                       targets={reviewTargets(holder)}
+                      edit={
+                        <CreateReviewEdit
+                          label={`${m.people_profile_review_open({}, options)} · ${label.text || property}${statements.length > 1 ? ` · ${index + 1}` : ''}`}
+                          edit={targetId && editableTargets.has(targetId) ? () => onJump(targetId) : undefined}
+                        />
+                      }
                     />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={wrap}
-                      onClick={() => onJump(targetId || `generic-fact-${holder}`)}
-                    >
-                      {m.people_profile_review_open({}, options)}
-                    </Button>
                   </div>
                 );
               })}

@@ -1,11 +1,38 @@
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Pencil } from 'lucide-react';
 import { useId, type ReactNode } from 'react';
 import { isLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import type { InitialSubject, TermDraft } from './create-subject';
 
 export type EditCreateTerm = (language: string, field: keyof TermDraft) => (() => void) | undefined;
+
+export function CreateReviewEdit({
+  label,
+  descriptionId,
+  edit,
+}: {
+  label: string;
+  descriptionId?: string;
+  edit: (() => void) | undefined;
+}) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="size-11 text-muted-foreground hover:text-foreground"
+      aria-label={label}
+      aria-describedby={descriptionId}
+      title={label}
+      disabled={!edit}
+      onClick={edit}
+    >
+      <Pencil aria-hidden className="size-4" />
+    </Button>
+  );
+}
 
 /** The multilingual identity in a prepared catalogue contribution. */
 export function CreateTermsReview({
@@ -61,30 +88,30 @@ export function CreateTermsReview({
             ),
           };
           return (
-            <li key={language} className="min-w-0 rounded-xl bg-muted/30 p-3 sm:px-4">
-              <dl className="space-y-3 [overflow-wrap:anywhere]">
+            <li key={language} className="@container min-w-0 rounded-xl bg-muted/30 py-1 ps-3 pe-1">
+              <dl className="divide-y divide-border/60 [overflow-wrap:anywhere]">
                 {(['language', 'label', 'description', 'aliases'] as const).map((field) => {
                   if (!values[field]) return null;
                   const edit = editTerm?.(language, field);
                   return (
-                    <div key={field} className="min-w-0 space-y-1 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-4">
+                    <div
+                      key={field}
+                      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-1 @lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] @lg:gap-x-4"
+                    >
                       <dt className="text-sm text-muted-foreground">{labels[field]}</dt>
-                      <dd id={field === 'language' ? languageId : undefined} className="min-w-0 text-sm sm:col-start-1">
+                      <dd
+                        id={field === 'language' ? languageId : undefined}
+                        className="col-start-1 min-w-0 text-sm @lg:col-start-2"
+                      >
                         {values[field]}
                       </dd>
                       {editTerm && (
-                        <dd className="min-w-0 sm:col-start-2 sm:row-span-2 sm:row-start-1 sm:self-center">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="ui-control-sm text-start sm:max-w-48"
-                            disabled={!edit}
-                            onClick={edit}
-                            aria-describedby={languageId}
-                          >
-                            {open} · {labels[field]}
-                          </Button>
+                        <dd className="col-start-2 row-span-2 row-start-1 self-start @lg:col-start-3 @lg:row-span-1">
+                          <CreateReviewEdit
+                            label={`${open} · ${labels[field]}`}
+                            descriptionId={languageId}
+                            edit={edit}
+                          />
                         </dd>
                       )}
                     </div>

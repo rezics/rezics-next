@@ -49,6 +49,7 @@ function ContributionLifecycleLive({
   locale,
   transport,
   onClear,
+  onVisibilityChange,
   landmarkLabel,
   restoreOnly = false,
   onClose,
@@ -57,6 +58,7 @@ function ContributionLifecycleLive({
   locale: string;
   transport: ContributionTransport;
   onClear: () => void | Promise<void>;
+  onVisibilityChange?: (visible: boolean) => void;
   landmarkLabel?: string;
   restoreOnly?: boolean;
   onClose?: () => void;
@@ -115,6 +117,7 @@ function ContributionLifecycleLive({
   function observe(next: ContributionAvailability, effect?: ContributionCommand['operation']) {
     session.current = next.session ?? session.current;
     setCurrent(next);
+    onVisibilityChange?.(next.subject === 'available' && next.candidate === 'available');
     const nextOperation = availableOperation(next);
     controls.current.operation = nextOperation;
     clearConfirmation();
@@ -165,6 +168,7 @@ function ContributionLifecycleLive({
     const focusIntent = resultFocus.start(event, lifetime.active);
     if (admission.kind === 'confirm') resultFocus.suppressCloseFocus.current = focusIntent !== null;
     running.current = true;
+    onVisibilityChange?.(false);
     setBusy(true);
     setFailure(undefined);
     try {
@@ -211,6 +215,7 @@ function ContributionLifecycleLive({
     if (running.current || pending.current) return;
     resultFocus.cancel();
     running.current = true;
+    onVisibilityChange?.(false);
     setBusy(true);
     controls.current.confirmation = null;
     setConfirmation(null);

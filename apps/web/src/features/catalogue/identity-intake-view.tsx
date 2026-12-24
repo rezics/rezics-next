@@ -212,7 +212,10 @@ export function IdentityIntakePanel({
     hit.labels[0] ?? { value: m.identity_intake_metadata_unavailable({}, options) };
 
   return (
-    <section aria-labelledby={headingId} className="min-w-0 scroll-mt-24 space-y-4 border-t border-border pt-4 wrap-anywhere">
+    <section
+      aria-labelledby={headingId}
+      className="min-w-0 scroll-mt-24 space-y-4 border-t border-border pt-4 wrap-anywhere"
+    >
       <div className="min-w-0 space-y-2">
         <h2 id={headingId} className="text-lg font-semibold">
           {m.identity_intake_heading({}, options)}
@@ -234,7 +237,13 @@ export function IdentityIntakePanel({
 
       <div id={inputId + '-matches'} className="flex min-w-0 scroll-mt-24 flex-wrap gap-2">
         {!retry ? (
-          <Button className="ui-control" variant={page ? 'outline' : 'default'} type="button" disabled={!validIntent || disabled || loading} onClick={() => void search()}>
+          <Button
+            className="ui-control"
+            variant={page ? 'outline' : 'default'}
+            type="button"
+            disabled={!validIntent || disabled || loading}
+            onClick={() => void search()}
+          >
             {loading ? m.identity_intake_searching({}, options) : m.identity_intake_search({}, options)}
           </Button>
         ) : null}
@@ -275,28 +284,27 @@ export function IdentityIntakePanel({
 
       {page?.results.length ? (
         <div role="region" aria-label={m.identity_intake_results({}, options)} className="min-w-0 space-y-3">
-          <h3 aria-live="polite" className="text-base font-semibold">{m.identity_intake_results({}, options)}</h3>
+          <h3 aria-live="polite" className="text-base font-semibold">
+            {m.identity_intake_results({}, options)}
+          </h3>
           <ul className="min-w-0 divide-y divide-border">
             {page.results.map((hit) => {
               const label = primaryLabel(hit);
+              const summaryLabel = hit.summary?.label;
               const alternateLabels = hit.labels.filter(
                 (entry) => entry.value !== label.value || entry.language !== label.language,
               );
               const typeLabel = hit.typeLabel ?? m.identity_intake_metadata_unavailable({}, options);
               const linkLabel = hit.labels[0]?.value ?? hit.summary?.label?.value ?? hit.id;
               const candidateId = `${panelId}-candidate-${encodeURIComponent(hit.id)}`;
+              const referenceId = `${candidateId}-reference`;
               const openActionId = `${candidateId}-open-action`;
               const newTabId = `${candidateId}-new-tab`;
-              const grain = hit.summary
-                ? hit.summary.creativeWork
-                  ? m.identity_intake_grain_work({}, options)
-                  : m.identity_intake_grain_item({}, options)
-                : m.identity_intake_grain_unavailable({}, options);
               const href = subjectHref({ id: hit.id, label: linkLabel }, locale).href;
               return (
                 <li key={hit.id} className="min-w-0 py-3 sm:py-4">
                   <article
-                    aria-labelledby={candidateId}
+                    aria-labelledby={`${candidateId} ${referenceId}`}
                     className="grid min-w-0 items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)] sm:gap-4"
                   >
                     <div className="min-w-0 space-y-1">
@@ -304,12 +312,22 @@ export function IdentityIntakePanel({
                         {label.value}
                       </h4>
                       <p className="break-words text-sm text-muted-foreground">
-                        {m.catalogue_create_type({}, options)}: {typeLabel} · {grain}
+                        {m.catalogue_create_type({}, options)}: {typeLabel}
+                        {hit.summary?.creativeWork && <> · {m.identity_intake_grain_work({}, options)}</>}
                       </p>
-                      {hit.summary?.label &&
-                        (hit.summary.label.value !== label.value || hit.summary.label.language !== label.language) && (
-                          <p lang={hit.summary.label.language} dir="auto" className="text-sm">
-                            {hit.summary.label.value}
+                      <p id={referenceId} className="text-xs text-muted-foreground">
+                        <span className="sr-only">{m.specialist_identity_subject_id({}, options)} </span>
+                        <code dir="ltr" className="select-text wrap-anywhere">
+                          {hit.id}
+                        </code>
+                      </p>
+                      {summaryLabel &&
+                        (summaryLabel.value !== label.value || summaryLabel.language !== label.language) &&
+                        !alternateLabels.some(
+                          (entry) => entry.value === summaryLabel.value && entry.language === summaryLabel.language,
+                        ) && (
+                          <p lang={summaryLabel.language} dir="auto" className="text-sm">
+                            {summaryLabel.value}
                           </p>
                         )}
                       {alternateLabels.length ? (
@@ -333,7 +351,7 @@ export function IdentityIntakePanel({
                     <a
                       className={buttonVariants({ className: 'ui-control', variant: 'outline' })}
                       href={href}
-                      aria-labelledby={`${candidateId} ${openActionId} ${newTabId}`}
+                      aria-labelledby={`${candidateId} ${referenceId} ${openActionId} ${newTabId}`}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
@@ -360,7 +378,13 @@ export function IdentityIntakePanel({
       />
       <div className="flex min-w-0 flex-wrap gap-2">
         {!confirmed && continueWithResults && intentKey ? (
-          <Button className="ui-control" type="button" disabled={disabled} onClick={() => onContinue(intentKey, false)}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant={page?.results.length ? 'outline' : 'default'}
+            disabled={disabled}
+            onClick={() => onContinue(intentKey, false)}
+          >
             {m.identity_intake_continue({}, options)}
           </Button>
         ) : null}

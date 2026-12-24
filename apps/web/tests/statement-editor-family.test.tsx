@@ -621,7 +621,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     const lockedConfirmation = button(host, m.contribution_confirm());
     await submit();
     await until(() => buttons(host, m.correction_retry()).length === 1);
-    expect(host.textContent).toContain(m.correction_unavailable());
+    expect(host.textContent).toContain(m.facts_uncertain());
     expect(year.value).toBe('+1946');
     expect(control(host, m.correction_year()).closest('fieldset:disabled, :disabled')).not.toBeNull();
     await act(async () => lockedConfirmation.click());

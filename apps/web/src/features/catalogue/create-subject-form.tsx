@@ -1378,6 +1378,7 @@ function CreateSubjectFormLive({
                       item={itemReview.item}
                       descriptor={itemReview.descriptor}
                       facts={itemReview.facts ?? genericFacts}
+                      editableTargets={new Set(draftDisabled ? [] : ['create-type', ...genericFacts.map((fact) => `generic-fact-${fact.holder}`)])}
                       factTargets={itemReview.factTargets ?? {}}
                       locale={locale}
                       stale={itemReview.stale}

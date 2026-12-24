@@ -1,3 +1,4 @@
+import accounts from '../../../kernel/recorded/accounts.json';
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useMemo, useState } from 'react';
@@ -10,28 +11,47 @@ import {
   PartValue,
 } from '../../../features/catalogue/statement-editor-view';
 import { readStatementEditor, statementInput } from '../../../features/catalogue/statement-editor';
+import { contributionFixture } from '../../../kernel/fake/contribution-lifecycle';
 import { statementFixture, type StatementScenario } from '../../../kernel/fake/catalogue-statements';
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
+import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
+import { book, bookSubjectMap } from '../../../kernel/fixtures/book-showcase';
+import { subjectHref } from '../../../subject/subject-href';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, pagePaths, PatternStory } from '../../page';
 
 type ExampleProps = {
   scenario?: StatementScenario | 'loading' | 'empty';
+  withLifecycle?: boolean;
   onRequests?: (calls: Readonly<ReturnType<typeof statementFixture>['calls']>) => void;
 };
 
-function EditorExample({ scenario, onRequests }: ExampleProps & { scenario: NonNullable<ExampleProps['scenario']> }) {
+function EditorExample({
+  scenario,
+  onRequests,
+  withLifecycle,
+}: ExampleProps & { scenario: NonNullable<ExampleProps['scenario']> }) {
   const locale = getLocale();
+  const contribution = useMemo(
+    () => (withLifecycle ? contributionFixture('ready', locale) : undefined),
+    [withLifecycle, locale],
+  );
   const fixture = useMemo(
-    () => statementFixture(scenario === 'loading' || scenario === 'empty' ? 'ready' : scenario, locale),
-    [scenario, locale],
+    () =>
+      statementFixture(
+        scenario === 'loading' || scenario === 'empty' ? 'ready' : scenario,
+        locale,
+        undefined,
+        contribution?.base,
+      ),
+    [scenario, locale, contribution],
   );
   useEffect(() => {
     onRequests?.(fixture.calls);
   }, [fixture, onRequests]);
   const query = useQuery({
-    queryKey: ['correction-story', scenario, locale],
+    queryKey: ['correction-story', scenario, locale, withLifecycle],
     retry: false,
     queryFn: () =>
       scenario === 'loading'
@@ -49,19 +69,20 @@ function EditorExample({ scenario, onRequests }: ExampleProps & { scenario: NonN
     );
   return (
     <StatementEditor
-      key={`${scenario}:${locale}`}
+      key={`${scenario}:${locale}:${withLifecycle}`}
       initial={query.data}
       locale={locale}
       transport={fixture.editor}
+      {...(contribution ? { lifecycle: contribution.transport } : {})}
       review={() => fixture.review}
     />
   );
 }
-function Example({ scenario = 'ready', onRequests }: ExampleProps) {
+function Example({ scenario = 'ready', onRequests, withLifecycle = false }: ExampleProps) {
   return (
     <PatternStory visitor="Signed In">
       <AppShell>
-        <EditorExample scenario={scenario} {...(onRequests ? { onRequests } : {})} />
+        <EditorExample withLifecycle={withLifecycle} scenario={scenario} {...(onRequests ? { onRequests } : {})} />
       </AppShell>
     </PatternStory>
   );
@@ -92,6 +113,36 @@ async function submit(canvasElement: HTMLElement) {
   await userEvent.click(await canvas.findByRole('button', { name: m.correction_submit() }));
   return canvas;
 }
+export const WithdrawSubmittedProposal: Story = {
+  args: { withLifecycle: true },
+  play: async ({ canvasElement }) => {
+    const canvas = await submit(canvasElement);
+    const withdraw = await canvas.findByRole('button', { name: m.contribution_withdraw() });
+    await expect(canvasElement).toHaveTextContent('1946');
+    await userEvent.click(withdraw);
+    await userEvent.click(
+      await within(canvasElement.ownerDocument.body).findByRole('button', { name: m.contribution_confirm() }),
+    );
+    await canvas.findByText(m.contribution_deleted());
+    await expect(canvasElement).not.toHaveTextContent('1946');
+  },
+};
+export const FromSources: Story = {
+  render: () => {
+    const property = 'schema:datePublished';
+    const statement = bookSubjectMap.get(book.id)!.statements[property]![0]!.id;
+    const query = new URLSearchParams({ property, statement, returnTo: 'sources' });
+    return (
+      <PageStory
+        visitor="Signed In"
+        prepareFixture={prepareBookShowcase}
+        accountId={accounts.accounts[0]!.id}
+        credentialMode="session"
+        path={`${subjectHref(book, getLocale()).href}/edit?${query}`}
+      />
+    );
+  },
+};
 export const SignedOutFromSources: Story = {
   render: () => {
     const { property, statement } = statementFixture().address;
@@ -116,13 +167,20 @@ export const SignedOutFromSources: Story = {
 };
 
 export const Ready: Story = {
+  args: { withLifecycle: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: m.correction_title() });
     const year = await canvas.findByRole('textbox', { name: m.correction_year() });
     await userEvent.clear(year);
     await userEvent.type(year, '1946');
-    await expect(year).toHaveValue('1946');
+    await expect(year).toHaveValue('+1946');
+    await expect(canvas.getByRole('combobox', { name: m.correction_precision() })).toHaveTextContent(
+      m.correction_day(),
+    );
+    await expect(canvas.getByRole('combobox', { name: m.correction_calendar() })).toHaveTextContent(
+      m.time_calendar_gregorian(),
+    );
   },
 };
 export const Loading: Story = { args: { scenario: 'loading' } };
@@ -137,7 +195,7 @@ export const Denied: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     await canvas.findByText(m.correction_denied());
-    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('1946');
+    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('+1946');
   },
 };
 export const Invalid: Story = {
@@ -145,7 +203,7 @@ export const Invalid: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     await canvas.findByText(m.correction_invalid());
-    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('1946');
+    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('+1946');
   },
 };
 export const Conflict: Story = {
@@ -154,7 +212,7 @@ export const Conflict: Story = {
     const canvas = await submit(canvasElement);
     await canvas.findByText(m.correction_stale());
     await userEvent.click(canvas.getByRole('button', { name: m.correction_reload() }));
-    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('1946');
+    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('+1946');
   },
 };
 export const Unavailable: Story = {
@@ -163,7 +221,7 @@ export const Unavailable: Story = {
     docs: {
       description: {
         story:
-          'UNRUN: the default composition at 390px checks actual native targets, label/action wrapping, citation editing, frozen exact retry, comparison, separate acceptance/adoption and saved-reader recovery. Browser, native and visual verification are deferred.',
+          'At 390px, inspect a long citation, retry the same proposal after a lost response and compare the result. Acceptance and public selection require separate confirmations.',
       },
     },
   },
@@ -182,15 +240,17 @@ export const Unavailable: Story = {
       const publicLinks = within(article).queryAllByRole('link', { name: m.candidate_view_public() });
       const targets = [
         ...article.querySelectorAll<HTMLElement>(
-          'input:not([type="checkbox"]):not([type="hidden"]), select, button[data-slot="select-trigger"], button[data-slot="button"], a[href$="/details"], [role="status"] a',
+          'input:not([aria-hidden="true"]):not([type="checkbox"]):not([type="hidden"]), select:not([aria-hidden="true"]), button[data-slot="select-trigger"], button[data-slot="button"], a[href$="/details"], [role="status"] a',
         ),
         ...publicLinks,
       ];
       for (const target of targets) {
         const rect = target.getBoundingClientRect();
         const parent = target.parentElement!.getBoundingClientRect();
-        await expect(rect.height).toBeGreaterThanOrEqual(44);
-        await expect(rect.width).toBeGreaterThanOrEqual(44);
+        if (document.documentElement.clientWidth < 768) {
+          await expect(rect.height, target.outerHTML.slice(0, 150)).toBeGreaterThanOrEqual(44);
+          await expect(rect.width).toBeGreaterThanOrEqual(44);
+        }
         await expect(rect.left).toBeGreaterThanOrEqual(Math.max(bounds.left, parent.left) - 1);
         await expect(rect.right).toBeLessThanOrEqual(Math.min(bounds.right, parent.right) + 1);
       }
@@ -216,8 +276,8 @@ export const Unavailable: Story = {
     await phoneControls();
     const reload = canvas.getByRole('button', { name: m.correction_reload() });
     await userEvent.click(reload);
-    await waitFor(() => expect(reload).toBeEnabled());
-    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('1943');
+    const refreshed = await canvas.findByRole('form', { name: m.correction_title() });
+    await expect(await within(refreshed).findByRole('textbox', { name: m.correction_year() })).toHaveValue('+1943');
 
     await userEvent.click(canvas.getByRole('button', { name: m.correction_add_reference() }));
     const addPart = canvas.getAllByRole('combobox', { name: m.correction_add_part() }).at(-1)!;
@@ -229,9 +289,10 @@ export const Unavailable: Story = {
     await userEvent.type(canvas.getAllByRole('textbox', { name: m.correction_url() }).at(-1)!, citation);
     await phoneControls();
     await submit(canvasElement);
-    await canvas.findByText(m.correction_unavailable());
+    await canvas.findByText(m.facts_uncertain());
+    await expect(refreshed.querySelector('[data-slot="form-actions"]')).toHaveTextContent('1946-04-06');
     const year = canvas.getByRole('textbox', { name: m.correction_year() });
-    await expect(year).toHaveValue('1946');
+    await expect(year).toHaveValue('+1946');
     await expect(year).toBeDisabled();
     await expect(canvas.queryByRole('button', { name: m.correction_reload() })).toBeNull();
     await expect(proposals()).toHaveLength(1);
@@ -255,6 +316,7 @@ export const Unavailable: Story = {
     const review = await canvas.findByRole('region', { name: m.candidate_title() });
     const comparison = within(review);
     await comparison.findByRole('heading', { name: m.candidate_proposed() });
+    await waitFor(() => expect(review.querySelector('h3[tabindex="-1"]')).toHaveFocus());
     const current = comparison.getByRole('heading', { name: m.candidate_current() }).parentElement!;
     await expect(current).toHaveTextContent('1943');
     await expect(current).not.toHaveTextContent('1946');

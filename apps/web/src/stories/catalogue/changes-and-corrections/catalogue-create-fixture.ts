@@ -94,7 +94,7 @@ export function catalogueIntakeFixture(
     const outage = guard === 'outage';
     return {
       binding: identityBinding(input, generation),
-      status: outage ? 'unavailable' : matches ? 'ready' : 'empty',
+      status: outage ? 'unavailable' : matches ? 'partial' : 'empty',
       viewer: { state: viewerState },
       actions: {
         openExisting: matches,
@@ -104,13 +104,29 @@ export function catalogueIntakeFixture(
         createAuthority: authority,
       },
       results: matches
-        ? [{
-            id: '76ee75d2-5cd6-4203-9a46-4187230ca72a',
-            type: input.typeId,
-            typeLabel: pickText(release.types[input.typeId]?.labels ?? {}, locale).text,
-            labels: [{ language: 'en', value: 'Red bean paste' }, { language: 'ja', value: 'あんこ' }],
-            summary: { label: { language: 'en', value: 'Sweetened adzuki bean filling' }, creativeWork: false, types: [input.typeId] },
-          }]
+        ? [
+            {
+              id: '76ee75d2-5cd6-4203-9a46-4187230ca72a',
+              type: input.typeId,
+              typeLabel: pickText(release.types[input.typeId]?.labels ?? {}, locale).text,
+              labels: [
+                { language: 'en', value: 'Red bean paste' },
+                { language: 'ja', value: 'あんこ' },
+              ],
+              summary: {
+                label: { language: 'en', value: 'Sweetened adzuki bean filling' },
+                creativeWork: false,
+                types: [input.typeId],
+              },
+            },
+            {
+              id: '76ee75d2-5cd6-4203-9a46-4187230ca72b',
+              type: input.typeId,
+              typeLabel: pickText(release.types[input.typeId]?.labels ?? {}, locale).text,
+              labels: [{ language: 'en', value: 'Red bean paste' }],
+              summary: null,
+            },
+          ]
         : [],
     };
   };

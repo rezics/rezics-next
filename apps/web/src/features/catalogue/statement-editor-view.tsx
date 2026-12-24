@@ -235,7 +235,7 @@ function ScalarControl({
     : typeof calendarSchema.const === 'string'
       ? [calendarSchema.const]
       : [];
-  const supportedCalendars = calendars.filter((value) => value === gregorian || value === julian);
+  const supportedCalendars: string[] = calendars.filter((value) => value === gregorian || value === julian);
   // Unknown compound datatypes and schemas without an admitted calendar remain intact and visible.
   if (!editableScalar(definition) || (definition?.datatype === 'time' && !supportedCalendars.length))
     return (
@@ -284,6 +284,20 @@ function ScalarControl({
   };
   const date = typeof record.time === 'string' ? /^([+-]\d*)-(\d{2})-(\d{2})T00:00:00Z$/.exec(record.time) : null;
   const precision = typeof record.precision === 'number' ? record.precision : undefined;
+  const precisionLabel = (value: number) =>
+    value === 9
+      ? m.correction_year({}, o)
+      : value === 10
+        ? m.correction_month({}, o)
+        : value === 11
+          ? m.correction_day({}, o)
+          : m.time_unsupported_precision({ precision: String(value) }, o);
+  const calendarLabel = (value: string) =>
+    !supportedCalendars.includes(value)
+      ? m.time_unsupported_calendar({ calendar: value }, o)
+      : value === gregorian
+        ? m.time_calendar_gregorian({}, o)
+        : m.time_calendar_julian({}, o);
   const setDate = (index: number, value: string, nextPrecision = precision) => {
     const parts = [date?.[1] ?? '', date?.[2] ?? '00', date?.[3] ?? '00'];
     parts[index] =
@@ -342,7 +356,13 @@ function ScalarControl({
           }}
         >
           <SelectTrigger className={selectClassName} {...control('state')} aria-label={m.correction_value_state({}, o)}>
-            <SelectValue />
+            <SelectValue>
+              {part.value.type === 'value'
+                ? m.correction_known({}, o)
+                : part.value.type === 'somevalue'
+                  ? m.subject_value_unknown({}, o)
+                  : m.subject_value_none({}, o)}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -377,7 +397,11 @@ function ScalarControl({
                 onValueChange={(nextSelectValue) => patch('unit', nextSelectValue ?? '')}
               >
                 <SelectTrigger className={selectClassName} {...control('unit')} aria-label={m.correction_unit({}, o)}>
-                  <SelectValue />
+                  <SelectValue>
+                    {typeof record.unit === 'string' && record.unit
+                      ? (unitName(record.unit) ?? m.quantity_unit_unavailable({}, o))
+                      : m.correction_choose({}, o)}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -439,7 +463,9 @@ function ScalarControl({
                   {...invalid('date')}
                   aria-label={m.correction_precision({}, o)}
                 >
-                  <SelectValue />
+                  <SelectValue>
+                    {precision == null ? m.correction_choose({}, o) : precisionLabel(precision)}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -457,19 +483,15 @@ function ScalarControl({
                           properties.precision.enum.includes(value),
                       )
                       .map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {value === 9
-                            ? m.correction_year({}, o)
-                            : value === 10
-                              ? m.correction_month({}, o)
-                              : m.correction_day({}, o)}
+                        <SelectItem key={value} value={String(value)}>
+                          {precisionLabel(value)}
                         </SelectItem>
                       ))}
                   </SelectGroup>
                 </SelectContent>
               </Select>
             </Field>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,1fr))] items-end gap-2">
               {field('year', m.correction_year({}, o), date?.[1] ?? '', (value) => setDate(0, value))}
               {precision !== undefined &&
                 precision >= 10 &&
@@ -508,14 +530,18 @@ function ScalarControl({
                   {...control('calendar')}
                   aria-label={m.correction_calendar({}, o)}
                 >
-                  <SelectValue />
+                  <SelectValue>
+                    {typeof record.calendarmodel === 'string' && record.calendarmodel
+                      ? calendarLabel(record.calendarmodel)
+                      : m.correction_choose({}, o)}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
                     <SelectItem value={null}>{m.correction_choose({}, o)}</SelectItem>
                     {supportedCalendars.map((value) => (
                       <SelectItem key={value} value={value}>
-                        {value === gregorian ? m.time_calendar_gregorian({}, o) : m.time_calendar_julian({}, o)}
+                        {calendarLabel(value)}
                       </SelectItem>
                     ))}
                     {typeof record.calendarmodel === 'string' &&
@@ -528,7 +554,7 @@ function ScalarControl({
                 </SelectContent>
               </Select>
             </Field>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid items-end gap-3 sm:grid-cols-3">
               {field(
                 'timezone',
                 m.correction_timezone({}, o),
@@ -709,7 +735,7 @@ function AddPart({
           onValueChange={(nextSelectValue) => setProperty(nextSelectValue ?? '')}
         >
           <SelectTrigger className={selectClassName} id={selectId} aria-label={label}>
-            <SelectValue />
+            <SelectValue>{selected?.name ?? m.correction_choose({}, { locale: locale as never })}</SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -1157,7 +1183,8 @@ export function StatementFields({
             className={sectionClassName}
             hidden={
               ((introduction || !definition?.qualifiers.length) && !draft.qualifiers?.length) ||
-              (!!imageSubject && !(draft.qualifiers ?? []).some((part) => !artworkQualifiers.includes(part.property.id)))
+              (!!imageSubject &&
+                !(draft.qualifiers ?? []).some((part) => !artworkQualifiers.includes(part.property.id)))
             }
           >
             <ContentItemHeading level={Heading === 'h4' ? 4 : 2} className={headingClassName}>
@@ -1412,12 +1439,14 @@ function StatementEditorLive({
   review,
   lifecycle,
   onLifecycleClear,
+  sourceReturn,
 }: {
   initial: EditorRead;
   locale: string;
   transport: EditorTransport;
   review: (session: string | undefined) => CandidateTransport;
   lifecycle?: ContributionTransport;
+  sourceReturn?: ReactNode;
   onLifecycleClear?: () => void | Promise<void>;
 }) {
   const mount = useEditorLifetime();
@@ -1429,7 +1458,8 @@ function StatementEditorLive({
   const [failure, setFailure] = useState<Extract<ProposalResult, { ok: false }> | null>(null);
   const [result, setResult] = useState<Extract<ProposalResult, { ok: true }> | null>(null);
   const [busy, setBusy] = useState(false);
-  const [reviewing, setReviewing] = useState(false);
+  const [receiptVisible, setReceiptVisible] = useState(false);
+  const [reviewTrigger, setReviewTrigger] = useState<HTMLButtonElement | null>(null);
   const [submitted, setSubmitted] = useState<{ address: ContributionAddress; href?: string }>();
   const [cleared, setCleared] = useState(false);
   const pending = useRef<ProposalCommand | null>(null);
@@ -1484,6 +1514,17 @@ function StatementEditorLive({
         ? presentStatementViolations(failure?.errors ?? [], draft, current.release, locale, feedbackId)
         : [],
   };
+  const proposalSummary = current && draft && !cleared && (
+    <div className="min-w-0 space-y-1 wrap-anywhere">
+      <p className="text-sm text-muted-foreground">
+        <bdi>{label || m.subject_value_unlabelled({}, o)}</bdi> ·{' '}
+        {pageText(definition?.labels, locale).text || draft.property.id}
+      </p>
+      <div className="font-semibold">
+        <PartValue part={draft} read={current} locale={locale} />
+      </div>
+    </div>
+  );
   const dirty = !result && statementDraftChanged(baseline, draft);
   const guideReturn =
     href && draft
@@ -1580,7 +1621,7 @@ function StatementEditorLive({
   }
   return (
     <article
-      className="mx-auto min-w-0 w-full max-w-4xl space-y-6 p-4 [overflow-wrap:anywhere] [&_[tabindex='-1']:focus]:outline-2 [&_[tabindex='-1']:focus]:outline-offset-2 [&_[tabindex='-1']:focus]:outline-ring sm:p-6"
+      className="@container mx-auto min-w-0 w-full max-w-4xl space-y-6 p-4 [overflow-wrap:anywhere] [&_[tabindex='-1']:focus]:outline-2 [&_[tabindex='-1']:focus]:outline-offset-2 [&_[tabindex='-1']:focus]:outline-ring sm:p-6"
       aria-busy={busy}
     >
       <StatementEditorNavigation dirty={dirty} pending={pending.current !== null} />
@@ -1599,7 +1640,12 @@ function StatementEditorLive({
         }
       >
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.correction_intro({}, o)} {m.correction_global({}, o)}
+          {m.correction_global({}, o)}
+          {subject && (
+            <span className="block text-xs">
+              {m.specialist_identity_subject_id({}, o)} <code dir="ltr">{subject.id}</code>
+            </span>
+          )}
         </p>
         {proposalAvailability === 'unavailable' && current && (
           <p role="status">{m.correction_actions_unavailable({}, o)}</p>
@@ -1612,15 +1658,10 @@ function StatementEditorLive({
           <EditorFailure reason={read.reason} locale={locale} />
         </div>
       )}
-      {failure && (
-        <div className="space-y-3 rounded-lg border border-destructive/50 p-4">
-          <EditorFailure reason={failure.reason} locale={locale} />
-          <StatementViolationLinks feedback={feedback} locale={locale} active={() => lifetime.active()} />
-        </div>
-      )}
       {busy && <p role="status">{m.correction_saving({}, o)}</p>}
       {result ? (
         <section className={reviewControlsClassName}>
+          {(lifecycle ? receiptVisible : inspectionAvailability === 'allowed') && proposalSummary}
           {!cleared && <p role="status">{m.correction_proposed({}, o)}</p>}
           <div className="flex flex-wrap gap-3">
             {!cleared &&
@@ -1628,7 +1669,15 @@ function StatementEditorLive({
                 <Button
                   className={actionClassName}
                   type="button"
-                  onClick={() => lifetime.active() && setReviewing(true)}
+                  onClick={(event) => {
+                    if (!lifetime.active()) return;
+                    if (reviewTrigger) {
+                      event.currentTarget.closest('section')?.querySelector<HTMLElement>('#candidate-review')?.focus();
+                      return;
+                    }
+                    event.currentTarget.focus({ preventScroll: true });
+                    setReviewTrigger(event.currentTarget);
+                  }}
                 >
                   {m.correction_review({}, o)}
                 </Button>
@@ -1639,24 +1688,24 @@ function StatementEditorLive({
                     : m.candidate_actions_unavailable({}, o)}
                 </p>
               ))}
+            {sourceReturn}
             {submitted?.href && (
               <a className={buttonVariants({ variant: 'outline', className: actionClassName })} href={submitted.href}>
                 {m.candidate_view_public({}, o)}
               </a>
             )}
           </div>
-          {!cleared && subject && href && (
-            <SubjectChangesLink id={subject.id} title={label} locale={locale} />
-          )}
+          {!cleared && subject && href && <SubjectChangesLink id={subject.id} title={label} locale={locale} />}
           {lifecycle && submitted && (
             <ContributionLifecycle
               address={submitted.address}
               locale={locale}
               transport={lifecycle}
+              onVisibilityChange={setReceiptVisible}
               onClear={async () => {
                 if (!lifetime.active()) return;
                 setCleared(true);
-                setReviewing(false);
+                setReviewTrigger(null);
                 setDraft(null);
                 setRead({ ok: false, reason: 'unavailable' });
                 setFailure(null);
@@ -1666,12 +1715,17 @@ function StatementEditorLive({
               }}
             />
           )}
-          {!cleared && reviewing && draft && subject && (
+          {!cleared && reviewTrigger && draft && subject && (
             <CandidateReview
               id={subject.id}
               locale={locale}
               initialProperty={draft.property.id}
               exactCandidate={result.candidate}
+              reviewTrigger={reviewTrigger}
+              onClose={() => {
+                setReviewTrigger(null);
+                reviewTrigger.focus();
+              }}
               transport={review(result.session)}
             />
           )}
@@ -1682,7 +1736,11 @@ function StatementEditorLive({
           id={`${feedbackId}-fields`}
           tabIndex={-1}
           aria-label={m.correction_title({}, o)}
-          className="min-w-0 space-y-6"
+          className={
+            current.source
+              ? 'grid min-w-0 items-start gap-6 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]'
+              : 'min-w-0 space-y-6'
+          }
           onSubmit={(event) => {
             event.preventDefault();
             void submit();
@@ -1690,7 +1748,10 @@ function StatementEditorLive({
         >
           {current.source && (
             <section className="min-w-0 [overflow-wrap:anywhere]">
-              <ContentItemFrame as="div" className="min-w-0 space-y-3 border-y border-border py-5">
+              <ContentItemFrame
+                as="div"
+                className="min-w-0 space-y-3 border-y border-border py-5 @3xl:border-t-0 @3xl:pt-0"
+              >
                 <ContentItemHeading level={2} className={headingClassName}>
                   {m.candidate_current({}, o)} · {pageText(definition?.labels, locale).text}
                 </ContentItemHeading>
@@ -1727,7 +1788,27 @@ function StatementEditorLive({
               feedback={feedback}
             />
           </fieldset>
-          <FormActions>
+          <FormActions className={current.source ? '@3xl:col-start-2' : undefined}>
+            {failure && (
+              <div className="min-w-0 basis-full space-y-3 rounded-lg border border-destructive/50 p-4">
+                {pending.current ? (
+                  <p role="alert">{m.facts_uncertain({}, o)}</p>
+                ) : (
+                  <EditorFailure reason={failure.reason} locale={locale} />
+                )}
+                <StatementViolationLinks feedback={feedback} locale={locale} active={() => lifetime.active()} />
+              </div>
+            )}
+            <div className="min-w-0 basis-full wrap-anywhere">
+              {proposalSummary}
+              <p className="text-sm text-muted-foreground">
+                {proposalAvailability === 'allowed'
+                  ? m.correction_intro({}, o)
+                  : proposalAvailability === 'denied'
+                    ? m.correction_denied({}, o)
+                    : m.correction_actions_unavailable({}, o)}
+              </p>
+            </div>
             <Button
               className={actionClassName}
               type="submit"
@@ -1746,11 +1827,15 @@ function StatementEditorLive({
                 {m.correction_reload({}, o)}
               </Button>
             )}
-            {href && (
-              <a className={buttonVariants({ variant: 'ghost', className: actionClassName })} href={`${href}/details`}>
-                {m.correction_back({}, o)}
-              </a>
-            )}
+            {sourceReturn ||
+              (href && (
+                <a
+                  className={buttonVariants({ variant: 'ghost', className: actionClassName })}
+                  href={`${href}/details`}
+                >
+                  {m.correction_back({}, o)}
+                </a>
+              ))}
           </FormActions>
         </form>
       ) : (
@@ -1765,11 +1850,12 @@ function StatementEditorLive({
           ) : (
             <p>{m.correction_empty({}, o)}</p>
           )}
-          {href && (
-            <a className={linkClassName} href={`${href}/details`}>
-              {m.correction_back({}, o)}
-            </a>
-          )}
+          {sourceReturn ||
+            (href && (
+              <a className={linkClassName} href={`${href}/details`}>
+                {m.correction_back({}, o)}
+              </a>
+            ))}
           <Button
             className={actionClassName}
             type="button"
