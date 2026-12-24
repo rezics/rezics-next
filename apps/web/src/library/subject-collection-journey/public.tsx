@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
@@ -102,18 +103,18 @@ export function PublicCollectionsPanel({
   const rows = issue ? [] : page.rows;
   const previous = previousCollectionVisit(page.visit);
   return (
-    <details data-public-collections className="relative">
+    <details data-public-collections className="group/public relative">
       <summary
-        className={buttonVariants({
-          variant: 'outline',
-          className: inline
-            ? 'ui-control-sm h-auto w-full cursor-pointer list-none py-2 whitespace-normal wrap-anywhere'
-            : `${controlClass} cursor-pointer list-none`,
-        })}
+        className={
+          inline
+            ? 'flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-1 text-muted-foreground'
+            : buttonVariants({ variant: 'outline', className: `${controlClass} cursor-pointer list-none` })
+        }
       >
         {total.kind === 'exact'
           ? m.library_subject_public_collections({ count: total.value })
           : m.library_subject_public_collections_unknown()}
+        {inline && <ChevronDown aria-hidden className="size-4 group-open/public:rotate-180" />}
       </summary>
       <div
         className={

@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { chooseSelectOptionByName } from '../../support/select-option';
 import { revealSubjectView } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
@@ -202,13 +203,11 @@ type Story = StoryObj<typeof meta>;
 async function libraryLinks(canvasElement: HTMLElement, id: string) {
   const locale = getLocale();
   const title = gameSummary(id, locale).label.value;
-  const label = m.library_subject_add_collection();
-  const trigger = await within(canvasElement).findByRole('button', { name: label }, { timeout: 15_000 });
-  const lead = trigger.closest<HTMLElement>('[data-game-lead]')!;
-  await expect(lead.querySelector('[data-slot="subject-library-options"], [data-library-subject-links]')).toBeNull();
-  await userEvent.click(trigger);
-  const chooser = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: label });
-  const group = await within(chooser).findByRole('navigation', { name: m.library_subject_more_options() });
+  const page = within(canvasElement);
+  const trigger = await page.findByRole('combobox', { name: m.library_subject_entry() }, { timeout: 15_000 });
+  await waitFor(() => expect(trigger).toBeEnabled());
+  await chooseSelectOptionByName(trigger, m.library_entry_management_playing());
+  const group = await page.findByRole('navigation', { name: m.library_subject_more_options() }, { timeout: 15_000 });
   const actions = within(group);
   const progress = actions.getByRole('link', { name: m.library_subject_start_progress() });
   const copies = actions.getByRole('link', { name: m.library_subject_your_copies() });
@@ -356,7 +355,9 @@ export const LibraryDestinations: Story = {
     await userEvent.keyboard('{Enter}');
     const back = await page.findByRole('link', { name: m.library_progress_return_to_subject() }, { timeout: 15_000 });
     const title = gameSummary(game.id, getLocale()).label.value;
-    await expect(back).toHaveAttribute('href', subjectHref({ id: game.id, label: title }, getLocale()).href);
+    await expect((back as HTMLAnchorElement).href).toBe(
+      new URL(subjectHref({ id: game.id, label: title }, getLocale()).href, document.baseURI).href,
+    );
     back.focus();
     await userEvent.keyboard('{Enter}');
     const current = await libraryLinks(canvasElement, game.id);

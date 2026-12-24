@@ -584,7 +584,9 @@ test('Healthy rotation and equivalent refresh preserve independent uncertain ent
   await submit('[data-subject-label-remove]');
   await click(m.library_subject_label_review_remove());
   await openCollections();
-  await click('A private Collection2');
+  await act(async () =>
+    window.document.querySelector<HTMLButtonElement>('[data-collection-rows] [aria-pressed]')!.click(),
+  );
   await click(m.library_subject_add_confirm());
   const entry = entries[0]!.data;
   expect(entry).toMatchObject({ expectedReader: 'A', expectedCredential: 'csrf-A', state: 'completed' });
@@ -605,7 +607,7 @@ test('Healthy rotation and equivalent refresh preserve independent uncertain ent
   expect(entries).toHaveLength(2);
   expect(labels).toHaveLength(1);
   const retries = () =>
-    [...host.querySelectorAll('button')].filter((node) =>
+    [...window.document.querySelectorAll('button')].filter((node) =>
       [m.library_selection_retry(), m.library_entry_review_retry(), m.library_subject_label_retry_original()].includes(
         node.textContent?.trim() ?? '',
       ),
@@ -641,7 +643,7 @@ test('Healthy rotation and equivalent refresh preserve independent uncertain ent
   await act(async () => entries[4]!.resolve(saved));
   expect(selectTrigger(host).textContent).toContain('Finished reading');
   expect(labels).toHaveLength(2);
-  expect(host.textContent).toContain(m.library_subject_collection_added());
+  expect(window.document.body.textContent).toContain(m.library_subject_collection_added());
   expect(host.querySelector('[data-subject-label-chip]')).toBeNull();
 });
 

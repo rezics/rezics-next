@@ -11,7 +11,13 @@ import { SubjectFrame, SubjectViewPage } from '../features/pages/subject-frame';
 import { subjectFrame } from '../features/pages/subject-frame-model';
 import { subjectBody } from '../features/pages/subject-read';
 import { ZoneGeoClusterContext } from '../features/pages/type-list';
-import { SubjectPage, subjectPageTitle, subjectPageType, type SubjectPageData } from '../features/pages/subject';
+import {
+  SubjectPage,
+  subjectPageTitle,
+  subjectPageType,
+  type SubjectActionsInput,
+  type SubjectPageData,
+} from '../features/pages/subject';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
 import {
   RoutePage,
@@ -964,7 +970,7 @@ function ZoneSubjectPage({
         ...(privateReactionReady && reactionReader.ownReaction ? { reader: reactionReader.ownReaction.reader } : {}),
       }
     : null;
-  const actions = (subject: { id: string; type: string; locale: string }) => {
+  const actions = (subject: SubjectActionsInput) => {
     const canonicalHref = subjectHref(
       { id: subject.id, label: subjectPageTitle(page, subject.locale) },
       subject.locale,
@@ -989,6 +995,7 @@ function ZoneSubjectPage({
         verification={personal.verification}
       >
         <SubjectLibrarySlot
+          allowLike={subject.allowLike}
           presentation={subject.type === 'schema:Book' || subject.type === 'schema:BookSeries' ? 'book' : 'detail'}
           subject={{ id: subject.id, type: subject.type, label: subjectPageTitle(page, subject.locale) }}
           locale={subject.locale}

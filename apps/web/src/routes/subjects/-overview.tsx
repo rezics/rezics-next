@@ -249,6 +249,7 @@ export function SubjectOverview({
                 }
                 actions={(subject) => (
                   <SubjectLibrarySlot
+                    allowLike={subject.allowLike}
                     {...(subject.type === 'schema:Book' || subject.type === 'schema:BookSeries'
                       ? { presentation: 'book' as const }
                       : { presentation: 'detail' as const })}

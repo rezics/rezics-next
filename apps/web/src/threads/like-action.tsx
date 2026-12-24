@@ -2,12 +2,21 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { QueryClientContext } from '@tanstack/react-query';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
-import { HeartIcon } from 'lucide-react';
-import { useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { ChevronDown, Globe, HeartIcon, LockKeyhole } from 'lucide-react';
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { audienceLabel, useRecordDefault, type RecordAudience } from '../library/record-audience';
 import { m } from '../paraglide/messages.js';
 import { observeReactionSession } from './reaction-session';
-import { readLikes, writeLike, type LikeTarget } from './likes';
+import { readLikes, writeLike, type LikePage, type LikeTarget } from './likes';
 
 type Props = {
   target: LikeTarget;
@@ -15,6 +24,7 @@ type Props = {
   count?: number;
   current?: () => boolean;
   onChange?: () => void;
+  collectionPanel?: (row: ReactNode, onOpenChange: (open: boolean) => void, editing: boolean) => ReactNode;
 };
 
 export function LikeAction(props: Props) {
@@ -34,6 +44,20 @@ export function LikeAction(props: Props) {
   );
 }
 
+function readAudience(page: LikePage, target: LikeTarget) {
+  const row = page.entries[0];
+  if (
+    page.entries.length > 1 ||
+    page.nextCursor ||
+    (row &&
+      (row.targetId !== target.id ||
+        row.targetKind !== target.kind ||
+        (row.audience !== 'private' && row.audience !== 'public')))
+  )
+    throw new Error('Unexpected Like record');
+  return row?.audience ?? null;
+}
+
 function LikePopover({
   target,
   subject,
@@ -42,18 +66,32 @@ function LikePopover({
   onChange,
   selected,
   count,
+  collectionPanel,
 }: Props & { subject: string; csrfToken: string; current: () => boolean }) {
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const finishEditing = () => {
+    setEditing(false);
+    const button = trigger.current;
+    if (
+      button &&
+      (button.ownerDocument.activeElement === button.ownerDocument.body ||
+        button.parentElement?.contains(button.ownerDocument.activeElement))
+    )
+      button.focus();
+  };
   const [saved, setSaved] = useState<RecordAudience | null | undefined>();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<'read' | 'uncertain' | 'mismatch'>();
   const [reload, setReload] = useState(0);
+  const writing = useRef(false);
   const pending = useRef<{ audience: RecordAudience | null; key: string } | null>(null);
   const active = saved === undefined ? selected : saved !== null;
   const label = active ? m.library_dynamic_liked() : m.reaction_like();
   const recovered = useEffectEvent(() => onChange?.());
   useEffect(() => {
-    if (!open) return;
+    if (!open || writing.current) return;
     const controller = new AbortController();
     setSaved(undefined);
     setFailure(undefined);
@@ -61,7 +99,7 @@ function LikePopover({
       try {
         const page = await readLikes({ data: { subject, targetId: target.id }, signal: controller.signal });
         if (controller.signal.aborted) return;
-        const actual = page.entries[0]?.audience ?? null;
+        const actual = readAudience(page, target);
         setSaved(actual);
         if (pending.current?.audience === actual) {
           pending.current = null;
@@ -73,10 +111,11 @@ function LikePopover({
     }
     void load();
     return () => controller.abort();
-  }, [open, subject, target.id, reload]);
+  }, [open, subject, target.id, target.kind, reload]);
 
   async function change(audience: RecordAudience | null) {
-    if (busy || !current()) return;
+    if (writing.current || !current()) return;
+    writing.current = true;
     setBusy(true);
     setFailure(undefined);
     const intent = pending.current?.audience === audience ? pending.current : { audience, key: crypto.randomUUID() };
@@ -86,10 +125,11 @@ function LikePopover({
       if (!ok || !current()) throw new Error('Like not confirmed');
       const page = await readLikes({ data: { subject, targetId: target.id } });
       if (!current()) return;
+      const actual = readAudience(page, target);
       pending.current = null;
-      const actual = page.entries[0]?.audience ?? null;
       setSaved(actual);
-      setOpen(actual !== audience);
+      if (!collectionPanel) setOpen(actual !== audience);
+      else if (actual === audience) finishEditing();
       setFailure(actual !== audience ? 'mismatch' : undefined);
       onChange?.();
     } catch {
@@ -99,8 +139,98 @@ function LikePopover({
         setFailure('uncertain');
       }
     } finally {
+      writing.current = false;
       setBusy(false);
     }
+  }
+
+  const cancel = collectionPanel ? finishEditing : () => setOpen(false);
+  const editor = (
+    <>
+      {saved !== undefined ? (
+        <LikeEditor key={saved ?? 'new'} saved={saved} busy={busy} change={change} cancel={cancel} />
+      ) : failure ? (
+        <>
+          <p role="alert">{failure === 'uncertain' ? m.like_unconfirmed() : m.subject_reaction_recovery_failure()}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              ref={(button) => {
+                if (button && document.activeElement === document.body) button.focus();
+              }}
+              onClick={() => {
+                setEditing(false);
+                trigger.current?.focus();
+                setReload((n) => n + 1);
+              }}
+            >
+              {m.library_progress_index_refresh()}
+            </Button>
+            {!collectionPanel && (
+              <Button type="button" variant="ghost" onClick={cancel}>
+                {m.action_cancel()}
+              </Button>
+            )}
+          </div>
+        </>
+      ) : (
+        <span role="status">{m.candidate_loading()}</span>
+      )}
+      {failure === 'mismatch' && <p role="alert">{m.reaction_unavailable()}</p>}
+    </>
+  );
+
+  // Keep pending writes and their recovery key alive while the outer menu is dismissed.
+  if (collectionPanel) {
+    const expanded = editing && saved !== undefined;
+    return collectionPanel(
+      <div
+        data-subject-like
+        className="grid min-w-0 gap-2 text-sm [&_button:not([role=radio])]:min-h-11"
+        onKeyDown={(event) => {
+          if (expanded && event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            if (!busy) finishEditing();
+          }
+        }}
+      >
+        <Button
+          type="button"
+          variant="ghost"
+          ref={trigger}
+          className="h-auto min-h-11 w-full min-w-0 gap-3 rounded-md px-1 text-start text-base whitespace-normal"
+          aria-expanded={expanded}
+          aria-busy={busy || undefined}
+          aria-disabled={busy || saved === undefined}
+          onClick={() => {
+            if (!busy && saved !== undefined) setEditing(!editing);
+          }}
+        >
+          <HeartIcon aria-hidden className={saved ? 'size-5 fill-current text-red-600 dark:text-red-400' : 'size-5'} />
+          <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
+          {saved && (
+            <span className="flex items-center gap-1.5 text-sm font-normal text-muted-foreground">
+              {saved === 'private' ? <LockKeyhole aria-hidden /> : <Globe aria-hidden />}
+              {audienceLabel(saved)}
+            </span>
+          )}
+          {saved !== undefined && <ChevronDown aria-hidden className={expanded ? 'rotate-180' : undefined} />}
+        </Button>
+        {(expanded || saved === undefined) && editor}
+        {!expanded && failure === 'mismatch' && <p role="alert">{m.reaction_unavailable()}</p>}
+      </div>,
+      (next) => {
+        setEditing(false);
+        if (next && !writing.current) {
+          setSaved(undefined);
+          setFailure(undefined);
+        }
+        setOpen(next);
+      },
+      expanded,
+    );
   }
 
   return (
@@ -129,33 +259,7 @@ function LikePopover({
             {label}
             {saved && <> · {audienceLabel(saved)}</>}
           </PopoverTitle>
-          {saved !== undefined ? (
-            <LikeEditor key={saved ?? 'new'} saved={saved} busy={busy} change={change} cancel={() => setOpen(false)} />
-          ) : failure ? (
-            <>
-              <p role="alert">
-                {failure === 'uncertain' ? m.like_unconfirmed() : m.subject_reaction_recovery_failure()}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  ref={(button) => {
-                    if (button && document.activeElement === document.body) button.focus();
-                  }}
-                  onClick={() => setReload((n) => n + 1)}
-                >
-                  {m.library_progress_index_refresh()}
-                </Button>
-                <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
-                  {m.action_cancel()}
-                </Button>
-              </div>
-            </>
-          ) : (
-            <span role="status">{m.candidate_loading()}</span>
-          )}
-          {failure === 'mismatch' && <p role="alert">{m.reaction_unavailable()}</p>}
+          {editor}
         </PopoverContent>
       )}
     </Popover>

@@ -1,9 +1,10 @@
 import { collectionItemCount } from '../../shell/collection-item-count';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { visibilityLabel } from '../collection-visibility-field';
-import { SubjectRef, type SubjectReference } from '../subject-ref';
+import { Check, Info, Library } from 'lucide-react';
+import type { SubjectReference } from '../subject-ref';
 import { ReceivedCollectionDetails } from '../subject-collection-choice-reading/details';
 import {
   collectionReadFailure,
@@ -15,11 +16,13 @@ import {
   replaceCollectionPage,
   type BoundCollectionPage,
   type CapturedChooserTarget,
+  type PublicCollectionRow,
   type ChooserCollectionRow,
   type SubjectCollectionVisit,
 } from './model';
 
-const rowClass = 'ui-control min-w-0 flex-1 flex-col items-start gap-0.5 py-2 text-start whitespace-normal aria-pressed:bg-accent';
+const rowClass =
+  'ui-control h-auto min-w-0 flex-1 justify-start gap-3 rounded-md px-1 py-2 text-start whitespace-normal aria-pressed:bg-accent';
 
 function audience(visibility: ChooserCollectionRow['visibility']) {
   return visibility ? visibilityLabel(visibility) : m.library_destination_visibility_unknown();
@@ -76,7 +79,9 @@ export function CollectionChooserPanel({
   locale,
   action,
   readerHref,
-  shelfOptions,
+  receipt,
+  publicRows,
+  notice,
   csrfToken,
   admitted,
   hydrated,
@@ -96,7 +101,9 @@ export function CollectionChooserPanel({
   locale: string;
   action: string;
   readerHref: string;
-  shelfOptions?: ReactNode;
+  receipt?: CapturedChooserTarget | null;
+  publicRows?: PublicCollectionRow[] | null;
+  notice?: string | null;
   csrfToken: string | null;
   admitted: boolean;
   hydrated: boolean;
@@ -130,9 +137,8 @@ export function CollectionChooserPanel({
   );
   const [issue, setIssue] = useState<'expired' | 'closed' | 'unavailable' | null>(problem);
   const [busy, setBusy] = useState(false);
-  const [selected, setSelected] = useState<
-    (CapturedChooserTarget & { visibility: ChooserCollectionRow['visibility'] }) | null
-  >(null);
+  const [selected, setSelected] = useState<CapturedChooserTarget | null>(addedId ? null : (receipt ?? null));
+  const selectionTrigger = useRef<HTMLButtonElement | null>(null);
   const [inspection, setInspection] = useState<InspectedDestination | null>(null);
   const inspectionRef = useRef(inspection);
   const pageRef = useRef(page);
@@ -364,17 +370,18 @@ export function CollectionChooserPanel({
       return;
     // A newer selection retires a pending heading redirect from an older read.
     focusIntent.current = null;
-    const target = { id: row.id, title: row.title };
-    setSelected({ ...target, visibility: row.visibility });
+    const target = { id: row.id, title: row.title, visibility: row.visibility };
+    setSelected(target);
     callbacks.current.onSelect(target);
   }
 
   const destinations = issue ? [] : page.rows.filter(isCuratedWriteDestination);
+  const occurrences = new Map(publicRows?.map((row) => [row.id, row.multiplicity]));
   const canChoose = hydrated && !!csrfToken && admitted && !pending && !retry;
   const inspected = inspection && rowCurrent(inspection.page, inspection.row, inspection.episode) ? inspection : null;
   return (
     <div
-      className="max-h-[70dvh] w-full min-w-0 overflow-y-auto p-3 sm:w-96"
+      className="mt-2 w-full min-w-0 border-t pt-3"
       onClickCapture={(event) => {
         activationDetail.current = event.detail;
       }}
@@ -382,12 +389,9 @@ export function CollectionChooserPanel({
         if (event.key === 'Enter') activationDetail.current = 0;
       }}
     >
-      <h3 ref={heading} tabIndex={-1} className="mb-2 text-sm font-medium">
+      <h3 ref={heading} tabIndex={-1} className="mb-1 text-sm font-medium text-muted-foreground">
         {m.library_subject_chooser_heading()}
       </h3>
-      <p className="mb-3 text-sm text-muted-foreground">
-        {m.library_subject_add_subject()} <SubjectRef subject={subject} />
-      </p>
       {busy ? <p role="status">{m.library_subject_chooser_preparing()}</p> : null}
       {!hydrated && !loaded && page.generation === 0 && !busy ? (
         <form
@@ -440,26 +444,43 @@ export function CollectionChooserPanel({
             </p>
           ) : null}
           {!issue && destinations.length ? (
-            <ul className="divide-y" data-collection-rows>
+            <ul data-collection-rows>
               {destinations.map((collection) => (
-                <li key={collection.id} className="flex min-w-0 items-center gap-1 py-1">
+                <li key={collection.id} className="flex min-w-0 items-center gap-1 py-1 sm:py-0">
                   <Button
                     size="sm"
                     variant="ghost"
                     className={rowClass}
                     type="button"
-                    aria-pressed={selected?.id === collection.id}
+                    aria-pressed={!addedId && selected?.id === collection.id}
                     disabled={!canChoose}
                     // Effect replay can advance the episode without replacing the received page.
-                    onClick={() => choose(collection, page, version.current)}
+                    onClick={(event) => {
+                      selectionTrigger.current = event.currentTarget;
+                      choose(collection, page, version.current);
+                    }}
                   >
-                    <span className="h-auto min-w-0 [overflow-wrap:anywhere]">{collection.title}</span>
-                    <span className="text-xs font-normal text-muted-foreground wrap-anywhere">
-                      {audience(collection.visibility)} · {collectionItemCount(collection.memberCount, locale)}
+                    {addedId === collection.id ? (
+                      <Check aria-hidden className="size-5 text-primary" />
+                    ) : (
+                      <Library aria-hidden className="size-5 text-muted-foreground" />
+                    )}
+                    <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
+                      <span data-collection-title className="text-base">
+                        {collection.title}
+                      </span>
+                      <span className="text-sm font-normal text-muted-foreground">
+                        {audience(collection.visibility)} · {collectionItemCount(collection.memberCount, locale)}
+                        {collection.visibility === 'public' &&
+                          addedId !== collection.id &&
+                          occurrences.has(collection.id) && (
+                            <> · {m.library_subject_multiplicity({ count: occurrences.get(collection.id)! })}</>
+                          )}
+                      </span>
                     </span>
                   </Button>
                   <Button
-                    className="ui-control-sm"
+                    className="size-11 text-muted-foreground"
                     size="sm"
                     type="button"
                     variant="ghost"
@@ -469,7 +490,7 @@ export function CollectionChooserPanel({
                     disabled={!hydrated}
                     onClick={(event) => inspect(collection, event.currentTarget)}
                   >
-                    {m.library_destination_inspect()}
+                    <Info aria-hidden className="size-4" />
                   </Button>
                 </li>
               ))}
@@ -483,6 +504,7 @@ export function CollectionChooserPanel({
               onChoose={() => {
                 if (inspectionRef.current !== inspected) return;
                 const keyboardChoice = activationDetail.current === 0;
+                selectionTrigger.current = inspected.trigger;
                 choose(inspected.row, inspected.page, inspected.episode);
                 if (!keyboardChoice) {
                   if (inspectionRef.current !== inspected) return;
@@ -493,7 +515,7 @@ export function CollectionChooserPanel({
               }}
             />
           ) : null}
-          {!issue ? (
+          {!issue && (page.next || page.visit.page > 1) ? (
             <div className="mt-3 flex min-w-0 flex-wrap gap-2">
               {previousCollectionVisit(page.visit) ? (
                 <Button
@@ -537,36 +559,72 @@ export function CollectionChooserPanel({
           ) : null}
         </>
       ) : null}
-      {selected ? (
+      {selected && !addedId ? (
         <div
           data-add-collection-review
           className="sticky bottom-0 mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t bg-background py-2"
         >
-          <p role="status" className="min-w-0 flex-1 basis-40 text-sm wrap-anywhere">
+          <p role="status" className="w-full min-w-0 text-sm wrap-anywhere">
             <span className="block max-h-20 overflow-y-auto font-medium">
-              {m.library_subject_chooser_selected({ title: selected.title })}
+              {subject.label} → {selected.title}
             </span>
-            <span className="text-muted-foreground">{audience(selected.visibility)}</span>
+            <span className="font-medium">{audience(selected.visibility)}</span>
+            <span className="text-muted-foreground"> · {m.library_subject_add_occurrence()}</span>
           </p>
+          {notice && (
+            <p role="alert" className="w-full text-sm">
+              {notice}
+            </p>
+          )}
+          {!retry && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="ui-control ms-auto min-h-11"
+              disabled={pending}
+              onClick={() => {
+                setSelected(null);
+                onSelect(null);
+                if (isVisibleAndExposed(selectionTrigger.current)) selectionTrigger.current.focus();
+                else focusVisibleHeading();
+              }}
+            >
+              {m.action_cancel()}
+            </Button>
+          )}
           <Button
-            className="ui-control"
+            className="ui-control min-h-11"
             type="button"
             disabled={!hydrated || !csrfToken || !admitted || pending}
             aria-busy={pending || undefined}
-            onClick={retry ?? (() => onConfirm(selected.id))}
+            onClick={() => {
+              if (!callbacks.current.current() || !live.current || pending || addedId) return;
+              if (retry) retry();
+              else onConfirm(selected.id);
+            }}
           >
-            {pending ? m.library_collection_save_pending() : retry ? m.library_selection_retry() : m.library_subject_add_confirm()}
+            {pending
+              ? m.library_collection_save_pending()
+              : retry
+                ? m.library_selection_retry()
+                : m.library_subject_add_confirm()}
           </Button>
         </div>
       ) : null}
       {addedId ? (
-        <nav className="mt-3 flex flex-col gap-2" aria-label={m.library_subject_heading()}>
+        <nav className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label={m.library_subject_heading()}>
+          <p role="status" className="w-full">
+            {m.library_subject_collection_added()}
+          </p>
           <a
-            className={buttonVariants({ variant: 'link', className: 'ui-control' })}
+            className={buttonVariants({
+              variant: 'link',
+              className: 'ui-control h-auto whitespace-normal wrap-anywhere',
+            })}
             href={`/${encodeURIComponent(locale)}/collections/${encodeURIComponent(addedId)}`}
           >
             {m.library_subject_collection_open({
-              title: selected?.id === addedId ? selected.title : addedId,
+              title: receipt?.id === addedId ? receipt.title : addedId,
             })}
           </a>
           <a className={buttonVariants({ variant: 'link' })} href={readerHref}>
@@ -574,14 +632,6 @@ export function CollectionChooserPanel({
           </a>
         </nav>
       ) : null}
-      {shelfOptions && (
-        <div
-          data-slot="subject-library-options"
-          className="mt-4 grid min-w-0 gap-2 border-t border-border pt-3 text-sm empty:hidden"
-        >
-          {shelfOptions}
-        </div>
-      )}
     </div>
   );
 }

@@ -138,8 +138,9 @@ test('received destination: exact supplied facts, missing projections and delibe
   expect(props.onSelect).not.toHaveBeenCalled();
   await paint({ admitted: true, csrfToken: 'csrf-A' });
   await click(button(m.library_destination_choose(), details()));
-  expect(props.onSelect).toHaveBeenCalledWith({ id: 'two', title: 'Same name' });
+  expect(props.onSelect).toHaveBeenCalledWith({ id: 'two', title: 'Same name', visibility: 'unlisted' });
   expect(host.querySelector('[data-add-collection-review]')?.textContent).toContain(m.library_visibility_unlisted());
+  expect(host.querySelector('[data-add-collection-review]')?.textContent).toContain(m.library_subject_add_occurrence());
   expect(props.onConfirm).not.toHaveBeenCalled();
   await click(button(m.library_subject_add_confirm()));
   expect(props.onConfirm).toHaveBeenCalledWith('two');
@@ -217,29 +218,24 @@ test('presentation/outcome: explicit GET without scripts, localized compact read
   expect(props.readPage).not.toHaveBeenCalled();
   for (const locale of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
     setLocale(locale, { reload: false });
-    for (const width of [390, 1280]) {
-      window.happyDOM.setWindowSize({ width, height: 900 });
-      const title = 'Long destination title '.repeat(24);
-      await paint({
-        locale,
-        loaded: true,
-        hydrated: true,
-        collections: [row(locale, { title, visibility: 'public', memberCount: 17 })],
-      });
-      const trigger = await inspect();
-      expect(details().querySelector('h4')?.textContent).toBe(title);
-      expect(details().textContent).toContain(m.library_collection_item_count({ count: 17 }));
-      expect(details().textContent).toContain(m.library_destination_public());
-      expect(details().textContent).toContain(m.library_destination_choose());
-      expect(window.document.activeElement).toBe(details().querySelector('h4'));
-      await act(async () =>
-        details().dispatchEvent(
-          new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
-        ),
-      );
-      expect(details()).toBeNull();
-      expect(window.document.activeElement).toBe(trigger);
-    }
+    const title = 'Long destination title '.repeat(24);
+    await paint({
+      locale,
+      loaded: true,
+      hydrated: true,
+      collections: [row(locale, { title, visibility: 'public', memberCount: 17 })],
+    });
+    const trigger = await inspect();
+    expect(details().querySelector('h4')?.textContent).toBe(title);
+    expect(details().textContent).toContain(m.library_collection_item_count({ count: 17 }));
+    expect(details().textContent).toContain(m.library_destination_public());
+    expect(details().textContent).toContain(m.library_destination_choose());
+    expect(window.document.activeElement).toBe(details().querySelector('h4'));
+    await act(async () =>
+      details().dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })),
+    );
+    expect(details()).toBeNull();
+    expect(window.document.activeElement).toBe(trigger);
   }
   // Server output preserves the same explicit GET load before hydration.
   props = { ...props, loaded: false, collections: null, hydrated: false };

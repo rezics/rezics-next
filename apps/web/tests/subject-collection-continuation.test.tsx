@@ -170,14 +170,14 @@ async function openCollectionChooser() {
     await tick();
   });
   const options = window.document.querySelector<HTMLElement>('[data-slot="subject-library-options"]')!;
-  expect(options.querySelector('[data-library-subject-links]')).not.toBeNull();
+  expect(options.querySelector('[data-library-subject-links]')).toBeNull();
   const panel = options.querySelector<HTMLDetailsElement>('[data-public-collections]')!;
   panel.open = true;
   return panel;
 }
 async function selectDestination(title: string) {
   const row = [...window.document.querySelectorAll('[data-collection-rows] [aria-pressed]')].find(
-    (button) => button.firstElementChild?.textContent === title,
+    (button) => button.querySelector('[data-collection-title]')?.textContent === title,
   );
   expect(row).toBeDefined();
   await act(async () => (row as unknown as HTMLButtonElement).click());
@@ -452,14 +452,14 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
   const original = members[0]!.data;
   expect(original.collectionId).toBe(id(101));
   await act(async () => members[0]!.reject(new Error('lost member')));
-  expect(host.textContent).toContain(m.library_subject_unavailable());
+  expect(window.document.body.textContent).toContain(m.library_subject_unavailable());
   await act(async () => window.document.querySelector<HTMLButtonElement>('button[data-collection-inspect]')!.click());
   expect(button(m.library_destination_choose()).disabled).toBe(true);
   expect(members).toHaveLength(1);
   await click(m.library_selection_retry());
   expect(members[1]!.data).toEqual(original);
   await act(async () => members[1]!.resolve({ result: 'dynamic' }));
-  expect(host.textContent).toContain(m.library_subject_collection_dynamic());
+  expect(window.document.body.textContent).toContain(m.library_subject_collection_dynamic());
   await selectDestination('Owned 21');
   await click(m.library_subject_add_confirm());
   expect(members[2]!.data.collectionId).toBe(id(121));
