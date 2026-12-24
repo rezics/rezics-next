@@ -224,7 +224,13 @@ export const PossibleMatch: Story = {
     canvas.getByRole('textbox', { name: m.catalogue_create_label() }).focus();
     await userEvent.keyboard('{Enter}');
     const matches = await canvas.findByRole('region', { name: m.identity_intake_results() });
-    await expect(within(matches).getByRole('link')).toHaveAttribute('target', '_blank');
+    const links = within(matches).getAllByRole('link');
+    await expect(links).toHaveLength(2);
+    for (const link of links) {
+      const id = link.getAttribute('href')!.match(/[a-f0-9-]{36}/)![0];
+      await expect(link).toHaveAccessibleName(new RegExp(id));
+      await expect(within(matches).getByText(id)).toBeVisible();
+    }
     await expect(matches.scrollWidth).toBeLessThanOrEqual(matches.clientWidth + 1);
     await expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeDisabled();
   },

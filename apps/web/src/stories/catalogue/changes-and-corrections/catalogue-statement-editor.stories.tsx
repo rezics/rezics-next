@@ -122,7 +122,13 @@ export const Ready: Story = {
     const year = await canvas.findByRole('textbox', { name: m.correction_year() });
     await userEvent.clear(year);
     await userEvent.type(year, '1946');
-    await expect(year).toHaveValue('1946');
+    await expect(year).toHaveValue('+1946');
+    await expect(canvas.getByRole('combobox', { name: m.correction_precision() })).toHaveTextContent(
+      m.correction_day(),
+    );
+    await expect(canvas.getByRole('combobox', { name: m.correction_calendar() })).toHaveTextContent(
+      m.time_calendar_gregorian(),
+    );
   },
 };
 export const Loading: Story = { args: { scenario: 'loading' } };
@@ -137,7 +143,7 @@ export const Denied: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     await canvas.findByText(m.correction_denied());
-    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('1946');
+    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('+1946');
   },
 };
 export const Invalid: Story = {
@@ -145,7 +151,7 @@ export const Invalid: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     await canvas.findByText(m.correction_invalid());
-    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('1946');
+    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('+1946');
   },
 };
 export const Conflict: Story = {
@@ -154,7 +160,7 @@ export const Conflict: Story = {
     const canvas = await submit(canvasElement);
     await canvas.findByText(m.correction_stale());
     await userEvent.click(canvas.getByRole('button', { name: m.correction_reload() }));
-    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('1946');
+    await expect(canvas.getByRole('textbox', { name: m.correction_year() })).toHaveValue('+1946');
   },
 };
 export const Unavailable: Story = {
@@ -229,9 +235,9 @@ export const Unavailable: Story = {
     await userEvent.type(canvas.getAllByRole('textbox', { name: m.correction_url() }).at(-1)!, citation);
     await phoneControls();
     await submit(canvasElement);
-    await canvas.findByText(m.correction_unavailable());
+    await canvas.findByText(m.facts_uncertain());
     const year = canvas.getByRole('textbox', { name: m.correction_year() });
-    await expect(year).toHaveValue('1946');
+    await expect(year).toHaveValue('+1946');
     await expect(year).toBeDisabled();
     await expect(canvas.queryByRole('button', { name: m.correction_reload() })).toBeNull();
     await expect(proposals()).toHaveLength(1);
