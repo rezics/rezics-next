@@ -1,6 +1,6 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from 'react';
+import { ArrowUpRight, BadgeCheck, ChevronDown, ChevronLeft } from 'lucide-react';
 import { verificationHref, reviewHref } from './links';
 import { PageHeading } from '../shell/page-heading';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -30,7 +30,7 @@ import {
 } from './operation';
 
 const linkClass =
-  'inline-flex ui-control items-center font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex max-w-full ui-control items-center font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -85,7 +85,9 @@ function AccountReference({ account }: { account: Identity | null }) {
   return account ? (
     account.handle ? (
       <VerificationLink className={linkClass} href={`/${getLocale()}/@${encodeURIComponent(account.handle)}`}>
-        {account.name}
+        <span>
+          <bdi>{account.name}</bdi> <bdi className="text-sm font-normal text-muted-foreground">@{account.handle}</bdi>
+        </span>
       </VerificationLink>
     ) : (
       <span className="break-words">{account.name}</span>
@@ -97,9 +99,9 @@ function AccountReference({ account }: { account: Identity | null }) {
 function safeProof(url: string) {
   try {
     const parsed = new URL(url);
-    return parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed : null;
   } catch {
-    return false;
+    return null;
   }
 }
 function requestState(request: AgentVerificationRequest) {
@@ -113,27 +115,9 @@ function requestState(request: AgentVerificationRequest) {
   }[request.state]();
 }
 
-function Evidence({ request }: { request: AgentVerificationRequest }) {
+function RequestDetails({ request }: { request: AgentVerificationRequest }) {
   return (
-    <div className="space-y-4">
-      <p className="max-w-prose leading-7 whitespace-pre-wrap break-words">{request.statement}</p>
-      {request.links.length ? (
-        <ul className="list-disc space-y-2 pl-5" aria-label={m.av_proof_links()}>
-          {request.links.map((link, index) => (
-            <li key={`${index}-${link.url}`}>
-              {safeProof(link.url) ? (
-                <a href={link.url} className={linkClass} target="_blank" rel="noopener noreferrer nofollow ugc">
-                  {link.label}
-                </a>
-              ) : (
-                <span>{link.label}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-muted-foreground">{m.av_no_links()}</p>
-      )}
+    <>
       {request.reason && (
         <p className="whitespace-pre-wrap break-words">
           {m.av_reason()}: {request.reason}
@@ -153,6 +137,45 @@ function Evidence({ request }: { request: AgentVerificationRequest }) {
           UTC
         </time>
       </p>
+    </>
+  );
+}
+
+function Evidence({ request }: { request: AgentVerificationRequest }) {
+  return (
+    <div className="space-y-4">
+      <p className="max-w-prose leading-7 whitespace-pre-wrap break-words">{request.statement}</p>
+      {request.links.length ? (
+        <ul className="space-y-2" aria-label={m.av_proof_links()}>
+          {request.links.map((link, index) => {
+            const proof = safeProof(link.url);
+            return (
+              <li key={`${index}-${link.url}`}>
+                {proof ? (
+                  <a
+                    href={proof.href}
+                    className={`${linkClass} gap-2`}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow ugc"
+                  >
+                    <span className="min-w-0">
+                      <bdi>{link.label}</bdi>
+                      <bdi dir="ltr" className="block text-sm font-normal text-muted-foreground">
+                        {proof.host}
+                      </bdi>
+                    </span>
+                    <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                  </a>
+                ) : (
+                  <bdi>{link.label}</bdi>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground">{m.av_no_links()}</p>
+      )}
     </div>
   );
 }
@@ -204,12 +227,20 @@ function ReviewPageViewContent({
   if (operations.includes('verification_request.approve')) actions.push('approve');
   if (operations.includes('verification_request.reject')) actions.push('reject');
   const authorized = !!viewerId && page.state !== 'denied' && page.state !== 'preparing' && actions.length > 0;
+  // A replacement query temporarily has no discovery data. Keep the feedback lifetime
+  // through readback, but derive all controls from the current response alone.
+  const authority = `${authorized}:${actions.join(',')}`;
+  const lastObservation = useRef(authority);
+  const reading = page.state === 'loading' || page.state === 'unavailable';
+  useLayoutEffect(() => {
+    if (!reading) lastObservation.current = authority;
+  }, [reading, authority]);
   const operation = useOperationAttempt(
     viewerId ? `verification:${viewerId}:review` : null,
     submit,
     refresh,
     canWrite,
-    `${authorized}:${actions.join(',')}`,
+    reading ? lastObservation.current : authority,
   );
   const disabled = !viewerId || !canWrite || operation.busy || !!operation.attempt;
   const command = operation.command;
@@ -243,7 +274,7 @@ function ReviewPageViewContent({
                 page.state !== 'preparing' &&
                 (operation.result || operation.attempt) && (
                   <div className="space-y-3">
-                    {command && (
+                    {command && operation.result?.state !== 'accepted' && (
                       <div className="space-y-2 break-words">
                         <p>
                           {m.av_application()}: {command.targetId}
@@ -260,6 +291,14 @@ function ReviewPageViewContent({
                       operation={operation}
                       disabled={!canWrite || page.state !== 'ready' || !command || !actions.includes(command.action)}
                     />
+                    {page.state === 'ready' && operation.result?.state === 'accepted' && operation.result.request && (
+                      <VerificationLink
+                        className={linkClass}
+                        href={verificationHref(operation.result.request.accountId)}
+                      >
+                        {m.av_status_title()}
+                      </VerificationLink>
+                    )}
                   </div>
                 )}
               <div
@@ -333,7 +372,9 @@ function ReviewPageViewContent({
                             </ContentSectionTitle>
                             {subject ? (
                               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                                <span className="text-xs text-muted-foreground">{m.av_requested_subject()}</span>
+                                <span className="text-sm text-muted-foreground">
+                                  {m.settings_verification_subject()}
+                                </span>
                                 <VerificationLink
                                   className={linkClass}
                                   href={subjectHref({ id: subject.id, label: subject.name }, getLocale()).href}
@@ -349,10 +390,12 @@ function ReviewPageViewContent({
                             </VerificationLink>
                           </ContentSectionHeader>
                           <ContentSectionBody className="space-y-5">
-                            <details className="space-y-4">
-                              <NativeDisclosureSummary className="ui-control cursor-pointer py-2.5 font-medium text-primary">
+                            <details className="group space-y-4">
+                              <NativeDisclosureSummary className="ui-control flex cursor-pointer items-center gap-2 py-2.5 font-medium text-primary">
+                                <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
                                 {m.av_evidence()}
                               </NativeDisclosureSummary>
+                              <RequestDetails request={request} />
                               <Evidence request={request} />
                               {request.state === 'pending' && actions.length > 0 && (
                                 <OperationForm
@@ -436,6 +479,7 @@ function AccountVerificationPageViewContent({
     if (latest.state === 'ready' && operations.includes('account.release_verification')) actions.push('release');
     if (reviewer && operations.includes('account.revoke_verification')) actions.push('revoke');
   }
+  const detailedState = request?.state === 'approving' || request?.state === 'failed';
   const authorized = !!viewerId && actions.length > 0;
   const operation = useOperationAttempt(
     viewerId ? `verification:${viewerId}:account:${accountId}` : null,
@@ -466,78 +510,91 @@ function AccountVerificationPageViewContent({
             {m.av_refresh()}
           </Button>
         </div>
-        <ContentSection>
-          <ContentSectionHeader>
-            <ContentSectionTitle>
-              <h2>{m.av_public_identity()}</h2>
-            </ContentSectionTitle>
-          </ContentSectionHeader>
-          <ContentSectionBody className="space-y-3">
-            {publication.state === 'verified' ? (
-              <>
-                <VerificationLink
-                  className={linkClass}
-                  href={subjectHref({ id: publication.subject.id, label: publication.subject.label }, getLocale()).href}
-                >
-                  {m.av_verified({ subject: publication.subject.label })}
-                </VerificationLink>
-                <p className="text-sm text-muted-foreground">{m.av_not_endorsement()}</p>
-              </>
-            ) : (
-              <p role="status">
-                {publication.state === 'unverified' ? m.av_not_verified() : m.av_public_unavailable()}
-              </p>
-            )}
-            {request?.state === 'approved' && publication.state !== 'verified' && (
-              <p role="status">{m.av_publication_pending()}</p>
-            )}
-          </ContentSectionBody>
-        </ContentSection>
         {privateVisible && (operation.result || operation.attempt) && (
           <OperationFeedback
             operation={operation}
             disabled={!canWrite || !operation.command || !actions.includes(operation.command.action)}
           />
         )}
-        <ContentSection>
-          <ContentSectionHeader>
-            <ContentSectionTitle>
-              <h2>{m.av_application()}</h2>
-            </ContentSectionTitle>
-          </ContentSectionHeader>
-          <ContentSectionBody className="space-y-4">
-            {latest.state !== 'ready' ? (
-              <PageState state={latest.state} />
-            ) : request ? (
-              <>
-                <p className="font-medium">{requestState(request)}</p>
-                <VerificationLink
-                  className={linkClass}
-                  href={
-                    subjectHref({ id: request.catalogueSubjectId, label: request.catalogueSubjectId }, getLocale()).href
-                  }
-                >
-                  {m.av_requested_subject()}
-                </VerificationLink>
-                <Evidence request={request} />
-              </>
-            ) : (
-              <p>{m.av_no_application()}</p>
-            )}
-            {latest.state === 'ready' && (
-              <VerificationLink className={linkClass} href={`/${getLocale()}/settings`} hash="verification">
-                {m.av_applicant_settings()}
-              </VerificationLink>
-            )}
-          </ContentSectionBody>
-        </ContentSection>
-        {actions.length > 0 && (
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(min(21rem,100%),1fr))] items-start gap-6">
           <ContentSection>
             <ContentSectionHeader>
               <ContentSectionTitle>
-                <h2>{m.av_decision()}</h2>
+                <h2>{m.av_public_identity()}</h2>
               </ContentSectionTitle>
             </ContentSectionHeader>
+            <ContentSectionBody className="space-y-3">
+              {publication.state === 'verified' ? (
+                <>
+                  <VerificationLink
+                    className={linkClass}
+                    href={
+                      subjectHref({ id: publication.subject.id, label: publication.subject.label }, getLocale()).href
+                    }
+                  >
+                    <BadgeCheck aria-hidden="true" className="me-1.5 size-4 shrink-0" />
+                    {m.av_verified({ subject: publication.subject.label })}
+                  </VerificationLink>
+                  <p className="text-sm text-muted-foreground">{m.av_not_endorsement()}</p>
+                </>
+              ) : (
+                <p role="status">
+                  {publication.state === 'unverified' ? m.av_not_verified() : m.av_public_unavailable()}
+                </p>
+              )}
+              {request?.state === 'approved' && publication.state !== 'verified' && (
+                <p role="status">{m.av_publication_pending()}</p>
+              )}
+            </ContentSectionBody>
+          </ContentSection>
+          <ContentSection>
+            <ContentSectionHeader>
+              <ContentSectionTitle className="flex flex-wrap items-center justify-between gap-2">
+                <h2>{m.av_application()}</h2>
+                {request && !detailedState && (
+                  <Badge variant="secondary" className="h-auto max-w-full whitespace-normal text-sm">
+                    {requestState(request)}
+                  </Badge>
+                )}
+              </ContentSectionTitle>
+            </ContentSectionHeader>
+            <ContentSectionBody className="space-y-2">
+              {latest.state !== 'ready' ? (
+                <PageState state={latest.state} />
+              ) : request ? (
+                <>
+                  {detailedState && <p role="status">{requestState(request)}</p>}
+                  <VerificationLink
+                    className={linkClass}
+                    href={
+                      subjectHref({ id: request.catalogueSubjectId, label: request.catalogueSubjectId }, getLocale())
+                        .href
+                    }
+                  >
+                    {m.av_requested_subject()}
+                  </VerificationLink>
+                  <RequestDetails request={request} />
+                  <details key={request.id} className="group space-y-3">
+                    <NativeDisclosureSummary className="ui-control flex cursor-pointer items-center gap-2 py-2.5 font-medium">
+                      <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
+                      {m.settings_verification_statement()} · {m.av_proof_links()} ({request.links.length})
+                    </NativeDisclosureSummary>
+                    <Evidence request={request} />
+                  </details>
+                </>
+              ) : (
+                <p>{m.av_no_application()}</p>
+              )}
+              {latest.state === 'ready' && (
+                <VerificationLink className={linkClass} href={`/${getLocale()}/settings`} hash="verification">
+                  {m.av_applicant_settings()}
+                </VerificationLink>
+              )}
+            </ContentSectionBody>
+          </ContentSection>
+        </div>
+        {actions.length > 0 && (
+          <ContentSection>
             <ContentSectionBody>
               <OperationForm
                 key={`${accountId}:${actions.join(',')}`}

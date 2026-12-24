@@ -46,3 +46,8 @@ Decision: allow 35 seconds for the page round trip (session plus two read phases
 (session plus dispatch); a deadline leaves the original command uncertain, with explicit same-input/key recovery only.
 These observation deadlines also settle non-cooperative transports and release timers and abort listeners; late
 responses cannot settle retired attempts. Existing unavailable, uncertain and refresh copy applies in all eight locales.
+
+Show the public identity and latest application together when space permits. Keep the reason and
+publication state readable with the private statement and proof links collapsed. Pair a supplied
+link label with the parsed HTTPS host. After a decision leaves the queue, the receipt links to the
+returned account's status. A read in progress preserves feedback without supplying decision authority.
