@@ -4,7 +4,7 @@ import { RecordAudienceField, useRecordDefault, type RecordAudience } from './re
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { EllipsisIcon } from 'lucide-react';
+import { EllipsisIcon, RotateCwIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { locales } from '../paraglide/runtime.js';
 export type { FollowState, FollowWriteInput, FollowWriteResult } from './follow-records';
@@ -276,7 +276,12 @@ function FollowControlState({
     } else setReviewState('failed');
   }
   const audience = intent.current?.audience ?? selected ?? preferred;
+  // A preference arriving after interaction must not change what this action will submit.
+  function holdAudience() {
+    if (action === 'follow' && !intent.current) setSelected((choice) => choice ?? audience);
+  }
   function choose() {
+    holdAudience();
     if (action === 'follow' && !intent.current) setChoosing(true);
     else void submit();
   }
@@ -346,12 +351,13 @@ function FollowControlState({
     }
   }
   const label = action === 'follow' ? m.library_follow({}, options) : m.library_follow_unfollow({}, options);
+  const unconfirmed = failure === 'unavailable' && !!action && !!intent.current;
   const error =
     failure === 'conflict'
       ? m.library_follow_conflict({}, options)
       : failure === 'forbidden' || failure === 'unauthorized' || failure === 'closed'
         ? m.library_follow_forbidden({}, options)
-        : failure === 'unavailable' && action && intent.current
+        : unconfirmed
           ? m.library_follow_unconfirmed({ action: label }, options)
           : failure
             ? m.error_message({}, options)
@@ -380,12 +386,15 @@ function FollowControlState({
       aria-description={action === 'follow' ? descriptions[audience] : undefined}
       onClick={() => void submit()}
     >
+      {unconfirmed && <RotateCwIcon aria-hidden="true" />}
       {label}
     </Button>
   );
   return (
     <div
       data-slot="follow-control"
+      onFocusCapture={holdAudience}
+      onPointerDownCapture={holdAudience}
       className="flex min-w-0 flex-wrap items-center gap-2"
       aria-busy={pending || reviewing || current.state === 'pending'}
     >
@@ -435,6 +444,26 @@ function FollowControlState({
             {action === 'follow' && field}
           </ButtonGroup>
         )
+      ) : null}
+      {unconfirmed && (renderAction || menuTitle) ? (
+        <Button
+          className="ui-control max-w-full whitespace-normal"
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => void submit()}
+          aria-description={action === 'follow' ? descriptions[audience] : undefined}
+        >
+          <RotateCwIcon aria-hidden="true" />
+          {label}
+          {action === 'follow' && (
+            <span className="text-muted-foreground">
+              {audience === 'private'
+                ? m.library_visibility_private({}, options)
+                : m.library_visibility_public({}, options)}
+            </span>
+          )}
+        </Button>
       ) : null}
       {pending ? (
         <p role="status" className="text-sm">

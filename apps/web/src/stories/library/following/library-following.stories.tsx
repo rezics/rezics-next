@@ -364,6 +364,7 @@ export const UnfollowFailure: Story = {
     await expect(await within(row).findByRole('alert')).toHaveTextContent(
       m.library_follow_unconfirmed({ action: m.library_follow_unfollow() }),
     );
+    await expect(within(row).getByRole('button', { name: m.library_follow_unfollow() })).toBeEnabled();
     await expect(canvas.getByRole('link', { name: 'Kokoro' })).toBeVisible();
   },
 };

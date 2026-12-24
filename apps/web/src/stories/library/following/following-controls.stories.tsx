@@ -90,7 +90,10 @@ export const Pending: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.library_follow_unfollow() }));
     await expect(canvas.getByText(m.library_follow_pending())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.library_follow_unfollow() })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: m.library_follow_unfollow() })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   },
 };
 

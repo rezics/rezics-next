@@ -23,6 +23,8 @@ const reads: (ReturnType<typeof deferred<FollowState>> & { targetId: string })[]
 const writes: (ReturnType<typeof deferred<FollowWriteResult>> & { input: FollowWriteInput; csrfToken: string })[] = [];
 mock.module('@tanstack/react-start', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
+const defaults = deferred<{ accountId: string; choices: { follow: 'public' } }>();
+mock.module('../src/library/record-defaults-server', () => ({ readRecordDefaults: () => defaults.promise }));
 mock.module('../src/library/follow-actions', () => ({
   readCurrentFollowState: ({ data }: { data: { targetId: string } }) => {
     const subject = client.getQueryData<{ subject: string | null }>(sessionQuery.queryKey)?.subject ?? null;
@@ -145,6 +147,28 @@ afterAll(async () => {
   await window.happyDOM.close();
   restoreDomGlobals();
   mock.restore();
+});
+
+test('a late public default applies only to the untouched target, including on first submit', async () => {
+  const { RecordDefaultsProvider } = await import('../src/library/record-audience');
+  await paint(
+    <RecordDefaultsProvider>
+      <FollowTargetControl targetId={firstTarget} following={false} />
+      <FollowTargetControl targetId={secondTarget} following={false} />
+    </RecordDefaultsProvider>,
+  );
+  const buttons = [...host.querySelectorAll<HTMLButtonElement>('[data-slot="follow-control"] [data-slot="button"]')];
+  expect(buttons).toHaveLength(2);
+  await act(async () => buttons[0]!.focus());
+  await settle(defaults, { accountId: 'viewer-one', choices: { follow: 'public' } });
+  const fields = host.querySelectorAll('[role="combobox"]');
+  expect(fields[0]!.textContent).toContain(m.library_visibility_private());
+  expect(fields[1]!.textContent).toContain(m.library_visibility_public());
+  for (const submit of buttons) await act(async () => submit.click());
+  expect(writes.map(({ input }) => [input.targetId, input.audience])).toEqual([
+    [firstTarget, 'private'],
+    [secondTarget, 'public'],
+  ]);
 });
 
 test('Follow state and pending mutation completions cannot cross observed viewer or target replacement', async () => {
@@ -352,7 +376,7 @@ test('The standalone presenter fences target changes, preserves independent remo
   await settle(writes[0]!, { ok: true, following: false });
   expect(oldChanged).toBe(0);
   expect(nextChanged).toBe(0);
-  expect(button(m.library_follow()).disabled).toBe(true);
+  expect(button(m.library_follow()).getAttribute('aria-disabled')).toBe('true');
   await settle(writes[1]!, { ok: false, reason: 'conflict' });
   await control({ targetId: secondTarget, initial: { state: 'ready', following: true }, idempotencyKey: secondKey });
   expect(host.querySelector('[role="alert"]')!.textContent).toBe(m.library_follow_conflict());
@@ -363,7 +387,7 @@ test('The standalone presenter fences target changes, preserves independent remo
   await control({ targetId: 'delete-only', initial: { state: 'forbidden' }, canFollow: false });
   await click(m.library_follow_unfollow());
   await control({ targetId: 'delete-only', initial: { state: 'forbidden' }, canFollow: true });
-  expect(button(m.library_follow_unfollow()).disabled).toBe(true);
+  expect(button(m.library_follow_unfollow()).getAttribute('aria-disabled')).toBe('true');
   await settle(writes[2]!, { ok: true, following: false });
   expect(host.textContent).toContain(m.library_follow_removed());
 
@@ -379,7 +403,7 @@ test('The standalone presenter fences target changes, preserves independent remo
   await settle(retired, { ok: true, following: true });
   expect(oldChanged).toBe(0);
   expect(nextChanged).toBe(0);
-  expect(button(m.library_follow()).disabled).toBe(true);
+  expect(button(m.library_follow()).getAttribute('aria-disabled')).toBe('true');
   await settle(writes[4]!, { ok: true, following: true });
   expect(nextChanged).toBe(1);
 });
