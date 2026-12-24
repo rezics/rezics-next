@@ -17,7 +17,10 @@ export const Overview: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('link', { name: 'A small book with lasting questions' })).toBeVisible();
-    await expect(canvas.getByRole('link', { name: 'What does the fox teach the prince?' })).toBeVisible();
+    const join = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
+    const discussion = within(join).getByRole('link', { name: new RegExp(m.subject_discussion()) });
+    await expect(discussion).toHaveAttribute('href', expect.stringMatching(/\/discussion$/));
+    await expect(discussion).toBeVisible();
   },
 };
 
@@ -28,7 +31,8 @@ export const ReviewContinuation: Story = {
     const canvas = within(context.canvasElement);
     const heading = await canvas.findByRole('link', { name: m.subject_book_community_reviews() });
     await userEvent.click(heading);
-    const more = await canvas.findByRole('link', { name: m.work_reviews_more() });
+    const reviews = await canvas.findByRole('region', { name: m.subject_reviews() });
+    const more = await within(reviews).findByRole('link', { name: m.work_reviews_more() });
     await userEvent.click(more);
     await expect(await canvas.findByRole('link', { name: 'Reading it again' })).toBeVisible();
     await userEvent.keyboard('{Control>}k{/Control}');
@@ -38,7 +42,9 @@ export const ReviewContinuation: Story = {
 };
 
 export const DiscussionContinuation: Story = {
-  render: () => <PageStory visitor="Signed Out" path={`${pagePaths.subject}/discussion?cursor=community-next`} />,
+  render: () => (
+    <PageStory visitor="Signed Out" path={`${pagePaths.subject}/discussion?node=threads&cursor=community-next`} />
+  ),
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -48,12 +54,12 @@ export const DiscussionContinuation: Story = {
 };
 
 export const CursorRefused: Story = {
-  render: () => <PageStory visitor="Signed Out" path={`${pagePaths.subject}/reviews?cursor=refuse`} />,
+  render: () => <PageStory visitor="Signed Out" path={`${pagePaths.subject}/reviews?node=reviews&cursor=refuse`} />,
   play: async (context) => {
     await pageReady(context);
-    await expect(
-      context.canvasElement.querySelector('[data-slot="review-list"][data-state="unavailable"]'),
-    ).toBeVisible();
-    await expect(context.canvasElement.querySelector('[data-slot="retry"]')).toBeVisible();
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByText(m.subject_community_frontier_expired())).toBeVisible();
+    const restart = canvas.getByRole('link', { name: m.subject_relation_restart() });
+    await expect(restart).toHaveAttribute('href', expect.stringMatching(/\/reviews#reviews$/));
   },
 };

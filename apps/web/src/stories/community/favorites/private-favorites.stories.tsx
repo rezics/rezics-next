@@ -169,7 +169,8 @@ export const KeepPrivateFilter: Story = {
     const canvas = within(canvasElement);
     const name = [m.favorites_heading(), m.favorites_filter_page(), m.favorites_filter_note()].join(' · ');
     const field = () => canvas.getByRole('searchbox', { name });
-    const scope = () => canvas.getByRole('button', { name: m.favorites_filter_page() });
+    const scope = () =>
+      canvas.getByRole('button', { name: m.header_search_remove_scope({ scope: m.favorites_filter_page() }) });
     await canvas.findByText('Compare the earlier translation.');
     await userEvent.type(field(), 'translation{Enter}');
     await waitFor(() => expect(canvas.queryByText('Kokoro')).toBeNull());
@@ -190,8 +191,12 @@ export const KeepPrivateFilter: Story = {
     await userEvent.clear(field());
     await userEvent.type(field(), 'unsubmitted');
     await userEvent.click(scope());
-    await userEvent.click(await within(canvasElement.ownerDocument.body).findByText(m.header_search_global()));
-    await waitFor(() => expect(router.state.resolvedLocation?.publicHref).toBe(`/${getLocale()}/search`));
+    const global = await canvas.findByRole('combobox', { name: m.search_label() });
+    await expect(global).toHaveFocus();
+    await expect(global).toHaveValue('');
+    await userEvent.type(global, 'Atlas{Enter}');
+    await waitFor(() => expect(router.state.resolvedLocation?.publicHref.split('?')[0]).toBe(`/${getLocale()}/search`));
+    await expect(router.state.resolvedLocation?.search).toMatchObject({ q: 'Atlas' });
     await expect(JSON.stringify(history.location)).not.toMatch(/translation|unsubmitted/);
     history.back();
     await canvas.findByText('Read the translation aloud.');

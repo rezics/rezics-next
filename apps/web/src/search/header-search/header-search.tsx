@@ -402,7 +402,9 @@ export function HeaderSearchView({
       type="submit"
       size="icon-sm"
       className={cn('ui-touch-target shrink-0', modal || inlineField ? 'me-1' : 'ms-auto')}
-      disabled={list ? list.disabled || (!query.trim() && !list.query) : !action || !hasSearchDraft(query, scope, retained)}
+      disabled={
+        list ? list.disabled || (!query.trim() && !list.query) : !action || !hasSearchDraft(query, scope, retained)
+      }
       aria-label={m.search_submit({}, messageOptions)}
     >
       <ArrowUp aria-hidden="true" />
