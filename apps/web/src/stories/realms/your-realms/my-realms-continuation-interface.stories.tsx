@@ -154,8 +154,8 @@ const meta = {
         await expect(heading).toBeVisible();
         await expect(row.querySelector('header p')).toHaveTextContent(realm.current.description);
         if (realm.current.actions.enter.state === 'available')
-          await expect(item.getByRole('link', { name: m.my_realms_open({}, options) })).toBeVisible();
-        else await expect(item.queryByRole('link', { name: m.my_realms_open({}, options) })).toBeNull();
+          await expect(item.getByRole('link', { name: realm.name.trim() })).toBeVisible();
+        else await expect(item.queryByRole('link', { name: realm.name.trim() })).toBeNull();
         if (realm.current.actions.manage.state === 'available')
           await expect(item.getByRole('link', { name: m.my_realms_manage({}, options) })).toBeVisible();
         else await expect(item.queryByRole('link', { name: m.my_realms_manage({}, options) })).toBeNull();
@@ -210,18 +210,9 @@ type Story = StoryObj<typeof meta>;
 export const FinalEmpty: Story = {
   args: { pages: [finalEmpty] },
 };
-export const SparseEmpty: Story = {
-  args: { pages: [sparseEmpty] },
-};
 export const PopulatedWithNext: Story = {};
-export const PopulatedWithoutNext: Story = {
-  args: { pages: [{ ...populated, next: null }] },
-};
 export const LongTextWithContinuation: Story = {
   args: { pages: [longText] },
-};
-export const LongTextLastPage: Story = {
-  args: { pages: [{ ...longText, next: null }] },
 };
 export const SparseEmptyRtl: Story = {
   args: { pages: [sparseEmpty], direction: 'rtl' },

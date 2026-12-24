@@ -10540,7 +10540,7 @@
   "music_release_unsupported": "Music release details are unavailable. Read the general facts or suggest a correction.",
   "music_release_window_unavailable": "The page you requested is unavailable. The last accepted page remains visible. Retry asks for the same page.",
   "music_release_withheld": "This release or relationship is not disclosed to you.",
-  "my_realms_action_prohibited": "You do not have permission to {action}.",
+  "my_realms_action_prohibited": "Permission required for “{action}”.",
   "my_realms_action_unavailable": "{action} is unavailable right now.",
   "my_realms_actions_unavailable": "Current actions are unavailable.",
   "my_realms_leave_blocked": "A saved leave request does not match this membership or its advice. Discard it before preparing this leave.",

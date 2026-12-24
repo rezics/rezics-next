@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { interfaceRealmAddress } from '../../../kernel/fake/realm-home-interface';
 import { PageStory } from '../../page';
 import { leaveRecoveryStory } from './leave-recovery/example';
 
@@ -6,13 +7,11 @@ const meta = {
   title: 'Realms/Membership/Leave Recovery',
   id: 'pages-community-realm-leave-recovery',
   parameters: { layout: 'fullscreen' },
-  render: () => <PageStory visitor="Signed In" path="/realms/by-address/atlas-member" />,
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={`/realms/by-address/${interfaceRealmAddress}`} />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const OwnerRequired: Story = leaveRecoveryStory('owner-required');
 export const GenericRefusal: Story = leaveRecoveryStory('generic-refusal');
-export const AccessDenied: Story = leaveRecoveryStory('access-denied');
 export const UncertainRetry: Story = leaveRecoveryStory('uncertain-retry');
-export const AcceptedPending: Story = leaveRecoveryStory('accepted-pending');

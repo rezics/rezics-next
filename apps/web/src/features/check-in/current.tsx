@@ -3,7 +3,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Progress } from '@rezics/ui/shadcn/progress';
-import { Check, ArrowUpRight } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { getLocale } from '../../paraglide/runtime.js';
 import { keepPreviousData, skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -139,25 +139,24 @@ function ScopePanel({
   );
   return (
     <section aria-labelledby={heading} aria-busy={read.isFetching || undefined} className="min-w-0 space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h2
-          id={heading}
-          ref={scopeHeading}
-          tabIndex={-1}
-          className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold wrap-anywhere"
-        >
-          {title}
-        </h2>
-        {scope.kind === 'realm' && data && (
+      <h2
+        id={heading}
+        ref={scopeHeading}
+        tabIndex={-1}
+        className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold wrap-anywhere"
+      >
+        {scope.kind === 'realm' && data ? (
           <a
             href={`/${getLocale()}/realms/${encodeURIComponent(scope.realmId)}`}
-            className="inline-flex ui-control items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+            className="rounded-sm underline-offset-4 hover:underline focus-visible:underline"
           >
-            {m.my_realms_open()}
-            <ArrowUpRight className="size-4" aria-hidden="true" />
+            {title}
           </a>
+        ) : (
+          title
         )}
-      </div>
+      </h2>
+
       {readingScope ? (
         <div role="status" className="space-y-3">
           <span className="sr-only">{m.checkin_scope_loading()}</span>

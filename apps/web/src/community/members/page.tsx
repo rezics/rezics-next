@@ -447,7 +447,7 @@ export function RealmMembersPage({
                 <ManagementRow
                   headingLevel={2}
                   key={row.kind === 'concealed' ? `concealed-${index}` : row.identity.accountId}
-                  title={row.kind === 'concealed' ? m.realm_members_concealed() : <bdi>{row.identity.label}</bdi>}
+                  title={row.kind === 'concealed' ? m.realm_members_concealed() : <bdi className="line-clamp-3">{row.identity.label}</bdi>}
                   metadata={
                     row.kind === 'disclosed' ? (
                       <p className="text-muted-foreground">

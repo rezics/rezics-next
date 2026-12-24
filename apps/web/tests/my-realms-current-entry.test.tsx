@@ -190,11 +190,11 @@ test('rendered current rows expose only admitted destinations and retain supplie
       expect(rows).toHaveLength(count);
       rows.forEach((row, index) => {
         const realm = page.realms[index]!;
-        expect(row).toContain(`>${realm.name}</h2>`);
+        expect(row).toContain(`>${realm.name}<`);
         expect(row).toContain(realm.current.description);
         const actionLinks = [...row.matchAll(/<a\b([^>]*)>([^<]*)<\/a>/gu)];
         expect(actionLinks.map(([, , label]) => label)).toEqual([
-          m.my_realms_open({}, { locale }),
+          realm.name,
           m.my_realms_manage({}, { locale }),
         ]);
         expect(actionLinks[0]![1]).toContain(`href="/${locale}/realms/${realm.realmId}"`);

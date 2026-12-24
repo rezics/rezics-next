@@ -124,10 +124,7 @@ export function RealmMembership({
       );
     return (
       <section aria-label={m.realm_membership_label()} data-slot="realm-membership" data-member-state="none">
-        <AccountActionDialog
-          returnTo={returnTo}
-          trigger={<Button className="ui-control">{m.realm_join()}</Button>}
-        />
+        <AccountActionDialog returnTo={returnTo} trigger={<Button className="ui-control">{m.realm_join()}</Button>} />
       </section>
     );
   }
@@ -344,7 +341,41 @@ function NativeMembership({
     }
     return null;
   })();
-  const operationMessage = attempt ? m.realm_membership_command_uncertain() : null;
+  const [refusal, setRefusal] = useState<{
+    owner: RealmMembershipCaller;
+    observation: NativeRealmHomeObservation;
+    recovery: RealmLeaveRecoveryState;
+  } | null>(null);
+  const [leaveRead, setLeaveRead] = useState<{
+    caller: RealmMembershipCaller;
+    source: NativeRealmHomeObservation;
+    state: RealmLeaveCheck;
+  } | null>(null);
+  const check = leaveRead?.caller === caller && leaveRead.source === source ? leaveRead.state : null;
+  const refused =
+    refusal?.owner === caller && refusal.observation === source && caller.isCurrent() && current()
+      ? refusal.recovery
+      : null;
+  const pendingLeave = attempt?.body.action === 'leave' && caller.store.nativeCommandAcknowledged(attempt);
+  const operationMessage = pendingLeave
+    ? m.realm_membership_still_pending()
+    : attempt
+      ? m.realm_membership_command_uncertain()
+      : null;
+
+  async function checkStanding() {
+    if (check === 'checking' || !current() || !caller.isCurrent()) return;
+    setLeaveRead({ caller, source, state: 'checking' });
+    try {
+      if (onCheckMembership) await onCheckMembership();
+      else await router.invalidate();
+      if (!current() || !caller.isCurrent()) return;
+      setRefusal(null);
+      setLeaveRead(null);
+    } catch {
+      if (current() && caller.isCurrent()) setLeaveRead({ caller, source, state: 'unavailable' });
+    }
+  }
 
   async function submit(
     action: 'join' | 'leave' | null,
@@ -352,6 +383,7 @@ function NativeMembership({
     retry?: RealmMembershipCommandAttempt,
   ) {
     if (busyNow || !current() || !caller.isCurrent() || session !== 'signed-in' || !subject || !csrfToken) return;
+    if (refused || pendingLeave) return;
     if (!retry && (!action || (action === 'join' ? !canJoin : source.actions.leave !== 'admitted'))) return;
     const command =
       retry ??
@@ -380,6 +412,12 @@ function NativeMembership({
         acknowledged.current = { command, caller, focus };
         void client.invalidateQueries({ queryKey: ['my-realms'] });
         void router.invalidate();
+      } else if (command.body.action === 'leave' && result.effect === 'not-applied') {
+        caller.store.discardNativeCommand(realmId, subject, command);
+        setAttemptRevision((revision) => revision + 1);
+        setBusy(null);
+        setLeaveRead(null);
+        setRefusal({ owner: caller, observation: source, recovery: classifyRealmLeaveFailure(result) });
       }
     } catch {
       // Keep the exact attempt available for a deliberate same-key retry or discard.
@@ -445,20 +483,25 @@ function NativeMembership({
       ref={summary}
       tabIndex={-1}
       aria-label={m.realm_membership_label()}
-      aria-busy={busyNow || joinAdvice.isFetching}
+      aria-busy={busyNow || joinAdvice.isFetching || check === 'checking'}
       className="min-w-0 space-y-3 [overflow-wrap:anywhere]"
       data-slot="realm-membership"
       data-member-state={source.viewer.state === 'member' ? source.viewer.membership : source.viewer.state}
+      data-membership-feedback={refused || attempt ? true : undefined}
       data-native-advice={
-        attempt
-          ? 'uncertain'
-          : joinAdvice.isFetching
-            ? 'pending'
-            : joinAdvice.data?.state === 'current'
-              ? joinAdvice.data.allowed
-                ? 'admitted'
-                : 'denied'
-              : (joinAdvice.data?.state ?? source.actions.participate)
+        pendingLeave
+          ? 'pending'
+          : refused
+            ? 'refused'
+            : attempt
+              ? 'uncertain'
+              : joinAdvice.isFetching
+                ? 'pending'
+                : joinAdvice.data?.state === 'current'
+                  ? joinAdvice.data.allowed
+                    ? 'admitted'
+                    : 'denied'
+                  : (joinAdvice.data?.state ?? source.actions.participate)
       }
     >
       <div data-slot="current-status" className="min-w-0 space-y-1 empty:hidden">
@@ -487,7 +530,28 @@ function NativeMembership({
         ) : null}
       </div>
       <div data-slot="actions" className="flex min-w-0 flex-wrap items-center gap-3 empty:hidden">
-        {attempt ? (
+        {refused ? (
+          <RealmLeaveRecovery
+            realmId={realmId}
+            recovery={refused}
+            check={check}
+            busy={check === 'checking'}
+            ready={false}
+            onCheck={() => void checkStanding()}
+          />
+        ) : pendingLeave ? (
+          <>
+            <Button
+              className="ui-control"
+              variant="outline"
+              disabled={busyNow || check === 'checking'}
+              onClick={() => void checkStanding()}
+            >
+              {m.realm_membership_retry()}
+            </Button>
+            {check === 'unavailable' ? <p role="status">{m.realm_membership_pending_unavailable()}</p> : null}
+          </>
+        ) : attempt ? (
           <>
             <Button
               className="ui-control text-start"
@@ -498,20 +562,12 @@ function NativeMembership({
             >
               {m.realm_membership_command_retry()}
             </Button>
-            <Button
-              variant="outline"
-              className="ui-control text-start"
-              disabled={busyNow}
-              onClick={discardAttempt}
-            >
+            <Button variant="outline" className="ui-control text-start" disabled={busyNow} onClick={discardAttempt}>
               {m.realm_membership_command_discard()}
             </Button>
           </>
         ) : signIn ? (
-          <AccountActionDialog
-            returnTo={returnTo}
-            trigger={<Button className="ui-control">{m.realm_join()}</Button>}
-          />
+          <AccountActionDialog returnTo={returnTo} trigger={<Button className="ui-control">{m.realm_join()}</Button>} />
         ) : joined ? (
           action === 'leave' ? (
             <RealmJoinedAction disabled={!subject || !csrfToken || !current()} onLeave={() => void submit('leave')} />
@@ -540,7 +596,7 @@ function NativeMembership({
           </Button>
         ) : null}
       </div>
-      {guide && !attempt && guideCurrent() ? (
+      {guide && !attempt && !refused && guideCurrent() ? (
         <RealmMemberGuide
           key={`${lifetime?.admission.readId}:${observationVersion}:${caller.revision}`}
           source={guide}

@@ -33,6 +33,13 @@ function fixture(
     | 'addition-unknown'
     | 'addition-pending',
 ): RealmMembersSource {
+  const roster =
+    state === 'long'
+      ? rows.map((row, index) => ({
+          ...row,
+          identity: { ...row.identity, label: index === 0 ? 'TranslationWorkshop共同読書会'.repeat(9) : 'Account' },
+        }))
+      : rows;
   const page: MemberPageRead =
     state === 'denied'
       ? { kind: 'denied' }
@@ -41,19 +48,7 @@ function fixture(
           page: {
             realm: { id: realmId, label: 'Readers Across Languages' },
             authority: 'illustrative-current-authority',
-            rows:
-              state === 'sparse'
-                ? []
-                : state === 'long'
-                  ? [
-                      {
-                        ...rows[0]!,
-                        identity: { ...rows[0]!.identity, label: 'TranslationWorkshop共同読書会'.repeat(9) },
-                      },
-                      { ...rows[1]!, identity: { ...rows[1]!.identity, label: 'Account' } },
-                      { kind: 'concealed' },
-                    ]
-                  : rows,
+            rows: state === 'sparse' ? [] : state === 'long' ? [...roster, { kind: 'concealed' }] : roster,
             next: state === 'sparse' ? 'opaque-next' : null,
           },
         };
@@ -79,7 +74,7 @@ function fixture(
           : {
               kind: 'ready',
               ...address,
-              identity: rows.find((row) => row.identity.accountId === address.accountId)?.identity ?? {
+              identity: roster.find((row) => row.identity.accountId === address.accountId)?.identity ?? {
                 accountId: address.accountId,
                 reference: 'selected-account-reference',
                 label: 'Alex Chen',

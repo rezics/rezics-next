@@ -1739,14 +1739,12 @@ and allowing a new leave request. An uncertain still-member/pending/denied read 
 explicit retry reuses it. Checking never sends another leave. A `202 {workflowId}` still enters the existing pending
 flow with at most four authoritative refreshes and manual read retry. Independent Realm following is unchanged.
 
-Review the same controller through Page IDs `pages-community-realm-leave-recovery--owner-required`,
-`--generic-refusal`, `--access-denied`, `--uncertain-retry`, `--accepted-pending` and the same suffixes under
-`patterns-community-realm-leave-recovery`. Pages use the actual Realm route in AppShell with one main; Patterns mount
-the same membership component. Existing viewport/theme/locale globals supply normal 390/1280 review. Story-only native
-problem/acceptance envelopes exercise refusal, denied Access, retained retry keys and pending settlement; they fabricate
-no grant, transfer or successful leave. The existing acceptance in `tests/realm-leave-recovery.test.ts` is retained,
-with a focused closed-problem case added. Acceptance, native, browser, visual, physical and privacy/replay proof remain
-deferred under the current minimal verification contract.
+Review the Joined menu on the exact Realm address with `pages-community-realm-leave-recovery--owner-required`,
+`--generic-refusal` and `--uncertain-retry`. The last case retries the same key and stops at accepted work awaiting
+fresh standing. The standalone membership controller retains its bounded checks in
+`patterns-community-realm-leave-recovery--accepted-pending`. Use `--recovery-section-hierarchy` there for denied
+Access and separate membership and recovery headings. These stories simulate receipts and refusals without
+granting access, transferring ownership or claiming a successful departure.
 
 Cost: one native leave per explicit intent/retry, no automatic command retry; one existing membership + participation
 read per recovery check, and one current Access read per explicit review mount. There are no per-row reads, permission

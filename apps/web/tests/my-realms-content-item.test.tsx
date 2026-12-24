@@ -112,11 +112,11 @@ test('My Realms renders supplied descriptions, current media and only independen
 
     rows.forEach((itemMarkup, index) => {
       const realm = page.realms[index]!;
-      expect(itemMarkup).toContain(`>${realm.name}</h2>`);
+      expect(itemMarkup).toContain(`>${realm.name}<`);
       expect(itemMarkup).toContain(realm.current.description);
       const enter = realm.current.actions.enter;
       const manage = realm.current.actions.manage;
-      const open = actionLink(itemMarkup, m.my_realms_open({}, { locale }));
+      const open = actionLink(itemMarkup, realm.name);
       const management = actionLink(itemMarkup, m.my_realms_manage({}, { locale }));
       if (enter.state === 'available') {
         expect(open).toBeDefined();

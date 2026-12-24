@@ -139,7 +139,7 @@ test('populated supplied pages preserve current identity and advice with continu
       expect(rows).toHaveLength(populated.realms.length);
       rows.forEach((row, index) => {
         const realm = populated.realms[index]!;
-        expect(row).toContain(`>${realm.name}</h2>`);
+        expect(row).toContain(`>${realm.name}<`);
         if (realm.current.description) expect(row).toContain(`>${realm.current.description}</p>`);
         const membership = realm.current.viewer.membership;
         if (membership.state !== 'member') throw new Error('Expected the recorded membership.');
@@ -188,7 +188,7 @@ test('long supplied text and multiple instances keep distinct labeled communitie
       expect(heading).not.toBeNull();
       const id = heading![1]!;
       expect(row).toContain(`aria-labelledby="${id}"`);
-      expect(heading![2]).toBe(longPage.realms[index % 20]!.name);
+      expect(heading![2]!.replace(/<[^>]+>/gu, '')).toBe(longPage.realms[index % 20]!.name);
       expect(row).toContain(`>${longPage.realms[index % 20]!.current.description}</p>`);
       return id;
     });
