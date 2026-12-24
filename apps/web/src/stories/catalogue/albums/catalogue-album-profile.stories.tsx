@@ -360,13 +360,18 @@ export const Proposed: Story = {
     const year = field.getByRole('textbox', { name: m.correction_year() });
     await userEvent.clear(year);
     await userEvent.type(year, '2025');
-    const sections = within(canvas.getByRole('navigation', { name: m.album_edit() }));
+    const menu = canvas.getByText(m.thread_inspect_sections(), { selector: 'summary' });
+    await userEvent.click(menu);
+    const sections = within(
+      canvas.getByRole('navigation', { name: m.thread_inspect_sections_for({ title: 'Harbour sessions' }) }),
+    );
     sections.getByRole('button', { name: m.album_credits_parts() }).focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('heading', { name: m.album_credits_parts() })).toHaveFocus();
+    await userEvent.click(menu);
     await userEvent.click(sections.getByRole('button', { name: m.album_facts() }));
     await expect(canvas.getByRole('heading', { name: m.album_facts() })).toHaveFocus();
-    await expect(year).toHaveValue('2025');
+    await expect(year).toHaveValue('+2025');
     const submit = canvas.getByRole('button', { name: m.facts_submit() });
     const review = canvas.getByRole('button', { name: m.facts_review() });
     await expect(submit).toBeDisabled();
@@ -378,13 +383,12 @@ export const Proposed: Story = {
     await userEvent.click(review);
     await userEvent.click(submit);
     await expect(await field.findByText(m.correction_proposed())).toBeVisible();
-    await expect(field.getByRole('link', { name: m.correction_review() })).toHaveAttribute(
-      'href',
-      expect.stringContaining('candidate='),
-    );
+    await expect(field.getByText(m.candidate_actions_unavailable())).toBeVisible();
+    await expect(field.queryByRole('link', { name: m.correction_review() })).toBeNull();
   },
 };
 export const CreditCorrection: Story = {
+  name: 'Edit a credit with unavailable permissions',
   args: { correction: true },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -393,12 +397,9 @@ export const CreditCorrection: Story = {
     const position = canvas.getByRole('textbox', { name: fieldName('schema:position') });
     await userEvent.clear(position);
     await userEvent.type(position, '2');
-    await userEvent.click(canvas.getByRole('button', { name: m.relation_propose() }));
-    const confirmation = within(
-      canvas.getByRole('group', { name: m.candidate_confirm_title({ action: m.relation_propose() }) }),
-    );
-    await userEvent.click(confirmation.getByRole('button', { name: m.relation_propose() }));
-    await expect(await canvas.findByText(m.relation_proposed())).toBeVisible();
+    await expect(position).toHaveValue('2');
+    await expect(canvas.getByText(m.relation_actions_unavailable())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.relation_propose() })).toBeDisabled();
   },
 };
 
@@ -420,7 +421,7 @@ async function correctionFailure(canvasElement: HTMLElement, message: string) {
   await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
   await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
   await expect(await field.findByText(message)).toBeVisible();
-  await expect(year).toHaveValue('2025');
+  await expect(year).toHaveValue('+2025');
 }
 export const CorrectionDenied: Story = {
   args: { correction: true, scenario: 'denied' },

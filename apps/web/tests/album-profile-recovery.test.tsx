@@ -252,10 +252,9 @@ test('Album recovery retires every current surface and retains private drafts an
         await settle();
       } else await settle(() => finishInitial(recovered));
       expect(window.document.activeElement).toBe(
-        within(host).getByRole('heading', {
-          level: 1,
-          name: scenario === 'profile' ? m.album_edit() : m.album_title(),
-        }),
+        scenario === 'profile'
+          ? within(host).getByRole('link', { name: 'Harbour sessions' })
+          : within(host).getByRole('heading', { level: 1, name: m.album_title() }),
       );
       expect(host.querySelector('form')).not.toBeNull();
       const completedLoads = loads;

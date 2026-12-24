@@ -147,7 +147,7 @@ test('the public Album entry waits for a deliberate Global choice before reading
     const canvas = within(host);
     const entryLink = canvas.getByRole('link', { name: m.album_edit({}, { locale: 'en' }) });
     expect(new URL((entryLink as HTMLAnchorElement).href).searchParams.get('visit')).toBe(entry.token);
-    expect(host.querySelector('[data-slot="album-section-navigation"]')).toBeNull();
+    expect(canvas.queryByRole('region', { name: m.album_identity({}, { locale: 'en' }) })).toBeNull();
     expect(profileLoads).toBe(0);
     expect(evidenceReads).toBe(0);
     const original = canvas.getByRole('link', { name: m.album_current_return_original({}, { locale: 'en' }) });
@@ -157,7 +157,9 @@ test('the public Album entry waits for a deliberate Global choice before reading
     await canvas.findByRole('region', { name: m.album_identity({}, { locale: 'en' }) });
     expect(window.document.activeElement).not.toBe(original);
     expect(original.getAttribute('href')).toContain('#album-current-return=');
-    const navigation = canvas.getByRole('navigation', { name: m.album_edit({}, { locale: 'en' }) });
+    const menu = canvas.getByText(m.thread_inspect_sections({}, { locale: 'en' }), { selector: 'summary' });
+    await act(async () => user.click(menu));
+    const navigation = within(menu.parentElement!).getByRole('navigation');
     const credits = m.album_credits_parts({}, { locale: 'en' });
     await act(async () => user.click(within(navigation).getByRole('button', { name: credits })));
     expect(window.document.activeElement).toBe(canvas.getByRole('heading', { name: credits }));
