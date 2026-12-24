@@ -3,12 +3,7 @@ import type { Release } from '@rezics/definitions';
 import { discoveryArtwork } from './manga-anime-discovery-artwork';
 import synopsis from './book-synopsis.json';
 import history from './book-history.json';
-import {
-  catalogueStressSeries,
-  catalogueStressSubjects,
-  catalogueStressVolumeSubject,
-  isCatalogueStressSubject,
-} from './book-catalogue-stress';
+import { catalogueStressSubjects, isCatalogueStressSubject } from './book-catalogue-stress';
 import { atlasAuthorBiography, atlasAuthorBookCount, atlasSimilarBooks } from './book-overview-atlas';
 import recordedDefinitions from '../recorded/definitions-release.json';
 
@@ -472,14 +467,6 @@ for (const item of bookSubjects) {
   );
 }
 export const isBookShowcase = (id: string | undefined) => id !== undefined && bookSubjectMap.has(id);
-const volumeCovers = new Map(
-  catalogueStressSeries.flatMap((series) =>
-    Array.from(
-      { length: series.volumeCount },
-      (_, index) => [catalogueStressVolumeSubject(series, index + 1).id, bookId(70 + (index % 3))] as const,
-    ),
-  ),
-);
 const sequelArtwork = new Map([
   [bookId(300), discoveryArtwork('0193c100-0001-7000-8000-000000000003', '#29485f')],
   [bookId(301), discoveryArtwork('0193c100-0001-7000-8000-000000000001', '#c3503c')],
@@ -507,11 +494,9 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
       !similarIds.has(id) &&
       id !== bookSparse.id &&
       id !== bookShort.id &&
-      (!isCatalogueStressSubject(id) || volumeCovers.has(id))
+      !isCatalogueStressSubject(id)
         ? {
-            media:
-              volumeCovers.get(id) ??
-              bookId(70 + (item.type === 'bf:Instance' ? 1 : item.type === 'schema:BookSeries' ? 2 : 0)),
+            media: bookId(70 + (item.type === 'bf:Instance' ? 1 : item.type === 'schema:BookSeries' ? 2 : 0)),
             width: 640,
             height: 960,
             placeholder: { thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A', color: '#213c47' },

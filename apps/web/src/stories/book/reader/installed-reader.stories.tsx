@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Suspense, use, useState } from 'react';
@@ -17,15 +17,19 @@ import {
   type ReleaseStoryEdition,
 } from '../../../kernel/fake/hosted-book-release-story';
 import { setContinueStorySize } from '../../../kernel/fake/library-continue';
+import { chapterReaderId, prepareFirstChapterSave } from '../../../kernel/fake/library-checkpoint-story';
 import { setLibraryEntriesStoryMode, setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import {
   catalogueStressChapterTitle,
   catalogueStressPartLabel,
   catalogueStressVolume,
+  catalogueStressVolumeSubject,
   novelCatalogueStress,
 } from '../../../kernel/fixtures/book-catalogue-stress';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { subjectHref } from '../../../subject/subject-href';
 import { PageStory } from '../../page';
 import { expand } from '../../support/book-catalogue-story';
 
@@ -242,17 +246,84 @@ export const WithdrawnEarlierVersion: Story = {
   },
 };
 
-function prepareCompletedProgressChapter() {
-  setLibraryMemberStoryState('populated');
+function prepareLibrary(state: 'first-use' | 'populated', dispose: () => void) {
+  setLibraryMemberStoryState(state);
   setContinueStorySize(0);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
-  const dispose = prepareHostedBookProgressReturn();
   return () => {
     dispose();
     setLibraryEntriesStoryMode('recorded');
     setContinueStorySize(6);
     setLibraryNavigationStoryState({});
   };
+}
+
+const volume = catalogueStressVolumeSubject(novelCatalogueStress, 1);
+function prepareFirstSave() {
+  return prepareLibrary('first-use', prepareFirstChapterSave(volume.id));
+}
+
+export const FirstSave: Story = {
+  name: 'First saved passage in an empty Library',
+  parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      ratingsFixture="subject-ratings-empty"
+      path={subjectHref(volume, getLocale()).href}
+      prepareFixture={prepareFirstSave}
+    />
+  ),
+};
+
+export const FirstSaveReturn: Story = {
+  ...FirstSave,
+  name: 'Interaction · return from a first saved passage',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const action = '[data-slot="subject-primary-actions"] a[href$="#book-contents-chapters"]';
+    await waitFor(() => expect(canvasElement.querySelector(action)).toBeVisible());
+    await userEvent.click(canvasElement.querySelector<HTMLAnchorElement>(action)!);
+    await expand(canvas, catalogueStressPartLabel(1));
+    await userEvent.click(await canvas.findByRole('link', { name: chapterTitle(2) }));
+    const passage = /^A narrow line for the winter tide/;
+    const paragraph = await canvas.findByText(passage);
+    const bar = () => canvasElement.querySelector('[data-slot="reading-position"]')!.getBoundingClientRect();
+    const save = await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() });
+    window.scrollBy({ top: paragraph.getBoundingClientRect().top - bar().bottom - 8, behavior: 'instant' });
+    await userEvent.click(save);
+    await canvas.findByText(m.book_reader_checkpoint_saved());
+    await expect(paragraph.getBoundingClientRect().top).toBeGreaterThanOrEqual(bar().bottom);
+    const name = m.book_reader_checkpoint_details();
+    await userEvent.click(canvas.getByRole('button', { name }));
+    const details = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name }));
+    await userEvent.click(details.getByRole('link', { name: m.library_history_open_library() }));
+    const shelf = within(await canvas.findByRole('region', { name: m.library_hosted_title() }));
+    await userEvent.click(await shelf.findByRole('link', { name: /A name in the margin/ }));
+    const restored = await canvas.findByText(passage);
+    await waitFor(() => {
+      const gap = restored.getBoundingClientRect().top - bar().bottom;
+      expect(gap).toBeGreaterThanOrEqual(0);
+      expect(gap).toBeLessThan(32);
+    });
+    const footer = within(canvas.getByRole('navigation', { name: m.book_reader_navigation() }));
+    footer.getByRole('button', { name: m.book_reader_contents() }).focus();
+    await userEvent.keyboard('{Enter}');
+    const selected = await canvas.findByRole('link', {
+      name: `${m.book_reader_open_chapter()} · ${chapterTitle(2)}`,
+      current: 'location',
+    });
+    await waitFor(() => expect(selected).toHaveFocus());
+    await userEvent.click(canvas.getByRole('link', { name: m.publication_back() }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: volume.label })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() })).toBeVisible();
+  },
+};
+
+function prepareCompletedProgressChapter() {
+  return prepareLibrary('populated', prepareHostedBookProgressReturn());
 }
 
 export const CompletedProgressChapterReturn: Story = {

@@ -70,6 +70,21 @@ const catalogues = [...catalogueStressSeries, chamber].flatMap((series, seriesIn
 const catalogueBySubject = new Map(catalogues.map((catalogue) => [catalogue.subject, catalogue]));
 const catalogueById = new Map(catalogues.map((catalogue) => [catalogue.revision.catalogueId, catalogue]));
 
+/** The reader and Library fixtures disclose the same placement in the same publication. */
+export async function savedStoryChapter(subject: string, occurrenceId: string, request: Request) {
+  const catalogue = catalogueBySubject.get(subject);
+  if (!catalogue) return;
+  const placement = cataloguePlacements(catalogue).byId.get(occurrenceId);
+  if (placement?.kind !== 'chapter') return;
+  const metadata = await occurrence(catalogue, placement, request);
+  if (metadata.availability !== 'available' || metadata.kind !== 'chapter') return;
+  const { selectedLanguage, ...chapter } = metadata;
+  return {
+    publication: catalogue.revision,
+    metadata: { ...chapter, ...(selectedLanguage ? { bodyLanguage: selectedLanguage } : {}) },
+  };
+}
+
 function placementsFor(catalogue: Catalogue) {
   const { series, index } = catalogue;
   const volumes = catalogue.volume === null ? range(1, series.volumeCount) : [catalogue.volume];

@@ -1,6 +1,6 @@
 import { ResourceDetailsDialog } from '../../resource-details';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { Info, MapPin, BookMarked, CircleAlert } from 'lucide-react';
+import { Check, Info, MapPin, BookMarked, CircleAlert } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -10,6 +10,7 @@ export type HostedBookCheckpointControlsProps = {
   chapter: boolean;
   controlsRef?: Ref<HTMLElement>;
   message: string | null;
+  passageSaved?: boolean;
   saved: boolean;
   withheld: boolean;
   resume: { href: string; title: string; reveal?: (keyboard: boolean) => boolean } | null;
@@ -36,6 +37,7 @@ export function HostedBookCheckpointControls({
   chapter,
   controlsRef,
   message,
+  passageSaved,
   saved,
   withheld,
   resume,
@@ -53,6 +55,7 @@ export function HostedBookCheckpointControls({
   recoverCurrent,
 }: HostedBookCheckpointControlsProps) {
   const options = { locale };
+  const confirmed = chapter && passageSaved && !withheld;
   const quiet = chapter && (message === m.book_reader_checkpoint_none({}, options) || Boolean(retry));
   const resultId = useId();
   const [inspecting, setInspecting] = useState(false);
@@ -89,9 +92,9 @@ export function HostedBookCheckpointControls({
       isCurrent() &&
       (document.activeElement === origin || (!origin.isConnected && document.activeElement === document.body))
     ) {
-      status.current?.focus({ preventScroll: true });
+      (confirmed ? details.current : status.current)?.focus({ preventScroll: true });
     }
-  }, [busy, message, originalAction, observed]);
+  }, [busy, message, originalAction, observed, confirmed]);
 
   return (
     <section
@@ -176,14 +179,23 @@ export function HostedBookCheckpointControls({
             <Button
               ref={details}
               type="button"
-              size="icon-sm"
+              size={confirmed ? 'sm' : 'icon-sm'}
               variant="ghost"
               aria-haspopup="dialog"
               title={m.book_reader_checkpoint_details({}, options)}
-              className="ui-touch-target text-muted-foreground"
+              className={confirmed ? `${control} min-w-11 gap-1 px-2` : 'ui-touch-target text-muted-foreground'}
               onClick={() => isCurrent() && setInspecting(true)}
             >
-              <Info aria-hidden="true" className="size-4" />
+              {confirmed ? (
+                <>
+                  <Check aria-hidden="true" className="size-4" />
+                  <span aria-hidden="true" className="hidden min-[390px]:inline">
+                    {m.settings_saved({}, options)}
+                  </span>
+                </>
+              ) : (
+                <Info aria-hidden="true" className="size-4" />
+              )}
               <span className="sr-only">{m.book_reader_checkpoint_details({}, options)}</span>
             </Button>
             <ResourceDetailsDialog
@@ -199,6 +211,15 @@ export function HostedBookCheckpointControls({
                     <bdi>{resume.title}</bdi>
                   </p>
                 ) : null}
+                <a
+                  href={`/${locale}/library`}
+                  className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+                  onClick={(event) => {
+                    if (!isCurrent()) event.preventDefault();
+                  }}
+                >
+                  {m.library_history_open_library({}, options)}
+                </a>
                 {clear ? (
                   <>
                     <Button
@@ -265,7 +286,7 @@ export function HostedBookCheckpointControls({
         tabIndex={-1}
         className="group max-w-prose rounded-md text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        {message ? <p className={quiet ? 'sr-only group-focus:not-sr-only' : 'py-1'}>{message}</p> : null}
+        {message ? <p className={quiet || confirmed ? 'sr-only group-focus:not-sr-only' : 'py-1'}>{message}</p> : null}
         {originalAction ? (
           <p className="py-1">
             <bdi>{originalAction}</bdi>
