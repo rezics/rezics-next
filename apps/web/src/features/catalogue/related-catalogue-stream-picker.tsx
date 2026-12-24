@@ -17,18 +17,24 @@ export function RelatedCatalogueStreamPicker({
   disabled?: boolean;
   onSelect: (stream: string) => void;
 }) {
+  const items = streams.map((stream) => ({ value: stream.key, label: stream.label.text || stream.property }));
   return (
     <Field className="min-w-0">
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      <Select value={selected || null} disabled={disabled} onValueChange={(stream) => onSelect(stream ?? '')}>
+      <Select
+        items={items}
+        value={selected || null}
+        disabled={disabled}
+        onValueChange={(stream) => onSelect(stream ?? '')}
+      >
         <SelectTrigger id={id}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           <SelectGroup>
-            {streams.map((stream) => (
-              <SelectItem key={stream.key} value={stream.key}>
-                {stream.label.text || stream.property}
+            {items.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
               </SelectItem>
             ))}
           </SelectGroup>

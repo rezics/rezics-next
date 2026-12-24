@@ -7,15 +7,19 @@ import { candidateContext } from '../../../subject/candidates';
 import { getLocale } from '../../../paraglide/runtime';
 import { subjectHref } from '../../../subject/subject-href';
 import { subjectVisitReturn } from '../../../features/pages/subject-visit-navigation';
+import { ProjectRelease } from '../../../open-source-market/project-release';
+import { projectReleaseHref } from '../../../open-source-market/project-release-data';
 import { PatternStory } from '../../page';
 
 function CurrentVisit({
   context = 'selected',
   state = 'current',
   origin = 'unavailable',
+  launcher = false,
 }: {
   context?: 'selected' | 'global';
   state?: 'current' | 'empty' | 'concealed' | 'withheld' | 'unavailable' | 'destination-unavailable';
+  launcher?: boolean;
   origin?: 'available' | 'unavailable';
 }) {
   const locale = getLocale();
@@ -58,13 +62,34 @@ function CurrentVisit({
               transport={transport}
               search={async () => []}
               returnTo={returnTo}
+              acquisition={
+                launcher && selected === candidateContext ? (
+                  <ProjectRelease
+                    context={{ subjectId: visitRelease, subjectType: 'wd:Q20631656', locale }}
+                    data={undefined}
+                    alternatives={[
+                      {
+                        version: '1.2.0',
+                        href: projectReleaseHref(
+                          subjectHref(
+                            { id: visitRelease, label: 'Long release title 日本語の長い題名 繁體中文版本' },
+                            locale,
+                          ),
+                          { packageId: 'example.harbor', releaseId: '1.2.0' },
+                          new URLSearchParams({ context: selected }).toString(),
+                        ),
+                      },
+                    ]}
+                  />
+                ) : undefined
+              }
             />
           </main>
         ),
       }),
       history: createMemoryHistory({ initialEntries: ['/'] }),
     });
-  }, [locale, origin, selected, state]);
+  }, [launcher, locale, origin, selected, state]);
   return (
     <PatternStory path="/subjects/release/release" visitor="Signed Out">
       <RouterProvider router={router} />
@@ -89,3 +114,4 @@ export const DestinationUnavailable: Story = { args: { state: 'destination-unava
 
 export const WithheldStream: Story = { args: { state: 'withheld' } };
 export const UnavailableStream: Story = { args: { state: 'unavailable' } };
+export const UnavailableLauncherRelease: Story = { args: { context: 'global', launcher: true } };
