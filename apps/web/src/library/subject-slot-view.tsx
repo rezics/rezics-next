@@ -55,7 +55,6 @@ import {
   SubjectEntryStateReview,
   captureEntryStateBasis,
   entryStateBasisMatches,
-  libraryActionWidth,
   type EntryStateConflictIntent,
   type ReviewedEntryState,
 } from './subject-entry-state-review/review';
@@ -98,7 +97,7 @@ import { ReadingStatusTransfer } from './reading-status-transfer';
 import { EntryStateHistory } from './entry-state-history/view';
 import { WishList } from './wish-list';
 import { RelativeTime } from '@rezics/ui/relative-time';
-import { ChevronDown, Library, Plus, Settings2, Trash2 } from 'lucide-react';
+import { BookOpen, ChevronDown, Library, Plus, Settings2, Trash2 } from 'lucide-react';
 import { libraryEntryTitle } from './entry-title';
 export { useSubjectLibraryObservation } from './subject-library-current-origin';
 
@@ -647,9 +646,10 @@ function SubjectLibrarySlotView({
   }
   const stateOptions = data.stateOptions ?? [];
   const entryProvenance = data.provenance?.csrfToken ? data.provenance : null;
-  const entryReviewOrigin = JSON.stringify([
-    entryIdentity,
-    entryObservation,
+  // A healthy refresh of the same permissions must not tear down an open status picker.
+  // Every review and write still belongs to the exact observation that produced it.
+  const entryPickerKey = JSON.stringify([
+    entryLifetime.seed,
     data.provenance?.viewer,
     data.provenance?.readId,
     data.entryAvailable,
@@ -660,6 +660,7 @@ function SubjectLibrarySlotView({
     locale,
     stateOptions.map(({ id, label }) => [id, label.text, label.lang]),
   ]);
+  const entryReviewOrigin = JSON.stringify([entryPickerKey, entryObservation]);
   if (removalConflictObservation.current !== null && entryObservation !== removalConflictObservation.current) {
     removalConflictObservation.current = null;
   }
@@ -1843,16 +1844,18 @@ function SubjectLibrarySlotView({
       onClick={reading.onClick}
       className={cn(
         primaryClass,
-        'h-auto min-h-11 min-w-0 rounded-full py-2 text-center whitespace-normal wrap-anywhere focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring',
-        canChooseState ? 'flex-1 rounded-e-none' : libraryActionWidth,
+        'h-auto min-h-11 w-full min-w-0 rounded-lg py-2 text-center whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
       )}
     >
+      <BookOpen aria-hidden className="size-4" />
       {continuing ? m.book_reader_checkpoint_resume() : m.book_subject_read()}
     </a>
   );
   const showChooser =
     quick && data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
   const showPanel = quick && (showChooser || allowLike);
+  // Hosted reading owns the primary row. The same shelf editor remains available inside Collections.
+  const stateInCollections = !!reading && showPanel;
   const hasManagement = canChooseState || (data.entryAvailable && !!entry);
   const progress = useOperation('progress_session.create');
   const copies = useOperation('copy.list');
@@ -1937,7 +1940,7 @@ function SubjectLibrarySlotView({
           type="button"
           variant="outline"
           className={cn(
-            bookLayout && libraryActionWidth,
+            bookLayout && 'w-full',
             'h-auto min-h-11 min-w-0 justify-center gap-2 rounded-lg border-border bg-background px-3 py-2 text-center whitespace-normal',
           )}
         >
@@ -1948,6 +1951,20 @@ function SubjectLibrarySlotView({
       content={
         <div className="max-h-[70dvh] w-full min-w-0 overflow-y-auto px-1 py-1 text-sm wrap-anywhere sm:w-96 sm:py-0">
           <p className="mb-1 text-base font-semibold">{subject.label}</p>
+          {stateInCollections && !editing && (
+            <div className="mb-1 grid min-w-0 gap-1 empty:hidden">
+              {stateControl(false)}
+              {!canChooseState && entry && data.entryAvailable && (
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  {manageLink}
+                  <span data-library-entry-state className="wrap-anywhere">
+                    {entryStateLabel}
+                  </span>
+                </div>
+              )}
+              {feedback}
+            </div>
+          )}
           {like}
           <div hidden={editing}>
             {showChooser && (
@@ -2056,11 +2073,11 @@ function SubjectLibrarySlotView({
             entry={entry}
             receivedLabel={entryStateLabel}
             bookLayout={bookLayout}
-            readAction={readAction}
+            inCollections={stateInCollections}
             stateOptions={stateOptions}
             mode={managing ? 'manage' : saveOnly ? 'save' : 'quick'}
             locale={locale}
-            {...(quick ? { onManage: openManagement } : {})}
+            {...(quick ? { onManage: openManagement, pickerKey: entryPickerKey } : {})}
             originKey={entryReviewOrigin}
             lifetime={entryLifetime}
             disabled={
@@ -2083,9 +2100,7 @@ function SubjectLibrarySlotView({
           />
         </form>
       </Exposure>
-    ) : (
-      readAction
-    );
+    ) : null;
   const feedback = (
     <>
       {savedState && (
@@ -2329,20 +2344,9 @@ function SubjectLibrarySlotView({
             data-slot="library-primary-actions"
             className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-2 empty:hidden' : 'contents'}
           >
-            {stateControl(false)}
-            {reading && canChooseState && !uncertainEntry.current && !needsRefresh && (
-              <p role="status" className="text-center text-sm wrap-anywhere empty:hidden">
-                {pending ? (
-                  m.library_collection_save_pending()
-                ) : entry && !savedState ? (
-                  <>
-                    <span className="text-muted-foreground">{m.library_subject_entry()} · </span>
-                    <span data-library-entry-state>{entryStateLabel}</span>
-                  </>
-                ) : null}
-              </p>
-            )}
-            {!canChooseState && entry && data.entryAvailable && (
+            {readAction ?? stateControl(false)}
+            {reading && !showPanel && canChooseState && manageLink}
+            {!stateInCollections && !canChooseState && entry && data.entryAvailable && (
               <div data-library-entry className="grid min-w-0 justify-items-center gap-1">
                 <span data-library-entry-state className="min-w-0 wrap-anywhere">
                   {entryStateLabel}
@@ -2362,7 +2366,7 @@ function SubjectLibrarySlotView({
                   data-library-sign-in
                   className={cn(
                     reading ? buttonClass : primaryClass,
-                    bookLayout && 'h-auto min-h-11 rounded-full py-2 text-center whitespace-normal wrap-anywhere',
+                    bookLayout && 'h-auto min-h-11 w-full rounded-lg py-2 text-center whitespace-normal wrap-anywhere',
                   )}
                   href={websiteSignInHref(returnTo)}
                 >
@@ -2371,7 +2375,7 @@ function SubjectLibrarySlotView({
               </Exposure>
             ) : null}
           </div>
-          {feedback}
+          {(!stateInCollections || !panelOpen) && feedback}
         </>
       )}
       {hydrated && !panelOpen && !memberPending && collectionLifetime.current() && uncertainMember.current ? (

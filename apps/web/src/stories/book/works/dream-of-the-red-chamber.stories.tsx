@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
 import { catalogueStressId } from '../../../kernel/fixtures/book-catalogue-stress';
@@ -9,10 +10,10 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
 import { toggleSubjectDisclosure } from '../../subjects/open-view';
-import { chooseSelectOptionByName } from '../../support/select-option';
+import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
 import { revealRows } from '../../support/book-catalogue-story';
-import { atView, openBookDetails, openReadingStatus, visit } from '../../support/book-showcase-story';
+import { atView, openBookDetails, visit } from '../../support/book-showcase-story';
 
 const openingReview = 'A family seen from inside its household';
 const openingTail = /The household looks different when the poems lead the way/;
@@ -55,7 +56,8 @@ export const Home: Story = {
     const chapter = new URL(resume.getAttribute('href')!, document.baseURI);
     await expect(chapter.searchParams.get('occurrence')).toBe(catalogueStressId(220202));
     await expect(chapter.searchParams.get('subject')).toBe(id);
-    await waitFor(() => expect(within(rail).getByRole('combobox', { name: m.library_subject_entry() })).toBeEnabled());
+    await expect(within(rail).queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
+    await expect(within(rail).getByRole('button', { name: m.library_subject_add_collection() })).toBeEnabled();
     await expect(rail.querySelector('[data-library-subject-links], [data-slot="subject-header-actions"]')).toBeNull();
     await expect(await within(rail).findByRole('button', { name: m.subject_book_rate_label() })).toBeVisible();
     const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
@@ -209,21 +211,36 @@ export const SaveBookState: Story = {
   play: async (context) => {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
-    const state = () => canvas.findByRole('combobox', { name: m.library_subject_entry() });
-    const planned = m.library_state_planned();
-
-    const trigger = await state();
+    const portal = within(context.canvasElement.ownerDocument.body);
+    const openShelf = async () => {
+      await userEvent.click(await canvas.findByRole('button', { name: m.library_subject_add_collection() }));
+      const dialog = await portal.findByRole('dialog', { name: m.library_subject_add_collection() });
+      return within(dialog).findByRole('combobox', { name: m.library_subject_entry() });
+    };
+    const planned = recordedBookState('planned')!;
+    await canvas.findByRole('link', { name: m.book_reader_checkpoint_resume() });
+    const trigger = await openShelf();
     await waitFor(() => expect(trigger).toBeEnabled());
-    await chooseSelectOptionByName(trigger, planned);
-    await expect(await canvas.findByRole('link', { name: m.book_subject_read() })).toBeVisible();
-    await expect(await canvas.findByText(m.library_subject_state_saved({ state: planned }))).toBeVisible();
-    await waitFor(async () => expect(await state()).toHaveFocus());
-    await openReadingStatus(context);
-    await expect(context.canvasElement.querySelector('[data-library-entry-state]')).toHaveTextContent(planned);
+    await chooseSelectValue(trigger, planned);
+    const current = () => portal.getByRole('combobox', { name: m.library_subject_entry() });
+    await waitFor(() => expectSelectValue(current(), planned));
+    const label = current().querySelector('[data-library-entry-state]')!.textContent!;
+    await expect(await portal.findByText(m.library_subject_state_saved({ state: label }))).toBeVisible();
+    await waitFor(() => expect(current()).toHaveFocus());
+    await chooseSelectOptionByName(current(), m.library_entry_management_reading());
+    await expect(
+      await canvas.findByRole('heading', { level: 1, name: m.library_entry_management_reading() }),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(context.canvasElement.querySelector('[data-library-entry-state]')).toHaveTextContent(label),
+    );
 
-    await userEvent.click(canvas.getByRole('link', { name: m.library_entry_management_back() }));
+    await userEvent.click(
+      canvas.getByRole('link', { name: (text) => text.startsWith(m.library_entry_management_back()) }),
+    );
     await atView(context, 'overview');
-    await waitFor(async () => expect(await state()).toHaveTextContent(planned));
+    await expect(await canvas.findByRole('link', { name: m.book_subject_read() })).toBeVisible();
+    await expectSelectValue(await openShelf(), planned);
   },
 };
 

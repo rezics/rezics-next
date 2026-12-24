@@ -17,7 +17,9 @@ always start private.
 
 ## Manage one Subject’s status
 
-The last item in a Subject’s status menu and the matching action on a Library row open
+On a book with hosted reading, open **Collections** to find the shelf state. Read and Continue
+use the current state and reading position without changing the shelf. Other books show the state
+selector directly. The last item in a Subject’s status menu and the matching action on a Library row open
 [`/{locale}/library/entries/{subjectId}`](../routes/library/entries.$subjectId.tsx). The independent private
 page keeps the site navigation. Its heading names the activity for the Subject, such as reading or playing.
 A validated Subject address in navigation state preserves the reader’s return. A shelf visit returns to Library.

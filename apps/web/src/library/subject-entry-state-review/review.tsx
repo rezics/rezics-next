@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from '@rezics/ui/shadcn/select';
 import { GlobeIcon, LockKeyholeIcon, Loader2Icon, Pencil, SettingsIcon } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { RecordAudienceField, audienceLabel, useRecordDefault, type RecordAudience } from '../record-audience';
@@ -24,12 +24,6 @@ import type { SubjectReference } from '../subject-ref';
 const unknownStateValue = '__library_unknown_received_state__';
 const visibilityValue = '__library_status_visibility__';
 const manageValue = '__library_manage_entry__';
-
-// Size the entire state control, including the optional reading link and dropdown.
-export const libraryActionWidth = 'w-full min-w-0';
-
-export const bookActionClassName =
-  'min-h-11 w-full min-w-0 justify-center rounded-lg py-2 px-2 text-center whitespace-normal wrap-anywhere [&>svg:last-child]:text-current [&>[data-slot=select-value]]:flex-none [&>[data-slot=select-value]]:min-w-0 [&>[data-slot=select-value]]:max-w-[calc(100%-1.5rem)]';
 
 export type EntryStateBasis = {
   subjectId: string;
@@ -89,7 +83,8 @@ type Props = {
   mode?: 'quick' | 'manage' | 'save';
   locale?: string;
   bookLayout?: boolean;
-  readAction?: ReactNode;
+  inCollections?: boolean;
+  pickerKey?: string;
   originKey: string;
   lifetime: SlotLifetime;
   disabled: boolean;
@@ -103,7 +98,7 @@ type Props = {
 
 function LibraryStateSelect({
   bookLayout,
-  readAction,
+  inCollections = false,
   disabled,
   busy,
   entry,
@@ -116,7 +111,7 @@ function LibraryStateSelect({
   control,
 }: {
   bookLayout: boolean;
-  readAction?: ReactNode;
+  inCollections?: boolean;
   disabled: boolean;
   busy: boolean;
   entry: SubjectSlotEntry | null;
@@ -139,6 +134,7 @@ function LibraryStateSelect({
   const secondary = useSecondaryAction(() => {
     if (!open) onChoose(visibilityValue, audience);
   }, disabled || !audience);
+  const showLabel = bookLayout && inCollections && !!entry;
   const selectedState = draft?.state ?? entry?.state;
   const knownState = stateOptions.find(({ id }) => id === selectedState);
   const value = selectedState ? (knownState ? selectedState : unknownStateValue) : null;
@@ -148,11 +144,7 @@ function LibraryStateSelect({
   ];
 
   return (
-    <div
-      data-entry-state-control
-      className={cn('min-w-0', bookLayout ? libraryActionWidth : 'max-w-full', readAction && 'flex')}
-    >
-      {readAction}
+    <div className={cn('min-w-0', bookLayout ? 'w-full' : 'max-w-full')}>
       <Select
         disabled={disabled}
         items={choices}
@@ -179,30 +171,33 @@ function LibraryStateSelect({
           }}
           aria-busy={busy ? true : undefined}
           aria-label={m.library_subject_entry()}
-          title={readAction ? (knownState?.label.text ?? (entry ? receivedLabel : m.library_subject_add())) : undefined}
           data-entry-state-trigger
           data-book-action={bookLayout ? 'state' : undefined}
           className={
             bookLayout
               ? cn(
-                  readAction
-                    ? 'min-h-11 w-11 shrink-0 justify-center self-stretch rounded-s-none rounded-e-full border-transparent border-s-primary-foreground/20 p-0 [&>svg:last-child]:text-current'
-                    : cn(bookActionClassName, 'border-primary'),
-                  'bg-primary text-primary-foreground hover:bg-primary/85 data-placeholder:text-primary-foreground dark:hover:bg-primary/85',
-                  'data-[size=default]:h-auto',
+                  'min-h-11 w-full min-w-0 justify-center rounded-lg px-2 py-2 text-center whitespace-normal wrap-anywhere data-[size=default]:h-auto',
+                  inCollections
+                    ? 'border-border bg-background hover:bg-muted'
+                    : 'border-primary bg-primary text-primary-foreground hover:bg-primary/85 data-placeholder:text-primary-foreground dark:hover:bg-primary/85 [&>svg:last-child]:text-current',
                 )
               : 'max-w-full whitespace-normal wrap-anywhere data-[size=default]:h-auto data-[size=default]:min-h-9'
           }
         >
-          {busy && !readAction ? <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" /> : null}
+          {showLabel && (
+            <span className="me-auto min-w-0 text-start text-muted-foreground">{m.library_subject_entry()}</span>
+          )}
+          {busy && <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" />}
           <SelectValue
-            className={readAction ? 'sr-only' : bookLayout ? 'justify-center text-center' : undefined}
+            data-library-entry-state={bookLayout && entry && !draft ? '' : undefined}
+            className={
+              bookLayout ? 'min-w-0 flex-initial max-w-[calc(100%-1.5rem)] justify-center text-center' : undefined
+            }
             placeholder={m.library_subject_add()}
           />
         </SelectTrigger>
         <SelectContent
           alignItemWithTrigger={false}
-          align={readAction ? 'end' : 'center'}
           className={cn(
             'w-max min-w-(--anchor-width) max-w-(--available-width)',
             audience && 'p-1 [&_[data-slot=select-item]]:min-h-11',
@@ -314,7 +309,7 @@ function ConflictReview({
 
 /** Retire private choices and outstanding focus requests when the viewer, read, or destination changes. */
 export function SubjectEntryStateReview(props: Props) {
-  return <EntryStateEditor key={`${props.mode ?? 'quick'}:${props.originKey}`} {...props} />;
+  return <EntryStateEditor key={`${props.mode ?? 'quick'}:${props.pickerKey ?? props.originKey}`} {...props} />;
 }
 
 function EntryStateEditor({
@@ -325,7 +320,7 @@ function EntryStateEditor({
   mode = 'quick',
   locale,
   bookLayout = false,
-  readAction,
+  inCollections = false,
   originKey,
   lifetime,
   disabled,
@@ -550,7 +545,7 @@ function EntryStateEditor({
         <>
           <LibraryStateSelect
             bookLayout={bookLayout && mode !== 'manage'}
-            readAction={mode === 'manage' ? undefined : readAction}
+            inCollections={inCollections}
             disabled={locked}
             busy={mode === 'quick' && (busy || saving)}
             entry={entry}

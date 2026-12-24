@@ -20,16 +20,16 @@ inline in the panel or independently for visitors.
 ## Like
 
 On non-account Subjects a signed-in reader can open Collections even when the owner list is unavailable.
-Read the current viewer’s exact Subject Like on opening. A filled heart and the saved audience identify an
-existing Like. The row opens a separate step for changing audience, removing the Like or cancelling.
-Explain what a public Like can disclose before saving. Use the reader’s default for a new reaction only.
-Cancel returns to the row without writing. A lost acknowledgement requires a fresh read before another
-edit. Closing the panel does not discard a pending write. An unresolved read cannot authorize a new Like.
+Read the current viewer’s exact Subject Like on opening. **Add to Liked** uses the displayed default.
+Explain public disclosure before saving. A filled heart shows the stored audience and offers removal.
+The reader can edit the audience from **Record visibility → Liked** or use the
+[secondary action](../../../../packages/ui/secondary-actions.md) on the same control.
+Closing the panel preserves pending writes. Require a fresh read after a lost acknowledgement.
+An unresolved read cannot authorize a new Like.
 
 Both audiences feed the private [Liked view](../../../../docs/library-liked.md). Like uses the existing
 Content commands and readback independently of votes, ratings, status and curated visibility. Neither
-changing an audience nor removing the reaction edits a curated occurrence. Thread, Post and saved Like
-management retain their own popovers.
+changing an audience nor removing the reaction edits a curated occurrence.
 
 ## Public list
 

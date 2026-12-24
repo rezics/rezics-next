@@ -581,6 +581,7 @@ function freshLibraryEntries() {
       id,
       {
         state: recordedBookState('active')!,
+        audience: 'private' as 'private' | 'public',
         revision: 1,
         incarnationId: classicFixtureId(id, 970),
       },
@@ -646,9 +647,10 @@ const libraryAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }
     };
   }
   if (request.method === 'PUT') {
-    const { state } = (await request.json()) as { state: string };
+    const { state, audience } = (await request.json()) as { state: string; audience?: 'private' | 'public' };
     visit.set(id, {
       state,
+      audience: audience ?? previous?.audience ?? 'private',
       revision: (previous?.revision ?? 0) + 1,
       incarnationId: previous?.incarnationId ?? crypto.randomUUID(),
     });

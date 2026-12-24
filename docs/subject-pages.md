@@ -65,9 +65,9 @@ response. A public total would require a separately disclosed aggregate for the 
   the navigation. The title byline and Credits view retain the other admitted credits. Related works and community
   content remain below the navigation. On narrow screens, align the cover beside the title, byline and score.
   Place the action area below that pair, followed by the synopsis, tags and publication facts.
-  Align Library state and collection actions side by side when space permits. Give hosted reading the
-  primary fill when admitted. Otherwise give it to Library state. Keep the collection action outlined and
-  the reader’s own rating compact. Keep edition and relation links with the bibliography.
+  Use one primary row for [reading or Library state](#read-a-literary-work), followed by separate
+  rows for Collections and personal rating at both widths. Keep edition and relation links with
+  the bibliography.
 - **Film, television and animation.** Present production credits, release facts, synopsis and any admitted
   media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
 - **Games and visual novels.** Below the title, put the cover, studio, public score, short description, tags
@@ -528,8 +528,9 @@ A chapter opened from Web carries the public Contents address for that book. A c
 published volume returns to the exact membership row in the original literary or manga Contents view.
 The hosted chapter body and the reader's own Contents retain their exact addresses.
 
-A readable book puts **Read** beside the shelf-state arrow. Show **Continue reading** for an active entry
-or a saved reading position when there is no shelf entry. Open the saved chapter when available, otherwise
+A readable book has one primary action. Show **Continue reading** for an active entry or a saved
+reading position when there is no shelf entry. Otherwise show **Read**. Opening it never edits the
+shelf record. Keep the editable shelf state with the other personal choices in **Collections**. Open the saved chapter when available, otherwise
 open the first unambiguous chapter. If a choice is needed, select Web in the book's Contents panel. Read
 only publication, checkpoint and first-window metadata before the reader opens a chapter. Without readable
 content, keep the shelf-state control. Group it with Collections and the reader’s rating.

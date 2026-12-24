@@ -20,8 +20,7 @@ export function SubjectDetailLead({
   children: ReactNode;
 }) {
   const book = family === 'book';
-  const actionLayout =
-    'flex min-w-0 flex-wrap items-start gap-2 [reading-flow:flex-visual] lg:flex-col lg:items-stretch';
+  const actionLayout = 'grid min-w-0 grid-cols-1 items-start gap-2 empty:hidden';
   if (!cover)
     return (
       <header
@@ -40,7 +39,7 @@ export function SubjectDetailLead({
         </div>
         <div
           data-slot="subject-primary-actions"
-          className={cn(actionLayout, 'empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-12')}
+          className={cn(actionLayout, 'lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-12')}
         >
           {actions}
         </div>
