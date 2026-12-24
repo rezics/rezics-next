@@ -122,7 +122,9 @@ export function RealmClaimStatusView({
                   ? m.realm_claim_status_approved()
                   : withdrawn
                     ? m.realm_claim_status_withdrawn()
-                    : m.realm_claim_pending()}
+                    : receipt.currentEpisode
+                      ? m.realm_claim_pending()
+                      : m.realm_claim_status_previous()}
               </ContentItemHeading>
               <p className="text-sm leading-7">
                 {receipt.state === 'approved'
@@ -135,9 +137,6 @@ export function RealmClaimStatusView({
                       ? m.realm_claim_review_help()
                       : m.realm_claim_status_old_pending()}
               </p>
-              {!receipt.currentEpisode && receipt.state === 'pending' ? (
-                <p className="text-sm text-muted-foreground">{m.realm_claim_status_old_episode()}</p>
-              ) : null}
             </ContentItemFrame>
           ) : uncertain ? (
             <p role="status">{m.realm_claim_withdraw_uncertain()}</p>

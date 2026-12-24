@@ -22,17 +22,19 @@ export function RealmClaims() {
     >
       <p className="text-sm text-muted-foreground">{m.realm_review_intro()}</p>
       <label className="grid gap-2 text-sm font-medium">
-        {m.staff_nav_realm_id()}
+        {m.staff_nav_realm_id()} (UUID)
         <Input
           name="realm"
+          dir="ltr"
+          spellCheck={false}
+          className="font-mono"
           required
-          maxLength={36}
           autoComplete="off"
           pattern="[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[78][a-fA-F0-9]{3}-[89abAB][a-fA-F0-9]{3}-[a-fA-F0-9]{12}"
         />
       </label>
       <Button className="ui-control" type="submit">
-        {m.realm_review_heading()}
+        {m.realm_review_open()}
       </Button>
     </form>
   );

@@ -192,7 +192,11 @@ test('current and earlier pending/approved episodes retain visible outcomes, war
           const row = { ...state, currentEpisode, requestedAt: '2026-10-31T10:00:00.654321Z' };
           await render(own(row));
           expect(host.querySelector('h2')?.textContent).toBe(
-            row.state === 'approved' ? m.realm_claim_status_approved() : m.realm_claim_pending(),
+            row.state === 'approved'
+              ? m.realm_claim_status_approved()
+              : currentEpisode
+                ? m.realm_claim_pending()
+                : m.realm_claim_status_previous(),
           );
           expect(host.textContent).toContain(
             currentEpisode
@@ -203,7 +207,6 @@ test('current and earlier pending/approved episodes retain visible outcomes, war
                 ? m.realm_claim_status_old_episode()
                 : m.realm_claim_status_old_pending(),
           );
-          expect(host.textContent?.includes(m.realm_claim_status_old_episode())).toBe(!currentEpisode);
           expect(Array.from(host.querySelectorAll('time'), (time) => time.dateTime)).toEqual([
             row.orphanedAt,
             ...(currentEpisode && row.state === 'pending' ? [orphan.claimEligibleAt!] : []),

@@ -214,7 +214,7 @@ async function observeReferenceDetails({ canvasElement, args }: Parameters<NonNu
     ...(args.scenario === 'approved' ? [[m.realm_claim_status_approved_at(), approvedAt] as const] : []),
   ]);
   if (args.scenario === 'obsolete') {
-    await expect(view.getByText(m.realm_claim_status_old_episode())).toBeVisible();
+    await expect(view.getByText(m.realm_claim_status_old_pending())).toBeVisible();
   }
   if (args.scenario === 'approved') {
     await expect(view.getByText(m.realm_claim_status_approved_help())).toBeVisible();

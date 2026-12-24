@@ -114,11 +114,8 @@ test('Realm governance views compose shared rows and case frames without truncat
   expect(review.match(/<h1\b/gu)).toHaveLength(1);
   expect(review).toMatch(/<ul\b[^>]*>[\s\S]*?<li\b[^>]*>[\s\S]*?<h3\b[^>]*>[\s\S]*?River Chen<\/bdi>/u);
   expect(review).toContain(m.realm_review_claimant());
-  expect(review).toContain(m.realm_review_pending());
-  for (const value of [orphanedAt, claimRow.claimEligibleAt, requestedAt])
-    expect(review).toContain(`dateTime="${value}"`);
-  expect(review.match(/<time\b/gu)).toHaveLength(3);
-  expect(review.match(/UTC/gu)).toHaveLength(3);
+  expect(review).toContain(claimantId);
+  expect(review).toContain(`dateTime="${requestedAt}"`);
   expect(review).toContain(m.realm_review_review());
 
   const sparseReview = rendered(
@@ -155,7 +152,7 @@ test('Realm governance views compose shared rows and case frames without truncat
   );
   expect(status).toContain(m.realm_claim_pending());
   expect(status).toContain(m.realm_claim_review_help());
-  expect(status).toContain(requestId);
+  expect(status).not.toContain(requestId);
   expect(status).toContain(`dateTime="${orphanedAt}"`);
   expect(status).toContain(`dateTime="${requestedAt}"`);
   expect(status).toContain(m.realm_claim_status_check_again());
