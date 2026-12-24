@@ -680,7 +680,7 @@ function subjectHeader(
       <>
         {subject.type === gameReleaseType && <GameReleaseAction />}
         {software && <SoftwareProjectAction reading={software} locale={options.locale} />}
-        {detail.follow && <FollowTargetControl targetId={subject.id} />}
+        {detail.follow && <FollowTargetControl targetId={subject.id} panelTarget={title} />}
         {detail.showLibrary && headerActions}
         {detail.showLibrary && purchase}
         <BookPersonalRating />

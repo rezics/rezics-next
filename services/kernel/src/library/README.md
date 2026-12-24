@@ -3638,6 +3638,11 @@ identity/custody and cost proof is pending; source typing does not certify these
 
 ### Following visibility
 
+The owner-only `GET /v1/follows/:targetId` includes the current audience and transaction ID together
+on a live follow. Read BASIC when editing a specific target, independent of the owner's list cursor.
+An unfollowed row omits both fields. The ordinary list, write responses and public projections
+keep their existing fields.
+
 An explicit `PUT /v1/follows/:targetId` accepts an optional `audience` query value, private by default.
 Implied follows start private. A repeated follow preserves the audience of the live edge. Unfollowing
 removes it from all lists and a later refollow makes a fresh choice. An owner can change one live

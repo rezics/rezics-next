@@ -1,6 +1,6 @@
 import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Check, Plus } from 'lucide-react';
+import { Check, ChevronDown, Plus } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 
 export function ZoneFollowButton({
@@ -25,12 +25,14 @@ export function ZoneFollowButton({
       variant="ghost"
       className="ui-control px-2 text-start"
       disabled={disabled}
-      title={label}
-      aria-label={label}
-      onClick={onSelect}
+      title={following && openOptions ? m.library_follow_visibility() : label}
+      aria-label={following && openOptions ? m.library_follow_visibility() : label}
+      aria-haspopup={openOptions ? 'dialog' : undefined}
+      onClick={(event) => (openOptions ? openOptions(event.currentTarget) : onSelect())}
     >
       {following ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
       <span className="min-w-0 wrap-anywhere">{following ? m.library_following() : label}</span>
+      {following && openOptions && <ChevronDown aria-hidden="true" />}
     </Button>
   );
 }

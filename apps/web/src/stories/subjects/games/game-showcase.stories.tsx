@@ -334,7 +334,9 @@ export const ReviewExcerpt: Story = {
     const profile = row.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
     await expect(within(profile).getByRole('link', { name: harbourShowcaseReviewer.displayName })).toBeVisible();
     await expect(
-      within(profile).getByRole('button', { name: `${m.library_follow()}: ${harbourShowcaseReviewer.displayName}` }),
+      await within(profile).findByRole('button', {
+        name: m.post_author_follow_options({ handle: harbourShowcaseReviewer.handle }),
+      }),
     ).toBeVisible();
     await expect(profile.querySelector('[data-slot="avatar"]')?.getBoundingClientRect().width).toBeCloseTo(44);
     const menu = await content.findByRole('button', { name: m.report_more() });

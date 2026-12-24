@@ -21,13 +21,15 @@ export function followAction(state: FollowState, canFollow: boolean, canRemove: 
 export type FollowActionPresentation = {
   following: boolean;
   entry: MenuEntry | null;
-  openOptions?: (source: HTMLButtonElement) => void;
+  openOptions?: (source?: HTMLButtonElement) => void;
+  visibility?: MenuEntry;
 };
 
 export type FollowControlProps = {
   locale?: (typeof locales)[number];
   labelContext?: string;
   panelTarget?: string;
+  allowPublic?: boolean;
   targetId: string;
   initial: FollowState;
   canFollow: boolean;
@@ -125,6 +127,7 @@ function FollowControlState({
   locale,
   labelContext,
   panelTarget,
+  allowPublic = true,
   targetId,
   initial,
   canFollow,
@@ -337,7 +340,13 @@ function FollowControlState({
       }
     }
   }
-  const label = action === 'follow' ? m.library_follow({}, options) : m.library_follow_unfollow({}, options);
+  const active = current.state === 'ready' && current.following;
+  const manageOnly = !signedOut && active && !action && canFollow && !intent.current;
+  const label = manageOnly
+    ? m.library_following({}, options)
+    : action === 'follow'
+      ? m.library_follow({}, options)
+      : m.library_follow_unfollow({}, options);
   const unconfirmed = failure === 'unavailable' && !!action && !!intent.current;
   const error =
     failure === 'conflict'
@@ -349,45 +358,56 @@ function FollowControlState({
           : failure
             ? m.error_message({}, options)
             : '';
-  const active = current.state === 'ready' && current.following;
-  const renderMenu = renderAction
-    ? (choose: () => void, openOptions: (source: HTMLButtonElement) => void) =>
-        renderAction({
-          openOptions,
-          following: active,
-          entry: action ? { type: 'item', label, disabled, onSelect: choose } : null,
-        })
-    : menuTitle && action
-      ? (choose: () => void) => (
-          <Menu
-            title={menuTitle}
-            trigger={
-              <Button
-                className="ui-touch-target"
-                variant="ghost"
-                size="icon-sm"
-                aria-label={menuTitle}
-                disabled={disabled}
-              >
-                <EllipsisIcon aria-hidden />
-              </Button>
-            }
-            entries={[{ type: 'item', label, disabled, onSelect: choose }]}
-          />
-        )
-      : undefined;
+  const menuTrigger = useRef<HTMLButtonElement | null>(null);
+  function renderMenu(choose: () => void, openOptions: (source?: HTMLButtonElement) => void) {
+    const entry: MenuEntry = { type: 'item', label, disabled, onSelect: choose };
+    const visibility: MenuEntry | null =
+      active && !intent.current && !manageOnly
+        ? {
+            type: 'item',
+            label: m.library_follow_visibility({}, options),
+            disabled,
+            onSelect: () => openOptions(menuTrigger.current ?? undefined),
+          }
+        : null;
+    if (renderAction)
+      return renderAction({ openOptions, following: active, entry, ...(visibility ? { visibility } : {}) });
+    if (!menuTitle) return null;
+    return (
+      <Menu
+        title={menuTitle}
+        trigger={
+          <Button
+            ref={menuTrigger}
+            className="ui-touch-target"
+            variant="ghost"
+            size="icon-sm"
+            aria-label={menuTitle}
+            disabled={disabled}
+          >
+            <EllipsisIcon aria-hidden />
+          </Button>
+        }
+        entries={visibility ? [visibility, entry] : [entry]}
+      />
+    );
+  }
   return (
     <div
       data-slot="follow-control"
       className="flex min-w-0 flex-wrap items-center gap-2"
       aria-busy={pending || reviewing || current.state === 'pending'}
     >
-      {active && !menuTitle && !renderAction ? (
+      {active && !manageOnly && !menuTitle && !renderAction ? (
         <span className="text-sm text-muted-foreground">{m.library_following({}, options)}</span>
       ) : null}
-      {action ? (
+      {action || manageOnly ? (
         <FollowAction
           key={readLifetime}
+          targetId={targetId}
+          isCurrent={() => isCurrent?.(action === 'follow' || manageOnly) ?? true}
+          manageOnly={manageOnly}
+          allowPublic={allowPublic}
           locale={locale}
           context={labelContext}
           panelTarget={panelTarget}
@@ -400,7 +420,7 @@ function FollowControlState({
           captured={intent.current?.audience}
           retry={unconfirmed}
           submit={submit}
-          renderMenu={renderMenu}
+          renderMenu={renderAction || menuTitle ? renderMenu : undefined}
         />
       ) : (
         renderAction?.({ following: active, entry: null })

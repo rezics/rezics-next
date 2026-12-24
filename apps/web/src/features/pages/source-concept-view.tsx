@@ -532,7 +532,13 @@ function ConceptVisitView({
           >
             {title.text || m.concept_explore_title({}, o)}
           </h1>
-          {read?.admitted && <FollowTarget targetId={read.public.subject.id} origin={followOrigin} />}
+          {read?.admitted && (
+            <FollowTarget
+              targetId={read.public.subject.id}
+              panelTarget={title.text || m.concept_explore_title({}, o)}
+              origin={followOrigin}
+            />
+          )}
         </div>
         {read?.definition && (
           <p

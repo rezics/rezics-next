@@ -12,7 +12,7 @@ const FollowTargetControl = lazy(async () => {
 const subscribe = () => () => {};
 
 /** Relationship state starts after hydration; Commerce keeps the actual control, queries and writes. */
-type AccountFollowProps = { targetId: string; accountId: string; returnTo: string };
+type AccountFollowProps = { panelTarget?: string; targetId: string; accountId: string; returnTo: string };
 
 export function AccountFollow(props: AccountFollowProps) {
   const hydrated = useSyncExternalStore(
@@ -23,7 +23,7 @@ export function AccountFollow(props: AccountFollowProps) {
   return hydrated ? <CurrentAccountFollow {...props} /> : null;
 }
 
-function CurrentAccountFollow({ targetId, accountId, returnTo }: AccountFollowProps) {
+function CurrentAccountFollow({ panelTarget, targetId, accountId, returnTo }: AccountFollowProps) {
   const session = useSession();
   const router = useRouter({ warn: false });
   if (session.state === 'signed-out')
@@ -31,7 +31,7 @@ function CurrentAccountFollow({ targetId, accountId, returnTo }: AccountFollowPr
   if (session.state !== 'signed-in' || session.subject === accountId) return null;
   return (
     <Suspense fallback={null}>
-      <FollowTargetControl targetId={targetId} />
+      <FollowTargetControl targetId={targetId} {...(panelTarget ? { panelTarget } : {})} />
     </Suspense>
   );
 }

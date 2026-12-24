@@ -1,3 +1,4 @@
+import { storyFollowPoint } from './follow-point';
 import { fromPlainText } from '@rezics/document';
 import type { ReadingPageResponse } from '@rezics/client';
 import type { NativeRealmHomePage, NativeRealmPublicationPage } from '../../community/realm-home-native';
@@ -525,20 +526,23 @@ export const routes: FakeRoute[] = [
       return { status: 202, workflowId: id(90) };
     },
   },
-  ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+  ...(['GET', 'PUT', 'DELETE', 'PATCH'] as const).map((method): FakeRoute => ({
     method,
     path: `/v1/follows/${interfaceRealmId}`,
     story: ({ request }) => {
       const fixture = participationFixture;
       if (!fixture || !request.headers.has('authorization')) return;
-      if (method !== 'GET') {
+      if (method === 'PUT' || method === 'DELETE') {
         fixture.following = method === 'PUT';
         fixture.followReadsUntilJoined = 0;
       }
       const following = fixture.following;
       if (method === 'GET' && fixture.followReadsUntilJoined > 0 && --fixture.followReadsUntilJoined === 0)
         fixture.following = true;
-      return { status: 200, follow: { targetId: interfaceRealmId, state: following ? 'following' : 'unfollowed' } };
+      return storyFollowPoint(fixture, request, {
+        targetId: interfaceRealmId,
+        state: following ? 'following' : 'unfollowed',
+      });
     },
   })),
   {

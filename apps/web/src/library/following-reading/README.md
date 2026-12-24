@@ -25,16 +25,25 @@ names the chosen one on the confirmation button. Selection alone makes no change
 discards the draft and returns to the opener. An uncertain retry shows the captured audience and
 resends the original command. Menu actions expose that retry beside the trigger.
 
-For an existing follow the direct control offers Unfollow. Its options link to Manage visibility.
-Never infer an existing audience from a new-record preference or repeat Follow to change visibility.
-Open Manage visibility in Following to filter existing
-records and change one audience without reordering or resubscribing. A hidden target can still be
+For an existing follow, keep Unfollow explicit. The chevron and the visibility entry in a resource or
+row menu open the exact target in place, including on later pages. Read its [owner point](../../../../../services/kernel/src/library/README.md#following-visibility)
+on opening. A missing or unavailable observation offers no editable choice. Save uses that follow's
+transaction ID and verifies the audience against the same episode, including after a lost response.
+Closing discards unsaved edits. A new-record preference never supplies a current audience.
+
+Review and post bylines resolve an active account's Subject only when the reader opens the options.
+The signed-in viewer can open them even on a public review. Check the current session, author ID and
+handle together. A concealed, deleted or self byline offers no action.
+
+Use Manage visibility in Following to review or filter existing records. A hidden target can still be
 made private. A visitor gets the [public projection](../../../../../services/kernel/src/library/README.md#following-visibility)
 with the visitor's current access. Private lists, counts, feed selection and Realm membership are independent.
 
 ## Finding and saving a follow
 
-Search names and Sort this page use the displayed names on the current page. A Realm category includes
+The name finder uses the [header list preset](../../search/README.md#page-presets) when mounted and
+a local field otherwise. Keep its query in this visit. Switching to global search starts with an empty
+field. Search and Sort this page use the displayed names on the current page. A Realm category includes
 its category name. The initial order comes from the native page. Name ordering uses the current locale
 and leaves unavailable identities last in either direction. Search excludes unavailable identities.
 Changing the search closes inspection. Clear filters restores the original order and all remaining

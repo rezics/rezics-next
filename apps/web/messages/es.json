@@ -8669,7 +8669,7 @@
   "library_nav_library": "Biblioteca",
   "library_nav_selector": "Elegir destino de la biblioteca",
   "library_nav_sidebar_label": "Navegación de la biblioteca",
-  "library_nav_tracked_entries": "Elementos seguidos",
+  "library_nav_tracked_entries": "Estados de las obras",
   "library_navigation_loading": "Cargando tus colecciones…",
   "library_next_page": "Página siguiente",
   "library_occurrence_acknowledged": "Se aceptó el cambio, pero no se pudieron confirmar los valores actuales. Reintenta la misma acción para volver a leerlos.",

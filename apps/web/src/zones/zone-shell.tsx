@@ -979,6 +979,7 @@ function ZoneSubjectPage({
       return <SubjectMoreActions id={subject.id} canonicalHref={canonicalHref} verification={personal?.verification} />;
     return (
       <SubjectHeaderActions
+        panelTarget={subjectPageTitle(page, subject.locale)}
         id={subject.id}
         canonicalHref={canonicalHref}
         locale={subject.locale}

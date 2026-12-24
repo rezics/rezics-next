@@ -260,6 +260,7 @@ export function AccountIdentity(props: Record<string, unknown>) {
             {value.subject && profile.handle ? (
               <AccountFollow
                 targetId={value.subject}
+                panelTarget={`@${profile.handle}`}
                 accountId={profile.id}
                 returnTo={accountHref(value.locale, profile.handle)}
               />

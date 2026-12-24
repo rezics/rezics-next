@@ -1259,7 +1259,7 @@ export function SubjectCommunityRegion({
             {...(returnTo ? { returnTo } : {})}
             retryHref={retryHref}
           />
-          <FollowTarget targetId={subject.id} />
+          <FollowTarget targetId={subject.id} panelTarget={subject.label} />
         </div>
       )}
       {region.state === 'loading' && (
@@ -1356,6 +1356,14 @@ export function SubjectCommunityRegion({
                   review ? (
                     <li key={key} data-row-key={key} className="min-w-0">
                       <SubjectReviewRow
+                        followReader={
+                          reading.available && !updatingReading && signedIn
+                            ? {
+                                viewerId: reader,
+                                isCurrent: reader ? reading.privateActionsCurrent : reading.isCurrent,
+                              }
+                            : undefined
+                        }
                         thread={thread}
                         author={authors?.[thread.authorId]}
                         href={threadHref}

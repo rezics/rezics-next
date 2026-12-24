@@ -5,6 +5,7 @@ import {
   type ApplyFollowInput,
   type Follow,
   type FollowPage,
+  type FollowPoint,
   type FollowRow,
   type FollowReason,
   type FollowState,
@@ -76,18 +77,34 @@ export async function applyFollow(tx: Client, route: number, input: ApplyFollowI
   return result?.changed === true;
 }
 
+export async function readOwnerFollow(
+  tx: Client,
+  route: number,
+  accountId: string,
+  targetId: string,
+): Promise<FollowPoint | null> {
+  const row = await followPointPlan({
+    route,
+    account_id: accountId,
+    target_id: targetId,
+  }).run(tx);
+  if (!row) return null;
+  const { audience, ...edge } = row;
+  if (audience !== 'private' && audience !== 'public') throw new Error('Invalid stored follow audience');
+  return { ...asFollow(edge), audience };
+}
+
+// Activity and command receipts use the ordinary edge projection.
 export async function readFollow(
   tx: Client,
   route: number,
   accountId: string,
   targetId: string,
 ): Promise<Follow | null> {
-  const row = await followPointPlan({
-    route,
-    account_id: accountId,
-    target_id: targetId,
-  }).run(tx);
-  return row ? asFollow(row) : null;
+  const point = await readOwnerFollow(tx, route, accountId, targetId);
+  if (!point) return null;
+  const { audience: _audience, ...edge } = point;
+  return edge;
 }
 
 export async function pageFollows(tx: Client, route: number, accountId: string, page: FollowPage): Promise<Follow[]> {

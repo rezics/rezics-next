@@ -1,7 +1,8 @@
+import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { QueryClientContext } from '@tanstack/react-query';
-import { UserRoundPlus } from 'lucide-react';
+import { ChevronDown, UserRoundPlus } from 'lucide-react';
 import { lazy, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createFollowIntent } from '../library/mine-following-intent';
 import { m } from '../paraglide/messages.js';
@@ -15,10 +16,16 @@ const FollowTargetControl = lazy(async () => {
   return { default: producer.FollowTargetControl };
 });
 const operations = ['follow.get', 'follow.put', 'follow.delete'] as const;
-type Props = { authorId: string; handle: string; viewerId: string; isCurrent: () => boolean };
+type Props = { label?: boolean; authorId: string; handle: string; viewerId: string; isCurrent: () => boolean };
 
 /** Observe the shell's existing session and exposure. Idle bylines start no queries. */
-export function PostAuthorFollow({ authorId, handle, viewerId, isCurrent }: Props) {
+export function PostAuthorFollow({
+  authorId,
+  handle,
+  viewerId: reader,
+  label = false,
+  isCurrent,
+}: Omit<Props, 'viewerId'> & { viewerId: string | null }) {
   const client = useContext(QueryClientContext);
   const source = readerSessionSource(client);
   const owner = useSyncExternalStore(
@@ -29,6 +36,8 @@ export function PostAuthorFollow({ authorId, handle, viewerId, isCurrent }: Prop
   const address = useReaderAddress(null, undefined, getLocale(), getLocale);
   const admission = useMemo(() => workspaceAdmission(client, operations), [client]);
   const gates = useSyncExternalStore(admission.subscribe, admission.read, admission.server);
+  // Public review bodies carry no viewer. The independent Follow still requires the live signed-in owner.
+  const viewerId = reader ?? gates.subject;
   const personal = () => {
     const session = source.read();
     return session?.state === 'signed-in' && session.subject === viewerId && !!session.csrfToken;
@@ -49,6 +58,7 @@ export function PostAuthorFollow({ authorId, handle, viewerId, isCurrent }: Prop
   return (
     <AuthorPopover
       key={JSON.stringify([authorId, handle, viewerId, owner.revision, address.key, gates.dispatch])}
+      label={label}
       authorId={authorId}
       handle={handle}
       viewerId={viewerId}
@@ -65,7 +75,7 @@ export function PostAuthorFollow({ authorId, handle, viewerId, isCurrent }: Prop
 
 type Lookup = { request: AbortController; isCurrent: () => boolean; targetId?: string | null };
 
-function AuthorPopover({ authorId, handle, viewerId, isCurrent }: Props) {
+function AuthorPopover({ authorId, handle, viewerId, isCurrent, label }: Props) {
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const active = useRef<AbortController | null>(null);
   const [intent] = useState(createFollowIntent);
@@ -101,6 +111,7 @@ function AuthorPopover({ authorId, handle, viewerId, isCurrent }: Props) {
     setLookup({ request, isCurrent: current, targetId });
   }
 
+  const options = useSecondaryAction(() => void resolve());
   const visible = lookup && lookup.isCurrent() && isCurrent() ? lookup : null;
   const loading = <p role="status">{m.library_follow_loading()}</p>;
   return (
@@ -115,9 +126,26 @@ function AuthorPopover({ authorId, handle, viewerId, isCurrent }: Props) {
       }}
     >
       <PopoverTrigger
-        render={<Button className="ui-touch-target" type="button" variant="ghost" size="icon-sm" aria-label={title} title={title} />}
+        render={
+          <Button
+            {...options}
+            aria-keyshortcuts="Shift+F10"
+            className="ui-touch-target"
+            type="button"
+            variant={label ? 'outline' : 'ghost'}
+            size={label ? 'sm' : 'icon-sm'}
+            aria-label={title}
+            title={title}
+          />
+        }
       >
         <UserRoundPlus aria-hidden="true" />
+        {label && (
+          <>
+            {m.library_follow()}
+            <ChevronDown aria-hidden="true" />
+          </>
+        )}
       </PopoverTrigger>
       {visible ? (
         <PopoverContent align="start" className="max-w-[calc(100vw-2rem)] gap-2 wrap-anywhere">
@@ -128,7 +156,7 @@ function AuthorPopover({ authorId, handle, viewerId, isCurrent }: Props) {
             <Suspense fallback={loading}>
               <FollowTargetControl
                 targetId={visible.targetId}
-                panelTarget={handle}
+                panelTarget={`@${handle}`}
                 origin={{ lifetime: visible.request, isCurrent: visible.isCurrent }}
                 intentOwner={intent}
               />

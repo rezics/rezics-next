@@ -207,7 +207,7 @@ export function SubjectOverview({
                 {...(nonce !== undefined ? { nonce } : {})}
                 renderJsonLd={false}
                 bookActions={{
-                  title: share?.title,
+                  title: share?.title ?? subjectPageTitle(page, locale),
                   footprintHref:
                     session === 'signed-in'
                       ? `/${locale}/my/footprints?targetId=${encodeURIComponent(id)}&add=true`
@@ -222,6 +222,7 @@ export function SubjectOverview({
                 }}
                 supplementaryActions={
                   <OverviewHeaderActions
+                    panelTarget={subjectPageTitle(page, locale)}
                     id={id}
                     canonicalHref={subjectHref({ id, label: subjectPageTitle(page, locale) }, locale).href}
                     locale={locale}
@@ -290,7 +291,7 @@ function OverviewHeaderActions({
   ...props
 }: Pick<
   ComponentProps<typeof SubjectHeaderActions>,
-  'canonicalHref' | 'verification' | 'coverReport' | 'returnTo' | 'secondaryActions'
+  'panelTarget' | 'canonicalHref' | 'verification' | 'coverReport' | 'returnTo' | 'secondaryActions'
 > & {
   id: string;
   locale: string;

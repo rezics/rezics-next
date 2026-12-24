@@ -65,6 +65,9 @@ test('published Zone follows use common receipts, bounded pages and retained-edg
   expect(selected).toHaveLength(2);
   expect((await f.call('anonymous', 'GET', shared)).body).toEqual({ entries: [], next: null });
   const transactionId = selected.find((entry: { id: string }) => entry.id === shown.targetId).transactionId;
+  const point = await f.call('editor', 'GET', `/v1/follows/${shown.targetId}?view=BASIC`);
+  expect(point.headers.get('cache-control')).toBe('private, no-store');
+  expect(point.body.follow).toMatchObject({ targetId: shown.targetId, audience: 'private', transactionId });
   const publish = { audience: 'public', transactionId };
   expect((await f.call('other', 'PATCH', '/v1/follows/' + shown.targetId, publish)).status).toBe(404);
   expect((await f.call('editor', 'PATCH', '/v1/follows/' + shown.targetId, publish)).status).toBe(200);
@@ -88,10 +91,20 @@ test('published Zone follows use common receipts, bounded pages and retained-edg
   ).toBe(200);
   expect((await f.call('anonymous', 'GET', shared)).body).toEqual({ entries: [], next: null });
   const hidden = await f.call('editor', 'GET', `/v1/follows/${target.id}?view=FULL`);
-  expect(hidden.body.follow).toMatchObject({ targetId: target.id, target: null, destination: { kind: 'unavailable' } });
+  expect(hidden.body.follow).toMatchObject({
+    targetId: target.id,
+    target: null,
+    destination: { kind: 'unavailable' },
+    audience: 'public',
+    transactionId,
+  });
   expect((await f.call('editor', 'PUT', `/v1/follows/${target.id}`, undefined, key)).body).toEqual(receipt.body);
   expect((await f.call('editor', 'PUT', `/v1/follows/${target.id}`)).status).toBe(404);
   expect((await f.call('editor', 'DELETE', `/v1/follows/${target.id}`)).body.follow.state).toBe('unfollowed');
+  const retired = (await f.call('editor', 'GET', `/v1/follows/${target.id}`)).body.follow;
+  expect(retired.state).toBe('unfollowed');
+  expect(retired).not.toHaveProperty('audience');
+  expect(retired).not.toHaveProperty('transactionId');
   const deleted = zones.find((zone) => zone.id !== target.id)!;
   expect(
     (await f.call('owner', 'DELETE', `/v1/zones/${deleted.id}`, undefined, f.conditional(deleted.revision))).status,

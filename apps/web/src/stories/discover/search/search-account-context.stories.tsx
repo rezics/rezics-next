@@ -1,12 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef } from 'react';
+import { PatternStory } from '../../page';
+import { setFollow } from '../../../library/follow-actions';
+import { useSession } from '../../../session/query';
+import { discoveryAuthor as subject, resetDiscoveryFollow } from '../../../kernel/fake/account-follows';
 import { discoveryExample } from '../../../kernel/fake/search-discovery';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { SearchResultsRegion } from '../../../search/search-regions/results';
 import { AccountFollowControl } from '../../../search/account-context/follow';
 import { discoveryKey, type DiscoveryPage } from '../../../search/discovery';
 const reader = '01a1a000-0000-7000-8000-001000000011';
-const subject = '01a1a000-0000-7000-8000-003000000013';
+
 function Example({
   signedIn,
   writable,
@@ -18,6 +22,7 @@ function Example({
   pending: boolean;
   concealed: boolean;
 }) {
+  const session = useSession();
   const page: DiscoveryPage = {
     ...discoveryExample,
     hits: discoveryExample.hits.filter((hit) => hit.summary.kind !== 'account'),
@@ -88,7 +93,7 @@ function Example({
           recoveryView: null,
           renderPersonal: (hit) => {
             const target = hit.summary.kind === 'account' ? hit.summary.value.context?.followTarget : undefined;
-            return signedIn && target?.state === 'available' ? (
+            return signedIn && session.subject && session.csrfToken && target?.state === 'available' ? (
               <AccountFollowControl
                 key={discoveryKey(hit)}
                 title="Mira @mira_reader"
@@ -99,12 +104,14 @@ function Example({
                   following: false,
                   actions: { follow: writable, unfollow: writable },
                 }}
-                binding={{ expectedReader: reader, expectedCredential: 'story-reader' }}
+                binding={{ expectedReader: session.subject, expectedCredential: session.csrfToken }}
                 lifetime="story-page"
                 current={() => true}
                 locale={getLocale()}
                 rowKey={discoveryKey(hit)}
-                write={async () => (pending ? new Promise(() => {}) : { ok: true, following: true })}
+                write={({ expectedCredential, ...data }) =>
+                  pending ? new Promise(() => {}) : setFollow({ data, headers: { 'x-csrf-token': expectedCredential } })
+                }
               />
             ) : (
               <></>
@@ -119,6 +126,14 @@ const meta = {
   title: 'Discover/Search/Account Results',
   id: 'patterns-discovery-account-context',
   component: Example,
+  beforeEach: resetDiscoveryFollow,
+  decorators: [
+    (Story, { args }) => (
+      <PatternStory visitor={args.signedIn ? 'Signed In' : 'Signed Out'} path="/search">
+        <Story />
+      </PatternStory>
+    ),
+  ],
   parameters: {
     layout: 'fullscreen',
     viewport: {

@@ -67,6 +67,7 @@ const followOperations = ['follow.get', 'follow.put', 'follow.delete'] as const;
 export function FollowTargetControl({
   targetId,
   panelTarget,
+  allowPublic = true,
   following,
   idempotencyKey,
   menuTitle,
@@ -80,6 +81,7 @@ export function FollowTargetControl({
 }: {
   targetId: string;
   panelTarget?: string;
+  allowPublic?: boolean;
   following?: boolean | null;
   idempotencyKey?: string;
   menuTitle?: string;
@@ -171,6 +173,7 @@ export function FollowTargetControl({
       <FollowControl
         key={identity}
         targetId={targetId}
+        allowPublic={allowPublic}
         {...(panelTarget ? { panelTarget } : {})}
         initial={initial}
         readLifetime={following === undefined ? readLifetime.key : identity}

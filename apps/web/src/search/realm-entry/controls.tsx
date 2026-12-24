@@ -88,6 +88,8 @@ export function RealmEntryControls({
       ) : follow?.state === 'current' ? (
         <FollowAction
           key={owner.generation}
+          targetId={id}
+          isCurrent={() => owner.active && !!commands?.current()}
           locale={options.locale}
           panelTarget={title}
           label={state === 'pending' ? m.search_realm_pending({}, options) : followLabel}

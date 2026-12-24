@@ -1,3 +1,4 @@
+import { storyFollowPoint } from './follow-point';
 import * as v from 'valibot';
 import { isEnabledContentVote } from '@rezics/client';
 import { storyAccountId } from './identities';
@@ -593,7 +594,7 @@ function readingRoutes(): FakeRoute[] {
       (id === bookShort.id && selected !== 'cards' && selected !== 'long-cards'));
   const watermark = () => ({ epoch: 1, position: String(revision) });
   return [
-    ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+    ...(['GET', 'PUT', 'DELETE', 'PATCH'] as const).map((method): FakeRoute => ({
       method,
       path: /^\/v1\/follows\/([^/]+)$/,
       story: ({ request, match }) => {
@@ -603,16 +604,13 @@ function readingRoutes(): FakeRoute[] {
         const follows = readerFollows();
         if (method === 'PUT') follows.add(id);
         if (method === 'DELETE') follows.delete(id);
-        return {
-          status: 200,
-          follow: {
-            targetId: id,
-            targetType: id === littlePrinceRealm.realmId ? 'realm' : 'collection',
-            state: follows.has(id) ? 'following' : 'unfollowed',
-            reason: 'explicit',
-            updatedAt: reviewDate,
-          },
-        };
+        return storyFollowPoint(follows, request, {
+          targetId: id,
+          targetType: id === littlePrinceRealm.realmId ? 'realm' : 'collection',
+          state: follows.has(id) ? 'following' : 'unfollowed',
+          reason: 'explicit',
+          updatedAt: reviewDate,
+        });
       },
     })),
     ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({

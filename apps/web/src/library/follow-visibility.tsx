@@ -1,0 +1,179 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { useQuery } from '@tanstack/react-query';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
+import { assertHistoryCurrent, useHistoryAddress, useHistoryCurrentOrigin } from './history-current-origin';
+import { readFollowVisibility } from './follow-visibility-server';
+import { changeSavedAudience } from './saved-record-actions';
+import type { RecordAudience } from './record-audience';
+import { FollowAudienceChoices } from './follow-audience-choices';
+
+const operations = ['follow.get', 'follow.audience'] as const;
+
+/** Mounted only while the options for an existing follow are open. */
+export function FollowVisibility({
+  targetId,
+  locale,
+  allowPublic,
+  close,
+  remove,
+  isCurrent,
+}: {
+  targetId: string;
+  locale: Locale;
+  allowPublic: boolean;
+  close: () => void;
+  isCurrent?: (() => boolean) | undefined;
+  remove: ReactNode;
+}) {
+  const address = useHistoryAddress(null, undefined, locale);
+  const origin = useHistoryCurrentOrigin(JSON.stringify([address.key, targetId]), operations);
+  const options = { locale };
+  const [draft, setDraft] = useState<{ transactionId: string; audience: RecordAudience }>();
+  const [saving, setSaving] = useState(false);
+  const [outcome, setOutcome] = useState<'failed' | 'saved'>();
+  const flight = useRef(false);
+  const dismiss = useRef<HTMLButtonElement>(null);
+  const current = () => address.isCurrent() && origin.current(0) && isCurrent?.() !== false;
+  useLayoutEffect(() => {
+    if (outcome && !saving) dismiss.current?.focus();
+  }, [outcome, saving]);
+  const read = useQuery(
+    {
+      queryKey: ['follow-visibility', origin.readKey(0), targetId],
+      enabled: origin.allowed[0] === true && !!origin.subject && address.isCurrent(),
+      queryFn: async ({ signal }) => {
+        assertHistoryCurrent(current, signal);
+        const result = await readFollowVisibility({ data: { subject: origin.subject!, targetId }, signal });
+        assertHistoryCurrent(current, signal);
+        return result;
+      },
+      gcTime: 0,
+      staleTime: Infinity,
+      retry: false,
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+    },
+    origin.client,
+  );
+  const record = read.isSuccess && origin.allowed[0] ? read.data : null;
+  const choice =
+    record &&
+    (draft?.transactionId === record.transactionId && (allowPublic || draft.audience === 'private')
+      ? draft.audience
+      : record.audience);
+  const busy = saving || read.isFetching;
+  const canEdit = origin.allowed[1] && !!origin.session.csrfToken;
+  async function save() {
+    if (
+      !record ||
+      !choice ||
+      choice === record.audience ||
+      (choice === 'public' && !allowPublic) ||
+      !origin.subject ||
+      !canEdit ||
+      busy ||
+      flight.current ||
+      !current()
+    )
+      return;
+    const token = origin.credential(1);
+    if (!token) return;
+    flight.current = true;
+    setSaving(true);
+    setOutcome(undefined);
+    try {
+      await changeSavedAudience({
+        headers: { 'x-csrf-token': token },
+        data: {
+          id: targetId,
+          kind: 'following',
+          transactionId: record.transactionId,
+          audience: choice,
+          idempotencyKey: crypto.randomUUID(),
+          expectedReader: origin.subject,
+          expectedCredential: token,
+        },
+      }).catch(() => false);
+      if (!current()) return;
+      void origin.client.invalidateQueries({ queryKey: ['saved-records'], refetchType: 'none' });
+      // Even after a lost reply only the same follow episode can confirm this edit.
+      const check = await read.refetch();
+      if (!current()) return;
+      setDraft(undefined);
+      setOutcome(
+        check.isSuccess && check.data?.transactionId === record.transactionId && check.data.audience === choice
+          ? 'saved'
+          : 'failed',
+      );
+    } finally {
+      flight.current = false;
+      setSaving(false);
+    }
+  }
+  return (
+    <>
+      {busy ? (
+        <p role="status">{saving ? m.library_follow_pending({}, options) : m.library_follow_loading({}, options)}</p>
+      ) : record && choice ? (
+        <>
+          <FollowAudienceChoices
+            value={choice}
+            locale={locale}
+            disabled={!canEdit}
+            allowPublic={allowPublic || record.audience === 'public'}
+            select={(audience) => {
+              setOutcome(undefined);
+              setDraft({ transactionId: record.transactionId, audience });
+            }}
+          />
+          {!canEdit && <p role="status">{m.library_follow_forbidden({}, options)}</p>}
+          {outcome === 'saved' && (
+            <p role="status">
+              {m.settings_saved({}, options)} ·{' '}
+              {record.audience === 'public'
+                ? m.library_visibility_public({}, options)
+                : m.library_visibility_private({}, options)}
+            </p>
+          )}
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert">{m.library_follow_unavailable({}, options)}</p>
+          {origin.allowed[0] && (
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setDraft(undefined);
+                setOutcome(undefined);
+                void read.refetch();
+              }}
+            >
+              {m.status_retry({}, options)}
+            </Button>
+          )}
+        </div>
+      )}
+      {outcome === 'failed' && <p role="alert">{m.favorites_action_failed({}, options)}</p>}
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {!saving && remove}
+        <Button ref={dismiss} className="ui-control" type="button" variant="ghost" onClick={close}>
+          {draft && !saving ? m.action_cancel({}, options) : m.library_destination_close({}, options)}
+        </Button>
+        {canEdit && record && (
+          <Button
+            className="ui-control"
+            type="button"
+            disabled={busy || choice === record.audience}
+            onClick={() => void save()}
+          >
+            {m.library_subject_save({}, options)}
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}
