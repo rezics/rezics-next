@@ -82,7 +82,7 @@ function Resources({ items, edit, run }: { items: Item[]; edit: (editor: Editor)
                 <Icon />
               </span>
               <span className="row-label">
-                <bdi>{item.name}</bdi>
+                <bdi className={isLocal(item) ? 'local-name' : undefined}>{item.name}</bdi>
                 <small>{detail(item)}</small>
               </span>
             </Button>
@@ -208,7 +208,9 @@ function SharedList({ space, source }: { space: Space; source: Shared }) {
 
 export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) {
   const mobile = useIsMobile();
-  const [view, setSection] = useState<Section | { question: string; source?: chrome.tabs.Tab }>('Home');
+  const [view, setSection] = useState<Section | { question: string; source?: chrome.tabs.Tab }>(
+    location.search === '?section=files' ? 'Files' : 'Home',
+  );
   const section = typeof view === 'string' ? view : 'Agents';
   const [editor, edit] = useState<Editor>();
   const [picker, setPicker] = useState(false);

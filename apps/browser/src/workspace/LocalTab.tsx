@@ -2,11 +2,18 @@ import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, FileText, Folder, FolderOpen, RefreshCw } from 'lucide-react';
 import { errorText, getHandle, type Local } from './library';
 
 type Entry = FileSystemHandleUnion;
+
+function readFailure(error: unknown) {
+  if (error instanceof DOMException && error.name === 'NotAllowedError')
+    return 'Read access was interrupted. Reload to check access again.';
+  return errorText(error);
+}
+
 type Preview = { text: string; truncated: boolean } | { image: string } | { reason: string };
 
 function formatSize(size: number) {
@@ -15,7 +22,7 @@ function formatSize(size: number) {
   return (size / 1024 ** 2).toFixed(1) + ' MB';
 }
 
-function FilePreview({ file }: { file: File }) {
+function FilePreview({ file, temporary }: { file: File; temporary?: boolean }) {
   const [preview, setPreview] = useState<Preview>();
   useEffect(() => {
     let current = true;
@@ -49,29 +56,37 @@ function FilePreview({ file }: { file: File }) {
         setPreview({ reason: 'No preview is available for this file type.' });
       })
       .catch((e) => {
-        if (current) setPreview({ reason: errorText(e) });
+        if (current) setPreview({ reason: temporary ? errorText(e) : readFailure(e) });
       });
     return () => {
       current = false;
     };
-  }, [file]);
+  }, [file, temporary]);
 
   return (
     <>
       <div className="section-head">
-        <h2>
-          <bdi>{file.name}</bdi>
-        </h2>
+        {temporary && (
+          <h2>
+            <bdi>{file.name}</bdi>
+          </h2>
+        )}
         <small>{formatSize(file.size)}</small>
       </div>
+      {!preview && <p role="status">Reading file…</p>}
       {preview &&
         ('text' in preview ? (
           <>
             {preview.truncated && <p>Showing the first 1 MB.</p>}
-            <pre>{preview.text}</pre>
+            {preview.text ? <pre>{preview.text}</pre> : <p>This file is empty.</p>}
           </>
         ) : 'image' in preview ? (
-          <img className="image-preview" src={preview.image} alt={file.name} />
+          <img
+            className="image-preview"
+            src={preview.image}
+            alt={file.name}
+            onError={() => setPreview({ reason: 'Unable to display this image.' })}
+          />
         ) : (
           <p>{preview.reason}</p>
         ))}
@@ -79,10 +94,13 @@ function FilePreview({ file }: { file: File }) {
   );
 }
 
-function Directory({ folder, open }: { folder: FileSystemDirectoryHandle; open: (entry: Entry) => void }) {
+type Navigation = { open: (entry: Entry) => void; selected?: string };
+
+function Directory({ folder, open, selected }: Navigation & { folder: FileSystemDirectoryHandle }) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const previous = useRef<HTMLButtonElement>(null);
   const [limit, setLimit] = useState(250);
   useEffect(() => {
     let current = true;
@@ -94,11 +112,17 @@ function Directory({ folder, open }: { folder: FileSystemDirectoryHandle; open: 
       }
       const compare = new Intl.Collator(undefined, { numeric: true });
       entries.sort((a, b) => a.kind.localeCompare(b.kind) || compare.compare(a.name, b.name));
-      if (current) setEntries(entries);
+      if (current) {
+        if (selected) {
+          const index = entries.findIndex((entry) => entry.name === selected);
+          setLimit(Math.max(250, Math.ceil((index + 1) / 250) * 250));
+        }
+        setEntries(entries);
+      }
     }
     list()
       .catch((e) => {
-        if (current) setError(errorText(e));
+        if (current) setError(readFailure(e));
       })
       .finally(() => {
         if (current) setLoading(false);
@@ -106,7 +130,10 @@ function Directory({ folder, open }: { folder: FileSystemDirectoryHandle; open: 
     return () => {
       current = false;
     };
-  }, [folder]);
+  }, [folder, selected]);
+  useEffect(() => {
+    if (!loading && selected) previous.current?.focus();
+  }, [loading, selected]);
   if (loading) return <p role="status">Reading folder…</p>;
   if (error) return <p role="alert">{error}</p>;
   if (!entries.length) return <p className="empty">This folder is empty.</p>;
@@ -115,8 +142,14 @@ function Directory({ folder, open }: { folder: FileSystemDirectoryHandle; open: 
       <ul className="rows">
         {entries.slice(0, limit).map((entry) => (
           <ListRow key={entry.name}>
-            <Button variant="ghost" className="row-main" onClick={() => open(entry)}>
+            <Button
+              variant="ghost"
+              className="row-main min-h-11"
+              ref={entry.name === selected ? previous : undefined}
+              onClick={() => open(entry)}
+            >
               {entry.kind === 'directory' ? <Folder /> : <FileText />}
+              <span className="sr-only">{entry.kind === 'directory' ? 'Folder' : 'File'}</span>
               <bdi>{entry.name}</bdi>
             </Button>
           </ListRow>
@@ -131,7 +164,7 @@ function Directory({ folder, open }: { folder: FileSystemDirectoryHandle; open: 
   );
 }
 
-function Reader({ entry, open }: { entry: Entry; open: (entry: Entry) => void }) {
+function Reader({ entry, ...navigation }: Navigation & { entry: Entry }) {
   const [file, setFile] = useState<File>();
   const [error, setError] = useState('');
   useEffect(() => {
@@ -139,94 +172,136 @@ function Reader({ entry, open }: { entry: Entry; open: (entry: Entry) => void })
       entry
         .getFile()
         .then(setFile)
-        .catch((e) => setError(errorText(e)));
+        .catch((e) => setError(readFailure(e)));
   }, [entry]);
   if (error) return <p role="alert">{error}</p>;
-  if (entry.kind === 'directory') return <Directory folder={entry} open={open} />;
-  return file && <FilePreview file={file} />;
+  if (entry.kind === 'directory') return <Directory folder={entry} {...navigation} />;
+  return file ? <FilePreview file={file} /> : <p role="status">Opening file…</p>;
 }
 
 export function LocalTab({ item }: { item?: Local }) {
-  const [pending, setPending] = useState<Entry>();
   const [path, setPath] = useState<Entry[]>([]);
+  const [selected, setSelected] = useState<string>();
   const [temporary, setTemporary] = useState<File>();
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const [access, setAccess] = useState<'checking' | 'prompt' | 'granted'>('checking');
+  const heading = useRef<HTMLHeadingElement>(null);
   const current = path.at(-1);
+  const parent = path.at(-2);
+
   useEffect(() => {
-    if (!item) return;
-    getHandle(item.id)
-      .then(async (handle) => {
-        if ((await handle.queryPermission({ mode: 'read' })) === 'granted') setPath([handle]);
-        else setPending(handle);
-      })
-      .catch((e) => setError(errorText(e)));
-  }, [item]);
+    if (!item || access !== 'checking') return;
+    const id = item.id;
+    let active = true;
+    async function check() {
+      const root = path[0] ?? (await getHandle(id));
+      const permission = await root.queryPermission({ mode: 'read' });
+      if (!active) return;
+      if (!path.length) setPath([root]);
+      setAccess(permission === 'granted' ? 'granted' : 'prompt');
+    }
+    check().catch((e) => {
+      if (active) setError(errorText(e));
+    });
+    return () => {
+      active = false;
+    };
+  }, [item, path, revision, access]);
+
+  function navigate(next: Entry) {
+    setSelected(undefined);
+    setPath([...path, next]);
+    window.scrollTo(0, 0);
+  }
+
+  useEffect(() => {
+    if (current && access === 'granted') heading.current?.focus();
+  }, [current, access]);
 
   return (
     <main className="viewer">
       <header className="section-head">
-        <a className="inline-flex items-center gap-2 font-semibold" href="./index.html">
+        <a className="inline-flex min-h-11 items-center gap-2 font-semibold" href="./index.html?section=files">
           <RezicsMark />
-          Workspace
+          <span className="text-start">
+            Workspace files<small className="block">Read only</small>
+          </span>
         </a>
-        <small>Read only</small>
-      </header>
-      <h1>
-        <bdi>{item?.name || 'Local file'}</bdi>
-      </h1>
-      {pending && (
-        <Button
-          className="ui-control"
-          onClick={async () => {
-            try {
-              if ((await pending.requestPermission({ mode: 'read' })) !== 'granted')
-                throw new Error('Read access was declined.');
-              setPath([pending]);
-              setPending(undefined);
+        {item && access !== 'prompt' && (
+          <Button
+            variant="ghost"
+            className="ui-control ms-auto"
+            onClick={() => {
               setError('');
-            } catch (e) {
-              setError(errorText(e));
-            }
+              setAccess('checking');
+              setRevision(revision + 1);
+            }}
+          >
+            <RefreshCw />
+            Reload
+          </Button>
+        )}
+      </header>
+      {parent && (
+        <Button
+          variant="outline"
+          className="ui-control max-w-full"
+          onClick={() => {
+            setSelected(current?.name);
+            setPath(path.slice(0, -1));
+            setError('');
           }}
         >
-          <FolderOpen />
-          Allow read access
+          <ArrowLeft />
+          <span className="truncate">
+            Back to <bdi>{parent.name}</bdi>
+          </span>
         </Button>
       )}
+      <h1 ref={heading} tabIndex={-1} className="text-lg outline-none">
+        <bdi>{access === 'prompt' ? path[0].name : current?.name || item?.name || 'Local file'}</bdi>
+      </h1>
+      {item && current && path.length === 1 && current.name !== item.name && (
+        <small>
+          Saved as <bdi>{item.name}</bdi>
+        </small>
+      )}
       {error && <p role="alert">{error}</p>}
+      {item && access === 'checking' && !error && <p role="status">Checking read access…</p>}
+      {access === 'prompt' && (
+        <>
+          <p>
+            Allow REZICS to read this {item?.kind === 'directory' ? 'folder and its contents' : 'file'} to preview it
+            here.
+          </p>
+          <Button
+            className="ui-control"
+            onClick={async () => {
+              setError('');
+              try {
+                if ((await path[0].requestPermission({ mode: 'read' })) !== 'granted')
+                  throw new Error('Read access declined. Try again or choose another link in Workspace files.');
+                setAccess('granted');
+              } catch (e) {
+                setError(errorText(e));
+              }
+            }}
+          >
+            <FolderOpen />
+            Allow read access
+          </Button>
+        </>
+      )}
       {!item && (
         <>
           <p>Select a file to preview in this tab. Your browser cannot save file links.</p>
           <Input type="file" aria-label="Choose file" onChange={(e) => setTemporary(e.currentTarget.files?.[0])} />
-          {temporary && <FilePreview file={temporary} />}
+          {temporary && <FilePreview file={temporary} temporary />}
         </>
       )}
-      {current && (
-        <>
-          <div className="section-head">
-            <div className="actions">
-              {path.length > 1 && (
-                <Button variant="outline" className="ui-control" onClick={() => setPath(path.slice(0, -1))}>
-                  <ArrowLeft />
-                  Back
-                </Button>
-              )}
-              {current.kind === 'directory' && <bdi>{current.name}</bdi>}
-            </div>
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              className="ui-touch-target"
-              aria-label="Reload"
-              title="Reload"
-              onClick={() => setRevision(revision + 1)}
-            >
-              <RefreshCw />
-            </Button>
-          </div>
-          <Reader key={path.length + ':' + revision} entry={current} open={(entry) => setPath([...path, entry])} />
-        </>
+      {current && access === 'granted' && (
+        <Reader key={path.length + ':' + revision} entry={current} open={navigate} selected={selected} />
       )}
     </main>
   );

@@ -180,7 +180,7 @@ export async function getHandle(id: string) {
       handle = get.result;
     };
   });
-  if (!handle) throw new Error('This file is no longer linked. Choose it again from your workspace.');
+  if (!handle) throw new Error('This link is unavailable. Open the file or folder again from Workspace files.');
   return handle;
 }
 
