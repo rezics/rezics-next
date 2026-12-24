@@ -83,6 +83,7 @@ export type BookScenario =
   | 'failure'
   | 'about-retry'
   | 'summary-withdrawn'
+  | 'summary-only'
   | 'about-withdrawn'
   | 'rating-retry'
   | 'limited'
@@ -263,7 +264,7 @@ function threadRows(kind: 'review' | 'discussion', id: string, member: boolean) 
         reactions: { upvote: 4 + index * 3, like: Math.max(1, 19 - index), insightful: index + 1 },
         viewerReaction: member ? 'like' : null,
       };
-      if (id === book.id && example) assignAtlasThemes(row, example);
+      if (id === book.id && example && selected.scenario !== 'summary-only') assignAtlasThemes(row, example);
       return id === book.id && kind === 'review' && index === 0 ? withShowcaseReviewReport(row, member) : row;
     },
   );

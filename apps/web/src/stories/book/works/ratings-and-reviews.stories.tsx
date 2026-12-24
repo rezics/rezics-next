@@ -37,11 +37,35 @@ async function openRating({ canvasElement }: { canvasElement: HTMLElement }) {
 }
 
 export const EditorialSummary: Story = {
-  name: 'Review summary on full Reviews',
+  name: 'Summary and themes on full Reviews',
   render: () => <BookStory view="reviews" />,
 };
 
+export const ReviewOverview: Story = {
+  name: 'Summary and themes on Overview',
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const canvas = within(context.canvasElement);
+    if (getLocale() === 'en')
+      await canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
+    const themes = await canvas.findByRole('group', { name: m.review_themes() });
+    themes.closest('section')!.scrollIntoView({ block: 'start', behavior: 'instant' });
+  },
+};
+
+export const SummaryOnly: Story = {
+  name: 'Summary without assigned themes',
+  render: () => <BookStory view="reviews" state="summary-only" />,
+};
+
+export const EmptyReviews: Story = {
+  name: 'No ratings or reviews yet',
+  render: () => <BookStory view="reviews" state="sparse" />,
+};
+
 export const WithdrawnSummary: Story = {
+  name: 'Themes after the summary is withdrawn',
   render: () => <BookStory view="reviews" state="summary-withdrawn" />,
 };
 
@@ -271,14 +295,18 @@ export const CommunityReviewFilter: Story = {
   parameters: { __id: 'pages-library-books--community-review-filter' },
   name: 'Interaction · filter by a published rating criterion',
   tags: ['!dev', 'interaction'],
-  render: () => <BookStory />,
+  render: () => <BookStory view="reviews" />,
   play: async (context) => {
-    await atView(context, 'overview');
-    await userEvent.click(context.canvasElement.querySelector<HTMLElement>('[data-slot="work-rating-headline"]')!);
     await atView(context, 'reviews');
+    const canvas = within(context.canvasElement);
+    if (getLocale() === 'en')
+      await canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
     const controls = () =>
       within(context.canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!);
-    await userEvent.click(await controls().findByText(m.search_filters(), { exact: true }));
+    const region = context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!;
+    await waitFor(() => expect(region.querySelectorAll('[data-star-band]')).toHaveLength(5));
+    await userEvent.click(await controls().findByText(m.rating_population_source_question(), { exact: true }));
+    await expect(region.querySelector('details a[href*="stars="]')).toBeNull();
     const pacing = reviewQuestions[1];
     const criterion = await controls().findByRole('link', { name: pacing.label });
     await expect(criterion).toHaveAttribute('href', expect.stringContaining(`ratingQuestionId=${pacing.id}`));
@@ -287,9 +315,10 @@ export const CommunityReviewFilter: Story = {
     await expect(await within(context.canvasElement).findByRole('link', { name: bookReviewTitles[10]! })).toBeVisible();
     const input = await within(context.canvasElement).findByRole('searchbox', { name: m.subject_book_review_search() });
     await userEvent.type(input, 'ending room{Enter}');
-    const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.search_no_results())).toBeVisible();
-    await userEvent.click(controls().getByRole('link', { name: m.subject_book_review_any_criterion() }));
+    await userEvent.click(
+      controls().getByRole('link', { name: (label) => label.startsWith(m.subject_book_review_any_criterion()) }),
+    );
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[7]! })).toBeVisible();
     await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('ending room');
   },
@@ -361,6 +390,7 @@ export const ReviewReturnInteraction: Story = {
     await userEvent.click(review);
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Every borrowed day has a cost' })).toBeVisible();
     await historyTo(context, 'back', 'reviews');
+    await waitFor(() => expect(canvas.getByRole('link', { name: 'Every borrowed day has a cost' })).toHaveFocus());
     await visit(context, 'overview');
     await bookReady(context);
   },

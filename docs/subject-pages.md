@@ -381,6 +381,20 @@ Keep the ordinary introduction while loading. Keep it when no translation matche
 ambiguous, the slot is cleared or suppressed, or the revision has been withdrawn. A temporary failure
 offers retry for the same revision. Changing reader, selection, language or Context retires the old read.
 
+### Browse and narrow reviews
+
+On Overview and full Reviews, put the available score and counted themes together. Place the summary beside
+them when both columns fit. On a phone, lead with the score and two themes, let **Show more** reveal the
+remaining themes, then show the article. Reclaim the space of each absent section.
+
+On full Reviews, use the header search for review text. Offer up to two leading themes on focus. A condition
+change there submits the current text in the same place and order from the first window. Keep active themes,
+stars and rating questions removable even with no matches. Use the chart bars to choose or clear stars.
+Offer star links under **Filters** only when the chart cannot filter. Otherwise **Rating question** opens
+the available criteria. Restore keyboard focus to the corresponding control after a change. Omit ordering
+when there is only one possible result and no explicit order. A first visit with no reviews and no continuation
+needs no list search or filters. Keep any admitted writing invitation.
+
 ### Review themes
 
 On any Subject with a Reviews section, show the leading [review themes](../services/kernel/src/content/README.md#review-themes)
