@@ -838,7 +838,7 @@ export function DeleteAccountContent({
               advice.action !== 'available'
             }
             aria-busy={pending}
-            className="w-full"
+            className="w-full disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
           >
             {attempt?.uncertain ? m.auth_account_delete_recovery_repeat() : m.auth_account_delete_submit()}
           </Button>

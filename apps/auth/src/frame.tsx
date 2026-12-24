@@ -26,6 +26,7 @@ export function AuthPage({
   heading,
   children,
   returnToSecurity = false,
+  showLeaveNotice = true,
   returnRef,
   identity,
   headingRef,
@@ -34,6 +35,7 @@ export function AuthPage({
   heading: string;
   children?: ReactNode;
   returnToSecurity?: boolean;
+  showLeaveNotice?: boolean;
   returnRef?: Ref<HTMLAnchorElement>;
   identity?: ReactNode;
   headingRef?: Ref<HTMLHeadingElement>;
@@ -57,7 +59,7 @@ export function AuthPage({
               <ArrowLeft aria-hidden="true" size={16} />
               {m.auth_account_operation_return()}
             </a>
-            <p>{m.auth_account_operation_leave_notice()}</p>
+            {showLeaveNotice ? <p>{m.auth_account_operation_leave_notice()}</p> : null}
           </nav>
         ) : null}
         {children}

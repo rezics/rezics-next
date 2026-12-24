@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { authFocusClass } from './auth-task-view';
 import { m } from './paraglide/messages.js';
 import { loadInventory, type ConsentOperationBoundary } from './security-inventory';
 import { ConnectedApplicationReview } from './connected-application-review-view';
@@ -41,6 +42,12 @@ export function SecurityInventory({
               <ChevronRight aria-hidden="true" className="size-4 shrink-0 group-open/grants:rotate-90" />
               {m.auth_security_connections()}
             </NativeDisclosureSummary>
+            <a
+              href="/security#connections"
+              className={authFocusClass + ' mb-3 inline-flex min-h-11 w-fit items-center underline underline-offset-4'}
+            >
+              {m.auth_account_delete_connections()}
+            </a>
             {permissions}
           </details>
         </>

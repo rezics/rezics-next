@@ -1110,10 +1110,12 @@ error to the same input and leaves focus, pending behavior and exact step-up con
 or deletion preparation. Deletion is permanent, signs out everywhere and has no account restore. Review operated
 responsibilities, last organization ownership and pending transfers; application/consent inventories cannot establish
 eligibility. Keep owned applications and their warning visible with the prerequisites. Granted permissions are
-read-only supporting detail here. Repeat the reviewed email or fallback account ID at confirmation and provide
-a local Security exit beside the decision. Native refusal identifies no prerequisite. Operator guidance uses the existing
-transfer route;
-organization ownership uses supported management, with Security as fallback when no trusted selected target exists.
+read-only supporting detail here. Link to Security for owned registrations (`/security#applications`) and
+granted access (`/security#connections`). Deletion cleanup disables and removes remaining owned registrations.
+Their users lose access through those apps. Data stored outside REZICS is out of scope. Repeat the reviewed
+email or fallback account ID at confirmation and provide a local Security exit beside the decision. Native refusal
+identifies no prerequisite. Operator guidance uses the existing transfer route. Organization ownership uses
+supported management, with Security as fallback when no trusted selected target exists.
 
 Entry, retained-document return and deliberate read Retry each send one advice POST, with the five-second
 private-read lifetime and no automatic retry. Admitted advice mounts one clients and one consents inventory page,

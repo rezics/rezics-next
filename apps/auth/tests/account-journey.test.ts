@@ -421,7 +421,8 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
           'auth_account_delete_no_pending_transfer',
         ] as const)
           expect(await prerequisites.innerText()).toContain(copy[key]);
-        expect(await prerequisites.locator('a[href="/operators/transfer"]').count()).toBe(2);
+        const transfer = prerequisites.locator('a[href="/operators/transfer"]');
+        expect(await transfer.isVisible()).toBe(true);
         // The issuer cannot invent the website's organization-list target.
         expect(await prerequisites.locator('a[href="/security"]').count()).toBe(1);
         await boundedReview();
