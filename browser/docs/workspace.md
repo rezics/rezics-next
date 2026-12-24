@@ -10,7 +10,7 @@ REZICS Workspace is the bundled Manifest V3 new tab page. It works without an ac
 - Choose a file or directory to open a read-only tab. The profile keeps a handle in IndexedDB. Chromium may require another access grant after a restart. The viewer renders text and common raster images, with text limited to the first MiB. HTML and scripts stay inert. Platforms without the File System Access pickers can preview individual files for the life of the tab.
 - Under Servers, choose a [remote protocol](remote.md) and save its destination. Opening a link shows the connection form on supported systems or the saved address on other devices. A person must confirm the session or system client handoff there.
 - Use Agents to ask about open pages. On desktop, connect to the local bridge, review task requests, stop a task or take over its tab. Browser site grants persist independently of a task. Revoke them under Granted sites.
-- Choose **Vault passwords** or search for **password manager** in Find in workspace to open Vault. **REZICS Account** opens its account settings. The workspace stores no account tokens or connection credentials.
+- Choose **Vault passwords** or search for **password manager** in Find in workspace to open Vault. Returning to the manager in the same window keeps its current draft in place. **REZICS Account** opens its account settings. The workspace stores no account tokens or connection credentials.
 
 ## Optional Vault snapshots
 
