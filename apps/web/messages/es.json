@@ -16247,7 +16247,7 @@
   "tpl_post_cite": "Incluir un enlace a esta versión",
   "tpl_post_fill_json": "Rellenar con JSON",
   "tpl_post_fill_required": "Comprueba los campos obligatorios y los límites de longitud para ver el resultado.",
-  "tpl_post_independent": "Puedes editar la copia aquí. Los cambios posteriores de la plantilla no la afectarán.",
+  "tpl_post_independent": "Inserta una copia editable. Solo tú la verás hasta que publiques la entrada.",
   "tpl_post_input_schema": "Copia este esquema de entrada para un asistente de IA",
   "tpl_post_insert": "Insertar en el cursor",
   "tpl_post_invalid_answers": "Las respuestas no coinciden con el esquema. Revisa las claves, las opciones y los ID de las fichas.",

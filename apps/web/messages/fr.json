@@ -16247,7 +16247,7 @@
   "tpl_post_cite": "Inclure un lien vers cette version",
   "tpl_post_fill_json": "Remplir à partir de JSON",
   "tpl_post_fill_required": "Vérifiez les champs obligatoires et les limites de longueur pour afficher le résultat.",
-  "tpl_post_independent": "Vous pouvez modifier la copie ici. Les changements ultérieurs du modèle ne l’affecteront pas.",
+  "tpl_post_independent": "Insérez une copie modifiable. Vous seul la voyez avant la publication du message.",
   "tpl_post_input_schema": "Copiez ce schéma de saisie pour un assistant IA",
   "tpl_post_insert": "Insérer à la position du curseur",
   "tpl_post_invalid_answers": "Les réponses ne correspondent pas au schéma. Vérifiez les clés, les choix et les identifiants des fiches.",

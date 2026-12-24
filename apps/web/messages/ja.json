@@ -16247,7 +16247,7 @@
   "tpl_post_cite": "この版へのリンクを含める",
   "tpl_post_fill_json": "JSON から入力",
   "tpl_post_fill_required": "必須項目と文字数を確認すると、入力結果が表示されます。",
-  "tpl_post_independent": "挿入したコピーは自由に編集できます。元のテンプレートが変わっても影響はありません。",
+  "tpl_post_independent": "編集できるコピーを挿入します。投稿を公開するまでは自分だけが閲覧できます。",
   "tpl_post_input_schema": "AI アシスタント用の入力スキーマをコピー",
   "tpl_post_insert": "カーソル位置に挿入",
   "tpl_post_invalid_answers": "入力スキーマに合いません。キー、選択肢、項目 ID を確認してください。",

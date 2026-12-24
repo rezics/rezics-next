@@ -16247,7 +16247,7 @@
   "tpl_post_cite": "Link zu dieser Version einfügen",
   "tpl_post_fill_json": "Aus JSON ausfüllen",
   "tpl_post_fill_required": "Prüfe Pflichtfelder und Längenbegrenzungen, um das Ergebnis anzuzeigen.",
-  "tpl_post_independent": "Du kannst die Kopie hier bearbeiten. Spätere Änderungen der Vorlage wirken sich nicht darauf aus.",
+  "tpl_post_independent": "Füge eine bearbeitbare Kopie ein. Bis du den Beitrag veröffentlichst, siehst nur du sie.",
   "tpl_post_input_schema": "Eingabeschema für eine KI-Assistenz kopieren",
   "tpl_post_insert": "An Cursorposition einfügen",
   "tpl_post_invalid_answers": "Die Antworten passen nicht zum Eingabeschema. Prüfe Schlüssel, Auswahlwerte und Eintrags-IDs.",

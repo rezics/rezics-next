@@ -1,26 +1,22 @@
 import { fromPlainText } from '@rezics/document';
-import type {
-  TemplateCard,
-  TemplateDetail,
-  TemplateKind,
-  TemplateQuery,
-  TemplateSource,
-} from '@rezics/document/template-library';
+import type { TemplateCard, TemplateDetail, TemplateQuery, TemplateSource } from '@rezics/document/template-library';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
+import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
+import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { PageHeading } from '../shell/page-heading';
-import { Choice } from '../subject/artwork-controls';
 import { PickSubject } from '../threads/subject-boards/picker';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
-import { detailHref, galleryHref, languageCode, queryLimit, sharedTemplate, type GalleryAddress } from './address';
+import { galleryHref, languageCode, queryLimit, sharedTemplate, type GalleryAddress } from './address';
 import { listTemplates, readTemplate } from './api';
 import { TemplateArchiveDownload } from './archive';
 import { Favorite, kindNames, SubjectName, TemplateInfo } from './common';
@@ -41,18 +37,39 @@ function scopes(realmId: string | undefined, signedIn: boolean) {
   return tabs;
 }
 
-function Filters({ address, change }: Controls) {
+function Filters({ address, change, picker }: Controls & { picker: boolean }) {
+  const preset = useMemo(
+    () =>
+      picker
+        ? null
+        : {
+            list: {
+              label: m.tpl_gallery_search(),
+              scopeLabel: m.tpl_gallery_title(),
+              query: address.q ?? '',
+              maxLength: queryLimit,
+              onSubmit(q: string) {
+                const next = { ...address };
+                delete next.cursor;
+                if (q) next.q = q;
+                else delete next.q;
+                change(next);
+              },
+            },
+          },
+    [address, change, picker],
+  );
+  const inHeader = useRegisterHeaderSearchPreset(preset);
   const [draft, set] = useState<TemplateQuery>(address);
   const [opened, open] = useState(!!(address.language || address.tag || address.subjectId));
   const invalid = draft.language?.trim() && !languageCode.test(draft.language.trim());
+  const orders = {
+    recent: m.favorites_order_newest(),
+    popular: m.tpl_gallery_popular(),
+    recommended: m.tpl_gallery_recommended(),
+  };
   const filtered =
-    address.q ||
-    address.subjectId ||
-    address.tag ||
-    address.kind ||
-    address.ownerId ||
-    address.language ||
-    address.cursor;
+    (!inHeader && address.q) || address.subjectId || address.tag || address.kind || address.ownerId || address.language;
   function apply(candidate: TemplateQuery) {
     const next = { ...candidate };
     delete next.cursor;
@@ -64,27 +81,31 @@ function Filters({ address, change }: Controls) {
     change(next);
   }
   return (
-    <div className="min-w-0 space-y-3" role="search" aria-label={m.tpl_gallery_title()}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          className="w-auto min-w-36 flex-1"
-          type="search"
-          maxLength={queryLimit}
-          value={draft.q ?? ''}
-          placeholder={m.tpl_gallery_search()}
-          aria-label={m.tpl_gallery_search()}
-          onChange={(e) => set({ ...draft, q: e.currentTarget.value })}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-              e.preventDefault();
-              if (!invalid) apply(draft);
-            }
-          }}
-        />
-        <Button type="button" className={actionClass} disabled={!!invalid} onClick={() => apply(draft)}>
-          <Search aria-hidden />
-          {m.search_submit()}
-        </Button>
+    <div className="min-w-0 space-y-2" role={inHeader ? 'group' : 'search'} aria-label={m.tpl_gallery_title()}>
+      <div className="flex flex-wrap items-center gap-2 empty:hidden">
+        {!inHeader ? (
+          <>
+            <Input
+              className="w-auto min-w-36 flex-1"
+              type="search"
+              maxLength={queryLimit}
+              value={draft.q ?? ''}
+              placeholder={m.tpl_gallery_search()}
+              aria-label={m.tpl_gallery_search()}
+              onChange={(e) => set({ ...draft, q: e.currentTarget.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                  e.preventDefault();
+                  if (!invalid) apply(draft);
+                }
+              }}
+            />
+            <Button type="button" className={actionClass} disabled={!!invalid} onClick={() => apply(draft)}>
+              <Search aria-hidden />
+              {m.search_submit()}
+            </Button>
+          </>
+        ) : null}
         {filtered ? (
           <Button
             type="button"
@@ -105,30 +126,39 @@ function Filters({ address, change }: Controls) {
         ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Choice<TemplateKind | 'all'>
+        <SortSelector
           label={m.tpl_gallery_kind()}
-          value={address.kind ?? 'all'}
-          options={{ all: m.home_kind_all(), ...kindNames() }}
-          onChange={(kind) => {
-            if (invalid) return;
-            const next = { ...draft };
-            if (kind === 'all') delete next.kind;
-            else next.kind = kind;
-            apply(next);
-          }}
-        />
-        <Choice<NonNullable<TemplateQuery['sort']>>
-          label={m.tpl_gallery_sort()}
-          value={address.sort ?? 'recent'}
-          options={{
-            recent: m.favorites_order_newest(),
-            popular: m.tpl_gallery_popular(),
-            recommended: m.tpl_gallery_recommended(),
-          }}
-          onChange={(sort) => {
-            if (!invalid) apply({ ...draft, sort });
-          }}
-        />
+          current={address.kind ? kindNames()[address.kind] : m.home_kind_all()}
+        >
+          {(['all', 'board', 'document'] as const).map((kind) => (
+            <SortOption
+              key={kind}
+              selected={(address.kind ?? 'all') === kind}
+              onSelect={() => {
+                if (invalid) return;
+                const next = { ...draft };
+                if (kind === 'all') delete next.kind;
+                else next.kind = kind;
+                apply(next);
+              }}
+            >
+              {kind === 'all' ? m.home_kind_all() : kindNames()[kind]}
+            </SortOption>
+          ))}
+        </SortSelector>
+        <SortSelector label={m.tpl_gallery_sort()} current={orders[address.sort ?? 'recent']}>
+          {(['recent', 'popular', 'recommended'] as const).map((sort) => (
+            <SortOption
+              key={sort}
+              selected={(address.sort ?? 'recent') === sort}
+              onSelect={() => {
+                if (!invalid) apply({ ...draft, sort });
+              }}
+            >
+              {orders[sort]}
+            </SortOption>
+          ))}
+        </SortSelector>
       </div>
       <details open={opened} onToggle={(e) => open(e.currentTarget.open)}>
         <NativeDisclosureSummary className="w-fit cursor-pointer text-sm font-medium">
@@ -206,14 +236,21 @@ function GalleryEntry({
 }) {
   const visit = useTemplateVisit();
   const enabled = visit.writable && !card.retired && visit.capabilities.kinds.includes(card.kind);
-  const href = detailHref(getLocale(), card.id, card.revision);
+
   return (
     <li className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-5">
       <div className="min-w-0 flex-1 basis-64 space-y-1.5">
         <h2 className="text-lg leading-snug font-semibold wrap-anywhere">
-          <a href={href} lang={card.language} {...(choose ? { target: '_blank', rel: 'noopener' } : {})}>
+          <Link
+            className="hover:underline underline-offset-4"
+            to="/templates/$id"
+            params={{ id: card.id }}
+            search={{ revision: String(card.revision) }}
+            lang={card.language}
+            {...(choose ? { target: '_blank', rel: 'noopener' } : {})}
+          >
             {card.title}
-          </a>
+          </Link>
         </h2>
         <TemplateInfo card={card} />
         {card.description ? (
@@ -236,7 +273,7 @@ function GalleryEntry({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="ui-control-sm text-muted-foreground"
+                className="ui-control-sm max-w-full whitespace-normal wrap-anywhere text-muted-foreground"
                 onClick={() => filterTag(tag)}
               >
                 #{tag}
@@ -416,7 +453,7 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
   };
   const data = query.isError ? undefined : query.data;
   return (
-    <div className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="group" aria-label={m.tpl_gallery_title()} className="flex flex-wrap gap-1">
           {scopes(address.realmId, visit.signedIn).map((tab) => {
@@ -462,7 +499,7 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
           }}
         />
       ) : null}
-      <Filters key={JSON.stringify(address)} address={address} change={changeFilters} />
+      <Filters picker={!!choose} key={JSON.stringify(address)} address={address} change={changeFilters} />
       {query.isError ? <ReadFailure error={query.error} retry={() => void query.refetch()} /> : null}
       {query.isPending ? <p role="status">{m.candidate_loading()}</p> : null}
       {data && !data.items.length ? (

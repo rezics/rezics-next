@@ -2,6 +2,7 @@ import type { TemplateSource } from '@rezics/document/template-library';
 import type { SubjectBoard } from '@rezics/document';
 import type { EditorExtensionTools } from '@rezics/editor';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { useLocation } from '@tanstack/react-router';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
@@ -37,9 +38,10 @@ export function transferAnswers(client: QueryClient, value: Invitation) {
 /** The URL identifies a version. A fresh authenticated read and an explicit insertion still have to succeed. */
 export function NewPostTemplate({ placeId, children }: { placeId: string; children: ReactNode }) {
   const client = useContext(QueryClientContext);
+  const hash = useLocation({ select: (location) => location.hash });
   const [pending, set] = useState<Invitation | null>(() => {
     if (!client || placeId !== PAGE_GLOBAL_CONTEXT || typeof window === 'undefined') return null;
-    const source = templateIntent(window.location.hash);
+    const source = templateIntent(hash);
     if (!source) return null;
     const transfer = transfers.get(client);
     if (transfer?.source.id === source.id && transfer.source.revision === source.revision && transfer.inputs)
