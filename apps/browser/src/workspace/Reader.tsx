@@ -41,6 +41,8 @@ export function Reader({
   });
   const [names, list] = useState<string[]>([]);
   const [model, choose] = useState('');
+  const previewTitle = useRef<HTMLHeadingElement>(null);
+  const submit = useRef<HTMLButtonElement>(null);
   const [excerpts, preview] = useState<Excerpt[]>();
   const [history, setHistory] = useState<Turn[]>([]);
   const [followUp, setFollowUp] = useState('');
@@ -109,6 +111,7 @@ export function Reader({
   }, []);
   useEffect(() => {
     if (!excerpts) return;
+    previewTitle.current?.focus();
     const controller = new AbortController();
     approval.current = controller;
     const includes = (id: number) => excerpts.some((e) => e.tabId === id);
@@ -302,13 +305,13 @@ export function Reader({
             )}
           </div>
         ))}
-        {selected.length < 4 && (
+        {selected.length < 4 && selected.length < pages.length && (
           <div className="actions">
             <Button
               variant="outline"
               className="ui-control"
               type="button"
-              disabled={!!busy || !current.every(Boolean) || current.length >= pages.length}
+              disabled={!!busy || !current.every(Boolean)}
               onClick={() => sources([...selected, ''])}
             >
               <Plus />
@@ -377,19 +380,37 @@ export function Reader({
         </div>
         {excerpts && !reply && (
           <div>
-            <h3>Text to send with your questions</h3>
+            <div className="section-head">
+              <h3 tabIndex={-1} ref={previewTitle}>
+                Review {excerpts.length === 1 ? 'excerpt' : 'excerpts'}
+              </h3>
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control"
+                disabled={!!busy}
+                onClick={() => {
+                  reset();
+                  requestAnimationFrame(() => submit.current?.focus());
+                }}
+              >
+                Cancel preview
+              </Button>
+            </div>
+            <p>
+              Sending includes all questions and numbered excerpts. The addresses below are labels only. Check for
+              private details. The service may keep a copy.
+            </p>
             {excerpts.map((e, i) => (
               <div className="source-preview" key={e.documentId}>
-                <strong>
-                  [{i + 1}] <bdi>{e.url}</bdi>
-                </strong>
-                <pre className="agent-excerpt">{e.text}</pre>
+                <code>
+                  [{i + 1}] <bdi dir="ltr">{e.url}</bdi>
+                </code>
+                <pre className="agent-excerpt" dir="auto">
+                  {e.text}
+                </pre>
               </div>
             ))}
-            <p>
-              One request includes all questions and numbered excerpts. Page addresses are labels here. The service may
-              keep a copy. Verify any references against the excerpts.
-            </p>
           </div>
         )}
         {excerpts && reply && (
@@ -427,7 +448,12 @@ export function Reader({
         {busy && <div role="status">{busy}</div>}
         <div className="actions">
           {(!excerpts || model) && more && (
-            <Button type="submit" className="ui-control" disabled={!ready || !!busy || (!!reply && !followUp.trim())}>
+            <Button
+              ref={submit}
+              type="submit"
+              className="ui-control"
+              disabled={!ready || !!busy || (!!reply && !followUp.trim())}
+            >
               {excerpts ? (
                 <>
                   <Send />
@@ -464,7 +490,7 @@ export function Reader({
               Save sources
             </Button>
           )}
-          {(busy || excerpts) && (
+          {(busy || reply) && (
             <Button variant="destructive" className="ui-control" type="button" onClick={() => reset()}>
               <Ban />
               {busy ? 'Stop' : 'Clear'}

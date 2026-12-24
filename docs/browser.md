@@ -43,8 +43,9 @@ The [script guide](../apps/browser-scripts/README.md) covers community releases,
    choose **Keep locally**. Reopening the same record with the same branch and media skips duplicates.
    Different snapshots remain independent. Local data is readable by anyone using the browser profile.
 3. Open an item. Choose the entire record, a branch through a particular message, one answer
-   and its parent, a single message or individual checkboxes. The message search only filters
-   the list. Inspect the export title, toggle speaker and metadata options, replace literal text
+   and its parent, or a single message. Checkboxes show which messages the copy includes. Change
+   a checkbox to adjust that selection. Filtering the list keeps hidden messages selected.
+   Inspect the export title, toggle speaker and metadata options, replace literal text
    and review the resulting copy. Anonymous mode uses [Conversation projection](conversations.md).
    A typed name, URL, unique model label or topic can still identify a person.
 4. Export the copy as native JSON, JSON Lines, Markdown, plain text, offline HTML or DOCX.
@@ -53,7 +54,8 @@ The [script guide](../apps/browser-scripts/README.md) covers community releases,
    It can contain personal metadata and is excluded after redaction or anonymization.
    Batch export uses complete selected records. To bundle excerpts, save and select the
    individual reviewed copies first. Unavailable data cannot be recovered by switching formats.
-5. **Open in Studio** requests access to the configured Web origin. After confirmation Connect
+5. **Open in Studio** shows the destination. **Cancel** returns to the copy. **Send reviewed JSON**
+   requests access to the configured Web origin. After confirmation Connect
    opens the new conversation form, checks the exact URL, and passes the reviewed JSON to that
    document's empty import control. A sign-in redirect stops delivery. Sign in and retry, or
    import the saved JSON manually. Check the working copy before saving it privately. The

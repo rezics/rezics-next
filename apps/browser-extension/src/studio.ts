@@ -1,6 +1,6 @@
 import type { Conversation } from '@rezics/document/conversation';
 
-export const studioAccessDeclined = 'Site access declined. You can import the downloaded JSON in Studio instead.';
+export const studioAccessDeclined = 'Site access declined. Retry or cancel and export JSON for manual import.';
 
 const origin: string = import.meta.env.REZICS_WEB_ORIGIN;
 const destination = origin + '/en/studio/conversations?create=1';
