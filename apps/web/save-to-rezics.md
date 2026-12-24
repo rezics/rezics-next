@@ -1,12 +1,12 @@
 # Save to REZICS
 
 Use [the link generator](https://rezics.com/en/save) to add a save action to a book or catalogue page.
-Readers choose a state and confirm in their own private Library on REZICS. Your site needs no script,
+Readers choose a status and who can see it, then confirm in their Library on REZICS. Your site needs no script,
 client registration, access token or permission.
 
 1. Find the public [Subject](https://rezics.com/en/search) for your book. Check the edition and publication date.
 2. Paste its REZICS page URL or UUID into the generator. Choose the reader’s language.
-3. Open the preview and check the title and ID. Copy the HTML beside the matching book on your site.
+3. Open the preview in a new tab and check the title and ID. Close the tab to return. Copy the HTML beside the matching book on your site.
 
 ## Link format
 

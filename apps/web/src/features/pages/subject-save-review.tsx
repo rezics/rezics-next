@@ -1,5 +1,6 @@
 import { Cover } from '@rezics/ui/cover';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { ChevronRightIcon } from 'lucide-react';
 import { useOperationAdmission } from '../../kernel/exposure';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
@@ -13,13 +14,7 @@ import { subjectHref } from '../../subject/subject-href';
 import type { SubjectFrameData } from './subject-frame-model';
 import { SubjectLibraryLeaf } from './subject-library-leaf';
 
-export function SubjectSaveReview({
-  frame,
-  typeLabel,
-}: {
-  frame: SubjectFrameData;
-  typeLabel: string | undefined;
-}) {
+export function SubjectSaveReview({ frame, typeLabel }: { frame: SubjectFrameData; typeLabel: string | undefined }) {
   const locale = getLocale();
   const title = frame.title.text || m.subject_value_unlabelled();
   const { href } = subjectHref({ id: frame.id, label: title }, locale);
@@ -52,8 +47,8 @@ export function SubjectSaveReview({
         />
         <div className="min-w-0 space-y-1 wrap-anywhere">
           <h2 lang={frame.title.lang} className="text-lg font-semibold">
-            <a className="underline underline-offset-4" href={href}>
-              {title}
+            <a className="hover:underline underline-offset-4" href={href}>
+              {title} <ChevronRightIcon className="inline size-4" aria-hidden />
             </a>
           </h2>
           {frame.original && <p lang={frame.original.lang}>{frame.original.text}</p>}
