@@ -120,6 +120,16 @@
 }
 
 @media (max-width: 680px) {
+  .remote-tools form {
+    display: grid;
+    grid-template-columns: repeat(3, auto) 1fr auto;
+  }
+  .remote-tools form input {
+    grid-area: 2 / 1 / 3 / 5;
+  }
+  .remote-tools form [type='submit'] {
+    grid-area: 2 / 5;
+  }
   .remote-list :is(td, th):nth-child(3) {
     display: none;
   }

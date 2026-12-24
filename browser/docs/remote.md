@@ -1,6 +1,6 @@
 # Remote connections
 
-Under **Servers**, save the protocol, host and port. Use a DNS hostname, IPv4 address or unbracketed IPv6 address and a port between 1 and 65535. VNC requires the full TCP port from 100 to 65535. Open the saved link to review its destination in a dedicated tab. Opening or restoring a tab never starts a session.
+Under **Servers**, save the protocol, host and port. Use a DNS hostname, IPv4 address or unbracketed IPv6 address and a port between 1 and 65535. VNC requires the full TCP port from 100 to 65535. Open the saved link to review its destination in a dedicated tab. Opening or restoring a tab never starts a session. Check the full address beneath the saved name. **Change destination for this tab** overrides the protocol, host or port without editing the saved link. **Return to workspace** leaves the review.
 
 All platforms can save and edit destinations. On a device without a compatible client, the tab displays the address and lists supported systems. Use a [Vault snapshot](workspace.md#optional-vault-snapshots) to take the link to another device. Desktop users can optionally save an SSH or SFTP username in the local profile. Enter a username before connecting. Snapshots exclude usernames.
 
@@ -13,7 +13,7 @@ All platforms can save and edit destinations. On a device without a compatible c
 
 ## SSH and SFTP setup
 
-Select **Connect** to start a session. **Disconnect** closes it and returns to the connection form.
+Select **Connect** to start a session. **Disconnect** closes it and returns to the connection form. If the connection ends unexpectedly, choose **Review connection**. Check the account and address before selecting **Reconnect**.
 
 - Install the system OpenSSH client. The host uses `/usr/bin/ssh` on Linux and macOS or the Windows OpenSSH client under `System32`. Windows terminal tabs use ConPTY.
 - Check the server's host key fingerprint with its administrator through a trusted channel, then establish trust in the system client's default known-hosts files. Use the exact address and port you verified. Unknown and changed keys are rejected. See [OpenSSH host key checking](https://man.openbsd.org/ssh_config#StrictHostKeyChecking).

@@ -139,6 +139,10 @@ export default function Files({ host: port, ended }: PaneProps) {
     }
   }
 
+  if (ended && !directory && !unconfirmed.length)
+    return <p className="remote-notice">Check your username and SSH agent before reconnecting.</p>;
+
+  const unavailable = !directory && !!error && !ended;
   return (
     <div className="remote-files">
       {!!unconfirmed.length && (
@@ -233,7 +237,10 @@ export default function Files({ host: port, ended }: PaneProps) {
         </div>
 
         <div className="remote-list">
-          <table>
+          {unavailable && (
+            <p role="alert">{error} Enter another absolute path above or disconnect to check the account.</p>
+          )}
+          <table hidden={!directory}>
             <thead>
               <tr>
                 <th>Name</th>
@@ -315,7 +322,7 @@ export default function Files({ host: port, ended }: PaneProps) {
           {directory?.incomplete && <p>Showing up to 1,000 items. Unsupported names are hidden.</p>}
         </div>
       </fieldset>
-      {!ended && (
+      {!ended && !unavailable && (
         <div className="remote-status" role="status">
           {error ? (
             <span className="remote-error">{error}</span>
@@ -323,7 +330,7 @@ export default function Files({ host: port, ended }: PaneProps) {
             busy ||
             (editingPath
               ? 'Select Go to open this path or Escape to restore the current folder.'
-              : notice || (directory?.items.length ?? 0) + ' items')
+              : notice || (directory?.items.length === 1 ? '1 item' : (directory?.items.length ?? 0) + ' items'))
           )}
           {transfer && (
             <>
