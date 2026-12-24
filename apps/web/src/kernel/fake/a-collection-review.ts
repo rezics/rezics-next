@@ -229,7 +229,7 @@ function* searchEntries(input: SearchInput, { offset = 0, facetsOnly = false } =
       [...Object.values(entry.labels), entry.description, entry.creator?.label ?? ''].some((value) =>
         value.toLocaleLowerCase().includes(text),
       ));
-  const catalogue = activeBookList === 'ready' ? classicCatalogueBooks : [...reviewBooks, ...reviewLiterary];
+  const catalogue = [...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks), ...reviewLiterary];
   const entries = catalogue.filter(accepts);
   const ranked = input.sort === 'rating' && activeBookList !== 'ready';
   // IDs ascend from the ordinary titles through archive ID 1000 and up. Its suffix starts at

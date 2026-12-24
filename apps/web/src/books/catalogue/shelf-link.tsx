@@ -4,7 +4,7 @@ import { m } from '../../paraglide/messages.js';
 
 export const bookLinkClass = buttonVariants({
   variant: 'link',
-  className: 'ui-control justify-start',
+  className: 'ui-control h-auto max-w-full justify-start whitespace-normal wrap-anywhere',
 });
 
 /** Keep the originating public visit mounted. The destination owns sign-in and every private read. */
