@@ -11,6 +11,7 @@ export type SearchResultRowProps = {
   linkPreview?: ResourcePreviewData | undefined;
   titleLabel?: string | undefined;
   visual?: ReactNode;
+  titleContext?: ReactNode;
   matchEvidence?: ReactNode;
   metadata?: ReactNode;
   preview?: ReactNode;
@@ -27,6 +28,7 @@ export function SearchResultRow({
   linkPreview,
   titleLabel,
   visual,
+  titleContext,
   matchEvidence,
   metadata,
   preview,
@@ -58,6 +60,7 @@ export function SearchResultRow({
         className="min-w-0 flex-1 sm:grid sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-x-4"
       >
         <div className="min-w-0 wrap-anywhere">
+          {titleContext}
           <ContentItemHeading
             lang={titleLang}
             dir="auto"
