@@ -308,6 +308,10 @@ type Chain = { thread: Row; posts: Row[]; revision: Row | null };
 type Key = { at: string; id: string };
 
 // Server-only observations: never add ancestry or raw candidate keys to a public DTO.
+const reviewSelections = new WeakMap<PostEntry, { author: string[]; automatic: string[] }>();
+export function ownReviewSelection(post: PostEntry) {
+  return reviewSelections.get(post);
+}
 const openingTags = new WeakMap<ThreadView, ReadonlySet<string>>();
 export function publishedReviewTags(thread: ThreadView) {
   return openingTags.get(thread);
@@ -2295,6 +2299,22 @@ async function disclose(
     }
     if (!threadDetail) return item;
     const thread = current.thread;
+    if (
+      thread.thread_kind === 'review' &&
+      thread.first_post_id === post.id &&
+      thread.availability === 'available' &&
+      thread.visibility === 'published' &&
+      item.availability === 'available' &&
+      item.visibility === 'published' &&
+      !revision.revision_restriction &&
+      context.actor.kind === 'account' &&
+      context.actor.requestedBy === null &&
+      context.actor.accountId === post.author_id &&
+      revision.review_tag_ids &&
+      revision.platform_review_tag_ids
+    ) {
+      reviewSelections.set(item, { author: revision.review_tag_ids, automatic: revision.platform_review_tag_ids });
+    }
     return {
       id: thread.id,
       route: route(thread.id),
@@ -2502,6 +2522,8 @@ async function readableCitation<T extends PostEntry | ThreadView>(
   }
   const filtered = { ...post, ...citationFields(visible) };
   if (visible.length < 2) delete filtered.voteCitations;
+  const selection = reviewSelections.get(post);
+  if (selection) reviewSelections.set(filtered, selection);
   currentCitationQuestions.set(filtered, currentQuestions);
   citationDisclosure.set(filtered, visible.length ? 'visible' : 'withheld');
   return ('firstPost' in value ? { ...value, firstPost: filtered } : filtered) as T;

@@ -1,5 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
+import { REVIEW_TAG_LIMIT } from '@rezics/composition';
 import { FeedReviewTargetSchema } from './feed-context-schema.ts';
 import type { FeedContentContextDependencies } from './feed-context.ts';
 import type { ReadContext } from './model.ts';
@@ -40,10 +41,14 @@ const PublishedCitationSchema = t.Union([
   t.Object({ state: t.Union([t.Literal('absent'), t.Literal('withheld')]) }, closed),
 ]);
 
+const ThemeSelectionSchema = t.Array(t.Object({ id: uuid, name: t.String({ minLength: 1, maxLength: 512 }) }, closed), {
+  maxItems: REVIEW_TAG_LIMIT,
+});
 export function ReadingPageReviewContextSchema() {
   return memoizedValue(ReadingPageReviewContextSchema, () =>
     t.Object(
       {
+        themes: t.Optional(t.Object({ author: ThemeSelectionSchema, automatic: ThemeSelectionSchema }, closed)),
         source: t.Object({ threadId: uuid, postId: uuid, revisionId: t.Union([uuid, t.Null()]) }, closed),
         target: t.Union([FeedReviewTargetSchema, t.Object({ state: t.Literal('unavailable') }, closed)]),
         citations: t.Object(

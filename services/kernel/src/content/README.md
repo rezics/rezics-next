@@ -2818,10 +2818,24 @@ Omission retains it and an empty list clears it. Accept only currently readable,
 requires reselection. Tags are independent of the target, its catalogue metadata, rating citations
 and private Library organization.
 
-The immutable opening revision has separate author and platform assignment sets. Only the author set
-is writable through this contract. An upstream platform writer would need explicit assignment authority
-and revision-specific publication and withdrawal rules. No such writer or classifier is installed.
-A new opening revision does not inherit platform assignments. Raw assignments stay server-side.
+Only the author set is writable through the API. On creation or revision of a published review opening,
+Content derives a separate platform set from native inline Subject previews in the admitted document.
+Take the first five distinct routable IDs in document order after skipping the target and spoiler or
+concealed branches. Keep only exact labelled terminal Concepts readable by an anonymous visitor.
+Ignore preview labels, URLs, free text, boards and maps. No classifier or external service participates.
+
+After authorized receipt lookup, prepare and verify this bounded Semantic batch outside the write
+checkout. The existing create or revise command still owns authorization, document validation and
+publication. Store both sets with the immutable opening in the same insert. Every new published head
+recomputes the platform set, so removing a preview withdraws that contribution. Drafts and protected
+openings receive no automatic assignments. A failed write cannot change the counted head.
+
+The reading page can return `reviewContext.themes` only to the direct account author of the available,
+published and unrestricted opening. The existing revision point read supplies both sets. Resolve up to
+ten distinct IDs together under the reader's current authority and recheck disclosure. The `author`
+and `automatic` arrays contain only verified IDs and labels. Omit the editor context on unavailable
+authority or an undisclosable author choice so an ordinary edit retains that choice. Suppress hidden
+automatic entries. Other readers receive no assignment lists.
 
 `reviewTagId` intersects one exact theme with all other filters. A selected readable Concept supplies
 `selectedReviewTagName`, including on continuation. A missing or concealed Concept yields no matches

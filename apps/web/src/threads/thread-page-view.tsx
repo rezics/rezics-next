@@ -5,6 +5,7 @@ import { FavoriteButton, ThreadFavoriteProvider } from '../favorites/entry';
 import { LikeAction } from './like-action';
 import { RemovedPost } from './post-removed';
 import { OpeningPostReply, ReplyContext, type ReplyParentReader, type ReplyParents } from './reply-context';
+import { ReviewThemePicker, type ThemeChoice } from './review-theme-picker';
 import { draftFetch, InlinePostEditor, SignInPrompt } from './composer';
 import { erasePost, restorePost as restorePostAction, revisePost, type WriteFailure } from './actions';
 import type { ThreadSubject } from './subjects';
@@ -549,7 +550,7 @@ export function ThreadPage() {
     // An owner can edit from an anonymous SSR page before the signed-in reader connects.
     const freshAdmission =
       recovery ||
-      (reason === 'discussion-title' &&
+      ((reason === 'discussion-title' || reason === 'review-opening') &&
         activeAdmission.identity.credentialMode === 'anonymous' &&
         session === 'signed-in');
     const currentCaller = caller;
@@ -974,6 +975,7 @@ export function ThreadReadingPost({
   const privateVote = signedIn && composed?.viewer.kind === 'account' && canReact && reactionViewerAvailable;
   const [editing, setEditing] = useState(false);
   const [editSelectionLocked, setEditSelectionLocked] = useState(false);
+  const [editTags, setEditTags] = useState<ThemeChoice[] | undefined>();
   const [editCitations, setEditCitations] = useState<VoteCitation[] | undefined>();
   const [editKey, setEditKey] = useState('');
   const [titleReadback, setTitleReadback] = useState<{ owner: PostCommandLifetime; pending: boolean }>();
@@ -996,6 +998,16 @@ export function ThreadReadingPost({
   const originalDeleteContinuation = previousLifetime.current?.continuesAfterOwnWrite(post) ?? false;
   const authorId = 'authorId' in post ? (post.authorId ?? undefined) : undefined;
   const postRevisionId = 'revisionId' in post ? post.revisionId : undefined;
+  const ownThemes =
+    review &&
+    signedIn &&
+    composedViewerCurrent &&
+    authorId === viewerId &&
+    composed?.reviewContext?.source.threadId === post.threadId &&
+    composed.reviewContext.source.postId === post.id &&
+    composed.reviewContext.source.revisionId === postRevisionId
+      ? composed.reviewContext.themes
+      : undefined;
   const binding: PostCommandBinding = {
     client: queryClient,
     source: sessionSource,
@@ -1146,11 +1158,11 @@ export function ThreadReadingPost({
     setEditing(false);
   }
 
-  async function refreshRevisedTitle(owner: PostCommandLifetime, ownerTicket: number) {
+  async function refreshRevisedOpening(owner: PostCommandLifetime, ownerTicket: number) {
     if (!current(owner, ownerTicket)) return;
     setTitleReadback({ owner, pending: true });
     try {
-      await onPageRefresh('discussion-title');
+      await onPageRefresh(review ? 'review-opening' : 'discussion-title');
       if (current(owner, ownerTicket)) setTitleReadback(undefined);
     } catch {
       if (current(owner, ownerTicket)) setTitleReadback({ owner, pending: false });
@@ -1531,6 +1543,7 @@ export function ThreadReadingPost({
                       editOwner.current = { lifetime, ticket, key };
                       setEditSelectionLocked(false);
                       setEditCitations(undefined);
+                      setEditTags(undefined);
                       setEditKey(key);
                       setEditing(true);
                     }}
@@ -1591,8 +1604,35 @@ export function ThreadReadingPost({
               }}
             />
           ) : null}
+          {ownThemes && (
+            <ReviewThemePicker
+              key={editKey + '-themes'}
+              value={editTags ?? ownThemes.author}
+              automatic={ownThemes.automatic}
+              disabled={editSelectionLocked}
+              onChange={(items) => {
+                const owner = editOwner.current;
+                if (!editSelectionLocked && owner?.lifetime.isCommandReady(owner.ticket)) setEditTags(items);
+              }}
+            />
+          )}
           <InlinePostEditor
-            reviewSelectionKey={editCitations === undefined ? undefined : JSON.stringify(editCitations)}
+            reviewOpening={review && target.kind === 'thread'}
+            onRevisionReplacement={
+              ownThemes
+                ? () => {
+                    const owner = editOwner.current;
+                    cancelEdit();
+                    if (owner?.lifetime.isCurrent(owner.ticket))
+                      void refreshRevisedOpening(owner.lifetime, owner.ticket);
+                  }
+                : undefined
+            }
+            reviewSelectionKey={
+              editCitations === undefined && editTags === undefined
+                ? undefined
+                : JSON.stringify([editCitations, editTags?.map((tag) => tag.id)])
+            }
             onReviewSelectionLock={setEditSelectionLocked}
             initialBody={post.body}
             initialTitle={discussionTitle}
@@ -1625,6 +1665,7 @@ export function ThreadReadingPost({
                 mediaIds: [...mediaIds],
                 ...(title === undefined ? {} : { title }),
                 ...(discussionTitle === undefined ? {} : { readCurrentDiscussionTitle: true as const }),
+                ...(editTags && ownThemes ? { reviewTagIds: editTags.map((tag) => tag.id) } : {}),
                 ...(editCitations === undefined ? {} : { voteCitations: editCitations }),
                 ...('licence' in post && typeof post.licence === 'string' ? { licence: post.licence } : {}),
               };
@@ -1643,8 +1684,14 @@ export function ThreadReadingPost({
               editOwner.current = undefined;
               setEditing(false);
               if (!owner.lifetime.isCurrent(owner.ticket)) return;
-              if (title !== undefined) {
-                void refreshRevisedTitle(owner.lifetime, owner.ticket);
+              if (review && post.subjectIds.length === 1) {
+                const id = post.subjectIds[0]!;
+                void queryClient?.invalidateQueries({ queryKey: ['subject-page', id] });
+                void queryClient?.invalidateQueries({ queryKey: ['subject-view-pages', id] });
+              }
+              // The response carries the revised Post, not the admission for its new opening.
+              if (title !== undefined || review) {
+                void refreshRevisedOpening(owner.lifetime, owner.ticket);
                 return;
               }
               onChange(updated);
@@ -1659,7 +1706,7 @@ export function ThreadReadingPost({
               className="ui-control"
               type="button"
               variant="outline"
-              onClick={() => void refreshRevisedTitle(lifetime, ticket)}
+              onClick={() => void refreshRevisedOpening(lifetime, ticket)}
             >
               {m.thread_post_refresh()}
             </Button>

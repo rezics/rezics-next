@@ -130,7 +130,9 @@ export type ReadingPagePublishedCitation =
       metadata: { state: 'unavailable' };
     }
   | { state: 'absent' | 'withheld' };
+type ReviewChoice = { id: string; name: string };
 export type ReadingPageReviewContext = {
+  themes?: { author: ReviewChoice[]; automatic: ReviewChoice[] };
   source: { threadId: string; postId: string; revisionId: string | null };
   target: ReadingPageReviewTarget;
   citations: {

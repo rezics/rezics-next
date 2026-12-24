@@ -136,6 +136,19 @@ function reviewCitationSelection(input: object): { voteCitation?: VoteCitation; 
   return citation ? { voteCitation: citation } : {};
 }
 
+function reviewThemeSelection(input: object) {
+  if (!('reviewTagIds' in input)) return {};
+  const tags = input.reviewTagIds;
+  if (
+    !Array.isArray(tags) ||
+    tags.length > REVIEW_TAG_LIMIT ||
+    !tags.every(isPublicationScopeId) ||
+    new Set(tags).size !== tags.length
+  )
+    throw new Error('Invalid review themes');
+  return { reviewTagIds: [...tags] };
+}
+
 function validateThreadDraft(input: unknown): StartThreadInput {
   if (
     !input ||
@@ -183,19 +196,11 @@ function validateThreadDraft(input: unknown): StartThreadInput {
       visibility !== undefined
     )
       throw new Error('Invalid review draft');
-    const tags = 'reviewTagIds' in input ? input.reviewTagIds : [];
-    if (
-      !Array.isArray(tags) ||
-      tags.length > REVIEW_TAG_LIMIT ||
-      !tags.every(isPublicationScopeId) ||
-      new Set(tags).size !== tags.length
-    )
-      throw new Error('Invalid review themes');
     return {
       ...base,
       kind: 'review',
       subjectId,
-      ...(tags.length ? { reviewTagIds: [...tags] } : {}),
+      ...reviewThemeSelection(input),
       ...reviewCitationSelection(input),
     };
   }
@@ -358,6 +363,7 @@ function validateEdit(input: unknown): RevisePostInput {
     ...draft,
     postId,
     revisionId: input.revisionId,
+    ...reviewThemeSelection(input),
     ...reviewCitationSelection(input),
     ...(licence === undefined ? {} : { licence }),
     ...(subjectIds === undefined ? {} : { subjectIds }),

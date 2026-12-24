@@ -1807,6 +1807,7 @@ type InlinePostEditorProps = {
   initialBody: DocumentSnapshot;
   initialTitle?: string | undefined;
   reviewSelectionKey?: string | undefined;
+  reviewOpening?: boolean;
   onReviewSelectionLock?: (locked: boolean) => void;
   initialMediaIds?: readonly string[];
   allowPublish?: boolean;
@@ -1836,7 +1837,7 @@ type InlinePostEditorProps = {
     mediaIds: string[];
   }) => Promise<{ ok: true; post: RevisedPost } | EditFailure>;
   onCancel: () => void;
-  onRevisionReplacement?: () => void;
+  onRevisionReplacement?: (() => void) | undefined;
   onSuccess: (post: RevisedPost, title?: string) => void;
 };
 
@@ -1852,6 +1853,7 @@ function InlinePostEditorContent({
   initialBody,
   initialTitle,
   initialMediaIds = [],
+  reviewOpening,
   reviewSelectionKey,
   onReviewSelectionLock,
   allowPublish = false,
@@ -2430,7 +2432,11 @@ function InlinePostEditorContent({
           </div>
         )}
         <p className="text-sm font-medium">
-          {ownDraftContext ? m.own_drafts_body_heading() : m.thread_reply_body_label()}
+          {ownDraftContext
+            ? m.own_drafts_body_heading()
+            : reviewOpening
+              ? m.thread_review_body()
+              : m.thread_reply_body_label()}
         </p>
         <RichTextEditor
           key={JSON.stringify([revisionId, editorGeneration])}
@@ -2439,7 +2445,13 @@ function InlinePostEditorContent({
           onChange={updateBody}
           onSnapshotPending={snapshotPending}
           onSnapshotError={snapshotFailed}
-          label={ownDraftContext ? m.own_drafts_body_heading() : m.thread_reply_body_label()}
+          label={
+            ownDraftContext
+              ? m.own_drafts_body_heading()
+              : reviewOpening
+                ? m.thread_review_body()
+                : m.thread_reply_body_label()
+          }
           labels={labels}
           lookupMention={lookupPostMention}
           className="thread-post-editor"

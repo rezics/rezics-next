@@ -128,6 +128,7 @@ export async function startThreadRequest(
 }
 
 export type RevisePostInput = {
+  reviewTagIds?: string[];
   voteCitations?: VoteCitation[];
   voteCitation?: VoteCitation;
   postId: string;
@@ -189,6 +190,7 @@ export async function revisePostRequest(
     const result = await client.posts({ id: input.postId }).revisions.post(
       {
         body: input.body,
+        ...(input.reviewTagIds !== undefined ? { reviewTagIds: input.reviewTagIds } : {}),
         ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
         ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
         mediaIds: input.mediaIds ?? [],
