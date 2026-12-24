@@ -6,7 +6,7 @@ import './style.css';
 const container = document.getElementById('root')!;
 const root = createRoot(container);
 
-function NewTab() {
+function NewTab({ updates }: { updates: boolean }) {
   const { library, error } = useLibrary();
   if (error)
     return (
@@ -16,7 +16,7 @@ function NewTab() {
     );
   if (!library) return null;
   const space = library.spaces.find((s) => s.id === library.current) ?? library.spaces[0];
-  return <Workspace key={space.id} space={space} spaces={library.spaces} />;
+  return <Workspace key={space.id} space={space} spaces={library.spaces} openUpdates={updates} />;
 }
 
 async function start() {
@@ -29,7 +29,7 @@ async function start() {
   }
   const id = /^#item=([a-f\d-]{36})$/.exec(route)?.[1];
   if (!id) {
-    root.render(<NewTab />);
+    root.render(<NewTab updates={route === '#updates'} />);
     return;
   }
   // Routes carry only an opaque identifier. No authority or connection parameters come from URLs.
@@ -37,7 +37,7 @@ async function start() {
     .flatMap((s) => [...s.items, ...(s.following?.flatMap((source) => source.items) ?? [])])
     .find((i) => i.id === id);
   if (!item || item.kind === 'site') throw new Error('This workspace link no longer exists.');
-  document.title = item.name + ' · REZICS';
+  document.title = item.name + ' · REZICS Browser';
   if (isLocal(item)) {
     const { LocalTab } = await import('./LocalTab');
     root.render(<LocalTab item={item} />);

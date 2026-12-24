@@ -6,6 +6,7 @@ import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
+import engineVersion from '../../../../browser/chromium.pin?raw';
 import {
   ArrowUpRight,
   Bot,
@@ -209,7 +210,19 @@ function SharedList({ space, source }: { space: Space; source: Shared }) {
   );
 }
 
-export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) {
+function VaultIcon({ className }: { className?: string }) {
+  return <RezicsMark product="vault" className={['size-5 shrink-0', className].filter(Boolean).join(' ')} />;
+}
+
+export function Workspace({
+  space,
+  spaces,
+  openUpdates = false,
+}: {
+  space: Space;
+  spaces: Space[];
+  openUpdates?: boolean;
+}) {
   const mobile = useIsMobile();
   const [view, setSection] = useState<Section | { question: string; source?: chrome.tabs.Tab }>(
     location.search === '?section=files' ? 'Files' : 'Home',
@@ -218,7 +231,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
   const [editor, edit] = useState<Editor>();
   const switcher = useRef<HTMLButtonElement>(null);
   const [picker, setPicker] = useState(false);
-  const [updates, setUpdates] = useState(false);
+  const [updates, setUpdates] = useState(openUpdates);
   const [transfer, setTransfer] = useState<Direction>();
   const [error, setError] = useState('');
   const tabs = useTabs();
@@ -261,7 +274,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
   const fileCommands = typeof showDirectoryPicker === 'function' ? [addFile, addFolder] : [addFile];
   const shortcuts = [addSite, ...fileCommands, addServer];
   const vault: Command[] = [
-    { title: 'Vault', icon: KeyRound, action: () => run(() => openVault()) },
+    { title: 'Vault', icon: VaultIcon, action: () => run(() => openVault()) },
     { title: 'REZICS Account', icon: CircleUserRound, action: () => run(() => openVault(true)) },
   ];
   const commands: Command[] = [
@@ -322,10 +335,10 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
                 variant="ghost"
                 size="icon"
                 className="ui-touch-target max-sm:hidden"
-                aria-label="REZICS"
+                aria-label="REZICS Browser"
                 onClick={() => setSection('Home')}
               >
-                <RezicsMark />
+                <RezicsMark product="browser" />
               </Button>
               <Button
                 variant="ghost"
@@ -335,8 +348,8 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
                 ref={switcher}
                 title="Manage workspaces"
               >
-                <span className="shrink-0 sm:hidden max-[360px]:[&_svg]:size-5">
-                  <RezicsMark />
+                <span className="shrink-0 sm:hidden max-[360px]:[&_img]:size-5">
+                  <RezicsMark product="browser" />
                 </span>
                 <bdi className="truncate">{space.name}</bdi>
                 <ChevronsUpDown />
@@ -595,6 +608,7 @@ export function Workspace({ space, spaces }: { space: Space; spaces: Space[] }) 
       {updates && (
         <Dialog title="About & updates" close={() => setUpdates(false)}>
           <UpdateCheck target={browserUpdates} />
+          <p className="mt-3 text-sm text-muted-foreground">Chromium engine · {engineVersion.trim()}</p>
         </Dialog>
       )}
       {transfer && <WorkspaceTransfer space={space} direction={transfer} close={() => setTransfer(undefined)} />}

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useState, type MouseEvent } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
-import mark from '../../../web/public/favicon.svg?url';
+import mark from '@rezics/ui/brand/rezics.svg?url';
 import { Connect, type ConnectProps, type Intent } from '../connect';
 import { CaptureProvider, type CaptureServices } from '../capture/services';
 import { ConversationProvider, type ConversationServices } from '../conversation-services';

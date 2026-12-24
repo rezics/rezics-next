@@ -223,7 +223,7 @@ export function LocalTab({ item }: { item?: Local }) {
     <main className="viewer">
       <header className="section-head">
         <a className="inline-flex min-h-11 items-center gap-2 font-semibold" href="./index.html?section=files">
-          <RezicsMark />
+          <RezicsMark product="browser" />
           <span className="text-start">
             Workspace files<small className="block">Read only</small>
           </span>

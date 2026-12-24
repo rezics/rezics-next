@@ -10,3 +10,8 @@ export declare function writeIcon(
   size?: number,
   options?: IconOptions,
 ): Promise<void>;
+export declare const extensionIcons: Readonly<Record<16 | 32 | 48 | 128, string>>;
+export declare function extensionArtwork(
+  product: BrandProduct,
+): Promise<Array<{ type: 'asset'; fileName: string; source: Buffer }>>;
+export declare function ico(render: (size: number) => Promise<Buffer>): Promise<Buffer>;

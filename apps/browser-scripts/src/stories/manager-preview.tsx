@@ -1,6 +1,6 @@
 import { type MouseEvent, useState } from 'react';
 import { proposal, type Request, type ReviewAction } from '@rezics/browser-sdk';
-import mark from '../../../launcher/assets/rezics.png';
+import mark from '@rezics/ui/brand/rezics.svg?url';
 import classics from '../../../../fixtures/literature/classics.json';
 import { useRecord } from '../../../browser-extension/src/stories/record';
 import { editCatalogue, type Catalogue } from '../catalogue';

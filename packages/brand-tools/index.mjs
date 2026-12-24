@@ -34,7 +34,7 @@ export async function renderPng(product, size, { scale = 1, background, ink } = 
 }
 
 // Current Windows and macOS icon containers both support PNG entries.
-async function ico(render) {
+export async function ico(render) {
   const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256];
   const directory = Buffer.alloc(6 + 16 * sizes.length);
   directory.writeUInt16LE(1, 2);
@@ -89,4 +89,17 @@ export async function writeIcon(product, path, size, options) {
   else throw new Error('Expected a PNG, ICO, ICNS or SVG output path');
   await mkdir(dirname(path), { recursive: true });
   await writeFile(path, data);
+}
+
+export const extensionIcons = { 16: 'mark-16.png', 32: 'mark-32.png', 48: 'mark.png', 128: 'mark-128.png' };
+
+export async function extensionArtwork(product) {
+  const icons = await Promise.all(
+    Object.entries(extensionIcons).map(async ([size, fileName]) => ({
+      type: 'asset',
+      fileName,
+      source: await renderPng(product, Number(size)),
+    })),
+  );
+  return [...icons, { type: 'asset', fileName: 'mark.svg', source: readMark(product) }];
 }

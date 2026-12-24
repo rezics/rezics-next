@@ -38,7 +38,7 @@ function catalogue(state: ManagerState, page: string, filter: string) {
     .sort((a, b) => a.release.name.localeCompare(b.release.name));
 }
 
-export function ScriptsManager({ services, mark = './mark.png' }: { services: ManagerServices; mark?: string }) {
+export function ScriptsManager({ services, mark = './mark.svg' }: { services: ManagerServices; mark?: string }) {
   return (
     <div className="scripts-app">
       <Services value={services}>
