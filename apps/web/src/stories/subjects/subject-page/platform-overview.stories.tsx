@@ -12,7 +12,9 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { searchLoaderDeps } from '../../../search/search-params';
 import { discoveryRequest } from '../../../search/search-request';
 import { sessionQuery } from '../../../session/query';
-import { PatternStory } from '../../page';
+import { referenceOperator, referenceSubjects } from '../../../kernel/fake/reference-showcase';
+import { subjectHref } from '../../../subject/subject-href';
+import { PageStory, pageReady, PatternStory, type PageStoryContext } from '../../page';
 
 const platform = '00000000-0000-4000-8000-00000000d601';
 const operator = '00000000-0000-4000-8000-00000000d602';
@@ -111,13 +113,22 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+function PublicPlatform({ onReady }: { onReady?: (visit: PageStoryContext) => () => void }) {
+  const item = referenceSubjects.platform;
+  const path = subjectHref({ id: item.id, label: item.labels.en! }, getLocale());
+  return <PageStory path={path.href} visitor="Signed Out" onReady={onReady} />;
+}
+
 export const Public: Story = {
-  render: () => <Example />,
+  render: () => <PublicPlatform />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await pageReady({ canvasElement });
     const section = within(await canvas.findByRole('region', { name: m.subject_platform_title() }));
-    const operatorLink = section.getByRole('link', { name: 'Harbour Press' });
-    await expect(operatorLink.getAttribute('href')).toContain(operator);
+    const heading = canvas.getByRole('heading', { level: 1 });
+    const operatorLink = section.getByRole('link', { name: referenceOperator.labels.en! });
+    await expect(heading.compareDocumentPosition(operatorLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(operatorLink.getAttribute('href')).toContain(referenceOperator.id);
     for (const [name, property] of [
       [m.subject_platform_listings(), 'rezics:distributedOn'],
       [m.subject_platform_clients(), 'rezics:clientOf'],
@@ -126,9 +137,38 @@ export const Public: Story = {
       const url = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
       await expect(url.pathname).toBe(`/${getLocale()}/search`);
       const params = searchLoaderDeps(Object.fromEntries(url.searchParams));
-      await expect(discoveryRequest(params, []).filter).toEqual({ and: [{ statement: { property, in: [platform] } }] });
+      await expect(discoveryRequest(params, []).filter).toEqual({
+        and: [{ statement: { property, in: [referenceSubjects.platform.id] } }],
+      });
     }
     await expect(section.getAllByRole('link')).toHaveLength(3);
+  },
+};
+
+let platformVisit: PageStoryContext | undefined;
+function capturePlatform(context: PageStoryContext) {
+  platformVisit = context;
+  return () => {
+    if (platformVisit === context) platformVisit = undefined;
+  };
+}
+
+/** A selected relationship can be far outside the first page of optional filters. */
+export const PlatformReturn: Story = {
+  render: () => <PublicPlatform onReady={capturePlatform} />,
+  play: async ({ canvasElement, userEvent }) => {
+    await pageReady({ canvasElement });
+    const canvas = within(canvasElement);
+    const action = { name: m.subject_platform_clients() };
+    const clients = await canvas.findByRole('link', action);
+    const visit = platformVisit;
+    if (!visit) throw new Error('Platform router did not mount.');
+    clients.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('link', { name: /Lantern Desktop/ });
+    await expect(canvasElement.querySelector('main [data-search-constraints]')).toHaveTextContent('Lantern Arcade');
+    visit.router.history.back();
+    await waitFor(() => expect(canvas.getByRole('link', action)).toHaveFocus());
   },
 };
 
@@ -150,7 +190,16 @@ export const Member: Story = {
 export const OperatorWithheld: Story = {
   render: () => <Example state="withheld" />,
   play: async ({ canvasElement }) => {
-    const section = await within(canvasElement).findByRole('region', { name: m.subject_platform_title() });
+    const canvas = within(canvasElement);
+    const section = await canvas.findByRole('region', { name: m.subject_platform_title() });
+    const heading = canvas.getByRole('heading', { level: 1 });
+    await expect(heading.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const atlas = canvas.getByText(m.atlas_entry_subject());
+    await expect(atlas).not.toBeVisible();
+    const tools = canvas.getByText(m.rw_subject_nav_tools());
+    await userEvent.click(tools);
+    await expect(atlas).toBeVisible();
+    await userEvent.click(tools);
     await expect(within(section).getAllByRole('link')).toHaveLength(2);
     await expect(section.innerHTML).not.toContain(operator);
   },

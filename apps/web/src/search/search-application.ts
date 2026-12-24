@@ -307,11 +307,15 @@ async function assemblePage(
     release && !data.geo
       ? orderAssetFilters(refinementProperties(release, refinementTypes), data.facetValues['rezics:assetKind'])
       : [];
-  const valueFacets = roster.filter((entry) => entry.mode === 'values' || entry.mode === 'types');
-  const orderedFacets = [
-    ...valueFacets.filter((entry) => entry.property === RESOURCE_LANGUAGE_PROPERTY),
-    ...valueFacets.filter((entry) => entry.property !== RESOURCE_LANGUAGE_PROPERTY),
-  ];
+  // Keep the protocol's language and type slots, then give active filters first claim on the bounded label preview.
+  const priority = (property: string) => {
+    if (property === RESOURCE_LANGUAGE_PROPERTY) return 0;
+    if (property === 'type') return 1;
+    return data.facetValues[property]?.length ? 2 : 3;
+  };
+  const orderedFacets = roster
+    .filter((entry) => entry.mode === 'values' || entry.mode === 'types')
+    .sort((left, right) => priority(left.property) - priority(right.property));
   const keepType = requiresCurrentReader || Boolean(data.facetValues.type?.length);
   const facetQuery = (() => {
     if (!body || !orderedFacets.length || data.geo) return;
