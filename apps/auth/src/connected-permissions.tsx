@@ -97,14 +97,16 @@ export function ConnectedPermissions({
         </ul>
       ) : null}
       {unknown.length ? (
-        <div className="grid min-w-0 gap-2 border-s-2 border-warning/50 ps-3">
-          <p className="flex items-center gap-2 font-semibold" id={warningId}>
+        <div className="grid min-w-0 gap-2 border-s-2 border-amber-500 ps-3">
+          <p className="flex items-center gap-2 font-semibold text-amber-800 dark:text-amber-300" id={warningId}>
             <TriangleAlert aria-hidden="true" className="size-4 shrink-0" />
             {unknown.length === 1
               ? m.auth_permission_description_unknown()
               : m.auth_connected_unrecognized({ count: unknown.length })}
           </p>
-          {showExplanation ? <p className="text-muted-foreground">{m.auth_connected_unrecognized_detail()}</p> : null}
+          {showExplanation ? (
+            <p className="text-sm text-muted-foreground">{m.auth_connected_unrecognized_detail()}</p>
+          ) : null}
           {action ? (
             <ul aria-labelledby={warningId} className="grid gap-2">
               {unknown.map((scope) => (

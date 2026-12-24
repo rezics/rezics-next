@@ -922,19 +922,24 @@ and focused mounted tests describe presentation; native/browser and broader acce
 Decision: retain at most the last 32 accepted opaque previous-page targets in mounted memory; drop only the oldest
 at the bound, and clear history on an accepted explicit first-page restart or lifetime/source retirement.
 
-Connected applications show the admitted name. Show the selectable client identifier for ambiguous names,
-preflight and review. An unnamed application leads
-with its labelled identifier. Use the identifier to distinguish missing or duplicate names in action labels.
-Keep the current permission count or native exception beside the identity. Explain when permissions cannot be
-changed here, once for a wholly restricted page or with the relevant application on a mixed page. A restriction
-on editing grants says nothing about the actions the application can take.
+Connected apps is a bounded list of registrations. Lead with the configured name and use the client ID
+when a name is missing or repeated on this page. Compare shorter IDs against this page's peers and keep
+the exact ID in ambiguous action labels. Use local geometric marks derived from client IDs for recognition.
+Marks can repeat. They convey no authority. The [native inventory](../../services/auth/src/security-inventory.ts)
+supplies no logos, publishers or last-used dates. Do not request third-party images or join the directory.
 
-Keep known permission names visible. Each opens its explanation and exact token locally. Group unrecognized
-permissions with one explanation per application and leave every unknown identifier visible. Never infer an
-action from part of a token. Deletion preflight keeps the same information without management controls.
-[Unnamed applications](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--unnamed-applications)
-and [permission review](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--review-unnamed-applications)
-share the same adverse data.
+Summarize one known capability ahead of identity or offline access, count other known permissions, and
+flag unknown permissions separately. Preserve native exceptions. Explain when permissions cannot be
+changed here, once for a wholly restricted page or with the affected application on a mixed page.
+A restriction on editing grants says nothing about the actions the application can take.
+
+Open one editable registration in place of the list. Make the full ID available for inspection and copying
+and print it at confirmation. Read-only rows expand locally. Show all known permission names, explanations
+and exact tokens in detail. Group unrecognized permissions and explain the uncertainty once per application.
+Never infer an action from part of a token. Deletion preflight retains full IDs, local descriptions and
+tokens without management controls. Compare [unnamed applications](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--unnamed-applications),
+[permission review](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--review-unnamed-applications)
+and [retry after a full page](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--full-page).
 
 Use one removal action for a single permission. Disconnecting developer sign-in keeps existing sessions
 and stops any current optional sharing with that app. Copies already received cannot be recalled.
@@ -944,11 +949,11 @@ effect by confirmation. Omit empty retained lists. Keep ordinary restricted feat
 [hosted Vault](../../services/kernel/src/access/gates/README.md#hosted-vault), which requires a direct
 grant. A client scope only describes what can be requested.
 
-The selected application's permission list becomes the review. Keep known details and all tokens expanded
-during editing and confirmation. Focus follows the exact token between the two lists.
-Each exact scope appears once under retained or removed permissions. Keep the application identity and status
-in place, then return focus to the review action after cancellation. Announce the page count and keep the visible
-empty state and paging controls.
+Focus follows the exact token between retained and removed permissions. Each scope appears once.
+Keep the application identity and status in place. Back to Connected apps, Cancel and Escape discard
+the draft. Return focus by client ID, including a newly read-only row after a sign-in disconnect. If the
+row disappears, focus the page heading. An unknown result offers a read-only check and keeps the history
+notice. Announce the page count and keep the visible empty state and paging controls in the list.
 
 For a client in the reserved developer namespace, explain the sign-in identifier and link to
 [Manage sharing](#manage-sharing) for optional access. The app cannot act on the person's behalf. Removal leaves the current sessions intact. An acknowledged

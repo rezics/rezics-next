@@ -94,7 +94,7 @@ test('exact native context, safe keyboard cancellation and shared review exclusi
   expect(document.activeElement?.textContent).toBe(m.auth_inventory_cancel());
   await flush(() => {
     ui.host.querySelector('form')!.requestSubmit();
-    button(ui.host, m.auth_inventory_remove_named({ name: 'Reading companion' }))!.click();
+    expect(ui.host.querySelector('[data-review-client]')).toBeNull();
   });
   expect(ui.calls).toHaveLength(0);
   expect(ui.commands).toHaveLength(0);

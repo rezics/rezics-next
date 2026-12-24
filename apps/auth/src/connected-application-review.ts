@@ -46,10 +46,10 @@ export type ConnectedApplicationReviewViewProps = {
   onReloadCurrent: () => void;
   onRetryPage: () => void;
   onFirstPage: () => void;
-  onSelect: (consent: GrantedConsent, removeAll: boolean) => void;
+  onSelect: (consent: GrantedConsent) => void;
   onRemovePermission: (scope: string) => void;
   onRestorePermission: (scope: string) => void;
-  onConfirmReview: () => void;
+  onConfirmReview: (removeAll: boolean) => void;
   onEditSelection: () => void;
   onReduce: () => void;
   onCancel: () => void;
@@ -183,7 +183,11 @@ export function useConnectedApplicationReview({
             (button) => button.dataset.reviewScope === selection.focusScope,
           )
         : null;
-    (control ?? review).focus();
+    if (control) control.focus();
+    else {
+      review.focus({ preventScroll: true });
+      review.closest('#connections')?.scrollIntoView?.({ block: 'start' });
+    }
   }, [observationRetired, page, selection]);
 
   async function navigate(target?: string, direction: NavigationDirection = 'first', focusResult = true) {
@@ -221,7 +225,7 @@ export function useConnectedApplicationReview({
     }
   }
 
-  function select(consent: GrantedConsent, removeAll: boolean) {
+  function select(consent: GrantedConsent) {
     if (lifetime?.aborted || preflight || pendingRef.current || phase.current !== 'idle') return;
     const held = operation?.begin();
     if (operation && !held) return;
@@ -239,7 +243,7 @@ export function useConnectedApplicationReview({
       reducible: consent.reducible,
       pending_reduction: consent.pending_reduction,
     };
-    setSelection({ consent: snapshot, retained: removeAll ? [] : [...snapshot.granted], confirming: removeAll });
+    setSelection({ consent: snapshot, retained: [...snapshot.granted], confirming: false });
   }
 
   function finishReview() {
@@ -274,16 +278,11 @@ export function useConnectedApplicationReview({
     const fresh = await source('consents', acceptedCursorRef.current, lifetime);
     if (generation.current !== current || lifetime?.aborted || (held && !held.isCurrent())) return;
 
-    if (fresh.kind === 'expired') {
-      finishReview();
-      setPage(fresh);
-      setError('');
-      return;
-    }
     if (fresh.kind !== 'ready') {
       finishReview();
       setPage(fresh);
       setError('');
+      setFocusFailedPage((count) => count + 1);
       if (fresh.kind === 'signed-out') onSessionEndedRef.current?.();
       return;
     }
@@ -326,6 +325,7 @@ export function useConnectedApplicationReview({
       finishReview();
       setError(m.auth_consent_stale_review());
       setPage(updated);
+      if (updated.kind !== 'ready') setFocusFailedPage((count) => count + 1);
       setFocusReturnClientId(consent.client_id);
       if (updated.kind === 'signed-out') onSessionEndedRef.current?.();
       return;
@@ -352,7 +352,8 @@ export function useConnectedApplicationReview({
     if (result.kind === 'accepted') {
       if (isDeveloperClientId(target.clientId)) {
         // Sign-in-only removal keeps the viewer's sessions. Keep acknowledgement separate from current access.
-        await navigate(acceptedCursorRef.current, 'reload', false);
+        setFocusReturnClientId(target.clientId);
+        await navigate(acceptedCursorRef.current, 'reload');
         return;
       }
       setPage(null);
@@ -370,6 +371,7 @@ export function useConnectedApplicationReview({
       setFocusReturnClientId(consent.client_id);
     } else {
       setPage({ kind: 'unavailable' });
+      setFocusFailedPage((count) => count + 1);
     }
   }
 
@@ -417,7 +419,10 @@ export function useConnectedApplicationReview({
     onSelect: select,
     onRemovePermission: removePermission,
     onRestorePermission: restorePermission,
-    onConfirmReview: () => setSelection((draft) => (draft ? { ...draft, confirming: true } : null)),
+    onConfirmReview: (removeAll) =>
+      setSelection((draft) =>
+        draft && !draft.confirming ? { ...draft, retained: removeAll ? [] : draft.retained, confirming: true } : draft,
+      ),
     onEditSelection: editSelection,
     onReduce: () => void reduce(),
     onCancel: cancelReview,

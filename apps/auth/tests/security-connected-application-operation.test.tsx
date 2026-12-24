@@ -38,7 +38,7 @@ let response: ReturnType<typeof Promise.withResolvers<Response>>;
 let action: ReturnType<typeof Promise.withResolvers<SecurityActionResult>>;
 const flush = (fn: () => void) => act(async () => fn());
 const control = (label: string) => button(host, label)!;
-const choose = () => control(m.auth_inventory_remove_named({ name: 'Reading companion' })).click();
+const choose = () => control(m.auth_inventory_review_named({ name: 'Reading companion' })).click();
 const writes = () => [
   ...host.querySelectorAll<HTMLButtonElement>(
     'form button[type="submit"], #security-sessions-heading ~ * button, #security-passkeys-heading ~ * li button',
@@ -93,19 +93,15 @@ test('denied security story preserves credentials without exposing connected app
 test.each([200, 401, 403, 503])('consent review serializes security writes and preserves native %i', async (status) => {
   await mount();
   await flush(choose);
+  await flush(() => control(m.auth_connected_remove_all()).click());
   expect(writes().every((item) => item.disabled)).toBe(true);
-  const reloads = [...host.querySelectorAll<HTMLButtonElement>('button')].filter(
-    (item) =>
-      item.textContent === m.auth_inventory_reload() ||
-      item.textContent === m.auth_owned_reload() ||
-      item.textContent === m.auth_connected_reload_current(),
-  );
-  expect(reloads.map((item) => item.disabled)).toEqual([true, false, true]);
-  await flush(() => reloads[1]!.click());
+  const owned = host.querySelector<HTMLElement>('#applications')!;
+  const connected = host.querySelector<HTMLElement>('#connections')!;
+  expect(button(connected, m.auth_connected_reload_current())).toBeUndefined();
+  await flush(() => button(owned, m.auth_owned_reload())!.click());
   expect(control(m.auth_inventory_remove()).disabled).toBe(false);
-  const consentSection = host.querySelector<HTMLElement>('#inventory-consents-heading')!.parentElement!;
-  await flush(() => button(consentSection, m.auth_inventory_cancel())!.click());
-  expect(consentSection.querySelector('fieldset')).toBeNull();
+  await flush(() => button(connected, m.auth_inventory_cancel())!.click());
+  expect(connected.querySelector('fieldset')).toBeNull();
   expect(
     writes()
       .filter((item) => item.disabled)
@@ -115,6 +111,7 @@ test.each([200, 401, 403, 503])('consent review serializes security writes and p
     choose();
     submit();
   }); // Acquisition precedes the next React render.
+  await flush(() => control(m.auth_connected_remove_all()).click());
   const confirm = control(m.auth_inventory_remove());
   await flush(() => {
     confirm.click();
@@ -151,18 +148,18 @@ test.each([200, 401, 403, 503])('consent review serializes security writes and p
 
 test.each(['password', 'session'])('%s prevents a consent review without blocking owned-client reads', async (kind) => {
   await mount();
-  const review = control(m.auth_inventory_remove_named({ name: 'Reading companion' }));
+  const review = control(m.auth_inventory_review_named({ name: 'Reading companion' }));
   await flush(() => {
     if (kind === 'password') submit();
     else control(m.auth_security_sign_out()).click();
     review.click();
   });
-  expect(review.disabled).toBe(true);
+  expect(host.querySelector('#connections fieldset')).toBeNull();
   if (kind === 'session') {
     await flush(() => control(m.auth_security_confirm_session()).click());
     await flush(() => action.resolve({ kind: 'unknown' }));
   }
-  expect(review.disabled).toBe(true);
+  expect(host.querySelector('[data-review-client]')).toBeNull();
   expect(control(m.auth_inventory_next()).disabled).toBe(false);
   expect(calls.map((call) => call.path)).not.toContain('/consent');
 });

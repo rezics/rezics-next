@@ -58,11 +58,54 @@ const editable = [
     granted: ['subject:read', 'archive:read', 'archive:write'],
   },
 ];
-function EditableApps() {
+// A full bounded page followed by the same adverse comparison, including a failed first transition.
+const firstPage = [
+  'Atlas Reader',
+  'Bookmark Studio',
+  'Chapter notes',
+  'Cloud shelf',
+  'Daybreak',
+  'Edition Index',
+  'Fieldwork',
+  'Garden journal',
+  'Horizon',
+  'Inkstone',
+  'Journal',
+  'Keeper',
+  'Leaflet',
+  'Margin',
+  'Northbound',
+  'Open shelves',
+  'Paper trail',
+  'Quill',
+  'Reading list',
+  'Shelf planner',
+].map((display_name, index) => ({
+  ...consent,
+  display_name,
+  client_id: 'a-' + display_name.toLowerCase().replaceAll(' ', '-'),
+  granted: index % 2 ? ['collection:read'] : ['library_entry:read', 'progress_session:read'],
+}));
+function EditableApps({ paged = false }: { paged?: boolean }) {
   const preview = useMemo(() => {
-    let rows = editable;
+    let rows = paged ? [...firstPage, ...editable] : editable;
+    let failNext = paged;
+    const source: InventorySource = async (view, cursor) => {
+      if (view === 'clients') return { kind: 'ready', rows: [], next: null } as InventoryPage<typeof view>;
+      if (cursor && failNext) {
+        failNext = false;
+        return { kind: 'unavailable' } as const;
+      }
+      const start = cursor ? 20 : 0;
+      return {
+        kind: 'ready',
+        rows: rows.slice(start, start + 20),
+        next: !cursor && paged ? 'second-page' : null,
+      } as InventoryPage<typeof view>;
+    };
     return {
-      source: inventory(() => rows),
+      source,
+      grants: rows,
       update(client: string, retained: string[]) {
         rows = rows.map((row) =>
           row.client_id === client
@@ -71,9 +114,9 @@ function EditableApps() {
         );
       },
     };
-  }, []);
+  }, [paged]);
   return (
-    <AuthStory grants={editable} onConsent={preview.update}>
+    <AuthStory grants={preview.grants} onConsent={preview.update}>
       <SecurityPage initial={initial} identitySource={identitySource} inventorySource={preview.source} />
     </AuthStory>
   );
@@ -101,6 +144,12 @@ export const ReviewUnnamedApplications = {
   render: () => <EditableApps />,
 };
 
+export const FullPage = {
+  name: 'Full page and retry before review',
+  beforeEach: enterConnections,
+  render: () => <EditableApps paged />,
+};
+
 async function expectAuthPage(canvas: HTMLElement, heading = m.auth_security_heading()) {
   const main = await waitFor(() => canvas.querySelector('main'));
   if (canvas.querySelectorAll('main, [role="main"]').length !== 1)
@@ -113,8 +162,8 @@ async function expectAuthPage(canvas: HTMLElement, heading = m.auth_security_hea
 async function selectSubset(canvas: HTMLElement) {
   await expectAuthPage(canvas);
   (await waitFor(() => button(canvas, m.auth_inventory_review_named({ name: 'Reading companion' })))).click();
-  const review = await waitFor(() => button(canvas, m.auth_inventory_review_removal()));
-  if (!review.disabled) throw new Error('Unchanged selection cannot be submitted');
+  await waitFor(() => canvas.querySelector('[data-review-scope]'));
+  if (button(canvas, m.auth_inventory_review_removal())) throw new Error('Unchanged selection cannot be submitted');
   await waitFor(() => canvas.textContent?.includes(m.auth_permission_description_subject_read()));
   (
     await waitFor(() =>
@@ -123,7 +172,7 @@ async function selectSubset(canvas: HTMLElement) {
       ),
     )
   ).click();
-  (await waitFor(() => !review.disabled && review)).click();
+  (await waitFor(() => button(canvas, m.auth_inventory_review_removal()))).click();
   await waitFor(() => canvas.textContent?.includes(m.auth_inventory_reduce_confirm()));
   const fieldset = canvas.querySelector('#inventory-consents-heading')?.parentElement?.querySelector('fieldset');
   if (!fieldset?.textContent?.includes('offline_access'))
@@ -182,10 +231,7 @@ export const PendingOnConfirmation = {
     await selectSubset(canvasElement);
     (await waitFor(() => button(canvasElement, m.auth_inventory_reduce()))).click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_inventory_consent_pending()));
-    if (
-      button(canvasElement, m.auth_inventory_reduce()) ||
-      button(canvasElement, m.auth_inventory_remove_named({ name: 'Reading companion' }))
-    )
+    if (button(canvasElement, m.auth_inventory_reduce()) || canvasElement.querySelector('[data-review-client]'))
       throw new Error('A pending reduction must be read-only');
   },
 };
@@ -208,10 +254,12 @@ export const StaleReviewRequiresFreshDecision = {
     await selectSubset(canvasElement);
     (await waitFor(() => button(canvasElement, m.auth_inventory_reduce()))).click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_consent_stale_review()));
-    await waitFor(() => canvasElement.textContent?.includes('account:read'));
+
     await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_operation_refused()));
     if (!button(canvasElement, m.auth_inventory_review_named({ name: 'Reading companion' })))
       throw new Error('The updated grant must be available for a fresh decision');
+    button(canvasElement, m.auth_inventory_review_named({ name: 'Reading companion' }))!.click();
+    await waitFor(() => canvasElement.textContent?.includes('account:read'));
   },
 };
 const restricted = inventory(() => [

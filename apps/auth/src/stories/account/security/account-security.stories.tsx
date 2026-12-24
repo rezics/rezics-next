@@ -149,9 +149,10 @@ export const ConsentReduced = {
   ),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const control = await waitFor(() =>
-      button(canvasElement, m.auth_inventory_remove_named({ name: 'Reading companion' })),
+      button(canvasElement, m.auth_inventory_review_named({ name: 'Reading companion' })),
     );
     control.click();
+    (await waitFor(() => button(canvasElement, m.auth_inventory_remove_named({ name: 'Reading companion' })))).click();
     (await waitFor(() => button(canvasElement, m.auth_inventory_remove()))).click();
     await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_operation_acknowledged()));
   },

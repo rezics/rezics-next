@@ -367,7 +367,17 @@ body {
   outline: none;
 }
 
+.auth-security-page #connections > h2 {
+  font-size: 1.5rem;
+}
+
 .auth-security-page #connections:focus-visible > h2,
+.auth-security-page #connections > h2:focus-visible {
+  outline: none;
+  border-inline-start: 3px solid var(--foreground);
+  padding-inline-start: 0.625rem;
+}
+
 .auth-security-page section[id]:not(#connections):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 4px;

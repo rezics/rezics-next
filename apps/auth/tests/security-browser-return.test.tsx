@@ -70,9 +70,6 @@ test.each(['password', 'prompt'])('departure retires %s and reloads private revi
       host.querySelectorAll('form')[0]!.requestSubmit();
     });
     await flush(() => {
-      button(host, m.auth_inventory_remove_named({ name: 'Reading companion' }))!.click();
-    });
-    await flush(() => {
       button(host, m.auth_security_password_confirm())!.click();
     });
   } else {

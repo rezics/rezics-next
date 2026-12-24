@@ -22,7 +22,11 @@ every group made a reader open multiple headings to compare choices. The short r
 tasks visible and the irreversible account action separate. Keep a side checkup on wide screens and a
 short return link on narrow screens. The sign-in forms stay mounted while the reader moves between sections.
 
-Lead with grants, then owned apps. Show the exact client identifier when a name cannot distinguish the app.
+Lead with grants, then owned apps. GitHub's list and separate grant review keep the user focused on one
+authorization. Google's connection types make the distinction between sign-in and other access visible.
+In REZICS a full-width row leaves room for a discriminator and a warning together on phones. A two-column
+gallery splits both across lines. Keep one activation per row and put removal in the selected app's review.
+Show distinct client IDs when names repeat, with full identifiers available in detail and at confirmation.
 An app with no current permissions needs no list of scopes. If descriptions are missing, preserve the exact
 identifiers together with one warning. Keep the selected app, intended removals and consequences visible at
 confirmation. Authority and recovery stay with [Auth](../../apps/auth/README.md#security).

@@ -88,7 +88,7 @@ test('the requested Security section receives focus after loading, without start
     page.passkeys = { kind: 'ready', rows: [], truncated: true, limit: 32 };
     await flush(() => pending.resolve(ready(page)));
     const section = view.host.querySelector('#connections');
-    expect(section?.querySelector('h2')?.textContent).toBe(m.auth_inventory_consents_heading());
+    expect(section?.querySelector('h2')?.textContent).toBe(m.auth_security_connections());
     expect(document.activeElement).toBe(section);
     expect(view.host.querySelector('#authenticator')?.textContent).toContain(m.auth_factor_unavailable());
     expect(view.host.querySelector('#checkup a[href="#passkeys"]')?.textContent).toContain(
