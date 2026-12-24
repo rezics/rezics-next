@@ -12,10 +12,8 @@ export function searchStoryResults(canvasElement: HTMLElement) {
 export async function openStoryFilters(canvasElement: HTMLElement) {
   const page = await searchStoryResults(canvasElement);
   const desktop = window.matchMedia('(min-width: 1024px)').matches;
-  if (!desktop) {
-    const trigger = await within(page).findByRole('button', { name: new RegExp(`^${m.search_filters()}`) });
-    await userEvent.click(trigger);
-  }
+  const trigger = await within(page).findByRole('button', { name: new RegExp(`^${m.search_filters()}`) });
+  if (trigger.getAttribute('aria-expanded') !== 'true') await userEvent.click(trigger);
   return waitFor(() => {
     const editor = desktop
       ? page.querySelector<HTMLFormElement>('#desktop-filter-form')

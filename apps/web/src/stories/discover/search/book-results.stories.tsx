@@ -37,7 +37,7 @@ export const Empty: Story = {
     const results = within(await searchStoryResults(canvasElement));
     const empty = await results.findByRole('heading', { name: m.search_no_results() });
     await expect(empty.closest('[role="status"]')).toBeVisible();
-    await expect(results.queryByRole('link', { name: m.search_more() })).toBeNull();
+    await expect(results.queryByRole('link', { name: m.search_window_next() })).toBeNull();
   },
 };
 export const Sparse: Story = {
@@ -114,7 +114,7 @@ export const BookPageReturn: Story = {
     const page = within(await searchStoryResults(canvasElement));
     const first = await page.findByRole('region', resultName);
     await expect(first.querySelector(resultLink)).toBeNull();
-    const moreName = { name: m.search_more() };
+    const moreName = { name: m.search_window_next() };
     await page.findByRole('link', moreName);
     // Storybook's Tab simulation can stall on a nested summary inside the closed coverage disclosure.
     await userEvent.click(page.getByText(m.search_context_about()));

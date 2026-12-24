@@ -83,8 +83,8 @@ test('type directory chrome follows each reader locale and keeps authored type l
       const html = markup(locale, null);
       for (const text of copy(locale)) expect(html).toContain(text);
       for (const text of copy(ambient)) expect(html).not.toContain(text);
-      expect(html).toContain(m.result_kind_window_end({}, options[locale]));
-      expect(html).toContain(m.result_kind_window_restart({}, options[locale]));
+      expect(html).not.toContain(m.result_kind_window_end({}, options[locale]));
+      expect(html).not.toContain(m.result_kind_window_restart({}, options[locale]));
       expect(html).not.toContain(m.result_kind_window_end({}, options[ambient]));
       expect(html).toContain('lang="ja">本<');
       expect(html).not.toContain(m.discovery_more_kinds({}, options[locale]));
@@ -111,8 +111,6 @@ test('type directory chrome follows each reader locale and keeps authored type l
     expect(both).toContain(m.search_kind_choice({ value: '本' }, options['zh-Hans']));
     expect(both).toContain(m.discovery_count_unavailable({}, options.en));
     expect(both).toContain(m.discovery_count_unavailable({}, options['zh-Hans']));
-    expect(both).toContain(m.result_kind_window_end({}, options.en));
-    expect(both).toContain(m.result_kind_window_end({}, options['zh-Hans']));
     expect(both).not.toContain(m.search_result_kinds({}, options.ja));
   } finally {
     setLocale(previous, { reload: false });

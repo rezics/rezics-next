@@ -16,6 +16,7 @@ export function SearchWindowControls({
   locale,
   next,
   nextLabel,
+  compact = false,
   enabled = true,
 }: {
   window: SearchWindowNavigation;
@@ -24,11 +25,13 @@ export function SearchWindowControls({
   locale: string;
   next?: string | null | undefined;
   nextLabel?: string | undefined;
+  compact?: boolean;
   enabled?: boolean;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const number = visit.position.current?.number ?? (cursor ? null : 1);
   const label = m.search_window_navigation({}, options);
+  const previousIsFirst = compact && number === 2 && visit.position.previous?.cursor === null;
   return (
     <ResultWindowNavigation
       visit={visit}
@@ -51,12 +54,12 @@ export function SearchWindowControls({
       }
       labels={{
         previous: m.search_window_previous({}, options),
-        first: m.search_window_first({}, options),
-        next: nextLabel ?? m.search_more({}, options),
+        first: previousIsFirst ? undefined : m.search_window_first({}, options),
+        next: nextLabel ?? (compact ? m.search_window_next({}, options) : m.search_more({}, options)),
         limit: m.search_window_limit({}, options),
         repeated: m.search_window_repeated({}, options),
       }}
-      className="border-t border-border pt-4"
+      className={cn('border-t border-border pt-4', compact && 'gap-x-3 pt-2 pb-1 [&_a]:px-2 sm:[&_a]:px-3')}
       data-search-windows
     />
   );
@@ -84,7 +87,7 @@ export function ResultWindowNavigation({
   enabled: boolean;
   label: string;
   current: ReactNode;
-  labels: { previous: string; first: string; next: string; limit: string; repeated: string };
+  labels: { previous: string; first: string | undefined; next: string; limit: string; repeated: string };
   firstOnRepeated?: boolean;
   restart?: boolean;
   retryNext?: boolean;
@@ -120,6 +123,8 @@ export function ResultWindowNavigation({
       {label}
     </a>
   );
+  const first =
+    labels.first && (cursor || restart || (firstOnRepeated && repeated)) && link(undefined, 'first', labels.first);
   return (
     <nav
       ref={visit.navigationRef}
@@ -138,8 +143,8 @@ export function ResultWindowNavigation({
         {current}
       </p>
       <div className="flex min-w-0 flex-wrap gap-2 empty:hidden">
+        {first}
         {previous && link(previous.cursor ?? undefined, 'previous', labels.previous)}
-        {(cursor || restart || (firstOnRepeated && repeated)) && link(undefined, 'first', labels.first)}
         {next && !repeated && link(next, retryNext ? 'retry' : 'next', labels.next)}
         {retryCurrent && link(cursor, 'retry', retryCurrent)}
       </div>

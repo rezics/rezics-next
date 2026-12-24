@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { ResourceDetails } from '../resource-details';
 import type { KernelClient } from '@rezics/client';
 import type { CalendarDate } from '@rezics/filter';
@@ -198,13 +199,14 @@ function MatchReasons({
 export function ResultRow({
   as = 'li',
   hit,
+  details,
   locale,
   hitTypes,
   yearProperties,
   factDefinitions,
   listPresentationFor,
   subjectHrefFor,
-}: ResultPresentation & { hit: ResultHit; as?: 'li' | 'div' }) {
+}: ResultPresentation & { hit: ResultHit; as?: 'li' | 'div'; details?: (identity: ReactNode) => ReactNode }) {
   const label = localizedLabel(hit.labels, locale);
   const title = label.text || m.subject_value_unlabelled({}, { locale: locale as never });
   const subjectLink =
@@ -284,22 +286,38 @@ export function ResultRow({
         ) : null
       }
       metadata={
-        typeName.text || date !== undefined || aliases?.length || facts.length > 0 ? (
+        typeName.text || date !== undefined || details || aliases?.length || facts.length > 0 ? (
           <>
-            <SubjectMeta type={typeName} year={date?.year} date={date} dateLabel={dateLabel} locale={locale} />
-            {aliases?.length ? (
-              <p data-slot="search-result-aliases" lang={aliasLanguage} dir="auto" className="line-clamp-2">
-                {aliases.map((alias, index) => {
-                  const match = aliasMatches.find((reason) => reason.text === alias);
-                  return (
-                    <span key={index}>
-                      {index > 0 ? ' · ' : null}
-                      {match ? highlight(match) : alias}
-                    </span>
-                  );
-                })}
-              </p>
-            ) : null}
+            <div className="flex min-w-0 items-center gap-x-2 empty:hidden">
+              <SubjectMeta
+                className="min-w-0"
+                type={typeName}
+                year={date?.year}
+                date={date}
+                dateLabel={dateLabel}
+                locale={locale}
+              />
+              {details?.(
+                <div className="flex min-w-0 items-center gap-3 border-b pb-3">
+                  {cover && <div className="w-16 shrink-0">{artwork}</div>}
+                  <div className="min-w-0 space-y-1 wrap-anywhere">
+                    <h3 lang={label.lang} dir="auto" className="text-lg leading-snug font-semibold">
+                      {title}
+                    </h3>
+                    {typeName.text && (
+                      <p lang={typeName.lang} className="text-sm text-muted-foreground">
+                        {typeName.text}
+                      </p>
+                    )}
+                    {description.text && (
+                      <p lang={description.lang} dir="auto" className="line-clamp-2 text-sm">
+                        {description.text}
+                      </p>
+                    )}
+                  </div>
+                </div>,
+              )}
+            </div>
             {facts.length > 0 ? (
               <p data-slot="member-list-row-facts">
                 <MetaLine
@@ -323,7 +341,7 @@ export function ResultRow({
                         <a
                           className={cn(
                             buttonVariants({ variant: 'link', size: 'sm' }),
-                            'ui-touch-target h-auto min-h-8 max-w-full justify-start whitespace-normal text-start underline',
+                            'ui-touch-target h-auto min-h-8 max-w-full justify-start px-0 whitespace-normal text-start underline',
                           )}
                           href={
                             subjectHrefFor?.({ id: fact.id, label: fact.text }) ??
@@ -338,6 +356,19 @@ export function ResultRow({
                     </span>
                   ))}
                 />
+              </p>
+            ) : null}
+            {aliases?.length ? (
+              <p data-slot="search-result-aliases" lang={aliasLanguage} dir="auto" className="line-clamp-2">
+                {aliases.map((alias, index) => {
+                  const match = aliasMatches.find((reason) => reason.text === alias);
+                  return (
+                    <span key={index}>
+                      {index > 0 ? ' · ' : null}
+                      {match ? highlight(match) : alias}
+                    </span>
+                  );
+                })}
               </p>
             ) : null}
           </>
@@ -357,7 +388,7 @@ export function ResultRow({
 
 export function ResultList({ hits, ...presentation }: ResultPresentation & { hits: readonly ResultHit[] }) {
   return (
-    <ul role="list" className="space-y-2">
+    <ul role="list" className="space-y-1">
       {hits.map((hit) => (
         <ResultRow key={`${hit.type}:${hit.id}`} hit={hit} {...presentation} />
       ))}

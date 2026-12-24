@@ -581,6 +581,7 @@ try {
           await openPage(record, page, 'en', `/search?${initial}`);
           await windowAt(record, page, 'en', initial, 'before-filter');
           const view = page.locator(searchPage);
+          await view.locator('#search-filter-entry').click();
           const filters = view.locator('#desktop-filter-form');
           await filters.getByRole('combobox', { name: en.search_subject_type, exact: true }).click();
           await page.getByRole('option', { name: label, exact: true }).click();
@@ -602,9 +603,9 @@ try {
             if (href !== `/en/search?${current}`) fail(record, 'More changed the executed request');
             await next.press('Enter');
             await windowAt(record, page, 'en', current, 'continued');
-            const reset = windows.locator('[data-window-action="first"]');
-            if ((await reset.getAttribute('href')) !== `/en/search?${query}`)
-              fail(record, 'First window lost the executed operands');
+            const previous = windows.locator('[data-window-action="previous"]');
+            if ((await previous.getAttribute('href')) !== `/en/search?${query}`)
+              fail(record, 'Previous lost the executed operands');
           }
 
           const retained = await page.locator(results).locator(primary).first().getAttribute('href');

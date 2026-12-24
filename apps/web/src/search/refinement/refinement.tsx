@@ -644,6 +644,14 @@ function RefinementInstance({
         ];
         const title =
           definition.mode === 'types' ? m.search_subject_types({}, options) : label(definition.labels) || property;
+        const compactLoad =
+          deferNavigation &&
+          definition.mode === 'values' &&
+          !definition.help &&
+          !page &&
+          !selectedValues.length &&
+          !failed &&
+          !propertyFailed(property);
         const propertyDisabled =
           (busy && !keepSelectedEditable) ||
           (!perPropertyState &&
@@ -660,10 +668,17 @@ function RefinementInstance({
               else propertyRegions.current.delete(property);
             }}
             tabIndex={-1}
-            className="min-w-0 gap-2 border-t border-border/60 pt-4"
+            className={cn(
+              'min-w-0 gap-2 border-t border-border/60',
+              deferNavigation ? 'pt-2' : 'pt-4',
+              compactLoad && 'flex-row flex-wrap items-center justify-between',
+            )}
             disabled={propertyDisabled}
           >
-            <FieldLegend variant="label" className="min-w-0 wrap-anywhere">
+            <FieldLegend
+              variant="label"
+              className={cn('min-w-0 wrap-anywhere', deferNavigation && 'mb-0', compactLoad && 'float-start')}
+            >
               {title}
             </FieldLegend>
             {definition.help && <p className="text-sm text-muted-foreground wrap-anywhere">{definition.help}</p>}
@@ -710,7 +725,10 @@ function RefinementInstance({
                     <Label
                       key={entry.value}
                       htmlFor={`${id}-${property}-${index}`}
-                      className="min-w-0 items-start gap-2"
+                      className={cn(
+                        'min-w-0 items-start gap-2',
+                        deferNavigation && 'ui-touch-target w-full items-center',
+                      )}
                     >
                       <NativeCheckbox
                         id={`${id}-${property}-${index}`}
@@ -829,6 +847,7 @@ function RefinementInstance({
                     type="button"
                     variant="outline"
                     size="sm"
+                    className="ui-touch-target h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere"
                     disabled={busy}
                     onClick={(event) => {
                       void read(

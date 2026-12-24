@@ -513,7 +513,7 @@ async function recordedSearchLinks(
 async function searchViewOf(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
   const view = within(within(context.canvasElement).getByRole('main'));
-  await view.findByRole('heading', { level: 1, name: m.search_page_title() });
+  await expect(await view.findByRole('heading', { level: 1 })).toHaveTextContent(m.search_page_title());
   return view;
 }
 

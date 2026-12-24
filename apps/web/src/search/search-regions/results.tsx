@@ -162,8 +162,10 @@ export function SearchResultsRegion({
     rating: m.search_sort_rating,
     distance: m.search_sort_distance,
   }[sort]({}, options);
-  const save = saveAccess !== 'pending' && savedQuery.state === 'admitted' && (
-    saveAccess === 'signed-out' && currentSearchHref ? (
+  const save =
+    saveAccess !== 'pending' &&
+    savedQuery.state === 'admitted' &&
+    (saveAccess === 'signed-out' && currentSearchHref ? (
       <AccountActionDialog
         returnTo={currentSearchHref}
         trigger={
@@ -174,12 +176,20 @@ export function SearchResultsRegion({
       />
     ) : (
       <SaveQuery id="catalogue-search" selection={savedQuery} />
-    )
-  );
+    ));
   return (
     <>
-      <div className="space-y-1">
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div className="group/tools flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-2 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0">
+        {data?.queryState && !result && (
+          <ResultKindNavigation
+            kinds={discoveryPage?.kinds}
+            state={data.queryState}
+            locale={locale}
+            disabled={invalid}
+            {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
+          />
+        )}
+        <div className="flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-5 gap-y-1 sm:has-[details[open]]:basis-full sm:group-has-[nav]/tools:justify-end">
           <NativeDisclosure
             data-search-order
             className="open:w-full"
@@ -224,15 +234,6 @@ export function SearchResultsRegion({
             />
           ) : null}
         </div>
-        {data?.queryState && !result && (
-          <ResultKindNavigation
-            kinds={discoveryPage?.kinds}
-            state={data.queryState}
-            locale={locale}
-            disabled={invalid}
-            {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
-          />
-        )}
       </div>
       {data?.staleCursorRestarted && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -262,6 +263,7 @@ export function SearchResultsRegion({
       {data?.queryState && windowNavigation && (
         <SearchWindowControls
           window={windowNavigation}
+          compact={standalone}
           cursor={data.queryState.cursor}
           query={data.queryState.query}
           locale={locale}
@@ -282,7 +284,7 @@ export function SearchResultsRegion({
         data-search-results
         className={
           standalone
-            ? 'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [&_[data-slot=list-row]:has([data-slot=list-row-link]:focus)]:before:opacity-100'
+            ? 'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] rounded-md focus-visible:outline-offset-6 [[data-search-windows]+&]:scroll-mt-[min(45dvh,22rem)] [&_.list-row-overlay:focus]:before:opacity-100'
             : undefined
         }
         onClick={onResultLink}

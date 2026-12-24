@@ -31,9 +31,10 @@ query keys keep option, preview and page reads independent. Protected predicates
 at all three boundaries.
 
 The results page owns the executed query, active constraints, result types, ordering, windows and sharing.
-It starts with a left sidebar on desktop. On phones the Filters button opens a bottom sheet. Narrowing a
-window with the default sidebar leaves the mobile sheet closed. Changing filters updates the draft until
-Apply. **Edit search** opens the header with this same draft and returns focus to its button on dismissal.
+Lead with the query and its applied constraints. **Filters** opens a scrolling sidebar beside the results
+on desktop or a bottom sheet on phones. Keep Apply in reach and carry an open draft across breakpoints.
+Changing filters updates the draft until Apply. **Edit search** opens the header with this same draft and
+returns focus to its button on dismissal.
 The header editor's Search action also commits the current text. New criteria start at the first window.
 
 The desktop form reserves one line in the header. The installed Maia InputGroup paints one border around
@@ -54,11 +55,14 @@ scrolling. Safe-area padding and the active visual viewport bound the surface wh
 scroll. The lock preserves scrollbar space. Closing removes viewport listeners and restores the field layout.
 Query feedback stays inside the open panel. Crossing the compact breakpoint preserves the input and query.
 
-Mixed results show **All** and up to three exact type links in two columns in a narrow column and four in a wider
-column. Reserve places for committed selections, then Book, Account and Person when returned, then the remaining
-page order. **Other result types** reveals the remaining links in place, including before hydration. Labels
-wrap in their own column. A single current destination has a check and `aria-current`. Multiple selections
-stay visible together with no single current link.
+Mixed results show **All** and up to three exact type links alongside ordering and Search options. The links
+wrap before the tools on small screens. Reserve places for committed selections, then Book, Account and Person
+when returned, then the remaining page order. **Other result types** reveals the remaining links in place,
+including before hydration. A subject type such as Book includes subtypes. When Book is the only exact type
+offered under that subject filter and its label is available in the current language, label the choices
+**Include subtypes** and **Book only**. Distinguish the two conditions on the applied chips. These links change
+the exact result types while leaving the subject filter in place. A single current destination has a check and
+`aria-current`. Multiple selections stay visible together with no single current link.
 If the metadata page lacks a selected type, keep its exact destination and show a numbered unavailable label.
 The applied filter details retain the ID. Omit the group when only **All** would remain.
 
@@ -70,7 +74,8 @@ filter drafts and Back to the original cursor. Check Mixed Cards and More Kind M
 Discover/Search/Results at 390 and 1280 pixels.
 
 Result-kind traversal is keyed by the query, locale and initial discovery checkpoint (`as_of`); a changed checkpoint
-starts a fresh traversal. Mixed DiscoveryResults copy (unnamed-account fallback, verified-as text, empty and recovery
+starts a fresh traversal. Offer a return to the start when the reader has traversed the directory or reached
+a continuation limit. A complete initial directory needs no restart. Mixed DiscoveryResults copy (unnamed-account fallback, verified-as text, empty and recovery
 messages, and recovery actions) uses the region's supplied locale. DiscoveryKinds chrome, labels, progress and failure
 text use the region's supplied locale. Authored Type labels keep their own language. Generated Search chrome and
 invalid-input recovery copy follow the supplied page locale, with English as the fallback for an unsupported tag.
@@ -142,9 +147,13 @@ page and source anchor when building a work visit. The shared view never constru
 Editorial fixtures retain their local filtering, ordered rows, known totals and scope. Search and Library retain
 their native filter and disclosure boundaries.
 
-The UI library's `SearchResultRow` owns subject result layout. The Web adapter supplies localized labels, covers,
-match evidence, facts and destinations. Account, Collection, review, Realm and template results use the shared `ContentItem`
-with their admitted summaries. The results region supplies reader actions to those rows. The
+The UI library's `SearchResultRow` wraps the full title, including long unbroken names. The Web adapter supplies
+localized labels, covers, match evidence, facts and destinations. Keep the type, date and key facts ahead of
+aliases so readers can distinguish same-name works. Current work details sit beside the date and retain the
+links and qualifiers of the admitted statements. When those details cover the results, repeat the selected
+title with the row's available cover, type and brief description so same-name works remain identifiable.
+Account, Collection, review, Realm and template results use the shared `ContentItem` with their admitted
+summaries. The results region supplies reader actions to those rows. The
 [public result rules](discovery-public-results.md) cover which facts and actions are useful at a glance. Open the UI library's
 **Data Display → Search Result** for the primitive, or **Discover → Search → Result Components** in Web Storybook
 for each result kind rendered directly from synthetic data.
@@ -358,6 +367,9 @@ preparing. Retry keyboard focus binds to the executed request, reader, locale, c
 observation. Realm catalogue More replaces at most 20 rows; failed continuations keep the admitted window; a native
 409 restarts the first page. Decision: focused adapter tests pin this journey through installed Kernel clients;
 named stories stay unchanged; seeded browser cells wait for stack releases.
+The Search route registers only `cursor` as a reading-window parameter. This keeps visited windows available
+to Previous while the query, criteria and reader stay the same. Leave room for window controls when the result
+region receives focus. Returning from a detail page restores the selected row if it still exists in that visit.
 Escape dismisses the active composer or filter sheet without adding a history entry. Browser Back
 returns to the previous visit. A direct visit has no invented Home entry.
 
@@ -421,8 +433,10 @@ Native result-window navigation retains at most 12 admitted opaque cursors for t
 first-page address (at most 131,072 characters). Each cursor is at most 4,864 characters. The address list is carried
 only by this visit's browser-history entry, bound to the reader observation and locale; it contains no result DTOs,
 labels, totals, credentials or viewer advice. When the ceiling drops an older window, Previous traverses the retained
-suffix and First window deliberately starts at the first address. A direct cursor link has no invented predecessor
-or absolute window number. An ancestor token cannot become a forward continuation. Return and browser traversal
+suffix and First starts at the first address. Label known positions as pages, without a total. On the second
+General Search page, Previous alone covers the first address when both actions lead there. Keep First when it
+has its own destination. Next replaces the current set of results. A direct cursor link has no invented
+predecessor or absolute page number. An ancestor token cannot become a forward continuation. Return and browser traversal
 re-read one native address with no-store; a restart/refusal never replays the chain or falls back to Global. Opening
 an existing native result route uses normal browser return, which restores the address and re-reads current data.
 Opening a primary result link in the same tab by keyboard or pointer remembers its identity in memory. This

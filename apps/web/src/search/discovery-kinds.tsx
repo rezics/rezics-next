@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useLayoutEffect as useBrowserLayoutEffect, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
@@ -203,7 +204,7 @@ export function DiscoveryKinds({
   });
   const values = refused || needsRefresh ? [] : [...initial.values, ...(continuation?.values ?? [])];
   const next = continuation ? continuation.next : initial.next;
-  const restartable = !refused && !needsRefresh && (stopped || continuations.limited || next === null);
+  const restartable = !refused && !needsRefresh && (stopped || continuations.limited || continuation?.next === null);
   const canRetryCursor =
     !refused &&
     !needsRefresh &&
@@ -325,13 +326,6 @@ export function DiscoveryKinds({
               : undefined;
   return (
     <section ref={recoveryRegion} className="space-y-3" aria-label={m.search_result_kinds({}, options)} tabIndex={-1}>
-      <h2 className="font-medium">{m.search_result_kinds({}, options)}</h2>
-      <p className="text-sm text-muted-foreground">{m.search_result_kinds_help({}, options)}</p>
-      {chosen.size === 0 && (
-        <p role="status" className="text-sm">
-          {m.search_all_kinds({}, options)}
-        </p>
-      )}
       <RetainedKindSelections
         selected={[...chosen]}
         loaded={values.map((kind) => kind.id)}
@@ -348,11 +342,18 @@ export function DiscoveryKinds({
           }
         }}
       />
-      <details open={chosen.size > 0}>
-        <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
-          {m.search_choose_kinds({}, options)}
+      <details open={chosen.size > 0} className="group/kinds">
+        <NativeDisclosureSummary className="flex cursor-pointer items-center justify-between gap-2 text-sm font-medium">
+          <span>{m.search_choose_kinds({}, options)}</span>
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open/kinds:rotate-180" />
         </NativeDisclosureSummary>
-        <ul className="space-y-2 pt-3">
+        <p className="pt-2 text-sm text-muted-foreground">{m.search_result_kinds_help({}, options)}</p>
+        {chosen.size === 0 && (
+          <p role="status" className="sr-only">
+            {m.search_all_kinds({}, options)}
+          </p>
+        )}
+        <ul className="pt-2">
           {values.map((kind) => {
             const label = localizedLabel(kind.labels, locale);
             const description = pickText(bundledTypeDescriptions(kind.id) ?? {}, locale);
@@ -363,7 +364,7 @@ export function DiscoveryKinds({
                 : m.discovery_count_unavailable({}, options);
             return (
               <li key={kind.id}>
-                <Label className="items-start gap-2 text-sm">
+                <Label className="ui-touch-target w-full items-center gap-2 text-sm">
                   <NativeCheckbox
                     aria-label={m.search_kind_choice({ value: label.text || kind.id }, options)}
                     name="kinds"
@@ -388,7 +389,9 @@ export function DiscoveryKinds({
                       if (hydrated) event.currentTarget.form?.requestSubmit();
                     }}
                   />
-                  <span lang={label.lang}>{label.text || kind.id}</span>
+                  <span lang={label.lang} className="min-w-0 wrap-anywhere">
+                    {label.text || kind.id}
+                  </span>
                   {count && <span className="text-muted-foreground">{evidence}</span>}
                 </Label>
                 {description.text && (

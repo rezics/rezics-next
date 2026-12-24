@@ -72,7 +72,7 @@ function ViewerFactsRow({
   return (
     <div
       data-slot="discovery-viewer-facts"
-      className="ms-4 min-w-0 text-sm wrap-anywhere text-muted-foreground sm:ms-6"
+      className="ms-4 min-w-0 pb-2 text-sm wrap-anywhere text-muted-foreground sm:ms-6"
     >
       {state}
       {state && score !== null ? ' · ' : null}
@@ -126,7 +126,7 @@ function CreditMatchRow({
   return (
     <div
       data-slot="discovery-credit-match"
-      className="ms-4 min-w-0 text-sm wrap-anywhere text-muted-foreground sm:ms-6"
+      className="ms-4 min-w-0 pb-2 text-sm wrap-anywhere text-muted-foreground sm:ms-6"
     >
       {m.subject_credit_named({}, options)}{' '}
       <a
@@ -217,19 +217,19 @@ export function DiscoveryResults({
           {m.discovery_viewer_unavailable({}, messageOptions(locale))}
         </p>
       ) : null}
-      <ul role="list" className="divide-y divide-border" data-slot="discovery-results">
+      <ul role="list" className="space-y-1" data-slot="discovery-results">
         {state.page.hits.map((hit) => {
           const kind = localizedLabel(kinds[hit.key.kind] ?? {}, locale).text || hit.key.kind;
           if (isAccountHit(hit))
             return (
-              <li key={discoveryKey(hit)} className="min-w-0 space-y-2 py-3 first:pt-0">
+              <li key={discoveryKey(hit)} className="min-w-0">
                 <AccountResultRow
                   account={hit.summary.value}
                   kind={kind}
                   locale={locale}
                   subjectHrefFor={subjectHrefFor}
                 />
-                <div className="ml-6 empty:hidden">
+                <div className="ms-6 pb-2 empty:hidden">
                   <MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />
                   {renderPersonal?.(hit, hit.summary.value.displayName ?? hit.summary.value.handle ?? kind)}
                 </div>
@@ -246,7 +246,7 @@ export function DiscoveryResults({
                 ? state.page.realmEntries.rows.find((row) => row.id === hit.key.id)
                 : undefined;
             return (
-              <li key={discoveryKey(hit)} className="min-w-0 space-y-2 py-3 first:pt-0">
+              <li key={discoveryKey(hit)} className="min-w-0">
                 <DiscoveryPublicRow
                   hit={hit}
                   actions={
@@ -270,7 +270,7 @@ export function DiscoveryResults({
                   subjectHrefFor={subjectHrefFor}
                   memberKindLabel={(type) => localizedLabel(kinds[type] ?? {}, locale).text}
                 />
-                <div className="ml-6 empty:hidden">
+                <div className="ms-6 pb-2 empty:hidden">
                   <MatchEvidenceView evidence={hit.matchEvidence} locale={locale} />
                 </div>
               </li>
@@ -289,7 +289,7 @@ export function DiscoveryResults({
               ].filter(({ value }) => value.items.length > 0)
             : [];
           return (
-            <li key={discoveryKey(hit)} className="min-w-0 space-y-2 py-3 first:pt-0">
+            <li key={discoveryKey(hit)} className="min-w-0">
               <ResultRow
                 as="div"
                 hit={{
@@ -304,10 +304,19 @@ export function DiscoveryResults({
                 yearProperties={yearProperties}
                 factDefinitions={factDefinitions}
                 subjectHrefFor={subjectHrefFor}
+                details={
+                  summary.creativeWork && hit.workContext?.state === 'current'
+                    ? (identity) => (
+                        <WorkContextView
+                          context={hit.workContext}
+                          identity={identity}
+                          locale={locale}
+                          subjectHrefFor={subjectHrefFor}
+                        />
+                      )
+                    : undefined
+                }
               />
-              {summary.creativeWork ? (
-                <WorkContextView context={hit.workContext} locale={locale} subjectHrefFor={subjectHrefFor} />
-              ) : null}
               {hit.creditMatch ? (
                 <CreditMatchRow
                   match={hit.creditMatch}
@@ -320,12 +329,12 @@ export function DiscoveryResults({
                 <ViewerFactsRow row={viewerRows.get(discoveryKey(hit))!} question={viewerQuestion} locale={locale} />
               ) : null}
               {renderPersonal ? (
-                <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 empty:hidden sm:ms-6">
+                <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 pb-2 empty:hidden sm:ms-6">
                   {renderPersonal(hit, label?.value ?? m.subject_value_unlabelled({}, messageOptions(locale)))}
                 </div>
               ) : null}
               {contextLists.map(({ key, label: heading, value }) => (
-                <div key={key} className="ms-4 min-w-0 text-sm wrap-anywhere sm:ms-6">
+                <div key={key} className="ms-4 min-w-0 pb-2 text-sm wrap-anywhere sm:ms-6">
                   <p className="font-medium">{heading}</p>
                   <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
                     {value.items.map((context) => {

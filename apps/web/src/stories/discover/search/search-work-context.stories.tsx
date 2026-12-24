@@ -1,7 +1,7 @@
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { reviewBooks, reviewCover } from '../../../kernel/fixtures/collection-showcase';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -227,7 +227,12 @@ type Story = StoryObj<typeof meta>;
 
 export const Homonyms: Story = {
   play: async ({ canvasElement }) => {
-    const facts = await openResourceDetails(canvasElement, `${m.subject_details()} · ${m.discovery_work_context_kind_work()}`);
+    const facts = await openResourceDetails(
+      canvasElement,
+      `${m.subject_details()} · ${m.discovery_work_context_kind_work()}`,
+    );
+    await waitFor(() => expect(facts.getByRole('heading', { name: /Echo|こだま/u })).toBeVisible());
+    await expect(facts.getByText(/A radio producer hears/)).toBeVisible();
     await expect(facts.getByText('M. Chen')).toBeVisible();
     await expect(facts.getByRole('link', { name: /Mira Chen|ミラ・チェン/u })).toHaveAttribute(
       'href',
