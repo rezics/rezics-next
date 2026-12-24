@@ -468,7 +468,7 @@ function RenameReview({
           <p>{m.auth_rename_description()}</p>
           <p>{m.auth_rename_forwarding()}</p>
         </div>
-        <div ref={reviewFocus} tabIndex={-1} aria-label={m.auth_rename_heading()}>
+        <div className="mt-6 grid gap-4" ref={reviewFocus} tabIndex={-1} aria-label={m.auth_rename_heading()}>
           <RenameRecoveryNotice history={outcome} observed={current?.kind === 'ready'} />
           {pending ? <p role="status">{m.auth_inventory_loading()}</p> : null}
           {!current ? null : current.kind === 'signed-out' ? (
@@ -513,14 +513,16 @@ function RenameReview({
             </>
           ) : outcome === 'unknown' && !attempt.current ? null : (
             <form
-              className="auth-login-form"
+              className="grid gap-4"
               method="post"
               action="/account-operations/approve"
               noValidate
               onSubmit={submit}
             >
-              <p>{m.auth_rename_current({ handle: current.target.handle ?? m.auth_rename_no_handle() })}</p>
-              <p>{m.auth_rename_actor({ accountId: current.target.accountId })}</p>
+              <div className="grid gap-1 rounded-xl bg-muted/50 p-4 text-sm">
+                <p>{m.auth_rename_current({ handle: current.target.handle ?? m.auth_rename_no_handle() })}</p>
+                <p>{m.auth_rename_actor({ accountId: current.target.accountId })}</p>
+              </div>
               {managementReturned ? (
                 <Alert role="status">
                   <AlertDescription>{m.auth_rename_management_returned()}</AlertDescription>
@@ -533,7 +535,9 @@ function RenameReview({
               ) : null}
               <Field data-invalid={Boolean(inputError)}>
                 <FieldLabel htmlFor="rename-handle">{m.auth_rename_handle()}</FieldLabel>
-                <p id="rename-handle-help">{m.auth_organization_handle_invalid()}</p>
+                <p id="rename-handle-help" className="text-sm text-muted-foreground">
+                  {m.auth_organization_handle_invalid()}
+                </p>
                 <Input
                   ref={input}
                   id="rename-handle"
@@ -587,6 +591,7 @@ function RenameReview({
             </form>
           )}
           <Button
+            variant="outline"
             type="button"
             disabled={pending}
             aria-busy={pending}

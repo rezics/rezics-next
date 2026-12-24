@@ -25,7 +25,7 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
   const restricted = view.kind === 'signedOut' || view.kind === 'denied';
   return (
     <AuthPage heading={t.heading} headingRef={heading} headingTabIndex={-1}>
-      <AuthTask className="auth-sharing">
+      <AuthTask className="auth-sharing [&_h2]:text-lg [&_h2]:font-semibold">
         <nav className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <a href="/" className={authFocusClass + ' inline-flex items-center gap-2 font-medium hover:underline'}>
             <ArrowLeft size={16} aria-hidden="true" />
@@ -59,7 +59,7 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
         ) : (
           <>
             <p className="text-sm text-muted-foreground">{t.about}</p>
-            <AuthNotice>
+            <AuthNotice className="gap-2 p-4">
               <p>{t.limits}</p>
               <a href="/security#connections" className={authFocusClass + ' w-fit underline underline-offset-4'}>
                 {t.disconnect}
@@ -79,7 +79,7 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
                   </code>
                 </details>
                 {view.grants.length ? (
-                  <ItemGroup className="auth-inventory-rows" aria-label={t.heading}>
+                  <ItemGroup aria-label={t.heading}>
                     {view.grants.map((grant) => (
                       <Grant key={grant.client_id} grant={grant} time={time} session={session} t={t} />
                     ))}
@@ -137,9 +137,9 @@ function Grant({
     }
   }, [selected]);
   return (
-    <Item role="listitem" aria-labelledby={title}>
+    <Item className="border-border p-4 sm:p-5" role="listitem" aria-labelledby={title}>
       <ItemContent className="min-w-0 gap-3">
-        <div>
+        <div className="grid gap-1">
           <h2 id={title}>
             <bdi dir="auto">{grant.name}</bdi>
           </h2>
@@ -150,11 +150,11 @@ function Grant({
             {t.until} <time dateTime={grant.expires_at}>{time.format(new Date(grant.expires_at))}</time>
           </p>
         </div>
-        <ul className="grid gap-3">
+        <ul className="divide-y border-y">
           {grant.claims.map((claim) => {
             const Icon = claimIcons[claim];
             return (
-              <li key={claim} className="flex flex-wrap items-center justify-between gap-2">
+              <li key={claim} className="grid items-center gap-2 py-3 sm:flex sm:justify-between sm:gap-4">
                 <span className="flex items-center gap-2 text-sm">
                   <Icon aria-hidden="true" size={16} className="shrink-0" />
                   {t[claim]}
@@ -180,7 +180,7 @@ function Grant({
         <AuthButton
           variant="outline"
           aria-describedby={title}
-          className="sm:self-start"
+          className="sm:self-end"
           disabled={!!review}
           onClick={(event) => {
             trigger.current = event.currentTarget;

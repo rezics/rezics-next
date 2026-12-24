@@ -214,7 +214,7 @@ body {
 }
 
 .auth-card:has(.auth-security-page) {
-  width: min(100%, 54rem);
+  width: min(100%, 64rem);
 }
 
 .auth-security-page {
@@ -295,6 +295,35 @@ body {
   scroll-margin-block-start: 1rem;
 }
 
+.auth-security-page #checkup nav > a + a {
+  border-block-start-color: var(--border);
+  border-radius: 0;
+}
+
+@media (min-width: 40rem) {
+  .auth-security-page #checkup nav > a:nth-child(2) {
+    border-block-start-color: transparent;
+  }
+}
+
+.auth-security-page section[id]:not(#checkup) {
+  margin-block-start: 0;
+  padding-block-start: 1.5rem;
+  border-block-start: 1px solid var(--border);
+}
+
+@media (min-width: 56rem) {
+  .auth-security-page section[id]:not(#checkup) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+    column-gap: 2rem;
+    align-items: start;
+  }
+
+  .auth-security-page section[id]:not(#checkup) > :not(:first-child) {
+    grid-column: 2;
+  }
+}
+
 .auth-security-page section[id]:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
@@ -314,6 +343,21 @@ body {
   gap: 1rem;
   margin-top: 1.5rem;
   text-align: start;
+}
+
+.auth-account-operation-copy > section,
+[data-account-delete-private-review] > form {
+  border-block-start: 1px solid var(--border);
+  padding-block-start: 1.5rem;
+}
+
+.auth-account-operation-copy h2,
+[data-account-delete-private-review] h2 {
+  font-size: 1.125rem;
+}
+
+#account-delete-prerequisites li + li {
+  margin-block-start: 0.75rem;
 }
 
 .auth-account-operation-copy p {

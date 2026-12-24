@@ -67,7 +67,7 @@ export function SecurityCheckup({
           {m.auth_security_rezics_account()}
         </a>
       </div>
-      <nav aria-labelledby="security-checkup-heading" className="grid gap-1 rounded-xl border p-2 sm:grid-cols-2">
+      <nav aria-labelledby="security-checkup-heading" className="grid gap-x-5 rounded-xl border px-2 sm:grid-cols-2">
         <AccountTaskLink href="#account-protection" icon={ShieldCheck} title={m.auth_device_settings()} />
         <AccountTaskLink href="/activity" icon={History} title={activityMessages().heading} />
         <AccountTaskLink

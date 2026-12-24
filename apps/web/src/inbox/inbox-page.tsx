@@ -215,7 +215,7 @@ export function InboxRows({
         ref={listRef}
         data-inbox-rows=""
         aria-label={m.inbox_heading()}
-        className="mt-2 space-y-1 border-t pt-1"
+        className="mt-2 divide-y border-t"
         onClickCapture={(event: MouseEvent<HTMLOListElement>) => {
           const native = event.nativeEvent;
           if (
@@ -314,9 +314,9 @@ export function InboxRows({
               data-unread={item.unread}
               data-kind={item.reportId ? 'report_outcome' : item.kind}
               data-actor-id={actor.actorId ?? undefined}
-              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-1 py-2.5 focus-visible:outline-2 focus-visible:outline-ring sm:px-3 sm:py-3"
+              className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-1 py-4 focus-visible:outline-2 focus-visible:outline-ring sm:px-3 sm:py-5"
             >
-              <article className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-1 sm:gap-x-3">
+              <article className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] gap-x-2 gap-y-2 sm:gap-x-3">
                 <div data-content-item-slot="visual" className="flex w-7 justify-center">
                   {visual}
                 </div>

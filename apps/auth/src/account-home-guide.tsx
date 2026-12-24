@@ -3,30 +3,7 @@ import { appDirectoryMessages } from './app-directory-messages';
 import { sharingMessages } from './sharing-messages';
 import { accountDataMessages } from './account-data-messages';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import {
-  AtSign,
-  Bot,
-  Building2,
-  CodeXml,
-  FileDown,
-  FileText,
-  Fingerprint,
-  History,
-  KeyRound,
-  Laptop,
-  LayoutGrid,
-  Link2,
-  Mail,
-  MonitorSmartphone,
-  PanelsTopLeft,
-  ScanLine,
-  Settings2,
-  Share2,
-  ShieldCheck,
-  Trash2,
-  UserRound,
-  UsersRound,
-} from 'lucide-react';
+import { ChevronDown, MonitorSmartphone, ShieldCheck, Trash2, UserRound, UsersRound } from 'lucide-react';
 import { AccountTaskLink } from './account-task-link';
 import { m } from './paraglide/messages.js';
 import type { Locale } from './paraglide/runtime.js';
@@ -40,96 +17,102 @@ export function AccountHomeGuide({ locale }: { locale: Locale }) {
   return (
     <div className="auth-home-guide">
       <nav className="auth-home-guide-group" aria-labelledby="auth-home-security-heading">
-        <h2 id="auth-home-security-heading">{m.auth_home_security()}</h2>
+        <h2 id="auth-home-security-heading">
+          <ShieldCheck size={20} aria-hidden="true" />
+          {m.auth_home_security()}
+        </h2>
         <AccountTaskLink
           href="/security#checkup"
-          icon={ShieldCheck}
           title={m.auth_security_checkup()}
           description={m.auth_home_security_description()}
         />
-        <AccountTaskLink href="/activity" icon={History} title={activityMessages(locale).heading} />
-        <AccountTaskLink href="/security#email" icon={Mail} title={m.auth_security_email_change_heading()} />
-        <AccountTaskLink href="/security#password" icon={KeyRound} title={m.auth_security_change_password()} />
-        <AccountTaskLink href="/security#passkeys" icon={Fingerprint} title={m.auth_security_passkeys_heading()} />
-        <AccountTaskLink href="/security#authenticator" icon={ScanLine} title={m.auth_factor_heading()} />
+        <AccountTaskLink href="/activity" title={activityMessages(locale).heading} />
+        <AccountTaskLink href="/security#email" title={m.auth_security_email_change_heading()} />
+        <AccountTaskLink href="/security#password" title={m.auth_security_change_password()} />
+        <AccountTaskLink href="/security#passkeys" title={m.auth_security_passkeys_heading()} />
+        <AccountTaskLink href="/security#authenticator" title={m.auth_factor_heading()} />
       </nav>
 
       <nav className="auth-home-guide-group" aria-labelledby="auth-home-apps-heading">
-        <h2 id="auth-home-apps-heading">{m.auth_home_apps_group()}</h2>
-        <AccountTaskLink href="/security#devices" icon={Laptop} title={m.auth_security_devices()} />
-        <AccountTaskLink href="/device" icon={MonitorSmartphone} title={m.auth_device_heading()} />
-        <AccountTaskLink href="/security#connections" icon={Link2} title={m.auth_security_connections()} />
-        <AccountTaskLink href="/sharing" icon={Share2} title={sharingMessages(locale).heading} />
-        <AccountTaskLink href="/apps" icon={LayoutGrid} title={appDirectoryMessages(locale).heading} />
-        <AccountTaskLink
-          href="/security#applications"
-          icon={PanelsTopLeft}
-          title={m.auth_inventory_clients_heading()}
-        />
-        <AccountTaskLink href="/developers" icon={CodeXml} title={m.auth_home_developers()} />
+        <h2 id="auth-home-apps-heading">
+          <MonitorSmartphone size={20} aria-hidden="true" />
+          {m.auth_home_apps_group()}
+        </h2>
+        <AccountTaskLink href="/security#devices" title={m.auth_security_devices()} />
+        <AccountTaskLink href="/device" title={m.auth_device_heading()} />
+        <AccountTaskLink href="/security#connections" title={m.auth_security_connections()} />
+        <AccountTaskLink href="/sharing" title={sharingMessages(locale).heading} />
+        <AccountTaskLink href="/apps" title={appDirectoryMessages(locale).heading} />
+        <AccountTaskLink href="/security#applications" title={m.auth_inventory_clients_heading()} />
+        <AccountTaskLink href="/developers" title={m.auth_home_developers()} />
       </nav>
 
       <nav className="auth-home-guide-group" aria-labelledby="auth-home-settings-heading">
-        <h2 id="auth-home-settings-heading">{m.auth_home_settings_heading()}</h2>
+        <h2 id="auth-home-settings-heading">
+          <UserRound size={20} aria-hidden="true" />
+          {m.auth_home_settings_heading()}
+        </h2>
         {website ? (
           <>
-            <AccountTaskLink href={`${website}/settings#profile`} icon={UserRound} title={m.auth_home_profile()} />
-            <AccountTaskLink href={`${website}/settings#account`} icon={Settings2} title={m.auth_home_settings()} />
+            <AccountTaskLink href={`${website}/settings#profile`} title={m.auth_home_profile()} />
+            <AccountTaskLink href={`${website}/settings#account`} title={m.auth_home_settings()} />
           </>
         ) : null}
-        <AccountTaskLink href="/account/rename" icon={AtSign} title={m.auth_home_rename()} />
-        <AccountTaskLink href="/data" icon={FileDown} title={accountDataMessages(locale).heading} />
-        <AccountTaskLink href="/privacy-contact" icon={FileText} title={m.auth_privacy_contact_heading()} />
-        <AccountTaskLink
-          href="/account/delete"
-          icon={Trash2}
-          title={m.auth_home_delete()}
-          description={m.auth_home_delete_description()}
-          destructive
-        />
+        <AccountTaskLink href="/account/rename" title={m.auth_home_rename()} />
+        <AccountTaskLink href="/data" title={accountDataMessages(locale).heading} />
+        <AccountTaskLink href="/privacy-contact" title={m.auth_privacy_contact_heading()} />
       </nav>
 
       <nav className="auth-home-guide-group" aria-labelledby="auth-home-accounts-heading">
-        <h2 id="auth-home-accounts-heading">{m.auth_home_accounts_group()}</h2>
-        {website ? (
-          <AccountTaskLink href={`${website}/accounts`} icon={UsersRound} title={m.auth_home_directory()} />
-        ) : null}
+        <h2 id="auth-home-accounts-heading">
+          <UsersRound size={20} aria-hidden="true" />
+          {m.auth_home_accounts_group()}
+        </h2>
+        {website ? <AccountTaskLink href={`${website}/accounts`} title={m.auth_home_directory()} /> : null}
         <AccountTaskLink
           href="/organizations/new"
-          icon={Building2}
           title={m.auth_home_organization()}
           description={m.auth_home_organization_description()}
         />
         <AccountTaskLink
           href="/automated/new"
-          icon={Bot}
           title={m.auth_home_automated()}
           description={m.auth_home_automated_description()}
         />
+        <details className="auth-home-preparation">
+          <NativeDisclosureSummary className="auth-disclosure">
+            {m.auth_home_selection_heading()}
+            <ChevronDown aria-hidden="true" size={16} />
+          </NativeDisclosureSummary>
+          <p>{m.auth_home_selection_description()}</p>
+          <div className="auth-home-selection">
+            <section aria-labelledby="auth-home-members-heading">
+              <h3 id="auth-home-members-heading">{m.auth_home_members()}</h3>
+              <p>{m.auth_home_members_description()}</p>
+            </section>
+            <section aria-labelledby="auth-home-org-delete-heading">
+              <h3 id="auth-home-org-delete-heading">{m.auth_home_organization_delete()}</h3>
+              <p>{m.auth_home_organization_delete_description()}</p>
+            </section>
+            <section aria-labelledby="auth-home-transfer-heading">
+              <h3 id="auth-home-transfer-heading">{m.auth_home_transfer()}</h3>
+              <p>{m.auth_home_transfer_description()}</p>
+            </section>
+            <section aria-labelledby="auth-home-opening-heading">
+              <h3 id="auth-home-opening-heading">{m.auth_home_opening()}</h3>
+              <p>{m.auth_home_opening_description()}</p>
+            </section>
+          </div>
+        </details>
       </nav>
 
-      <details className="auth-home-preparation">
-        <NativeDisclosureSummary className="auth-disclosure">{m.auth_home_selection_heading()}</NativeDisclosureSummary>
-        <p>{m.auth_home_selection_description()}</p>
-        <div className="auth-home-selection">
-          <section aria-labelledby="auth-home-members-heading">
-            <h2 id="auth-home-members-heading">{m.auth_home_members()}</h2>
-            <p>{m.auth_home_members_description()}</p>
-          </section>
-          <section aria-labelledby="auth-home-org-delete-heading">
-            <h2 id="auth-home-org-delete-heading">{m.auth_home_organization_delete()}</h2>
-            <p>{m.auth_home_organization_delete_description()}</p>
-          </section>
-          <section aria-labelledby="auth-home-transfer-heading">
-            <h2 id="auth-home-transfer-heading">{m.auth_home_transfer()}</h2>
-            <p>{m.auth_home_transfer_description()}</p>
-          </section>
-          <section aria-labelledby="auth-home-opening-heading">
-            <h2 id="auth-home-opening-heading">{m.auth_home_opening()}</h2>
-            <p>{m.auth_home_opening_description()}</p>
-          </section>
-        </div>
-      </details>
+      <AccountTaskLink
+        href="/account/delete"
+        icon={Trash2}
+        title={m.auth_home_delete()}
+        description={m.auth_home_delete_description()}
+        destructive
+      />
     </div>
   );
 }

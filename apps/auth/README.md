@@ -172,7 +172,8 @@ and the deployment's validated `PUBLIC_ORIGIN` (default `https://rezics.com`). I
 these links. The website resolves its own session. No account identifier or email travels in the link.
 An in-app alert links to [recent security activity](#recent-security-activity) when there is unreviewed
 activity. No event details appear on Home. Session types without interactive access receive no alert data.
-The disclosure below the groups explains how to start a task that requires a selected account.
+The disclosure in Organizations and automated accounts explains how to start a task that requires a selected
+account. Keep the deletion review and its warning together after all four groups.
 
 Membership needs an exact organization selection; organization deletion needs its exact ID. Operator transfer needs
 the exact actor/source/destination request and destination acceptance before source submission. Session opening needs

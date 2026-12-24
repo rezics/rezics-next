@@ -1834,46 +1834,48 @@ function SecurityPageView({
                 {page?.sessions.kind === 'ready' && page.sessions.truncated ? (
                   <p>{m.auth_security_inventory_truncated()}</p>
                 ) : null}
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={operationBlocked}
-                  onClick={() => retryLoad.current?.()}
-                >
-                  {m.auth_inventory_reload()}
-                </Button>
-                {page?.sessions.kind === 'ready' ? (
-                  <>
-                    {!initial && !securitySource && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={
-                          operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
-                        }
-                        onClick={() => reviewOtherSessions(true)}
-                      >
-                        {m.auth_security_all_sessions()}
-                      </Button>
-                    )}
-                    {orderedSessions.some((session) => !session.current) && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        aria-describedby={
-                          page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
-                        }
-                        disabled={
-                          operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
-                        }
-                        onClick={() => reviewOtherSessions()}
-                      >
-                        {m.auth_security_other_sessions_action()}
-                      </Button>
-                    )}
-                    <AdviceHint id="other-sessions-advice" advice={page.actions.revoke_other_sessions} />
-                  </>
-                ) : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={operationBlocked}
+                    onClick={() => retryLoad.current?.()}
+                  >
+                    {m.auth_inventory_reload()}
+                  </Button>
+                  {page?.sessions.kind === 'ready' ? (
+                    <>
+                      {!initial && !securitySource && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={
+                            operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
+                          }
+                          onClick={() => reviewOtherSessions(true)}
+                        >
+                          {m.auth_security_all_sessions()}
+                        </Button>
+                      )}
+                      {orderedSessions.some((session) => !session.current) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-describedby={
+                            page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
+                          }
+                          disabled={
+                            operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
+                          }
+                          onClick={() => reviewOtherSessions()}
+                        >
+                          {m.auth_security_other_sessions_action()}
+                        </Button>
+                      )}
+                      <AdviceHint id="other-sessions-advice" advice={page.actions.revoke_other_sessions} />
+                    </>
+                  ) : null}
+                </div>
                 {page?.sessions.kind === 'ready' && !orderedSessions.length ? (
                   <p>{m.auth_security_sessions_empty()}</p>
                 ) : null}
@@ -1986,7 +1988,7 @@ function SecurityPageView({
                 onSessionEnded={() => clearPrivateData('signed-out')}
               />
 
-              <section aria-labelledby="security-organizations-heading">
+              <section id="organizations" aria-labelledby="security-organizations-heading">
                 <h2 id="security-organizations-heading">{m.auth_organization_security_heading()}</h2>
                 <nav aria-labelledby="security-organizations-heading">
                   <a className={buttonVariants({ variant: 'outline' })} href="/organizations/new">
@@ -1995,7 +1997,7 @@ function SecurityPageView({
                 </nav>
               </section>
 
-              <section aria-labelledby="security-delete-account-heading">
+              <section id="delete-account" aria-labelledby="security-delete-account-heading">
                 <h2 id="security-delete-account-heading">{m.auth_account_delete_submit()}</h2>
                 <p>{m.auth_account_delete_security_description()}</p>
                 <nav aria-labelledby="security-delete-account-heading">

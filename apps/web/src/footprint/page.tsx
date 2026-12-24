@@ -841,8 +841,11 @@ export function FootprintPage({
           </p>
         )}
         {footprintDays(data.page.entries).map(({ day, entries }) => (
-          <div key={day ?? 'undated'} className="grid items-start gap-x-5 pt-3 md:grid-cols-[10rem_minmax(0,1fr)]">
-            <h3 className="text-sm font-medium text-muted-foreground md:pt-3">
+          <div
+            key={day ?? 'undated'}
+            className="grid items-start gap-x-5 pt-3 [&+div]:border-t md:grid-cols-[10rem_minmax(0,1fr)]"
+          >
+            <h3 className="text-sm font-semibold md:pt-3">
               {day ? <time dateTime={day}>{dates.format(new Date(day))}</time> : m.footprint_undated()}
             </h3>
             <ul className="min-w-0 divide-y">
@@ -853,11 +856,11 @@ export function FootprintPage({
                   tabIndex={entry === corrected ? -1 : undefined}
                   aria-describedby={entry === corrected && !entry.targetId ? messageId : undefined}
                   className={
-                    'grid min-w-0 gap-x-4 gap-y-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto]' +
+                    'grid min-w-0 gap-x-4 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_fit-content(50%)]' +
                     (entry === corrected ? ' bg-muted/50' : '')
                   }
                 >
-                  <div className="min-w-0 space-y-1">
+                  <div className="min-w-0 space-y-1 sm:row-span-2">
                     {entry.targetId ? (
                       <Link
                         to="/subjects/$id"
@@ -913,7 +916,7 @@ export function FootprintPage({
                       : duration(entry.durationSeconds)}
                   </p>
                   {csrfToken && (
-                    <div className="flex min-w-0 flex-wrap items-start gap-1 sm:col-span-2 sm:justify-end">
+                    <div className="flex min-w-0 flex-wrap items-start gap-1 sm:col-start-2 sm:justify-end">
                       {entry.targetId && (
                         <Button
                           ref={entry === corrected ? correctedEdit : undefined}

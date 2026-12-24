@@ -311,23 +311,23 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
           ) : null}
         </div>
         <dl className="grid gap-2">
-          <div className="grid gap-0.5">
-            <dt className="text-xs text-muted-foreground">{m.auth_owned_identifier()}</dt>
-            <dd className="flex flex-wrap items-center gap-2">
+          <div className="grid gap-1 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3">
+            <dt className="text-muted-foreground">{m.auth_owned_identifier()}</dt>
+            <dd className="flex items-center gap-2">
               <code id={id + '-client'} dir="ltr" className="min-w-0 select-all">
                 {client.client_id}
               </code>
               <CopyIdentifier value={client.client_id} description={id + '-client'} />
             </dd>
           </div>
-          <div className="grid gap-0.5">
-            <dt className="text-xs text-muted-foreground">{t.redirect}</dt>
+          <div className="grid gap-1 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3">
+            <dt className="text-muted-foreground">{t.redirect}</dt>
             <dd dir="ltr">
               <code className="select-all">{client.redirect_uri}</code>
             </dd>
           </div>
-          <div className="grid gap-0.5">
-            <dt className="text-xs text-muted-foreground">{m.auth_owned_scopes()}</dt>
+          <div className="grid gap-1 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-3">
+            <dt className="text-muted-foreground">{m.auth_owned_scopes()}</dt>
             <dd dir="ltr">
               <code className="select-all">{['openid', ...client.claims].join(' ')}</code>
             </dd>

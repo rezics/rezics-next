@@ -2,7 +2,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Download } from 'lucide-react';
+import { ChevronDown, Download } from 'lucide-react';
 import { Suspense, useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -99,8 +99,14 @@ export function AccountDataExport({
 
   return (
     <NativeDisclosure
-      label={m.settings_export_heading()}
-      className="border-t border-border pt-2"
+      label={
+        <>
+          <Download aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          {m.settings_export_heading()}
+          <ChevronDown aria-hidden="true" className="ms-auto size-4 shrink-0 group-open/disclosure:rotate-180" />
+        </>
+      }
+      className="border-t pt-2 [&>summary]:flex [&>summary]:min-h-11 [&>summary]:items-center [&>summary]:gap-2"
       onToggle={(event) => {
         if (!event.currentTarget.open) reset();
       }}

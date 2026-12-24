@@ -291,25 +291,27 @@ export function ConnectedApplicationReviewView({
             <ItemGroup className="auth-inventory-rows" aria-label={m.auth_inventory_consents_heading()}>
               {page.rows.map((row) => (
                 <Item key={row.client_id} render={<li />}>
-                  <ItemContent className="min-w-0">
-                    <ItemTitle className="line-clamp-none wrap-anywhere">
-                      {row.display_name?.trim() || m.auth_inventory_unnamed()}
-                    </ItemTitle>
-                    <ItemDescription className="line-clamp-none">
-                      {row.pending_reduction
-                        ? m.auth_inventory_consent_pending()
-                        : row.status === 'unavailable'
-                          ? m.auth_inventory_consent_unavailable()
-                          : row.status === 'inactive'
-                            ? m.auth_inventory_consent_inactive()
-                            : m.auth_inventory_consent_current()}
-                    </ItemDescription>
+                  <ItemContent className="min-w-0 gap-3">
+                    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                      <ItemTitle className="line-clamp-none text-base font-semibold wrap-anywhere">
+                        {row.display_name?.trim() || m.auth_inventory_unnamed()}
+                      </ItemTitle>
+                      <ItemDescription className="line-clamp-none">
+                        {row.pending_reduction
+                          ? m.auth_inventory_consent_pending()
+                          : row.status === 'unavailable'
+                            ? m.auth_inventory_consent_unavailable()
+                            : row.status === 'inactive'
+                              ? m.auth_inventory_consent_inactive()
+                              : m.auth_inventory_consent_current()}
+                      </ItemDescription>
+                    </div>
                     {isDeveloperClientId(row.client_id) ? (
                       <ItemDescription className="line-clamp-none">{sharingMessages().connection}</ItemDescription>
                     ) : null}
                     {selection?.consent.client_id !== row.client_id && row.granted.length > 0 ? (
                       <ul
-                        className="grid min-w-0 gap-4"
+                        className="grid min-w-0 gap-4 rounded-lg bg-muted/50 p-3"
                         aria-label={
                           row.granted.length === 1
                             ? m.auth_inventory_permission({ count: 1 })

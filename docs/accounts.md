@@ -170,7 +170,9 @@ requires the current reviewer decision. Never make the directory wait for it.
 
 On a wide canvas the personal identity and its links sit beside the directory of organizations and
 responsibilities. Stack the identity first when the canvas narrows. Keep refresh with the page heading.
-Show software account actions after the people and organizations they can affect.
+Show software account actions after the people and organizations they can affect. Personal, automated and
+organization details keep the return link and refresh together above the identity. Keep the deletion review
+separate from routine management actions.
 
 On desktop and phone, keep each identity with its relationship, public handle when available and an explicit
 detail destination only when admitted. Opening an organization keeps the same signed-in person. Read the target

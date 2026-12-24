@@ -59,7 +59,7 @@ export function SearchResultRow({
               data-slot="list-row-link"
               className="block after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
             >
-              <span className="line-clamp-2 sm:line-clamp-1">{title}</span>
+              <span className="line-clamp-2 wrap-anywhere">{title}</span>
             </ContentItemTitleLink>
           </ContentItemHeading>
           {matchEvidence}

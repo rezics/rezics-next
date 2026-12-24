@@ -46,13 +46,23 @@ export function AccountRenameLink({
         {m.settings_account_rename_heading()}
       </h3>
       {identity ? (
-        <p
-          id={`${id}-identity`}
-          dir="auto"
-          className="w-full min-w-0 whitespace-normal text-base leading-relaxed font-medium [overflow-wrap:anywhere]"
-        >
-          {identity.handle ? `@${identity.handle}` : m.settings_account_rename_handleless()}
-        </p>
+        <div className="flex min-w-0 items-center gap-1">
+          <p
+            id={`${id}-identity`}
+            dir="auto"
+            className="min-w-0 whitespace-normal text-base leading-relaxed font-medium [overflow-wrap:anywhere]"
+          >
+            {identity.handle ? `@${identity.handle}` : m.settings_account_rename_handleless()}
+          </p>
+          <ResourceDetails
+            label={m.settings_account_reference_details()}
+            triggerLabel={m.settings_account_reference_details()}
+          >
+            <p className="max-w-full py-2 [overflow-wrap:anywhere]">
+              {m.settings_account_rename_identity({ account: identity.accountId })}
+            </p>
+          </ResourceDetails>
+        </div>
       ) : null}
       <div className="col-start-1 min-w-0 space-y-1.5 text-sm text-muted-foreground">
         {href ? (
@@ -112,13 +122,6 @@ export function AccountRenameLink({
           >
             {m.settings_reload()}
           </Button>
-        ) : null}
-        {identity ? (
-          <ResourceDetails label={m.settings_account_reference_details()}>
-            <p className="max-w-full py-2 [overflow-wrap:anywhere]">
-              {m.settings_account_rename_identity({ account: identity.accountId })}
-            </p>
-          </ResourceDetails>
         ) : null}
       </div>
     </div>

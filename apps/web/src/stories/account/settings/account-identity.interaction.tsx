@@ -107,7 +107,7 @@ export const accountIdentityAndSafety: Story = {
         await expect(identityStyle.overflowWrap).toBe('anywhere');
         await expect(identityStyle.whiteSpace).toBe('normal');
         await expect(parseFloat(identityStyle.fontSize)).toBeGreaterThanOrEqual(16);
-        await expect(identity.getBoundingClientRect().width).toBeCloseTo(continuation.getBoundingClientRect().width, 0);
+        await expect(identity.scrollWidth).toBeLessThanOrEqual(identity.clientWidth + 1);
         await expect(identity.getBoundingClientRect().bottom).toBeLessThanOrEqual(
           continuation.getBoundingClientRect().top,
         );
@@ -126,8 +126,9 @@ export const accountIdentityAndSafety: Story = {
         const signOut = account.getByRole('button', { name: m.account_sign_out() });
         await expect(security.compareDocumentPosition(signOut) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         await expect(signOut.compareDocumentPosition(identity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        await expect(reload.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-        await expect(summary.compareDocumentPosition(deletion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        await expect(identity.compareDocumentPosition(summary) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        await expect(summary.compareDocumentPosition(continuation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        await expect(reload.compareDocumentPosition(deletion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
         for (const action of [continuation, reload, security, signOut, deletion]) {
           const style = getComputedStyle(action);
           await expect(parseFloat(style.minHeight)).toBeGreaterThanOrEqual(44);

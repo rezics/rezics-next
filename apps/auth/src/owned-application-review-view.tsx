@@ -89,27 +89,33 @@ export function OwnedApplicationReview(options: OwnedApplicationReviewOptions) {
               return (
                 <Item key={row.client_id} render={<li />} size="sm">
                   <ItemContent className="min-w-0 gap-3">
-                    <p className="font-medium wrap-anywhere">{name}</p>
-                    <div className="grid min-w-0 gap-1">
-                      <span className="text-sm text-muted-foreground">{m.auth_owned_identifier()}</span>
-                      <code className="select-text font-mono text-sm wrap-anywhere">{row.client_id}</code>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="grid flex-1 basis-56 gap-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-base font-semibold wrap-anywhere">{name}</p>
+                          <Badge variant="secondary" className="max-w-full whitespace-normal wrap-anywhere">
+                            {row.disabled ? m.auth_owned_disabled() : m.auth_owned_enabled()}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-baseline gap-x-2">
+                          <span className="text-sm text-muted-foreground">{m.auth_owned_identifier()}</span>
+                          <code className="select-text font-mono text-sm wrap-anywhere">{row.client_id}</code>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="text-start"
+                        data-owned-control={index}
+                        aria-expanded={expanded}
+                        aria-controls={detailsId}
+                        aria-label={m.auth_owned_details_for({ name, identifier: row.client_id })}
+                        onClick={() => (expanded ? close(row.client_id, index) : review.toggle(row.client_id))}
+                      >
+                        {expanded ? m.auth_owned_close() : m.auth_owned_details()}
+                      </Button>
                     </div>
-                    <Badge variant="secondary" className="max-w-full whitespace-normal wrap-anywhere">
-                      {row.disabled ? m.auth_owned_disabled() : m.auth_owned_enabled()}
-                    </Badge>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="self-start text-start"
-                      data-owned-control={index}
-                      aria-expanded={expanded}
-                      aria-controls={detailsId}
-                      aria-label={m.auth_owned_details_for({ name, identifier: row.client_id })}
-                      onClick={() => (expanded ? close(row.client_id, index) : review.toggle(row.client_id))}
-                    >
-                      {expanded ? m.auth_owned_close() : m.auth_owned_details()}
-                    </Button>
                     {expanded ? (
                       <div
                         id={detailsId}

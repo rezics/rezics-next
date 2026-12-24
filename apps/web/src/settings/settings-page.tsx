@@ -24,7 +24,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { ArrowLeft, ChevronRightIcon, CircleUserRound } from 'lucide-react';
+import { ArrowLeft, ChevronRightIcon, CircleUserRound, FileClock } from 'lucide-react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { ResourceDetails } from '../resource-details';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
@@ -627,10 +627,11 @@ function SettingsSections({
                 onClick={(event) => {
                   if (!owner.isCurrent()) event.preventDefault();
                 }}
-                className="inline-flex ui-control w-fit items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                className="flex ui-control w-full items-center gap-2 border-t pt-3 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               >
+                <FileClock aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 {m.proposal_recovery_find()}
-                <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+                <ChevronRightIcon aria-hidden className="ms-auto size-4 shrink-0 rtl:rotate-180" />
               </Link>
             )}
             {selected === 'account' && <AccountDataExport owner={owner} securityHref={page.securityHref} />}
