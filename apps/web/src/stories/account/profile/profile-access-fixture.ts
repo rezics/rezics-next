@@ -1,4 +1,6 @@
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { storyFollowPoint } from '../../../kernel/fake/follow-point';
+import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import recording from '../../../kernel/recorded/accounts.json';
 import { profilePage } from './fixtures';
 
@@ -6,13 +8,27 @@ export const profileOwner = recording.accounts[0]!.id;
 export const profileReviewer = '0192f3a0-6c1e-7b2a-9d4e-000000000812';
 
 /** The same public page with independent native advice, lifecycle review and erasure decisions. */
-export function installProfileAccessFixture(role: 'owner' | 'reviewer' | 'visitor') {
-  const identity = recording.accounts[0]!;
-  const page = profilePage({
-    accountOnly: true,
+export function installProfileAccessFixture(role: 'owner' | 'reviewer' | 'visitor' | 'linked') {
+  // Give the linked Subject a valid UUID distinct from both accounts for the owner visibility read.
+  const subject = { id: '0192f3a0-6c1e-7b2a-8002-000000000013', label: 'Mira Okabe', type: 'schema:Person' };
+  const identity = { ...recording.accounts[0]!, ...(role === 'linked' ? { subject } : {}) };
+  const recorded = profilePage({
+    accountOnly: role !== 'linked',
     empty: true,
     profile: { ...identity, publicViews: { posts: false, reviews: false, collections: false, realms: true } },
   });
+  const page: typeof recorded =
+    role === 'linked' && recorded.subject
+      ? JSON.parse(JSON.stringify(recorded).replaceAll(recorded.subject, subject.id))
+      : recorded;
+  const release =
+    role === 'linked'
+      ? prepareRoutedReadingFixture(
+          profileReviewer,
+          readingFixture('default', { shelf: { recordAudiences: { follow: 'public' } } }),
+        )
+      : undefined;
+  const visit = { following: false };
   const original = globalThis.fetch;
   const intercept = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -25,6 +41,15 @@ export function installProfileAccessFixture(role: 'owner' | 'reviewer' | 'visito
     if (request.method === 'GET' && pathname === '/v1/accounts' && searchParams.get('ids') === profileOwner)
       return Response.json({ accounts: [identity], next: null });
     if (request.headers.get('authorization') === 'Bearer recorded-story-token') {
+      if (role === 'linked' && page.subject && pathname === '/v1/follows/' + page.subject) {
+        if (request.method === 'PUT' || request.method === 'DELETE') visit.following = request.method === 'PUT';
+        const result = await storyFollowPoint(visit, request, {
+          targetId: page.subject,
+          targetType: 'subject',
+          state: visit.following ? 'following' : 'unfollowed',
+        });
+        return Response.json(result, { status: result.status });
+      }
       if (request.method === 'POST' && pathname === '/v1/viewerActions') {
         const body = await request.clone().json();
         const resource = { type: 'access.account', id: profileOwner };
@@ -58,6 +83,7 @@ export function installProfileAccessFixture(role: 'owner' | 'reviewer' | 'visito
   }) as typeof fetch;
   globalThis.fetch = intercept;
   return () => {
+    release?.();
     if (globalThis.fetch === intercept) globalThis.fetch = original;
   };
 }

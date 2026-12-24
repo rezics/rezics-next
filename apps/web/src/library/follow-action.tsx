@@ -1,9 +1,8 @@
 import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ButtonGroup } from '@rezics/ui/shadcn/button-group';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { FollowAudienceChoices } from './follow-audience-choices';
-import { ChevronDownIcon, GlobeIcon, LockKeyholeIcon, RotateCwIcon } from 'lucide-react';
+import { GlobeIcon, LockKeyholeIcon, RotateCwIcon } from 'lucide-react';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
@@ -28,7 +27,9 @@ type Props = {
   captured?: RecordAudience | undefined;
   retry?: boolean;
   submit: (value: RecordAudience) => void;
-  renderMenu?: ((choose: () => void, open: (source?: HTMLButtonElement) => void) => ReactNode) | undefined;
+  renderMenu?:
+    | ((label: string, choose: () => void, open: (source?: HTMLButtonElement) => void) => ReactNode)
+    | undefined;
 };
 
 /** A draft lives only in this panel. Dismissing it must never arm a public write on the next click. */
@@ -54,7 +55,7 @@ export function FollowAction({
   const options = { locale };
   const preferred = useRecordDefault('follow');
   const [held, setHeld] = useState<RecordAudience>();
-  const audience = captured ?? held ?? preferred;
+  const audience = captured ?? (allowPublic ? (held ?? preferred) : 'private');
   const [draft, setDraft] = useState<RecordAudience>();
   const source = useRef<HTMLButtonElement | null>(null);
   const primary = useRef<HTMLButtonElement | null>(null);
@@ -91,58 +92,40 @@ export function FollowAction({
     submit(value);
   }
   const secondary = useSecondaryAction(open, disabled);
-  const disclosure = useSecondaryAction(open, disabled || locked);
   const choice = draft ?? audience;
   const showAudience = creating && (audience === 'public' || retry);
   const directLabel = showAudience ? `${label} · ${labels[audience]}` : label;
   const direct = (
-    <ButtonGroup
-      className="relative z-10 max-w-full"
-      aria-label={name(title)}
+    <Button
       onPointerDownCapture={hold}
       onFocusCapture={hold}
+      {...secondary}
+      ref={primary}
+      type="button"
+      variant="outline"
+      className="ui-control relative z-10 max-w-full min-w-0 shrink whitespace-normal wrap-anywhere"
+      aria-label={name(directLabel)}
+      aria-description={creating ? help[audience] : undefined}
+      aria-keyshortcuts="Shift+F10"
+      aria-busy={pending}
+      disabled={disabled}
+      focusableWhenDisabled={pending}
+      onClick={(event) => (manageOnly ? open(event.currentTarget) : commit(audience))}
     >
-      <Button
-        {...secondary}
-        ref={primary}
-        type="button"
-        variant="outline"
-        className="ui-control min-w-0 shrink whitespace-normal wrap-anywhere"
-        aria-label={name(directLabel)}
-        aria-description={creating ? help[audience] : undefined}
-        aria-keyshortcuts="Shift+F10"
-        aria-busy={pending}
-        disabled={disabled}
-        focusableWhenDisabled={pending}
-        onClick={(event) => (manageOnly ? open(event.currentTarget) : commit(audience))}
-      >
-        {retry && <RotateCwIcon aria-hidden />}
-        {creating && (audience === 'private' ? <LockKeyholeIcon aria-hidden /> : <GlobeIcon aria-hidden />)}
-        {directLabel}
-        {manageOnly && <ChevronDownIcon aria-hidden />}
-      </Button>
-      {!manageOnly && ((creating && !locked) || editing) && (
-        <Button
-          {...disclosure}
-          type="button"
-          variant="outline"
-          size="icon"
-          className="ui-touch-target"
-          disabled={disabled}
-          aria-label={name(title)}
-          aria-haspopup="dialog"
-          aria-expanded={draft !== undefined}
-          title={title}
-          onClick={(event) => open(event.currentTarget)}
-        >
-          <ChevronDownIcon aria-hidden />
-        </Button>
-      )}
-    </ButtonGroup>
+      {retry && <RotateCwIcon aria-hidden />}
+      {creating && (audience === 'private' ? <LockKeyholeIcon aria-hidden /> : <GlobeIcon aria-hidden />)}
+      {directLabel}
+    </Button>
   );
   return (
     <>
-      {renderMenu ? renderMenu(() => (creating || manageOnly ? open() : commit(audience)), open) : direct}
+      {renderMenu ? (
+        <div className="contents" onPointerDownCapture={hold} onFocusCapture={hold}>
+          {renderMenu(directLabel, () => (manageOnly ? open() : commit(audience)), open)}
+        </div>
+      ) : (
+        direct
+      )}
       {renderMenu && retry && direct}
       <Dialog
         open={draft !== undefined}
@@ -191,6 +174,7 @@ export function FollowAction({
               {creating && (
                 <FollowAudienceChoices
                   locale={locale}
+                  allowPublic={allowPublic}
                   value={choice}
                   select={setDraft}
                   disabled={!!locked || disabled}

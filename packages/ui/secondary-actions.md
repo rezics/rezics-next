@@ -1,8 +1,9 @@
 # Secondary actions on buttons
 
 Use [useSecondaryAction](src/components/secondary-action.tsx) from `@rezics/ui/secondary-action`
-when a button has a direct action and a separate choice. Keep a visible button that opens the
-same choice, such as the chevron beside Follow. For an ordinary menu with no direct action,
+when a button has a direct action and a separate choice. Provide ordinary access through the relevant
+management surface. For [Follow](../../apps/web/src/library/following-reading/README.md#choosing-who-can-see-a-follow),
+keep one action and use Following or the existing More menu. For an ordinary menu with no direct action,
 use the existing Menu trigger.
 
 Spread the hook on a dedicated button. Pass its disabled state into the hook and button.
@@ -18,14 +19,9 @@ function options(button: HTMLButtonElement) {
 }
 const secondary = useSecondaryAction(options, disabled);
 
-<ButtonGroup aria-label={label}>
-  <Button {...secondary} type="button" disabled={disabled} aria-keyshortcuts="Shift+F10" onClick={apply}>
-    {label}
-  </Button>
-  <Button type="button" disabled={disabled} aria-haspopup="dialog" onClick={(event) => options(event.currentTarget)}>
-    {optionsLabel}
-  </Button>
-</ButtonGroup>;
+<Button {...secondary} type="button" disabled={disabled} aria-keyshortcuts="Shift+F10" onClick={apply}>
+  {label}
+</Button>;
 ```
 
 Use a named Base UI dialog with controlled `open`, `onOpenChange` and `finalFocus={source}`.

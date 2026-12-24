@@ -15,8 +15,8 @@ import { deLocalizeUrl, getLocale, localizeUrl } from '../../paraglide/runtime.j
 import { ApplicationShell } from '../../routes/__root';
 import { exposureQuery, sessionQuery } from '../../session/query';
 import { setStoryRequestContext, storyAccountId, storySessionCsrfToken } from '../../../.storybook/react-start';
-import { m } from '../../paraglide/messages.js';
-import { ZoneFollowButton } from '../../zones/zone-follow-button';
+import { FollowTargetControl } from '../../library/follow-target-control';
+import { prepareZoneFollow } from '../../kernel/fake/zone-follow';
 import { StorySavedResources } from '../support/story-saved-resources';
 import { NotFoundPage } from '../../shell/shell';
 import { SampleFrame, sampleVisit, type SampleZone } from '../../zones/previews/sample-page';
@@ -98,23 +98,17 @@ function PreviewRouter({
   toolbar?: ReactNode;
   visitor: Visitor;
 }) {
-  const [following, setFollowing] = useState(() => new Set<string>());
+  const [targets] = useState(() => new Map(Object.keys(zonePreviews).map((slug) => [slug, crypto.randomUUID()])));
+  useEffect(() => {
+    if (visitor !== 'Signed In') return;
+    const cleanups = Array.from(targets.values(), prepareZoneFollow);
+    return () => cleanups.forEach((release) => release());
+  }, [targets, visitor]);
   const follow = (slug: string) => {
-    if (visitor !== 'Signed In') return null;
-    const active = following.has(slug);
-    return (
-      <ZoneFollowButton
-        following={active}
-        label={active ? m.library_follow_unfollow() : m.library_follow()}
-        onSelect={() =>
-          setFollowing((previous) => {
-            const next = new Set(previous);
-            if (!next.delete(slug)) next.add(slug);
-            return next;
-          })
-        }
-      />
-    );
+    const targetId = targets.get(slug);
+    return visitor === 'Signed In' && targetId ? (
+      <FollowTargetControl targetId={targetId} panelTarget={findZonePreview(slug)?.name ?? preview.name} />
+    ) : null;
   };
   const [{ client, router }] = useState(() => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });

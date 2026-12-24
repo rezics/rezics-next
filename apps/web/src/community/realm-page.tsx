@@ -702,8 +702,8 @@ function RealmHome({
       : null;
   const address = lifetime?.admission.target.kind === 'address' ? (page.realm.address ?? null) : null;
   const actionHref = `/${locale}${realmHomePath(page.realm.id, address)}`;
-  const homeActions = (followEntry: MenuEntry | null) => {
-    const entries = [followEntry, checkInEntry].filter((entry) => entry !== null);
+  const homeActions = (followEntries: MenuEntry[]) => {
+    const entries = [...followEntries, checkInEntry].filter((entry) => entry !== null);
     return (
       <ResourceMoreActions
         target={{ kind: 'realm', id: page.realm.id }}

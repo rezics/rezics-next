@@ -1,4 +1,4 @@
-import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { Link } from '@tanstack/react-router';
 import { BellIcon, MessageSquareIcon, PlusIcon, UserPlusIcon } from 'lucide-react';
 import { dismissMenuForNavigation, Menu, type MenuEntry } from '@rezics/ui/menu';
@@ -37,7 +37,7 @@ export function RealmHomeActions({
   session: RealmFollowSession;
   membership?: ReactNode;
   atlasHome: NativeRealmHomeObservation | null;
-  moreActions: (follow: MenuEntry | null) => ReactNode;
+  moreActions: (follow: MenuEntry[]) => ReactNode;
   discussion?: { observation: NativeRealmHomeObservation; current: () => boolean } | null;
   discussionWatch?: ReactNode;
 }) {
@@ -100,16 +100,15 @@ export function RealmHomeActions({
   });
 
   function controls({ following, entry, visibility, openOptions }: FollowActionPresentation) {
-    const followEntry =
-      !following && entry?.type === 'item'
-        ? {
-            ...entry,
-            icon: <UserPlusIcon />,
-            onSelect: openOptions
-              ? () => openOptions(more.current?.querySelector('button') ?? undefined)
-              : entry.onSelect,
-          }
-        : null;
+    const actions: MenuEntry[] = [];
+    if (!following && entry?.type === 'item') {
+      actions.push({ ...entry, icon: <UserPlusIcon /> });
+      if (visibility?.type === 'item')
+        actions.push({
+          ...visibility,
+          onSelect: () => openOptions?.(more.current?.querySelector('button') ?? undefined),
+        });
+    }
     return (
       <div className="flex min-w-0 flex-wrap items-center justify-end gap-2" data-slot="community-home-actions">
         {startDiscussion()}
@@ -131,6 +130,7 @@ export function RealmHomeActions({
         {following ? (
           <RealmFollowNotifications
             locale={locale}
+            more={more}
             entry={entry}
             visibility={visibility}
             openOptions={openOptions}
@@ -143,7 +143,7 @@ export function RealmHomeActions({
           ref={more}
           className="contents [&_[data-slot=content-action-trigger]]:absolute [&_[data-slot=content-action-trigger]]:end-0 [&_[data-slot=content-action-trigger]]:top-0"
         >
-          {moreActions(followEntry)}
+          {moreActions(actions)}
         </div>
       </div>
     );
@@ -181,12 +181,14 @@ export function RealmHomeActions({
 }
 
 function RealmFollowNotifications({
+  more,
   discussionWatch,
   locale,
   entry,
   visibility,
   openOptions,
 }: {
+  more: RefObject<HTMLDivElement | null>;
   visibility: FollowActionPresentation['visibility'];
   openOptions: FollowActionPresentation['openOptions'];
   discussionWatch?: ReactNode;
@@ -195,6 +197,18 @@ function RealmFollowNotifications({
 }) {
   const [open, setOpen] = useState(false);
   const bell = useRef<HTMLButtonElement>(null);
+  const removing = useRef(false);
+  useLayoutEffect(() => {
+    const opener = bell.current;
+    return () => {
+      // A confirmed removal retires the bell before Menu can restore focus.
+      if (!removing.current && document.activeElement !== opener) return;
+      const fallback = more.current?.querySelector('button');
+      requestAnimationFrame(() => {
+        if (fallback?.isConnected && document.activeElement === document.body) fallback.focus();
+      });
+    };
+  }, [more]);
   const watchEntry = useRef<HTMLSpanElement>(null);
   const entries: MenuEntry[] = [
     discussionWatch
@@ -217,7 +231,15 @@ function RealmFollowNotifications({
   ];
   if (visibility?.type === 'item')
     entries.push({ ...visibility, onSelect: () => openOptions?.(bell.current ?? undefined) });
-  if (entry) entries.push(entry);
+  if (entry?.type === 'item') {
+    entries.push({
+      ...entry,
+      onSelect: () => {
+        removing.current = true;
+        entry.onSelect();
+      },
+    });
+  }
   return (
     <>
       <Menu

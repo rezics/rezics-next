@@ -63,12 +63,11 @@ export function SubjectMoreActions({
         const entries: MenuEntry[] = [...extraEntries];
         if (showFollow && entry?.type === 'item') {
           const showOptions = () => openOptions?.(opener.current ?? undefined);
-          if (visibility?.type === 'item') entries.push({ ...visibility, icon: <EyeIcon />, onSelect: showOptions });
           entries.push({
             ...entry,
             icon: following ? <UserMinusIcon /> : <UserPlusIcon />,
-            onSelect: !following && openOptions ? showOptions : entry.onSelect,
           });
+          if (visibility?.type === 'item') entries.push({ ...visibility, icon: <EyeIcon />, onSelect: showOptions });
         }
         if (openShare)
           entries.push({ type: 'item', label: m.book_share_open(), icon: <Share2Icon />, onSelect: openShare });

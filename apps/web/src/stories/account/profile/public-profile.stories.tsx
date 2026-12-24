@@ -169,6 +169,17 @@ export const SignedIn: Story = {
     await expect(view.queryByRole('link', { name: m.lifecycle_title() })).toBeNull();
   },
 };
+export const LinkedProfile: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={profileReviewer}
+      credentialMode="session"
+      path="/@mira"
+      prepareFixture={() => installProfileAccessFixture('linked')}
+    />
+  ),
+};
 export const Owner: Story = {
   render: () => (
     <PageStory

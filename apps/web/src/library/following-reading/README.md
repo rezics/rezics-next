@@ -15,24 +15,26 @@ change count or review grant. Account attribution and missing or mismatched rows
 
 ## Choosing who can see a follow
 
-The direct Follow button submits the displayed starting audience. A lock means private. An explicit
-public default shows a globe and the word Public. A missing or unresolved preference starts private.
+One click on Follow, including in More, submits the displayed starting audience. Keep the button
+whole. A lock means private. A public default adds Public to the action and a globe on the button.
+A missing or unresolved preference starts private.
 Focus or pointer down holds that choice so a late preference cannot change the action under the reader.
 
-The chevron, [secondary shortcuts](../../../../../packages/ui/secondary-actions.md) and a new Follow
-from a menu open the same panel. It identifies the target when supplied, explains both audiences and
+Right-click, hold or press Shift+F10 on the button for [options](../../../../../packages/ui/secondary-actions.md).
+Work and Realm menus offer Follow visibility separately from the command. Both paths open the same panel.
+It identifies the target when supplied, explains both audiences and
 names the chosen one on the confirmation button. Selection alone makes no change. Escape or Cancel
 discards the draft and returns to the opener. An uncertain retry shows the captured audience and
 resends the original command. Menu actions expose that retry beside the trigger.
 
-For an existing follow, keep Unfollow explicit. The chevron and the visibility entry in a resource or
+For an existing follow, keep Unfollow explicit. The same shortcuts and Follow visibility in a resource or
 row menu open the exact target in place, including on later pages. Read its [owner point](../../../../../services/kernel/src/library/README.md#following-visibility)
 on opening. A missing or unavailable observation offers no editable choice. Save uses that follow's
 transaction ID and verifies the audience against the same episode, including after a lost response.
 Closing discards unsaved edits. A new-record preference never supplies a current audience.
 
-Review and post bylines resolve an active account's Subject only when the reader opens the options.
-The signed-in viewer can open them even on a public review. Check the current session, author ID and
+Review and post bylines resolve the active account's Subject near the viewport and read the signed-in
+viewer's edge before offering a command, even on a public review. Check the current session, author ID and
 handle together. A concealed, deleted or self byline offers no action.
 
 Use Manage visibility in Following to review or filter existing records. A hidden target can still be

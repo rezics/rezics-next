@@ -1,8 +1,5 @@
-import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { QueryClientContext } from '@tanstack/react-query';
-import { ChevronDown, UserRoundPlus } from 'lucide-react';
 import { lazy, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { createFollowIntent } from '../library/mine-following-intent';
 import { m } from '../paraglide/messages.js';
@@ -16,14 +13,13 @@ const FollowTargetControl = lazy(async () => {
   return { default: producer.FollowTargetControl };
 });
 const operations = ['follow.get', 'follow.put', 'follow.delete'] as const;
-type Props = { label?: boolean; authorId: string; handle: string; viewerId: string; isCurrent: () => boolean };
+type Props = { authorId: string; handle: string; viewerId: string; isCurrent: () => boolean };
 
-/** Observe the shell's existing session and exposure. Idle bylines start no queries. */
+/** Observe the shell's existing session and exposure. Resolve only bylines approaching the viewport. */
 export function PostAuthorFollow({
   authorId,
   handle,
   viewerId: reader,
-  label = false,
   isCurrent,
 }: Omit<Props, 'viewerId'> & { viewerId: string | null }) {
   const client = useContext(QueryClientContext);
@@ -56,9 +52,8 @@ export function PostAuthorFollow({
     return null;
 
   return (
-    <AuthorPopover
+    <AuthorControl
       key={JSON.stringify([authorId, handle, viewerId, owner.revision, address.key, gates.dispatch])}
-      label={label}
       authorId={authorId}
       handle={handle}
       viewerId={viewerId}
@@ -75,11 +70,10 @@ export function PostAuthorFollow({
 
 type Lookup = { request: AbortController; isCurrent: () => boolean; targetId?: string | null };
 
-function AuthorPopover({ authorId, handle, viewerId, isCurrent, label }: Props) {
+function AuthorControl({ authorId, handle, viewerId, isCurrent }: Props) {
   const [lookup, setLookup] = useState<Lookup | null>(null);
   const active = useRef<AbortController | null>(null);
   const [intent] = useState(createFollowIntent);
-  const title = m.post_author_follow_options({ handle });
   const latest = useRef<(() => boolean) | null>(null);
   useLayoutEffect(() => {
     latest.current = isCurrent;
@@ -111,66 +105,50 @@ function AuthorPopover({ authorId, handle, viewerId, isCurrent, label }: Props) 
     setLookup({ request, isCurrent: current, targetId });
   }
 
-  const options = useSecondaryAction(() => void resolve());
-  const visible = lookup && lookup.isCurrent() && isCurrent() ? lookup : null;
-  const loading = <p role="status">{m.library_follow_loading()}</p>;
+  const anchor = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          void resolve();
+        }
+      },
+      { rootMargin: '300px' },
+    );
+    observer.observe(anchor.current!);
+    return () => observer.disconnect();
+  }, []);
+
+  const visible = lookup?.isCurrent() && isCurrent() ? lookup : null;
+  const loading = (
+    <span className="sr-only" role="status">
+      {m.library_follow_loading()}
+    </span>
+  );
   return (
-    <Popover
-      open={!!visible}
-      onOpenChange={(open) => {
-        if (open) void resolve();
-        else {
-          active.current?.abort();
-          setLookup(null);
-        }
-      }}
-    >
-      <PopoverTrigger
-        render={
-          <Button
-            {...options}
-            aria-keyshortcuts="Shift+F10"
-            className="ui-touch-target"
-            type="button"
-            variant={label ? 'outline' : 'ghost'}
-            size={label ? 'sm' : 'icon-sm'}
-            aria-label={title}
-            title={title}
+    <span ref={anchor} className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-2">
+      {visible?.targetId === undefined ? (
+        loading
+      ) : visible.targetId ? (
+        <Suspense fallback={loading}>
+          <FollowTargetControl
+            targetId={visible.targetId}
+            labelContext={`@${handle}`}
+            origin={{ lifetime: visible.request, isCurrent: visible.isCurrent }}
+            intentOwner={intent}
           />
-        }
-      >
-        <UserRoundPlus aria-hidden="true" />
-        {label && (
-          <>
-            {m.library_follow()}
-            <ChevronDown aria-hidden="true" />
-          </>
-        )}
-      </PopoverTrigger>
-      {visible ? (
-        <PopoverContent align="start" className="max-w-[calc(100vw-2rem)] gap-2 wrap-anywhere">
-          <PopoverTitle>{title}</PopoverTitle>
-          {visible.targetId === undefined ? (
-            loading
-          ) : visible.targetId ? (
-            <Suspense fallback={loading}>
-              <FollowTargetControl
-                targetId={visible.targetId}
-                panelTarget={`@${handle}`}
-                origin={{ lifetime: visible.request, isCurrent: visible.isCurrent }}
-                intentOwner={intent}
-              />
-            </Suspense>
-          ) : (
-            <>
-              <p role="status">{m.library_follow_unavailable()}</p>
-              <Button className="ui-control" type="button" variant="outline" onClick={() => void resolve()}>
-                {m.library_follow_retry()}
-              </Button>
-            </>
-          )}
-        </PopoverContent>
-      ) : null}
-    </Popover>
+        </Suspense>
+      ) : (
+        <>
+          <span role="status" className="text-sm text-muted-foreground">
+            {m.library_follow_unavailable()}
+          </span>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => void resolve()}>
+            {m.library_follow_retry()}
+          </Button>
+        </>
+      )}
+    </span>
   );
 }
