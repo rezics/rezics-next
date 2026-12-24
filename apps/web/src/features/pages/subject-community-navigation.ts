@@ -168,5 +168,5 @@ export function followReviewLink(
   const href = event.currentTarget.getAttribute('href');
   if (!href) return;
   event.preventDefault();
-  void router.navigate({ href, resetScroll });
+  return router.navigate({ href, resetScroll });
 }
