@@ -19,6 +19,10 @@ export type ChooserCollectionRow = {
   id: string;
   curatorAccountId: string;
   title: string;
+  description?: string;
+  presentationKind?: string | null;
+  presentationLabel?: string;
+  previewSubjectId?: string;
   memberCount?: number;
   curator: { id: string; handle: string | null; displayName: string | null } | null;
   membershipKind?: 'curated' | 'dynamic';
@@ -44,6 +48,10 @@ export type BoundCollectionPage<T> = Readonly<{
 export type CapturedChooserTarget = Readonly<{
   id: string;
   title: string;
+  included?: boolean;
+  created?: boolean;
+  distinction?: string;
+  addedMemberId?: string;
   visibility?: ChooserCollectionRow['visibility'];
 }>;
 
@@ -148,11 +156,25 @@ export function projectPublicCollection(row: unknown): PublicCollectionRow | nul
   };
 }
 
-export function projectChooserCollection(row: unknown): ChooserCollectionRow | null {
+export function projectChooserCollection(row: unknown, subjectId?: string): ChooserCollectionRow | null {
   if (!row || typeof row !== 'object' || Array.isArray(row)) return null;
   const value = row as Record<string, unknown>;
   if (typeof value.id !== 'string' || !value.id) return null;
   const title = typeof value.title === 'string' ? value.title : value.id;
+  const kind =
+    value.presentationKindSource === 'owner' && typeof value.presentationKind === 'string'
+      ? value.presentationKind
+      : value.presentationKindSource === 'mixed'
+        ? null
+        : undefined;
+  // Keep only the positive match for this Subject. A chooser has no use for the other private IDs.
+  const includesSubject =
+    subjectId &&
+    value.previewStatus === 'ready' &&
+    Array.isArray(value.previewMembers) &&
+    value.previewMembers
+      .slice(0, 3)
+      .some((member) => member?.subjectId === subjectId && member.subject?.id === subjectId);
   const { membershipKind, builtinKind } = value;
   if (membershipKind !== undefined && membershipKind !== 'curated' && membershipKind !== 'dynamic') return null;
   if (builtinKind !== undefined && typeof builtinKind !== 'string') return null;
@@ -164,12 +186,40 @@ export function projectChooserCollection(row: unknown): ChooserCollectionRow | n
     id: value.id,
     curatorAccountId: typeof value.curatorAccountId === 'string' ? value.curatorAccountId : '',
     title,
+    ...(typeof value.description === 'string' && value.description.trim()
+      ? { description: value.description.trim() }
+      : {}),
+    ...(kind === undefined ? {} : { presentationKind: kind }),
+    ...(subjectId && includesSubject ? { previewSubjectId: subjectId } : {}),
     ...(isMemberCount(value.memberCount) ? { memberCount: value.memberCount } : {}),
     curator: curatorOf(value.curator),
     ...(membershipKind ? { membershipKind } : {}),
     ...(builtinKind === undefined ? {} : { builtinKind }),
     ...(visibility ? { visibility } : {}),
   };
+}
+
+/** A display preference can help order this window. It cannot exclude another type or prove membership. */
+export function chooserDestinations(
+  rows: readonly ChooserCollectionRow[],
+  subject: { id: string; type: string },
+  publicRows?: readonly PublicCollectionRow[] | null,
+  addedId?: string | null,
+) {
+  const occurrences = new Map(publicRows?.map((row) => [row.id, row.multiplicity]));
+  // Lead with one matching type. Keep mixed collections in reach even among many similar titles.
+  let suggested = false;
+  return rows
+    .filter(isCuratedWriteDestination)
+    .map((row) => {
+      const count = row.visibility === 'public' && addedId !== row.id ? occurrences.get(row.id) : undefined;
+      const included = !!count || row.id === addedId || row.previewSubjectId === subject.id;
+      const match = row.presentationKind === subject.type;
+      const rank = included ? 0 : match && !suggested ? 1 : match || row.presentationKind == null ? 2 : 3;
+      if (match && !included) suggested = true;
+      return { row, included, count, rank };
+    })
+    .sort((a, b) => a.rank - b.rank);
 }
 
 export function projectPublicPage(page: unknown): {
@@ -190,13 +240,16 @@ export function projectPublicPage(page: unknown): {
   };
 }
 
-export function projectChooserPage(page: unknown): { collections: ChooserCollectionRow[]; next: string | null } {
+export function projectChooserPage(
+  page: unknown,
+  subjectId?: string,
+): { collections: ChooserCollectionRow[]; next: string | null } {
   if (!page || typeof page !== 'object' || Array.isArray(page)) throw new Error('Kernel library read failed');
   const value = page as { collections?: unknown; next?: unknown };
   if (!Array.isArray(value.collections)) throw new Error('Kernel library read failed');
   return {
     collections: value.collections.flatMap((row) => {
-      const projected = projectChooserCollection(row);
+      const projected = projectChooserCollection(row, subjectId);
       return projected ? [projected] : [];
     }),
     next: collectionFrontier(value.next),

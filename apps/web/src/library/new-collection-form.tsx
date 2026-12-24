@@ -3,7 +3,7 @@ import { CollectionPresentationSummary } from './showcase-collection/presentatio
 import { useCollectionDraftNavigation } from './collection-draft-navigation';
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
-import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type Ref } from 'react';
 import type { createCollection } from './collection-edit';
 import { useInitialRecordDefault } from './record-audience';
 import { VisibilityField, visibilityLabel } from './collection-visibility-field';
@@ -33,10 +33,14 @@ export function NewCollectionForm({
   csrfToken,
   types,
   sender,
+  onCreated,
+  confirmDeparture,
 }: {
   csrfToken: string;
   types: CollectionTypeOption[] | null;
   sender: typeof createCollection;
+  onCreated?: (target: { id: string; title: string; visibility: CollectionVisibility }) => void;
+  confirmDeparture?: Ref<() => Promise<boolean>>;
 }) {
   // The loader UUID is public, not a viewer lifetime. Every admitted mount gets a fresh command key.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
@@ -71,6 +75,7 @@ export function NewCollectionForm({
     setRetired(true);
   }
   const draftNavigation = useCollectionDraftNavigation({
+    ...(confirmDeparture && { confirmDeparture }),
     dirty: !retired && (Boolean(title.trim() || description.trim()) || choice !== undefined || kind !== null),
     locked: !retired && (pending || uncertain),
     isCurrent: () => lifetime.current.active,
@@ -120,7 +125,8 @@ export function NewCollectionForm({
       if (result.ok) {
         // Retire synchronously before navigation so beforeunload and an older departure cannot compete.
         retire();
-        window.location.assign(`/${getLocale()}/collections/${encodeURIComponent(result.id)}`);
+        if (onCreated) onCreated({ id: result.id, title: intent.data.title, visibility: intent.data.visibility });
+        else window.location.assign(`/${getLocale()}/collections/${encodeURIComponent(result.id)}`);
         return;
       }
       if (result.reason === 'unavailable') {

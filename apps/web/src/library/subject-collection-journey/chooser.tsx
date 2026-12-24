@@ -1,13 +1,18 @@
 import { collectionItemCount } from '../../shell/collection-item-count';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { Input } from '@rezics/ui/shadcn/input';
+import { collectionFindHref } from '../../subject/collection-return';
+import { compareCollectionTitles } from '../collection-comparison';
+import { mineCollectionsTitleLimit } from '../mine-collections-address';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type RefObject, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { visibilityLabel } from '../collection-visibility-field';
-import { Check, Info, Library } from 'lucide-react';
+import { Check, ChevronRight, Info, Search, X } from 'lucide-react';
 import type { SubjectReference } from '../subject-ref';
 import { ReceivedCollectionDetails } from '../subject-collection-choice-reading/details';
 import {
   collectionReadFailure,
+  chooserDestinations,
   emptyCollectionPage,
   firstCollectionVisit,
   isCuratedWriteDestination,
@@ -79,6 +84,7 @@ type ChooserProps = {
   subject: SubjectReference;
   locale: string;
   action: string;
+  createAction?: ReactNode;
   receipt?: CapturedChooserTarget | null;
   publicRows?: PublicCollectionRow[] | null;
   notice?: string | null;
@@ -94,7 +100,7 @@ type ChooserProps = {
   retry?: (() => void) | undefined;
   addedId: string | null;
   current: () => boolean;
-  readPage: (cursor?: string) => Promise<ChooserCollectionsRead>;
+  readPage: (cursor?: string, title?: string) => Promise<ChooserCollectionsRead>;
   onSelect: (target: CapturedChooserTarget | null) => void;
   onConfirm: (collectionId: string) => void;
 };
@@ -109,27 +115,39 @@ export function CollectionChooserPanel({
   const { addedId, receipt, locale } = props;
   return (
     <>
-      <ChooserVisit key={visit} {...props} receiptStatus={receiptStatus} />
       {addedId ? (
-        <nav className="mt-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap" aria-label={m.library_subject_heading()}>
+        <nav
+          className="mt-2 flex flex-col gap-1 border-t pt-3 sm:flex-row sm:flex-wrap"
+          aria-label={m.library_subject_heading()}
+        >
           <p
             ref={receiptStatus}
             tabIndex={-1}
             role="status"
-            className="w-full rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex w-full flex-wrap justify-between gap-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {m.library_subject_collection_added()}
-            {receipt?.id === addedId && receipt.visibility && <> · {audience(receipt.visibility)}</>}
+            <span className="inline-flex items-center gap-1 font-medium">
+              <Check aria-hidden className="size-4" />
+              {m.library_subject_collection_added()}
+            </span>
+            {receipt?.id === addedId && receipt.visibility && (
+              <span className="text-muted-foreground">{audience(receipt.visibility)}</span>
+            )}
           </p>
           <a
             className={buttonVariants({
               variant: 'link',
               className: 'ui-control h-auto whitespace-normal wrap-anywhere',
             })}
-            href={`/${encodeURIComponent(locale)}/collections/${encodeURIComponent(addedId)}`}
+            href={collectionFindHref(
+              locale,
+              addedId,
+              props.subject.id,
+              receipt?.id === addedId ? receipt.addedMemberId : undefined,
+            )}
           >
             {m.library_subject_collection_open({
-              title: receipt?.id === addedId ? receipt.title : addedId,
+              title: receipt?.id === addedId ? (receipt.distinction ?? receipt.title) : addedId,
             })}
           </a>
           <a className={buttonVariants({ variant: 'link' })} href={readerHref}>
@@ -137,6 +155,7 @@ export function CollectionChooserPanel({
           </a>
         </nav>
       ) : null}
+      <ChooserVisit key={visit} {...props} receiptStatus={receiptStatus} />
     </>
   );
 }
@@ -145,6 +164,7 @@ function ChooserVisit({
   subject,
   locale,
   action,
+  createAction,
   receiptStatus,
   receipt,
   publicRows,
@@ -183,8 +203,27 @@ function ChooserVisit({
   );
   const [issue, setIssue] = useState<'expired' | 'closed' | 'unavailable' | null>(problem);
   const [busy, setBusy] = useState(false);
+  const [expandedPage, setExpandedPage] = useState<number>();
+  const firstExtra = useRef<HTMLLIElement>(null);
+  const expandFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!expandFocus.current) return;
+    expandFocus.current = false;
+    if (expandedPage === page.generation && callbacks.current.current())
+      firstExtra.current?.querySelector<HTMLButtonElement>('button:enabled')?.focus();
+  }, [expandedPage, page.generation]);
+  const [prefix, setPrefix] = useState('');
+  const [draft, setDraft] = useState('');
+  const review = useRef<HTMLParagraphElement>(null);
+  const focusReview = useRef(!!receipt?.created);
   const [selected, setSelected] = useState<CapturedChooserTarget | null>(addedId ? null : (receipt ?? null));
   const selectionTrigger = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (!selected || addedId) return;
+    if (focusReview.current) review.current?.focus({ preventScroll: true });
+    focusReview.current = false;
+    review.current?.parentElement?.scrollIntoView?.({ block: 'nearest' });
+  }, [selected, addedId]);
   const [inspection, setInspection] = useState<InspectedDestination | null>(null);
   const inspectionRef = useRef(inspection);
   const pageRef = useRef(page);
@@ -371,7 +410,10 @@ function ChooserVisit({
     else focusVisibleHeading();
   }
 
-  async function load(visit: SubjectCollectionVisit, control: HTMLElement, keyboard: boolean) {
+  async function load(visit: SubjectCollectionVisit, control: HTMLElement, keyboard: boolean, title = prefix) {
+    if (busyRef.current || !live.current || !callbacks.current.current()) return;
+    setPrefix(title);
+    setDraft(title);
     const episode = ++version.current;
     const intent = keyboard ? beginFocusIntent(episode, control) : null;
     if (!intent) focusIntent.current = null;
@@ -387,7 +429,7 @@ function ChooserVisit({
         focusIntent.current = null;
     }
     try {
-      const response = await callbacks.current.readPage(visit.cursor);
+      const response = await callbacks.current.readPage(visit.cursor, title || undefined);
       if (!retained(episode)) return;
       if (response.state !== 'loaded' || response.collections === null) {
         setIssue(response.state === 'loaded' ? 'unavailable' : response.state);
@@ -433,18 +475,29 @@ function ChooserVisit({
       return;
     // A newer selection retires a pending heading redirect from an older read.
     focusIntent.current = null;
-    const target = { id: row.id, title: row.title, visibility: row.visibility };
+    const distinction = comparisons.get(row.id)?.label;
+    const target = {
+      id: row.id,
+      title: row.title,
+      visibility: row.visibility,
+      ...(distinction ? { distinction } : {}),
+      ...(destinations.some((item) => item.row === row && item.included) ? { included: true } : {}),
+    };
+    focusReview.current = activationDetail.current === 0;
     setSelected(target);
     callbacks.current.onSelect(target);
   }
 
-  const destinations = issue ? [] : page.rows.filter(isCuratedWriteDestination);
-  const occurrences = new Map(publicRows?.map((row) => [row.id, row.multiplicity]));
+  const destinations = issue ? [] : chooserDestinations(page.rows, subject, publicRows, addedId);
+  const comparisons = compareCollectionTitles(destinations.map((item) => item.row));
+  const searchable = hydrated && (prefix || page.next || page.visit.page > 1 || destinations.length > 4);
+  const collapsed = hydrated && !prefix && destinations.length > 5 && expandedPage !== page.generation;
+  const visible = collapsed ? destinations.slice(0, 4) : destinations;
   const canChoose = hydrated && !!csrfToken && admitted && !pending && !retry;
   const inspected = inspection && rowCurrent(inspection.page, inspection.row, inspection.episode) ? inspection : null;
   return (
     <div
-      className="mt-2 w-full min-w-0 border-t pt-3"
+      className="mt-2 w-full min-w-0 border-t pt-1"
       onClickCapture={(event) => {
         activationDetail.current = event.detail;
       }}
@@ -452,189 +505,15 @@ function ChooserVisit({
         if (event.key === 'Enter') activationDetail.current = 0;
       }}
     >
-      <h3 ref={heading} tabIndex={-1} className="mb-1 text-sm font-medium text-muted-foreground">
-        {m.library_subject_chooser_heading()}
-      </h3>
-      {busy ? <p role="status">{m.library_subject_chooser_preparing()}</p> : null}
-      {!hydrated && !loaded && page.generation === 0 && !busy ? (
-        <form
-          method="get"
-          action={action}
-          onSubmit={(event: FormEvent<HTMLFormElement>) => {
-            event.preventDefault();
-            void load(
-              firstCollectionVisit(),
-              event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]') ?? event.currentTarget,
-              activationDetail.current === 0,
-            );
-          }}
-        >
-          <input type="hidden" name="slot" value="collections" />
-          <Button className="ui-control" variant="outline" type="submit">
-            {m.library_subject_load_collections()}
-          </Button>
-        </form>
-      ) : null}
-      {loaded || page.generation > 0 || busy || issue ? (
-        <>
-          {issue ? (
-            <div role="alert" className="space-y-2 text-sm text-muted-foreground">
-              <p>
-                {issue === 'expired'
-                  ? m.library_subject_continuation_expired()
-                  : issue === 'closed'
-                    ? m.library_subject_closed()
-                    : m.library_subject_unavailable()}
-              </p>
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={busy || !hydrated}
-                onClick={(event) => void load(firstCollectionVisit(), event.currentTarget, event.detail === 0)}
-              >
-                {m.library_subject_continuation_restart()}
-              </Button>
-            </div>
-          ) : null}
-          {!issue && !busy && destinations.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {page.next
-                ? m.library_subject_chooser_empty_page()
-                : page.visit.page > 1
-                  ? m.library_subject_continuation_exhausted()
-                  : m.library_subject_no_curated_collections()}
-            </p>
-          ) : null}
-          {!issue && destinations.length ? (
-            <ul data-collection-rows>
-              {destinations.map((collection) => (
-                <li key={collection.id} className="flex min-w-0 items-center gap-1 py-1 sm:py-0">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className={rowClass}
-                    type="button"
-                    aria-pressed={!addedId && selected?.id === collection.id}
-                    disabled={!canChoose || !collection.visibility}
-                    // Effect replay can advance the episode without replacing the received page.
-                    onClick={(event) => {
-                      // A previous inspection can show a different destination and audience above this review.
-                      if (inspectionRef.current) retireInspection();
-                      selectionTrigger.current = event.currentTarget;
-                      choose(collection, page, version.current);
-                    }}
-                  >
-                    {addedId === collection.id ? (
-                      <Check aria-hidden className="size-5 text-primary" />
-                    ) : (
-                      <Library aria-hidden className="size-5 text-muted-foreground" />
-                    )}
-                    <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
-                      <span data-collection-title className="text-base">
-                        {collection.title}
-                      </span>
-                      <span className="text-sm font-normal text-muted-foreground">
-                        {audience(collection.visibility)} ·{' '}
-                        {collection.memberCount === undefined
-                          ? m.discovery_count_unavailable()
-                          : collectionItemCount(collection.memberCount, locale)}
-                        {collection.visibility === 'public' &&
-                          addedId !== collection.id &&
-                          occurrences.has(collection.id) && (
-                            <> · {m.library_subject_multiplicity({ count: occurrences.get(collection.id)! })}</>
-                          )}
-                      </span>
-                    </span>
-                  </Button>
-                  <Button
-                    className="size-11 text-muted-foreground"
-                    size="sm"
-                    type="button"
-                    variant="ghost"
-                    data-collection-inspect
-                    aria-label={m.library_destination_inspect_named({ title: collection.title })}
-                    aria-expanded={inspected?.row === collection}
-                    disabled={!hydrated}
-                    onClick={(event) => inspect(collection, event.currentTarget)}
-                  >
-                    <Info aria-hidden className="size-4" />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-          {inspected ? (
-            <ReceivedCollectionDetails
-              row={inspected.row}
-              canChoose={canChoose && !!inspected.row.visibility}
-              onClose={() => closeInspection(inspected)}
-              onChoose={() => {
-                if (inspectionRef.current !== inspected) return;
-                const keyboardChoice = activationDetail.current === 0;
-                selectionTrigger.current = inspected.trigger;
-                choose(inspected.row, inspected.page, inspected.episode);
-                if (!keyboardChoice) {
-                  if (inspectionRef.current !== inspected) return;
-                  retireInspection();
-                  return;
-                }
-                closeInspection(inspected);
-              }}
-            />
-          ) : null}
-          {!issue && (page.next || page.visit.page > 1) ? (
-            <div className="mt-3 flex min-w-0 flex-wrap gap-2">
-              {previousCollectionVisit(page.visit) ? (
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  disabled={busy || !hydrated}
-                  onClick={(event) => {
-                    const previous = previousCollectionVisit(page.visit);
-                    if (previous) void load(previous, event.currentTarget, event.detail === 0);
-                  }}
-                >
-                  {m.library_subject_continuation_previous()}
-                </Button>
-              ) : null}
-              {page.visit.page > 1 ? (
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  disabled={busy || !hydrated}
-                  onClick={(event) => void load(firstCollectionVisit(), event.currentTarget, event.detail === 0)}
-                >
-                  {m.library_subject_continuation_restart()}
-                </Button>
-              ) : null}
-              {page.next && !issue ? (
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  disabled={busy || !hydrated}
-                  onClick={(event) =>
-                    void load(nextCollectionVisit(page.visit, page.next), event.currentTarget, event.detail === 0)
-                  }
-                >
-                  {m.library_subject_continuation_next()}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
-        </>
-      ) : null}
       {selected && !addedId ? (
         <div
           data-add-collection-review
-          className="sticky bottom-0 mt-3 flex min-w-0 flex-wrap items-center gap-2 border-t bg-background py-2"
+          className="flex min-w-0 flex-wrap items-center gap-2 border-b bg-background pt-2 pb-3"
         >
-          <p role="status" className="w-full min-w-0 text-sm wrap-anywhere">
+          <p ref={review} tabIndex={-1} role="status" className="w-full min-w-0 text-sm wrap-anywhere">
+            {selected.created && <span className="block">{m.library_subject_chooser_created()}</span>}
             <span className="block max-h-20 overflow-y-auto font-medium">
-              {subject.label} → {selected.title}
+              {subject.label} → {selected.distinction ?? selected.title}
             </span>
             {!destinationChanged && (
               <>
@@ -688,9 +567,270 @@ function ChooserVisit({
               ? m.library_collection_save_pending()
               : retry
                 ? m.library_selection_retry()
-                : m.library_subject_add_confirm()}
+                : selected.included
+                  ? m.library_subject_chooser_repeat()
+                  : m.library_subject_add_confirm()}
           </Button>
         </div>
+      ) : null}
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+        <h3 ref={heading} tabIndex={-1} className="mb-1 text-sm font-medium text-muted-foreground">
+          {m.library_subject_chooser_heading()}
+        </h3>
+        {createAction}
+      </div>
+      {searchable && (
+        <form
+          role="search"
+          aria-label={m.library_subject_chooser_heading()}
+          className="flex min-w-0 items-center gap-1"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void load(firstCollectionVisit(), event.currentTarget, activationDetail.current === 0, draft.trim());
+          }}
+        >
+          <Input
+            type="search"
+            autoComplete="off"
+            value={draft}
+            maxLength={mineCollectionsTitleLimit}
+            placeholder={m.library_collections_prefix()}
+            aria-label={m.library_collections_search()}
+            onChange={(event) => setDraft(event.currentTarget.value)}
+            disabled={busy || pending || !!retry}
+          />
+          {prefix && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="size-11"
+              aria-label={m.header_search_clear()}
+              disabled={busy || pending || !!retry}
+              onClick={(event) => void load(firstCollectionVisit(), event.currentTarget, event.detail === 0, '')}
+            >
+              <X aria-hidden />
+            </Button>
+          )}
+          <Button
+            type="submit"
+            variant="ghost"
+            className="size-11"
+            aria-label={m.search_submit()}
+            disabled={busy || pending || !!retry}
+          >
+            <Search aria-hidden />
+          </Button>
+        </form>
+      )}
+      {prefix && !issue && !busy && (destinations.length > 0 || page.next || page.visit.page > 1) && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {m.library_collections_matches({ title: prefix, count: destinations.length })}
+        </p>
+      )}
+      {busy ? <p role="status">{m.library_subject_chooser_preparing()}</p> : null}
+      {!hydrated && !loaded && page.generation === 0 && !busy ? (
+        <form
+          method="get"
+          action={action}
+          onSubmit={(event: FormEvent<HTMLFormElement>) => {
+            event.preventDefault();
+            void load(
+              firstCollectionVisit(),
+              event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]') ?? event.currentTarget,
+              activationDetail.current === 0,
+            );
+          }}
+        >
+          <input type="hidden" name="slot" value="collections" />
+          <Button className="ui-control" variant="outline" type="submit">
+            {m.library_subject_load_collections()}
+          </Button>
+        </form>
+      ) : null}
+      {loaded || page.generation > 0 || busy || issue ? (
+        <>
+          {issue ? (
+            <div role="alert" className="space-y-2 text-sm text-muted-foreground">
+              <p>
+                {issue === 'expired'
+                  ? m.library_subject_continuation_expired()
+                  : issue === 'closed'
+                    ? m.library_subject_closed()
+                    : m.library_subject_unavailable()}
+              </p>
+              <Button
+                className="ui-control"
+                type="button"
+                variant="outline"
+                disabled={busy || !hydrated}
+                onClick={(event) => void load(firstCollectionVisit(), event.currentTarget, event.detail === 0)}
+              >
+                {m.library_subject_continuation_restart()}
+              </Button>
+            </div>
+          ) : null}
+          {!issue && !busy && destinations.length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {page.next
+                ? m.library_subject_chooser_empty_page()
+                : page.visit.page > 1
+                  ? m.library_subject_continuation_exhausted()
+                  : prefix
+                    ? m.library_collections_no_prefix({ title: prefix })
+                    : m.library_subject_no_curated_collections()}
+            </p>
+          ) : null}
+          {!issue && destinations.length ? (
+            <ul data-collection-rows>
+              {visible.map(({ row: collection, included, count }, index) => (
+                <li key={collection.id} ref={index === 4 ? firstExtra : undefined}>
+                  <div className="flex min-w-0 items-center gap-1 py-1 sm:py-0">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      className={rowClass}
+                      type="button"
+                      aria-pressed={!addedId && selected?.id === collection.id}
+                      disabled={!canChoose || !collection.visibility}
+                      // Effect replay can advance the episode without replacing the received page.
+                      onClick={(event) => {
+                        // A previous inspection can show a different destination and audience above this review.
+                        if (inspectionRef.current) retireInspection();
+                        selectionTrigger.current = event.currentTarget;
+                        choose(collection, page, version.current);
+                      }}
+                    >
+                      <span className="grid min-w-0 flex-1 gap-0.5 wrap-anywhere">
+                        <span data-collection-title className="text-base">
+                          {collection.title}
+                        </span>
+                        {comparisons.has(collection.id) && (
+                          <span className="text-sm font-normal">{comparisons.get(collection.id)?.note}</span>
+                        )}
+                        <span className="text-sm font-normal text-muted-foreground">
+                          {audience(collection.visibility)} ·{' '}
+                          {collection.presentationLabel
+                            ? collection.presentationLabel + ' · '
+                            : collection.presentationKind === null
+                              ? m.library_collection_mixed_label() + ' · '
+                              : null}
+                          {collection.memberCount === undefined
+                            ? m.discovery_count_unavailable()
+                            : collectionItemCount(collection.memberCount, locale)}
+                        </span>
+                      </span>
+                    </Button>
+                    {included && (
+                      <a
+                        className="ui-control inline-flex max-w-[35%] shrink-0 items-center text-sm font-medium text-primary hover:underline"
+                        href={collectionFindHref(locale, collection.id, subject.id)}
+                      >
+                        {count ? m.library_subject_multiplicity({ count }) : m.library_subject_chooser_included()}
+                        <span className="sr-only">
+                          {' · '}
+                          {m.library_subject_collection_open({
+                            title: comparisons.get(collection.id)?.label ?? collection.title,
+                          })}
+                        </span>
+                        <ChevronRight aria-hidden className="size-4 shrink-0" />
+                      </a>
+                    )}
+                    <Button
+                      className="size-11 text-muted-foreground"
+                      size="sm"
+                      type="button"
+                      variant="ghost"
+                      data-collection-inspect
+                      aria-label={m.library_destination_inspect_named({
+                        title: comparisons.get(collection.id)?.label ?? collection.title,
+                      })}
+                      aria-expanded={inspected?.row === collection}
+                      disabled={!hydrated}
+                      onClick={(event) => inspect(collection, event.currentTarget)}
+                    >
+                      <Info aria-hidden className="size-4" />
+                    </Button>
+                  </div>
+                  {inspected && inspected.row === collection ? (
+                    <ReceivedCollectionDetails
+                      row={inspected.row}
+                      href={collectionFindHref(locale, inspected.row.id, subject.id)}
+                      canChoose={canChoose && !!inspected.row.visibility}
+                      onClose={() => closeInspection(inspected)}
+                      onChoose={() => {
+                        if (inspectionRef.current !== inspected) return;
+                        const keyboardChoice = activationDetail.current === 0;
+                        selectionTrigger.current = inspected.trigger;
+                        choose(inspected.row, inspected.page, inspected.episode);
+                        if (!keyboardChoice) {
+                          if (inspectionRef.current !== inspected) return;
+                          retireInspection();
+                          return;
+                        }
+                        closeInspection(inspected);
+                      }}
+                    />
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {!issue && (collapsed || page.next || page.visit.page > 1) ? (
+            <div className="mt-3 flex min-w-0 flex-wrap gap-2">
+              {collapsed && (
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  onClick={(event) => {
+                    expandFocus.current = event.detail === 0;
+                    setExpandedPage(page.generation);
+                  }}
+                >
+                  {m.library_subject_chooser_more({ count: destinations.length - visible.length })}
+                </Button>
+              )}
+              {previousCollectionVisit(page.visit) ? (
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  disabled={busy || !hydrated}
+                  onClick={(event) => {
+                    const previous = previousCollectionVisit(page.visit);
+                    if (previous) void load(previous, event.currentTarget, event.detail === 0);
+                  }}
+                >
+                  {m.library_subject_continuation_previous()}
+                </Button>
+              ) : null}
+              {page.visit.page > 1 ? (
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  disabled={busy || !hydrated}
+                  onClick={(event) => void load(firstCollectionVisit(), event.currentTarget, event.detail === 0)}
+                >
+                  {m.library_subject_continuation_restart()}
+                </Button>
+              ) : null}
+              {page.next && !issue ? (
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  disabled={busy || !hydrated}
+                  onClick={(event) =>
+                    void load(nextCollectionVisit(page.visit, page.next), event.currentTarget, event.detail === 0)
+                  }
+                >
+                  {m.library_subject_continuation_next()}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </>
       ) : null}
     </div>
   );

@@ -239,6 +239,21 @@ test('only a real count can identify an unmarked curated destination after proje
   ]);
 });
 
+test('only an exact disclosed ready preview proves inclusion, without retaining unrelated private members', () => {
+  const other = id(10);
+  const match = { subjectId: subject.id, subject: { id: subject.id } };
+  const rows = [
+    owned(1, { previewStatus: 'ready', previewMembers: [{ subjectId: other, subject: { id: other } }, match] }),
+    owned(2, { previewStatus: 'pending', previewMembers: [match] }),
+    owned(3, { previewStatus: 'ready', previewMembers: [{ ...match, subject: { id: other } }] }),
+    owned(4, { previewStatus: 'ready', previewMembers: [{ ...match, subject: null }] }),
+  ];
+  const { collections } = projectChooserPage({ collections: rows }, subject.id);
+  expect(collections.map((row) => row.previewSubjectId)).toEqual([subject.id, undefined, undefined, undefined]);
+  expect(JSON.stringify(collections)).not.toContain(other);
+  expect(projectChooserPage({ collections: rows }).collections.some((row) => row.previewSubjectId)).toBe(false);
+});
+
 test('native public count stays independent of page length, and missing count stays unknown', () => {
   expect(publicCountOf({ value: 50, exact: true })).toEqual({ kind: 'exact', value: 50 });
   expect(publicCountOf({ value: 0, exact: true })).toEqual({ kind: 'exact', value: 0 });
@@ -282,7 +297,7 @@ test('a Subject reader continues three public pages, adds a later curated Collec
   expect(panel.textContent).toContain(m.library_subject_public_collections({ count: 50 }));
   expect(panel.textContent).toContain(m.library_subject_page_rows({ count: 20 }));
   expect(panel.textContent).not.toContain(m.library_subject_public_collections({ count: 20 }));
-  expect(panel.querySelectorAll('a[href="/ja/collections/pub-1-0"]')).toHaveLength(1);
+  expect(panel.querySelectorAll(`a[href="/ja/collections/pub-1-0#find-subject-${subject.id}"]`)).toHaveLength(1);
   await click(m.library_subject_continuation_next());
   expect(publics[0]!.data).toEqual({ subjectId: subject.id, cursor: 'cursor-2' });
   await act(async () => publics[0]!.resolve(publicPage(2, 'cursor-3')));
@@ -361,7 +376,9 @@ test('a Subject reader continues three public pages, adds a later curated Collec
   const sealed = members[0]!.data;
   await act(async () => members[0]!.resolve({ result: 'added' }));
   expect(window.document.body.textContent).toContain(m.library_subject_collection_added());
-  expect(window.document.querySelector(`a[href="/ja/collections/${id(141)}"]`)).not.toBeNull();
+  expect(
+    window.document.querySelector(`a[href="/ja/collections/${id(141)}#find-subject-${subject.id}"]`),
+  ).not.toBeNull();
   const returnLink = [...window.document.querySelectorAll('a')].find(
     (node) => node.textContent?.trim() === m.library_subject_return_reader(),
   );
@@ -491,7 +508,8 @@ test('empty continuing pages, expired cursors, denied add and original retry sta
   expect(host.textContent).toContain(m.library_subject_collection_full());
   await click(m.library_subject_add_confirm());
   await act(async () => members[3]!.resolve({ result: 'added' }));
-  await click(m.library_subject_add_confirm());
+  await selectDestination('Owned 21');
+  await click(m.library_subject_chooser_repeat());
   await act(async () => members[4]!.resolve({ result: 'added' }));
   expect(members).toHaveLength(5);
   expect(members[4]!.data.collectionId).toBe(id(121));
