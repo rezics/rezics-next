@@ -21,7 +21,9 @@ const meta = {
   title: 'Realms/Realm - Readers Across Languages/Tags',
   id: 'realms-readers-across-languages-tags',
   parameters: { layout: 'fullscreen', admitted: ['realm_thread_tags'] },
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path={tagsPath} />,
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path={tagsPath} prepareFixture={prepareTagSuggestions} />
+  ),
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -42,6 +44,10 @@ export const Directory: Story = {
     await expect(tags.getByRole('link', { name: 'Monthly reading' })).toHaveAccessibleDescription(
       m.rw_discover_one_topic(),
     );
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByRole('searchbox', { name: m.realm_tags_filter_names() })).toBeVisible();
+    await expect(tags.queryByRole('searchbox')).toBeNull();
+    await expect(tags.queryByRole('button', { name: m.rwtagfind_more() })).toBeNull();
     const rows = tags.getAllByRole('listitem');
     await expect(rows).toHaveLength(6);
     const first = rows[0]!.getBoundingClientRect();
@@ -61,6 +67,7 @@ export const Selected: Story = {
 
 export const BrowseTaggedDiscussions: Story = {
   tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={tagsPath} onReady={capture} />,
   play: async (context) => {
     const tags = await directory(context);
     const tag = await tags.findByRole('link', { name: translationTag.name });
@@ -86,12 +93,23 @@ export const BrowseTaggedDiscussions: Story = {
       'href',
       expect.stringContaining(`?view=tags&tag=${translationTag.id}`),
     );
+    const search = () => canvas.findByRole('searchbox', { name: m.realm_tags_filter_titles() });
+    const original = visit!.router.state.location.publicHref;
+    await userEvent.type(await search(), 'compare{Enter}');
     const selected = translationTag.discussions[1]!;
     const title = selected.title ?? m.threads_untitled();
+    await waitFor(() => expect(canvas.queryByRole('link', { name: translationTag.discussions[0]!.title! })).toBeNull());
+    await expect(visit!.router.state.location.publicHref).toBe(original);
     const topic = canvas.getByRole('link', { name: title });
     await expect(topic).toHaveAttribute('href', threadLocation(getLocale(), selected));
     await userEvent.click(topic);
     await expect(await canvas.findByRole('heading', { level: 1, name: title })).toBeVisible();
+    visit!.router.history.back();
+    await waitFor(() => expect(canvas.getByRole('link', { name: title })).toHaveFocus());
+    await expect(await search()).toHaveValue('compare');
+    await expect(visit!.router.state.location.publicHref).toBe(original);
+    await expect(canvas.getByRole('heading', { level: 2, name: translationTag.name })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Annotated editions' })).toBeVisible();
   },
 };
 
@@ -111,6 +129,12 @@ async function activate(element: HTMLElement) {
   await expect(element).toHaveFocus();
   await userEvent.keyboard('{Enter}');
 }
+
+export const LaterTagPage: Story = {
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path={laterWindow} prepareFixture={prepareTagSuggestions} />
+  ),
+};
 
 export const DiscoverBeyondThisWindow: Story = {
   tags: ['!dev', 'interaction'],
@@ -136,12 +160,14 @@ export const DiscoverBeyondThisWindow: Story = {
         `/${getLocale()}${directoryPath}`,
       );
       await expect(visit?.router.state.location.publicHref).toBe(original);
-      return tags.getByRole('searchbox', { name: m.realm_tags_filter_names() });
+      return view.findByRole('searchbox', { name: m.realm_tags_filter_names() });
     };
 
     let filter = await windowReady();
     for (const concept of [translationTag, japaneseConcept]) {
       await userEvent.type(filter, concept.name);
+      await userEvent.keyboard('{Enter}');
+      await expect(await view.findByText(m.rwtagfind_local())).toBeVisible();
       await expect(view.queryByRole('link', { name: 'Annotated editions' })).toBeNull();
       await expect(view.queryByRole('link', { name: concept.name })).toBeNull();
       await expect(tagSuggestionQueries()).toEqual(queries);
@@ -164,7 +190,7 @@ export const DiscoverBeyondThisWindow: Story = {
           threadLocation(getLocale(), discussion),
         );
       } else {
-        const empty = await view.findByText(m.board_discussion_search_empty());
+        const empty = await view.findByText(m.realm_tags_no_discussions());
         await expect(empty).toHaveAttribute('role', 'status');
         await waitFor(() => expect(empty).toHaveFocus());
         await expect(view.queryByRole('link', { name: m.rw_discover_concept() })).toBeNull();
@@ -178,7 +204,7 @@ export const DiscoverBeyondThisWindow: Story = {
       filter = await windowReady();
       await expect(filter).toHaveValue('');
       await expect(view.queryByRole('link', { name: m.rw_discovery_qa_back() })).toBeNull();
-      await expect(view.queryByText(m.board_discussion_search_empty())).toBeNull();
+      await expect(view.queryByText(m.realm_tags_no_discussions())).toBeNull();
       await expect(tagSuggestionQueries()).toEqual(queries);
     }
   },
@@ -225,7 +251,10 @@ export const PageTagsAndDiscussionsIndependently: Story = {
       const title = discussion.title ?? m.threads_untitled();
       const topics = within(selected.getByRole('list', { name: pagingNotes.name }));
       await expect(topics.getAllByRole('listitem')).toHaveLength(1);
-      await expect(topics.getByRole('link', { name: title })).toHaveAttribute('href', threadLocation(locale, discussion));
+      await expect(topics.getByRole('link', { name: title })).toHaveAttribute(
+        'href',
+        threadLocation(locale, discussion),
+      );
 
       if (tagPage > 1) {
         await expect(list.getByRole('link', { name: m.rw_discovery_qa_first() })).toHaveAttribute(
@@ -309,7 +338,9 @@ export const WithoutGrant: Story = {
   play: async (context) => {
     const tags = await directory(context, false);
     await expect(await tags.findByText(m.realm_tags_unavailable())).toBeVisible();
-    await expect(tags.queryByRole('searchbox', { name: m.realm_tags_filter_names() })).toBeNull();
+    await expect(
+      within(context.canvasElement).queryByRole('searchbox', { name: m.realm_tags_filter_names() }),
+    ).toBeNull();
     await expect(tags.queryByRole('link', { name: translationTag.name })).toBeNull();
     await expect(within(context.canvasElement).queryByRole('region', { name: translationTag.name })).toBeNull();
   },

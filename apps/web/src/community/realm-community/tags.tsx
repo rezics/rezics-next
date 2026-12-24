@@ -53,7 +53,9 @@ function TaggedDiscussions({
   const heading = useId();
   const title = (discussion: (typeof selected.discussions)[number]) => discussion.title ?? m.threads_untitled();
   const { order, query }: TagView = view ?? { order: 'original', query: '' };
-  const { matches, control } = useTagFilter(selected.discussions, title, m.realm_tags_filter_titles(), locale, {
+  const { matches, control } = useTagFilter(selected.discussions, title, locale, {
+    active: true,
+    current,
     query,
     change: (query) => remember({ query, order }),
   });
@@ -83,7 +85,7 @@ function TaggedDiscussions({
           panelTarget={selected.name}
           disabled={!current()}
         />
-        <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-4 gap-y-2">
+        <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-4">
           <a
             className="inline-flex ui-control items-center gap-1 rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
             href={subjectHref({ id: selected.id, label: selected.name }, locale).href}
@@ -93,25 +95,23 @@ function TaggedDiscussions({
             <ArrowUpRight aria-hidden="true" className="size-3.5" />
           </a>
           <TagReference id={selected.id} path={path} current={current} />
+          {selected.discussions.length > 1 && (
+            <PageOrderSelect
+              compact
+              label={m.rw_collections_page_order()}
+              value={order}
+              orders={[
+                { value: 'original', label: m.rw_collections_original() },
+                { value: 'title', label: m.rw_collections_title() },
+              ]}
+              onChange={(value) => {
+                if (current() && value !== 'title-desc') remember({ order: value, query });
+              }}
+            />
+          )}
         </div>
       </header>
-      <div className="flex flex-wrap items-start gap-2">
-        {control && <div className="min-w-0 grow basis-60">{control}</div>}
-        {selected.discussions.length > 1 && (
-          <PageOrderSelect
-            compact
-            label={m.rw_collections_page_order()}
-            value={order}
-            orders={[
-              { value: 'original', label: m.rw_collections_original() },
-              { value: 'title', label: m.rw_collections_title() },
-            ]}
-            onChange={(value) => {
-              if (current() && value !== 'title-desc') remember({ order: value, query });
-            }}
-          />
-        )}
-      </div>
+      {control}
       {matches.length ? (
         <FeedRows aria-label={selected.name}>
           {positions
@@ -274,7 +274,7 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
         <div
           className={cn(
             'grid min-w-0 items-start gap-8',
-            address.tag && '@3xl/discovery:grid-cols-[minmax(0,1.2fr)_minmax(19rem,0.8fr)]',
+            page.selection && '@3xl/discovery:grid-cols-[minmax(0,1.2fr)_minmax(19rem,0.8fr)]',
           )}
           onClick={(event) => {
             const link = event.target instanceof Element ? event.target.closest('a[aria-current="true"]') : null;
@@ -318,9 +318,9 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
                   role="status"
                   tabIndex={-1}
                   data-discovery-heading="results"
-                  className="scroll-my-28 text-sm text-muted-foreground"
+                  className="max-w-prose scroll-my-28 rounded-sm text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                 >
-                  {m.board_discussion_search_empty()}
+                  {m.realm_tags_no_discussions()}
                 </p>
               )}
             </div>
@@ -331,6 +331,7 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
             address={address}
             locale={locale}
             previous={trail.previousTags}
+            filter={{ query: trail.directory, change: trail.rememberDirectory }}
             current={resultCurrent}
           />
         </div>

@@ -13,7 +13,7 @@ import { realmTagAddress, tagsHref, type RealmTagAddress } from './tag-address';
 
 const depth = 8;
 export type TagView = { order: 'original' | 'title'; query: string };
-type Trail = { view?: TagView; tags: readonly string[]; results: readonly string[] };
+type Trail = { directory?: string; view?: TagView; tags: readonly string[]; results: readonly string[] };
 type Entry = { href: string; trail: Trail };
 type History = {
   router: AnyRouter;
@@ -110,14 +110,14 @@ export function useTagTrail(options: {
   }, [retired, history, router, key]);
 
   const [, refresh] = useReducer((value: number) => value + 1, 0);
-  function remember(view: TagView) {
-    if (!key || !reader || !page?.selection || !current()) return;
+  function remember(update: { view: TagView } | { directory: string }) {
+    if (!key || !reader || !page || ('view' in update && !page.selection) || !current()) return;
     const active = histories.get(client);
     const store =
       active?.owner === owner && active.reader === reader && active.router === router
         ? active
         : start(client, router, reader, owner);
-    storeEntry(store, key, location.publicHref, { tags: trail?.tags ?? [], results: trail?.results ?? [], view });
+    storeEntry(store, key, location.publicHref, { tags: [], results: [], ...trail, ...update });
     refresh();
   }
 
@@ -135,7 +135,12 @@ export function useTagTrail(options: {
         ? move(trail?.results ?? [], address.threadCursor, target.threadCursor, page.selection.nextThreadCursor)
         : [];
     const view = page.selection && page.selection.id === target.tag ? trail?.view : undefined;
-    if (!tags.length && !results.length && !view) return visit(event);
+    // Carry a local filter back to its matching directory row. A global suggestion can be absent here.
+    const sameDirectory = address.tagCursor === target.tagCursor;
+    const localSelection = !address.tag && link?.hasAttribute('data-discovery-heading');
+    const directory =
+      sameDirectory && (!target.tag || target.tag === address.tag || localSelection) ? trail?.directory : undefined;
+    if (!tags.length && !results.length && !view && !directory) return visit(event);
 
     // Transfer operands only to the exact new entry. A direct visit to its URL has no predecessor.
     const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
@@ -157,6 +162,7 @@ export function useTagTrail(options: {
         return;
       const active = history ?? start(client, router, reader, owner);
       const next: Trail = { tags, results };
+      if (directory) next.directory = directory;
       if (view) next.view = address.threadCursor === target.threadCursor ? view : { ...view, query: '' };
       storeEntry(active, destination, href, next);
     });
@@ -172,7 +178,9 @@ export function useTagTrail(options: {
 
   return {
     view: trail?.view,
-    remember,
+    remember: (view: TagView) => remember({ view }),
+    directory: trail?.directory ?? '',
+    rememberDirectory: (directory: string) => remember({ directory }),
     previousTags: page ? trail?.tags.at(-1) : undefined,
     previousResults: page?.selection ? trail?.results.at(-1) : undefined,
     follow,
