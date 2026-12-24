@@ -71,7 +71,7 @@ test('current rows carry ban consequences while historical receipts preserve pen
   if (!accepted.ok) throw new Error('Ban was not accepted');
   const pending = renderToStaticMarkup(createElement(RealmBanOutcome, { result: accepted }));
   expect(pending).toContain(m.realm_bans_details_banned_heading());
-  expect(pending).toContain(m.realm_bans_receipt_previous());
+  expect(pending).toContain(m.realm_bans_receipt_latest());
   expect(pending).toContain(m.realm_bans_removal_pending());
   expect(pending).not.toContain(m.realm_bans_active());
   const first = await loadRealmBans(client, request(), {}, { realmId });
@@ -105,7 +105,7 @@ test('current rows carry ban consequences while historical receipts preserve pen
   if (!lifted.ok) throw new Error('Unban was not accepted');
   const admission = renderToStaticMarkup(createElement(RealmBanOutcome, { result: lifted }));
   expect(admission).toContain(m.realm_bans_details_lifted_heading());
-  expect(admission).toContain(m.realm_bans_receipt_previous());
+  expect(admission).toContain(m.realm_bans_receipt_latest());
   expect(await loadRealmBans(client, request(), {}, { realmId })).toEqual(empty);
   expect(requests.map((item) => item.method)).toEqual(['GET', 'PUT', 'GET', 'GET', 'DELETE', 'GET']);
 });
@@ -412,7 +412,7 @@ test('A Realm moderator selects a current account by exact handle or same-site p
     expect(writes()[0]!.headers.get('idempotency-key')).toBe(writes()[1]!.headers.get('idempotency-key'));
     expect(await writes()[1]!.clone().json()).toEqual({ reason: ban.reason });
     expect(host.textContent).toContain(m.realm_bans_details_banned_heading());
-    expect(host.textContent).toContain(m.realm_bans_receipt_previous());
+    expect(host.textContent).toContain(m.realm_bans_receipt_latest());
     expect(host.textContent).not.toContain(m.realm_bans_active());
     // Unban still addresses the returned native row, without a public identity read.
     await click(m.realm_bans_unban());

@@ -6,6 +6,7 @@ import {
   interfaceRealmId,
   interfaceRealmTitle,
 } from '../../../kernel/fake/realm-home-interface';
+import { prepareBanReview } from '../../../kernel/fake/ban-review';
 import { realmBanOperatorId } from '../../../kernel/fake/realm-home-interface-settings';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, PatternStory } from '../../page';
@@ -32,17 +33,7 @@ export const ManagementJourney: Story = {
       </AppShell>
     </PatternStory>
   ),
-  play: async (context) => {
-    await banAndUnban(context);
-    const receipt = within(context.canvasElement).getByRole('status', { name: m.realm_bans_details_lifted_heading() });
-    await expect(
-      within(receipt).getByRole('heading', { level: 3, name: m.realm_bans_details_lifted_heading() }),
-    ).toBeVisible();
-    const account = within(receipt).getByText(exampleAccountId, { exact: true });
-    await expect(account).toBeVisible();
-    await expect(account.closest('details')).toBeNull();
-    await expect(receipt.querySelector('dt')).toHaveTextContent(m.realm_bans_details_account());
-  },
+  play: banAndUnban,
 };
 
 const publicPath = `/realms/by-address/${interfaceRealmAddress}`;
@@ -100,4 +91,12 @@ export const DirectWithoutGrant: Story = {
     await expect(view.queryByRole('button', { name: m.realm_bans_target_lookup(), hidden: true })).toBeNull();
     await expect(view.getByRole('link', { name: m.rw_realm_view() })).toBeVisible();
   },
+};
+
+/** Enter the second membership. One unban response is lost so the same command can be retried. */
+export const FromYourRealms: Story = {
+  beforeEach: prepareBanReview,
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" accountId={realmBanOperatorId} path="/realms" />
+  ),
 };

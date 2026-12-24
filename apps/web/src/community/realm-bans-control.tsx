@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   useCallback,
   useEffect,
@@ -38,15 +38,15 @@ import {
 } from './realm-ban-current';
 import {
   realmBanActionClass,
+  RealmBanIdentity,
   RealmBanEpisodeIdentity,
   RealmBanEpisodeView,
   RealmBanExpiryTime,
-  RealmBanNativeAdvice,
 } from './realm-ban-current-view';
 import { useCommunityManagementAdmission } from './community-management';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { useMemberRefreshBlock, type SelectedRealmMember } from './members/selected-account';
-import { ManagementRow, ManagementReview } from './members/management-ui';
+import { ManagementField, ManagementReference, ManagementRow, ManagementReview } from './members/management-ui';
 
 export type RealmBansControlProps = {
   realmId: string;
@@ -66,9 +66,15 @@ export type RealmBansControlProps = {
 export function RealmBanOutcome({
   result,
   boundaryId,
+  latest = true,
+  peers = [],
+  inspect,
 }: {
   result: Extract<BanWriteResult, { ok: true }>;
   boundaryId?: string;
+  latest?: boolean;
+  peers?: readonly string[];
+  inspect?: (accountId: string) => void;
 }) {
   const id = useId();
   const accountId = result.action === 'ban' ? result.ban.accountId : result.accountId;
@@ -79,40 +85,43 @@ export function RealmBanOutcome({
       id={boundaryId}
       tabIndex={boundaryId ? -1 : undefined}
       data-slot="realm-ban-outcome"
-      aria-labelledby={`${id}-account`}
-      className="min-w-0 space-y-3 wrap-anywhere p-4 text-sm"
+      aria-labelledby={id}
+      className="min-w-0 scroll-my-24 space-y-3 wrap-anywhere px-1 py-4 text-sm"
     >
-      <ContentItemHeading level={3} id={`${id}-account`} className="whitespace-normal font-medium">
-        {result.action === 'ban' ? m.realm_bans_details_banned_heading() : m.realm_bans_details_lifted_heading()}
-      </ContentItemHeading>
-      <dl className="min-w-0 space-y-3">
-        <div>
-          <dt className="font-medium">{m.realm_bans_details_account()}</dt>
-          <dd className="wrap-anywhere">
-            <bdi>{accountId}</bdi>
-          </dd>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        <div className="min-w-0 basis-36">
+          <p className="text-xs text-muted-foreground">
+            {latest ? m.realm_bans_receipt_latest() : m.realm_bans_receipt_previous()}
+          </p>
+          <ContentItemHeading level={3} id={id} className="whitespace-normal text-base font-semibold">
+            {result.action === 'ban' ? m.realm_bans_details_banned_heading() : m.realm_bans_details_lifted_heading()}
+          </ContentItemHeading>
         </div>
-        {result.action === 'ban' ? (
-          <>
-            <BanModeratorIdentity actor={result.ban.actor} />
-            <div>
-              <dt className="font-medium">{m.realm_bans_details_reason()}</dt>
-              <dd className="whitespace-pre-wrap wrap-anywhere">{result.ban.reason || m.realm_bans_no_reason()}</dd>
-            </div>
-            <div>
-              <dt className="font-medium">{m.realm_bans_details_at()}</dt>
-              <dd>
-                <time dateTime={result.ban.at} dir="ltr" className="wrap-anywhere">
-                  {result.ban.at.replace('T', ' ').replace(/Z$/, '')} UTC
-                </time>
-              </dd>
-            </div>
-            <BanExpiryDetail expiresAt={result.ban.expiresAt} />
-          </>
+        <span id={`${id}-account`}>
+          <RealmBanIdentity accountId={accountId} peers={peers} />
+        </span>
+        {inspect ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control sm:ms-auto"
+            aria-describedby={`${id}-account`}
+            onClick={() => inspect(accountId)}
+          >
+            {m.realm_bans_receipt_check()}
+          </Button>
         ) : null}
-      </dl>
-      <p>{m.realm_bans_receipt_previous()}</p>
-      {result.action === 'ban' && result.ban.workflowId !== null ? <p>{m.realm_bans_removal_pending()}</p> : null}
+      </div>
+      {result.action === 'ban' ? (
+        <>
+          <NativeDisclosure label={m.realm_bans_receipt_details()}>
+            <RealmBanEpisodeView ban={result.ban} peers={peers} />
+          </NativeDisclosure>
+          {result.ban.workflowId !== null ? (
+            <p className="max-w-prose text-muted-foreground">{m.realm_bans_removal_pending()}</p>
+          ) : null}
+        </>
+      ) : null}
     </ContentItemFrame>
   );
 }
@@ -155,15 +164,6 @@ function BanExpiryField({
         {m.realm_bans_expiry_help()}
       </p>
     </Field>
-  );
-}
-
-function BanModeratorIdentity({ actor }: { actor: string | null }) {
-  return (
-    <div>
-      <dt className="font-medium">{m.realm_bans_details_moderator()}</dt>
-      <dd className="wrap-anywhere">{actor ? <bdi>{actor}</bdi> : m.realm_bans_moderator_erased()}</dd>
-    </div>
   );
 }
 
@@ -266,7 +266,6 @@ type BanReviewIntent = {
 type BanFocusRecovery = {
   review: BanReviewIntent;
   source: HTMLButtonElement;
-  destination: 'trigger' | 'result';
   generation: number;
   sequence: number;
 };
@@ -274,7 +273,7 @@ type BanFocusRecovery = {
 type BanWindowAddress = { realmId: string; visit: number; cursor: string | undefined };
 type BanWindowDirection = 'next' | 'previous' | 'refresh' | 'restart';
 
-type PageReadFocusIntent = {
+type PageFocusIntent = {
   source: HTMLButtonElement;
   ticket: number;
   caller: number;
@@ -424,7 +423,7 @@ function RealmBansVisit({
   const pageRead = useRef<{
     cursor?: string | undefined;
     direction?: BanWindowDirection;
-    focus: PageReadFocusIntent | null;
+    focus: PageFocusIntent | null;
   }>({ focus: null });
   if (view.state === 'forbidden' || view.state === 'closed' || view.state === 'signed-out') {
     windows.current = { active: { realmId, visit: gate.id, cursor: undefined }, previous: [], discarded: false };
@@ -432,6 +431,9 @@ function RealmBansVisit({
   }
   const pageHeading = useRef<HTMLHeadingElement>(null);
   const currentListHeading = useRef<HTMLHeadingElement>(null);
+  const banForm = useRef<HTMLDetailsElement>(null);
+  const writeFocus = useRef<PageFocusIntent | null>(null);
+  const inspectAccount = useRef<((accountId: string) => void) | null>(null);
   const reasonField = useRef<HTMLTextAreaElement>(null);
   const banTrigger = useRef<HTMLButtonElement>(null);
   const restartAction = useRef<HTMLButtonElement>(null);
@@ -443,16 +445,13 @@ function RealmBansVisit({
     pageRead.current.focus?.controller.abort();
   }
 
-  function createPageReadFocusIntent(
-    source: HTMLButtonElement,
-    ticket: number,
-    readGeneration: number,
-  ): PageReadFocusIntent {
+  function createPageFocusIntent(source: HTMLButtonElement, ticket: number, readGeneration: number): PageFocusIntent {
     const controller = new AbortController();
     const focus = { source, ticket, caller: gate.id, generation: readGeneration, realmId, controller };
     controller.signal.addEventListener(
       'abort',
       () => {
+        if (writeFocus.current === focus) writeFocus.current = null;
         if (pageRead.current.focus === focus) pageRead.current = { ...pageRead.current, focus: null };
       },
       { once: true },
@@ -475,11 +474,17 @@ function RealmBansVisit({
     return focus;
   }
 
-  useLayoutEffect(() => () => pageRead.current.focus?.controller.abort(), [gate]);
+  useLayoutEffect(
+    () => () => {
+      pageRead.current.focus?.controller.abort();
+      writeFocus.current?.controller.abort();
+    },
+    [gate],
+  );
 
   useLayoutEffect(() => {
-    const focus = pageRead.current.focus;
-    if (!focus || view.state === 'loading') return;
+    const focus = writeFocus.current ?? pageRead.current.focus;
+    if (!focus || busy || view.state === 'loading') return;
     if (
       focus.generation !== generation.current ||
       focus.caller !== gate.id ||
@@ -495,10 +500,17 @@ function RealmBansVisit({
       focus.controller.abort();
       return;
     }
-    const boundary = view.state === 'ready' ? pageHeading.current : (retryReadAction.current ?? restartAction.current);
+    const boundary =
+      focus === writeFocus.current
+        ? (document.getElementById(`${id}-outcome`) ??
+          document.getElementById(`${id}-target-status`) ??
+          pageHeading.current)
+        : view.state === 'ready'
+          ? pageHeading.current
+          : (retryReadAction.current ?? restartAction.current);
     focus.controller.abort();
     if (boundary?.isConnected) boundary.focus();
-  }, [view, visible, gate, realmId]);
+  }, [view, visible, busy, result, gate, realmId, id]);
 
   useLayoutEffect(() => {
     const request = focusRecovery.current;
@@ -522,17 +534,13 @@ function RealmBansVisit({
       return;
     }
     const destination =
-      request.destination === 'trigger'
-        ? review.action === 'ban'
-          ? selectedNow.current?.account.id === review.target ||
-            (selectedMember !== undefined && selectedMember.accountId === review.target && selectedMember.current())
-            ? review.trigger
-            : null
-          : view.state === 'ready'
-            ? review.trigger
-            : null
-        : result?.ok && (result.action === 'ban' ? result.ban.accountId : result.accountId) === review.target
-          ? document.getElementById(`${id}-outcome`)
+      review.action === 'ban'
+        ? selectedNow.current?.account.id === review.target ||
+          (selectedMember !== undefined && selectedMember.accountId === review.target && selectedMember.current())
+          ? review.trigger
+          : null
+        : view.state === 'ready'
+          ? review.trigger
           : null;
     focusRecovery.current = null;
     const boundary = destination?.isConnected
@@ -580,13 +588,12 @@ function RealmBansVisit({
   function recoverFocus(
     review: BanReviewIntent,
     source: HTMLButtonElement,
-    destination: BanFocusRecovery['destination'],
     generation: number,
     sourceWasFocused: boolean,
   ) {
     const sequence = ++reviewSequence.current;
     completedReview.current = sourceWasFocused ? review : null;
-    focusRecovery.current = sourceWasFocused ? { review, source, destination, generation, sequence } : null;
+    focusRecovery.current = sourceWasFocused ? { review, source, generation, sequence } : null;
     setFocusRevision(sequence);
   }
 
@@ -660,7 +667,9 @@ function RealmBansVisit({
       pageRead.current = { cursor, direction, focus: null };
       const ticket = gate.ticket();
       const current = ++generation.current;
-      if (focusSource) pageRead.current.focus = createPageReadFocusIntent(focusSource, ticket, current);
+      // Keep the command's focus intent through its single automatic reread.
+      if (writeFocus.current) writeFocus.current.generation = current;
+      if (focusSource) pageRead.current.focus = createPageFocusIntent(focusSource, ticket, current);
       const owns = () => gate.owns(ticket) && generation.current === current;
       invalidateTarget();
       unbanReview.current = null;
@@ -727,6 +736,7 @@ function RealmBansVisit({
     const source = keyboardActivationSource(event);
     departure.requestNavigation(() => {
       if (!gate.owns(ticket) || working.current || uncertain.current) return;
+      setResult(null);
       void refresh(cursor, source && document.activeElement === source ? source : undefined, direction);
     });
   }
@@ -741,7 +751,7 @@ function RealmBansVisit({
     };
   }, [initial, refresh]);
 
-  function acquire() {
+  function acquire(source?: HTMLButtonElement) {
     if (
       !gate.current() ||
       working.current ||
@@ -754,6 +764,10 @@ function RealmBansVisit({
     const ticket = gate.ticket();
     const readGeneration = generation.current;
     working.current = operation;
+    // A disabled confirmation can lose DOM focus as soon as the request starts.
+    if (source && document.activeElement === source)
+      writeFocus.current = createPageFocusIntent(source, ticket, readGeneration);
+    setResult(null);
     setBusy(true);
     return {
       owns: () => gate.owns(ticket) && working.current === operation && generation.current === readGeneration,
@@ -765,13 +779,8 @@ function RealmBansVisit({
     };
   }
 
-  async function send(
-    input: BanWriteInput,
-    operation: NonNullable<ReturnType<typeof acquire>>,
-    origin?: { review: BanReviewIntent; source: HTMLButtonElement },
-  ) {
+  async function send(input: BanWriteInput, operation: NonNullable<ReturnType<typeof acquire>>) {
     if (!operation.owns()) return;
-    setResult(null);
     let next: BanWriteResult;
     try {
       await Promise.resolve();
@@ -781,21 +790,14 @@ function RealmBansVisit({
       next = { ok: false, reason: 'unavailable' };
     }
     if (!operation.owns()) return;
-    const restoreResultFocus =
-      next.ok &&
-      origin !== undefined &&
-      origin.review.target === input.accountId &&
-      matchesReview(origin.review, input.action, input.accountId) &&
-      (origin.review.action === 'ban' ? banReview.current : unbanReview.current) === origin.review &&
-      document.activeElement === origin.source;
     if (next.ok) {
       // Copy native acceptance before retaining it across subsequent commands.
       const accepted = Object.freeze(
         next.action === 'ban' ? { ...next, ban: Object.freeze({ ...next.ban }) } : { ...next },
       );
       setReceipts((previous) => [
-        ...previous.filter((receipt) => receipt.result.action !== accepted.action),
         { input, result: accepted },
+        ...previous.filter((receipt) => receipt.result.action !== accepted.action),
       ]);
       setResult(accepted);
     } else {
@@ -812,6 +814,7 @@ function RealmBansVisit({
       unbanReview.current = null;
       setConfirm(null);
       if (input.action === 'ban') {
+        if (banForm.current) banForm.current.open = false;
         invalidateTarget();
         setQuery('');
         setReason('');
@@ -819,7 +822,6 @@ function RealmBansVisit({
       }
       operation.release();
       await refresh();
-      if (origin) recoverFocus(origin.review, origin.source, 'result', generation.current, restoreResultFocus);
     } else if (next.reason === 'forbidden' || next.reason === 'signed-out' || next.reason === 'closed') {
       setReceipts([]);
       invalidateTarget();
@@ -833,14 +835,14 @@ function RealmBansVisit({
     }
   }
 
-  async function change(input: BanWriteInput, origin?: { review: BanReviewIntent; source: HTMLButtonElement }) {
+  async function change(input: BanWriteInput, source: HTMLButtonElement) {
     if (uncertain.current && uncertain.current !== input) return;
-    const operation = acquire();
+    const operation = acquire(source);
     if (!operation) return;
     // The uncertain command is immutable and is retried only by explicit activation.
     const command = Object.freeze({ ...input });
     try {
-      await send(command, operation, origin);
+      await send(command, operation);
     } finally {
       operation.release();
     }
@@ -904,7 +906,7 @@ function RealmBansVisit({
       !matchesReview(review, 'ban', selected.account.id)
     )
       return;
-    const operation = acquire();
+    const operation = acquire(source);
     if (!operation) return;
     const reviewed = selected;
     const command = Object.freeze({
@@ -944,7 +946,7 @@ function RealmBansVisit({
       }
       setTarget(current);
       // The same synchronous owner covers revalidation through the final send.
-      await send(command, operation, { review, source });
+      await send(command, operation);
     } finally {
       operation.release();
     }
@@ -1025,8 +1027,48 @@ function RealmBansVisit({
     !result.ok &&
     result.reason === view.state &&
     (view.state === 'forbidden' || view.state === 'signed-out' || view.state === 'closed');
+  const peers = [
+    ...(selectedMember?.realmId === realmId ? [selectedMember.accountId] : []),
+    ...(view.state === 'ready'
+      ? view.page.items.flatMap(({ accountId, actor }) => (actor ? [accountId, actor] : [accountId]))
+      : []),
+    ...receipts.flatMap(({ result }) =>
+      result.action === 'ban'
+        ? [result.ban.accountId, ...(result.ban.actor ? [result.ban.actor] : [])]
+        : [result.accountId],
+    ),
+  ];
+  // Only identify an uncertain unban from the exact episode still disclosed in this window.
+  const retryBan =
+    retry?.action === 'unban' && view.state === 'ready'
+      ? view.page.items.find(
+          (ban) => ban.accountId === retry.accountId && realmBanEpisodeForUnban(ban, realmId) === retry.expectedEpisode,
+        )
+      : undefined;
   const validExpiryDraft = realmBanExpiryFromDraft(expiryDraft) !== null;
   if (!visible || !gate.current()) return null;
+  const banFields = (
+    <>
+      <Field>
+        <FieldLabel htmlFor={`${id}-reason`}>{m.realm_bans_reason()}</FieldLabel>
+        <Textarea
+          ref={reasonField}
+          id={`${id}-reason`}
+          className="min-w-0 max-w-full"
+          maxLength={1024}
+          value={reason}
+          disabled={disabled}
+          onChange={(event) => editBanDraft(() => setReason(event.target.value))}
+        />
+      </Field>
+      <BanExpiryField
+        id={`${id}-ban-expiry`}
+        value={expiryDraft}
+        disabled={disabled}
+        onChange={(value) => editBanDraft(() => setExpiryDraft(value))}
+      />
+    </>
+  );
   return (
     <section
       aria-labelledby={`${id}-title`}
@@ -1056,22 +1098,68 @@ function RealmBansVisit({
               {m.realm_bans_refresh()}
             </Button>
           ) : null}
-          <Button
-            ref={restartAction}
-            type="button"
-            variant="outline"
-            className={realmBanActionClass}
-            disabled={disabled || view.state === 'loading'}
-            onClick={(event) => browse('restart', undefined, event)}
-          >
-            {m.realm_bans_restart()}
-          </Button>
+          {view.state !== 'ready' || windows.current.active.cursor ? (
+            <Button
+              ref={restartAction}
+              type="button"
+              variant="outline"
+              className={realmBanActionClass}
+              disabled={disabled || view.state === 'loading'}
+              onClick={(event) => browse('restart', undefined, event)}
+            >
+              {m.realm_bans_restart()}
+            </Button>
+          ) : null}
         </div>
       </div>
       {busy ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.realm_bans_loading()}
         </p>
+      ) : null}
+      {result && !result.ok && !writeDenied ? (
+        <div
+          role="alert"
+          tabIndex={-1}
+          id={`${id}-outcome`}
+          className="scroll-my-24 space-y-3 rounded-xl border border-destructive/30 p-4 text-sm"
+        >
+          <p>{writeMessage(result.reason)}</p>
+          {retry ? (
+            <>
+              <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
+                <p>{retry.action === 'ban' ? m.realm_bans_ban() : m.realm_bans_unban()}</p>
+                {retry.action === 'ban' && selected?.account.id === retry.accountId ? (
+                  <TargetPreview target={selected} />
+                ) : null}
+                <RealmBanIdentity
+                  accountId={retry.accountId}
+                  identity={retryBan?.account ? { ...retryBan.account, destination: null } : null}
+                  exact
+                />
+                {retry.action === 'ban' ? (
+                  <>
+                    <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                      {m.realm_bans_reason()}: {retry.reason || m.realm_bans_no_reason()}
+                    </p>
+                    <dl>
+                      <BanExpiryDetail expiresAt={retry.expiresAt} />
+                    </dl>
+                  </>
+                ) : null}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                className={realmBanActionClass}
+                disabled={busy || view.state !== 'ready'}
+                onClick={(event) => void change(retry, event.currentTarget)}
+              >
+                {m.realm_bans_retry()}
+              </Button>
+            </>
+          ) : null}
+        </div>
       ) : null}
       {view.state !== 'ready' ? (
         <div className="space-y-3 rounded-xl bg-muted/40 p-4">
@@ -1094,447 +1182,71 @@ function RealmBansVisit({
             </Button>
           ) : null}
         </div>
-      ) : (
+      ) : null}
+      {receipts.length > 0 && (view.state === 'ready' || view.state === 'loading' || view.state === 'unavailable') ? (
+        <div className="divide-y border-t">
+          {receipts.map((receipt, index) => (
+            <RealmBanOutcome
+              key={receipt.input.idempotencyKey}
+              result={receipt.result}
+              latest={index === 0}
+              peers={peers}
+              {...(receipt.result === result ? { boundaryId: `${id}-outcome` } : {})}
+              {...(view.state === 'ready' &&
+              !disabled &&
+              inspect !== unavailableRealmBanCurrent &&
+              (index === 0 || receipt.input.accountId !== receipts[0]?.input.accountId)
+                ? { inspect: (accountId: string) => inspectAccount.current?.(accountId) }
+                : {})}
+            />
+          ))}
+        </div>
+      ) : null}
+      {view.state === 'ready' ? (
         <>
-          <div className="min-w-0 divide-y divide-border border-y border-border">
-            <details className="min-w-0 open:pb-4">
-              <NativeDisclosureSummary
-                id={`${id}-authoring-context`}
-                className="min-h-11 cursor-pointer content-center whitespace-normal wrap-anywhere font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                {m.realm_bans_ban()}
-              </NativeDisclosureSummary>
-              <section aria-labelledby={`${id}-authoring-context`} className="min-w-0 space-y-4 pt-3">
-                <p className="max-w-prose text-sm text-muted-foreground">{m.realm_bans_help()}</p>
-                <form
-                  className="min-w-0 max-w-xl space-y-4"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    const expiresAt = realmBanExpiryFromDraft(expiryNow.current);
-                    if (
-                      expiresAt !== null &&
-                      gate.current() &&
-                      !working.current &&
-                      !uncertain.current &&
-                      !disabled &&
-                      selected &&
-                      banTrigger.current &&
-                      !banConfirmNow.current
-                    ) {
-                      makeReview('ban', selected.account.id, banTrigger.current, expiresAt);
-                      setBanConfirm(true);
-                    }
-                  }}
-                >
-                  <Field>
-                    <FieldLabel htmlFor={`${id}-account`}>{m.realm_bans_account()}</FieldLabel>
-                    <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
-                      <Input
-                        className="min-w-0 sm:flex-1"
-                        id={`${id}-account`}
-                        onKeyDown={(event) => {
-                          if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-                          event.preventDefault();
-                          if (!event.repeat && !lookupDisabled && !selected) void findTarget();
-                        }}
-                        required
-                        autoComplete="off"
-                        spellCheck={false}
-                        maxLength={2048}
-                        aria-invalid={target.state === 'invalid' || undefined}
-                        aria-describedby={
-                          target.state === 'invalid' ? `${id}-target-status ${id}-target-help` : `${id}-target-help`
-                        }
-                        value={query}
-                        disabled={disabled}
-                        onChange={(event) => {
-                          if (!gate.current() || working.current || uncertain.current) return;
-                          invalidateTarget();
-                          setQuery(event.target.value);
-                        }}
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={realmBanActionClass}
-                        disabled={lookupDisabled}
-                        onClick={() => void findTarget()}
-                      >
-                        {m.realm_bans_target_lookup()}
-                      </Button>
-                    </div>
-                    <p id={`${id}-target-help`} className="text-sm text-muted-foreground">
-                      {m.realm_bans_target_help()}
-                    </p>
-                  </Field>
-                  {target.state === 'ready' ? (
-                    <div className="space-y-3">
-                      <TargetPreview target={target.target} />
-                      {selected ? (
-                        <p role="status" className="text-sm">
-                          {m.realm_bans_target_selected()}
-                        </p>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className={realmBanActionClass}
-                          disabled={disabled}
-                          onClick={() => {
-                            if (!gate.current() || working.current || uncertain.current) return;
-                            if (renderIntent !== intent.current || renderGeneration !== generation.current) return;
-                            intent.current++;
-                            reviewSequence.current++;
-                            focusRecovery.current = null;
-                            completedReview.current = null;
-                            setSelected(target.target);
-                            setBanConfirm(false);
-                            reasonField.current?.focus();
-                          }}
-                        >
-                          {m.realm_bans_target_select()}
-                        </Button>
-                      )}
-                    </div>
-                  ) : target.state !== 'idle' ? (
-                    <p id={`${id}-target-status`} role="status" className="text-sm">
-                      {targetMessage(target.state)}
-                    </p>
-                  ) : null}
-                  <Field>
-                    <FieldLabel htmlFor={`${id}-reason`}>{m.realm_bans_reason()}</FieldLabel>
-                    <Textarea
-                      ref={reasonField}
-                      id={`${id}-reason`}
-                      className="min-w-0 max-w-full"
-                      maxLength={1024}
-                      value={reason}
-                      disabled={disabled}
-                      onChange={(event) => editBanDraft(() => setReason(event.target.value))}
-                    />
-                  </Field>
-                  <BanExpiryField
-                    id={`${id}-ban-expiry`}
-                    value={expiryDraft}
-                    disabled={disabled}
-                    onChange={(value) => editBanDraft(() => setExpiryDraft(value))}
-                  />
-                  <Button
-                    ref={banTrigger}
-                    type="submit"
-                    className={realmBanActionClass}
-                    disabled={disabled || !selected || target.state !== 'ready' || !validExpiryDraft}
-                  >
-                    {m.realm_bans_ban()}
-                  </Button>
-                  {banConfirm && selected ? (
-                    <ManagementReview
-                      title={m.realm_bans_ban_confirm()}
-                      destructive
-                      aria-labelledby={`${id}-ban-confirm`}
-                    >
-                      <ContentItemHeading
-                        level={3}
-                        id={`${id}-ban-confirm`}
-                        className="line-clamp-none font-medium leading-6"
-                      >
-                        {m.realm_bans_ban_confirm()}
-                      </ContentItemHeading>
-                      <TargetPreview target={selected} headingLevel={4} />
-                      <dl className="min-w-0 text-sm">
-                        <div>
-                          <dt className="font-medium">{m.realm_bans_details_account()}</dt>
-                          <dd className="wrap-anywhere">
-                            <bdi>{selected.account.id}</bdi>
-                          </dd>
-                        </div>
-                      </dl>
-                      <p className="whitespace-pre-wrap wrap-anywhere text-sm">{reason || m.realm_bans_no_reason()}</p>
-                      <dl className="text-sm">
-                        <BanExpiryDetail expiresAt={banReview.current?.expiresAt} />
-                      </dl>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          className={realmBanActionClass}
-                          disabled={disabled}
-                          onClick={(event) => void submitBan(event.currentTarget)}
-                        >
-                          {m.realm_bans_confirm_ban()}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className={realmBanActionClass}
-                          disabled={disabled}
-                          onClick={(event) => {
-                            const review = banReview.current;
-                            if (
-                              gate.current() &&
-                              !working.current &&
-                              review &&
-                              matchesReview(review, 'ban', selected.account.id)
-                            ) {
-                              const focused = document.activeElement === event.currentTarget;
-                              banReview.current = null;
-                              intent.current++;
-                              recoverFocus(review, event.currentTarget, 'trigger', generation.current, focused);
-                              setBanConfirm(false);
-                            }
-                          }}
-                        >
-                          {m.realm_bans_cancel()}
-                        </Button>
-                      </div>
-                    </ManagementReview>
-                  ) : null}
-                </form>
-              </section>
-            </details>
-            <details className="min-w-0 open:pb-4">
-              <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center whitespace-normal wrap-anywhere font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                {m.realm_bans_inspect_heading()}
-              </NativeDisclosureSummary>
-              <div className="min-w-0 pt-3">
-                <RealmBanCurrentControl
-                  key={renderGeneration}
-                  realmId={realmId}
-                  inspect={inspect}
-                  cursor={pageRead.current.cursor}
-                  gate={gate}
-                  disabled={disabled}
-                  unban={(observation, trigger, source) => {
-                    const expectedEpisode = realmBanEpisodeForUnban(observation.ban, realmId);
-                    if (
-                      !expectedEpisode ||
-                      !gate.current() ||
-                      working.current ||
-                      uncertain.current ||
-                      renderGeneration !== generation.current ||
-                      observation.input.realmId !== realmId ||
-                      observation.input.cursor !== pageRead.current.cursor ||
-                      observation.ban.accountId !== observation.input.accountId
-                    )
-                      return;
-                    const review = makeReview('unban', observation.input.accountId, trigger);
-                    void change(
-                      {
-                        realmId,
-                        accountId: observation.input.accountId,
-                        action: 'unban',
-                        expectedEpisode,
-                        reason: '',
-                        idempotencyKey: crypto.randomUUID(),
-                      },
-                      { review, source },
-                    );
-                  }}
-                />
-              </div>
-            </details>
-          </div>
-          <section aria-labelledby={`${id}-current-heading`} className="min-w-0 space-y-4">
-            <h3 ref={currentListHeading} tabIndex={-1} id={`${id}-current-heading`} className="font-semibold">
-              {m.realm_bans_current()}
-            </h3>
-            {view.page.items.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{m.realm_bans_empty()}</p>
-            ) : (
-              <ul role="list" aria-label={m.realm_bans_current()} className="min-w-0">
-                {view.page.items.map((ban) => (
-                  <ManagementRow
-                    key={ban.accountId}
-                    title={<RealmBanEpisodeIdentity ban={ban} />}
-                    headingLevel={4}
-                    metadata={
-                      <div className="min-w-0 flex-1 space-y-3">
-                        <RealmBanEpisodeView ban={ban} includeAccount={false} />
-                        <RealmBanNativeAdvice ban={ban} realmId={realmId} />
-                      </div>
-                    }
-                    actions={
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={realmBanActionClass}
-                        disabled={disabled || !realmBanEpisodeForUnban(ban, realmId)}
-                        onClick={(event) => {
-                          if (
-                            gate.current() &&
-                            !working.current &&
-                            !uncertain.current &&
-                            renderGeneration === generation.current &&
-                            realmBanEpisodeForUnban(ban, realmId)
-                          ) {
-                            intent.current++;
-                            makeReview('unban', ban.accountId, event.currentTarget);
-                            setConfirmedEpisode(copyRealmBanEpisode(ban));
-                            setConfirm(ban.accountId);
-                          }
-                        }}
-                      >
-                        {m.realm_bans_unban()}
-                      </Button>
-                    }
-                    preview={
-                      confirm === ban.accountId ? (
-                        <ManagementReview
-                          title={m.realm_bans_unban_confirm()}
-                          aria-labelledby={`${id}-unban-${ban.accountId}`}
-                        >
-                          <ContentItemHeading
-                            level={4}
-                            id={`${id}-unban-${ban.accountId}`}
-                            className="line-clamp-none font-medium leading-6"
-                          >
-                            {m.realm_bans_unban_confirm()}
-                          </ContentItemHeading>
-                          {confirmedEpisode?.accountId === ban.accountId ? (
-                            <RealmBanEpisodeView ban={confirmedEpisode} />
-                          ) : null}
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              type="button"
-                              className={realmBanActionClass}
-                              disabled={disabled}
-                              onClick={(event) => {
-                                const review = unbanReview.current;
-                                const expectedEpisode =
-                                  confirmedEpisode?.accountId === ban.accountId
-                                    ? realmBanEpisodeForUnban(confirmedEpisode, realmId)
-                                    : undefined;
-                                if (!review || !expectedEpisode || !matchesReview(review, 'unban', ban.accountId))
-                                  return;
-                                void change(
-                                  {
-                                    realmId,
-                                    accountId: ban.accountId,
-                                    reason: '',
-                                    action: 'unban',
-                                    expectedEpisode,
-                                    idempotencyKey: crypto.randomUUID(),
-                                  },
-                                  { review, source: event.currentTarget },
-                                );
-                              }}
-                            >
-                              {m.realm_bans_confirm()}
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              className={realmBanActionClass}
-                              disabled={disabled}
-                              onClick={(event) => {
-                                const review = unbanReview.current;
-                                if (
-                                  gate.current() &&
-                                  !working.current &&
-                                  review &&
-                                  matchesReview(review, 'unban', ban.accountId)
-                                ) {
-                                  const focused = document.activeElement === event.currentTarget;
-                                  unbanReview.current = null;
-                                  intent.current++;
-                                  recoverFocus(review, event.currentTarget, 'trigger', generation.current, focused);
-                                  setConfirm(null);
-                                }
-                              }}
-                            >
-                              {m.realm_bans_cancel()}
-                            </Button>
-                          </div>
-                        </ManagementReview>
-                      ) : undefined
-                    }
-                  />
-                ))}
-              </ul>
-            )}
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className={realmBanActionClass}
-                disabled={disabled || windows.current.previous.length === 0}
-                onClick={(event) => browse('previous', windows.current.previous.at(-1)!.cursor, event)}
-              >
-                {m.realm_bans_previous()}
-              </Button>
-              {view.page.next ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={realmBanActionClass}
-                  disabled={disabled}
-                  onClick={(event) => {
-                    if (!gate.current() || generation.current !== renderGeneration) return;
-                    browse('next', view.page.next ?? undefined, event);
-                  }}
-                >
-                  {m.realm_bans_next()}
-                </Button>
-              ) : null}
-            </div>
-            {windows.current.discarded && windows.current.previous.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{m.realm_bans_history_discarded()}</p>
-            ) : null}
-          </section>
           {selectedMember && selectedMember.realmId === realmId ? (
             <section
               aria-labelledby={`${id}-selected-member-heading`}
               className="min-w-0 space-y-3 rounded-xl bg-muted/40 p-4"
             >
               <h3 id={`${id}-selected-member-heading`} className="font-semibold">
-                {m.realm_members_inspection()}
-              </h3>
-              <p className="[overflow-wrap:anywhere]">
-                <bdi>{selectedMember.label}</bdi>
-                {' · '}
-                <bdi>{selectedMember.accountId}</bdi>
-              </p>
-              <p className="text-sm text-muted-foreground">
                 {m.realm_members_selected_account_in_realm({
                   account: selectedMember.label,
                   realm: selectedMember.realmLabel,
                 })}
-              </p>
+              </h3>
+              <RealmBanIdentity accountId={selectedMember.accountId} peers={peers} />
               {selectedMember.advice.ban === 'available' ? (
-                <BanExpiryField
-                  id={`${id}-selected-expiry`}
-                  value={expiryDraft}
-                  disabled={disabled}
-                  onChange={(value) => editBanDraft(() => setExpiryDraft(value))}
-                />
-              ) : null}
-              {selectedMember.advice.ban === 'available' ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={realmBanActionClass}
-                  disabled={disabled || !validExpiryDraft}
-                  onClick={(event) => {
-                    if (!gate.current() || !selectedMember.current() || working.current || uncertain.current) return;
-                    const expiresAt = realmBanExpiryFromDraft(expiryNow.current);
-                    if (expiresAt === null) return;
-                    intent.current++;
-                    const review = makeReview('ban', selectedMember.accountId, event.currentTarget, expiresAt);
-                    const input = Object.freeze({
-                      realmId,
-                      accountId: selectedMember.accountId,
-                      reason: reasonNow.current,
-                      ...(expiresAt === undefined ? {} : { expiresAt }),
-                      action: 'ban' as const,
-                      idempotencyKey: crypto.randomUUID(),
-                    });
-                    selectedReviewIntent.current = review;
-                    selectedReviewCommand.current = { review, input };
-                    setSelectedReviewReason(input.reason);
-                    setSelectedReview('ban');
-                  }}
-                >
-                  {m.realm_bans_ban()}
-                </Button>
+                <>
+                  {banFields}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={realmBanActionClass}
+                    disabled={disabled || !validExpiryDraft}
+                    onClick={(event) => {
+                      if (!gate.current() || !selectedMember.current() || working.current || uncertain.current) return;
+                      const expiresAt = realmBanExpiryFromDraft(expiryNow.current);
+                      if (expiresAt === null) return;
+                      intent.current++;
+                      const review = makeReview('ban', selectedMember.accountId, event.currentTarget, expiresAt);
+                      const input = Object.freeze({
+                        realmId,
+                        accountId: selectedMember.accountId,
+                        reason: reasonNow.current,
+                        ...(expiresAt === undefined ? {} : { expiresAt }),
+                        action: 'ban' as const,
+                        idempotencyKey: crypto.randomUUID(),
+                      });
+                      selectedReviewIntent.current = review;
+                      selectedReviewCommand.current = { review, input };
+                      setSelectedReviewReason(input.reason);
+                      setSelectedReview('ban');
+                    }}
+                  >
+                    {m.realm_bans_ban()}
+                  </Button>
+                </>
               ) : null}
               {selectedMember.advice.unban === 'available' ? (
                 <Button
@@ -1561,26 +1273,32 @@ function RealmBansVisit({
                   <h4 id={`${id}-selected-review`} className="font-medium">
                     {selectedReview === 'ban' ? m.realm_bans_ban() : m.realm_bans_unban_confirm()}
                   </h4>
-                  <p>
-                    {m.realm_members_selected_review({
-                      action: selectedReview === 'ban' ? m.realm_bans_ban() : m.realm_bans_unban(),
-                      account: selectedMember.label,
-                      realm: selectedMember.realmLabel,
-                    })}
-                  </p>
-                  <p className="min-w-0 text-sm [overflow-wrap:anywhere]">
-                    <bdi>{selectedMember.reference}</bdi>
-                    {' · '}
-                    <bdi>{selectedMember.accountId}</bdi>
-                    {' · '}
-                    <bdi>{realmId}</bdi>
-                  </p>
+                  <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
+                    <ManagementField label={m.realm_bans_details_account()}>
+                      <p className="flex flex-wrap gap-x-2">
+                        <bdi>{selectedMember.label}</bdi>
+                        {selectedMember.reference !== selectedMember.accountId &&
+                        selectedMember.reference !== selectedMember.label ? (
+                          <bdi>{selectedMember.reference}</bdi>
+                        ) : null}
+                      </p>
+                      <ManagementReference>{selectedMember.accountId}</ManagementReference>
+                    </ManagementField>
+                    <ManagementField label={m.realm_review_realm()}>
+                      <p>
+                        <bdi>{selectedMember.realmLabel}</bdi>
+                      </p>
+                      <ManagementReference>{realmId}</ManagementReference>
+                    </ManagementField>
+                  </dl>
                   {selectedReview === 'ban' ? (
                     <>
-                      <p className="text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">
-                        {m.realm_bans_reason()}: {selectedReviewReason || '—'}
-                      </p>
-                      <dl className="text-sm">
+                      <dl className="space-y-2 text-sm">
+                        <ManagementField label={m.realm_bans_details_reason()}>
+                          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
+                            {selectedReviewReason || m.realm_bans_no_reason()}
+                          </p>
+                        </ManagementField>
                         <BanExpiryDetail expiresAt={selectedReviewIntent.current?.expiresAt} />
                       </dl>
                     </>
@@ -1588,7 +1306,7 @@ function RealmBansVisit({
                   {selectedReview === 'ban' ? (
                     <p className="text-sm">{m.realm_bans_help()}</p>
                   ) : selectedReviewCommand.current?.ban ? (
-                    <RealmBanEpisodeView ban={selectedReviewCommand.current.ban} />
+                    <RealmBanEpisodeView ban={selectedReviewCommand.current.ban} peers={peers} />
                   ) : null}
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -1607,7 +1325,7 @@ function RealmBansVisit({
                           !matchesReview(review, selectedReview, selectedMember.accountId)
                         )
                           return;
-                        void change(command.input, { review, source: event.currentTarget });
+                        void change(command.input, event.currentTarget);
                       }}
                     >
                       {selectedReview === 'ban' ? m.realm_bans_confirm_ban() : m.realm_bans_confirm()}
@@ -1632,7 +1350,7 @@ function RealmBansVisit({
                         selectedReviewCommand.current = null;
                         setSelectedReviewReason('');
                         intent.current++;
-                        recoverFocus(review, event.currentTarget, 'trigger', generation.current, focused);
+                        recoverFocus(review, event.currentTarget, generation.current, focused);
                         setSelectedReview(null);
                       }}
                     >
@@ -1643,50 +1361,387 @@ function RealmBansVisit({
               ) : null}
             </section>
           ) : null}
-        </>
-      )}
-      {view.state === 'ready' || view.state === 'loading' || view.state === 'unavailable'
-        ? receipts.map((receipt) => (
-            <RealmBanOutcome
-              key={receipt.input.idempotencyKey}
-              result={receipt.result}
-              {...(receipt.result === result ? { boundaryId: `${id}-outcome` } : {})}
-            />
-          ))
-        : null}
-      {result && !result.ok && !writeDenied ? (
-        <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 p-4 text-sm">
-          <p>{writeMessage(result.reason)}</p>
-          {retry ? (
-            <>
-              <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-                <p>{retry.action === 'ban' ? m.realm_bans_ban() : m.realm_bans_unban()}</p>
-                <p>
-                  {m.realm_bans_details_account()}: <bdi>{retry.accountId}</bdi>
-                </p>
-                {retry.action === 'ban' ? (
-                  <>
-                    <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">
-                      {m.realm_bans_reason()}: {retry.reason || m.realm_bans_no_reason()}
-                    </p>
-                    <dl>
-                      <BanExpiryDetail expiresAt={retry.expiresAt} />
-                    </dl>
-                  </>
+          <div className="min-w-0 divide-y divide-border border-y border-border">
+            {!selectedMember ? (
+              <details ref={banForm} className="min-w-0 open:pb-4">
+                <NativeDisclosureSummary
+                  id={`${id}-authoring-context`}
+                  className="min-h-11 cursor-pointer content-center whitespace-normal wrap-anywhere font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  {m.realm_bans_ban()}
+                </NativeDisclosureSummary>
+                <section aria-labelledby={`${id}-authoring-context`} className="min-w-0 space-y-4 pt-3">
+                  <p className="max-w-prose text-sm text-muted-foreground">{m.realm_bans_help()}</p>
+                  <form
+                    className="min-w-0 max-w-xl space-y-4"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const expiresAt = realmBanExpiryFromDraft(expiryNow.current);
+                      if (
+                        expiresAt !== null &&
+                        gate.current() &&
+                        !working.current &&
+                        !uncertain.current &&
+                        !disabled &&
+                        selected &&
+                        banTrigger.current &&
+                        !banConfirmNow.current
+                      ) {
+                        makeReview('ban', selected.account.id, banTrigger.current, expiresAt);
+                        setBanConfirm(true);
+                      }
+                    }}
+                  >
+                    <Field>
+                      <FieldLabel htmlFor={`${id}-account`}>{m.realm_bans_account()}</FieldLabel>
+                      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center">
+                        <Input
+                          className="min-w-0 sm:flex-1"
+                          id={`${id}-account`}
+                          onKeyDown={(event) => {
+                            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                            event.preventDefault();
+                            if (!event.repeat && !lookupDisabled && !selected) void findTarget();
+                          }}
+                          required
+                          autoComplete="off"
+                          spellCheck={false}
+                          maxLength={2048}
+                          aria-invalid={target.state === 'invalid' || undefined}
+                          aria-describedby={
+                            target.state === 'invalid' ? `${id}-target-status ${id}-target-help` : `${id}-target-help`
+                          }
+                          value={query}
+                          disabled={disabled}
+                          onChange={(event) => {
+                            if (!gate.current() || working.current || uncertain.current) return;
+                            invalidateTarget();
+                            setQuery(event.target.value);
+                          }}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className={realmBanActionClass}
+                          disabled={lookupDisabled}
+                          onClick={() => void findTarget()}
+                        >
+                          {m.realm_bans_target_lookup()}
+                        </Button>
+                      </div>
+                      <p id={`${id}-target-help`} className="text-sm text-muted-foreground">
+                        {m.realm_bans_target_help()}
+                      </p>
+                    </Field>
+                    {target.state === 'ready' ? (
+                      <div className="space-y-3">
+                        <TargetPreview target={target.target} />
+                        {selected ? (
+                          <p role="status" className="text-sm">
+                            {m.realm_bans_target_selected()}
+                          </p>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            className={realmBanActionClass}
+                            disabled={disabled}
+                            onClick={() => {
+                              if (!gate.current() || working.current || uncertain.current) return;
+                              if (renderIntent !== intent.current || renderGeneration !== generation.current) return;
+                              intent.current++;
+                              reviewSequence.current++;
+                              focusRecovery.current = null;
+                              completedReview.current = null;
+                              setSelected(target.target);
+                              setBanConfirm(false);
+                              reasonField.current?.focus();
+                            }}
+                          >
+                            {m.realm_bans_target_select()}
+                          </Button>
+                        )}
+                      </div>
+                    ) : target.state !== 'idle' ? (
+                      <p id={`${id}-target-status`} role="status" tabIndex={-1} className="scroll-my-24 text-sm">
+                        {targetMessage(target.state)}
+                      </p>
+                    ) : null}
+                    {banFields}
+                    <Button
+                      ref={banTrigger}
+                      type="submit"
+                      className={realmBanActionClass}
+                      disabled={disabled || !selected || target.state !== 'ready' || !validExpiryDraft}
+                    >
+                      {m.realm_bans_ban()}
+                    </Button>
+                    {banConfirm && selected ? (
+                      <ManagementReview
+                        title={m.realm_bans_ban_confirm()}
+                        destructive
+                        aria-labelledby={`${id}-ban-confirm`}
+                      >
+                        <ContentItemHeading
+                          level={3}
+                          id={`${id}-ban-confirm`}
+                          className="line-clamp-none font-medium leading-6"
+                        >
+                          {m.realm_bans_ban_confirm()}
+                        </ContentItemHeading>
+                        <TargetPreview target={selected} headingLevel={4} />
+                        <dl className="min-w-0 text-sm">
+                          <div>
+                            <dt className="font-medium">{m.realm_bans_details_account()}</dt>
+                            <dd className="wrap-anywhere">
+                              <bdi>{selected.account.id}</bdi>
+                            </dd>
+                          </div>
+                        </dl>
+                        <p className="whitespace-pre-wrap wrap-anywhere text-sm">
+                          {reason || m.realm_bans_no_reason()}
+                        </p>
+                        <dl className="text-sm">
+                          <BanExpiryDetail expiresAt={banReview.current?.expiresAt} />
+                        </dl>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            className={realmBanActionClass}
+                            disabled={disabled}
+                            onClick={(event) => void submitBan(event.currentTarget)}
+                          >
+                            {m.realm_bans_confirm_ban()}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className={realmBanActionClass}
+                            disabled={disabled}
+                            onClick={(event) => {
+                              const review = banReview.current;
+                              if (
+                                gate.current() &&
+                                !working.current &&
+                                review &&
+                                matchesReview(review, 'ban', selected.account.id)
+                              ) {
+                                const focused = document.activeElement === event.currentTarget;
+                                banReview.current = null;
+                                intent.current++;
+                                recoverFocus(review, event.currentTarget, generation.current, focused);
+                                setBanConfirm(false);
+                              }
+                            }}
+                          >
+                            {m.realm_bans_cancel()}
+                          </Button>
+                        </div>
+                      </ManagementReview>
+                    ) : null}
+                  </form>
+                </section>
+              </details>
+            ) : null}
+            <details className="min-w-0 open:pb-4">
+              <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center whitespace-normal wrap-anywhere font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                {m.realm_bans_inspect_heading()}
+              </NativeDisclosureSummary>
+              <div className="min-w-0 pt-3">
+                <RealmBanCurrentControl
+                  key={renderGeneration}
+                  realmId={realmId}
+                  inspect={inspect}
+                  inspectAccount={inspectAccount}
+                  peers={peers}
+                  cursor={pageRead.current.cursor}
+                  gate={gate}
+                  disabled={disabled}
+                  unban={(observation, trigger, source) => {
+                    const expectedEpisode = realmBanEpisodeForUnban(observation.ban, realmId);
+                    if (
+                      !expectedEpisode ||
+                      !gate.current() ||
+                      working.current ||
+                      uncertain.current ||
+                      renderGeneration !== generation.current ||
+                      observation.input.realmId !== realmId ||
+                      observation.input.cursor !== pageRead.current.cursor ||
+                      observation.ban.accountId !== observation.input.accountId
+                    )
+                      return;
+                    makeReview('unban', observation.input.accountId, trigger);
+                    void change(
+                      {
+                        realmId,
+                        accountId: observation.input.accountId,
+                        action: 'unban',
+                        expectedEpisode,
+                        reason: '',
+                        idempotencyKey: crypto.randomUUID(),
+                      },
+                      source,
+                    );
+                  }}
+                />
+              </div>
+            </details>
+          </div>
+          <section aria-labelledby={`${id}-current-heading`} className="min-w-0 space-y-4">
+            <h3 ref={currentListHeading} tabIndex={-1} id={`${id}-current-heading`} className="font-semibold">
+              {m.realm_bans_current()}
+            </h3>
+            {view.page.items.some((ban) => realmBanEpisodeForUnban(ban, realmId)) ? (
+              <p className="text-sm text-muted-foreground">{m.realm_bans_native_advice()}</p>
+            ) : null}
+            {view.page.items.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{m.realm_bans_empty()}</p>
+            ) : (
+              <ul role="list" aria-label={m.realm_bans_current()} className="min-w-0">
+                {view.page.items.map((ban) => (
+                  <ManagementRow
+                    key={ban.accountId}
+                    title={
+                      <span id={`${id}-target-${ban.accountId}`}>
+                        <RealmBanEpisodeIdentity ban={ban} peers={peers} />
+                      </span>
+                    }
+                    headingLevel={4}
+                    actions={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={realmBanActionClass}
+                        aria-describedby={`${id}-target-${ban.accountId}`}
+                        disabled={disabled || !realmBanEpisodeForUnban(ban, realmId)}
+                        onClick={(event) => {
+                          if (
+                            gate.current() &&
+                            !working.current &&
+                            !uncertain.current &&
+                            renderGeneration === generation.current &&
+                            realmBanEpisodeForUnban(ban, realmId)
+                          ) {
+                            intent.current++;
+                            makeReview('unban', ban.accountId, event.currentTarget);
+                            setConfirmedEpisode(copyRealmBanEpisode(ban));
+                            setConfirm(ban.accountId);
+                          }
+                        }}
+                      >
+                        {m.realm_bans_unban()}
+                      </Button>
+                    }
+                  >
+                    <div className="min-w-0 space-y-2">
+                      {confirm === ban.accountId ? (
+                        <ManagementReview
+                          title={m.realm_bans_unban_confirm()}
+                          aria-labelledby={`${id}-unban-${ban.accountId}`}
+                        >
+                          <ContentItemHeading
+                            level={4}
+                            id={`${id}-unban-${ban.accountId}`}
+                            className="line-clamp-none font-medium leading-6"
+                          >
+                            {m.realm_bans_unban_confirm()}
+                          </ContentItemHeading>
+                          {confirmedEpisode?.accountId === ban.accountId ? (
+                            <RealmBanEpisodeView ban={confirmedEpisode} review />
+                          ) : null}
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              type="button"
+                              className={realmBanActionClass}
+                              disabled={disabled}
+                              onClick={(event) => {
+                                const review = unbanReview.current;
+                                const expectedEpisode =
+                                  confirmedEpisode?.accountId === ban.accountId
+                                    ? realmBanEpisodeForUnban(confirmedEpisode, realmId)
+                                    : undefined;
+                                if (!review || !expectedEpisode || !matchesReview(review, 'unban', ban.accountId))
+                                  return;
+                                void change(
+                                  {
+                                    realmId,
+                                    accountId: ban.accountId,
+                                    reason: '',
+                                    action: 'unban',
+                                    expectedEpisode,
+                                    idempotencyKey: crypto.randomUUID(),
+                                  },
+                                  event.currentTarget,
+                                );
+                              }}
+                            >
+                              {m.realm_bans_confirm()}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              className={realmBanActionClass}
+                              disabled={disabled}
+                              onClick={(event) => {
+                                const review = unbanReview.current;
+                                if (
+                                  gate.current() &&
+                                  !working.current &&
+                                  review &&
+                                  matchesReview(review, 'unban', ban.accountId)
+                                ) {
+                                  const focused = document.activeElement === event.currentTarget;
+                                  unbanReview.current = null;
+                                  intent.current++;
+                                  recoverFocus(review, event.currentTarget, generation.current, focused);
+                                  setConfirm(null);
+                                }
+                              }}
+                            >
+                              {m.realm_bans_cancel()}
+                            </Button>
+                          </div>
+                        </ManagementReview>
+                      ) : (
+                        <RealmBanEpisodeView ban={ban} peers={peers} />
+                      )}
+                    </div>
+                  </ManagementRow>
+                ))}
+              </ul>
+            )}
+            {view.page.next || windows.current.previous.length || windows.current.discarded ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={realmBanActionClass}
+                  disabled={disabled || windows.current.previous.length === 0}
+                  onClick={(event) => browse('previous', windows.current.previous.at(-1)!.cursor, event)}
+                >
+                  {m.realm_bans_previous()}
+                </Button>
+                {view.page.next ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={realmBanActionClass}
+                    disabled={disabled}
+                    onClick={(event) => {
+                      if (!gate.current() || generation.current !== renderGeneration) return;
+                      browse('next', view.page.next ?? undefined, event);
+                    }}
+                  >
+                    {m.realm_bans_next()}
+                  </Button>
                 ) : null}
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                className={realmBanActionClass}
-                disabled={busy || view.state !== 'ready'}
-                onClick={() => void change(retry)}
-              >
-                {m.realm_bans_retry()}
-              </Button>
-            </>
-          ) : null}
-        </div>
+            ) : null}
+            {windows.current.discarded && windows.current.previous.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{m.realm_bans_history_discarded()}</p>
+            ) : null}
+          </section>
+        </>
       ) : null}
     </section>
   );

@@ -69,13 +69,14 @@ test('an ABA caller replacement retires a deferred read focus intent', async () 
 });
 
 test('Previous, current Refresh and Restart focus only their newly admitted region', async () => {
-  const reads = Array.from({ length: 4 }, () => deferred<BanReadState>());
+  const reads = Array.from({ length: 5 }, () => deferred<BanReadState>());
   const cursors: (string | undefined)[] = [];
   await paint(props('one', ready('two'), (cursor) => (cursors.push(cursor), reads[cursors.length - 1]!.promise)));
   for (const [index, label] of [
     m.realm_bans_next(),
     m.realm_bans_refresh(),
     m.realm_bans_previous(),
+    m.realm_bans_next(),
     m.realm_bans_restart(),
   ].entries()) {
     await activate(label);
@@ -83,7 +84,7 @@ test('Previous, current Refresh and Restart focus only their newly admitted regi
     await settle(reads[index]!, ready('two'));
     expect(document.activeElement).toBe(host.querySelector('h2'));
   }
-  expect(cursors).toEqual(['two', 'two', undefined, undefined]);
+  expect(cursors).toEqual(['two', 'two', undefined, 'two', undefined]);
 });
 
 test('initial replacement fences late focus even when an equal page settles', async () => {

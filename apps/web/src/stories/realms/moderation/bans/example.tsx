@@ -1,3 +1,4 @@
+import type { InspectRealmBanCurrent } from '../../../../community/realm-ban-current';
 import type { ResolveBanTarget } from '../../../../community/realm-ban-target';
 import { useMemo } from 'react';
 import { RealmBansControl } from '../../../../community/realm-bans-control';
@@ -11,6 +12,7 @@ export const fullBanReason =
   'Repeated disruption across several public discussions continued after two moderator notices. The interruptions prevented other members from completing their topics, so this record preserves the complete reason used for the current restriction and its original review context.';
 type Scenario =
   | 'current'
+  | 'member'
   | 'empty'
   | 'loading'
   | 'unavailable'
@@ -58,6 +60,18 @@ export function RealmBansExample({ scenario = 'current' }: { scenario?: Scenario
       : { state: 'ready', page: { items, next: scenario === 'current' ? 'more-bans' : null } };
     return {
       initial,
+      member: {
+        realmId: exampleRealmId,
+        realmLabel: 'Readers Across Languages',
+        accountId: exampleAccountId,
+        reference: '@river-current',
+        label: 'River 林',
+        membershipInterval: 'current-reader',
+        authority: 'selected-reader',
+        advice: { ban: 'available', unban: 'unavailable' },
+        current: () => true,
+        subscribe: () => () => {},
+      } as const,
       resolve: (async (handle) =>
         handle === 'river'
           ? {
@@ -91,6 +105,11 @@ export function RealmBansExample({ scenario = 'current' }: { scenario?: Scenario
           },
         };
       },
+      inspect: (async (input) => {
+        const ban = items.find((item) => item.accountId === input.accountId);
+        if (ban) return { state: 'current', ban, input };
+        return input.accountId === exampleAccountId ? { state: 'absent', input } : { state: 'unavailable' };
+      }) satisfies InspectRealmBanCurrent,
       write: async (input: BanWriteInput): Promise<BanWriteResult> => {
         if (scenario === 'saving') return new Promise(() => {});
         if (scenario === 'role-required') return { ok: false, reason: 'role-required' };
@@ -141,10 +160,12 @@ export function RealmBansExample({ scenario = 'current' }: { scenario?: Scenario
     <RealmBansControl
       key={scenario}
       realmId={exampleRealmId}
+      {...(scenario === 'member' ? { selectedMember: boundary.member } : {})}
       initial={boundary.initial}
       read={boundary.read}
       write={boundary.write}
       resolve={boundary.resolve}
+      inspect={boundary.inspect}
       ready
     />
   );
