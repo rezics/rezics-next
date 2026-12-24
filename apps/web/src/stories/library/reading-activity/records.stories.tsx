@@ -1,0 +1,47 @@
+import { expect, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareRecords, profileId } from '../../../kernel/fake/library-records';
+import { PageStory } from '../../page';
+
+export default {
+  title: 'Library/Reading Activity/Records',
+  id: 'pages-library-records',
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta;
+function records(path: string, fail = false) {
+  const prepareFixture = () => {
+    const release = prepareStoryServerRequests();
+    const reset = prepareRecords(fail);
+    return () => {
+      reset();
+      release();
+    };
+  };
+  return () => (
+    <PageStory
+      visitor="Signed In"
+      accountId="01a17a3a-20f5-72aa-9f14-f4cc56678189"
+      path={'/library/records' + path}
+      credentialMode="session"
+      prepareFixture={prepareFixture}
+    />
+  );
+}
+export const Owner: StoryObj = { render: records('') };
+export const PublicProfile: StoryObj = {
+  render: records('?accountId=' + profileId),
+  play: async ({ canvasElement }) => {
+    const main = within(await within(canvasElement).findByRole('main'));
+    await main.findByRole('link', { name: 'The Little Prince' });
+    await expect(main.queryByRole('combobox')).toBeNull();
+    await expect(main.queryByText(m.library_collection_visibility())).toBeNull();
+    await expect(main.getByRole('link', { name: m.library_nav_following() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('accountId=' + profileId),
+    );
+  },
+};
+export const Retry: StoryObj = { render: records('?audience=private', true) };
+export const Following: StoryObj = { render: records('?kind=following') };

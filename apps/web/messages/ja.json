@@ -5980,6 +5980,7 @@
   "library_record_ratings": "評価",
   "library_record_visibility": "この記録を見られる人",
   "library_records": "ライブラリの記録",
+  "library_records_immediate": "各記録の公開範囲を変更すると、すぐに保存されます。",
   "library_records_help": "非公開の記録は自分だけが見られます。プロフィールでコレクションを表示すると、公開の記録が表示されます。読書位置やメモは非公開です。",
   "library_rule_geo_private": "位置情報の絞り込み条件と結果は非公開です。",
   "library_rule_catalogue_scope": "カタログ全体から、ライブラリにない項目も検索します。",

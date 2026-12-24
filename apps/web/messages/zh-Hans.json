@@ -5980,6 +5980,7 @@
   "library_record_ratings": "评分",
   "library_record_visibility": "谁能看到这条记录？",
   "library_records": "资料库记录",
+  "library_records_immediate": "更改每条记录旁的可见范围后会立即保存。",
   "library_records_help": "私密记录仅自己可见。在个人主页开启展示收藏集后，访客可以看到公开记录。阅读位置和私人笔记始终保密。",
   "library_rule_geo_private": "地理筛选条件和结果仅自己可见。",
   "library_rule_catalogue_scope": "在整个目录中查找匹配项，包括未加入个人书库的条目。",

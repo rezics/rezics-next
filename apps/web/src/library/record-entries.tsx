@@ -6,7 +6,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { useOperation } from '../kernel/exposure';
 import { SubjectRef } from './subject-ref';
 import { loadRecordEntries, type RecordRow } from './record-entries-server';
-import { recordHref, type RecordSelection } from './record-links';
+import { RecordFilters, RecordFilter, recordHref, type RecordSelection } from './record-links';
 import { RecordAudienceField, type RecordAudience } from './record-audience';
 import { mutateSubjectLibrarySlot } from './subject-slot-actions';
 import type { SubjectLibraryMutation } from './subject-slot';
@@ -108,30 +108,41 @@ export function RecordEntries({
   const { state, profileId: _profile, ...base } = selection;
   return (
     <section className="space-y-3">
-      {scope === 'tracked' && (
-        <nav className="flex flex-wrap gap-x-4 text-sm" aria-label={m.library_nav_tracked_entries()}>
-          <a
-            className="ui-control inline-flex items-center hover:underline aria-[current=page]:font-semibold"
-            aria-current={!state ? 'page' : undefined}
-            href={recordHref(locale, base)}
+      <RecordFilters selection={selection}>
+        {scope === 'tracked' && (
+          <RecordFilter
+            title={m.library_column_status()}
+            value={
+              state
+                ? (page?.stateLabel ?? stateOptions.find(([id]) => id === state)?.[1] ?? m.library_other())
+                : m.library_state_all()
+            }
           >
-            {m.library_state_all()}
-          </a>
-          {stateOptions.map(([id, label]) => (
-            <a
-              key={id}
-              aria-current={state === id && !_profile ? 'page' : undefined}
-              className="ui-control inline-flex items-center hover:underline aria-[current=page]:font-semibold"
-              href={recordHref(locale, { ...base, state: id })}
-            >
-              {label}
-            </a>
-          ))}
-          {state && (_profile || !stateOptions.some(([id]) => state === id)) && (
-            <span className="inline-flex items-center font-medium">{page?.stateLabel ?? m.library_other()}</span>
-          )}
-        </nav>
-      )}
+            <nav className="grid p-1 text-sm" aria-label={m.library_nav_tracked_entries()}>
+              <a
+                className="ui-control flex items-center rounded-md px-3 wrap-anywhere hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+                aria-current={!state ? 'page' : undefined}
+                href={recordHref(locale, base)}
+              >
+                {m.library_state_all()}
+              </a>
+              {stateOptions.map(([id, label]) => (
+                <a
+                  key={id}
+                  aria-current={state === id && !_profile ? 'page' : undefined}
+                  className="ui-control flex items-center rounded-md px-3 wrap-anywhere hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+                  href={recordHref(locale, { ...base, state: id })}
+                >
+                  {label}
+                </a>
+              ))}
+              {state && (_profile || !stateOptions.some(([id]) => state === id)) && (
+                <span className="inline-flex items-center font-medium">{page?.stateLabel ?? m.library_other()}</span>
+              )}
+            </nav>
+          </RecordFilter>
+        )}
+      </RecordFilters>
       {query.isError ? (
         <div role="alert" className="flex flex-wrap items-center gap-3">
           {m.library_dynamic_unavailable()}
@@ -143,7 +154,7 @@ export function RecordEntries({
         <p role="status">{m.library_dynamic_retry_pending()}</p>
       ) : page.records.length === 0 ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {m.library_dynamic_page_reader_empty()}
+          {m.library_diary_page_empty()}
         </p>
       ) : (
         <ul className="divide-y divide-border">
@@ -156,14 +167,14 @@ export function RecordEntries({
                     className="block w-fit text-sm text-muted-foreground hover:underline"
                     href={recordHref(locale, { ...base, kind: 'tracked', state: row.state })}
                   >
-                    {row.label ?? m.library_other()}
+                    {row.label ?? stateOptions.find(([id]) => id === row.state)?.[1] ?? m.library_other()}
                   </a>
                 )}
               </div>
               {!selection.accountId && row.state && row.revision && (
                 <RecordAudienceField
                   value={row.audience}
-                  disabled={locked || !canEdit || !csrf}
+                  disabled={locked || !canEdit || !csrf || (!row.subject && row.audience === 'private')}
                   label={[row.subject?.label, m.library_record_visibility()].filter(Boolean).join(' · ')}
                   onChange={(next) => change(row, next)}
                 />

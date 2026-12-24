@@ -5980,6 +5980,7 @@
   "library_record_ratings": "Ratings",
   "library_record_visibility": "Who can see this record?",
   "library_records": "Library activity",
+  "library_records_immediate": "Changing visibility beside a record saves immediately.",
   "library_records_help": "Only you see private records. Public records appear when you show Collections on your profile. Reading positions and notes stay private.",
   "library_rule_geo_private": "Location filters and their results stay private.",
   "library_rule_catalogue_scope": "Matches come from the catalogue, including items outside your Library.",
