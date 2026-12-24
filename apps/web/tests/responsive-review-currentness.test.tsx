@@ -242,7 +242,7 @@ test('retired Collection and selection review episodes cannot publish, focus, or
     expect(dialog()).not.toBeNull();
     await act(async () =>
       [...dialog()!.querySelectorAll<HTMLButtonElement>('button')]
-        .find((button) => button.textContent?.trim() === m.library_selection_review_close())!
+        .find((button) => button.textContent?.trim() === m.library_entry_reading_close())!
         .click(),
     );
     await settle();

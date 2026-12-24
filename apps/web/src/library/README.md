@@ -317,7 +317,7 @@ Keep the primary measure's exact label on the preview. Only the record gives the
 missing label never permits inferring the historical meaning from a current definition or the unit ID.
 In selection review a status change needs a current mutation credential, admission for preview and
 confirmation and a state shared by every selected entry. Keep review available to readers who can only
-assign labels, with an explanation for the disabled status control.
+assign labels. Explain why they cannot change status and omit its controls.
 
 Table mode mounts one row tree for the current 20-entry window. It serves the table in the initial HTML and uses
 the list below the `sm` breakpoint once interactive. The installed cursor, sort and selection belong to the shelf
@@ -448,16 +448,23 @@ cover the exact handoff, update and return, failure recovery, and viewer retirem
 The private shelf offers selection for admitted status, removal, correction or label actions. Status, removal and
 correction reviews use the current page. Label selection can persist across pages of the same view. Select page keeps
 keyboard focus. The selection bar announces the count, keeps Review and Clear reachable and places secondary
-actions in its phone menu. The review lists each selected title and exact subject identity,
-explains unavailable status access and offers only status choices shared by the selected profiles. Review retains the
-selection and returns focus to its live launcher. A changed row identity, state, selection, session or
-route invalidates the review and suppresses focus restoration into a retired visit.
+actions in its phone menu. Review pairs each title with its current status. Show full subject IDs for missing,
+unavailable or repeated titles across the entire selection. A single disclosure reveals the remaining IDs.
+When showing an ID, pair it with the first two available work facts bound to the current entry and locale.
+Keep their supplied roles and date precision. Never fetch extra details or infer an edition or creator.
+A numbered range lets readers inspect five works at a time inside the same surface. Changing the range or
+revealing identities never narrows the targets or triggers another read. Review offers only status choices shared
+by the selected profiles and explains when none are available. Review retains the selection and returns focus
+to the visible launcher in the same bar, including after a change in viewport width. A changed row identity,
+state, selection, session or route invalidates the review and suppresses focus restoration into a retired visit.
 
 Status and removal reviews remain presentation adapters over their existing native preview, confirmation, retry,
 recovery and Undo owners. A complete set of outcomes replaces the target list. When results can be read, the
 completed review links to the original operation for its exact ID, deadlines and recovery actions. Results group
-each supplied per-item outcome as applied, no effect,
-conflict, denied, cancelled, failed, pending or uncertain. Uncertain results retain the existing exact-key retry.
+each supplied per-item outcome as applied, no effect, conflict, denied, cancelled, failed, pending or uncertain.
+Use the same identity disclosure across all outcome groups. Show the requested status with the results.
+After an applied change, explain that the shelf may still show earlier statuses until reloaded. Uncertain
+results retain the existing exact-key retry.
 Presentation does not resubmit, infer atomicity or call producers when a review or result is opened. Selection is
 bounded by 100 loaded entries. It never enumerates matching rows or hydrates extra row details.
 

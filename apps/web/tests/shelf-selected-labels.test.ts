@@ -320,7 +320,7 @@ test('selected loaded entries use ordinary paged label search and serialized ass
     await click(button(m.library_selection_review()));
     expect(selectTrigger(document.querySelector('[role="dialog"]')!).disabled).toBe(true);
     expect(button(m.library_bulk_status_review()).disabled).toBe(true);
-    await click(button(m.library_selection_review_close()));
+    await click(button(m.library_entry_reading_close()));
     expect(bulkCalls).toHaveLength(0);
     expect(calls).toHaveLength(1);
     expect(stateCalls).toHaveLength(0);
