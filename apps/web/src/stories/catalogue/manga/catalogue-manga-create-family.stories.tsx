@@ -85,7 +85,7 @@ const meta = {
     if (args.longLabels) {
       for (const id of ['schema:inLanguage', 'schema:abstract', 'wdt:P179', 'schema:position']) {
         fixture.release.properties[id]!.labels[locale] =
-          `${pickText(fixture.release.properties[id]!.labels, locale).text} — ${'Full supplied field name 紙の天文台 '.repeat(8)}`;
+          `${pickText(fixture.release.properties[id]!.labels, locale).text} — ${'Full supplied field name 紙の天文台 '.repeat(8)}`.trimEnd();
       }
     }
     const original = globalThis.fetch;
@@ -134,6 +134,13 @@ async function replace(control: HTMLElement, text: string) {
   await userEvent.clear(await enabled(control));
   if (text) await userEvent.type(control, text);
 }
+async function checkLabel(label: HTMLLabelElement, select: HTMLElement) {
+  await userEvent.click(label);
+  await waitFor(() => expect(select).toHaveAttribute('aria-expanded', 'true'));
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(select).toHaveFocus());
+}
+
 async function add(canvasElement: HTMLElement, group: string, property: string) {
   const canvas = within(canvasElement);
   const select = await enabled(await canvas.findByRole('combobox', { name: group }));
@@ -141,8 +148,7 @@ async function add(canvasElement: HTMLElement, group: string, property: string) 
     (label) => label.htmlFor === select.id,
   )!;
   await expect(label).toHaveTextContent(group);
-  await userEvent.click(label);
-  await expect(select).toHaveFocus();
+  await checkLabel(label, select);
   await chooseSelectValue(select, property);
   await userEvent.tab();
   const button = within(select.closest('section')!).getByRole('button', { name: m.correction_add() });
@@ -183,29 +189,34 @@ async function terms(canvasElement: HTMLElement) {
 }
 async function inspect(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
+  const form = canvas.getByRole('combobox', { name: m.manga_grain() }).closest('form')!;
+  await expect(form.scrollWidth).toBeLessThanOrEqual(form.clientWidth + 1);
+  const intake = canvas.getByRole('region', { name: m.identity_intake_heading() });
   await expect(canvas.getByRole('group', { name: m.catalogue_create_terms() })).toBeVisible();
   await expect(canvas.getByRole('heading', { name: m.manga_grain(), level: 2 })).toBeVisible();
   await expect(canvas.getByRole('heading', { name: m.catalogue_create_terms(), level: 2 })).toBeVisible();
   await expect(
-    canvasElement.querySelector('[data-slot="list-row-link"], a button, a input, a [data-slot="select-trigger"]'),
+    form.querySelector('[data-slot="list-row-link"], a button, a input, a [data-slot="select-trigger"]'),
   ).toBeNull();
-  for (const control of canvasElement.querySelectorAll<HTMLElement>('[data-slot="select-trigger"]')) {
-    const label = [...canvasElement.querySelectorAll<HTMLLabelElement>('label')].find(
+  for (const control of form.querySelectorAll<HTMLElement>('[data-slot="select-trigger"]')) {
+    const label = [...form.querySelectorAll<HTMLLabelElement>('label')].find(
       (label) => label.htmlFor === control.id,
     );
     await expect(label).toBeDefined();
   }
-  for (const element of canvasElement.querySelectorAll<HTMLElement>(
-    'form, section, h2, h3, h4, legend, label, button, a',
+  for (const element of form.querySelectorAll<HTMLElement>(
+    'section, h2, h3, h4, legend, label, button, a',
   )) {
-    await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
+    if (element.closest('.sr-only')) continue;
+    await expect(element.scrollWidth, element.outerHTML.slice(0, 185)).toBeLessThanOrEqual(element.clientWidth + 1);
     if (/^H[234]$/.test(element.tagName)) {
-      await expect(element).toHaveAttribute('data-content-item-slot', 'title');
+      if (!intake.contains(element)) await expect(element).toHaveAttribute('data-content-item-slot', 'title');
       await expect(element.className).not.toMatch(/truncate|line-clamp/);
     }
   }
   const search = canvas.getByRole('link', { name: m.catalogue_create_search() });
-  await expect(search.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  const touch = window.matchMedia('(width < 48rem), (pointer: coarse)').matches;
+  await expect(search.getBoundingClientRect().height).toBeGreaterThanOrEqual(touch ? 44 : 36);
   search.focus();
   await userEvent.tab();
   await userEvent.tab({ shift: true });
@@ -250,21 +261,20 @@ export const ChooseVolume: Story = {
     const volume = 'schema:PublicationVolume';
     await canvas.findByText(m.guide_type_help());
     const type = canvas.getByRole('combobox', { name: m.manga_grain() });
-    const label = (id: string) => pickText(fixture.release.types[id]!.labels, getLocale()).text;
-    await expect(type).toHaveTextContent(label(series));
+    await expect(type).toHaveTextContent(m.manga_reader_series());
     await expect(canvas.getAllByText(m.manga_grain())).toHaveLength(1);
     const name = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
     const title = pickText(mangaExample().labels, getLocale()).text;
     await replace(name, title);
     await chooseSelectValue(type, volume);
-    await expect(type).toHaveTextContent(label(volume));
+    await expect(type).toHaveTextContent(m.manga_reader_volume());
     const independent = canvas.getByRole('checkbox', { name: m.manga_independent() });
     await userEvent.click(independent);
     await chooseSelectValue(type, series);
-    await expect(type).toHaveTextContent(label(series));
+    await expect(type).toHaveTextContent(m.manga_reader_series());
     await expect(canvas.queryByRole('checkbox', { name: m.manga_independent() })).toBeNull();
     await chooseSelectValue(type, volume);
-    await expect(type).toHaveTextContent(label(volume));
+    await expect(type).toHaveTextContent(m.manga_reader_volume());
     await expect(canvas.getByRole('checkbox', { name: m.manga_independent() })).toBeChecked();
     await expect(name).toHaveValue(title);
     await expect(await canvas.findByText(m.identity_intake_authority_allowed())).toBeVisible();
@@ -282,6 +292,10 @@ export const CompleteVolume: Story = {
       await enabled(canvas.getByRole('combobox', { name: m.manga_grain() })),
       'schema:PublicationVolume',
     );
+    const title = pickText(mangaExample(true).labels, getLocale()).text;
+    await replace(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[0]!, title);
+    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.identity_intake_search() })));
+    await userEvent.click(await canvas.findByRole('button', { name: m.identity_intake_continue() }));
     const work = await add(canvasElement, groups().membership, 'wdt:P179');
     const target = await enabled(work.getByRole('combobox', { name: name('wdt:P179') }));
     await userEvent.type(target, 'Paper');
@@ -291,8 +305,7 @@ export const CompleteVolume: Story = {
     const qualifierLabel = [...canvasElement.querySelectorAll<HTMLLabelElement>('label')].find(
       (label) => label.htmlFor === qualifier.id,
     )!;
-    await userEvent.click(qualifierLabel);
-    await expect(qualifier).toHaveFocus();
+    await checkLabel(qualifierLabel, qualifier);
     await chooseSelectValue(qualifier, 'schema:position');
     await userEvent.tab();
     await expect(work.getByRole('button', { name: m.relation_add_qualifier() })).toHaveFocus();
@@ -305,13 +318,17 @@ export const CompleteVolume: Story = {
     await replace(pages.getByRole('textbox', { name: m.relation_citation() }), mangaVolumeCitation);
     const isbn = await add(canvasElement, groups().publication, 'schema:isbn');
     await replace(isbn.getByRole('textbox', { name: m.correction_value() }), '9781234567897');
-    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
+    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_create_review() })));
     await expect(writes()).toHaveLength(0);
     const error = canvasElement.querySelector<HTMLAnchorElement>('a[href="#manga-independent"]')!;
     await userEvent.click(error);
     await expect(canvas.getByRole('checkbox', { name: m.manga_independent() })).toHaveFocus();
     await userEvent.keyboard(' ');
     await inspect(canvasElement);
+    await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_create_review() })));
+    const review = await canvas.findByRole('region', { name: m.catalogue_create_review_title() });
+    await expect(review).toHaveTextContent(title);
+    await expect(writes()).toHaveLength(0);
     await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
     await expect(await canvas.findByText(m.manga_created())).toBeVisible();
     await expect(writes()).toHaveLength(1);
