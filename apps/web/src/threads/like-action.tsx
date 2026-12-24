@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { QueryClientContext } from '@tanstack/react-query';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
-import { CircleHelp, Globe, HeartIcon, LoaderCircle, LockKeyhole, RefreshCw } from 'lucide-react';
+import { CircleHelp, Globe, HeartIcon, LoaderCircle, LockKeyhole, ChevronRight } from 'lucide-react';
 import {
   type ReactNode,
   useContext,
@@ -22,7 +22,10 @@ import { readLikes, writeLike, type LikePage, type LikeTarget } from './likes';
 type Props = {
   target: LikeTarget;
   record?: { audience: RecordAudience; title: string };
-  count?: number;
+  savePanel?: {
+    open: boolean;
+    render: (row?: ReactNode, editing?: boolean) => ReactNode;
+  };
   current?: () => boolean;
   onChange?: () => void;
   collectionPanel?: (row: ReactNode, onOpenChange: (open: boolean) => void, editing: boolean) => ReactNode;
@@ -33,7 +36,8 @@ export function LikeAction(props: Props) {
   const source = useMemo(() => observeReactionSession(client), [client]);
   const revision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
   const session = source.read();
-  if (!source.healthy() || session?.state !== 'signed-in' || !session.subject || !session.csrfToken) return null;
+  if (!source.healthy() || session?.state !== 'signed-in' || !session.subject || !session.csrfToken)
+    return props.savePanel?.render() ?? null;
   return (
     <LikeControl
       {...props}
@@ -66,28 +70,12 @@ function LikeControl({
   current,
   onChange,
   record,
-  count,
+  savePanel,
   collectionPanel,
 }: Props & { subject: string; csrfToken: string; current: () => boolean }) {
   const managedAudience = record?.audience;
   const trigger = useRef<HTMLButtonElement>(null);
   const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const button = trigger.current;
-    if (collectionPanel || managedAudience || !button) return;
-    // Long discussions should only request owner records near the viewport.
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry?.isIntersecting) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '240px' },
-    );
-    observer.observe(button);
-    return () => observer.disconnect();
-  }, [collectionPanel, managedAudience]);
   const [editing, setEditing] = useState(false);
   const finishEditing = () => {
     setEditing(false);
@@ -118,17 +106,27 @@ function LikeControl({
     setEditing(true);
   }
   const secondary = useSecondaryAction(edit, disabled);
-  const shouldRead = managedAudience ? editing : visible;
-  const recovered = useEffectEvent(() => onChange?.());
+  const shouldRead = savePanel ? savePanel.open : managedAudience ? editing : visible;
   useEffect(() => {
-    if (!shouldRead || writing.current) return;
+    if (savePanel && !savePanel.open) {
+      setEditing(false);
+      if (!writing.current) {
+        setSaved(undefined);
+        setFailure(undefined);
+      }
+    }
+  }, [savePanel?.open]);
+  const recovered = useEffectEvent(() => onChange?.());
+  const stillCurrent = useEffectEvent(current);
+  useEffect(() => {
+    if (!shouldRead || writing.current || !stillCurrent()) return;
     const controller = new AbortController();
     setSaved(undefined);
     setFailure(undefined);
     async function load() {
       try {
         const page = await readLikes({ data: { subject, targetId: target.id }, signal: controller.signal });
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || !stillCurrent()) return;
         const actual = readAudience(page, target);
         setSaved(actual);
         if (pending.current?.audience === actual) {
@@ -136,7 +134,7 @@ function LikeControl({
           recovered();
         }
       } catch {
-        if (!controller.signal.aborted) setFailure(pending.current ? 'uncertain' : 'read');
+        if (!controller.signal.aborted && stillCurrent()) setFailure(pending.current ? 'uncertain' : 'read');
       }
     }
     void load();
@@ -210,17 +208,8 @@ function LikeControl({
     ) : null;
   const display = managedAudience ?? audience;
   const note = display === 'public' ? m.like_public_note() : m.like_private_note();
-  const description = saved && !record ? m.like_remove() : note;
-  const label =
-    saved || (collectionPanel && !display)
-      ? m.library_dynamic_liked()
-      : collectionPanel
-        ? m.like_add_to_liked()
-        : m.reaction_like();
-  // A passive read must neither take focus nor announce an alert for every post.
-  const retryRead = failure === 'read' && !collectionPanel && !managedAudience;
-  const retryLabel = `${m.library_progress_index_refresh()} · ${m.reaction_like()}`;
-  const hint = retryRead ? m.subject_reaction_recovery_failure() : display ? description : undefined;
+  const hint = display ? (saved && collectionPanel ? m.like_remove() : note) : undefined;
+  const label = saved || !display ? m.library_dynamic_liked() : m.like_add_to_liked();
   const control = (
     <Button
       type="button"
@@ -229,19 +218,19 @@ function LikeControl({
       {...secondary}
       aria-keyshortcuts={disabled ? undefined : 'Shift+F10'}
       className={
-        collectionPanel
+        !managedAudience
           ? 'h-auto min-h-11 w-full min-w-0 gap-3 rounded-md px-1 text-start text-base whitespace-normal'
           : 'ui-control-sm h-auto min-h-11 max-w-full flex-wrap gap-1.5 whitespace-normal'
       }
-      aria-pressed={managedAudience || saved === undefined ? undefined : !!saved}
+      aria-pressed={!collectionPanel || saved === undefined ? undefined : !!saved}
+      aria-expanded={savePanel ? editing : undefined}
       aria-busy={busy || (!display && !failure) || undefined}
-      aria-disabled={!retryRead && disabled}
+      aria-disabled={disabled}
       aria-description={hint}
       title={hint}
       onClick={() => {
         if (editing) return;
-        if (retryRead) setReload((n) => n + 1);
-        else if (managedAudience) edit();
+        if (managedAudience || savePanel) edit();
         else if (ready) void change(saved ? null : audience);
       }}
     >
@@ -249,33 +238,29 @@ function LikeControl({
         <>
           {busy || (!display && !failure) ? (
             <LoaderCircle aria-hidden className="animate-spin" />
-          ) : retryRead ? (
-            <RefreshCw aria-hidden />
           ) : failure && saved === undefined ? (
             <CircleHelp aria-hidden />
           ) : (
             <HeartIcon aria-hidden className={saved ? 'fill-current text-red-600 dark:text-red-400' : undefined} />
           )}
-          <span className={collectionPanel ? 'min-w-0 flex-1 wrap-anywhere' : undefined}>
-            {retryRead ? retryLabel : label}
-          </span>
-          {count !== undefined && <span>{count}</span>}
+          <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
         </>
       )}
-      {display && (
+      {display && !(savePanel && editing) && (
         <span className="flex items-center gap-1 text-sm font-normal">
           {display === 'private' ? <LockKeyhole aria-hidden /> : <Globe aria-hidden />}
           {audienceLabel(display)}
         </span>
       )}
+      {savePanel && !editing && ready && <ChevronRight aria-hidden className="rtl:rotate-180" />}
     </Button>
   );
 
   // The owner survives dismissal of the collection chooser, including an unconfirmed write.
-  if (collectionPanel)
-    return collectionPanel(
+  if (collectionPanel || savePanel) {
+    const row = (
       <div
-        data-subject-like
+        data-subject-like={collectionPanel ? true : undefined}
         className="grid min-w-0 gap-2 text-sm [&_button:not([role=radio])]:min-h-11"
         onKeyDown={(event) => {
           if (editing && event.key === 'Escape') {
@@ -287,9 +272,15 @@ function LikeControl({
       >
         {control}
         {editing && editor}
-        {!editing && audience === 'public' && !saved && <p className="text-muted-foreground">{note}</p>}
+        {collectionPanel && !editing && audience === 'public' && !saved && (
+          <p className="text-muted-foreground">{note}</p>
+        )}
         {recovery}
-      </div>,
+      </div>
+    );
+    if (savePanel) return savePanel.render(row, editing);
+    return collectionPanel?.(
+      row,
       (next) => {
         setEditing(false);
         if (next && !writing.current) {
@@ -300,10 +291,10 @@ function LikeControl({
       },
       editing,
     );
+  }
   return (
     <>
       {control}
-      {!editing && !retryRead && recovery}
       <Dialog
         open={editing}
         onOpenChange={(next) => {

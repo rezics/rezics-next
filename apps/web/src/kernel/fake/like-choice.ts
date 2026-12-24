@@ -20,10 +20,10 @@ const post: LikeEntry = {
   threadId: thread.id,
   audience: 'public',
 };
-let visit: { owner: string; entries: LikeEntry[]; interrupt: boolean } | undefined;
+let visit: { owner: string; entries: LikeEntry[]; interrupt: boolean; failRead: boolean } | undefined;
 
-export function prepareLikes(records: boolean, owner = likeReader) {
-  const current = { owner, entries: records ? [subject, post] : [], interrupt: records };
+export function prepareLikes(records: boolean, owner = likeReader, failRead = false) {
+  const current = { owner, entries: records ? [subject, post] : [], interrupt: records, failRead };
   visit = current;
   return () => {
     if (visit === current) visit = undefined;
@@ -51,6 +51,10 @@ export const routes: FakeRoute[] = [
       if (!current) return;
       const query = new URL(request.url).searchParams;
       const target = query.get('targetId');
+      if (target && current.failRead) {
+        current.failRead = false;
+        return { status: 503, code: 'unavailable' };
+      }
       const audience = query.get('audience');
       if (query.has('accountId')) return;
       const entries = current.entries.filter(
