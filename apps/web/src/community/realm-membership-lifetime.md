@@ -67,3 +67,12 @@ The editor still requires its own permission. Opening the guide performs no addi
 The current session, Home observation and membership caller own the disclosure and its links. A replacement
 read, account change, leave or retired Realm clears the previous guide. If participation becomes unavailable
 or denied while membership still stands, describe only the participation problem. **Check membership** on Home rereads that page without resending Join.
+
+### Leaving from Realm Home
+
+A current leave response with an explicit `not_applied` effect releases the saved command. The refusal belongs to
+the current caller and Home observation. Only the exact last-owner problem establishes that another eligible owner
+is required. Review access still checks its own permission. A membership check refreshes Home without sending leave.
+
+An unknown effect retains the exact retry. After acknowledgement, offer only a standing check while awaiting an
+admitted result from the same source. The original source replacement and session retirement rules still apply.

@@ -127,7 +127,7 @@ const meta = {
       const row = within(canvas.getByRole('article', { name: realm.name }));
       await expect(row.getByRole('heading', { level: 2, name: realm.name })).toBeVisible();
       await expect(row.getByText(realm.current.description)).toBeVisible();
-      const open = row.queryByRole('link', { name: m.my_realms_open() });
+      const open = row.queryByRole('link', { name: realm.name });
       if (realm.current.actions.enter.state === 'available') {
         await expect(open).toBeVisible();
         await expect(open).toHaveAttribute('href', `/${getLocale()}/realms/${realm.realmId}`);
@@ -136,7 +136,9 @@ const meta = {
       const membership = row.getByText(m.realm_membership_label(), { selector: 'summary' });
       await expect(membership.closest('details')).not.toHaveAttribute('open');
       await userEvent.click(membership);
-      await expect(row.getByText(m.my_realms_action_prohibited({ action: m.my_realms_manage() }))).toBeVisible();
+      await waitFor(() =>
+        expect(row.getByText(m.my_realms_action_prohibited({ action: m.my_realms_manage() }))).toBeVisible(),
+      );
     }
     if (args.currentController?.review?.phase === 'pending') {
       const review = canvasElement.querySelector('[data-slot="my-realms-leave-review"]');
@@ -160,16 +162,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const phone = {};
-
-export const MemberEntry: Story = { globals: phone };
+export const MemberEntry: Story = {};
 
 export const SelectedLeavePending: Story = {
   args: {
     page: illustrativePage,
     currentController: reviewController('pending'),
   },
-  globals: phone,
 };
 
 export const UncertainExactRetry: Story = {
@@ -182,7 +181,6 @@ export const UncertainExactRetry: Story = {
     page: illustrativePage,
     currentController: reviewController('uncertain'),
   },
-  globals: phone,
   play: async ({ canvasElement, args }) => {
     const view = within(canvasElement);
     const leaves = await view.findAllByRole('button', { name: m.realm_leave() });
@@ -195,7 +193,7 @@ export const UncertainExactRetry: Story = {
     const focus = fn(leave.focus.bind(leave));
     leave.focus = focus;
     const review = view.getByRole('region', { name: m.my_realms_leave_review() });
-    await expect(review.previousElementSibling).toBe(leave);
+    await expect(leave).toHaveAttribute('aria-controls', review.id);
     await expect(leave).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await expect(review).toBeVisible();
@@ -264,7 +262,7 @@ export const RoutedMemberEntry: Story = {
       'href',
       `/${getLocale()}/realms/new`,
     );
-    const open = row.getByRole('link', { name: m.my_realms_open() });
+    const open = row.getByRole('link', { name: interfaceRealmTitle });
     const href = `/${getLocale()}/realms/${interfaceRealmId}`;
     await expect(open).toHaveAttribute('href', href);
     await expect(row.getByRole('link', { name: m.my_realms_manage() })).toHaveAttribute('href', `${href}/members`);
@@ -275,13 +273,13 @@ export const RoutedMemberEntry: Story = {
     open.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('heading', { level: 1, name: interfaceRealmTitle })).toBeVisible();
-    await expect(canvas.queryByRole('link', { name: m.my_realms_open() })).toBeNull();
+    await expect(open).not.toBeInTheDocument();
     await expect(router.state.location.publicHref).toBe(`/${getLocale()}/realms/by-address/${interfaceRealmAddress}`);
 
     router.history.back();
     await waitFor(() => expect(router.state.location.publicHref).toBe(`/${getLocale()}${routedMemberPath}`));
     const restored = within(await canvas.findByRole('article', { name: interfaceRealmTitle }));
-    const restoredOpen = restored.getByRole('link', { name: m.my_realms_open() });
+    const restoredOpen = restored.getByRole('link', { name: interfaceRealmTitle });
     await expect(restoredOpen).toHaveAttribute('href', href);
     await waitFor(() => expect(restoredOpen).toHaveFocus());
   },
@@ -296,7 +294,7 @@ export const RoutedWithheldDestination: Story = {
     await pageReady({ canvasElement });
     const view = within(within(canvasElement).getByRole('main'));
     await expect(await view.findByRole('heading', { level: 2, name: interfaceRealmTitle })).toBeVisible();
-    await expect(view.queryByRole('link', { name: m.my_realms_open() })).toBeNull();
+    await expect(view.queryByRole('link', { name: interfaceRealmTitle })).toBeNull();
     await expect(view.queryByRole('link', { name: m.my_realms_manage() })).toBeNull();
     await expect(view.getByRole('button', { name: m.realm_leave() })).toBeVisible();
     await expect(view.getByRole('link', { name: m.realm_directory_heading() })).toBeVisible();
@@ -322,10 +320,8 @@ export const RoutedDeliberateLeave: Story = {
     await expect(leave).toHaveFocus();
     await expect(leave.getBoundingClientRect().top).toBe(top);
     await expect(review.closest('[data-slot="my-realms-item"]')).toBe(leave.closest('[data-slot="my-realms-item"]'));
-    await expect(review.parentElement?.tagName).toBe('FOOTER');
-    await expect(review.previousElementSibling).toBe(leave);
     await expect(leave).toHaveAttribute('aria-controls', review.id);
-    await expect(view.getByRole('link', { name: m.my_realms_open() })).toBeVisible();
+    await expect(view.getByRole('link', { name: interfaceRealmTitle })).toBeVisible();
     await expect(within(review).getByText(m.my_realms_leave_confirm({ realm: interfaceRealmTitle }))).toBeVisible();
     await userEvent.tab();
     await expect(within(review).getByRole('button', { name: m.my_realms_leave_confirm_button() })).toHaveFocus();

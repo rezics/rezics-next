@@ -87,8 +87,20 @@ export function MyRealmsCurrentRowView({
       <div className="flex min-w-0 items-start gap-4">
         <Avatar row={row} />
         <header className="min-w-0 flex-1 space-y-1.5">
-          <h2 id={headingId} className="text-lg leading-snug font-semibold">
-            {row.name}
+          <h2 id={headingId} dir="auto" className="text-lg leading-snug font-semibold">
+            {actions.enter.state === 'available' ? (
+              <Link
+                to="/realms/$id"
+                params={{ id: row.realmId }}
+                className="rounded-sm underline-offset-4 hover:underline focus-visible:underline"
+                data-history-return-key={`${row.realmId}:enter`}
+                onClick={onOpen}
+              >
+                {row.name}
+              </Link>
+            ) : (
+              row.name
+            )}
           </h2>
           {row.current.description ? (
             <p
@@ -104,45 +116,25 @@ export function MyRealmsCurrentRowView({
           {date}
         </header>
       </div>
-      <div className="min-w-0 space-y-1">
-        {actions.enter.state === 'available' || actions.manage.state === 'available' ? (
-          <nav
-            aria-label={row.name}
-            className="flex min-w-0 flex-wrap gap-2"
+      <AdviceStatus action="enter" advice={actions.enter} />
+      <footer className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2 text-sm empty:hidden">
+        {actions.manage.state === 'available' ? (
+          <Link
+            to="/realms/$id/members"
+            params={{ id: row.realmId }}
+            className={cn(buttonVariants({ variant: 'outline' }), entryLinkClass)}
+            data-history-return-key={`${row.realmId}:manage`}
+            onClick={onOpen}
           >
-            {actions.enter.state === 'available' ? (
-              <Link
-                to="/realms/$id"
-                params={{ id: row.realmId }}
-                className={cn(buttonVariants({ variant: 'outline' }), entryLinkClass)}
-                data-history-return-key={`${row.realmId}:enter`}
-                onClick={onOpen}
-              >
-                {m.my_realms_open()}
-              </Link>
-            ) : null}
-            {actions.manage.state === 'available' ? (
-              <Link
-                to="/realms/$id/members"
-                params={{ id: row.realmId }}
-                className={cn(buttonVariants({ variant: 'ghost' }), entryLinkClass)}
-                data-history-return-key={`${row.realmId}:manage`}
-                onClick={onOpen}
-              >
-                {m.my_realms_manage()}
-              </Link>
-            ) : null}
-          </nav>
+            {m.my_realms_manage()}
+          </Link>
         ) : null}
-        <AdviceStatus action="enter" advice={actions.enter} />
-      </div>
-      <footer className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2 text-sm empty:hidden">
-        {actions.manage.state !== 'available' || actions.leave.state !== 'available' ? (
+        {actions.manage.state !== 'available' ? (
           <NativeDisclosure label={m.realm_membership_label()} className="text-muted-foreground">
             <AdviceStatus action="manage" advice={actions.manage} />
-            <AdviceStatus action="leave" advice={actions.leave} />
           </NativeDisclosure>
         ) : null}
+        <AdviceStatus action="leave" advice={actions.leave} />
         {actions.leave.state === 'available' && controller?.ready ? (
           <Button
             type="button"

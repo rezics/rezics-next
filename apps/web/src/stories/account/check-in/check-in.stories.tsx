@@ -207,7 +207,7 @@ export const SpaceXpNotGranted: Story = {
     await expect(canvas.getByRole('combobox', { name: m.checkin_realm_label() })).toHaveValue(interfaceRealmId);
     await expect(await canvas.findByRole('button', { name: m.checkin_next_realms() })).toBeVisible();
     await expect(await space.findByRole('button', { name: m.checkin_action() })).toBeEnabled();
-    await expect(space.getByRole('link', { name: m.my_realms_open() })).toHaveAttribute(
+    await expect(space.getByRole('link', { name: interfaceRealmTitle })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms/${interfaceRealmId}`,
     );

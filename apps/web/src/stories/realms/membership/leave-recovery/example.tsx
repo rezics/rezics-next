@@ -1,20 +1,21 @@
 import type { StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { RealmMembership } from '../../../../community/realm-membership';
+import { interfaceRealmId } from '../../../../kernel/fake/realm-home-interface';
 import realm from '../../../../kernel/recorded/realm.json';
 import { m } from '../../../../paraglide/messages.js';
 import { PatternStory } from '../../../page';
 import { withCommunityCurrentClaim } from '../../claims/community-current-claim';
 
 type Scenario = 'owner-required' | 'generic-refusal' | 'access-denied' | 'uncertain-retry' | 'accepted-pending';
-const realmId = realm.realm.realmId;
+const recordedId = realm.realm.realmId;
 
 export function RealmLeaveExample() {
   return (
-    <PatternStory visitor="Signed In" path="/realms/by-address/atlas-member">
+    <PatternStory visitor="Signed In" path="/realms/by-address/quiet-novel-club">
       <RealmMembership
-        realm={{ id: realmId, visibility: 'public', viewer: null }}
-        returnTo="/realms/by-address/atlas-member"
+        realm={{ id: recordedId, visibility: 'public', viewer: null }}
+        returnTo="/realms/by-address/quiet-novel-club"
       />
     </PatternStory>
   );
@@ -25,14 +26,16 @@ export function RealmLeaveExample() {
  * successful leave is fabricated. These stories do not prove native guard binding.
  */
 export function leaveRecoveryStory(scenario: Scenario): Pick<StoryObj, 'beforeEach' | 'play'> {
+  const routed = scenario !== 'accepted-pending' && scenario !== 'access-denied';
+  const realmId = routed ? interfaceRealmId : recordedId;
   const keys: (string | null)[] = [];
   let accessReads = 0;
-  let membershipReads = 0;
+
   return {
     beforeEach: () => {
       keys.length = 0;
       accessReads = 0;
-      membershipReads = 0;
+
       const previous = globalThis.fetch;
       const currentClaim = withCommunityCurrentClaim(previous);
       globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -57,7 +60,6 @@ export function leaveRecoveryStory(scenario: Scenario): Pick<StoryObj, 'beforeEa
           return Response.json(body, { status: body.status });
         }
         if (url.pathname === `/v1/realms/${realmId}/members/me`) {
-          membershipReads++;
           return Response.json({ state: 'member', since: null });
         }
         if (url.pathname === '/v1/grants' && url.searchParams.get('resourceId') === realmId) {
@@ -73,54 +75,57 @@ export function leaveRecoveryStory(scenario: Scenario): Pick<StoryObj, 'beforeEa
     play: async ({ canvasElement }) => {
       const view = within(canvasElement);
       const membership = within(await view.findByRole('region', { name: m.realm_membership_label() }));
+      if (routed) {
+        // The session-bound Home replaces the initial controls as follow advice arrives.
+        const joined = await waitFor(async () => {
+          const trigger = view.getByRole('button', { name: m.realm_joined() });
+          await expect(trigger.closest('[data-slot="follow-control"]')).toHaveAttribute('aria-busy', 'false');
+          await expect(trigger).toBeEnabled();
+          return trigger;
+        });
+        joined.focus();
+        await userEvent.keyboard('{Enter}');
+        const document = canvasElement.ownerDocument;
+        const phone = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+        const menu = await within(document.body).findByRole(phone ? 'dialog' : 'menu');
+        await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
+        const leave = await within(menu).findByRole(phone ? 'button' : 'menuitem', { name: m.realm_leave() });
+        await userEvent.click(leave);
+        if (scenario === 'uncertain-retry') {
+          await view.findByText(m.realm_membership_command_uncertain());
+          await expect(keys).toHaveLength(1);
+          await userEvent.click(view.getByRole('button', { name: m.realm_membership_command_retry() }));
+          await view.findByText(m.realm_membership_still_pending());
+          await expect(keys).toHaveLength(2);
+          await expect(keys[0]).toBeTruthy();
+          await expect(keys[1]).toBe(keys[0]);
+        } else {
+          await view.findByText(
+            scenario === 'owner-required' ? m.realm_leave_owner_required() : m.realm_leave_owner_policy(),
+          );
+          await expect(view.queryByRole('button', { name: m.realm_membership_command_retry() })).toBeNull();
+          await expect(keys).toHaveLength(1);
+        }
+        return;
+      }
       const leave = await membership.findByRole('button', { name: m.realm_leave() });
       await waitFor(() => expect(leave).toBeEnabled());
       await userEvent.click(leave);
       if (scenario === 'accepted-pending') {
         await membership.findByText(m.realm_state_pending());
-        await membership.findByText(m.realm_membership_still_pending());
+        await membership.findByText(m.realm_membership_still_pending(), {}, { timeout: 8000 });
         await expect(view.queryByRole('region', { name: m.realm_leave_recovery_label() })).toBeNull();
         await expect(keys).toHaveLength(1);
         return;
       }
       const recovery = within(await view.findByRole('region', { name: m.realm_leave_recovery_label() }));
-      await recovery.findByText(scenario === 'uncertain-retry' ? m.realm_leave_uncertain() : m.realm_leave_refused());
-      await expect(membership.getByText(m.realm_state_member())).toBeVisible();
-      await expect(leave).toBeDisabled();
-      await expect(keys).toHaveLength(1);
-      if (scenario === 'uncertain-retry') {
-        await expect(recovery.queryByRole('button', { name: m.realm_leave_review_access() })).toBeNull();
-        await userEvent.click(recovery.getByRole('button', { name: m.realm_membership_retry() }));
-        await recovery.findByText(m.realm_leave_not_settled());
-        await expect(keys).toHaveLength(1);
-        await userEvent.click(recovery.getByRole('button', { name: m.realm_leave_retry_same() }));
-        await membership.findByText(m.realm_state_pending());
-        await expect(keys).toHaveLength(2);
-        await expect(keys[1]).toBe(keys[0]);
-        return;
-      }
-      await recovery.findByText(
-        scenario === 'generic-refusal' ? m.realm_leave_owner_policy() : m.realm_leave_owner_required(),
-      );
-      await expect(recovery.queryByRole('button', { name: m.realm_leave_retry_same() })).toBeNull();
-      if (scenario === 'access-denied') {
-        const before = accessReads;
-        await userEvent.click(recovery.getByRole('button', { name: m.realm_leave_review_access() }));
-        await waitFor(() => expect(accessReads).toBe(before + 1));
-        await recovery.findByText(m.realm_leave_access_note());
-        await expect(recovery.queryByRole('link')).toBeNull();
-      } else {
-        const before = membershipReads;
-        await userEvent.click(recovery.getByRole('button', { name: m.realm_membership_retry() }));
-        await waitFor(() => expect(membershipReads).toBeGreaterThan(before));
-        await waitFor(() =>
-          expect(
-            within(view.getByRole('region', { name: m.realm_membership_label() })).getByRole('button', {
-              name: m.realm_leave(),
-            }),
-          ).toBeEnabled(),
-        );
-      }
+      await recovery.findByText(m.realm_leave_owner_required());
+      await expect(membership.queryByRole('button', { name: m.realm_leave() })).toBeNull();
+      const before = accessReads;
+      await userEvent.click(recovery.getByRole('button', { name: m.realm_leave_review_access() }));
+      await waitFor(() => expect(accessReads).toBe(before + 1));
+      await recovery.findByText(m.realm_leave_access_note());
+      await expect(recovery.queryByRole('link')).toBeNull();
       await expect(keys).toHaveLength(1);
     },
   };

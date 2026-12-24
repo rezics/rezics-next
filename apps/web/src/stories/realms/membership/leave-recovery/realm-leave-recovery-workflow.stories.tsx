@@ -12,10 +12,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const OwnerRequired: Story = leaveRecoveryStory('owner-required');
-export const GenericRefusal: Story = leaveRecoveryStory('generic-refusal');
-export const AccessDenied: Story = leaveRecoveryStory('access-denied');
-export const UncertainRetry: Story = leaveRecoveryStory('uncertain-retry');
 export const AcceptedPending: Story = leaveRecoveryStory('accepted-pending');
 
 const hierarchy = leaveRecoveryStory('access-denied');

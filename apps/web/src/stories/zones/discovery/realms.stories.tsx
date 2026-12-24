@@ -496,7 +496,7 @@ export const DirectoryMembership: Story = {
     await expect(await canvas.findByRole('heading', { level: 1, name: label })).toBeVisible();
     const view = within(canvas.getByRole('main'));
     const row = within(await view.findByRole('article', { name: quietRealm.name }));
-    const open = row.getByRole('link', { name: m.my_realms_open() });
+    const open = row.getByRole('link', { name: quietRealm.name });
     await expect(open).toHaveAttribute('href', `/zh-Hant/realms/${quietRealm.realmId}`);
     await expect(view.queryByRole('link', { name: m.prq_previous() })).toBeNull();
     await expect(view.queryByRole('link', { name: m.realms_first_page() })).toBeNull();
@@ -507,7 +507,7 @@ export const DirectoryMembership: Story = {
     await expect(await canvas.findByRole('heading', { level: 1, name: quietRealm.name })).toBeVisible();
     router.history.back();
     const restored = within(await canvas.findByRole('article', { name: quietRealm.name }));
-    await waitFor(() => expect(restored.getByRole('link', { name: m.my_realms_open() })).toHaveFocus());
+    await waitFor(() => expect(restored.getByRole('link', { name: quietRealm.name })).toHaveFocus());
     await expect(router.state.location.publicHref).toBe('/zh-Hant/realms');
     await userEvent.click(within(canvas.getByRole('main')).getByRole('link', { name: m.realm_directory_heading() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: m.realm_directory_heading() })).toBeVisible();
