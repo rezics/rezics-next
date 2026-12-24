@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { ReadingHome } from '../../feeds/home/reading-home';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { albumId } from '../../../kernel/fake/catalogue-album-profile';
 import { gameId } from '../../../kernel/fake/catalogue-game-profile';
@@ -45,16 +45,7 @@ const meta = {
       return <p role="alert">Enter a local application path beginning with a slash.</p>;
     }
     const pathname = deLocalizeUrl(new URL(path, 'http://rezics.local')).pathname;
-    // Start the gallery with the same reading, discovery and discussion cards as the Home stories.
-    if (pathname === '/')
-      return (
-        <PageStory
-          path={path}
-          visitor={visitor}
-          homeFeedFixture="reading"
-          prepareFixture={prepareStoryServerRequests}
-        />
-      );
+    if (pathname === '/') return <ReadingHome path={path} visitor={visitor} />;
     const prepareFixture = fixtureFor(pathname, visitor);
     return (
       <PageStory

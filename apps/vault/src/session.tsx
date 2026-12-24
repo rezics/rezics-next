@@ -1,5 +1,5 @@
 import { cn } from '@rezics/ui/utils';
-import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { isTauri } from '@tauri-apps/api/core';
 import { UpdatePrompt } from '@rezics/updater/react';
@@ -24,7 +24,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Brand, Failure, Field, observeLifecycle, Prompt, useClient, useFieldError, useTask } from './ui';
 import { Gate, SaveCode } from './onboarding';
-import { Autofill } from './autofill';
+import { SiteLogins, useSiteRequest, type SiteRequest } from './autofill';
 import { BrowserWorkspace, workspaceDirection } from './browser-workspace';
 import { useWorkspaceLinks } from './browser-workspace-links';
 import { browserClient, updateVaultTitle } from './browser';
@@ -74,7 +74,13 @@ function NewVault({ recover, close, done }: { recover: boolean; close: () => voi
 }
 
 type SessionOptions = { initialPage?: Page; backups?: StartBackups; routing?: boolean };
-function Manager({ state, initialPage = 'all', backups, routing }: SessionOptions & { state: State }) {
+function Manager({
+  state,
+  initialPage = 'all',
+  backups,
+  routing,
+  login,
+}: SessionOptions & { state: State; login: SiteRequest }) {
   const client = useClient();
   const workspaceError = useWorkspaceLinks(client, state);
   const [backup, setBackup] = useState<BackupStatus | undefined | null>(backups ? null : undefined);
@@ -243,7 +249,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
           </p>
         )}
         <EmergencyNotice state={state} settings={() => setPage('settings')} />
-        <Autofill state={state} view={view} />
+        <SiteLogins state={state} view={view} {...login} />
       </header>
       <div className={cn('grid min-h-0 min-w-0', view && 'lg:grid-cols-[15.5rem_minmax(0,1fr)]')}>
         {view && (
@@ -511,10 +517,31 @@ function useIdleLock(client: Client, locked: boolean) {
 }
 
 export function Session(options: SessionOptions) {
+  const login = useSiteRequest();
+  return <VaultSession login={login} {...options} />;
+}
+
+export function VaultSession({ login, ...options }: SessionOptions & { login: SiteRequest }) {
   const client = useClient();
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [recovery, setRecovery] = useState('');
   useIdleLock(client, state.locked);
+  const dismissLogin = useEffectEvent(login.dismiss);
+  // Both code reviews temporarily replace the manager. Keep the original deadline
+  // and revoke on a real session boundary, even between two batched renders.
+  useLayoutEffect(() => {
+    let { locked, profileId } = client.snapshot();
+    const stop = client.subscribe(() => {
+      const next = client.snapshot();
+      if ((!locked && next.locked) || (profileId && profileId !== next.profileId)) dismissLogin();
+      locked = next.locked;
+      profileId = next.profileId;
+    });
+    return () => {
+      stop();
+      dismissLogin();
+    };
+  }, [client]);
   useEffect(() => {
     if (state.locked) setRecovery('');
   }, [state.locked]);
@@ -528,8 +555,9 @@ export function Session(options: SessionOptions) {
         approved={state.signedIn && !state.lastSync}
         refreshServer={state.refreshServer}
         onCode={setRecovery}
+        pendingLogin={!!login.site}
       />
     );
   if (recovery) return <SaveCode code={recovery} recovery done={() => setRecovery('')} />;
-  return <Manager key={state.profileId} state={state} {...options} />;
+  return <Manager key={state.profileId} login={login} state={state} {...options} />;
 }
