@@ -220,15 +220,9 @@ export function ZoneShell({
             </a>
           </p>
         ) : null}
-        <PageSectionLinkContext.Provider
-          value={(target) =>
-            target !== route && zone.navigation.some((entry) => entry.route === target)
-              ? zoneRouteHref(locale, zone.id, target)
-              : undefined
-          }
-        >
-          <div className="min-w-0">{children}</div>
-        </PageSectionLinkContext.Provider>
+        <ZonePageLinks route={route} zone={zone} locale={locale}>
+          {children}
+        </ZonePageLinks>
       </SecondaryNavigation>
     </div>
   );
@@ -641,12 +635,39 @@ export function zoneReturnTo(visit: ZoneVisit): string {
   return zoneVisitHref(zoneVisitWithoutCursor(visit));
 }
 
+/** A saved preview keeps local routes without registering its navigation or search in the editor shell. */
+function ZonePageLinks({
+  route,
+  zone,
+  locale,
+  children,
+}: {
+  route: string;
+  zone: ZonePublic;
+  locale: string;
+  children: ReactNode;
+}) {
+  return (
+    <PageSectionLinkContext.Provider
+      value={(target) =>
+        target !== route && zone.navigation.some((entry) => entry.route === target)
+          ? zoneRouteHref(locale, zone.id, target)
+          : undefined
+      }
+    >
+      <div className="min-w-0">{children}</div>
+    </PageSectionLinkContext.Provider>
+  );
+}
+
 export function ZoneComposedPage({
   page,
   visit,
   nonce,
   link,
+  embedded,
 }: {
+  embedded?: boolean;
   page: ReceivedZonePage;
   visit: ZoneVisit;
   nonce?: string;
@@ -655,6 +676,7 @@ export function ZoneComposedPage({
   const slots = projectZoneSlots(page, visit);
   const withdrawn = useZoneWithdrawal(slots.statistic && page);
   const books = bookPageContext(page, visit);
+  const Frame = embedded ? ZonePageLinks : ZoneShell;
   const returnTo = zoneReturnTo(visit);
   const memberLink: PageLink = (props) => {
     const href = props.href.startsWith(`/${visit.locale}/subjects/`)
@@ -685,7 +707,7 @@ export function ZoneComposedPage({
       />
     );
   return (
-    <ZoneShell zone={page.zone} locale={visit.locale} route={route} statistic={slots.statistic}>
+    <Frame zone={page.zone} locale={visit.locale} route={route} statistic={slots.statistic}>
       <ZonePageSurface zone={page.zone} document={document}>
         {(merged) => {
           const content = (
@@ -738,7 +760,7 @@ export function ZoneComposedPage({
           );
         }}
       </ZonePageSurface>
-    </ZoneShell>
+    </Frame>
   );
 }
 

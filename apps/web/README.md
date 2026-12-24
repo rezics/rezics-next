@@ -813,6 +813,11 @@ Canonical entries for the existing publisher:
 - The Books Zone index is `pages-books-catalogue--anonymous-browse`. Global Book results are under
   **Discover → Search → Book Results** at `pages-books-catalogue--complete-book-list`. The Book Library visit
   opens under **Library → Reading**. [Book catalogue owner](src/books/catalogue/README.md)
+- Start an editable reading room at `pages-zones-create--reading-room`. Enter a name and create the
+  private Zone, save a change and open the saved page. The visit carries the submitted pages into the
+  routed editor with fictional Books source data. For a member, `zones-candidates-books--member` opens
+  the same starter. Continue through All books and Next page to The Little Prince to keep it in a
+  first Collection. [Zone reader and source rules](../../docs/zones.md)
 - Complete Collection lists are `pages-collections-showcase--books` and `pages-collections-showcase--mixed-media`.
   They use the installed Collection reader and matching Subject destinations.
   [Collection presentation owner](src/library/showcase-collection/README.md)

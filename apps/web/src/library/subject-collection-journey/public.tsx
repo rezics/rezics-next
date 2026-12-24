@@ -1,3 +1,4 @@
+import { useConfirmedPlacements } from './confirmed';
 import { ChevronDown } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
@@ -29,6 +30,7 @@ export type PublicCollectionsRead = {
 
 export function PublicCollectionsPanel({
   inline = false,
+  addedId = null,
   subjectId,
   locale,
   collections,
@@ -38,6 +40,7 @@ export function PublicCollectionsPanel({
   readPage,
 }: {
   inline?: boolean;
+  addedId?: string | null;
   subjectId?: string;
   locale: string;
   collections: PublicCollectionRow[] | null;
@@ -102,6 +105,7 @@ export function PublicCollectionsPanel({
     }
   }
 
+  const confirmed = useConfirmedPlacements(page.rows, addedId);
   const total = page.count ?? count ?? publicCountOf(undefined);
   const rows = issue ? [] : page.rows;
   const previous = previousCollectionVisit(page.visit);
@@ -180,7 +184,11 @@ export function PublicCollectionsPanel({
                       ) : (
                         <AccountRef account={collection.curator} />
                       )}
-                      <span>{m.library_subject_multiplicity({ count: collection.multiplicity })}</span>
+                      <span>
+                        {confirmed.has(collection.id)
+                          ? m.library_subject_chooser_included()
+                          : m.library_subject_multiplicity({ count: collection.multiplicity })}
+                      </span>
                     </>
                   }
                 />

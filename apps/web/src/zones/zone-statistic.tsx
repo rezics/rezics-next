@@ -28,7 +28,7 @@ export function ZoneStatistic({ statistic }: { statistic?: ZoneStatisticData | u
       lang={lang}
       className="group me-1 ui-touch-target inline-flex min-h-10 max-w-32 shrink-0 flex-col items-end justify-center rounded-sm text-end leading-tight tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
-      <strong className="text-base leading-tight font-semibold">{display}</strong>
+      <strong className="text-base leading-tight font-semibold">{display}</strong>{' '}
       <span className="text-xs font-medium text-muted-foreground underline-offset-2 group-hover:text-foreground group-hover:underline wrap-anywhere">
         {label}
       </span>

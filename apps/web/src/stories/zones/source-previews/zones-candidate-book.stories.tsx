@@ -1,13 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PageStory, pageReady } from '../../page';
 import { followZoneHome, followZoneMenu } from '../zone-navigation';
+import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
+import { likeVisit } from '../../support/like-visit';
+import { collectionItemCount } from '../../../shell/collection-item-count';
 import { m } from '../../../paraglide/messages.js';
-import {
-  BOOK_CANDIDATE_SUBJECT_IDS,
-  BOOK_CANDIDATE_ZONE_IDS,
-  bookCandidatePreviewCopy,
-} from '../../../zones/candidates/book';
+import { BOOK_CANDIDATE_SUBJECT_IDS, BOOK_CANDIDATE_ZONE_IDS, bookZoneName } from '../../../zones/candidates/book';
 
 const meta = {
   title: 'Zones/Source Previews/Books',
@@ -17,7 +16,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: `${bookCandidatePreviewCopy} The starter home is source-gated; Editions remains a static route with no edition list.`,
+        component: `${bookZoneName}. Fictional source responses on the three pages copied from the Books starter.`,
       },
     },
   },
@@ -28,18 +27,6 @@ type Story = StoryObj<typeof meta>;
 
 function zonePath(zoneId: string, route = ''): string {
   return `/zones/${zoneId}${route ? `/${route}` : ''}`;
-}
-
-async function routeAndReturn({ canvasElement }: { canvasElement: HTMLElement }) {
-  await pageReady({ canvasElement });
-  await within(within(canvasElement).getByRole('main')).findByRole('heading', { name: 'Editions', level: 1 });
-  await within(within(canvasElement).getByRole('main')).findByText(/does not publish an edition list/i);
-  expect(canvasElement.querySelector('[data-zone-statistic]')).toBeNull();
-
-  await followZoneHome(canvasElement);
-  await within(within(canvasElement).getByRole('main')).findByRole('heading', { name: 'Books', level: 1 });
-  await followZoneMenu(canvasElement, 'Editions');
-  await within(within(canvasElement).getByRole('main')).findByRole('heading', { name: 'Editions', level: 1 });
 }
 
 async function notFoundState({ canvasElement }: { canvasElement: HTMLElement }) {
@@ -62,58 +49,139 @@ export const AdmittedFictionalPreview = {
   render: () => <PageStory visitor="Signed Out" path={zonePath(BOOK_CANDIDATE_ZONE_IDS.admitted)} previewNewTabs />,
 } satisfies Story;
 
-export const BookReturn: Story = {
-  render: AdmittedFictionalPreview.render,
+const reader = likeVisit(true);
+function prepareShelf() {
+  const stopReader = reader.prepareFixture();
+  const stopShelf = prepareSubjectCollections(false, 'first');
+  return () => {
+    stopShelf();
+    stopReader();
+  };
+}
+
+export const Member: Story = {
+  name: 'Reading room as a member',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      {...reader}
+      prepareFixture={prepareShelf}
+      path={zonePath(BOOK_CANDIDATE_ZONE_IDS.admitted)}
+      previewNewTabs
+    />
+  ),
+};
+
+export const CreateFirstCollection: Story = {
+  ...Member,
+  name: 'Keep a book on the second page',
   tags: ['!dev', '!autodocs', 'interaction'],
+  globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
-    const main = within(canvasElement).getByRole('main');
-    await within(main).findByRole('heading', { name: 'Books', level: 1 });
-    const statistic = await within(main).findByRole('link', { name: '3 Books' });
-    await expect(statistic.getAttribute('href')).toMatch(/#works-title$/);
-    await userEvent.click(statistic);
-    await within(main).findByRole('link', {
-      name: /^The Archive of Quiet Stars/,
-    });
-    await within(main).findByRole('link', { name: /^Salt Beneath the Orchard/ });
-    const winter = await within(main).findByRole('link', {
-      name: /^The Mapmaker’s Winter/,
-    });
-    const href = winter.getAttribute('href');
-    const subjectPath = new URL(href ?? '', window.location.href).pathname;
-    await expect(subjectPath).toMatch(
-      new RegExp(`/zones/${BOOK_CANDIDATE_ZONE_IDS.admitted}/subjects/${BOOK_CANDIDATE_SUBJECT_IDS.winter}$`),
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const title = 'Night train favourites';
+    const prince = () => page.findByRole('link', { name: /^The Little Prince/ });
+    await userEvent.click(await page.findByRole('link', { name: 'All books' }));
+    await userEvent.click(await page.findByRole('link', { name: m.library_next_page() }));
+    const item = await prince();
+    item.focus();
+    await userEvent.keyboard('{Enter}');
+    const opener = await page.findByRole('button', { name: m.library_subject_add_collection() });
+    await waitFor(() => expect(opener).toHaveAttribute('data-add-to-collection'));
+    await userEvent.click(opener);
+    await userEvent.click(await body.findByRole('link', { name: m.library_collection_new() }));
+    await userEvent.type(await body.findByRole('textbox', { name: m.library_collection_title() }), title);
+    await userEvent.click(await body.findByRole('button', { name: m.library_collection_create() }));
+    const confirm = await body.findByRole('button', { name: m.library_subject_add_confirm() });
+    const panel = within(await body.findByRole('dialog', { name: m.library_subject_add_collection() }));
+    await expect(confirm.closest('[role="dialog"]')).toHaveTextContent(title);
+    await userEvent.click(confirm);
+    await panel.findByText(m.library_subject_collection_added());
+    const target = await panel.findByRole('button', { name: /^Night train favourites/ });
+    await expect(target).toHaveTextContent(m.library_visibility_private());
+    await expect(target).not.toHaveTextContent(collectionItemCount(0));
+    await userEvent.click(panel.getByRole('button', { name: m.library_destination_inspect_named({ title }) }));
+    await expect(panel.getByText(m.library_destination_heading()).closest('section')).not.toHaveTextContent(
+      collectionItemCount(0),
     );
-
-    await userEvent.click(winter);
-    await within(canvasElement).findByRole('heading', { name: 'The Mapmaker’s Winter', level: 2 });
-    const back = await within(canvasElement).findByRole('link', { name: m.zone_subject_return({ name: 'Books' }) });
-    await userEvent.click(back);
-    await within(canvasElement).findByRole('heading', { name: 'Books', level: 1 });
+    await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard('{Escape}');
+    const back = await page.findByRole('link', { name: m.zone_subject_return({ name: 'Works' }) });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const returned = await prince();
+    await waitFor(() => expect(returned).toHaveFocus());
   },
 };
 
-export const EditionsStaticRoute = {
-  name: 'Editions Guide',
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'The configured Editions route uses its static document and an empty reads map. Its route navigation returns to Books.',
-      },
-    },
+export const Editions: Story = {
+  render: () => (
+    <PageStory visitor="Signed Out" path={zonePath(BOOK_CANDIDATE_ZONE_IDS.admitted, 'editions')} previewNewTabs />
+  ),
+};
+
+async function laterTitle(canvasElement: HTMLElement, route: 'Works' | 'Editions') {
+  const main = within(canvasElement);
+  const next = await main.findByRole('link', { name: m.library_next_page() });
+  expect(canvasElement.querySelectorAll('[data-slot="type-list"] a[href*="/subjects/"]')).toHaveLength(12);
+  next.focus();
+  await userEvent.keyboard('{Enter}');
+  const title = route === 'Works' ? 'The Mapmaker’s Winter' : 'The Mapmaker’s Winter · Illustrated edition';
+  const find = () => main.findByRole('link', { name: new RegExp('^' + title) });
+  const item = await find();
+  const href = new URL(item.getAttribute('href')!, window.location.href);
+  const source = href.searchParams.get('via')!;
+  expect(source).toContain('/' + route.toLowerCase() + '?cursor=');
+  if (route === 'Works') expect(href.pathname).toContain('/subjects/' + BOOK_CANDIDATE_SUBJECT_IDS.winter);
+  item.focus();
+  await userEvent.keyboard('{Enter}');
+  const back = await main.findByRole('link', { name: m.zone_subject_return({ name: route }) });
+  expect(back).toHaveAttribute('href', source);
+  await main.findByRole('heading', { name: title, level: 1 });
+  if (route === 'Works') {
+    const save = await main.findByRole('link', { name: 'Sign in to save' });
+    const destination = new URL(save.getAttribute('href')!, window.location.href).searchParams.get('return_to');
+    expect(destination).toBe(href.pathname + href.search);
+  }
+  back.focus();
+  await userEvent.keyboard('{Enter}');
+  const returned = await find();
+  await waitFor(() => expect(returned).toHaveFocus());
+}
+
+export const BookReturn: Story = {
+  render: AdmittedFictionalPreview.render,
+  tags: ['!dev', '!autodocs', 'interaction'],
+  globals: { locale: 'en' },
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const main = within(canvasElement);
+    const statistic = await main.findByRole('link', { name: '16 Books' });
+    const shelf = main.getByRole('link', { name: 'All books' });
+    expect(statistic).toHaveAttribute('href', shelf.getAttribute('href'));
+    await userEvent.click(shelf);
+    await laterTitle(canvasElement, 'Works');
   },
-  render: () => <PageStory visitor="Signed Out" path={zonePath(BOOK_CANDIDATE_ZONE_IDS.admitted, 'editions')} />,
-} satisfies Story;
+};
 
 export const EditionsReturn: Story = {
-  render: EditionsStaticRoute.render,
+  render: AdmittedFictionalPreview.render,
   tags: ['!dev', '!autodocs', 'interaction'],
-  play: routeAndReturn,
+  globals: { locale: 'en' },
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    await followZoneMenu(canvasElement, 'Editions');
+    await laterTitle(canvasElement, 'Editions');
+    await followZoneHome(canvasElement);
+    await within(canvasElement).findByRole('link', { name: 'All books' });
+  },
 };
 
 export const ReadyEmpty: Story = {
   name: 'Empty Home',
+  globals: { locale: 'en' },
   parameters: {
     docs: {
       description: {
@@ -126,8 +194,8 @@ export const ReadyEmpty: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const main = within(canvasElement).getByRole('main');
-    await within(main).findByRole('heading', { name: 'Books', level: 1 });
-    await within(main).findByText(/source response is ready and has no matching book works/i);
+    await within(main).findByRole('heading', { name: bookZoneName, level: 1 });
+    expect(main.querySelector('a[href*="/subjects/"]')).toBeNull();
     await expect(within(main).getByRole('link', { name: '0 Books' })).toBeVisible();
   },
 };
@@ -146,8 +214,8 @@ export const Sparse: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const main = within(canvasElement).getByRole('main');
-    await within(main).findByRole('heading', { name: 'Books', level: 1 });
-    await within(main).findByText(/one fictional book work with no author, publication date or word count recorded/i);
+    await within(main).findByRole('heading', { name: bookZoneName, level: 1 });
+    expect(main.querySelectorAll('a[href*="/subjects/"]')).toHaveLength(1);
     await within(main).findByRole('link', { name: /^The Mapmaker’s Winter/ });
   },
 };

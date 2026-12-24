@@ -297,6 +297,21 @@ function listOrigin(search: string, locale: string, zoneId: string) {
   return { route: visit.target.route, visit };
 }
 
+/** A Library handoff can resume this exact Zone subject and a single local list locator. */
+export function zoneSubjectVisitReturn(href: string, subjectId: string, locale: string): string | undefined {
+  if (href.length > returnAddressCap || href.includes('#')) return;
+  const separator = href.indexOf('?');
+  const path = separator < 0 ? href : href.slice(0, separator);
+  const visit = parseZoneVisit(path, locale);
+  if (visit?.target.kind !== 'subject' || visit.target.subject !== subjectId) return;
+  const destination = zoneVisitHref(visit);
+  if (separator < 0) return destination;
+  const search = href.slice(separator + 1);
+  const list = listOrigin(search, locale, visit.zoneId);
+  if (!list || new URLSearchParams(search).size !== 1) return;
+  return destination + '?' + new URLSearchParams({ via: zoneVisitHref(list.visit) });
+}
+
 export function zoneListOriginRoute(search: string, locale: string, zoneId: string): string | undefined {
   return listOrigin(search, locale, zoneId)?.route;
 }

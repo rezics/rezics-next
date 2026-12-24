@@ -1895,6 +1895,7 @@ function SubjectLibrarySlotView({
           <PublicCollectionsPanel
             subjectId={subject.id}
             inline={!!showPanel}
+            addedId={memberResult === 'added' && chooserTarget?.visibility === 'public' ? chooserTarget.id : null}
             key={`${subject.id}:${locale}`}
             locale={locale}
             collections={data.publicCollections}

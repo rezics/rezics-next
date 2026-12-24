@@ -7,6 +7,8 @@ import type { ZoneConfigureInput, ZonePageResponse, ZonePublic } from '../../../
 export type RoutedZoneFixture = {
   id: string;
   advanceBeforePreview?: boolean;
+  /** The committed private site passed on by a creation visit. */
+  created?: SavedConfiguration;
   scope?: readonly string[];
   /** Routes whose public example is already backed by a Storybook presentation. */
   recordedPage?: (route: string) => ZonePageResponse | undefined;
@@ -89,8 +91,8 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
     return { configuration, mounts: [], zone: home.zone };
   }
 
-  let saved: SavedConfiguration | undefined;
-  let changed = false;
+  let saved = fixture.created ? structuredClone(fixture.created) : undefined;
+  let changed = !!saved;
   const current = async (request: Request) => (saved ??= await (starting ??= start(request)));
   const receipts = new Map<string, { signature: string; zone: ZonePublic }>();
 
@@ -123,7 +125,13 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       if (pathname === readPath && method === 'POST') {
         const { target } = (await request.clone().json()) as { target?: { route?: string } };
         if (saved?.zone.visibility === 'private' && !owner) return problem(404, 'not_found');
-        if (typeof target?.route !== 'string') return previous(input, init);
+        if (typeof target?.route !== 'string') {
+          const result = await previous(input, init);
+          if (!saved || !changed || !result.ok) return result;
+          if (JSON.stringify(saved.configuration.scope) !== JSON.stringify(initialScope) || saved.mounts.length)
+            return problem(404, 'not_found');
+          return Response.json({ ...(await result.json()), zone: saved.zone });
+        }
         const originalResponse = await recordedRead(request, target.route);
         if (saved && !changed && fixture.advanceBeforePreview) {
           saved.zone = { ...saved.zone, revision: (BigInt(saved.zone.revision) + 1n).toString() };

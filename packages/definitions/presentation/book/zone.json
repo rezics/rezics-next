@@ -24,39 +24,18 @@
               "gap": "md",
               "children": [
                 {
-                  "type": "Heading",
-                  "props": {
-                    "id": "title",
-                    "text": {
-                      "en": "Books",
-                      "zh-Hant": "書籍",
-                      "zh-Hans": "图书",
-                      "ja": "書籍",
-                      "ko": "도서",
-                      "de": "Bücher",
-                      "fr": "Livres",
-                      "es": "Libros"
-                    },
-                    "level": 1
-                  }
-                },
-                {
-                  "type": "Text",
-                  "props": {
-                    "id": "intro",
-                    "text": {
-                      "en": "Browse book works by title. Use the editions page for translations and published versions.",
-                      "zh-Hant": "依書名瀏覽書籍作品。譯本和已出版的版本可在版本頁查閱。"
-                    }
-                  }
-                },
-                {
                   "type": "Section",
                   "props": {
                     "id": "browse-works",
                     "title": {
-                      "en": "Browse works",
-                      "zh-Hant": "瀏覽作品"
+                      "en": "All books",
+                      "zh-Hant": "全部書籍",
+                      "zh-Hans": "全部图书",
+                      "ja": "すべての書籍",
+                      "ko": "모든 도서",
+                      "de": "Alle Bücher",
+                      "fr": "Tous les livres",
+                      "es": "Todos los libros"
                     },
                     "moreRoute": "works",
                     "children": [
@@ -144,18 +123,19 @@
               "gap": "md",
               "children": [
                 {
-                  "type": "Heading",
-                  "props": {
-                    "id": "title",
-                    "text": { "en": "Editions", "zh-Hant": "版本" },
-                    "level": 1
-                  }
-                },
-                {
                   "type": "TypeList",
                   "props": {
                     "id": "editions",
-                    "title": { "en": "All editions", "zh-Hant": "全部版本" },
+                    "title": {
+                      "en": "All editions",
+                      "zh-Hant": "全部版本",
+                      "zh-Hans": "所有版本",
+                      "ja": "すべての版",
+                      "ko": "모든 판",
+                      "de": "Alle Ausgaben",
+                      "fr": "Toutes les éditions",
+                      "es": "Todas las ediciones"
+                    },
                     "statisticLabel": {
                       "en": "Editions",
                       "zh-Hant": "版本",
@@ -218,10 +198,10 @@
         },
         "content": [
           {
-            "type": "Heading",
+            "type": "TypeList",
             "props": {
-              "id": "works-title",
-              "text": {
+              "id": "works",
+              "title": {
                 "en": "All books",
                 "zh-Hant": "全部書籍",
                 "zh-Hans": "全部图书",
@@ -230,17 +210,6 @@
                 "de": "Alle Bücher",
                 "fr": "Tous les livres",
                 "es": "Todos los libros"
-              },
-              "level": 1
-            }
-          },
-          {
-            "type": "TypeList",
-            "props": {
-              "id": "works",
-              "title": {
-                "en": "Book works",
-                "zh-Hant": "書籍作品"
               },
               "statisticLabel": {
                 "en": "Books",

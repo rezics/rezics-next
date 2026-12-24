@@ -50,6 +50,6 @@ export const Series = settingsStory(series);
 export const Characters = settingsStory(characters);
 export const VisualNovels = settingsStory(visualNovels);
 export const Recipes = settingsStory(recipes);
-export const BooksSavedHome = savedReaderJourney(books, '', 'All books', /^The Archive of Quiet Stars/);
+export const BooksSavedHome = savedReaderJourney(books, '', 'All books', /^A House in Transit/);
 export const AnimeSavedCatalogue = savedReaderJourney(anime, 'catalogue', 'Anime catalogue', /^Moss and Meteors/);
 export const VisualNovelsSavedReleases = savedReaderJourney(visualNovels, 'releases', 'Releases');

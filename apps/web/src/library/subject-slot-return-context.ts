@@ -1,6 +1,7 @@
 import { href, isView } from '@rezics/composition';
 import { validatePageNode, validatePageRealm, validateViewCursor } from '../features/pages/view-cursor';
 import { deLocalizeUrl, isLocale, localizeUrl } from '../paraglide/runtime.js';
+import { zoneSubjectVisitReturn } from '../zones/visit';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
 
 const linkSchema = href();
@@ -45,6 +46,7 @@ export function subjectSlotReturnTo(
       return fallback;
 
     const path = deLocalizeUrl(target).pathname.split('/');
+    if (path[1] === 'zones') return zoneSubjectVisitReturn(currentHref, subject.id, locale) ?? fallback;
     if (
       path[1] !== 'subjects' ||
       decodeURIComponent(path[2] ?? '') !== subject.id ||

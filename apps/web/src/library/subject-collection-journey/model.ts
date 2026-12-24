@@ -205,6 +205,7 @@ export function chooserDestinations(
   subject: { id: string; type: string },
   publicRows?: readonly PublicCollectionRow[] | null,
   addedId?: string | null,
+  confirmed?: ReadonlySet<string>,
 ) {
   const occurrences = new Map(publicRows?.map((row) => [row.id, row.multiplicity]));
   // Lead with one matching type. Keep mixed collections in reach even among many similar titles.
@@ -212,8 +213,9 @@ export function chooserDestinations(
   return rows
     .filter(isCuratedWriteDestination)
     .map((row) => {
-      const count = row.visibility === 'public' && addedId !== row.id ? occurrences.get(row.id) : undefined;
-      const included = !!count || row.id === addedId || row.previewSubjectId === subject.id;
+      const added = row.id === addedId || confirmed?.has(row.id) === true;
+      const count = row.visibility === 'public' && !added ? occurrences.get(row.id) : undefined;
+      const included = !!count || added || row.previewSubjectId === subject.id;
       const match = row.presentationKind === subject.type;
       const rank = included ? 0 : match && !suggested ? 1 : match || row.presentationKind == null ? 2 : 3;
       if (match && !included) suggested = true;

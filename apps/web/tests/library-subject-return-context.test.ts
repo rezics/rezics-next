@@ -33,6 +33,26 @@ describe('Library sign-in returns only to the validated local Subject reader', (
     expect(subjectSlotReturnTo(editionView, edition, 'en')).toBe(editionView);
   });
 
+  test('a Zone save resumes the same book and its one same-site list, never a foreign or unrelated return', () => {
+    const zone = '/en/zones/0193c000-0002-7000-8000-000000000000';
+    const work = { id: '0193c100-0002-7000-8000-000000000003', label: 'The Mapmaker’s Winter', type: 'schema:Book' };
+    const reader = zone + '/subjects/' + work.id;
+    const list = zone + '/works?cursor=page-2&focus=works.' + work.id;
+    const via = '?' + new URLSearchParams({ via: list });
+    for (const href of [reader, reader + via]) expect(subjectSlotReturnTo(href, work, 'en')).toBe(href);
+    for (const href of [
+      'https://example.org' + reader,
+      reader.replace(work.id, subject.id),
+      reader + '?via=https://example.org',
+      reader + via + '&via=' + encodeURIComponent(list),
+      reader + via + '&code=private',
+      reader + via.replace('0193c000', '0193c001'),
+      reader + '?via=' + encodeURIComponent(reader),
+      reader + '?via=' + encodeURIComponent(list + '&redirect=elsewhere'),
+    ])
+      expect(subjectSlotReturnTo(href, work, 'en')).toBe(subjectHref(work, 'en').href);
+  });
+
   test('a publisher can select a public Subject but cannot supply its title, status or sign-in destination', () => {
     const origin = 'https://rezics.test';
     const pasted = `${origin}/en/subjects/${subject.id}/publisher-title`;

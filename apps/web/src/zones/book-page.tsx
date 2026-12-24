@@ -70,7 +70,10 @@ export function bookPageContext(page: ReceivedZonePage, visit: ZoneVisit): BookC
       node.type === 'BookTabs' ||
       node.type === 'BookEditorial' ||
       node.type === 'BookFeed' ||
-      (node.type === 'TypeList' && Array.isArray(node.props.types) && node.props.types.includes('bf:Instance'))
+      (node.type === 'TypeList' &&
+        Array.isArray(node.props.types) &&
+        (node.props.types.includes('bf:Instance') ||
+          (node.props.types.length === 1 && node.props.types[0] === 'schema:Book' && !!node.props.statisticLabel)))
     )
       enabled = true;
   }
@@ -147,7 +150,12 @@ export function BookPage({ context, children }: { context: BookContext; children
     const origin = fresh ? takeBookOrigin(current) : previous?.origin;
     restored.current = { address, origin };
     const { activeElement, body, documentElement } = current.ownerDocument;
-    const move = fresh && (!activeElement || activeElement === body || activeElement === documentElement);
+    const move =
+      fresh &&
+      (!activeElement ||
+        activeElement === body ||
+        activeElement === documentElement ||
+        activeElement.id === 'main-content');
     setMissing(restoreBookFocus(current, visit, origin, { move }));
   }, [address, page, visit, withdrawn]);
   if (withdrawn) return <PageReadState failure={{ status: 202 }} locale={visit.locale} href={address} />;
@@ -167,10 +175,7 @@ export function BookPage({ context, children }: { context: BookContext; children
               {visit.cursor && (
                 <a
                   href={zoneListHref(visit)}
-                  className={cn(
-                    buttonVariants({ variant: 'link', size: 'sm' }),
-                    'ui-control-sm px-0',
-                  )}
+                  className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-control-sm px-0')}
                 >
                   {m.zone_directory_first_page({}, options)}
                 </a>
@@ -351,10 +356,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
         );
       })}
       {selected.length > 0 && (
-        <a
-          className={buttonVariants({ variant: 'link', className: 'ui-control' })}
-          href={bookFilterHref(visit, node)}
-        >
+        <a className={buttonVariants({ variant: 'link', className: 'ui-control' })} href={bookFilterHref(visit, node)}>
           {m.collection_filter_clear({}, options)}
         </a>
       )}
@@ -368,6 +370,7 @@ function BookSection(props: Record<string, unknown>) {
   const context = useContext(Books);
   const overview = useContext(OverviewContext);
   const resolve = useContext(PageSectionLinkContext);
+  const parent = useContext(TypeListContext);
   const content = <layoutComponents.Section {...props} />;
   const route = props.moreRoute;
   if (!context || !resolve || typeof route !== 'string' || !route) return content;
@@ -381,19 +384,38 @@ function BookSection(props: Record<string, unknown>) {
   if (typeof node !== 'string') return content;
   const { visit } = context;
   const filters = visit.selection?.filters?.filter((term) => term.node === node);
-  if (!filters?.length) return content;
+  const title = pageText(props.title, visit.locale).text;
+  const combined = title && title === pageText(child.props.title, visit.locale).text;
+  if (!filters?.length && !combined) return content;
   const slot = overview?.sections.get(node);
   const hint = slot?.ok && nativeTypeListPage(slot.read, slot.body, child.props) ? slot.body.bookContinuation : null;
+  const destination = resolve(route);
   const href =
-    resolve(route) && isRecord(hint) && hint.section === section && hint.node === node && hint.route === route
+    destination && isRecord(hint) && hint.section === section && hint.node === node && hint.route === route
       ? zoneVisitHref({
           locale: visit.locale,
           zoneId: visit.zoneId,
           target: { kind: 'route', route },
-          selection: { filters },
+          ...(filters?.length ? { selection: { filters } } : {}),
           focus: node,
         })
-      : undefined;
+      : !filters?.length && slot?.ok
+        ? destination
+        : undefined;
+  // Matching titles share a link. Carry filters only for a confirmed continuation.
+  if (combined && href)
+    return (
+      <TypeListContext.Provider
+        value={{
+          ...parent,
+          wrapPreview: true,
+          listHref: (id, cursor) => (id === node && !cursor ? href : parent.listHref?.(id, cursor)),
+        }}
+      >
+        <layoutComponents.Stack gap="sm">{props.children as ReactNode}</layoutComponents.Stack>
+      </TypeListContext.Provider>
+    );
+  if (!filters?.length) return content;
   return (
     <PageSectionLinkContext.Provider value={(target) => (target === route ? href : resolve(target))}>
       {content}

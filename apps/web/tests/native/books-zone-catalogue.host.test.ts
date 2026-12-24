@@ -482,17 +482,18 @@ nativeTest(
     const session = await auth.signIn('alice');
     const browser = session.continueOnPage();
     const home = `/en/zones/${zone.id}`;
-    const section = `${home}/works`;
+    const section = `${home}/works?focus=works`;
     const scopedWork = `${home}/subjects/${work}`;
     await browser.goto(stack.web + home, { waitUntil: 'domcontentloaded' });
     await pageReady(browser, 'Books Zone home');
     await browserExpect(browser.getByRole('heading', { level: 1, name: 'Books', exact: true })).toBeVisible();
-    const enter = browser.getByRole('region', { name: 'Browse works', exact: true }).locator(`a[href="${section}"]`);
+    const enter = browser.getByRole('link', { name: 'All books', exact: true });
+    await browserExpect(enter).toHaveAttribute('href', section);
     await enter.focus();
     await browser.keyboard.press('Enter');
     await browser.waitForURL(stack.web + section);
-    await browserExpect(browser.getByRole('heading', { level: 1, name: 'All books', exact: true })).toBeVisible();
-    const list = browser.getByRole('region', { name: 'Book works', exact: true });
+    await browserExpect(browser.getByRole('heading', { level: 1, name: 'Works', exact: true })).toBeVisible();
+    const list = browser.getByRole('region', { name: 'All books', exact: true });
     const workLink = list.locator(`a[data-slot="cover-card-title"][href^="${scopedWork}?"]:visible`);
     await browserExpect(workLink).toBeVisible();
     const originalRows = await memberPaths(list);
@@ -550,7 +551,7 @@ nativeTest(
     await back.focus();
     await reader.keyboard.press('Enter');
     await reader.waitForURL(stack.web + via);
-    const restored = reader.getByRole('region', { name: 'Book works', exact: true });
+    const restored = reader.getByRole('region', { name: 'All books', exact: true });
     await browserExpect(
       restored.locator(`a[data-slot="cover-card-title"][href^="${scopedWork}?"]:visible`),
     ).toBeVisible();

@@ -3,6 +3,7 @@ import {
   DEFAULT_ZONE_HEADER_MODE,
   UI_LOCALES,
   isZoneHeaderMode,
+  pickText,
   pickZoneName,
   zonePrimaryLanguage,
   type CompositionDocument,
@@ -171,6 +172,7 @@ export function ZoneConfigurationEditor({
   const [block, setBlock] = useState<{ id: string; document: CompositionDocument } | null>(null);
   const reloadingRoute = useRef<string | undefined>(undefined);
   const previewOrigin = useRef<HTMLElement | null>(null);
+  const previewRequest = useRef<HTMLElement | null>(null);
   const lastField = useRef<HTMLElement | null>(null);
   const copyRequest = useRef(0);
   const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
@@ -180,7 +182,8 @@ export function ZoneConfigurationEditor({
     if (!current()) return;
     const target = reloadingRoute.current;
     reloadingRoute.current = undefined;
-    const index = target === undefined ? -1 : draft?.configuration.pages.findIndex((item) => item.route === target) ?? -1;
+    const index =
+      target === undefined ? -1 : (draft?.configuration.pages.findIndex((item) => item.route === target) ?? -1);
     setSelected(Math.max(0, index));
     if (target !== undefined) {
       editor.current?.querySelector<HTMLElement>(index < 0 ? '#zone-pages-heading' : '#zone-preview-heading')?.focus();
@@ -210,6 +213,7 @@ export function ZoneConfigurationEditor({
   const href = saved && page ? savedReaderHref(saved, route, locale) : undefined;
   useEffect(() => {
     previewOrigin.current = null;
+    previewRequest.current = null;
     copyRequest.current++;
     setCopied(null);
     setBlock(null);
@@ -410,6 +414,34 @@ export function ZoneConfigurationEditor({
   ) : null;
   const scopeOptions = loaded.options.scopes;
   const mountOptions = loaded.options.collections;
+  // Keep each checkbox in its group until a new saved version arrives. Toggling must preserve focus.
+  const filterIds = saved?.configuration.scope ?? [];
+  const available = scopeOptions.kind === 'ready' ? scopeOptions.value.ids : [];
+  const otherFilters = available.filter((id) => !filterIds.includes(id));
+  function filterChoice(id: string) {
+    if (!draft) return null;
+    const checked = draft.configuration.scope.includes(id);
+    const label =
+      scopeOptions.kind === 'ready' ? pickText(scopeOptions.value.metadata.filters?.[id]?.labels ?? {}, locale) : null;
+    return (
+      <Field orientation="horizontal" key={id}>
+        <Checkbox
+          id={`scope-${id}`}
+          checked={checked}
+          disabled={editDisabled || (!checked && draft.configuration.scope.length >= 16)}
+          onCheckedChange={(next) => toggle(id, next === true, true)}
+        />
+        <FieldLabel className="min-w-0 flex-wrap gap-x-2 gap-y-0.5 wrap-anywhere" htmlFor={`scope-${id}`}>
+          {label?.text && <span lang={label.lang ?? undefined}>{label.text}</span>}
+          <code className={label?.text ? 'text-xs text-muted-foreground' : undefined} dir="ltr">
+            {id}
+          </code>
+          {!available.includes(id) && <span>{m.zone_editor_option_unavailable()}</span>}
+        </FieldLabel>
+      </Field>
+    );
+  }
+
   return (
     <article
       ref={editor}
@@ -447,12 +479,14 @@ export function ZoneConfigurationEditor({
         )}
         {draft && saved && (
           <nav aria-label={m.rwzonespot_on_this_page()} className="flex flex-wrap gap-x-4 border-y">
-            {([
-              ['zone-pages-heading', m.zone_editor_pages()],
-              ['zone-sources-heading', m.zone_editor_sources()],
-              ['zone-head-actions-heading', m.zone_editor_changes()],
-              ['zone-preview-heading', m.rwzonehandoff_review()],
-            ] as const).map(([id, label]) => (
+            {(
+              [
+                ['zone-pages-heading', m.zone_editor_pages()],
+                ['zone-sources-heading', m.zone_editor_sources()],
+                ['zone-head-actions-heading', m.zone_editor_changes()],
+                ['zone-preview-heading', m.rwzonehandoff_review()],
+              ] as const
+            ).map(([id, label]) => (
               <Button
                 key={id}
                 variant="link"
@@ -492,9 +526,7 @@ export function ZoneConfigurationEditor({
         </>
       ) : (
         <>
-          {loading || dirty ? (
-            <p role="status">{loading ? m.zone_editor_loading() : m.zone_editor_dirty()}</p>
-          ) : null}
+          {loading || dirty ? <p role="status">{loading ? m.zone_editor_loading() : m.zone_editor_dirty()}</p> : null}
           {!loaded.permissions.available ? (
             <div className="space-y-2">
               <p role="alert">{m.zone_editor_actions_unavailable()}</p>
@@ -515,9 +547,6 @@ export function ZoneConfigurationEditor({
               onCorrect={enabled ? correct : undefined}
               issuePrefix="zone-api-error"
             />
-          ) : null}
-          {state.notice ? (
-            <p role="status">{state.notice === 'saved' ? m.zone_editor_saved() : m.zone_editor_published()}</p>
           ) : null}
           {state.violations.length ? (
             <Alert id="zone-validation" tabIndex={-1} aria-describedby="zone-validation-guidance">
@@ -813,30 +842,12 @@ export function ZoneConfigurationEditor({
                 !draft.configuration.scope.length ? (
                   <p>{m.zone_editor_no_options()}</p>
                 ) : null}
-                {[
-                  ...new Set([
-                    ...draft.configuration.scope,
-                    ...(scopeOptions.kind === 'ready' ? scopeOptions.value.ids : []),
-                  ]),
-                ].map((id) => (
-                  <Field orientation="horizontal" key={id}>
-                    <Checkbox
-                      id={`scope-${id}`}
-                      checked={draft.configuration.scope.includes(id)}
-                      disabled={
-                        editDisabled ||
-                        (!draft.configuration.scope.includes(id) && draft.configuration.scope.length >= 16)
-                      }
-                      onCheckedChange={(checked) => toggle(id, checked === true, true)}
-                    />
-                    <FieldLabel className="break-all" htmlFor={`scope-${id}`}>
-                      {id}
-                      {scopeOptions.kind !== 'ready' || !scopeOptions.value.ids.includes(id)
-                        ? ` · ${m.zone_editor_option_unavailable()}`
-                        : ''}
-                    </FieldLabel>
-                  </Field>
-                ))}
+                {filterIds.map(filterChoice)}
+                {otherFilters.length > 0 && (
+                  <NativeDisclosure label={m.tpl_gallery_filters()} className="[&>div]:space-y-3">
+                    {otherFilters.map(filterChoice)}
+                  </NativeDisclosure>
+                )}
               </fieldset>
               <fieldset
                 id="zone-mounts"
@@ -907,7 +918,12 @@ export function ZoneConfigurationEditor({
               >
                 {m.zone_editor_changes()}
               </h2>
-              <p className="text-sm text-muted-foreground">{m.zone_editor_saved_head({ revision: saved.zone.revision })}</p>
+              <p className="text-sm text-muted-foreground">
+                {m.zone_editor_saved_head({ revision: saved.zone.revision })}
+              </p>
+              {state.notice ? (
+                <p role="status">{state.notice === 'saved' ? m.zone_editor_saved() : m.zone_editor_published()}</p>
+              ) : null}
               {loaded.permissions.configure || loaded.permissions.publish ? (
                 <p id="zone-live-note" className="max-w-3xl text-sm text-muted-foreground">
                   {m.zone_editor_live_note()}
@@ -1116,8 +1132,14 @@ export function ZoneConfigurationEditor({
               className={actionButtonClass}
               variant="outline"
               disabled={disabled || dirty || !href || state.preview?.kind === 'changed'}
-              onClick={() => {
-                if (current()) void session.preview(route);
+              onClick={(event) => {
+                if (current()) {
+                  previewRequest.current = event.currentTarget;
+                  editor.current
+                    ?.querySelector<HTMLElement>('#zone-preview-heading')
+                    ?.scrollIntoView({ block: 'start' });
+                  void session.preview(route);
+                }
               }}
             >
               {m.zone_editor_preview()}
@@ -1129,8 +1151,10 @@ export function ZoneConfigurationEditor({
                   className={actionButtonClass}
                   variant="outline"
                   disabled={disabled || dirty}
-                  onClick={() => {
-                    if (current()) void session.preview(route);
+                  onClick={(event) => {
+                    if (!current()) return;
+                    previewRequest.current = event.currentTarget;
+                    void session.preview(route);
                   }}
                 >
                   {m.zone_editor_retry()}
@@ -1145,8 +1169,10 @@ export function ZoneConfigurationEditor({
                   className={actionButtonClass}
                   variant="outline"
                   disabled={disabled || dirty}
-                  onClick={() => {
-                    if (current()) void session.preview(route);
+                  onClick={(event) => {
+                    if (!current()) return;
+                    previewRequest.current = event.currentTarget;
+                    void session.preview(route);
                   }}
                 >
                   {m.zone_editor_retry()}
@@ -1157,6 +1183,7 @@ export function ZoneConfigurationEditor({
               <Suspense fallback={<EditorLoading />}>
                 <SavedPreview
                   page={state.preview.value}
+                  request={previewRequest}
                   route={route}
                   locale={locale}
                   scope={saved.configuration.scope}
@@ -1185,7 +1212,9 @@ export function ZoneConfigurationEditor({
               <p className="mb-3 max-w-prose text-muted-foreground">{m.zones_owner_confirm_description()}</p>
               {lifecycle}
             </NativeDisclosure>
-          ) : lifecycle}
+          ) : (
+            lifecycle
+          )}
         </footer>
       )}
     </article>
