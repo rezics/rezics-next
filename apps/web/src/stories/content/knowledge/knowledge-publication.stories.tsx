@@ -25,7 +25,7 @@ import {
   knowledgeViewports,
 } from './knowledge-document-fixtures';
 import { m } from '../../../paraglide/messages.js';
-import { locales, setLocale, type Locale } from '../../../paraglide/runtime.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const revisionB = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
@@ -114,7 +114,8 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
   };
 }
 
-function PublicationExample({ scenario, locale }: { scenario: Scenario; locale: Locale }) {
+function PublicationExample({ scenario }: { scenario: Scenario }) {
+  const locale = getLocale();
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }),
   );
@@ -137,9 +138,6 @@ function PublicationExample({ scenario, locale }: { scenario: Scenario; locale: 
       history: createMemoryHistory({ initialEntries: ['/visit'] }),
     });
   }, [operations, locale]);
-  useEffect(() => {
-    setLocale(locale, { reload: false });
-  }, [locale]);
   useEffect(() => () => client.clear(), [client]);
   return (
     <QueryClientProvider client={client}>
@@ -151,8 +149,8 @@ function PublicationExample({ scenario, locale }: { scenario: Scenario; locale: 
 const meta = {
   title: 'Content/Knowledge/Publication',
   component: PublicationExample,
-  args: { scenario: 'Review', locale: 'en' },
-  argTypes: { scenario: { control: false }, locale: { options: locales, control: 'select' } },
+  args: { scenario: 'Review' },
+  argTypes: { scenario: { control: false } },
   globals: { visitor: 'Signed In' },
   parameters: {
     layout: 'fullscreen',
@@ -193,7 +191,7 @@ export const Review: Story = {
     const history = visit.getByRole('region', { name: m.knowledge_history_heading() });
     await expect(history).toHaveFocus();
     await expect(within(history).getByRole('button', { name: m.knowledge_history_open() })).toBeDisabled();
-    await expect(visit.queryByRole('button', { name: m.knowledge_publication_review() })).toBeNull();
+    await expect(visit.getByRole('button', { name: m.knowledge_publication_review() })).not.toBeVisible();
     await userEvent.click(visit.getByRole('button', { name: m.rwkbactions_return() }));
     await expect(title).toHaveFocus();
     await expect(title).toHaveValue(documentTitle);
@@ -217,7 +215,7 @@ export const PublishedWithNewDraft: Story = {
     await expect(await canvas.findByText(m.knowledge_publication_new_draft())).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.knowledge_publication_exact() })).toHaveAttribute(
       'href',
-      `/en/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeRevisionId}`,
+      `/${getLocale()}/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeRevisionId}`,
     );
   },
 };

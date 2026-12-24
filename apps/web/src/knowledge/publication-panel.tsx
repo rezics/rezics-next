@@ -116,7 +116,15 @@ export function KnowledgePublicationPanel({
   const intentRef = useRef(intent);
   intentRef.current = intent;
   const [state, setState] = useState('idle');
-  const [readState, setReadState] = useState('idle');
+  const [readResult, setReadState] = useState<
+    string | { revisionId: string; publicationId: string | null; state: 'changed' | 'unchanged' }
+  >('idle');
+  const readState =
+    typeof readResult === 'string'
+      ? readResult
+      : readResult.revisionId === head.revisionId && readResult.publicationId === head.publicationId
+        ? readResult.state
+        : 'idle';
   const [needsRead, setNeedsRead] = useState(false);
   const [reading, setReading] = useState(false);
   const [receipt, setReceipt] = useState<{
@@ -356,6 +364,7 @@ export function KnowledgePublicationPanel({
     const request = requestPresentation(event, 'review');
     opener.current = request ? { element: request.owner, source: request.source } : null;
     setState('idle');
+    if (typeof readResult !== 'string') setReadState('idle');
     resetPreview();
     if (action === 'withdraw') {
       setReview({
@@ -452,9 +461,16 @@ export function KnowledgePublicationPanel({
           credential: result.credential,
         });
         setNeedsRead(false);
-        setReadState(
-          acknowledged ? (result.head.publicationId === acknowledged.publicationId ? 'observed' : 'changed') : 'ready',
-        );
+        const { revisionId, publicationId } = result.head;
+        if (acknowledged) {
+          setReadState(publicationId === acknowledged.publicationId ? 'observed' : 'changed');
+        } else {
+          setReadState({
+            revisionId,
+            publicationId,
+            state: revisionId === head.revisionId && publicationId === head.publicationId ? 'unchanged' : 'changed',
+          });
+        }
         // A read never settles an uncertain command or supplies its acknowledgement.
         if (!intentRef.current) setState('idle');
       } else {
@@ -527,7 +543,7 @@ export function KnowledgePublicationPanel({
     }
   }
 
-  const failureText = (failure: string) => {
+  const failureText = (failure: string, preview = false) => {
     switch (failure) {
       case 'conflict':
         return m.knowledge_publication_conflict({}, options);
@@ -536,7 +552,7 @@ export function KnowledgePublicationPanel({
       case 'not-found':
         return m.knowledge_private_not_found({}, options);
       case 'denied':
-        return m.knowledge_private_denied({}, options);
+        return preview ? m.knowledge_publication_preview_denied({}, options) : m.knowledge_publication_denied({}, options);
       case 'unknown':
       case 'preparing':
         return m.knowledge_private_preparing({}, options);
@@ -565,9 +581,11 @@ export function KnowledgePublicationPanel({
         ? m.knowledge_publication_observed({}, options)
         : readState === 'changed'
           ? m.knowledge_publication_changed({}, options)
-          : ['unavailable', 'not-found', 'denied'].includes(readState)
-            ? failureText(readState)
-            : null;
+          : readState === 'unchanged'
+            ? m.knowledge_publication_unchanged({}, options)
+            : ['unavailable', 'not-found', 'denied'].includes(readState)
+              ? failureText(readState)
+              : null;
   const readFailed = ['unavailable', 'not-found', 'denied'].includes(readState);
   return (
     <section
@@ -583,10 +601,13 @@ export function KnowledgePublicationPanel({
       >
         {m.knowledge_publication_heading({}, options)}
       </h2>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.knowledge_publication_intro({}, options)}
-      </p>
-      {admission !== 'available' ? <p role="status">{failureText(admission)}</p> : null}
+      {admission === 'available' ? (
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+          {m.knowledge_publication_intro({}, options)}
+        </p>
+      ) : (
+        <p role="status">{failureText(admission)}</p>
+      )}
       <p
         ref={savedSourceRef}
         tabIndex={-1}
@@ -725,7 +746,7 @@ export function KnowledgePublicationPanel({
         <p role="status">
           {previewAdmission === 'unavailable'
             ? m.knowledge_publication_preview_unavailable({}, options)
-            : failureText(previewAdmission)}
+            : failureText(previewAdmission, true)}
         </p>
       ) : null}
       {currentPreview === 'loading' ? (
@@ -734,7 +755,7 @@ export function KnowledgePublicationPanel({
         <p role="alert">
           {currentPreview === 'unavailable'
             ? m.knowledge_publication_preview_unavailable({}, options)
-            : failureText(currentPreview)}
+            : failureText(currentPreview, true)}
         </p>
       ) : null}
       {review && !currentReview ? <p role="status">{m.knowledge_publication_changed({}, options)}</p> : null}

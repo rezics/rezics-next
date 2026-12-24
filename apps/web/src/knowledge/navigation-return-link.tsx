@@ -7,7 +7,7 @@ import { readerSessionSource } from '../reader/lifetime';
 import { m } from '../paraglide/messages.js';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import { KnowledgeNavigationReturn } from './navigation-return';
-import { createKnowledgeNavigationFocus } from './navigation-focus';
+import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 
 const returns = new WeakMap<QueryClient, KnowledgeNavigationReturn>();
 export function knowledgeNavigationReturn(client: QueryClient) {
@@ -67,7 +67,10 @@ export function KnowledgeNavigationReturnLink({
         className={`${knowledgeActionLink} gap-2 text-sm`}
         onClick={(event) => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          const orientation = createKnowledgeNavigationFocus();
+          // The shell focuses main while the admitted outline is still loading.
+          const orientation = createAuthoringNavigationFocus({
+            routeFocus: event.currentTarget.ownerDocument.getElementById('main-content'),
+          });
           const keyboard = orientation.request(event.currentTarget, event.detail === 0);
           returning.returnTo(binding, address, keyboard ? orientation : undefined);
         }}

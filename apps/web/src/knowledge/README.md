@@ -36,8 +36,10 @@ Placement identifiers remain in details for checking duplicate titles. A confirm
 
 An admitted document provides a notebook return link in the main canvas even with navigation collapsed. Directory
 and notebook links match their exact routes. Keyboard return to an outline marks the selected document as current
-and restores focus to the original placement after the page is admitted again. Only an admitted outline takes
-the shell's workspace rail or phone menu. The document and its departure guard live above that host.
+and restores focus to the original placement after the page is admitted again. Only this return accepts the
+shell's temporary focus on main after the link unmounts. A subsequent Tab, pointer action or move to another
+control cancels it. Only an admitted outline takes the shell's workspace rail or phone menu.
+The document and its departure guard live above that host.
 Opening a branch reads at most twenty placements, with no body prefetch or guessed child count.
 An outline refusal leaves the independently admitted draft intact. Read-only collaborators see the body and role.
 Writers see the editable title, draft status, preview and save. Local preview uses the current draft, keeps the
@@ -47,14 +49,25 @@ Back to editing reveals the last edited text block and offset in the mounted dra
 Moving through headings alone does not change that location. A missing or ambiguous block leaves focus on the
 toggle. Remounting the draft clears the location.
 The saved history remains independently available. Document actions group saved-source publication, transfer and
-lifecycle controls. A collaborator receives no owner actions. Conflicts and uncertain saves stay by the save control.
+lifecycle controls. A collaborator receives no owner actions. Conflicts and uncertain saves pair one message
+with the corresponding recovery action. A keyboard reread after a conflict focuses the comparison heading if
+the writer has stayed there. Each version leads with its title and body, followed by language, licence,
+subjects and the saved revision identity where applicable. Keeping the draft returns to the writing field and
+sets the reviewed revision as the base for the next save. It neither merges changes nor saves.
+An acknowledged save becomes the baseline for unsaved edits immediately. If verification fails, offer a
+reread and keep any later edits. Verification checks the accepted revision without saving again.
+The publication gate describes publishing rights. A separate preview refusal leaves any admitted withdrawal
+available. The editor shortcuts lead to saved revisions and publication, with a return action at the destination.
 
 The editor admits a head only for the current viewer, notebook and document. A mismatched document during conflict
 review leaves the draft intact and allows another read. A matching read shows both versions’ metadata and bodies
 before the writer chooses a new base. An unresolved save locks new edits and new saves while exact retry reuses
-the original payload and key. After creation, retrying a failed first read keeps the receipt and issues no new
-creation command. The [private editor stories](../stories/content/knowledge/knowledge-private.stories.tsx)
-exercise these transitions.
+the original payload and key. This includes an unavailable response while the save is unresolved. Tell the
+writer to keep the page open. Reloading can lose both the draft and the retry key. After creation, retrying
+a failed first read keeps the receipt and issues no new creation command.
+The [private editor stories](../stories/content/knowledge/knowledge-private.stories.tsx)
+exercise these transitions. Knowledge stories use the Web toolbar locale for rendering, links and interactions.
+Fixture titles and document bodies stay in their authored language.
 
 The [November 11, 2026 workspace study](../../../../docs/research/knowledge-workspaces-product-astra.md) describes
 Notion's source permissions and Obsidian's explicit publication selection. Keep notebook membership separate from
@@ -64,8 +77,10 @@ with the editor outside it.
 
 ## Public reading and return
 
-Publication review leads with the saved public projection or withdrawal consequences. The writer can inspect
-associated Subjects and exact version details before confirming. The public reading links keep their published
+Checking for updates compares the latest private revision and publication selection with the displayed pair.
+The result belongs only to the pair that was checked. Previewing a publication shows the public projection of
+the saved revision. Withdrawal review explains what readers will lose. The writer can inspect associated
+Subjects and exact version details before confirming. The public reading links keep their published
 revision separate from the private saved version. Neither opening a review nor following a link publishes a draft.
 
 Publication reading links retain one ephemeral return coordinate in the current QueryClient lifetime. Ordinary

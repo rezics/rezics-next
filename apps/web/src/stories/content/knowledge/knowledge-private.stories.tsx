@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
@@ -24,7 +24,7 @@ import {
   knowledgeViewports,
 } from './knowledge-document-fixtures';
 import { m } from '../../../paraglide/messages.js';
-import { getLocale, locales, setLocale, type Locale } from '../../../paraglide/runtime.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const nextRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
@@ -61,15 +61,15 @@ let uncertainAttempt = 0;
 
 function scenarioOperations(scenario: string): KnowledgePrivateOperations {
   let currentHead = head;
-  let firstCreatedRead = scenario === 'create';
+  let failNextRead = scenario === 'create';
   let wrongDocument = false;
   return {
     selectPublication: async () => ({ state: 'unavailable', status: 503 }),
     prepare: async (_subjectId) => ({ state: 'ready', viewer, csrfToken: session.csrfToken, credential }),
     read: async () => {
       if (scenario === 'retired') return { state: 'retired' };
-      if (firstCreatedRead) {
-        firstCreatedRead = false;
+      if (failNextRead) {
+        failNextRead = false;
         return { state: 'unavailable', status: 503 };
       }
       const selected = wrongDocument
@@ -103,10 +103,14 @@ function scenarioOperations(scenario: string): KnowledgePrivateOperations {
         wrongDocument = true;
         return { state: 'conflict', status: 412 };
       }
+      if (scenario === 'readback') {
+        failNextRead = true;
+        currentHead = { ...head, revisionId: nextRevisionId, title: intent.title };
+      }
       if (scenario === 'uncertain') {
         if (uncertainAttempt++ === 0) {
           uncertainReplay = structuredClone(intent);
-          return { state: 'uncertain' };
+          return { state: 'unavailable', status: 503 };
         }
         uncertainReplayMatches = JSON.stringify(uncertainReplay) === JSON.stringify(intent);
         currentHead = { ...head, revisionId: nextRevisionId, title: intent.title };
@@ -120,14 +124,15 @@ function scenarioOperations(scenario: string): KnowledgePrivateOperations {
   };
 }
 
-function KnowledgePrivateExample({ scenario, locale = getLocale() }: { scenario: string; locale?: Locale }) {
+function KnowledgePrivateExample({ scenario }: { scenario: string }) {
+  const locale = getLocale();
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }),
   );
   const operations = useMemo(() => scenarioOperations(scenario), [scenario]);
   const address = useMemo(
     () =>
-      scenario === 'resume' || scenario === 'conflict' || scenario === 'uncertain' || scenario === 'retired'
+      ['resume', 'conflict', 'uncertain', 'readback', 'retired'].includes(scenario)
         ? { kind: 'resume' as const, notebookId, documentId: knowledgeDocumentId }
         : { kind: 'create' as const, subjectId: knowledgeSubjectId },
     [scenario],
@@ -147,9 +152,6 @@ function KnowledgePrivateExample({ scenario, locale = getLocale() }: { scenario:
       history: createMemoryHistory({ initialEntries: ['/visit'] }),
     });
   }, [access, address, locale, operations]);
-  useEffect(() => {
-    void setLocale(locale, { reload: false });
-  }, [locale]);
   return (
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
@@ -162,7 +164,7 @@ const meta = {
   id: 'pages-knowledge-private-document',
   component: KnowledgePrivateExample,
   args: { scenario: 'create' },
-  argTypes: { scenario: { control: false }, locale: { options: locales, control: 'select' } },
+  argTypes: { scenario: { control: false } },
   parameters: {
     layout: 'fullscreen',
     viewport: { options: knowledgeViewports },
@@ -276,7 +278,7 @@ export const ResumedEditor: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: head.title })).toBeVisible();
     await expect(await revealExact(canvasElement, knowledgeRevisionId)).toBeVisible();
-    await expect(canvas.getByText('A private note prepared for this Subject.')).toBeVisible();
+    await expect(canvas.getByText('A private note prepared for this Subject.', { selector: 'p' })).toBeVisible();
   },
 };
 
@@ -298,16 +300,17 @@ export const ConflictRetainsDraft: Story = {
       canvas.queryByRole('button', { name: m.knowledge_private_use_reviewed_head() }),
     ).not.toBeInTheDocument();
     await expect(title).toHaveValue('My retained draft');
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_reread() }));
+    canvas.getByRole('button', { name: m.knowledge_private_reread() }).focus();
+    await userEvent.keyboard('{Enter}');
     const review = within(await canvas.findByRole('region', { name: m.knowledge_private_review_current_head() }));
-    await expect(review.getByRole('heading', { name: m.knowledge_private_review_current_head() })).toBeVisible();
+    await expect(review.getByRole('heading', { name: m.knowledge_private_review_current_head() })).toHaveFocus();
     await expect(review.getByText('Updated field note')).toBeVisible();
     await expect(review.getByText('My retained draft')).toBeVisible();
   },
 };
 
 export const UncertainExactReplay: Story = {
-  name: 'Uncertain exact revision replay (illustrative)',
+  name: 'Retry an unconfirmed save after a 503 (illustrative)',
   args: { scenario: 'uncertain' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -315,16 +318,40 @@ export const UncertainExactReplay: Story = {
     await userEvent.clear(title);
     await userEvent.type(title, 'Replay this exact draft');
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_save() }));
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_private_uncertain());
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.knowledge_private_save_unconfirmed());
     await expect(title).toBeDisabled();
+    await expect(canvas.getByText(m.knowledge_publication_denied())).toBeInTheDocument();
+    await expect(canvas.queryByText(m.knowledge_private_denied())).not.toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: m.knowledge_private_save() })).toBeDisabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_retry_exact() }));
-    await waitFor(() => expect(canvas.getByText(m.knowledge_private_saved_receipt())).toBeVisible());
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_retry_save() }));
     await expect(await canvas.findByText(m.knowledge_private_readback_confirmed())).toBeVisible();
+    await expect(canvas.queryByText(m.knowledge_private_saved_receipt())).not.toBeInTheDocument();
     await expect(title).toBeEnabled();
     await expect(title).toHaveValue('Replay this exact draft');
     expect(uncertainReplay?.title).toBe('Replay this exact draft');
     expect(uncertainReplayMatches).toBe(true);
+  },
+};
+
+export const SavedBeforeReadback: Story = {
+  name: 'Edit again before verifying a saved revision (illustrative)',
+  args: { scenario: 'readback' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const title = await canvas.findByLabelText(m.knowledge_private_document_title());
+    await userEvent.type(title, ' A');
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_save() }));
+    await expect(await canvas.findByText(m.knowledge_private_readback_failed())).toBeVisible();
+    await expect(canvas.queryByText(m.knowledge_workspace_unsaved())).not.toBeInTheDocument();
+    await expect(canvas.queryByText(m.knowledge_private_new_edits())).not.toBeInTheDocument();
+    await expect(canvas.queryByText(m.knowledge_transfer_save_first())).not.toBeInTheDocument();
+    await userEvent.type(title, ' B');
+    await expect(canvas.getByText(m.knowledge_private_new_edits())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_reread() }));
+    await expect(await canvas.findByText(m.knowledge_private_readback_confirmed())).toBeVisible();
+    await expect(title).toHaveValue(`${head.title} A B`);
+    await expect(canvas.getByText(m.knowledge_private_new_edits())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.knowledge_private_save() })).toBeEnabled();
   },
 };
 

@@ -6,7 +6,7 @@ import { knowledgeAuthoringImageSelection as knowledgePrivateMediaSelection } fr
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageUploader, type KnowledgeImageUploadBinding } from './media-upload';
 import { useKnowledgeImageRenderer } from './media-view';
-import { KnowledgeDetails, KnowledgeValue, knowledgeActionLink, knowledgeControl, knowledgeLink } from './workspace';
+import { KnowledgeDetails, KnowledgeValue, knowledgeActionLink, knowledgeControl } from './workspace';
 import { KnowledgeWorkspaceNavigation } from './workspace-navigation';
 import { KnowledgeSubjectPicker } from './subject-picker';
 import type { LocalReferenceSource } from './reference-local';
@@ -40,6 +40,7 @@ import {
   type FormEvent,
   type MouseEvent,
 } from 'react';
+import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { useOperationAdmission } from '../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../kernel/viewer-exposure';
 import { m } from '../paraglide/messages.js';
@@ -125,7 +126,6 @@ import { knowledgeGlossaryCopy } from './glossary-copy';
 
 const controlClass = knowledgeControl;
 const inputClass = 'min-w-0 max-w-full whitespace-normal text-foreground';
-const linkClass = knowledgeLink;
 const defaultLicence = 'LicenseRef-rezics-terms';
 const operationSources = new WeakMap<object, number>();
 let nextOperationSource = 0;
@@ -822,7 +822,14 @@ function PrivateKnowledgeEditor({
   const [readbackState, setReadbackState] = useState('idle');
   const [conflictReadFailure, setConflictReadFailure] = useState<string | null>(null);
   const [versionRestored, setVersionRestored] = useState(false);
+  const [reviewFocus] = useState(createAuthoringNavigationFocus);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
   const [reviewHead, setReviewHead] = useState<KnowledgePrivateHead | null>(null);
+  useLayoutEffect(() => reviewFocus.cancel, [reviewFocus]);
+  useLayoutEffect(() => {
+    if (reviewHead) reviewFocus.arrive(reviewHeading.current);
+    else if (!readBusy) reviewFocus.cancel();
+  }, [reviewHead, reviewFocus, readBusy]);
   const [requiresHeadReview, setRequiresHeadReview] = useState(false);
   const [retired, setRetired] = useState(false);
   const [unresolved, setUnresolved] = useState(false);
@@ -1684,6 +1691,7 @@ function PrivateKnowledgeEditor({
 
   function acceptReviewedHead() {
     if (!reviewHead || !active.current || readBusyRef.current || publicationBusy) return;
+    returnToDocument();
     setHead(reviewHead);
     setReviewHead(null);
     setRequiresHeadReview(false);
@@ -2260,8 +2268,18 @@ function PrivateKnowledgeEditor({
     );
   }
 
-  const dirty = !sameDraft(draft, copyDraft(head));
+  const dirty = !sameDraft(draft, acknowledgedDraft ?? copyDraft(head));
   const revisionBusy = pending && revisionState === 'pending';
+  function draftStatus() {
+    if (revisionBusy) return m.knowledge_private_saving({}, options);
+    if (revisionIntent || requiresHeadReview) return null;
+    if (editorPending) return m.studio_workspace_snapshot_pending({}, options);
+    if (dirty && versionRestored) return m.studio_workspace_restored({}, options);
+    if (dirty && revisionReceipt) return m.knowledge_private_new_edits({}, options);
+    if (dirty) return m.knowledge_workspace_unsaved({}, options);
+    return acknowledgedDraft ? null : m.knowledge_private_current_head({}, options);
+  }
+  const status = draftStatus();
   const formLocked =
     !!revisionIntent || revisionBusy || lifecycle.locked || transferLocked || access.revise !== 'available';
   const transferBlocked =
@@ -2397,87 +2415,108 @@ function PrivateKnowledgeEditor({
           }}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border pb-3">
-            <p role="status" className={`min-w-0 flex-auto text-sm ${dirty ? 'font-medium' : 'text-muted-foreground'}`}>
-              {revisionBusy
-                ? m.knowledge_private_saving({}, options)
-                : canReplay
-                  ? m.knowledge_private_uncertain({}, options)
-                  : requiresHeadReview
-                    ? m.knowledge_private_review_before_save({}, options)
-                    : editorPending
-                      ? m.studio_workspace_snapshot_pending({}, options)
-                      : dirty && versionRestored
-                        ? m.studio_workspace_restored({}, options)
-                        : dirty
-                          ? m.knowledge_workspace_unsaved({}, options)
-                          : m.knowledge_private_current_head({}, options)}
-            </p>
-            {head.publicationId && !access.collaborationRole && (
-              <span className="text-sm text-muted-foreground">
-                {m.knowledge_workspace_publication_selected({}, options)}
-              </span>
-            )}
-            <Button
-              type="button"
-              variant="outline"
-              className={controlClass}
-              disabled={!preview && (editorPending || referenceIssues(draft).length > 0)}
-              onClick={() => setPreview((value) => !value)}
-            >
-              {preview ? <Pencil aria-hidden /> : <Eye aria-hidden />}
-              {preview ? m.rw_knowledge_resume({}, options) : m.rw_knowledge_preview({}, options)}
-            </Button>
-            <Button type="submit" className={controlClass} disabled={!canSave}>
-              {revisionBusy
-                ? m.knowledge_private_saving({}, options)
-                : requiresHeadReview
-                  ? m.knowledge_private_review_before_save({}, options)
-                  : m.knowledge_private_save({}, options)}
-            </Button>
-            {showHistory && (
-              <div className="flex min-w-0 flex-wrap gap-x-4">
-                <Button
-                  type="button"
-                  variant="link"
-                  className={`${controlClass} px-0`}
-                  aria-controls="knowledge-revisions"
-                  onClick={() => setJump({ panel: 'knowledge-revisions' })}
+            <div className="flex min-w-0 flex-auto flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
+              {status && (
+                <p
+                  role="status"
+                  className={`min-w-0 flex-auto text-sm ${dirty ? 'font-medium' : 'text-muted-foreground'}`}
                 >
-                  {access.collaborationRole
-                    ? m.knowledge_history_comparison({}, options)
-                    : m.knowledge_history_heading({}, options)}
-                </Button>
-                {!access.collaborationRole && (
+                  {status}
+                </p>
+              )}
+              {head.publicationId && !access.collaborationRole && (
+                <span className="text-sm text-muted-foreground">
+                  {m.knowledge_workspace_publication_selected({}, options)}
+                </span>
+              )}
+              {showHistory && (
+                <div className="flex min-w-0 flex-wrap gap-x-4">
                   <Button
                     type="button"
                     variant="link"
                     className={`${controlClass} px-0`}
-                    aria-controls="knowledge-publication"
-                    onClick={() => setJump({ panel: 'knowledge-publication' })}
+                    aria-controls="knowledge-revisions"
+                    onClick={() => setJump({ panel: 'knowledge-revisions' })}
                   >
-                    {m.knowledge_publication_heading({}, options)}
+                    {access.collaborationRole
+                      ? m.knowledge_history_comparison({}, options)
+                      : m.knowledge_history_heading({}, options)}
                   </Button>
-                )}
-              </div>
-            )}
+                  {!access.collaborationRole && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      className={`${controlClass} px-0`}
+                      aria-controls="knowledge-publication"
+                      onClick={() => setJump({ panel: 'knowledge-publication' })}
+                    >
+                      {m.knowledge_publication_heading({}, options)}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </div>
+            <div className="flex min-w-0 flex-wrap gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                className={controlClass}
+                disabled={!preview && (editorPending || referenceIssues(draft).length > 0)}
+                onClick={() => setPreview((value) => !value)}
+              >
+                {preview ? <Pencil aria-hidden /> : <Eye aria-hidden />}
+                {preview ? m.rw_knowledge_resume({}, options) : m.rw_knowledge_preview({}, options)}
+              </Button>
+              <Button type="submit" className={controlClass} disabled={!canSave}>
+                {revisionBusy ? m.knowledge_private_saving({}, options) : m.knowledge_private_save({}, options)}
+              </Button>
+            </div>
           </div>
+          {access.revise !== 'available' ? <FailureNotice state={access.revise} locale={locale} /> : null}
+          {!reviewHead && (requiresHeadReview || showRevisionFailure) && (
+            <section className="min-w-0 space-y-3 border-s-2 border-foreground ps-4">
+              {showRevisionFailure ? (
+                <p role="alert" className="break-words">
+                  {revisionIntent ? m.knowledge_private_save_unconfirmed({}, options) : statusText(revisionState, locale)}
+                </p>
+              ) : (
+                <p role="status">{m.knowledge_private_review_before_save({}, options)}</p>
+              )}
+              {conflictReadFailure ? <FailureNotice state={conflictReadFailure} locale={locale} /> : null}
+              {requiresHeadReview ? (
+                <Button
+                  type="button"
+                  className={controlClass}
+                  disabled={readBusy || publicationBusy}
+                  onClick={(event) => {
+                    reviewFocus.request(event.currentTarget, event.detail === 0);
+                    void readCurrent('conflict');
+                  }}
+                >
+                  {readBusy ? m.knowledge_private_readback({}, options) : m.knowledge_private_reread({}, options)}
+                </Button>
+              ) : null}
+              {canReplay ? (
+                <Button type="button" className={controlClass} onClick={() => void replayRevision()}>
+                  {m.knowledge_private_retry_save({}, options)}
+                </Button>
+              ) : null}
+            </section>
+          )}
           {head.publicOrigin && !access.collaborationRole && !requiresHeadReview && !readBusy ? (
             <PrivateSourceComparison key={head.revisionId} source={head.publicOrigin} locale={locale} />
           ) : null}
-          {access.revise !== 'available' ? <FailureNotice state={access.revise} locale={locale} /> : null}
-          {requiresHeadReview ? (
-            <p role="status" className="border-t border-border pt-3 text-sm leading-relaxed">
-              {m.knowledge_private_draft_retained({}, options)}
-            </p>
-          ) : null}
-          {revisionState === 'conflict' ? <FailureNotice state="conflict" locale={locale} /> : null}
-          {conflictReadFailure ? <FailureNotice state={conflictReadFailure} locale={locale} /> : null}
-          {showRevisionFailure && revisionState !== 'conflict' ? (
-            <FailureNotice command state={revisionState} locale={locale} />
-          ) : null}
           {revisionReceipt ? (
             <section className="min-w-0 space-y-3" aria-live="polite">
-              <p role="status">{m.knowledge_private_saved_receipt({}, options)}</p>
+              <p role="status">
+                {readbackState === 'ready'
+                  ? m.knowledge_private_readback_confirmed({}, options)
+                  : readbackState === 'preparing'
+                    ? m.knowledge_private_saved_receipt({}, options)
+                    : readbackState === 'unavailable'
+                      ? m.knowledge_private_readback_failed({}, options)
+                      : m.knowledge_private_document_acknowledged({}, options)}
+              </p>
               <KnowledgeDetails label={m.knowledge_workspace_saved({}, options)}>
                 <dl>
                   <IdentityValue
@@ -2487,8 +2526,17 @@ function PrivateKnowledgeEditor({
                   />
                 </dl>
               </KnowledgeDetails>
-              {readbackState === 'preparing' ? <p role="status">{m.knowledge_private_readback({}, options)}</p> : null}
-              {readbackState === 'unavailable' || readbackState === 'not-found' || readbackState === 'denied' ? (
+              {readbackState === 'unavailable' ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={controlClass}
+                  disabled={publicationBusy}
+                  onClick={() => void readCurrent('readback')}
+                >
+                  {m.knowledge_private_reread({}, options)}
+                </Button>
+              ) : readbackState === 'not-found' || readbackState === 'denied' ? (
                 <FailureNotice
                   state={readbackState}
                   locale={locale}
@@ -2496,9 +2544,6 @@ function PrivateKnowledgeEditor({
                 />
               ) : null}
               {readbackState === 'review' ? <FailureNotice state="conflict" locale={locale} /> : null}
-              {readbackState === 'ready' ? (
-                <p role="status">{m.knowledge_private_readback_confirmed({}, options)}</p>
-              ) : null}
             </section>
           ) : null}
           {requiresHeadReview && reviewHead ? (
@@ -2506,14 +2551,20 @@ function PrivateKnowledgeEditor({
               className="min-w-0 space-y-4 border-t border-border pt-5"
               aria-labelledby="knowledge-private-head-review"
             >
-              <h2 id="knowledge-private-head-review" className="text-base font-semibold">
+              <h2
+                ref={reviewHeading}
+                tabIndex={-1}
+                id="knowledge-private-head-review"
+                className="scroll-mt-24 text-lg font-semibold"
+              >
                 {m.knowledge_private_review_current_head({}, options)}
               </h2>
-              <p className="break-all font-mono text-sm text-muted-foreground">{reviewHead.revisionId}</p>
               <div className="grid min-w-0 gap-4 lg:grid-cols-2">
                 <div className="min-w-0 space-y-2">
                   <h3 className="font-medium">{m.knowledge_private_native_version({}, options)}</h3>
-                  <ReviewMetadata draft={copyDraft(reviewHead)} subjectIds={reviewHead.subjectIds} locale={locale} />
+                  <p className="wrap-anywhere text-xl font-semibold">
+                    <bdi>{reviewHead.title || '—'}</bdi>
+                  </p>
                   <KnowledgeReferenceBody
                     openInNewTab
                     inspectable={false}
@@ -2522,10 +2573,19 @@ function PrivateKnowledgeEditor({
                     locale={locale}
                     mediaSelection={knowledgePrivateMediaSelection(reviewHead)}
                   />
+                  <ReviewMetadata
+                    draft={copyDraft(reviewHead)}
+                    subjectIds={reviewHead.subjectIds}
+                    locale={locale}
+                    comparison
+                    revisionId={reviewHead.revisionId}
+                  />
                 </div>
                 <div className="min-w-0 space-y-2">
                   <h3 className="font-medium">{m.knowledge_private_your_draft({}, options)}</h3>
-                  <ReviewMetadata draft={draft} subjectIds={draft.subjectIds} locale={locale} />
+                  <p className="wrap-anywhere text-xl font-semibold">
+                    <bdi>{draft.title || '—'}</bdi>
+                  </p>
                   <KnowledgeReferenceBody
                     openInNewTab
                     inspectable={false}
@@ -2534,11 +2594,15 @@ function PrivateKnowledgeEditor({
                     locale={locale}
                     mediaSelection={knowledgePrivateMediaSelection(head)}
                   />
+                  <ReviewMetadata draft={draft} subjectIds={draft.subjectIds} locale={locale} comparison />
                 </div>
               </div>
+              <p id="knowledge-draft-choice" className="max-w-prose text-sm leading-relaxed">
+                {m.knowledge_private_draft_retained({}, options)}
+              </p>
               <Button
                 type="button"
-                variant="outline"
+                aria-describedby="knowledge-draft-choice"
                 className={controlClass}
                 disabled={readBusy || publicationBusy}
                 onClick={acceptReviewedHead}
@@ -2547,24 +2611,6 @@ function PrivateKnowledgeEditor({
               </Button>
             </section>
           ) : null}
-          <div className="flex min-w-0 flex-wrap gap-3 empty:hidden">
-            {requiresHeadReview && !reviewHead ? (
-              <Button
-                type="button"
-                variant="outline"
-                className={controlClass}
-                disabled={readBusy || publicationBusy}
-                onClick={() => void readCurrent('conflict')}
-              >
-                {readBusy ? m.knowledge_private_readback({}, options) : m.knowledge_private_reread({}, options)}
-              </Button>
-            ) : null}
-            {canReplay ? (
-              <Button type="button" variant="outline" className={controlClass} onClick={() => void replayRevision()}>
-                {m.knowledge_private_retry_exact({}, options)}
-              </Button>
-            ) : null}
-          </div>
           {preview && (
             <article
               aria-label={m.authored_draft_preview({}, options)}
@@ -2671,18 +2717,7 @@ function PrivateKnowledgeEditor({
             label={m.knowledge_workspace_tools({}, options)}
             locked={lifecycle.locked || publicationBusy || transferLocked}
           >
-            <nav aria-label={m.knowledge_workspace_tools({}, options)} className="flex flex-wrap gap-x-6 gap-y-2 pb-2">
-              <a href="#knowledge-revisions" className={linkClass}>
-                {m.knowledge_history_heading({}, options)}
-              </a>
-              {jump?.panel === 'knowledge-publication' ? (
-                returnControl
-              ) : (
-                <a href="#knowledge-publication" className={linkClass}>
-                  {m.knowledge_publication_heading({}, options)}
-                </a>
-              )}
-            </nav>
+            {jump?.panel === 'knowledge-publication' && returnControl}
             <KnowledgePublicationPanel
               head={reviewHead ?? head}
               binding={binding}
@@ -2734,7 +2769,7 @@ function PrivateKnowledgeEditor({
                   </Button>
                 </div>
               ) : null}
-              {transferSource && (
+              {transferSource && !revisionIntent && !acknowledgedDraft && (
                 <KnowledgeTransferCaller
                   source={{
                     representation: 'authoring',
@@ -3000,18 +3035,25 @@ function ReviewMetadata({
   draft,
   subjectIds,
   locale,
+  comparison = false,
+  revisionId,
 }: {
   draft: DocumentDraft;
   subjectIds: readonly string[];
   locale: string;
+  comparison?: boolean;
+  revisionId?: string;
 }) {
   const options = localeOptions(locale);
   return (
     <dl className="grid min-w-0 gap-4 sm:grid-cols-2">
-      <IdentityValue label={m.knowledge_private_document_title({}, options)} value={draft.title || '—'} />
+      {!comparison && (
+        <IdentityValue label={m.knowledge_private_document_title({}, options)} value={draft.title || '—'} />
+      )}
       <IdentityValue label={m.knowledge_private_language({}, options)} value={draft.language ?? '—'} />
       <IdentityValue label={m.knowledge_private_licence({}, options)} value={draft.licence || '—'} />
       <IdentityValue label={m.knowledge_private_subject_ids({}, options)} value={subjectIds.join(', ')} />
+      {revisionId && <IdentityValue label={m.knowledge_private_revision({}, options)} value={revisionId} exact />}
     </dl>
   );
 }

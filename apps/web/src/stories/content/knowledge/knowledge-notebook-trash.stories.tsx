@@ -8,7 +8,7 @@ import {
 } from '../../../knowledge/notebook-trash-panel';
 import { admitKnowledgeNotebookTrash } from '../../../knowledge/notebook-trash-read';
 import { m } from '../../../paraglide/messages.js';
-import { locales, type Locale } from '../../../paraglide/runtime.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { knowledgeViewports } from './knowledge-document-fixtures';
 
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
@@ -17,7 +17,8 @@ const later = '0192f3a0-6c1e-7b2a-9d4e-000000000022';
 const title = 'Notes on the two translations of the final chapter';
 
 /** Illustrates a private page received as one deadline passes. No restore command is supplied. */
-function NotebookTrash({ locale = 'en' }: { locale?: Locale }) {
+function NotebookTrash() {
+  const locale = getLocale();
   const router = useMemo(() => {
     let retry = false;
     const operations: KnowledgeNotebookTrashOperations = {
@@ -74,16 +75,14 @@ function NotebookTrash({ locale = 'en' }: { locale?: Locale }) {
 const meta = {
   title: 'Content/Knowledge/Notebook Trash',
   component: NotebookTrash,
-  args: { locale: 'en' },
-  argTypes: { locale: { control: 'select', options: locales } },
   parameters: { layout: 'fullscreen', viewport: { options: knowledgeViewports }, visitor: 'Signed In' },
 } satisfies Meta<typeof NotebookTrash>;
 export default meta;
 
 export const ExactDocumentAfterRetry: StoryObj<typeof meta> = {
-  play: async ({ canvasElement, args }) => {
+  play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    const options = { locale: args.locale ?? 'en' };
+    const options = { locale: getLocale() };
     await userEvent.click(await view.findByRole('button', { name: m.knowledge_notebook_trash_heading({}, options) }));
     await view.findByRole('list');
     await userEvent.type(view.getByRole('searchbox'), 'translations{Enter}');

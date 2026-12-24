@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { KnowledgeDocumentPage } from '../../../knowledge/page';
 import { knowledgeExactHref, knowledgeLiveHref } from '../../../knowledge/public-read';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import {
   knowledgeDocumentId,
@@ -27,6 +28,7 @@ const meta = {
   title: 'Content/Knowledge/Document Reader',
   id: 'pages-knowledge-document-reader',
   component: KnowledgeDocumentPage,
+  render: (args) => <KnowledgeDocumentPage {...args} request={{ ...args.request, locale: getLocale() }} />,
   parameters: {
     layout: 'fullscreen',
     viewport: { options: knowledgeViewports },
@@ -60,7 +62,7 @@ export const LiveReady: Story = {
     const citation = canvas.getByRole('link', { name: m.knowledge_citation_label() });
     await expect(citation).toHaveAttribute(
       'href',
-      knowledgeExactHref('en', knowledgeDocumentId, knowledgeRevisionId, {
+      knowledgeExactHref(getLocale(), knowledgeDocumentId, knowledgeRevisionId, {
         sha256: knowledgeSourceSha256,
         publicationId: knowledgePublicationId,
       }),
@@ -78,7 +80,7 @@ export const ExactReady: Story = {
     await expect(canvas.getByText(m.knowledge_exact_kind())).toBeVisible();
     await expect(canvas.getByText(knowledgePublicationText)).toBeVisible();
     const current = canvas.getByRole('link', { name: m.knowledge_current_open() });
-    await expect(current).toHaveAttribute('href', knowledgeLiveHref('en', knowledgeDocumentId));
+    await expect(current).toHaveAttribute('href', knowledgeLiveHref(getLocale(), knowledgeDocumentId));
     await tabTo(current);
   },
 };
@@ -138,7 +140,7 @@ export const ExactUnavailable: Story = {
     await expect(canvas.getByRole('status')).toHaveTextContent(m.knowledge_not_found());
     await expect(canvas.queryByText(knowledgePublicationText)).toBeNull();
     const current = canvas.getByRole('link', { name: m.knowledge_current_open() });
-    await expect(current).toHaveAttribute('href', knowledgeLiveHref('en', knowledgeDocumentId));
+    await expect(current).toHaveAttribute('href', knowledgeLiveHref(getLocale(), knowledgeDocumentId));
     await tabTo(current);
   },
 };
