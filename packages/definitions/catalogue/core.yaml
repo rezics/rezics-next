@@ -131,6 +131,7 @@ classes:
     description: A series of creative works.
     slots:
       - aboutPost
+      - reviewSummaryPost
       - background
       - history
       - culturalImpact
@@ -669,6 +670,13 @@ slots:
   aboutPost:
     slot_uri: rezics:aboutPost
     description: An exact published Post revision chosen as an introduction in one language.
+    multivalued: true
+    pattern: '^/posts/[0-9a-f-]+/revisions/[0-9a-f-]+$'
+    annotations:
+      datatype: monolingualtext
+  reviewSummaryPost:
+    slot_uri: rezics:reviewSummaryPost
+    description: An exact published Post revision chosen as an editorial review summary in one language.
     multivalued: true
     pattern: '^/posts/[0-9a-f-]+/revisions/[0-9a-f-]+$'
     annotations:

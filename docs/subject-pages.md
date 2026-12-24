@@ -374,6 +374,21 @@ Keep the ordinary introduction while loading. Keep it when no translation matche
 ambiguous, the slot is cleared or suppressed, or the revision has been withdrawn. A temporary failure
 offers retry for the same revision. Changing reader, selection, language or Context retires the old read.
 
+### Editorial review summaries
+
+A contributor can publish an independent Post about public reviews. Identify the coverage and date,
+link the exact public review revisions in the article and credit any assistance. Keep the article independently
+publishable in its own right, including every historical version. Never import private material, transcribe
+protected sources or derive prose from ratings, search matches or review reads. Links grant no access.
+
+On full Reviews use the [same selection process](catalogue-editing.md#select-an-introduction) with
+`rezics:reviewSummaryPost` in its own slot. Use the matching overview Subject, Context and release,
+the exact interface language and the same Content place as the reviews. Show a disclosure on the first
+unfiltered window only. An editorial selection has no bearing on ratings, counts, search or ordering.
+Inside it, show the credited Post with its date, licence, exact revision link and native revision history.
+Closing it returns to the review list in place. If the selection or exact read is absent, ambiguous,
+unavailable or withdrawn, leave Reviews alone. Clearing the selection leaves Post publication unchanged.
+
 ## Read a game work and its editions
 
 Decision: Comparison cards retain the native inverse-link order of the current bounded release page.

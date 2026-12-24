@@ -1,4 +1,4 @@
-import { ABOUT_POST } from '@rezics/definitions/about-post';
+import { isPostPlacement } from '@rezics/definitions/about-post';
 import { introductionChoices } from './introduction-choices';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from '../features/catalogue/statement-reference-groups';
@@ -224,7 +224,7 @@ function CandidateReviewLive({
   const choices = new Map(publicStatements.map((statement) => [statement.id, { statement, eligible: true }]));
   for (const item of current?.page?.candidates ?? [])
     choices.set(item.id, { statement: item.statement, eligible: candidateCanSelect(item) });
-  const introductions = property === ABOUT_POST ? introductionChoices(choices) : undefined;
+  const introductions = isPostPlacement(property) ? introductionChoices(choices) : undefined;
   const valid =
     (isContextReview && mode !== 'replace') ||
     (!!draft &&

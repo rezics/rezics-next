@@ -13,6 +13,7 @@ types:
   schema:Event: 'event'
 properties:
   rezics:aboutPost: 'Introduction post'
+  rezics:reviewSummaryPost: 'Editorial review summary'
   rezics:background: 'Background'
   rezics:history: 'History'
   rezics:culturalImpact: 'Cultural impact'
@@ -160,6 +161,7 @@ inverseProperties:
   schema:containedInPlace: 'Contains places'
 propertyDescriptions:
   rezics:aboutPost: 'Paste the link to a published revision that names this subject. Choose the language of the post.'
+  rezics:reviewSummaryPost: 'Link a published revision about this subject. State which public reviews it covers and cite their versions in the post.'
   rezics:background: 'Explain how the subject originated or was created, citing sources.'
   rezics:history: 'Trace the subject’s development over time, citing sources.'
   rezics:culturalImpact: 'Describe documented reception and influence with references.'

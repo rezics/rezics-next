@@ -3,7 +3,7 @@ import { Compile } from 'typebox/schema';
 import { checkDocument, serializeDocument } from '@rezics/document';
 import spdxLicenseIds from 'spdx-license-ids';
 import { catalogueDestinationUrl, catalogueWebUrl, isGameDestinationProperty } from './game-destinations.ts';
-import { ABOUT_POST, aboutPostPath, aboutPostStatement } from './about-post.ts';
+import { isPostPlacement, aboutPostPath, aboutPostStatement } from './about-post.ts';
 import { checkGameRequirement } from './game-requirements-admission.ts';
 
 export type Violation = {
@@ -504,8 +504,8 @@ export function checkSubjectRelease(
       add(path, 'unsupported');
       continue;
     }
-    // An introduction needs an existing Subject and independent review, including on bulk creation.
-    if (id === ABOUT_POST && !catalogueOnly) {
+    // A Post placement needs an existing Subject and independent review, including on bulk creation.
+    if (isPostPlacement(id) && !catalogueOnly) {
       add(path, 'unsupported');
       continue;
     }
@@ -517,7 +517,7 @@ export function checkSubjectRelease(
       if (statement.rank === 'deprecated') add(`${pointer}/rank`, 'unsupported');
       if (!property.multivalued && index > 0) add(pointer, 'out_of_range');
       checkValue(statement, property, id, pointer, true);
-      if (id === ABOUT_POST && !aboutPostStatement(statement)) {
+      if (isPostPlacement(id) && !aboutPostStatement(statement)) {
         const content = record(statement.value) && statement.value.content;
         const field = record(content) && aboutPostPath(content.text) ? 'language' : 'text';
         add(`${pointer}/value/content/${field}`, 'invalid_format');

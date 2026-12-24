@@ -1,4 +1,4 @@
-import { ABOUT_POST } from './about-post.ts';
+import { isPostPlacement } from './about-post.ts';
 import { checkDocument, serializeDocument } from '@rezics/document';
 import spdxLicenseIds from 'spdx-license-ids';
 import { Type, type Static } from 'typebox';
@@ -347,7 +347,7 @@ export function checkBatchWrite(input: unknown, release?: Release): { pointer: s
         typeof id === 'string' && Object.hasOwn(release.properties, id) ? release.properties[id] : undefined;
       if (
         property &&
-        (id === ABOUT_POST ||
+        (isPostPlacement(id) ||
           (group === 'summary' && property.datatype !== 'document') ||
           (group === 'cover' && property.datatype !== 'media') ||
           (group === 'facts' && ['document', 'media'].includes(property.datatype)))

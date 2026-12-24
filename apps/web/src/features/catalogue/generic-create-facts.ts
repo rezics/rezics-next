@@ -100,7 +100,11 @@ export function genericCreateRead(descriptor: GenericCreateDescriptor): GenericC
 }
 
 export function genericCreatePropertySupported(definition: PropertyDefinition | undefined): boolean {
-  if (!definition || definition.iri === 'https://rezics.com/vocab/aboutPost') return false;
+  if (
+    !definition ||
+    ['https://rezics.com/vocab/aboutPost', 'https://rezics.com/vocab/reviewSummaryPost'].includes(definition.iri)
+  )
+    return false;
   if (definition.datatype === 'wikibase-item') return !!definition.targets?.length;
   if (!editableScalar(definition)) return false;
   if (definition.datatype !== 'time') return true;

@@ -1,4 +1,4 @@
-import { ABOUT_POST, aboutPostTarget } from '@rezics/definitions/about-post';
+import { isPostPlacement, aboutPostTarget } from '@rezics/definitions/about-post';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
 import { isGameDestinationProperty } from '@rezics/definitions/contract';
 import { useContext, type ReactNode } from 'react';
@@ -82,7 +82,7 @@ export function inlineValue(
     ) : (
       <span>{timeText(content, options.locale)}</span>
     );
-  if (property.id === ABOUT_POST && property.data_type === 'monolingualtext') {
+  if (isPostPlacement(property.id) && property.data_type === 'monolingualtext') {
     const target = aboutPostTarget(content);
     if (!target) return null;
     const Link = options.link;

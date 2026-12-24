@@ -126,6 +126,10 @@ Storybook includes one-result pages and an illustrative directory of 240 results
 
 ## Select an introduction
 
+For an [editorial review summary](subject-pages.md#editorial-review-summaries), follow these steps
+with **Editorial review summary** in the matching Context. Choose a Post from the same place as the reviews.
+The introduction and summary have independent selections.
+
 Open the published Post’s history and copy the link from the exact revision. On an existing supported work,
 open **Edit facts** and find **Introduction post**. Add a translation or edit the selected value, paste the
 link and specify the language of the article. Open the revision to check it. The editor can fill the citation

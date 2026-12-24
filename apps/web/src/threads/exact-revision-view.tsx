@@ -205,7 +205,7 @@ export function RevisionArticle({
         />
         <p className="max-w-full text-xs text-muted-foreground">
           {m.thread_history_licence()}{' '}
-          <span className="select-text font-medium text-foreground">{page.revision.licence}</span>
+          <span className="ms-1 select-text font-medium text-foreground">{page.revision.licence}</span>
         </p>
       </div>
       <PreviewScope identity={readingIdentity ?? page.revision}>

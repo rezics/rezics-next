@@ -1,4 +1,4 @@
-import { ABOUT_POST, aboutPostStatement } from '@rezics/definitions/about-post';
+import { isPostPlacement, aboutPostStatement } from '@rezics/definitions/about-post';
 import {
   beginSemanticRecordSourceSet,
   collectSemanticCandidateSource,
@@ -267,7 +267,7 @@ export async function adoptCandidates(pool: Pool, options: CandidateAdoptionOpti
         if (beforeFacts) {
           const afterFacts = (await slotView(tx, options.subject, options.property, options.context, defaults, slot))
             .facts;
-          if (options.property === ABOUT_POST && options.mode === 'replace') {
+          if (isPostPlacement(options.property) && options.mode === 'replace') {
             // The existing slot read also carries rejected history. Check only the exact replacement.
             const selected = new Map(afterFacts.map((fact) => [fact.statement_id, fact.body]));
             const languages = new Set<string>();

@@ -21,6 +21,7 @@ classes:
     slots:
       - clientOf
       - aboutPost
+      - reviewSummaryPost
       - galleryImage
       - galleryVideo
       - softwareLicense

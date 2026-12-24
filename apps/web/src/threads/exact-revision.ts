@@ -23,7 +23,7 @@ export type ExactRevisionState =
   | {
       state: 'ready';
       revision: ExactRevision;
-      thread: { id: string; title: string | null; boardId?: string; differentHead: boolean };
+      thread: { id: string; title: string | null; boardId?: string; placeId?: string; differentHead: boolean };
       rulesRealm?: { id: string; title: string; adopted: boolean };
       authors: PageAuthors;
       mentions: DocumentMentions;
@@ -114,6 +114,7 @@ export async function loadExactRevision(
         id: thread.id,
         title: opening.availability === 'available' ? threadTitle(thread) : null,
         boardId: thread.boardId,
+        placeId: thread.placeId,
         differentHead:
           opening.availability === 'available' &&
           opening.id === revision.id &&

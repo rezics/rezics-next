@@ -13,6 +13,7 @@ types:
   schema:Event: '행사'
 properties:
   rezics:aboutPost: '소개 게시물'
+  rezics:reviewSummaryPost: '편집자가 정리한 리뷰'
   rezics:background: '배경'
   rezics:history: '역사'
   rezics:culturalImpact: '문화적 영향'
@@ -160,6 +161,7 @@ inverseProperties:
   schema:containedInPlace: '포함하는 장소'
 propertyDescriptions:
   rezics:aboutPost: '이 항목을 언급한 공개 버전의 링크를 붙여넣고 게시물 언어를 선택하세요.'
+  rezics:reviewSummaryPost: '이 주제에 관한 공개 게시물 버전을 연결하세요. 게시물에 다룬 공개 리뷰와 해당 버전을 명시하세요.'
   rezics:background: '기원이나 창작 배경을 출처와 함께 설명합니다.'
   rezics:history: '시간에 따라 어떻게 변화했는지 출처와 함께 설명합니다.'
   rezics:culturalImpact: '어떤 반응과 영향을 이끌어 냈는지 출처와 함께 설명합니다.'
