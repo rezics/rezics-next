@@ -3,7 +3,7 @@ import { cn } from '@rezics/ui/utils';
 import { useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { FeedActionBar } from '../../features/feed/action-bar';
-import { FeedCardHeader, ThreadCardMenu, ThreadCardSave } from '../../features/feed/thread-card-menu';
+import { ThreadCardMenu, ThreadCardSave } from '../../features/feed/thread-card-menu';
 import { FeedResults, type FeedItemPresentation } from '../../features/feed/feed-results';
 import type { VerificationConfig } from '../../report/turnstile';
 import { boardOpeningReaction, type BoardOpeningReactionOrigin } from '../../threads/board-opening';
@@ -54,23 +54,7 @@ export function realmDiscussionRow({
   return {
     title,
     href,
-    context: (
-      <FeedCardHeader
-        menu={
-          <>
-            {pinControl}
-            <ThreadCardMenu
-              key={origin.key}
-              {...card}
-              {...(canonicalHref ? { shareHref: canonicalHref } : {})}
-              {...(verification ? { verification } : {})}
-            />
-          </>
-        }
-      >
-        {context}
-      </FeedCardHeader>
-    ),
+    metadata: context,
     'data-thread-id': thread.id,
     primaryLinkDataSlot: compact ? 'realm-board-recent-link' : 'realm-discussion-link',
     ...(compact ? { density: 'compact' as const } : {}),
@@ -88,6 +72,18 @@ export function realmDiscussionRow({
         signedIn={origin.signedIn}
         origin={origin}
         layout="engagement"
+        allowGuestOverflow
+        overflow={
+          <>
+            {pinControl}
+            <ThreadCardMenu
+              key={origin.key}
+              {...card}
+              {...(canonicalHref ? { shareHref: canonicalHref } : {})}
+              {...(verification ? { verification } : {})}
+            />
+          </>
+        }
         reaction={thread.engagement ? boardOpeningReaction(thread.engagement, origin.signedIn, origin) : undefined}
         reply={{ href: threadCommentsHref(href), public: true }}
         replyCount={thread.comments.state === 'current' ? thread.comments : undefined}

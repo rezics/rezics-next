@@ -40,7 +40,7 @@ export const Newest: Story = {
     );
     await expect(list.getByRole('link', { name: fourth.title })).toHaveAttribute(
       'href',
-      threadLocation(getLocale(), fourth),
+      threadLocation(getLocale(), fourth, undefined, undefined, undefined, `/${getLocale()}${path}`),
     );
   },
 };

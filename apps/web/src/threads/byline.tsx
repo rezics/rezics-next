@@ -38,6 +38,7 @@ export function Byline({
   compact = false,
   className,
   children,
+  action,
   locale = getLocale(),
 }: {
   author: BylineAuthor | undefined;
@@ -52,6 +53,7 @@ export function Byline({
   locale?: string;
   /** Further facts that follow the time, such as when a post was edited. */
   children?: ReactNode;
+  action?: ReactNode;
 }) {
   const options = { locale: locale as never };
   // A deleted account is known by `state` and `kind` alone; whatever else the read carries is not shown.
@@ -75,7 +77,7 @@ export function Byline({
   return (
     <div className={cn('flex min-w-0 items-center gap-2.5 text-sm text-muted-foreground', className)}>
       {showAuthor && !person ? portrait(size) : null}
-      <p className={cn('min-w-0 leading-relaxed', !compact && 'flex-1')}>
+      <p className={cn('min-w-0 leading-relaxed', !compact && !action && 'flex-1')}>
         <span className="block min-w-0">
           {showAuthor ? (
             <span className="inline min-w-0 whitespace-normal [overflow-wrap:anywhere]">
@@ -138,6 +140,7 @@ export function Byline({
         </span>
       </p>
       {compact && children}
+      {action}
     </div>
   );
 }

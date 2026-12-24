@@ -793,6 +793,9 @@ export function ThreadReading({
       <ContentItemHeading level={2} id={threadPostsHeadingId} className="sr-only">
         {m.thread_posts_heading()}
       </ContentItemHeading>
+      {replyLock.recovery ? (
+        <div className="basis-full rounded-lg bg-muted/60 px-3 py-1 text-muted-foreground">{replyLock.recovery}</div>
+      ) : null}
       <ThreadActivity
         key={pageCallbackRevision}
         activity={page.conversationActivity}

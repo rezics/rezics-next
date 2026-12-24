@@ -1,7 +1,9 @@
 # Discussion reply locks
 
 A reader who can open a published discussion can see why replies are locked. The reason sits below the
-heading. Existing posts, reply ancestry, public links, editing, polls and accepted answers keep their
+heading with the refresh action. If the lock check fails, show the retry beside the reply controls so the
+title, author and opening remain together. Keep moderation outcomes with their original controls.
+Existing posts, reply ancestry, public links, editing, polls and accepted answers keep their
 own rules. A lock leaves question status unchanged. Reviews and drafts do not mount the lock controls.
 
 ## Reading and managing replies
