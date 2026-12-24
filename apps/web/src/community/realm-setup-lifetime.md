@@ -1,7 +1,9 @@
 # Realm setup caller lifetime
 
-A Realm needs a name and visibility. Its summary and encyclopedia catalogue are optional. The creation receipt
-links to the Realm home and the settings section of its management workspace. The workspace checks current setup
+A Realm needs a name and visibility. Its summary and encyclopedia catalogue are optional.
+Show the signed-in account beside Create. It receives the initial owner role. Membership is a separate choice.
+The receipt links the saved name to Realm home and shows the saved visibility. Its setup link opens Settings
+in the management workspace. The workspace checks current setup
 access before offering the editor. The editor reads the Realm and viewer actions, then uses the current head
 and a request key for settings or address changes. An orphaned Realm is read-only even at a bookmarked editor
 URL. Both forms stay hidden until a fresh read confirms writable governance and the relevant viewer actions.

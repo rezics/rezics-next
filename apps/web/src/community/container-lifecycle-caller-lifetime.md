@@ -12,6 +12,11 @@ again after every await before publishing state. A late removal cannot restrict 
 restore cannot disclose a destination. StrictMode effect replay advances the operation ticket so earlier promises
 remain obsolete while the reconnected caller can continue.
 
+On the recovery page, show the exact Realm reference only after a successful read. Offer Restore only when
+that read permits it. Hide the pre-command state while the restoration result is unknown. An explicit refresh
+can show the current state alongside an uncertain result. Only a confirmed restoration followed by a successful
+destination check offers a link to the restored page.
+
 An uncertain command remains immutable and retryable only within its original live visit. Its key, action, target,
 context, head, version and reason are reused exactly. Injected adapters keep their fixture contract and receive a
 target, locale and mounted-connection lifetime without requiring a browser session cache.

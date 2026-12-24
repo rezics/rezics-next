@@ -397,6 +397,10 @@ function LifecycleControlsView({
     lifecycleDepartureMessages(),
   );
   if (!visible || !caller.ready || !caller.lifetime.current()) return null;
+  const removed =
+    recovery && state.read.kind === 'ready' && state.read.snapshot.state === 'removed' && state.outcome === 'none';
+  // A pending command leaves the pre-command snapshot in place until a separate refresh.
+  const showRead = !unresolvedIntent || state.reviewed || state.read.kind !== 'ready';
   const restored = recovery && state.outcome === 'confirmed' && state.intent?.action === 'restore';
   return (
     <section
@@ -412,7 +416,11 @@ function LifecycleControlsView({
               className="flex items-center gap-2 text-lg font-semibold"
             >
               <History aria-hidden="true" className="size-5 shrink-0" />
-              {restored ? m.container_lifecycle_restored() : m.container_lifecycle_realm()}
+              {restored
+                ? m.container_lifecycle_restored()
+                : removed
+                  ? m.container_lifecycle_removed_realm()
+                  : m.container_lifecycle_realm()}
             </ContentItemHeading>
             {state.read.kind === 'ready' ? (
               <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3">
@@ -422,15 +430,20 @@ function LifecycleControlsView({
                 </dd>
               </dl>
             ) : null}
-            <p ref={readStatusRef} role="status" tabIndex={-1} className="text-sm leading-6">
-              {restored && state.busy
-                ? m.rw_claims_checking_destination()
-                : state.read.kind === 'unavailable' || state.read.kind === 'refused'
-                  ? m.rw_claims_recovery_unavailable()
-                  : readMessage(state)}
-            </p>
-            {readOnly && !restored ? (
-              <p className="text-sm text-muted-foreground">{m.container_lifecycle_read_only()}</p>
+            {!removed && showRead && (
+              <p ref={readStatusRef} role="status" tabIndex={-1} className="text-sm leading-6">
+                {restored && state.busy
+                  ? m.rw_claims_checking_destination()
+                  : state.read.kind === 'unavailable' || state.read.kind === 'refused'
+                    ? m.rw_claims_recovery_unavailable()
+                    : readMessage(state)}
+              </p>
+            )}
+
+            {readOnly && !restored && showRead ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.container_lifecycle_read_only()}
+              </p>
             ) : null}
           </header>
         ) : (
@@ -512,26 +525,26 @@ function LifecycleControlsView({
               </div>
             ) : null}
             {state.outcome === 'uncertain' ? (
-              <div role="alert" className="space-y-1 rounded-xl bg-muted/40 p-4 text-sm">
+              <div role="alert" className="space-y-1 border-s-2 border-foreground ps-4 text-sm leading-6">
                 {state.intent ? (
                   <p className="font-medium [overflow-wrap:anywhere]">
                     {state.intent.action === 'remove'
                       ? m.container_lifecycle_remove()
-                      : m.container_lifecycle_restore()}{' '}
-                    · {title}
+                      : m.container_lifecycle_restore()}
+                    {!recovery && <> · {title}</>}
                   </p>
                 ) : null}
                 <p>{m.container_lifecycle_uncertain()}</p>
               </div>
             ) : null}
             {state.outcome === 'conflict' ? (
-              <div role="alert" className="space-y-1 rounded-xl bg-muted/40 p-4 text-sm">
+              <div role="alert" className="space-y-1 border-s-2 border-foreground ps-4 text-sm leading-6">
                 {state.intent ? (
                   <p className="font-medium [overflow-wrap:anywhere]">
                     {state.intent.action === 'remove'
                       ? m.container_lifecycle_remove()
-                      : m.container_lifecycle_restore()}{' '}
-                    · {title}
+                      : m.container_lifecycle_restore()}
+                    {!recovery && <> · {title}</>}
                   </p>
                 ) : null}
                 <p>{m.container_lifecycle_conflict()}</p>
@@ -566,22 +579,9 @@ function LifecycleControlsView({
           </div>
         ) : null}
         {canRetry ? (
-          <div className="space-y-2">
-            {!recovery && state.intent ? (
-              <p className="text-sm font-medium [overflow-wrap:anywhere]">
-                {state.intent.action === 'remove' ? m.container_lifecycle_remove() : m.container_lifecycle_restore()} ·{' '}
-                {title}
-              </p>
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                className="ui-control"
-                onClick={(event) => submitChange(event, 'retry')}
-              >
-                {m.container_lifecycle_retry()}
-              </Button>
-            </div>
-          </div>
+          <Button className="ui-control" onClick={(event) => submitChange(event, 'retry')}>
+            {m.container_lifecycle_retry()}
+          </Button>
         ) : null}
         {reviewAvailable ? (
           <div className="flex flex-wrap gap-2">

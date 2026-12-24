@@ -103,7 +103,7 @@ export const RetryPreservesWork: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: /Reading/u }));
     await userEvent.click(canvas.getByRole('button', { name: m.realm_setup_create_realm() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_setup_retry() }));
-    await expect(await canvas.findByRole('link', { name: m.realm_setup_home() })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: 'Reading Circle' })).toBeVisible();
   },
 };
 

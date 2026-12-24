@@ -1,5 +1,5 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { Compass, UsersRound } from 'lucide-react';
+import { ArrowRight, Compass, UsersRound } from 'lucide-react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useContext, useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
@@ -249,8 +249,8 @@ export function RealmSetupPage({
   else formInitial = targetMismatch ? denied : unavailable;
 
   return (
-    <article className="@container/setup w-full min-w-0 max-w-3xl wrap-anywhere text-foreground">
-      <header className="space-y-3 pb-5">
+    <article className="@container/setup w-full min-w-0 max-w-2xl pb-10 wrap-anywhere text-foreground">
+      <header className="space-y-1 pb-4">
         <div className="flex flex-wrap items-center gap-x-2">
           <Link to="/realms/directory" search={{ view: 'all' }} preload={false} className={destinationClass}>
             <Compass aria-hidden="true" />
@@ -263,7 +263,7 @@ export function RealmSetupPage({
         </div>
         <PageHeading>{realmId ? m.realm_setup_entry() : m.realm_setup_create_realm()}</PageHeading>
       </header>
-      <div data-slot="realm-setup-workspace" className="min-w-0 border-t border-border pt-5">
+      <div data-slot="realm-setup-workspace" className="min-w-0 border-t border-border pt-4">
         <div className="min-w-0 [&_h2]:text-xl [&_h2]:font-semibold [&_[role=alert]]:border-s-2 [&_[role=alert]]:border-destructive [&_[role=alert]]:ps-3">
           <RealmSetupCallerLifetimeContext.Provider value={caller}>
             <RealmSetupForm
@@ -402,9 +402,10 @@ function RealmSetupEntryLink({ realmId, read }: { realmId: string; read: SetupSn
         search={{ realmId }}
         state={(previous) => ({ ...previous, realmSetupFrom: from, realmSetupContext: read.realm?.contextId })}
         aria-describedby={canEnable ? hintId : undefined}
-        className="inline-flex items-center text-primary underline underline-offset-4"
+        className="inline-flex min-h-11 items-center gap-2 text-primary underline underline-offset-4"
       >
         {m.realm_setup_entry()}
+        <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
       </Link>
       {canEnable ? (
         <p id={hintId} className="text-sm text-muted-foreground">
