@@ -20,6 +20,8 @@ export function SubjectDetailLead({
   children: ReactNode;
 }) {
   const book = family === 'book';
+  const actionLayout =
+    'flex min-w-0 flex-wrap items-start gap-2 [reading-flow:flex-visual] lg:flex-col lg:items-stretch';
   if (!cover)
     return (
       <header
@@ -38,7 +40,7 @@ export function SubjectDetailLead({
         </div>
         <div
           data-slot="subject-primary-actions"
-          className="flex min-w-0 flex-col gap-3 empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-12"
+          className={cn(actionLayout, 'empty:hidden lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-12')}
         >
           {actions}
         </div>
@@ -52,7 +54,7 @@ export function SubjectDetailLead({
       data-book-lead={book ? '' : undefined}
       data-detail-lead=""
       className={cn(
-        'relative grid min-w-0 in-data-[software-layout]:mt-4 grid-cols-[clamp(5.5rem,25%,8rem)_minmax(0,1fr)] items-start gap-4 lg:grid-cols-[clamp(12rem,23%,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-1 xl:gap-x-12',
+        'relative grid min-w-0 in-data-[software-layout]:mt-4 grid-cols-[clamp(5.5rem,28%,8rem)_minmax(0,1fr)] items-start gap-x-3.5 gap-y-4 lg:grid-cols-[clamp(12rem,23%,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-1 xl:gap-x-12',
         compactCover && 'lg:grid-cols-[10rem_minmax(0,1fr)]',
       )}
     >
@@ -83,10 +85,7 @@ export function SubjectDetailLead({
         >
           {cover}
         </div>
-        <div
-          data-slot="subject-primary-actions"
-          className="col-span-full row-start-2 flex min-w-0 flex-col gap-2.5 [reading-flow:flex-visual] sm:max-lg:grid sm:max-lg:grid-cols-2 sm:max-lg:[&>*:last-child]:col-span-full lg:row-auto lg:gap-3"
-        >
+        <div data-slot="subject-primary-actions" className={cn(actionLayout, 'col-span-full row-start-2 lg:row-auto')}>
           {actions}
         </div>
       </div>

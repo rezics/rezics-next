@@ -68,7 +68,7 @@ function TagDetails({
       dir="auto"
       className={
         variant
-          ? 'inline-block max-w-full border-b-2 border-brand/45 font-semibold leading-5 wrap-anywhere hover:border-brand'
+          ? 'inline-block max-w-full font-semibold leading-5 wrap-anywhere text-destination'
           : 'inline-block min-h-7 max-w-full rounded-sm py-1 font-medium wrap-anywhere text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
       }
     >

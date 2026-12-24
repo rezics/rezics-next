@@ -42,9 +42,10 @@ a specific edition. Show words for books, chapters for manga, runtime for films 
 counts for television series and seasons, and disclosed membership counts for series. Omit missing values.
 Keep the byline and rating together and avoid repeating these facts above the synopsis.
 
-Let the stacked [Library actions](../apps/web/src/library/subject-collection-journey.md#placement-on-subject-pages)
-fill their column. Keep the state and collection controls equally wide when the column expands.
-Selecting a new status saves it immediately. The status menu links to the reader’s private
+Group the [Library actions](../apps/web/src/library/subject-collection-journey.md#placement-on-subject-pages)
+with the work. The status menu shows the audience before a selection saves. Choose a different status
+to save immediately, or open the visibility row to review status and audience together before saving.
+The status menu also links directly to the reader’s private
 [management page](../apps/web/src/library/README.md#manage-one-subjects-status). Keep personal status
 history, export and removal there. Public Subject tabs describe the work.
 
@@ -60,10 +61,9 @@ wish, review or rating supplies none of these figures.
   the navigation. The title byline and Credits view retain the other admitted credits. Related works and community
   content remain below the navigation. On narrow screens, align the cover beside the title, byline and score.
   Place the action area below that pair, followed by the synopsis, tags and publication facts.
-  Present the Library state and collection actions as two aligned controls with the same width and height.
-  Use the theme's primary fill for Library state and its outline treatment for the collection action. Put hosted
-  reading, admitted public offers and the personal rating under the cover. Let a long expanded control scroll
-  with the page. Keep edition and relation links with the bibliography.
+  Align Library state and collection actions side by side when space permits. Give hosted reading the
+  primary fill when admitted. Otherwise give it to Library state. Keep the collection action outlined and
+  the reader’s own rating compact. Keep edition and relation links with the bibliography.
 - **Film, television and animation.** Present production credits, release facts, synopsis and any admitted
   media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
 - **Games and visual novels.** Below the title, put the cover, studio, public score, short description, tags
@@ -467,7 +467,7 @@ A readable book puts **Read** beside the shelf-state arrow. Show **Continue read
 or a saved reading position when there is no shelf entry. Open the saved chapter when available, otherwise
 open the first unambiguous chapter. If a choice is needed, select Web in the book's Contents panel. Read
 only publication, checkpoint and first-window metadata before the reader opens a chapter. Without readable
-content, keep the shelf-state control. Place a single Add to collection button below it, followed by the reader’s rating.
+content, keep the shelf-state control. Group it with the collection action and the reader’s rating.
 
 More → Book language offers admitted synopsis languages and updates the displayed title
 and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
@@ -528,15 +528,20 @@ window gives the exact count for that read. A continuation gives a lower bound. 
 Discussion view for the same place. When available, Questions is a peer of Discussion and Lists, with its own
 icon and link. Use distinct icon colors for the three destinations. Show a count only when supplied for that destination.
 
-Show the same five-star control below the cover and in Ratings and Reviews. A signed-in reader can set,
-change or clear one rating from either place. Both controls show the same value, pending state and recovery.
-Signed-out readers return to the same work after signing in. Show the public average beside five theme-colored
-stars, followed by the rating count and the exact review total for the same unfiltered Global read when available.
-Keep star scores at two decimal places. Link this row to Reviews and its distribution.
+Show the public average beside a single star with the rating count and any exact review total for the
+same unfiltered Global read. Link this row to Reviews and its distribution. Label the reader’s own rating
+separately. Keep both scores at two decimal places, including fractional stars.
+
+Open the personal rating from the cover actions. A reader reviews the score and its audience together,
+saves or clears the rating, then returns to the same action. Closing discards unsubmitted changes.
+An audience change alone preserves the exact score. For both status and rating use the record’s audience
+when present, the reader’s preference for new records and private when unknown. Name public writes before
+submission. Ratings and Reviews shares the saved value, pending state and recovery. Signed-out readers
+return to the same work after signing in.
 
 Ratings and Reviews uses the same width, heading and spacing as the surrounding Book Overview sections.
 Name the book at the review invitation. Label the audience for each Library state, rating and author
-follow independently. Center the portrait, prompt and actions within the section. Keep the cover stars visible and place the
+follow independently. Center the portrait, prompt and actions within the section. Place the
 second control inside a native **Your rating** disclosure beside **Write a Review** under **What do you think?**
 On narrow screens the review link follows the disclosure. Show the reader’s available portrait or a reading illustration.
 The link opens the dedicated review page for the displayed Subject and the place admitted by the review list.

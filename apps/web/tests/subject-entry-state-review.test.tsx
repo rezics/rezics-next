@@ -229,6 +229,7 @@ test('quick actions change only a different activated state and keep management 
     const manage = m.library_entry_management_reading({}, { locale: 'en' });
     expect(host.querySelector('[data-entry-state-conflict]')).toBeNull();
     expect((await selectOptions(trigger)).map((option) => option.textContent?.trim())).toEqual([
+      m.library_subject_entry_visibility() + m.library_visibility_private(),
       ...choices.map(({ label }) => label.text),
       manage,
     ]);
@@ -311,7 +312,12 @@ test('changing just the audience preserves the entry and later state selections 
   const { host, saves, render, choose, close } = scenario({ mode: 'quick', entry, receivedLabel: 'Planned' });
   try {
     await render();
-    await chooseSelect(selectTrigger(host, 1), m.library_visibility_public());
+    expect(host.querySelectorAll('[role=combobox]')).toHaveLength(1);
+    await choose(m.library_subject_entry_visibility() + m.library_visibility_private());
+    const panel = window.document.querySelector('[role=dialog]') as unknown as HTMLElement;
+    await chooseSelect(selectTrigger(panel, 1), m.library_visibility_public());
+    expect(saves).toHaveLength(0);
+    await act(async () => button(panel, m.library_subject_entry_save_public()).click());
     expect(saves).toHaveLength(1);
     expect(saves[0]).toMatchObject({
       state: 'planned',

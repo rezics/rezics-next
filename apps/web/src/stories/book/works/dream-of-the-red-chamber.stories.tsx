@@ -58,7 +58,7 @@ export const Home: Story = {
     await expect(chapter.searchParams.get('subject')).toBe(id);
     await waitFor(() => expect(within(rail).getByRole('combobox', { name: m.library_subject_entry() })).toBeEnabled());
     await expect(rail.querySelector('[data-library-subject-links], [data-slot="subject-header-actions"]')).toBeNull();
-    await expect(rail.querySelectorAll('[data-slot="book-rating-star"]')).toHaveLength(5);
+    await expect(await within(rail).findByRole('button', { name: m.subject_book_rate_label() })).toBeVisible();
     const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
     await expect(within(menu).getByRole('button', { name: m.report_more() })).toBeVisible();
     await expect(menu.closest('[data-slot="book-cover-rail"]')).toBeNull();

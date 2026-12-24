@@ -159,7 +159,6 @@ export const CreditsAndReviewActions: Story = {
     );
     await expect(state).toBeEnabled();
     await expect(collection).toBeEnabled();
-    await expect(collection.querySelector('svg')).toBeNull();
     await expect(await actions.findByText(bookRatingText(8.5, getLocale()))).toBeVisible();
     await expect(actions.queryByRole('link', { name: m.book_reader_open_books() })).toBeNull();
 

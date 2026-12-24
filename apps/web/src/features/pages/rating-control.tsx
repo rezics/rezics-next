@@ -3,11 +3,21 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Slider } from '@base-ui/react/slider';
 import { Field } from '@base-ui/react/field';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { m } from '../../paraglide/messages.js';
 import { voteDisplayNumber } from '../../ratings/question-contract';
 import type { QuestionBoundRatingInput, SubjectRatingFormHint } from './rating-actions';
-import { BookRatingStars, bookStarUnits } from './book-rating-stars';
+import { CoverRating } from './cover-rating';
+import { BookRatingStars, bookStarUnits, CoverRatingContext } from './book-rating-stars';
 import { sessionQueryKey, type BrowserSession } from '../../session';
 import {
   personalScoreWriteCommand,
@@ -166,6 +176,7 @@ export function RatingControlView({
   const scaleId = `${formId}-scale`;
   const [draft, setDraft] = useState<number | null>(state.kind === 'ready' ? state.units : null);
   const editing = useRef(false);
+  const cover = useContext(CoverRatingContext);
   const starChoices = bookStars ? bookStarUnits(question) : undefined;
   const defaultAudience = useRecordDefault('rating');
   const savedAudience =
@@ -179,48 +190,86 @@ export function RatingControlView({
         value={audience}
         disabled={pending || recovering}
         onChange={(next) => {
-          if (starChoices && state.units !== null) onSet(state.units, next);
+          if (starChoices && !cover && state.units !== null) onSet(state.units, next);
           else setChoice(next);
         }}
       />
     ) : null;
   useEffect(() => {
     if (!pending && !preserveDraft && !editing.current) setChoice(null);
-  }, [savedAudience, pending, preserveDraft, state.kind, state.kind === 'ready' ? state.units : null]);
-  const fallback = nativeFallback ? (
-    <NoScriptForm
-      question={question}
-      subjectId={subjectId}
-      returnTo={returnTo}
-      locale={locale}
-      value={state.kind === 'ready' ? state.units : null}
-      hideQuestionLabel={hideQuestionLabel}
-    />
-  ) : null;
+  }, [
+    pending,
+    preserveDraft,
+    state.kind === 'ready' ? state.audience : undefined,
+    state.kind,
+    state.kind === 'ready' ? state.units : null,
+  ]);
+  const fallback =
+    nativeFallback && !cover ? (
+      <NoScriptForm
+        question={question}
+        subjectId={subjectId}
+        returnTo={returnTo}
+        locale={locale}
+        value={state.kind === 'ready' ? state.units : null}
+        hideQuestionLabel={hideQuestionLabel}
+      />
+    ) : null;
 
   useEffect(() => {
     if (!editing.current && !pending && !preserveDraft) setDraft(state.kind === 'ready' ? state.units : null);
   }, [pending, preserveDraft, state.kind, state.kind === 'ready' ? state.units : null]);
 
-  if (starChoices)
+  if (starChoices) {
+    const staged = cover && state.kind === 'ready' && !recovering;
     return (
       <div aria-busy={pending} className="min-w-0 space-y-2" data-slot="rating-control-reserved">
         <BookRatingStars
           choices={starChoices}
           scale={question.scale}
-          state={state}
+          state={staged ? { ...state, units: draft } : state}
           locked={pending || recovering}
           uncertain={recovering}
           saving={pending && !recovering}
           locale={locale}
           returnTo={returnTo}
-          onSet={(units) => onSet(units, audience)}
-          onClear={onClear}
+          onSet={(units) => {
+            if (staged) {
+              setChoice(audience);
+              setDraft(units);
+            } else onSet(units, audience);
+          }}
+          {...(!staged ? { onClear } : {})}
         />
         {visibility && (
-          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <div
+            className={
+              staged
+                ? 'flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm'
+                : 'flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground'
+            }
+          >
             {m.rating_visibility({}, options)}
             {visibility}
+          </div>
+        )}
+        {staged && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3">
+            {state.units !== null && (
+              <Button type="button" variant="ghost" disabled={pending} onClick={onClear} className="min-h-11">
+                {m.subject_rating_control_clear({}, options)}
+              </Button>
+            )}
+            <Button
+              type="button"
+              disabled={pending || draft === null || (state.units === draft && audience === savedAudience)}
+              onClick={() => draft !== null && onSet(draft, audience)}
+              className="h-auto min-h-11 grow whitespace-normal"
+            >
+              {audience === 'public'
+                ? m.subject_rating_control_save_public({}, options)
+                : m.subject_rating_control_save({}, options)}
+            </Button>
           </div>
         )}
         {failure !== null && (
@@ -231,6 +280,7 @@ export function RatingControlView({
         {state.kind !== 'unavailable' && fallback}
       </div>
     );
+  }
 
   if (state.kind !== 'ready')
     return (
@@ -694,6 +744,7 @@ function MountedSubjectRatingControl({
     };
   }, []);
   const [pending, setPending] = useState(false);
+  const [savedCount, setSavedCount] = useState(0);
   const [failure, setFailure] = useState<string | null>(formResultFailure(locale, initialResult, initialFailure));
   useEffect(() => {
     setFailure(formResultFailure(locale, initialResult, initialFailure));
@@ -789,6 +840,7 @@ function MountedSubjectRatingControl({
         },
       });
       if (saved && isCurrent()) {
+        setSavedCount((count) => count + 1);
         pendingCommand.current = null;
         setRetryable(false);
       }
@@ -832,48 +884,69 @@ function MountedSubjectRatingControl({
 
   const original = retryable ? pendingCommand.current : null;
   const control = (
-    <div className="min-w-0 space-y-3">
-      <RatingControlView
-        question={question}
-        hideQuestionLabel={hideQuestionLabel}
-        bookStars={bookStars}
-        failure={original ? null : failure}
-        locale={locale}
-        onClear={() => change(null)}
-        onSet={change}
-        pending={pending || reading.kind === 'loading'}
-        preserveDraft={retryable}
-        recovering={original !== null}
-        returnTo={returnTo}
-        state={state}
-        subjectId={subjectId}
-      />
-      {!original && state.kind === 'unavailable' && session === 'signed-in' && ownRatingRetry && (
-        <Button
-          className="ui-control-sm mx-auto flex"
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={pending || ownRatingRetry.pending}
-          onClick={ownRatingRetry.retry}
-        >
-          {ownRatingRetry.pending
-            ? m.subject_rating_control_reading({}, { locale: locale as never })
-            : m.subject_section_retry({}, { locale: locale as never })}
-        </Button>
-      )}
-      {original && (
-        <RatingRecoveryView
-          original={original.request}
-          currentScale={question.scale}
+    <CoverRating
+      saved={savedCount}
+      state={state}
+      question={question}
+      locale={locale}
+      returnTo={returnTo}
+      pending={pending}
+      recovering={original !== null}
+      failure={failure}
+      fallback={
+        <NoScriptForm
+          question={question}
+          subjectId={subjectId}
+          returnTo={returnTo}
           locale={locale}
-          pending={pending}
-          reading={reading}
-          onRetry={() => void dispatch(original)}
-          onRead={() => void readCurrentAnswer(original)}
+          value={state.kind === 'ready' ? state.units : null}
+          hideQuestionLabel={hideQuestionLabel}
         />
-      )}
-    </div>
+      }
+    >
+      <div className="min-w-0 space-y-3">
+        <RatingControlView
+          question={question}
+          hideQuestionLabel={hideQuestionLabel}
+          bookStars={bookStars}
+          failure={original ? null : failure}
+          locale={locale}
+          onClear={() => change(null)}
+          onSet={change}
+          pending={pending || reading.kind === 'loading'}
+          preserveDraft={retryable}
+          recovering={original !== null}
+          returnTo={returnTo}
+          state={state}
+          subjectId={subjectId}
+        />
+        {!original && state.kind === 'unavailable' && session === 'signed-in' && ownRatingRetry && (
+          <Button
+            className="ui-control-sm mx-auto flex"
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={pending || ownRatingRetry.pending}
+            onClick={ownRatingRetry.retry}
+          >
+            {ownRatingRetry.pending
+              ? m.subject_rating_control_reading({}, { locale: locale as never })
+              : m.subject_section_retry({}, { locale: locale as never })}
+          </Button>
+        )}
+        {original && (
+          <RatingRecoveryView
+            original={original.request}
+            currentScale={question.scale}
+            locale={locale}
+            pending={pending}
+            reading={reading}
+            onRetry={() => void dispatch(original)}
+            onRead={() => void readCurrentAnswer(original)}
+          />
+        )}
+      </div>
+    </CoverRating>
   );
   return render ? render(control) : control;
 }

@@ -13,7 +13,8 @@ const { bookStarUnits } = await import('../src/features/pages/book-rating-stars'
 const { RatingControlView } = await import('../src/features/pages/rating-control');
 const { GLOBAL, QUESTION } = await import('../src/features/pages/subject-ratings');
 const { RatingControlContext, RatingsContext } = await import('../src/features/pages/subject-ratings-view');
-const { SubjectCommunityContext, SubjectCommunityRegion } = await import('../src/features/pages/subject-community-view');
+const { SubjectCommunityContext, SubjectCommunityRegion } =
+  await import('../src/features/pages/subject-community-view');
 
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
 const boardId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02';
@@ -112,11 +113,14 @@ test('guests can sign in to rate or review the displayed Book', () => {
   const document = renderedDocument(html);
   const links = Array.from(document.querySelectorAll('a[href^="/auth/sign-in?"]'));
   expect(links).toHaveLength(3);
-  const ratings = links.filter((link) => link.textContent?.includes('Sign in to read or change your rating.'));
+  const ratings = links.filter(
+    (link) =>
+      link.getAttribute('aria-label') === 'Sign in to read or change your rating.' ||
+      link.textContent?.includes('Sign in to read or change your rating.'),
+  );
   expect(ratings).toHaveLength(2);
   for (const rating of ratings) {
     expect(rating.getAttribute('href')).toContain(encodeURIComponent(returnTo));
-    expect(rating.querySelectorAll('[data-slot=book-rating-star]')).toHaveLength(5);
   }
   const section = document.querySelector('#book-ratings-and-reviews')!;
   expect(section.querySelector('h2')?.textContent).toBe('Ratings & Reviews');
