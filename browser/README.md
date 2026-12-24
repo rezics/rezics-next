@@ -27,6 +27,7 @@ Vault is the only bundled client that requests temporary access to the active pa
 The profile menu opens REZICS Account and REZICS Vault separately. Use Passwords and
 autofill for the remaining browser settings, including payment methods and addresses.
 Opening Vault from Settings, the profile menu or Workspace grants no page access.
+Tabs identify Authenticator, sync and workspace transfers by task. Vault keeps item, account and site names out of tab titles.
 Open **Extensions** on a regular website to control access for that site. Turning
 off **Allow extensions** blocks Vault from inspecting or filling a login and
 Workspace from reading the document. The managers remain available. Reload if
