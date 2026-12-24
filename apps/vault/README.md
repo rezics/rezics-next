@@ -19,6 +19,11 @@ From Authenticator, select a vault and use **New folder** to create a folder und
 filter. **Add code** starts in the selected folder. To keep a password and code together, edit
 the login and choose **Add authenticator**. Moving the login moves its code too.
 
+Review the vault name and how many other profiles have access beside **Save**. If sharing changes while
+you edit, check the new audience before saving. When adding a code, you can choose another writable vault
+without retyping the setup key. Pick the folder and any related items again in the new vault.
+After saving, the account appears in Authenticator and **All items** opens the chosen vault.
+
 By default a setup key follows its item through sync, sharing and encrypted backups. Anyone
 with the key can generate codes. Choose **Keep setup key only on this device** when adding
 or editing a code to exclude the key from all three. The login, password, code settings and

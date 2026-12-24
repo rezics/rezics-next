@@ -9,6 +9,7 @@ export type Scenario =
   | 'codeConflict'
   | 'manyCodes'
   | 'codeReader'
+  | 'accessChange'
   | 'noCodes'
   | 'recovery'
   | 'assist'
@@ -246,6 +247,10 @@ function codeVaults(scenario: Scenario) {
     false,
     scenario === 'codeConflict',
   );
+  work.directory.members.push(
+    { ...identity(reader), item: null, write: true, history: true },
+    { ...identity(reader), item: id(513), write: false, history: false },
+  );
   const personal: Content[] = [
     { kind: 'folder', title: 'Personal' },
     {
@@ -291,6 +296,8 @@ function codeVaults(scenario: Scenario) {
     true,
     false,
   );
+  if (scenario === 'accessChange')
+    return [codeVault(1, 'Studio', [], false, false), codeVault(2, 'Home', [], false, false)];
   if (scenario === 'codeReader') return [club];
   if (scenario === 'noCodes')
     return [codeVault(1, 'Home', [{ kind: 'login', title: 'Router', secret: 'fictional' }], false, false)];
@@ -367,7 +374,7 @@ function initial(scenario: Scenario): State {
     vaults:
       local || loading
         ? []
-        : ['locked', 'codes', 'codeConflict', 'manyCodes', 'codeReader', 'noCodes'].includes(scenario)
+        : ['locked', 'codes', 'codeConflict', 'manyCodes', 'codeReader', 'noCodes', 'accessChange'].includes(scenario)
           ? codeVaults(scenario)
           : [studio(scenario)],
     signedIn: !local && scenario !== 'revoked',
@@ -629,6 +636,13 @@ export function previewClient(scenario: Scenario): Client {
     },
     async otp(value) {
       if (value.localOtp && !value.localOtp.seed) return unavailable();
+      // The first setup validation runs before save. Model a new grant arriving then.
+      if (scenario === 'accessChange' && state.vaults[0]?.directory.members.length === 1) {
+        members(state.vaults[0].directory.id, (list) => [
+          ...list,
+          { ...identity(reader), item: null, write: false, history: false },
+        ]);
+      }
       // Fictional rotating digits. Never derive a code from a pasted setup key.
       const digits = value.otp?.digits ?? 6;
       const step = Math.floor(Date.now() / 1000 / (value.otp?.period ?? 30));

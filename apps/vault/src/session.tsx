@@ -385,6 +385,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
               vaults={state.vaults}
               profile={profile}
               preferred={view.directory.id}
+              selectVault={setVault}
             />
           ) : active === 'workspace' ? (
             direction && (
