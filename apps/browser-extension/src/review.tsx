@@ -47,13 +47,15 @@ export function Review({ initial, back, save, start }: Props & { start?: ReviewS
   if (preview) return <Preview {...preview} back={() => show(undefined)} save={save} />;
   return (
     <div className="stack">
-      <Button variant="ghost" className="self-start" onClick={back}>
+      <Button variant="ghost" className="self-start" autoFocus onClick={back}>
         <ArrowLeft />
         Conversations
       </Button>
       <h1 dir="auto">{c.title}</h1>
       <p>
-        {c.source} · {c.messages.length} messages · {leaves.length} branch ends
+        {c.source?.trim() || 'Source unavailable'} · {c.messages.length}{' '}
+        {c.messages.length === 1 ? 'message' : 'messages'}
+        {leaves.length > 1 && <> · {leaves.length} branch ends</>}
       </p>
       <Warnings items={initial.warnings} />
       <Choice label="Include" options={scopes} value={scope} set={(scope) => change({ scope })} />

@@ -74,9 +74,3 @@
   height: 14px;
   flex-shrink: 0;
 }
-.clipper .entry strong {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}

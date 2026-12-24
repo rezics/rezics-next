@@ -61,7 +61,7 @@ export function Editor({ initial, webOrigin, close }: { initial: SavedClip; webO
   return (
     <div className="stack">
       <div className="row justify-between">
-        <Button variant="ghost" size="sm" disabled={busy} onClick={() => (dirty ? ask('discard') : close())}>
+        <Button autoFocus variant="ghost" size="sm" disabled={busy} onClick={() => (dirty ? ask('discard') : close())}>
           <ArrowLeft aria-hidden />
           Back
         </Button>
@@ -100,15 +100,16 @@ export function Editor({ initial, webOrigin, close }: { initial: SavedClip; webO
         </div>
       )}
       <div className="clip-status">
+        {!value.title.trim() && <p role="alert">Enter a title in Edit citation to save this clip.</p>}
         {error && <div role="alert">{error}</div>}
         {status && <p role="status">{status}</p>}
       </div>
       <fieldset disabled={busy} className="stack">
         <div>
+          <h2 dir="auto">{value.title.trim() || 'Untitled clip'}</h2>
           <small>
-            {value.site} · {new Date(value.captured).toLocaleDateString()}
+            {value.site.trim() || new URL(value.url).host} · Clipped {new Date(value.captured).toLocaleDateString()}
           </small>
-          <h2>{value.title || 'Untitled clip'}</h2>
           {(value.author || value.published) && (
             <small>{[value.author, value.published].filter(Boolean).join(' · ')}</small>
           )}
@@ -120,15 +121,7 @@ export function Editor({ initial, webOrigin, close }: { initial: SavedClip; webO
           </pre>
         )}
         <div className="stack">
-          <small>{value.url}</small>
           <div className="row">
-            <Open href={value.url}>Open source</Open>
-            {!value.subjectId && <Open href={webOrigin + '/en/knowledge/new'}>New Knowledge note</Open>}
-            {value.title.trim() && (
-              <Open href={'https://www.google.com/search?q=' + encodeURIComponent(value.title.trim().toWellFormed())}>
-                Google title
-              </Open>
-            )}
             {value.quote && (
               <Button
                 variant="outline"
@@ -144,10 +137,12 @@ export function Editor({ initial, webOrigin, close }: { initial: SavedClip; webO
                 Find passage
               </Button>
             )}
+            <Open href={value.url}>Open source</Open>
           </div>
+          <small>{value.url}</small>
           {value.quote && (
             <details>
-              <summary>Saved context</summary>
+              <summary>Compare surrounding text</summary>
               <p>
                 {value.quote.prefix}{' '}
                 <mark>
@@ -188,6 +183,7 @@ export function Editor({ initial, webOrigin, close }: { initial: SavedClip; webO
               <label className="field" key={field}>
                 {{ title: 'Title', author: 'Author', site: 'Publication', published: 'Published' }[field]}
                 <Input
+                  required={field === 'title'}
                   value={value[field]}
                   maxLength={512}
                   onChange={(e) => change({ [field]: e.currentTarget.value })}
@@ -196,6 +192,14 @@ export function Editor({ initial, webOrigin, close }: { initial: SavedClip; webO
             ))}
           </div>
         </details>
+        <div className="row">
+          {!value.subjectId && <Open href={webOrigin + '/en/knowledge/new'}>New Knowledge note</Open>}
+          {value.title.trim() && (
+            <Open href={'https://www.google.com/search?q=' + encodeURIComponent(value.title.trim().toWellFormed())}>
+              Google title
+            </Open>
+          )}
+        </div>
         {value.note.trim() && (
           <Check checked={include} set={includeNote}>
             Include my annotation in Markdown

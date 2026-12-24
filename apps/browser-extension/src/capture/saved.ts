@@ -93,7 +93,14 @@ export function matchingEntry(item: SavedClip, term: string): Entry | undefined 
       value.toLowerCase().includes(term),
     )
   )
-    return { id, title, site, captured, tags, passage: item.quote?.exact.slice(0, 126) ?? '' };
+    return {
+      id,
+      title,
+      site: site.trim() || new URL(item.url).host,
+      captured,
+      tags,
+      passage: item.quote?.exact.slice(0, 126) ?? '',
+    };
 }
 
 export function listClips(query: string, start: number) {

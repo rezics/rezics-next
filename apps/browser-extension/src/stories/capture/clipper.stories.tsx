@@ -1,3 +1,4 @@
+import { expect } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { ConnectStory } from '../connect-story';
@@ -55,3 +56,16 @@ export const RelatedOnThisDevice: Story = {
   },
 };
 export const FirstVisit: Story = { args: { view: 'empty' } };
+
+export const ReturnToSearch: Story = {
+  play: async ({ canvas, userEvent }) => {
+    const search = canvas.getByRole('searchbox', { name: 'Search saved clips' });
+    await userEvent.type(search, 'Wikipedia{Enter}');
+    await userEvent.click(await canvas.findByRole('button', { name: /Two ports/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back' }));
+    const entry = await canvas.findByRole('button', { name: /Two ports/ });
+    await expect(entry).toHaveFocus();
+    await expect(canvas.getByRole('searchbox', { name: 'Search saved clips' })).toHaveValue('Wikipedia');
+    await expect(canvas.queryByText('Tides on Steam')).not.toBeInTheDocument();
+  },
+};

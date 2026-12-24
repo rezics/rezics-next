@@ -106,7 +106,7 @@ export function Capture({ webOrigin, initialAction = 'article', initialClip, tab
           </small>
         </section>
 
-        {view === 'saved' && !current && <Saved open={open} />}
+        {view === 'saved' && <Saved editing={!!current} open={open} />}
         <section className="stack" hidden={view !== 'subjects'}>
           <h1>Find a Subject</h1>
           <Subjects webOrigin={webOrigin} />
@@ -127,17 +127,20 @@ export function Capture({ webOrigin, initialAction = 'article', initialClip, tab
   );
 }
 
-function Saved({ open }: { open: (item: SavedClip) => void }) {
+function Saved({ open, editing }: { editing: boolean; open: (item: SavedClip) => void }) {
   const { listClips, getClip } = useCapture();
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
+  const [returnId, setReturnId] = useState('');
   const [version, refresh] = useState(0);
   const [start, setStart] = useState(0);
   const [result, setResult] = useState<Awaited<ReturnType<typeof listClips>>>();
   const [error, fail] = useState('');
   useEffect(() => {
-    let active = true;
     setResult(undefined);
+    if (editing) return;
+    let active = true;
+
     fail('');
     void listClips(query, start)
       .then((next) => {
@@ -149,7 +152,10 @@ function Saved({ open }: { open: (item: SavedClip) => void }) {
     return () => {
       active = false;
     };
-  }, [listClips, query, start, version]);
+  }, [editing, listClips, query, start, version]);
+  useEffect(() => {
+    if (result) setReturnId('');
+  }, [result]);
   return (
     <section className="stack">
       <div className="row justify-between">
@@ -204,9 +210,11 @@ function Saved({ open }: { open: (item: SavedClip) => void }) {
               <Button
                 variant="ghost"
                 className="entry"
+                autoFocus={returnId === item.id}
                 onClick={() =>
                   void getClip(item.id)
                     .then((value) => {
+                      setReturnId(item.id);
                       open(value);
                       window.scrollTo({ top: 0 });
                     })
@@ -214,7 +222,7 @@ function Saved({ open }: { open: (item: SavedClip) => void }) {
                 }
               >
                 <span className="min-w-0">
-                  <strong>{item.title}</strong>
+                  <strong dir="auto">{item.title.trim() || 'Untitled clip'}</strong>
                   {item.passage && <small>“{item.passage}”</small>}
                   <small>
                     {item.site} · {new Date(item.captured).toLocaleDateString()}
