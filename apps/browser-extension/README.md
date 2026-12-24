@@ -12,6 +12,10 @@ Run `task storybook:browser` from the repository root and open the
 also lists this catalogue under **Browser Extensions**. Standalone links use local story IDs. Web adds
 `browser_` to the same IDs. The published catalogue lives at `/browser/`.
 
+- **Workspace** opens a [new tab](http://127.0.0.1:6011/?path=/story/workspace-new-tab--personal-window)
+  in the [Browser shell](../browser/src/workspace/Workspace.tsx). Search for verification codes,
+  return to an existing password manager tab or retry a failed handoff. The preview simulates tab
+  actions and local links. The Vault catalogue covers unlocking and editing credentials.
 - **Connect** starts with [saved conversations](http://127.0.0.1:6011/?path=/story/connect-side-panel--saved-conversations).
   Try a selection request, open the workspace, import a sample archive, inspect a branch or preview a handoff.
   Choose 320, 390 or 480 pixels for the side panel and 1280 or 1440 pixels for the workspace.

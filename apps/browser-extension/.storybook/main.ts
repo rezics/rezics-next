@@ -15,6 +15,8 @@ const config: StorybookConfig = {
       locales: 'en',
       order: [
         'Overview',
+        'Workspace',
+        ['New tab', ['Personal window', '*'], 'Remote servers'],
         'Connect',
         [
           'Side panel',

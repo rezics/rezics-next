@@ -15,7 +15,7 @@ export const childCatalogues = [
     id: 'browser',
     title: 'Browser Extensions',
     workspace: 'apps/browser-extension',
-    companions: ['apps/browser-scripts'],
+    companions: ['apps/browser-scripts', 'apps/browser'],
     origin: 'STORYBOOK_BROWSER_URL',
     port: 6011,
   },
