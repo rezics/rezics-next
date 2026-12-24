@@ -7004,6 +7004,8 @@
   "library_collection_create": "Crear colección",
   "library_collection_create_departure_description": "Se perderán los detalles de la colección que no hayas guardado. Salir no crea una colección.",
   "library_collection_create_departure_unknown": "Es posible que esta solicitud ya haya creado la colección. Quédate para reintentar la solicitud original. Al salir se descarta la solicitud de recuperación de esta página y no se deshace una creación.",
+  "library_collection_create_retry": "Reintentar la misma solicitud",
+  "library_collection_create_unknown": "Es posible que la colección ya se haya creado. Mantén esta página abierta y vuelve a enviar la solicitud original para comprobarlo.",
   "library_collection_current_cover": "Portada actual",
   "library_collection_delete": "Eliminar",
   "library_collection_delete_confirm": "Eliminar colección",

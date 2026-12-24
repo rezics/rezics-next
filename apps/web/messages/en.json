@@ -7004,6 +7004,8 @@
   "library_collection_create": "Create collection",
   "library_collection_create_departure_description": "Your unsaved Collection details will be lost. Leaving does not create a Collection.",
   "library_collection_create_departure_unknown": "This request may already have created the Collection. Stay to retry the original request. Leaving discards this page’s recovery request and does not undo a creation.",
+  "library_collection_create_retry": "Retry the same request",
+  "library_collection_create_unknown": "The collection may already exist. Keep this page open and retry the original request to confirm.",
   "library_collection_current_cover": "Current cover",
   "library_collection_delete": "Delete",
   "library_collection_delete_confirm": "Delete collection",

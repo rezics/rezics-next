@@ -94,7 +94,9 @@ export function NewCollectionForm({
             ? 'description'
             : null;
         if (invalid) {
-          event.currentTarget.querySelector<HTMLElement>(`[name="${invalid}"]`)?.focus();
+          const field = event.currentTarget.querySelector<HTMLElement>(`[name="${invalid}"]`);
+          field?.focus();
+          field?.scrollIntoView({ block: 'center' });
           return;
         }
         current.intent = {
@@ -120,7 +122,7 @@ export function NewCollectionForm({
       }
       if (result.reason === 'unavailable') {
         setUncertain(true);
-        setFailure(m.library_publication_unknown());
+        setFailure(m.library_collection_create_unknown());
       } else {
         // A definite refusal permits correction; an uncertain request must first recover its exact outcome.
         current.intent = null;
@@ -131,7 +133,7 @@ export function NewCollectionForm({
     } catch {
       if (current.active) {
         setUncertain(true);
-        setFailure(m.library_publication_unknown());
+        setFailure(m.library_collection_create_unknown());
       }
     } finally {
       if (current.active) {
@@ -151,10 +153,7 @@ export function NewCollectionForm({
     >
       {draftNavigation}
       <input name="idempotencyKey" type="hidden" value={idempotencyKey} />
-      <fieldset
-        className="min-w-0 space-y-4"
-        disabled={retired || pending || uncertain}
-      >
+      <fieldset className="min-w-0 space-y-4" disabled={retired || pending || uncertain}>
         <section className="min-w-0 space-y-4" aria-label={m.library_collection_details()}>
           <Field className="min-w-0 gap-2">
             <FieldLabel htmlFor="collection-new-title">{m.library_collection_title()}</FieldLabel>
@@ -173,6 +172,7 @@ export function NewCollectionForm({
             />
             <CollectionTextInputHelp id="collection-new-title" field="title" value={title} submitted={textSubmitted} />
           </Field>
+          <VisibilityField onChange={setVisibility} value={visibility} disabled={retired || pending || uncertain} />
           <Field className="min-w-0 gap-2">
             <FieldLabel htmlFor="collection-new-description">{m.library_collection_description()}</FieldLabel>
             <Textarea
@@ -196,13 +196,9 @@ export function NewCollectionForm({
               submitted={textSubmitted}
             />
           </Field>
-          <VisibilityField onChange={setVisibility} value={visibility} disabled={retired || pending || uncertain} />
         </section>
         <aside className="min-w-0 space-y-4" aria-label={m.library_collection_kind()}>
-          <details
-            className="min-w-0 border-t border-border pt-2"
-            data-collection-presentation-settings
-          >
+          <details className="min-w-0 border-t border-border pt-2" data-collection-presentation-settings>
             <NativeDisclosureSummary className="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               {m.library_collection_kind()}
             </NativeDisclosureSummary>
@@ -220,7 +216,7 @@ export function NewCollectionForm({
       </fieldset>
       {kind ? <CollectionPresentationSummary kind={kind} types={types} /> : null}
       {failure ? <p role="alert">{failure}</p> : null}
-      <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-20 flex min-w-0 flex-wrap items-center gap-3 border-t border-border bg-background py-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3 border-t border-border bg-background py-3">
         <Button
           className="ui-control"
           disabled={retired || pending || visibility === ''}
@@ -230,7 +226,7 @@ export function NewCollectionForm({
           {pending
             ? m.library_collection_save_pending()
             : uncertain
-              ? m.library_publication_retry()
+              ? m.library_collection_create_retry()
               : m.library_collection_create()}
         </Button>
         {visibility && (

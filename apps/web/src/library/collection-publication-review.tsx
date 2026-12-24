@@ -38,7 +38,13 @@ export function publicationReview(
 }
 
 /** The dispatched review survives source refreshes, but never claims to be the active public generation. */
-export function CollectionPublicationReview({ review }: { review: PublicationReview }) {
+export function CollectionPublicationReview({
+  review,
+  subjectsOnly = false,
+}: {
+  review: PublicationReview;
+  subjectsOnly?: boolean;
+}) {
   const locale = getLocale();
   return (
     <div
@@ -46,15 +52,21 @@ export function CollectionPublicationReview({ review }: { review: PublicationRev
       data-publication-review
       data-source-revision={review.revision}
     >
-      <p className="font-medium leading-snug">{review.title}</p>
-      {review.description ? <p className="whitespace-pre-wrap text-sm leading-relaxed">{review.description}</p> : null}
-      {Number.isSafeInteger(review.revision) && review.revision > 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {m.library_publication_revision({ revision: String(review.revision) })}
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">{m.library_publication_meaning_unavailable()}</p>
-      )}
+      {!subjectsOnly ? (
+        <>
+          <p className="font-medium leading-snug">{review.title}</p>
+          {review.description ? (
+            <p className="whitespace-pre-wrap text-sm leading-relaxed">{review.description}</p>
+          ) : null}
+          {Number.isSafeInteger(review.revision) && review.revision > 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {m.library_publication_revision({ revision: String(review.revision) })}
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">{m.library_publication_meaning_unavailable()}</p>
+          )}
+        </>
+      ) : null}
       <ol
         className="max-h-72 list-decimal space-y-1 overflow-auto overscroll-contain ps-6 pe-1 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         tabIndex={review.subjects.length > 6 ? 0 : undefined}
@@ -65,7 +77,10 @@ export function CollectionPublicationReview({ review }: { review: PublicationRev
           return (
             <li key={id}>
               <a
-                className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
+                className={cn(
+                  buttonVariants({ variant: 'link' }),
+                  'ui-control h-auto max-w-full whitespace-normal text-start',
+                )}
                 href={subjectHref({ id, label: title.text }, locale).href}
                 lang={title.lang}
               >

@@ -347,7 +347,7 @@ function PublicationIntentView({
                 visual={<SubjectCover subject={member.subject} ratio={ratio} />}
                 metadata={<CollectionMemberDetails member={member} listPresentations={source.page.listPresentations} />}
                 trailing={
-                  <label className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg focus-within:ring-2 focus-within:ring-ring/30">
+                  <label className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg focus-within:ring-2 focus-within:ring-ring/30">
                     <input
                       type="checkbox"
                       className="size-4 shrink-0 cursor-pointer accent-primary"
@@ -395,8 +395,11 @@ function PublicationIntentView({
       <p id="publication-replacement" className="max-w-prose text-sm">
         {m.library_publication_previous()}
       </p>
-      <SavedQueryAcceptedMeaning meaning={acceptedMeaningFromPage(source.page, source.revision)} />
-      {review ? <CollectionPublicationReview review={review} /> : null}
+      {!state.attempt ? (
+        <SavedQueryAcceptedMeaning meaning={acceptedMeaningFromPage(source.page, source.revision)} />
+      ) : null}
+      {review ? <CollectionPublicationReview review={review} subjectsOnly={!state.attempt} /> : null}
+      {mode === 'selected' ? <SavedQueryPublishedMembership published={published} /> : null}
       <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-[:checked]:border-primary focus-within:ring-2 focus-within:ring-ring/30">
         <input
           type="checkbox"
@@ -431,12 +434,7 @@ function PublicationIntentView({
           {unknown ? m.library_publication_retry() : m.library_publication_publish()}
         </Button>
         {onReload && !busy ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control text-start"
-            onClick={reload}
-          >
+          <Button type="button" variant="outline" className="ui-control text-start" onClick={reload}>
             {m.library_collection_reload()}
           </Button>
         ) : null}
@@ -445,7 +443,7 @@ function PublicationIntentView({
   ) : undefined;
 
   const unavailable = !ready ? (
-    <div className="space-y-3">
+    <div className="flex flex-col items-start gap-3">
       <p role="alert">
         {source.state === 'denied'
           ? m.library_publication_denied()
@@ -467,12 +465,7 @@ function PublicationIntentView({
         {unknown ? m.library_publication_retry() : m.library_publication_publish()}
       </Button>
       {onReload && !busy ? (
-        <Button
-          type="button"
-          variant="outline"
-          className="ui-control text-start"
-          onClick={reload}
-        >
+        <Button type="button" variant="outline" className="ui-control text-start" onClick={reload}>
           {m.library_collection_reload()}
         </Button>
       ) : null}
@@ -492,18 +485,34 @@ function PublicationIntentView({
       </div>
     ) : undefined;
 
-  const sourceIdentity = ready ? (
-    <div className="min-w-0 space-y-2" data-publication-source>
-      <p className="text-lg font-medium [overflow-wrap:anywhere]">{source.page.title}</p>
-      {mode === 'query' ? (
-        <SavedQueryAcceptedMeaning meaning={acceptedMeaningFromPage(source.page, source.revision)} />
-      ) : null}
-    </div>
-  ) : null;
+  const sourceIdentity =
+    mode === 'query' ? (
+      <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]" data-publication-source>
+        <h1 className="text-2xl font-semibold">{ready ? source.page.title : m.library_query_publication_heading()}</h1>
+        {page.builtin ? <p className="text-lg font-medium">{page.builtin.title}</p> : null}
+        {ready && source.page.description ? (
+          <p className="whitespace-pre-wrap text-sm">{source.page.description}</p>
+        ) : null}
+        {page.builtin || ready ? (
+          <p className="text-sm text-muted-foreground">
+            {m.library_publication_revision({ revision: String(ready ? source.revision : page.builtin?.revision) })}
+          </p>
+        ) : null}
+        <p>{m.library_query_publication_description()}</p>
+        <p className="text-sm leading-relaxed text-muted-foreground">{m.library_publication_privacy()}</p>
+        <div className="border-t border-border pt-4">
+          <SavedQueryPublishedMembership published={published} />
+        </div>
+      </div>
+    ) : ready ? (
+      <p className="text-lg font-medium [overflow-wrap:anywhere]" data-publication-source>
+        {source.page.title}
+      </p>
+    ) : null;
 
   const resultContent = (
     <>
-      <SavedQueryPublishedMembership published={published} />
+      {mode === 'selected' && !ready ? <SavedQueryPublishedMembership published={published} /> : null}
       {complete ? (
         <section className="space-y-2 border-t border-border pt-4" aria-label={m.library_publication_output()}>
           <h2 className="text-lg font-semibold">{m.library_publication_output()}</h2>
@@ -514,10 +523,7 @@ function PublicationIntentView({
               m.library_publication_complete,
             )}
           </p>
-          <a
-            className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
-            href={base}
-          >
+          <a className={cn(buttonVariants({ variant: 'link' }), 'ui-control')} href={base}>
             {m.library_publication_view()}
           </a>
           {publishedReview ? (
@@ -554,12 +560,7 @@ function PublicationIntentView({
             </Button>
           ) : null}
           {onReload && !busy ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control text-start"
-              onClick={reload}
-            >
+            <Button type="button" variant="outline" className="ui-control text-start" onClick={reload}>
               {m.library_collection_reload()}
             </Button>
           ) : null}
@@ -574,13 +575,7 @@ function PublicationIntentView({
       modeNavigation={modeNavigation}
       backLink={
         mode === 'selected' ? (
-          <a
-            className={cn(
-              buttonVariants({ variant: 'link', size: 'sm' }),
-              'ui-control-sm',
-            )}
-            href={base}
-          >
+          <a className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-control-sm')} href={base}>
             {m.library_publication_back()}
           </a>
         ) : undefined
@@ -594,7 +589,9 @@ function PublicationIntentView({
       review={reviewContent}
       queryAction={queryAction}
       continuation={continuation}
-      result={resultContent}
+      result={
+        complete || (mode === 'selected' ? !ready : state.attempt || result?.ok === false) ? resultContent : undefined
+      }
       details={
         ready ? (
           <ResourceDetails label={m.library_publication_details()} className="text-sm">
@@ -682,6 +679,10 @@ function CurrentPublicationPage({
           current.source.page.builtinKind === undefined))
     );
   }
+  function reloadCurrent() {
+    if (owner.isCurrent() && client.getQueryState([...options.queryKey, owner.lifetime])?.fetchStatus !== 'fetching')
+      void query.refetch().catch(() => undefined);
+  }
   const data = query.data;
   const matches =
     owner.isCurrent() &&
@@ -758,6 +759,7 @@ function CurrentPublicationPage({
               visibility={querySource.visibility}
               isCurrent={owner.isOwnerCurrent}
               canBegin={() => canPublish('query')}
+              onReload={reloadCurrent}
               capture={() => {
                 const csrf = owner.credential();
                 if (!csrf || !owner.isCurrent()) return null;
@@ -784,17 +786,7 @@ function CurrentPublicationPage({
           // Preserve the real outcome of a dispatched native write. Its view fences settlement by owner identity.
           return publishSelectedCollection({ data: input, headers: { 'X-CSRF-Token': csrf } });
         }}
-        {...(query.isFetching
-          ? {}
-          : {
-              onReload: () => {
-                if (
-                  owner.isCurrent() &&
-                  client.getQueryState([...options.queryKey, owner.lifetime])?.fetchStatus !== 'fetching'
-                )
-                  void query.refetch().catch(() => undefined);
-              },
-            })}
+        {...(query.isFetching ? {} : { onReload: reloadCurrent })}
       />
     </>
   );

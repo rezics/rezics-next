@@ -601,13 +601,13 @@ export const CreateFailed: Story = {
     await userEvent.type(title, 'A small reading list');
     await userEvent.click(view.getByRole('radio', { name: new RegExp(m.library_visibility_public()) }));
     await userEvent.click(view.getByRole('button', { name: m.library_collection_create() }));
-    await expect(await view.findByRole('alert')).toBeVisible();
+    await expect(await view.findByRole('alert')).toHaveTextContent(m.library_collection_create_unknown());
     void creationVisit.router.navigate({ href: `/${getLocale()}/library/collections` });
     const dialog = await within(document.body).findByRole('alertdialog');
     await expect(dialog).toHaveTextContent(m.library_collection_create_departure_unknown());
-    await expect(
-      within(dialog).getByRole('button', { name: m.library_collection_draft_navigation_leave() }),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: m.library_collection_draft_navigation_leave() })).toBeVisible(),
+    );
   },
 };
 

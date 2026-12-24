@@ -29,7 +29,7 @@ export type PublicationResult =
 export type PublicationPage = {
   viewer: PublicationViewer | null;
   address: PublicationAddress;
-  builtin?: { id: string; revision: number; visibility: 'private' | 'unlisted' | 'public' };
+  builtin?: { id: string; title: string; revision: number; visibility: 'private' | 'unlisted' | 'public' };
   source:
     | { state: 'ready'; page: DynamicCollectionPage; revision: number }
     | { state: 'denied' | 'unsupported' | 'unavailable' | 'preparing' };
@@ -188,11 +188,9 @@ export const readCollectionPublication = createServerFn({ method: 'GET' })
       const { env } = await import('cloudflare:workers');
       if (!(env as { KERNEL_ORIGIN?: string }).KERNEL_ORIGIN) return unavailablePublicationPage(null, data);
       const request = getRequest();
-      const { readCollectionPage } = await import('./collection-queries');
+      const { loadCollectionRequest } = await import('./collection-queries');
       return await loadCollectionPublication(request, data, () =>
-        readCollectionPage({
-          data: { ...data, credentialMode: 'session', editor: true, filterActive: false },
-        }),
+        loadCollectionRequest(request, { ...data, credentialMode: 'session', editor: true, filterActive: false }),
       );
     } catch (error) {
       if (isRedirect(error) || isNotFound(error)) throw error;
@@ -218,7 +216,7 @@ export async function loadCollectionPublication(
       page.curatorAccountId === subject &&
       (page.revision === 0 || revision(page.revision)) &&
       page.visibility
-        ? { id: page.id, revision: page.revision, visibility: page.visibility }
+        ? { id: page.id, title: page.title, revision: page.revision, visibility: page.visibility }
         : undefined;
     return {
       viewer: { subject, csrfToken },
