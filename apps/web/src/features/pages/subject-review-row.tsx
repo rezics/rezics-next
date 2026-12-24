@@ -255,11 +255,11 @@ export function SubjectReviewRow({
   return (
     <ContentItemFrame
       data-slot="subject-review"
-      className="relative grid min-w-0 gap-4 py-3 sm:py-4 md:grid-cols-[minmax(0,10rem)_minmax(0,1fr)] md:gap-7 lg:grid-cols-[minmax(0,12rem)_minmax(0,1fr)]"
+      className="@container/review relative flex min-w-0 flex-wrap gap-x-7 gap-y-4 py-3 sm:py-4"
     >
       <div
         data-slot="community-native-author"
-        className="flex min-w-0 flex-wrap items-start justify-between gap-3 self-start md:flex-col"
+        className="flex w-full min-w-0 flex-wrap items-start justify-between gap-3 self-start @min-[38rem]/review:w-52 @min-[38rem]/review:flex-col"
       >
         <Byline
           author={author}
@@ -267,7 +267,7 @@ export function SubjectReviewRow({
           now={now}
           showTime={false}
           locale={locale}
-          className="flex-[1_1_9rem] md:w-full md:flex-auto md:flex-col md:items-start [&_[data-slot=avatar]]:size-11"
+          className="flex-[1_1_9rem] @min-[38rem]/review:w-full @min-[38rem]/review:flex-auto @min-[38rem]/review:flex-col @min-[38rem]/review:items-start [&_[data-slot=avatar]]:size-11"
         >
           {stats.length > 0 && (
             <span data-slot="subject-review-profile-stats" className="block break-words text-xs">
@@ -276,12 +276,12 @@ export function SubjectReviewRow({
           )}
         </Byline>
         {profile?.follow && (
-          <div data-slot="subject-review-profile-follow" className="max-w-full shrink-0 [&_button]:min-w-28">
+          <div data-slot="subject-review-profile-follow" className="min-w-0 max-w-full">
             {profile.follow}
           </div>
         )}
       </div>
-      <div data-slot="subject-review-content" className="min-w-0 space-y-3">
+      <div data-slot="subject-review-content" className="w-full min-w-0 space-y-3 @min-[38rem]/review:flex-1">
         <div
           data-slot="subject-review-metadata"
           className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"

@@ -154,7 +154,7 @@ test('subject library slot stays within its bound as its collections grow', asyn
       });
       const inlineChooser = gate === 'closed';
       readRelease.mockClear();
-      const data = await loadSubjectLibrarySlot(client, request, env, subjectId, inlineChooser);
+      const data = await loadSubjectLibrarySlot(client, request, env, subjectId, { loadCollections: inlineChooser });
       expect(readRelease).toHaveBeenCalledTimes(data.entry ? 1 : 0);
       expect(observations).toEqual(scenario.signedIn ? ['Bearer access-token'] : []);
       expect(points).toBe(scenario.signedIn && gate !== 'closed' ? 1 : 0);

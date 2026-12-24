@@ -42,7 +42,8 @@ import { websiteSignInHref } from '../../session/return-target';
 import { SignInPrompt } from '../../threads/write-prompts';
 import { SubjectCommunityPreview } from './subject-community-preview';
 import { useSubjectCommunityReading } from './subject-community-lifetime';
-import { linkClass, linkColor } from './shared';
+import { linkClass, linkColor, type LinkProps } from './shared';
+import { OverviewTitle } from './overview-section';
 import { StreamHeading, useStreamHeadingLevel } from './view-heading';
 import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
@@ -350,7 +351,7 @@ function ReviewPageSearch(props: ReviewSearchProps & { subjectId: string }) {
   const global = useQuery(subjectRatingQuery(subjectId, locale, 'global'));
   const question = useQuery(subjectRatingQuery(subjectId, locale, 'question'));
   const queries = { figure, global, question };
-  const fallback = (error: boolean) => error ? ({ kind: 'failed' } as const) : ({ kind: 'idle' } as const);
+  const fallback = (error: boolean) => (error ? ({ kind: 'failed' } as const) : ({ kind: 'idle' } as const));
   const current = question.data?.question;
   return (
     <ReviewSearch
@@ -374,11 +375,12 @@ function ReviewPageSearch(props: ReviewSearchProps & { subjectId: string }) {
   );
 }
 
-function followReviewLink(
-  router: AnyRouter | undefined,
-  resetScroll: boolean,
-  event: MouseEvent<HTMLAnchorElement>,
-) {
+function CommunityDirectoryLink(props: LinkProps) {
+  const router = useRouter({ warn: false });
+  return <a {...props} onClick={(event) => followReviewLink(router, true, event)} />;
+}
+
+function followReviewLink(router: AnyRouter | undefined, resetScroll: boolean, event: MouseEvent<HTMLAnchorElement>) {
   if (
     !router ||
     event.defaultPrevented ||
@@ -479,16 +481,7 @@ function ReviewControls(props: ReviewSearchProps) {
   return <ReviewSearch {...props} />;
 }
 
-function ReviewSearch({
-  href,
-  request,
-  question,
-  locale,
-  paged,
-  reviewTotal,
-  sources,
-  retryPage,
-}: ReviewSearchProps) {
+function ReviewSearch({ href, request, question, locale, paged, reviewTotal, sources, retryPage }: ReviewSearchProps) {
   const router = useRouter({ warn: false });
   const base = new URL(href, 'https://rezics.invalid');
   const params = new URLSearchParams();
@@ -668,7 +661,9 @@ function ReviewSearch({
           <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-4 text-sm [&_a]:min-h-10">
             {active?.ratingQuestionId && (
               <span className="font-medium wrap-anywhere">
-                {question && active.ratingQuestionId === question.id ? question.label : m.subject_book_review_filtered({}, options)}
+                {question && active.ratingQuestionId === question.id
+                  ? question.label
+                  : m.subject_book_review_filtered({}, options)}
               </span>
             )}
             {active?.stars !== undefined && (
@@ -875,8 +870,7 @@ export function SubjectCommunityRegion({
         region,
       })
     : undefined;
-  const invitation =
-    entry &&
+  const invitation = entry &&
     reading.available &&
     currentContext?.subjectId === subject.id &&
     (paged || signedIn || (personal?.session === 'signed-out' && !community?.reader)) && (
@@ -944,7 +938,11 @@ export function SubjectCommunityRegion({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
           <StreamHeading ref={heading} tabIndex={-1} level={headingLevel} id={`${id}-title`} className={headingClass}>
-            {title}
+            <OverviewTitle
+              title={title}
+              href={!paged && region.state === 'ready' ? href : undefined}
+              link={CommunityDirectoryLink}
+            />
           </StreamHeading>
           {sortable && (
             <SortSelector label={`${title} · ${m.library_sort_by({}, options)}`} current={labels[order]}>
@@ -961,17 +959,10 @@ export function SubjectCommunityRegion({
           )}
         </div>
         {paged && invitation}
-        {!subjectReviews && !paged && region.state === 'ready' && (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-4 [&_a]:min-h-11">
-            {!review && questionsHref && (
-              <a className={actionClass} href={questionsHref}>
-                {m.subject_questions({}, options)}
-              </a>
-            )}
-            <a data-slot="see-all" className={actionClass} href={href}>
-              {m.home_see_all({}, options)}
-            </a>
-          </div>
+        {!paged && !review && questionsHref && region.state === 'ready' && (
+          <a className={actionClass} href={questionsHref}>
+            {m.subject_questions({}, options)}
+          </a>
         )}
       </div>
       {subjectReviews && region.state === 'ready' && (
@@ -1189,20 +1180,9 @@ export function SubjectCommunityRegion({
           retryHref={retryHref}
         />
       )}
-      {subjectReviews && !paged && region.state === 'ready' && (
-        <a
-          data-slot="see-all"
-          className={actionClass}
-          href={href}
-          onClick={(event) => followReviewLink(router, true, event)}
-        >
-          {next
-            ? literary
-              ? m.subject_book_more_reviews({}, options)
-              : m.work_reviews_more({}, options)
-            : empty
-              ? m.subject_ratings_reviews({}, options)
-              : m.home_see_all({}, options)}
+      {subjectReviews && !paged && next && (
+        <a className={actionClass} href={href} onClick={(event) => followReviewLink(router, true, event)}>
+          {literary ? m.subject_book_more_reviews({}, options) : m.work_reviews_more({}, options)}
         </a>
       )}
       {next && !compact && (

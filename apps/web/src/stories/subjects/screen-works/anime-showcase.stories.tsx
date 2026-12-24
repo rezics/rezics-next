@@ -475,7 +475,7 @@ export const RatingSources: Story = {
       'href',
       expect.stringContaining('/reviews'),
     );
-    const details = ratings.getByText(m.work_rating_explore());
+    const details = ratings.getByText(m.rating_source_details(), { selector: 'summary' });
     await userEvent.click(details);
     await expect(await ratings.findByText(m.subject_ratings_provenance())).toBeVisible();
     await expect(ratings.getByRole('link', { name: m.sources_open_detail() })).toHaveAttribute(

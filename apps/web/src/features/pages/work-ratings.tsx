@@ -349,7 +349,7 @@ export function WorkRatings({
           className="min-w-0"
         >
           <DisclosureSummary className="min-h-10 w-fit max-w-full cursor-pointer content-center py-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-            {m.work_rating_explore({}, options)}
+            {m.rating_source_details({}, options)}
           </DisclosureSummary>
           {explored && (
             <div className="mt-3 min-w-0 space-y-5">

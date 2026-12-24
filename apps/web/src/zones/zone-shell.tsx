@@ -783,17 +783,10 @@ export const loadZoneSubjectPersonal = createServerFn({ method: 'GET', strict: f
     const [reader, library, reactions] = await Promise.all([
       loadReader(client, request, sessionEnv),
       data.overview
-        ? loadSubjectLibrarySlot(
-            client,
-            request,
-            sessionEnv,
-            data.id,
-            false,
-            undefined,
-            undefined,
-            undefined,
-            data.subjectType,
-          )
+        ? loadSubjectLibrarySlot(client, request, sessionEnv, data.id, {
+            locale: data.locale,
+            subjectType: data.subjectType,
+          })
         : Promise.resolve<SubjectLibrarySlotData | undefined>(undefined),
       data.overview && !literaryReaderType(data.subjectType ?? '')
         ? loadSubjectReactions(client, request, sessionEnv, data.id, data.expectedReader)

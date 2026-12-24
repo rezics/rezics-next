@@ -190,7 +190,7 @@ export async function presentSubjectSlotEntry(
   subjectId: string,
   entry: SubjectSlotEntry | null,
   type: string | undefined,
-  locale = requestLocale() ?? 'en',
+  locale: string,
 ) {
   const provenance = {
     viewer: identity.subject,
@@ -384,11 +384,19 @@ export async function loadSubjectLibrarySlot(
   request: Request,
   sessionEnv: Partial<SessionEnv>,
   subjectId: string,
-  loadCollections = false,
-  resultValue?: string,
-  labelResultValue?: string,
-  labelUndo?: SubjectLabelUndo,
-  subjectType?: string,
+  {
+    locale = requestLocale(request) ?? 'en',
+    loadCollections = false,
+    labelResult,
+    labelUndo,
+    subjectType,
+  }: {
+    locale?: string;
+    loadCollections?: boolean;
+    labelResult?: string | undefined;
+    labelUndo?: SubjectLabelUndo | undefined;
+    subjectType?: string | undefined;
+  } = {},
 ): Promise<SubjectLibrarySlotData> {
   const identityPromise = readSubjectSlotSession(request, sessionEnv).then((identity) =>
     identity.state === 'signed-in'
@@ -438,30 +446,13 @@ export async function loadSubjectLibrarySlot(
       subjectId,
       entry,
       subjectType ?? entryResult.value?.subject?.type,
+      locale,
     );
     collectionsLoaded = collectionResult.loaded;
     collections = collectionResult.value?.collections ?? null;
     collectionsNext = collectionResult.value?.next ?? null;
     labels = labelsResult.labels;
   }
-  const result =
-    resultValue === 'added' ||
-    resultValue === 'saved' ||
-    resultValue === 'cleared' ||
-    resultValue === 'collection-full' ||
-    resultValue === 'conflict' ||
-    resultValue === 'closed' ||
-    resultValue === 'unsupported_library_profile' ||
-    resultValue === 'unavailable' ||
-    resultValue === 'dynamic' ||
-    resultValue === 'label-capacity' ||
-    resultValue === 'label-restore-stale' ||
-    resultValue === 'label-restore-expired' ||
-    resultValue === 'label-restore-occupied' ||
-    resultValue === 'label-restore-capacity' ||
-    resultValue === 'label-removed'
-      ? resultValue
-      : undefined;
   return {
     session: identity.state,
     csrfToken: identity.csrfToken,
@@ -474,7 +465,6 @@ export async function loadSubjectLibrarySlot(
     collectionsLoaded,
     collections,
     collectionsNext,
-    ...labelPresentation(labels, labelResultValue, labelUndo),
-    ...(result ? { result } : {}),
+    ...labelPresentation(labels, labelResult, labelUndo),
   };
 }

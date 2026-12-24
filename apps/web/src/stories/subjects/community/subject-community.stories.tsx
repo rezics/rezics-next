@@ -114,7 +114,7 @@ export const Populated: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: 'A small book with lasting questions' })).toBeVisible();
-    await userEvent.click(canvas.getByRole('link', { name: m.home_see_all() }));
+    await userEvent.click(canvas.getByRole('link', { name: m.subject_reviews() }));
     await userEvent.click(await canvas.findByRole('link', { name: m.work_reviews_more() }));
     await expect(await canvas.findByRole('link', { name: 'Reading it again' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.work_reviews_more() })).toBeNull();

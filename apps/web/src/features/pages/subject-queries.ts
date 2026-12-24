@@ -616,11 +616,13 @@ const readSubjectLibrary = createServerFn({ method: 'GET', strict: false })
       getRequest(),
       env as Partial<SessionEnv>,
       data.id,
-      data.loadCollections,
-      undefined,
-      data.labelResult,
-      data.labelUndo,
-      data.subjectType,
+      {
+        locale: data.locale,
+        loadCollections: data.loadCollections,
+        labelResult: data.labelResult,
+        labelUndo: data.labelUndo,
+        subjectType: data.subjectType,
+      },
     );
   });
 
