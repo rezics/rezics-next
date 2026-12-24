@@ -4543,6 +4543,7 @@
   "favorites_sort": "排序方式",
   "favorites_state_failed": "无法确认收藏状态。",
   "favorites_unsave": "取消收藏",
+  "feed_action_in_library": "已加入书库",
   "feed_action_library": "加入书库",
   "feed_action_reply": "回复",
   "feed_action_unavailable": "不可用",

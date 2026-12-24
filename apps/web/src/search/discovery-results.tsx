@@ -154,9 +154,11 @@ export function DiscoveryResults({
   restartHref,
   subjectHrefFor,
   renderPersonal,
+  librarySignedIn,
   creditRoleLabels,
   emptyAction,
 }: {
+  librarySignedIn?: boolean | undefined;
   renderPersonal?: ((hit: DiscoveryHit, title: string) => ReactNode) | undefined;
   state: DiscoveryState;
   locale: string;
@@ -278,6 +280,7 @@ export function DiscoveryResults({
           }
           const summary = hit.summary.value;
           const label = summary.label;
+          const facts = viewerRows.get(discoveryKey(hit));
           const contextLists = hit.contexts
             ? [
                 { key: 'credits', label: m.subject_credits({}, messageOptions(locale)), value: hit.contexts.credits },
@@ -292,6 +295,8 @@ export function DiscoveryResults({
             <li key={discoveryKey(hit)} className="min-w-0">
               <ResultRow
                 as="div"
+                librarySignedIn={librarySignedIn}
+                entry={facts?.subjectId === hit.key.id ? facts.entry.state : undefined}
                 hit={{
                   id: hit.key.id,
                   type: hit.key.kind,
@@ -325,9 +330,7 @@ export function DiscoveryResults({
                   subjectHrefFor={subjectHrefFor}
                 />
               ) : null}
-              {viewerRows.get(discoveryKey(hit)) ? (
-                <ViewerFactsRow row={viewerRows.get(discoveryKey(hit))!} question={viewerQuestion} locale={locale} />
-              ) : null}
+              {facts ? <ViewerFactsRow row={facts} question={viewerQuestion} locale={locale} /> : null}
               {renderPersonal ? (
                 <div data-discovery-personal-row={discoveryKey(hit)} className="ms-4 min-w-0 pb-2 empty:hidden sm:ms-6">
                   {renderPersonal(hit, label?.value ?? m.subject_value_unlabelled({}, messageOptions(locale)))}

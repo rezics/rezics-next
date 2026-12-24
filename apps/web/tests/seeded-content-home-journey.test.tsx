@@ -172,7 +172,7 @@ test('seeded Home persona journey: public Collection facts show to everyone, pri
   await paint(journey('signed-in', withPersonalFacts(page), readerId));
   const score = m.subject_ratings_yours({ score: '7 / 10' }, { locale: 'en' });
   expect(host.textContent).toContain(score);
-  expect(host.querySelector('a[href*="slot=collections"]')?.textContent).toBe(m.collection_viewer_heading());
+  expect(host.querySelector('a[href*="slot=collections"]')?.textContent).toBe(m.feed_action_in_library());
 
   await paint(journey('signed-in', withPersonalFacts(page), null));
   expect(host.textContent).not.toContain(score);

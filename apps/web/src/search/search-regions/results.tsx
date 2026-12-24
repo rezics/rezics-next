@@ -133,6 +133,7 @@ export function SearchResultsRegion({
         void onRetry();
       }
     : undefined;
+  const librarySignedIn = standalone && saveAccess && saveAccess !== 'pending' ? saveAccess === 'host' : undefined;
   const subjectHrefFor = currentSearchHref
     ? (subject: { id: string; label: string }) => realmCatalogueSubjectHref(subject, locale, currentSearchHref)
     : undefined;
@@ -329,6 +330,7 @@ export function SearchResultsRegion({
                   locale={locale}
                   yearProperties={data.yearProperties}
                   factDefinitions={data.conditionMetadata?.properties}
+                  librarySignedIn={librarySignedIn}
                   subjectHrefFor={subjectHrefFor}
                   restartHref={data.queryState ? hrefFor({ ...data.queryState, cursor: undefined }) : undefined}
                   emptyAction={bookRecoveryAction}
@@ -342,6 +344,7 @@ export function SearchResultsRegion({
                   hitTypes={data?.hitTypes ?? {}}
                   yearProperties={data?.yearProperties ?? []}
                   factDefinitions={data?.conditionMetadata?.properties}
+                  librarySignedIn={librarySignedIn}
                   subjectHrefFor={subjectHrefFor}
                 />
               ))}

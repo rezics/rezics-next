@@ -10,7 +10,6 @@ import { typeListHref, type TypeListTarget } from './type-list-model';
 import { PageReadState } from './page-read-state';
 import { useRetryWait } from '../../kernel/use-retry-wait';
 import { nativeTypeListPage, type NativeTypeListPage } from './type-list-page-admission';
-import { subjectHref } from '../../subject/subject-href';
 import { admittedCatalogueWorkId } from '../feed/home-work-library/contract';
 import { HomeWorkLibraryAction, useHomeWorkLibraryEnabled } from '../feed/home-work-library/view';
 import { PublicResultWindow } from '../../search/public-result-window';
@@ -53,10 +52,11 @@ export function TypeList({
   const items: Item[] = (page?.subjects ?? []).map((hit) => {
     const label = pageText(hit.labels, value.locale);
     const workId =
-      homeLibraryEnabled && !memberHref ? admittedCatalogueWorkId({ id: hit.id, summary: hit.summary }) : undefined;
-    const href =
-      (memberHref ?? value.memberHref)?.({ id: hit.id, label: label.text }) ??
-      subjectHref({ id: hit.id, label: label.text }, value.locale).href;
+      hit.catalogue.context.target && !memberHref && !value.memberHref && (homeLibraryEnabled || value.viewer)
+        ? admittedCatalogueWorkId({ id: hit.id, summary: hit.summary })
+        : undefined;
+    const title = label.text || value.unlabelled;
+    const href = relationTargetHref({ id: hit.id, label: title }, value.locale, value.context);
     return {
       id: hit.id,
       label,
@@ -67,7 +67,13 @@ export function TypeList({
       ...(workId
         ? {
             supportSlot: (
-              <HomeWorkLibraryAction subjectId={workId} href={`${href}?slot=collections`} locale={value.locale} />
+              <HomeWorkLibraryAction
+                subjectId={workId}
+                {...(!homeLibraryEnabled ? { signedIn: value.viewer?.state === 'account' } : {})}
+                title={title}
+                href={href}
+                locale={value.locale}
+              />
             ),
           }
         : {}),
@@ -193,7 +199,12 @@ export function ZoneTypeList(props: Record<string, unknown>) {
       ...(workId
         ? {
             supportSlot: (
-              <HomeWorkLibraryAction subjectId={workId} href={`${href}?slot=collections`} locale={value.locale} />
+              <HomeWorkLibraryAction
+                subjectId={workId}
+                title={label.text || value.unlabelled}
+                href={href}
+                locale={value.locale}
+              />
             ),
           }
         : {}),

@@ -43,7 +43,7 @@ async function advanceHome(canvasElement: HTMLElement) {
     await expect(canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeVisible();
     await expect(canvas.queryAllByText(m.feed_action_votes_unavailable())).toHaveLength(0);
     const library = canvasElement.querySelector('[data-slot="feed-library-action"]');
-    await expect(library).toHaveTextContent(m.collection_viewer_heading());
+    await expect(library).toHaveTextContent(m.feed_action_in_library());
     await expect(library!.closest('[inert]')).not.toBeNull();
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeVisible());
     await expect(
@@ -170,7 +170,7 @@ export const MemberStreamReturn: Story = {
         if (stream === 'following') {
           await expect(canvas.getByText(personalRating)).toBeVisible();
           await expect(canvasElement.querySelector('[data-slot="feed-library-action"]')).toHaveTextContent(
-            m.collection_viewer_heading(),
+            m.feed_action_in_library(),
           );
         }
         await expect(sort).toBeVisible();
@@ -236,7 +236,7 @@ export const ContinuationInteraction: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    await expect(await canvas.findByRole('link', { name: m.collection_viewer_heading() })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: new RegExp(m.feed_action_in_library()) })).toBeVisible();
     await expect(context.canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeVisible();
     await advanceHome(context.canvasElement);
   },
@@ -261,7 +261,7 @@ export const SignedOut: Story = {
     if (!credit?.via) throw new Error('Expected a credited cover in the shared book fixture');
     await expect(row).not.toHaveTextContent(credit.rightsHolder);
     await expect(within(row).queryByRole('link', { name: credit.via.name })).toBeNull();
-    await expect(canvas.queryByRole('link', { name: m.collection_viewer_heading() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: new RegExp(m.feed_action_in_library()) })).toBeNull();
     await expect(within(context.canvasElement).queryByRole('button', { name: m.home_feed_following() })).toBeNull();
   },
 };
@@ -284,8 +284,8 @@ export const LongTitle: Story = {
 };
 
 export const GuestLibrary: Story = {
-  name: 'Interaction · guest Library return',
-  tags: ['!dev', 'interaction'],
+  name: 'Sign in to save a work or return to Home',
+  tags: ['interaction'],
   render: () => (
     <PageStory
       visitor="Signed Out"
@@ -298,15 +298,16 @@ export const GuestLibrary: Story = {
     await pageReady(context);
     const title = bookSummary(book.id, getLocale()).label.value;
     const row = (await within(context.canvasElement).findByRole('heading', { name: title })).closest('li')!;
-    const button = within(row).getByRole('button', { name: m.feed_action_library() });
+    const button = within(row).getByRole('button', { name: `${m.feed_action_library()}: ${title}` });
     const destination = row.querySelector('[data-slot="list-row-link"]')?.getAttribute('href');
     if (!destination) throw new Error('A guest Library action requires the work destination');
     const before = window.location.href;
     button.focus();
     await userEvent.keyboard('{Enter}');
     const account = await within(row.ownerDocument.body).findByRole('dialog', {
-      name: m.account_action_dialog_title(),
+      name: m.library_subject_sign_in(),
     });
+    await expect(account).toHaveTextContent(title);
     await expect(within(account).getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
       'href',
       websiteSignInHref(`${destination}?slot=collections`),

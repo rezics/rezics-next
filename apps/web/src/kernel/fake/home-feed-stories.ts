@@ -4,6 +4,7 @@ import { storyAccountId } from './identities';
 import type { HomeQuestion, HomeQuestionPage } from '../../features/pages/home-feed-questions';
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
 import { interfaceDiscussionFeed } from './realm-home-interface';
+import { bookStoryEntry } from './book-showcase';
 import { book, bookLong, bookShort, bookSummary } from '../fixtures/book-showcase';
 import { littlePrinceRealm, littlePrinceSummary, littlePrinceWork } from './little-prince-readers';
 import { documentText } from '@rezics/document';
@@ -26,6 +27,7 @@ export type HomeFeedStory =
   | 'mixed'
   | 'reading'
   | 'long-reading'
+  | 'reading-repeated'
   | 'reading-unavailable'
   | 'reading-voted'
   | 'votes-unavailable'
@@ -64,6 +66,7 @@ function readingFixture(story: HomeFeedStory) {
   return (
     story === 'reading' ||
     story === 'long-reading' ||
+    story === 'reading-repeated' ||
     story === 'reading-unavailable' ||
     story === 'reading-voted' ||
     story === 'votes-unavailable' ||
@@ -215,6 +218,7 @@ function readingPage(
   const realm = littlePrinceRealm;
   const featured = work(state === 'long-reading' ? bookLong.id : book.id);
   const shelf = readingCollection(locale);
+  const featuredEntry = state === 'reading-repeated' ? bookStoryEntry(featured.key.id) : undefined;
   const discovery: FeedItem[] = [
     featured,
     shelf,
@@ -248,6 +252,18 @@ function readingPage(
       destination: { kind: 'realm', id: realm.realmId, title: realm.title, address: realm.address },
     },
     work(bookShort.id),
+    ...(state === 'reading-repeated'
+      ? [
+          {
+            id: `discovery:semantic:${continued.key.id}`,
+            source: 'discovery' as const,
+            key: continued.key,
+            destination: continued.destination,
+            occurredAt: null,
+            summary: { ...continued.summary, subjectReactions: votes(continued.key.id) },
+          },
+        ]
+      : []),
   ];
   const page = {
     feedItems: discovery,
@@ -301,7 +317,14 @@ function readingPage(
               {
                 rowKey: featured.id,
                 subjectId: featured.key.id,
-                entry: { state: 'absent' },
+                entry: featuredEntry
+                  ? {
+                      state: 'present',
+                      incarnationId: null,
+                      entryState: featuredEntry.state,
+                      revision: featuredEntry.revision,
+                    }
+                  : { state: 'absent' },
                 vote: { state: 'absent', questionId: QUESTION, questionRevision: 1 },
                 actions: { state: 'current', allowed: [] },
               },

@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { BookmarkIcon, BellIcon } from 'lucide-react';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { pillClass } from './action-bar';
+import { pillClass } from './pill-class';
 import { cn } from '@rezics/ui/utils';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';

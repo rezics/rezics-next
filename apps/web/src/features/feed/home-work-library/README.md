@@ -16,8 +16,11 @@ occurrence retains its exact Library destination and cannot borrow a matching Su
 or malformed occurrence does not withdraw unrelated rows. Missing rows are unavailable, never absent facts.
 An acknowledged command can reconcile facts across repeated occurrences only while its original occurrence and
 reader/source observation remain admitted. Reconciliation keeps occurrence keys and action advice unchanged.
-The bookmark indicates a known saved work and names the add action for a confirmed absence. Unknown state uses
-a neutral Library link. Only a current standard vote, including zero, earns a personal score beside the work title.
+The filled bookmark says In Library for a confirmed entry. Add to Library opens the exact Subject status
+controls for a confirmed absence. Unknown state uses a neutral Library link. Type lists use the disclosed
+work destination without borrowing Home facts. Standalone Search uses its own exact viewer row when present.
+A guest sees the selected title and can sign in to that Subject slot or dismiss and return to the trigger.
+Opening the slot never writes. Choose a status there and read the confirmed result there. Only a current standard vote, including zero, earns a personal score beside the work title.
 Omit unknown or absent ratings, progress placeholders and read-only Entry labels. The Library owns editing and recovery.
 
 Facts and permissions are independent. Current `allowed=[]` is a successful reading with no actions; an Entry,
