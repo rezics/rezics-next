@@ -247,6 +247,7 @@ menu defaults to a bottom sheet with a title and rows at least 44 px high. Sideb
 a dropdown anchored to its trigger. Both triggers are available on first render. Keyboard focus or pointer down starts loading the
 corresponding panel, including gesture controls for a sheet. Menu labels, including the title and Back control, come from the caller's native
 locale messages. A submenu becomes a sheet page; browser Back returns to the previous page and then closes the sheet.
+An enabled choice closes the sheet even during its opening animation, unless the item requests `keepOpen`.
 Selecting a radio value closes the menu once. Escape closes either form, and focus returns to the trigger.
 A navigation Menu can register a phone opener through `navigationOpener`. Its current button owns focus return
 when the user dismisses the sheet, including an immediate Escape during opening. A route change or successful

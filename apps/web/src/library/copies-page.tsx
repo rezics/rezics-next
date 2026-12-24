@@ -1723,27 +1723,21 @@ function LoadedCopiesPage({
         <p className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
           <span>{m.library_copy_filtered_heading({ title: filteredTitle ?? m.library_copy_this_edition() })}</span>
           <Exposure operation="copy.list">
-            <Button
-              variant="link"
-              size="sm"
-              className="ui-control-sm px-0"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/library/copies"
-                  onClick={(event) => {
-                    if (!currentPage()) event.preventDefault();
-                  }}
-                  search={{
-                    ...(page.kind ? { kind: page.kind } : {}),
-                    ...(page.status ? { status: page.status } : {}),
-                    ...locationSearch,
-                  }}
-                />
-              }
+            <Link
+              to="/library/copies"
+              className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-control-sm px-0')}
+              activeOptions={{ exact: true }}
+              onClick={(event) => {
+                if (!currentPage()) event.preventDefault();
+              }}
+              search={{
+                ...(page.kind ? { kind: page.kind } : {}),
+                ...(page.status ? { status: page.status } : {}),
+                ...locationSearch,
+              }}
             >
               {m.library_copy_all()}
-            </Button>
+            </Link>
           </Exposure>
         </p>
       ) : null}
@@ -1753,23 +1747,17 @@ function LoadedCopiesPage({
             {m.library_copy_filters_active()}: {predicateFilters.join(' · ')}
           </span>
           <Exposure operation="copy.list">
-            <Button
-              variant="link"
-              size="sm"
-              className="ui-control-sm px-0"
-              nativeButton={false}
-              render={
-                <Link
-                  to="/library/copies"
-                  onClick={(event) => {
-                    if (!currentPage('copy.list')) event.preventDefault();
-                  }}
-                  search={page.subjectId ? { subjectId: page.subjectId } : {}}
-                />
-              }
+            <Link
+              to="/library/copies"
+              className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-control-sm px-0')}
+              activeOptions={{ exact: true }}
+              onClick={(event) => {
+                if (!currentPage('copy.list')) event.preventDefault();
+              }}
+              search={page.subjectId ? { subjectId: page.subjectId } : {}}
             >
               {m.library_copy_filter_reset()}
-            </Button>
+            </Link>
           </Exposure>
         </p>
       ) : null}
@@ -1869,76 +1857,61 @@ function LoadedCopiesPage({
         <Exposure operation="copy.list">
           <nav aria-label={m.library_copy_heading()} className="flex flex-wrap items-center gap-3">
             {previousAvailable ? (
-              <Button
-                variant="outline"
-                className={controlWrap}
-                nativeButton={false}
-                render={
-                  <Link
-                    to="/library/copies"
-                    search={{
-                      ...firstPageSearch,
-                      ...(windows?.previous === null || windows?.previous === undefined
-                        ? {}
-                        : { cursor: windows.previous }),
-                    }}
-                    onClick={(event) => {
-                      if (!currentPage('copy.list')) {
-                        event.preventDefault();
-                        return;
-                      }
-                      if (windows && !windows.move('previous', windows.previous!, event.detail === 0))
-                        event.preventDefault();
-                    }}
-                  />
-                }
+              <Link
+                to="/library/copies"
+                className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
+                activeOptions={{ exact: true }}
+                search={{
+                  ...firstPageSearch,
+                  ...(windows?.previous === null || windows?.previous === undefined
+                    ? {}
+                    : { cursor: windows.previous }),
+                }}
+                onClick={(event) => {
+                  if (!currentPage('copy.list')) {
+                    event.preventDefault();
+                    return;
+                  }
+                  if (windows && !windows.move('previous', windows.previous!, event.detail === 0))
+                    event.preventDefault();
+                }}
               >
                 {m.library_label_previous_page()}
-              </Button>
+              </Link>
             ) : null}
             {firstAvailable ? (
-              <Button
-                variant="outline"
-                className={controlWrap}
-                nativeButton={false}
-                render={
-                  <Link
-                    to="/library/copies"
-                    search={firstPageSearch}
-                    onClick={(event) => {
-                      if (!currentPage('copy.list')) {
-                        event.preventDefault();
-                        return;
-                      }
-                      if (windows && !windows.move('first', null, event.detail === 0)) event.preventDefault();
-                    }}
-                  />
-                }
+              <Link
+                to="/library/copies"
+                className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
+                activeOptions={{ exact: true }}
+                search={firstPageSearch}
+                onClick={(event) => {
+                  if (!currentPage('copy.list')) {
+                    event.preventDefault();
+                    return;
+                  }
+                  if (windows && !windows.move('first', null, event.detail === 0)) event.preventDefault();
+                }}
               >
                 {m.library_collections_first_page()}
-              </Button>
+              </Link>
             ) : null}
             {page.next ? (
-              <Button
-                variant="outline"
-                className={controlWrap}
-                nativeButton={false}
-                render={
-                  <Link
-                    to="/library/copies"
-                    onClick={(event) => {
-                      if (!currentPage('copy.list')) {
-                        event.preventDefault();
-                        return;
-                      }
-                      if (windows && !windows.move('more', page.next, event.detail === 0)) event.preventDefault();
-                    }}
-                    search={{ ...firstPageSearch, cursor: page.next }}
-                  />
-                }
+              <Link
+                to="/library/copies"
+                className={cn(buttonVariants({ variant: 'outline' }), controlWrap)}
+                activeOptions={{ exact: true }}
+                onClick={(event) => {
+                  if (!currentPage('copy.list')) {
+                    event.preventDefault();
+                    return;
+                  }
+                  if (windows && !windows.move('more', page.next, event.detail === 0)) event.preventDefault();
+                }}
+                search={{ ...firstPageSearch, cursor: page.next }}
               >
                 {m.library_copy_more()}
-              </Button>
+              </Link>
             ) : null}
           </nav>
         </Exposure>

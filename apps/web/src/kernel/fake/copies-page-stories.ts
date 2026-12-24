@@ -45,8 +45,8 @@ const many = [
   ...base.slice(0, 1).map((copy) => ({
     ...copy,
     id: '01a17a3b-7065-7048-8c7f-f4ccfae1f400',
-    status: 'lent',
-    note: 'Loaned to a friend.',
+    location: 'Reading room, shelf B',
+    note: 'Blue cloth binding, gold star on the spine.',
   })),
   ...base.slice(1, 2).map((copy) => ({
     ...copy,

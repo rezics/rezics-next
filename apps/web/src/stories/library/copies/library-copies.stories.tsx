@@ -10,7 +10,9 @@ import {
   type CopiesStoryMode,
 } from '../../../kernel/fake/copies-page-stories';
 import { storyViewerId } from '../../../kernel/fake/identities';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { resetLoansStoryMode, setLoansStoryMode } from '../../../kernel/fake/loans';
 import { CopyForm, CopiesPage } from '../../../library/copies-page';
 import type { CopyItem } from '../../../library/copies-read';
 import { setCopyKindsStory } from '../../../kernel/fake/copies-kinds';
@@ -38,14 +40,43 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-function CopiesStory({ mode }: { mode: CopiesStoryMode }) {
+function prepareInventory(mode: CopiesStoryMode) {
+  const release = prepareStoryServerRequests();
   setCopiesStoryMode(mode);
-  return <PageStory visitor="Signed In" path={pagePaths['library-copies']} />;
+  setLoansStoryMode(mode === 'many' ? 'inventory' : 'copy');
+  return () => {
+    resetLoansStoryMode();
+    setCopiesStoryMode('many');
+    release();
+  };
+}
+
+function CopiesStory({ mode }: { mode: CopiesStoryMode }) {
+  const prepareFixture = useCallback(() => prepareInventory(mode), [mode]);
+  return (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={pagePaths['library-copies']}
+      prepareFixture={prepareFixture}
+    />
+  );
 }
 
 const ready = async (context: { canvasElement: HTMLElement }) => {
   await libraryHeadingReady(context, m.library_copy_heading);
 };
+
+async function closeHistory(scope: HTMLElement) {
+  await userEvent.keyboard('{Escape}');
+  const page = within(scope.ownerDocument.body);
+  const name = m.library_copy_more_actions();
+  // Opening the phone sheet replaces the dropdown trigger. Check the current button on this holding.
+  await waitFor(() => {
+    expect(page.queryByRole('dialog', { name })).not.toBeInTheDocument();
+    expect(within(scope).getByRole('button', { name })).toHaveFocus();
+  });
+}
 
 export const ManyCopies: Story = {
   name: 'Owner',
@@ -63,11 +94,15 @@ export const ManyCopies: Story = {
     expect(kokoro.textContent).toContain('Kokoro');
     expect(canvas.getAllByText(m.library_copy_history_notice(), { exact: true })).toHaveLength(1);
     expect(kokoro.textContent).not.toContain('digital');
+    const paperback = (await canvas.findByText(recording.copies[0]!.note)).closest('li');
+    if (!paperback) throw new globalThis.Error('Missing the paperback with an overdue loan.');
+    await expect(await within(paperback).findByText(m.library_loans_lent())).toBeVisible();
+    await expect(within(kokoro).getByText(m.library_copy_no_loan())).toBeVisible();
     const details = await openResourceDetails(kokoro, m.library_copy_history_details());
     await expect(details.getByText('digital')).toBeVisible();
     await expect(details.getByText(recordedCopy.status)).toBeVisible();
     await expect(details.getByText(m.library_history_unavailable())).toBeVisible();
-    await userEvent.keyboard('{Escape}');
+    await closeHistory(kokoro);
     const image = kokoro.querySelector('[data-slot="cover"] img');
     if (!image?.getAttribute('src')?.includes(`/media/${coverMedia}/`)) {
       throw new globalThis.Error('The recorded Kokoro copy cover did not render from its /media/ fixture.');
@@ -102,7 +137,7 @@ const otherCopy = recording.copies[1]!;
 const otherViewer = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
 
 function preparePlatformInventory() {
-  setCopiesStoryMode('platforms');
+  const release = prepareInventory('platforms');
   const original = globalThis.fetch;
   globalThis.fetch = (async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), globalThis.location.href);
@@ -129,7 +164,7 @@ function preparePlatformInventory() {
   }) as typeof fetch;
   return () => {
     globalThis.fetch = original;
-    setCopiesStoryMode('many');
+    release();
   };
 }
 
@@ -209,8 +244,7 @@ export const OtherViewerPlatformInventory: Story = {
 };
 
 function prepareExactCopyFixture() {
-  setCopiesStoryMode('exact-copy');
-  return () => setCopiesStoryMode('many');
+  return prepareInventory('exact-copy');
 }
 
 function ExactCopyStory({ accountId }: { accountId: string }) {
@@ -395,7 +429,7 @@ export const UnknownLegacy: Story = {
     const details = await openResourceDetails(canvasElement, m.library_copy_history_details());
     await expect(details.getByText('legacy-unspecified')).toBeVisible();
     await expect(details.getByText(m.library_copy_meaning_unknown())).toBeVisible();
-    await userEvent.keyboard('{Escape}');
+    await closeHistory(canvasElement);
     expect(canvas.queryByText('Renamed at current head')).not.toBeInTheDocument();
     expect(canvas.queryByRole('combobox')).not.toBeInTheDocument();
   },
@@ -409,18 +443,21 @@ export const RequiredReleaseUnavailable: Story = {
     expect(canvas.getByText(m.library_copy_history_notice())).toBeVisible();
     const details = await openResourceDetails(canvasElement, m.library_copy_history_details());
     await expect(details.getByText(m.library_history_unavailable())).toBeVisible();
-    await userEvent.keyboard('{Escape}');
+    await closeHistory(canvasElement);
     expect(canvas.queryByText('Renamed at current head')).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: m.library_copy_more_actions() }));
     const view = within(document.body);
     const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
     const actions = await view.findByRole(sheet ? 'dialog' : 'menu', { name: m.library_copy_more_actions() });
     await userEvent.click(within(actions).getByRole(sheet ? 'button' : 'menuitem', { name: m.library_copy_edit() }));
-    await view.findByRole('dialog', { name: m.library_copy_edit() });
     await view.findByText(m.library_copy_status_unavailable());
-    await view.findByRole('button', { name: m.library_copy_delete() });
-    await userEvent.click(view.getByRole('button', { name: m.library_copy_cancel() }));
-    expect(canvas.getByText(m.library_history_unavailable())).toBeVisible();
+    const form = within(view.getByRole('form', { name: m.library_copy_edit() }));
+    await waitFor(() => expect(form.getByRole('button', { name: m.library_copy_delete() })).toBeVisible());
+    await userEvent.click(form.getByRole('button', { name: m.library_copy_cancel() }));
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.library_copy_more_actions() })).toHaveFocus());
+    const reopened = await openResourceDetails(canvasElement, m.library_copy_history_details());
+    await expect(reopened.getByText(m.library_history_unavailable())).toBeVisible();
+    await closeHistory(canvasElement);
   },
 };
 export const DeniedDetail: Story = {
@@ -483,7 +520,7 @@ export const HeadRenamedPairRetired: Story = {
   },
 };
 
-// UNRUN bounded presentation cases; these add no native or screenshot acceptance claim.
+// Bounded cursor recovery cases use local rows and the installed inventory component.
 function RecoveryView({
   filtered = false,
   long = false,
@@ -583,6 +620,6 @@ export const UnavailableLaterPage: Story = {
     await expect(await canvas.findByRole('link', { name: m.library_collections_first_page() })).toBeVisible();
     const details = await openResourceDetails(canvasElement, m.library_copy_history_details());
     await expect(details.getByText(m.library_history_unavailable())).toBeVisible();
-    await userEvent.keyboard('{Escape}');
+    await closeHistory(canvasElement);
   },
 };
