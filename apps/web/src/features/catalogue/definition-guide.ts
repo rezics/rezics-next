@@ -406,6 +406,10 @@ export function guideReturnTo(value: unknown, locale: string): string | undefine
   const url = new URL(value, 'https://guide.invalid');
   if (url.origin !== 'https://guide.invalid') return;
   const path = url.pathname.slice(prefix.length);
+  // A specialist draft or private handoff stays in its original tab. Only a direct entry can be reopened.
+  if (/^\/catalogue\/(?:addon|concept|file|game|literary|music-context|people|screen|story-arc)$/.test(path)) {
+    return value === prefix + path ? value : undefined;
+  }
   if (path === '/catalogue/publication') return publicationEditorReturn(locale, value, url.searchParams);
   if (path === '/catalogue/new' || /^\/subjects\/[0-9a-f-]{36}\/[^/]+\/(?:edit|relation-edit)$/.test(path))
     return `${url.pathname}${url.search}${url.hash}`;

@@ -1122,9 +1122,17 @@ function CreateSubjectFormLive({
                         className="w-full min-w-0 whitespace-normal wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
                         id="create-type"
                         aria-invalid={invalid('create-type')}
-                        aria-describedby={`create-grain create-type-help${invalid('create-type') ? ' create-type-error' : ''}`}
+                        aria-describedby={`create-type-help${invalid('create-type') ? ' create-type-error' : ''}`}
                       >
-                        <SelectValue />
+                        <SelectValue
+                          lang={hasTypeName ? (profile?.labelLanguage?.(type) ?? selectedType?.labelLanguage) : locale}
+                        >
+                          {hasTypeName
+                            ? selectedTypeName
+                            : selectedType
+                              ? m.catalogue_creation_type_unlabelled({}, options)
+                              : m.catalogue_create_choose_type({}, options)}
+                        </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
                         <SelectGroup>
@@ -1152,7 +1160,6 @@ function CreateSubjectFormLive({
                         </SelectGroup>
                       </SelectContent>
                     </Select>
-                    <FieldDescription id="create-grain">{m.catalogue_create_grain({}, options)}</FieldDescription>
                   </>
                 )}
                 <FieldDescription id="create-type-help" className="empty:hidden">
@@ -1175,7 +1182,13 @@ function CreateSubjectFormLive({
                       </dl>
                     </ResourceDetails>
                   ) : null}
-                  <DefinitionGuideLink locale={locale} address={{ type, returnTo: `/${locale}/catalogue/new` }} />
+                  <DefinitionGuideLink
+                    locale={locale}
+                    address={{
+                      type,
+                      returnTo: typeAdmission ? undefined : profile ? profile.href : `/${locale}/catalogue/new`,
+                    }}
+                  />
                 </div>
                 {invalid('create-type') && (
                   <FieldError id="create-type-error">{guidance('create-type', 'type')}</FieldError>

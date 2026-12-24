@@ -164,9 +164,15 @@ test('native read failures never become empty metadata or fall back from a pin; 
   const back =
     '/en/subjects/00000000-0000-4000-8000-000000000001/a-book/edit?property=schema%3AdatePublished&statement=selected#value';
   expect(guideReturnTo(back, 'en')).toBe(back);
+  const place = '/en/catalogue/music-context';
+  const href = definitionGuideHref('en', { type: 'schema:Place', returnTo: place });
+  expect(new URL(href, 'https://site.test').searchParams.get('returnTo')).toBe(place);
   for (const unsafe of [
     'https://elsewhere.test',
     '//elsewhere.test/en/catalogue/new',
+    '/en/catalogue/concept?classificationHandoff=private',
+    '/en/catalogue/music-context#draft',
+    '/en/catalogue/tools',
     '/en/catalogue/new/../admin',
     '/en/catalogue/new\\elsewhere',
   ])
