@@ -31,7 +31,7 @@ function eventKey(event: Event) {
 
 function EventItem({ event, id, days }: { event: Event; id: string; days: Days }) {
   const time = timestamp(event.at);
-  const title =
+  const eventName =
     event.kind === 'publication'
       ? event.revision.change === 'release'
         ? m.studio_book_history_release()
@@ -41,6 +41,8 @@ function EventItem({ event, id, days }: { event: Event; id: string; days: Days }
       : event.kind === 'filing'
         ? m.rw_insights_filing()
         : m.rw_insights_resolution();
+  const title =
+    event.kind === 'publication' ? eventName : eventName + ' · ' + workbenchTriageTargetKind(event.report.target);
   const href =
     event.kind === 'publication'
       ? bookInsightsHref(days, id, event.revision.id)
@@ -64,14 +66,13 @@ function EventItem({ event, id, days }: { event: Event; id: string; days: Days }
           {event.kind !== 'publication' && (
             <>
               {' · '}
-              {workbenchTriageTargetKind(event.report.target)}
-              {' · '}
               {workbenchTriageOutcome(event.report.outcome).value}
             </>
           )}
         </>
       }
-      trailing={<ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />}
+      railPlacement={event.kind === 'publication' ? 'responsive' : 'beside'}
+      trailing={<ChevronRightIcon aria-hidden className="size-4 text-muted-foreground rtl:rotate-180" />}
     />
   );
 }

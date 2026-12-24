@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../.storybook/react-start';
+import { realmReportsReaderId } from '../kernel/fake/realm-home-interface-settings';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { AppShell } from '../shell/shell';
@@ -133,7 +134,7 @@ export const DiscussionReports: Story = {
     await userEvent.click(view.getByRole('button', { name: m.rw_insights_all_dates() }));
     await expect(longer).toHaveAttribute('aria-pressed', 'true');
     await expect(
-      within(canvas.getByRole('article')).getByRole('link', { name: m.rw_insights_queue() }),
+      within(canvas.getByRole('article')).getByRole('link', { name: (name) => name.startsWith(m.rw_insights_open()) }),
     ).toHaveAttribute('href', expect.stringContaining('order=oldest'));
   },
 };
@@ -350,6 +351,7 @@ function reportRoute() {
       recheck = Promise.withResolvers<void>();
     },
     deny: () => recheck!.resolve(),
+    path: () => context!.router.history.location.pathname,
     back: () => context!.router.history.back(),
   };
 }
@@ -363,6 +365,7 @@ const routed = {
       <PageStory
         visitor="Signed In"
         credentialMode="session"
+        accountId={realmReportsReaderId}
         path={'/insights/realms/' + realm.id}
         prepareFixture={source.prepare}
         onReady={source.capture}
@@ -422,7 +425,8 @@ export const RoutedCaseReturn: Story = {
     const inspect = async () => {
       action().focus();
       await userEvent.keyboard('{Enter}');
-      await expect(await view.findByRole('heading', { level: 1, name: (name) => name.includes(id(5)) })).toBeVisible();
+      await expect(await view.findByText('Off-topic promotion')).toBeVisible();
+      await expect(source.path()).toContain('/moderation/cases/' + id(5));
     };
     const reads = source.reads();
     await inspect();
@@ -460,11 +464,11 @@ export const RoutedAccessLost: Story = {
     await waitFor(() => expect(source.reads()).toBe(reads + 2));
     await expect(article).toHaveAttribute('aria-busy', 'true');
     await expect(refresh).toHaveFocus();
-    await expect(view.getByRole('link', { name: m.rw_insights_queue() })).toBeVisible();
+    await expect(view.getByRole('link', { name: (name) => name.startsWith(m.rw_insights_open()) })).toBeVisible();
     await expect(view.getByRole('toolbar')).toBeVisible();
     source.deny();
     await checkDenied(article);
     await expect(view.getByRole('heading', { level: 1 })).toHaveFocus();
-    await expect(canvas.queryByRole('link', { name: m.rw_insights_queue() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: (name) => name.startsWith(m.rw_insights_open()) })).toBeNull();
   },
 };

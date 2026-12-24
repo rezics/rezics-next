@@ -43,6 +43,8 @@ Back between durations keeps the observation and the period controls mounted. On
 this reading. A different Realm, Book or publication requires a new observation. Refresh rereads the selected
 scope. If a response removes the focused read control, focus returns to the page heading unless the reader
 has moved elsewhere. The observation time and live pending queue stay independent of the date filters.
+Place the live queue after the dated records. Its **Pending now** heading links to the oldest-first
+queue. The workspace menu keeps both queues reachable from the top of a long comparison.
 
 Choose either date range to inspect its three measures, the other range's values and the dated records.
 Each column counts dated events. A filing and a decision can contribute two events for one case. Pending
@@ -115,7 +117,9 @@ range selection by keyboard and exact revision links. `DiscussionReports` opens 
 and checks that the pending queue stays independent. `SparsePendingQueue` and `OlderPublicationChanges`
 cover unknown days and unclassified revisions. These stories use illustrative observations. `RoutedPeriodSwitch`
 uses the generated route, a signed-in story session and illustrative native report responses to check focus,
-Back and read counts. `RoutedAccessLost` delays the report reads, then denies access and checks removal of
+Back and read counts. `RoutedCaseReturn` follows a report from its filing day into the exact case and
+back twice. The second read withholds that filing, so focus returns to the date heading.
+`RoutedAccessLost` delays the report reads, then denies access and checks removal of
 private rows and actions. `AuthorRetry` checks focus after recovery. Verify the Book picker, chart and event
 rows fit the article including their hover and focus surfaces. Check confirmed empty results and a withheld
 chapter. On the integrated routes, switch accounts, revoke access and use Back. Only an admitted current

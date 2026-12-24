@@ -27,12 +27,18 @@ function Queue({ activity }: { activity: RealmActivity }) {
     ? Math.floor((Date.parse(activity.observedAt) - Date.parse(oldest.createdAt)) / 86_400_000)
     : 0;
   return (
-    <section className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y py-4">
+    <section className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y py-2">
       <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className={heading}>{m.rw_insights_open()}</h2>
-          <strong className="text-2xl tabular-nums">{count({ value: pending.count, partial: pending.more })}</strong>
-        </div>
+        <h2 className={heading}>
+          <a
+            className="inline-flex min-h-11 items-center gap-2 hover:underline"
+            href={localizeHref(queueHref(id, false))}
+          >
+            {m.rw_insights_open()}
+            <strong className="text-2xl tabular-nums">{count({ value: pending.count, partial: pending.more })}</strong>
+            <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+          </a>
+        </h2>
         {oldest && (
           <p className="flex flex-wrap items-center gap-x-2 text-sm">
             <a
@@ -49,14 +55,9 @@ function Queue({ activity }: { activity: RealmActivity }) {
         )}
         {pending.more && <p className={subtle}>{m.rw_insights_sparse()}</p>}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <a className={buttonVariants({ className: control })} href={localizeHref(queueHref(id, false))}>
-          {m.rw_insights_queue()}
-        </a>
-        <a className={link} href={localizeHref(queueHref(id, true))}>
-          {m.moderation_workbench_queue_resolved()}
-        </a>
-      </div>
+      <a className={link} href={localizeHref(queueHref(id, true))}>
+        {m.moderation_workbench_queue_resolved()}
+      </a>
     </section>
   );
 }
@@ -225,8 +226,8 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead, visit 
           )}
         </div>
       )}
-      {activity?.kind === 'realm' && <Queue activity={activity} />}
       {activity && <Comparison activity={activity} days={days} onDays={onDays} visit={visit} />}
+      {activity?.kind === 'realm' && <Queue activity={activity} />}
       {result?.kind === 'inventory' && <Books page={result} days={days} later={later} />}
       {result?.kind === 'version' && <Outline page={result} later={later} />}
       {(next || later) && result?.kind !== 'denied' && (
