@@ -798952,7 +798952,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "maximum": 5,
+                  "maximum": 10,
                   "minimum": 1,
                   "multipleOf": 1,
                   "type": "number"
@@ -800144,7 +800144,7 @@
                           "type": "string"
                         },
                         "stars": {
-                          "maximum": 5,
+                          "maximum": 10,
                           "minimum": 1,
                           "type": "integer"
                         }
