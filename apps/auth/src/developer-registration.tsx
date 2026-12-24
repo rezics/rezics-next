@@ -9,11 +9,13 @@ import { ErrorAlert } from './alert';
 import { AuthButton } from './button';
 import { platforms, redirectUri, validName, type Change, type Client, type Platform } from './developer-apps';
 import { developerMessages } from './developer-messages';
+import { DeveloperTarget } from './developer-target';
 import { m } from './paraglide/messages.js';
 
 export function RegistrationForm({
   app,
   clients,
+  publisher,
   testing,
   busy,
   invalid,
@@ -22,6 +24,7 @@ export function RegistrationForm({
 }: {
   app: Client | undefined;
   clients: Client[];
+  publisher: string;
   testing: string;
   busy: boolean;
   invalid: boolean;
@@ -33,6 +36,8 @@ export function RegistrationForm({
   const nameField = useRef<HTMLInputElement>(null);
   const uriField = useRef<HTMLInputElement>(null);
   const platformButton = useRef<HTMLButtonElement>(null);
+  const [draftName, setDraftName] = useState('');
+  const [callback, setCallback] = useState<string | null>(null);
   const [platform, setPlatform] = useState<Platform>('web');
   const [selected, setSelected] = useState<Partial<Record<DeveloperClaim, boolean>>>({});
   const [issue, setIssue] = useState<'nameError' | 'nameTaken' | 'uriError' | 'uriTaken'>();
@@ -94,7 +99,8 @@ export function RegistrationForm({
                 required
                 aria-invalid={nameIssue}
                 aria-describedby={nameIssue ? id + '-name-error' : undefined}
-                onChange={() => {
+                onChange={(event) => {
+                  setDraftName(event.currentTarget.value.trim());
                   if (nameIssue) setIssue(undefined);
                 }}
               />
@@ -139,12 +145,12 @@ export function RegistrationForm({
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              maxLength={512}
               readOnly={busy}
               required
               aria-invalid={uriIssue}
               aria-describedby={id + '-hint' + (uriIssue ? ' ' + id + '-uri-error' : '')}
-              onChange={() => {
+              onChange={(event) => {
+                setCallback(redirectUri(event.currentTarget.value.trim()));
                 if (uriIssue) setIssue(undefined);
               }}
             />
@@ -179,6 +185,14 @@ export function RegistrationForm({
             ) : null}
           </FieldSet>
         </FormFields>
+        {callback ? (
+          <DeveloperTarget
+            name={app?.name ?? (draftName || t.newApp)}
+            platform={platform}
+            publisher={publisher}
+            callback={callback}
+          />
+        ) : null}
         {invalid ? <ErrorAlert>{t.invalid}</ErrorAlert> : null}
         <FormActions>
           <AuthButton type="submit" disabled={busy} aria-busy={busy}>

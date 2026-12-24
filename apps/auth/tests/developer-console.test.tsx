@@ -1,4 +1,4 @@
-import { button, click, host, m, mountedSuite, render, text, tick } from './owned-application-review-fixture';
+import { click, host, m, mountedSuite, render, text, tick } from './owned-application-review-fixture';
 import { expect, test } from 'bun:test';
 import {
   developerOrganizationSelection,
@@ -34,6 +34,15 @@ const publication = {
 };
 const field = (name: string) => host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
 
+function confirmation(label: string) {
+  const action = [...host.querySelectorAll<HTMLButtonElement>('button:enabled')].find(
+    (node) => node.textContent === label,
+  );
+  if (!action) throw new Error('Missing confirmation for ' + label);
+  return action;
+}
+const confirmChange = (label: string) => tick(() => confirmation(label).click());
+
 const first: Result = { kind: 'ready', inventory: { account_id: 'owner', apps: [client] } };
 const replacement: Result = { kind: 'ready', inventory: { account_id: 'replacement', apps: [] } };
 
@@ -55,7 +64,7 @@ test('a completion for a different account cannot acknowledge retirement or expo
   );
   await click(messages.retire);
   expect(calls).toEqual([{ action: 'list' }]);
-  await click(messages.confirm);
+  await confirmChange(messages.retire);
   expect(text()).not.toContain(client.client_id);
   expect(text()).not.toContain('other-owner');
   expect(text()).toContain(messages.unknown);
@@ -86,11 +95,11 @@ test('return during review submission clears client details and ignores the late
   homepage.value = 'https://reader.example.com';
   field('privacy').value = publication.privacy;
   field('support').value = 'https://elsewhere.example.com/help';
-  await click(messages.confirm);
+  await confirmChange(messages.submit);
   expect(calls).toEqual([{ action: 'list' }]);
   expect(field('support').getAttribute('aria-invalid')).toBe('true');
   field('support').value = publication.support;
-  const confirm = button(messages.confirm);
+  const confirm = confirmation(messages.submit);
   await tick(() => {
     confirm.click();
     confirm.click();
@@ -213,7 +222,7 @@ test('a rejected client can correct public links and request a listing, and susp
   expect(field('privacy').value).toBe(publication.privacy);
   field('privacy').value = corrected.privacy;
   await tick(() => host.querySelector<HTMLElement>('[role="checkbox"]')!.click());
-  await click(messages.confirm);
+  await confirmChange(messages.submit);
   expect(calls).toEqual([
     { action: 'list' },
     { action: 'submit', client_id: client.client_id, account_id: 'owner', publication: corrected },
@@ -245,7 +254,7 @@ test('withdrawing a directory entry confirms only the original published client 
   await click(messages.unlist);
   expect(calls).toEqual([{ action: 'list' }]);
   expect(text()).toContain(messages.unlistNotice);
-  await click(messages.confirm);
+  await confirmChange(messages.unlist);
   expect(calls).toEqual([{ action: 'list' }, { action: 'unlist', client_id: client.client_id, account_id: 'owner' }]);
   expect(text()).toContain(messages.published);
   expect(text()).toContain(messages.notListed);
@@ -357,10 +366,10 @@ test('organization writes use the signed-in owner and the latest reviewed revisi
   expect(text()).toContain('@' + organization.handle);
   expect(host.querySelector('a[href="/data"]')).toBeNull();
   await click(messages.unlist);
-  await click(messages.confirm);
+  await confirmChange(messages.unlist);
   expect(text()).toContain(messages.saved);
   await click(messages.retire);
-  await click(messages.confirm);
+  await confirmChange(messages.retire);
   expect(text()).toContain(messages.conflict);
   expect(text()).not.toContain(client.client_id);
   await click(m.auth_inventory_reload());

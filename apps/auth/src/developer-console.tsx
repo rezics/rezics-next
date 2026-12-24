@@ -1,6 +1,5 @@
 import { developerOrganizationTarget, developerPublicUrl, isDeveloperOrganizationId } from '@rezics/auth-contract';
 import { EmptyState } from '@rezics/ui/empty-state';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Item, ItemContent, ItemGroup } from '@rezics/ui/shadcn/item';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -34,6 +33,7 @@ import { RegistrationForm } from './developer-registration';
 import { useDeveloperSession } from './developer-session';
 import { AuthPage } from './frame';
 import { useInterfaceLocale } from './locale-observation';
+import { DeveloperTarget } from './developer-target';
 import { m } from './paraglide/messages.js';
 import './developer-console.css';
 
@@ -78,67 +78,84 @@ function DeveloperWorkspace({ organizationId, request = developerRequest }: Deve
   const t = developerMessages();
   const session = useDeveloperSession(request, organizationId);
   const { page } = session;
+  const recovery = useRef<HTMLDivElement>(null);
+  const recovering = useRef(false);
+  const started = useRef(false);
+  useLayoutEffect(() => {
+    if (page.kind === 'loading') return;
+    if (page.kind === 'ready') {
+      if (recovering.current) recovery.current?.querySelector<HTMLElement>('#developer-clients')?.focus();
+      recovering.current = false;
+    } else {
+      if (started.current) recovery.current?.focus();
+      recovering.current = true;
+    }
+    started.current = true;
+  }, [page.kind]);
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 gap-4">
       <DeveloperPublisher
         organizationId={organizationId}
+        accountId={page.kind === 'ready' ? page.inventory.account_id : undefined}
         organization={page.kind === 'ready' ? page.inventory.organization : undefined}
         editing={page.kind === 'ready' && (!!page.editor || !!page.busy)}
       />
-      {session.uncertain ? (
-        <AuthNotice role="alert" className="gap-2">
-          <p>{t.unknown}</p>
-          <AuthButton variant="outline" size="sm" className="justify-self-start" onClick={session.dismiss}>
-            {m.auth_security_target_return_dismiss()}
-          </AuthButton>
-        </AuthNotice>
-      ) : null}
-      {page.kind === 'loading' ? (
-        <div className="grid gap-4" role="status">
-          <p className="text-sm text-muted-foreground">{m.auth_inventory_loading()}</p>
-          <Skeleton className="h-10 w-1/2" />
-          <Skeleton className="h-28 w-full" />
-        </div>
-      ) : page.kind === 'ready' ? (
-        <AppList key={page.inventory.account_id} session={session} />
-      ) : (
-        <EmptyState
-          role={page.kind === 'signedOut' ? 'status' : 'alert'}
-          icon={page.kind === 'signedOut' || page.kind === 'denied' ? <LockKeyhole /> : <AppWindow />}
-          title={
-            page.kind === 'limited'
-              ? m.auth_failure_rate_limited()
-              : organizationId && page.kind === 'signedOut'
-                ? t.orgVerify
-                : organizationId && page.kind === 'denied'
-                  ? t.orgDenied
-                  : t[page.kind]
-          }
-          actions={
-            page.kind === 'signedOut' ? (
-              <a
-                className={authLinkClass('default')}
-                href={
-                  organizationId
-                    ? '/step-up?return_to=' + encodeURIComponent(developerOrganizationTarget(organizationId))
-                    : login
-                }
-              >
-                {organizationId ? m.auth_step_up_heading() : m.auth_home_sign_in()}
-              </a>
-            ) : page.kind === 'denied' && !organizationId ? (
-              <a className={authLinkClass('default')} href={login + '&prompt=select_account'}>
-                {m.auth_login_switch_account()}
-              </a>
-            ) : (
-              <AuthButton onClick={session.reload}>
-                <RefreshCw aria-hidden="true" size={16} />
-                {m.auth_inventory_reload()}
-              </AuthButton>
-            )
-          }
-        />
-      )}
+      <div ref={recovery} tabIndex={-1} className="grid min-w-0 gap-4">
+        {session.uncertain ? (
+          <AuthNotice role="alert" className="gap-2">
+            <p>{t.unknown}</p>
+            <AuthButton variant="outline" size="sm" className="justify-self-start" onClick={session.dismiss}>
+              {m.auth_security_target_return_dismiss()}
+            </AuthButton>
+          </AuthNotice>
+        ) : null}
+        {page.kind === 'loading' ? (
+          <div className="grid gap-4" role="status">
+            <p className="text-sm text-muted-foreground">{m.auth_inventory_loading()}</p>
+            <Skeleton className="h-10 w-1/2" />
+            <Skeleton className="h-28 w-full" />
+          </div>
+        ) : page.kind === 'ready' ? (
+          <AppList key={page.inventory.account_id} session={session} />
+        ) : (
+          <EmptyState
+            role={page.kind === 'signedOut' ? 'status' : 'alert'}
+            icon={page.kind === 'signedOut' || page.kind === 'denied' ? <LockKeyhole /> : <AppWindow />}
+            title={
+              page.kind === 'limited'
+                ? m.auth_failure_rate_limited()
+                : organizationId && page.kind === 'signedOut'
+                  ? t.orgVerify
+                  : organizationId && page.kind === 'denied'
+                    ? t.orgDenied
+                    : t[page.kind]
+            }
+            actions={
+              page.kind === 'signedOut' ? (
+                <a
+                  className={authLinkClass('default')}
+                  href={
+                    organizationId
+                      ? '/step-up?return_to=' + encodeURIComponent(developerOrganizationTarget(organizationId))
+                      : login
+                  }
+                >
+                  {organizationId ? m.auth_step_up_heading() : m.auth_home_sign_in()}
+                </a>
+              ) : page.kind === 'denied' && !organizationId ? (
+                <a className={authLinkClass('default')} href={login + '&prompt=select_account'}>
+                  {m.auth_login_switch_account()}
+                </a>
+              ) : (
+                <AuthButton onClick={session.reload}>
+                  <RefreshCw aria-hidden="true" size={16} />
+                  {m.auth_inventory_reload()}
+                </AuthButton>
+              )
+            }
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -147,7 +164,7 @@ function AppList({ session }: { session: Session }) {
   const { page, edit, submit, cancel, reload } = session;
   if (page.kind !== 'ready') return null;
   const t = developerMessages();
-  const { apps, account_id, organization } = page.inventory;
+  const { apps, organization } = page.inventory;
   const testing = organization ? t.orgTesting : t.testingOnly;
   const { editor, busy = false, invalid = false } = page;
   const disabled = busy || !!editor;
@@ -156,6 +173,7 @@ function AppList({ session }: { session: Session }) {
   const form =
     editor?.action === 'create' ? (
       <RegistrationForm
+        publisher={organization ? `@${organization.handle}` : t.personal}
         testing={testing}
         app={editor.app}
         clients={apps}
@@ -167,11 +185,12 @@ function AppList({ session }: { session: Session }) {
     ) : null;
 
   return (
-    <section aria-labelledby="developer-clients" className="grid gap-5" aria-busy={busy}>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+    <section aria-labelledby="developer-clients" className="grid min-w-0 gap-4" aria-busy={busy}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2
             id="developer-clients"
+            tabIndex={-1}
             className="flex flex-wrap items-baseline gap-2 text-xl font-semibold tracking-tight"
           >
             {t.clients}
@@ -179,14 +198,6 @@ function AppList({ session }: { session: Session }) {
               {apps.length} / {clientLimit}
             </span>
           </h2>
-          <details className="text-sm text-muted-foreground">
-            <NativeDisclosureSummary className="auth-disclosure">
-              {organization ? m.auth_account_identity_heading() : m.auth_home_account_id()}
-            </NativeDisclosureSummary>
-            <code dir="ltr" className="select-all">
-              {account_id}
-            </code>
-          </details>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <AuthButton
@@ -222,7 +233,7 @@ function AppList({ session }: { session: Session }) {
         return (
           <section key={appId} className="grid gap-3" aria-label={app.name}>
             <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/55 p-4">
-              <div className="grid flex-1 basis-56 gap-1">
+              <div className="grid min-w-0 flex-1 basis-48 gap-1 wrap-anywhere">
                 <h3 className="text-lg font-semibold tracking-tight">
                   <bdi>{app.name}</bdi>
                 </h3>
@@ -282,7 +293,7 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
   const changed = page.kind === 'ready' && page.changed?.client_id === client.client_id;
   const confirmation = editor && editor.action !== 'create' && editor.client_id === client.client_id ? editor : null;
   const outcome = useRef<HTMLParagraphElement>(null);
-  const warning = useRef<HTMLParagraphElement>(null);
+  const warning = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (confirmation) warning.current?.focus();
     else if (changed) outcome.current?.focus();
@@ -292,6 +303,16 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
   const Status = statusIcon[client.status];
   const publishable = !!developerPublicUrl(new URL(client.redirect_uri).origin, client.redirect_uri);
   const disabled = !!editor || busy;
+  const publisher = page.kind === 'ready' ? page.inventory.organization : undefined;
+  const target = confirmation && (
+    <DeveloperTarget
+      name={client.name}
+      platform={client.platform}
+      publisher={publisher ? `@${publisher.handle}` : t.personal}
+      callback={client.redirect_uri}
+      clientId={client.client_id}
+    />
+  );
   return (
     <Item render={<li />} size="sm">
       <ItemContent className="gap-3">
@@ -336,7 +357,7 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
         <PublicationDetails client={client} />
         {!publishable && client.status !== 'retired' ? <p className="text-muted-foreground">{t.local}</p> : null}
         {client.status !== 'retired' ? (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className={confirmation ? 'hidden' : 'flex flex-wrap items-center gap-2'}>
             {client.status === 'testing' && publishable ? (
               <AuthButton
                 size="sm"
@@ -373,6 +394,7 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
         {confirmation?.action === 'submit' ? (
           <PublicationForm
             client={client}
+            target={target}
             busy={busy}
             invalid={page.kind === 'ready' && !!page.invalid}
             submit={submit}
@@ -380,15 +402,10 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
           />
         ) : confirmation ? (
           <AuthNotice className="gap-3 p-4">
-            <p
-              ref={warning}
-              tabIndex={-1}
-              id={id + '-notice'}
-              className={authFocusClass}
-              aria-describedby={id + '-client'}
-            >
-              {confirmation.action === 'retire' ? t.retireNotice : t.unlistNotice}
-            </p>
+            <div ref={warning} tabIndex={-1} id={id + '-notice'} className={authFocusClass}>
+              {target}
+              <p className="pt-2">{confirmation.action === 'retire' ? t.retireNotice : t.unlistNotice}</p>
+            </div>
             <AuthActions>
               <AuthButton variant="outline" disabled={busy} onClick={cancel}>
                 {m.auth_inventory_cancel()}
@@ -397,10 +414,10 @@ function ClientRow({ client, session }: { client: Client; session: Session }) {
                 variant={confirmation.action === 'retire' ? 'destructive' : 'default'}
                 disabled={busy}
                 aria-busy={busy}
-                aria-describedby={id + '-notice ' + id + '-client'}
+                aria-describedby={id + '-notice'}
                 onClick={() => submit(confirmation)}
               >
-                {t.confirm}
+                {t[confirmation.action]}
               </AuthButton>
             </AuthActions>
           </AuthNotice>
