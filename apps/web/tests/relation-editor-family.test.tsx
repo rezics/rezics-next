@@ -891,10 +891,12 @@ test('Relation Editor confirms populated local changes and retires stale decisio
     group = within(scope).getByRole('group', { name: m.candidate_confirm_title({ action: discardAction }) });
     await click(group, m.candidate_cancel());
     expect(selectValue(consentProperty)).toBe('rezics:penNameOf');
+    expect(consentCitation.value).toBe('https://example.org/consent-source');
+    expect(within(scope).getByText(m.statement_consent_citation_pending())).toBeDefined();
+    await act(async () => user.clear(consentCitation));
     expect(within(scope).getByRole('checkbox', { name: m.statement_consent_own() }).getAttribute('aria-checked')).toBe(
       'true',
     );
-    expect(consentCitation.value).toBe('https://example.org/consent-source');
   } finally {
     await ui.close();
   }

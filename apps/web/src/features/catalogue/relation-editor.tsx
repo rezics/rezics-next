@@ -18,7 +18,7 @@ import { useId } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import { StatementConsentLink } from './statement-consent-view';
-import { consentAddress, type ConsentAddress } from './statement-consent';
+import { useConsentFocus } from './statement-consent-focus';
 import { RelationEditorNavigation } from './relation-editor-navigation';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -274,7 +274,10 @@ function RelationEditorLive({
   const [proposed, setProposed] = useState(false);
   const [proposedId, setProposedId] = useState<string>();
   const [ownConsent, setOwnConsent] = useState(false);
-  const [consentEntry, setConsentEntry] = useState<ConsentAddress>();
+  const consentFocus = useConsentFocus();
+  const consentOpener = useRef<HTMLButtonElement>(null);
+  const consentReview = useRef<HTMLParagraphElement>(null);
+  const consentReceipt = useRef<HTMLParagraphElement>(null);
   const creditOffer = useRef<HTMLButtonElement>(null);
   const creditSearch = useRef<HTMLDivElement>(null);
   const roleSearch = useRef<HTMLDivElement>(null);
@@ -316,7 +319,6 @@ function RelationEditorLive({
       setRead(undefined);
       setCandidate(undefined);
       setResult(undefined);
-      setConsentEntry(undefined);
       picked.current = {};
       seededTarget.current = false;
       setFailure(request.current ? { ok: false, reason: 'unavailable' } : undefined);
@@ -581,6 +583,10 @@ function RelationEditorLive({
   const allows = (operation: 'propose' | 'accept' | 'reject' | 'adopt') =>
     current?.authority?.disclosure === 'available' && hasOperation(operation);
   const concealed = failure?.reason === 'denied' && !current;
+  const consentField = field?.disclosure === 'sourceOrConsent';
+  const reviewingConsent = consentField && confirmation === 'propose';
+  // A typed URL is still outside the proposal until the contributor explicitly adds it.
+  const pendingCitation = consentField && !!citation.trim();
   const uncertain = failure?.reason === 'unavailable' && !!request.current;
   const nativeFrozen = busy || targetChecking || !!confirmation || uncertain || failure?.reason === 'stale';
   const nativeFrozenNow = useRef(nativeFrozen);
@@ -621,8 +627,8 @@ function RelationEditorLive({
   // A newly created participant may be absent from the source's published connections.
   // Use its draft label only after the exact participants have passed disclosure.
   const comparison =
-    current && slot && current.authority?.disclosure === 'available' && field?.group === 'credit'
-      ? creditComparison(current.public, slot, picked.current, locale)
+    current && slot && current.authority?.disclosure === 'available' && (field?.group === 'credit' || consentField)
+      ? participantComparison(current.public, slot, picked.current, locale)
       : current?.public;
   const currentSlot =
     slot && field
@@ -1096,7 +1102,6 @@ function RelationEditorLive({
     nativeSession.current = undefined;
     setDraft(next);
     setOwnConsent(false);
-    setConsentEntry(undefined);
     // Context operations remain an observation; preparation always re-reads the new exact participants.
     setRead((previous) => (previous?.ok ? { ...previous, page: null } : previous));
     setSlot(undefined);
@@ -1174,7 +1179,6 @@ function RelationEditorLive({
     setRead(undefined);
     setCandidate(undefined);
     setResult(undefined);
-    setConsentEntry(undefined);
     setProposedId(undefined);
     picked.current = {};
     proposedCandidate.current = undefined;
@@ -1211,7 +1215,6 @@ function RelationEditorLive({
     );
     setCandidate(undefined);
     setResult(undefined);
-    setConsentEntry(undefined);
     pageCursor.current = undefined;
     const active = () => mount.active() && readGeneration.current === generation;
     try {
@@ -1261,13 +1264,21 @@ function RelationEditorLive({
     const destination = reading.current;
     void load(destination?.slot ?? slot, destination?.cursor, destination?.session ?? nativeSession.current, event);
   }
-  async function prepareProposal() {
+  async function prepareProposal(event: MouseEvent<HTMLButtonElement>) {
+    if (pendingCitation || (consentField && !draft.references.length && !ownConsent)) return;
     const address = draftSlot();
     if (invalidListing || !relationDraftWithinBounds(draft)) {
       setTargetFailure('invalid');
       return;
     }
     if (!editable() || !field || !address) return;
+    if (consentField)
+      consentFocus.begin(
+        event,
+        lifetime.active,
+        () => consentReview.current ?? candidateReadFailure.current,
+        () => !nativeFrozenNow.current || !!consentReview.current || !!candidateReadFailure.current,
+      );
     const generation = ++targetCheck.current;
     const revision = draftRevision.current;
     const admittedRelease = current?.descriptor?.releaseDigest;
@@ -1343,12 +1354,21 @@ function RelationEditorLive({
       if (mount.active() && targetCheck.current === generation) setTargetChecking(false);
     }
   }
-  async function confirm() {
+  async function confirm(event: MouseEvent<HTMLButtonElement>) {
     if (!lifetime.active()) return;
     if (running.current || targetChecking || !confirmation || !field) return;
     const address = confirmation === 'propose' ? draftSlot() : slot;
     if (!address || (!request.current && !candidate && confirmation !== 'propose')) return;
     if (!request.current && !allows(confirmation)) return;
+    if (reviewingConsent) {
+      const revision = draftRevision.current;
+      consentFocus.begin(
+        event,
+        () => mount.active() && draftRevision.current === revision,
+        () => consentReceipt.current ?? candidateReadFailure.current ?? candidatePageBoundary.current,
+        () => !running.current,
+      );
+    }
     const reused = !!request.current;
     request.current ??=
       confirmation === 'propose'
@@ -1383,15 +1403,6 @@ function RelationEditorLive({
         setProposedId(next.candidate);
         proposedCandidate.current = next.candidate;
         nativeSession.current = next.session ?? nativeSession.current;
-        if (field.disclosure === 'sourceOrConsent' && !pending.statement.references.length)
-          setConsentEntry(
-            consentAddress({
-              id,
-              candidate: next.candidate,
-              property: address.property,
-              slot: { target: address.target, sameAs: address.sameAs, key: address.key },
-            }),
-          );
         setSlot(address);
         setConfirmation(undefined);
         request.current = undefined;
@@ -1460,6 +1471,20 @@ function RelationEditorLive({
     isCurrent: () => lifetime.active() && !transferringCredit.current,
   };
   const departure = navigation?.(navigationState);
+  // A confirmed proposal can be outside the first results page. Keep its own exact address,
+  // never a different selected candidate or an unverified target from the draft.
+  const consentEntry =
+    proposedId &&
+    consentField &&
+    !draft.references.length &&
+    slot?.target &&
+    current?.authority?.disclosure === 'available' &&
+    current.page &&
+    !busy &&
+    !failure &&
+    (!candidate || (candidate.id === proposedId && candidate.retracted === null))
+      ? proposedId
+      : undefined;
   const content = visible ? (
     <section aria-label={m.relation_title({}, options)} className={relationSurface} aria-busy={busy}>
       {composition ? (
@@ -1559,12 +1584,22 @@ function RelationEditorLive({
           </ContentItemFrame>
         </div>
       )}
-      {consentEntry && (
-        <StatementConsentLink
-          address={consentEntry}
-          label={pickText(current?.public.subject.labels ?? {}, locale).text}
-          locale={locale}
-        />
+      {consentEntry && slot && current && (
+        <div className="space-y-2">
+          <p
+            ref={consentReceipt}
+            role="status"
+            tabIndex={-1}
+            className="scroll-mt-24 font-medium focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {m.statement_consent_proposed({}, options)}
+          </p>
+          <StatementConsentLink
+            address={{ id, candidate: consentEntry, property: slot.property, slot }}
+            label={pickText(current.public.subject.labels, locale).text}
+            locale={locale}
+          />
+        </div>
       )}
       {busy && <p role="status">{m.candidate_loading({}, options)}</p>}
       {failureText && (
@@ -1619,7 +1654,7 @@ function RelationEditorLive({
               </p>
             ) : (
               <>
-                <ContentItemFrame as="div" className="min-w-0 border-t pt-5">
+                <ContentItemFrame as="div" hidden={reviewingConsent} className="min-w-0 border-t pt-5">
                   <fieldset
                     ref={draftBoundary}
                     tabIndex={-1}
@@ -2023,7 +2058,7 @@ function RelationEditorLive({
                               </div>
                             );
                           })}
-                          <details open={!artist}>
+                          <details hidden={consentField && !field.qualifiers.length} open={!artist}>
                             <summary className={artist ? 'ui-control cursor-pointer text-sm' : 'hidden'}>
                               {m.relation_credit_details({}, options)}
                             </summary>
@@ -2092,7 +2127,15 @@ function RelationEditorLive({
                             onChange={(event) => editable() && setCitation(event.target.value)}
                           />
                         </Field>
-                        {field.disclosure === 'sourceOrConsent' && !draft.references.length && (
+                        {pendingCitation && (
+                          <p role="status" className="text-sm">
+                            {m.statement_consent_citation_pending({}, options)}
+                          </p>
+                        )}
+                        {consentField && !pendingCitation && !!draft.references.length && (
+                          <p className="text-sm">{m.statement_consent_sourced({}, options)}</p>
+                        )}
+                        {consentField && !pendingCitation && !draft.references.length && (
                           <div className="space-y-2">
                             <p className="text-sm text-muted-foreground">
                               {m.statement_consent_unsourced({}, options)}
@@ -2148,14 +2191,17 @@ function RelationEditorLive({
                           </Button>
                           <Button
                             className="ui-control"
+                            ref={consentOpener}
                             disabled={
                               !draftSlot() ||
+                              pendingCitation ||
+                              (consentField && frozen) ||
                               invalidListing ||
                               (!draft.references.length && !(field.disclosure === 'sourceOrConsent' && ownConsent)) ||
                               proposed ||
                               !hasOperation('propose')
                             }
-                            onClick={() => void prepareProposal()}
+                            onClick={(event) => void prepareProposal(event)}
                           >
                             {m.relation_propose({}, options)}
                           </Button>
@@ -2165,7 +2211,7 @@ function RelationEditorLive({
                     {composition && !field && <p role="status">{m.work_parts_not_admitted({}, options)}</p>}
                   </fieldset>
                 </ContentItemFrame>
-                {slot && field && current.page && (
+                {!reviewingConsent && slot && field && current.page && (
                   <section
                     ref={candidatePageBoundary}
                     tabIndex={-1}
@@ -2300,6 +2346,7 @@ function RelationEditorLive({
                       </Button>
                     )}
                     {candidate &&
+                      !consentEntry &&
                       field.disclosure === 'sourceOrConsent' &&
                       !candidate.statement.references.length &&
                       candidate.retracted === null && (
@@ -2435,8 +2482,10 @@ function RelationEditorLive({
           </>
         )
       )}
-      {proposed && !concealed && !selected && !result && <p role="status">{m.relation_proposed({}, options)}</p>}
-      {proposedId && !current?.page?.candidates.some((item) => item.id === proposedId) && (
+      {proposed && !consentEntry && !concealed && !selected && !result && (
+        <p role="status">{m.relation_proposed({}, options)}</p>
+      )}
+      {proposedId && !consentEntry && !current?.page?.candidates.some((item) => item.id === proposedId) && (
         <p className="break-all text-sm">{m.work_parts_candidate({ candidate: proposedId }, options)}</p>
       )}
       {confirmation && !concealed && (
@@ -2449,15 +2498,30 @@ function RelationEditorLive({
           <ContentItemHeading level={2} className="font-semibold">
             {m.candidate_confirm_title({ action }, options)}
           </ContentItemHeading>
-          <p>
-            {confirmation === 'adopt'
-              ? m.relation_confirm_adopt({}, options)
-              : confirmation === 'accept'
-                ? m.candidate_confirm_accept({}, options)
-                : confirmation === 'reject'
-                  ? m.relation_confirm_reject({}, options)
-                  : m.relation_confirm_propose({}, options)}
-          </p>
+          {reviewingConsent && current && (
+            <p
+              ref={consentReview}
+              tabIndex={-1}
+              className="scroll-mt-24 text-lg font-medium focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <bdi>
+                {pickText(current.public.subject.labels, locale).text || m.subject_value_unlabelled({}, options)}
+              </bdi>
+              {' · '}
+              <bdi>{field.label}</bdi>
+            </p>
+          )}
+          {!reviewingConsent && (
+            <p>
+              {confirmation === 'adopt'
+                ? m.relation_confirm_adopt({}, options)
+                : confirmation === 'accept'
+                  ? m.candidate_confirm_accept({}, options)
+                  : confirmation === 'reject'
+                    ? m.relation_confirm_reject({}, options)
+                    : m.relation_confirm_propose({}, options)}
+            </p>
+          )}
           {confirmation === 'propose' && artist && publicRead && !!currentSlot?.length && (
             <div className="space-y-3">
               <h3 className="font-medium">{m.candidate_current({}, options)}</h3>
@@ -2482,6 +2546,13 @@ function RelationEditorLive({
               peerIds={targetPeers(chosen)}
             />
           )}
+          {reviewingConsent && (
+            <p>
+              {draft.references.length
+                ? m.statement_consent_sourced({}, options)
+                : m.statement_consent_proposal_review({}, options)}
+            </p>
+          )}
           {confirmation !== 'propose' && candidate && current && (
             <Statement
               statement={candidate.statement}
@@ -2502,7 +2573,11 @@ function RelationEditorLive({
               className="ui-control"
               variant="outline"
               disabled={busy || !!request.current}
-              onClick={() => lifetime.active() && !running.current && !request.current && setConfirmation(undefined)}
+              onClick={(event) => {
+                if (!lifetime.active() || running.current || request.current) return;
+                if (reviewingConsent) consentFocus.begin(event, lifetime.active, () => consentOpener.current);
+                setConfirmation(undefined);
+              }}
             >
               {m.candidate_cancel({}, options)}
             </Button>
@@ -2639,7 +2714,7 @@ function QualifierInput({
   );
 }
 
-function creditComparison(
+function participantComparison(
   read: SubjectRead,
   slot: RelationSlot,
   picked: Record<string, EntityPickerSubject>,

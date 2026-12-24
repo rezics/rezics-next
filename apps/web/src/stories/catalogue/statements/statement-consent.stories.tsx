@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
+import { pickText } from '@rezics/composition';
+import { peopleReadingFixture } from '../../../kernel/fake/people-reading';
 import { expect, userEvent, within } from 'storybook/test';
 import { StatementConsentPage } from '../../../features/catalogue/statement-consent-view';
 import { consentFixture, type ConsentScenario } from '../../../kernel/fake/statement-consent';
@@ -7,19 +9,32 @@ import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { AppShell } from '../../../shell/shell';
-import { PageStory, pagePaths, PatternStory } from '../../page';
+import { PageStory, PatternStory } from '../../page';
 
 function Example({
   scenario = 'private',
   locale: suppliedLocale,
+  fromProfile = false,
 }: {
+  fromProfile?: boolean;
   scenario?: ConsentScenario | 'loading';
   locale?: string;
 }) {
   const locale = suppliedLocale ?? getLocale();
-  const fixture = useMemo(() => consentFixture(scenario === 'loading' ? 'private' : scenario), [scenario, locale]);
+  const profile = useMemo(
+    () => (fromProfile ? peopleReadingFixture('sparse').profiles.person : undefined),
+    [fromProfile],
+  );
+  const fixture = useMemo(
+    () => consentFixture(scenario === 'loading' ? 'private' : scenario, profile),
+    [scenario, locale, profile],
+  );
   const { id, property, candidate, slot } = fixture.address;
-  const publicLabel = scenario === 'public' ? 'River Ink' : '';
+  const publicLabel = profile
+    ? pickText(profile.subject.labels, locale).text
+    : scenario === 'public'
+      ? 'River Ink'
+      : '';
   const subject = subjectHref({ id, label: publicLabel }, locale);
   const query = new URLSearchParams({ property, candidate, ...slot });
   return (
@@ -74,7 +89,9 @@ async function confirm(canvasElement: HTMLElement, operation: 'disclose' | 'retr
       name: operation === 'disclose' ? m.statement_consent_share() : m.statement_consent_retract(),
     }),
   );
-  const submit = await canvas.findByRole('button', { name: m.statement_consent_confirm() });
+  const submit = await canvas.findByRole('button', {
+    name: operation === 'retract' ? m.statement_consent_confirm_retract() : m.statement_consent_confirm(),
+  });
   await expect(submit).toBeDisabled();
   await userEvent.click(await canvas.findByRole('checkbox', { name: m.statement_consent_own() }));
   await userEvent.click(submit);
@@ -82,11 +99,11 @@ async function confirm(canvasElement: HTMLElement, operation: 'disclose' | 'retr
 }
 export const SignedOutForExactStatement: Story = {
   render: () => {
-    const { property, candidate, slot } = consentFixture().address;
+    const profile = peopleReadingFixture('sparse').profiles.person;
+    const { id, property, candidate, slot } = consentFixture('private', profile).address;
+    const href = subjectHref({ id, label: pickText(profile.subject.labels, getLocale()).text }, getLocale()).href;
     const query = new URLSearchParams({ property, candidate, ...slot });
-    return (
-      <PageStory visitor="Signed Out" prepareSessionOnEntry path={`${pagePaths.subject}/statement-consent?${query}`} />
-    );
+    return <PageStory visitor="Signed Out" prepareSessionOnEntry path={`${href}/statement-consent?${query}`} />;
   },
   play: async ({ canvasElement }) => {
     const title = await within(canvasElement).findByRole('heading', { name: m.statement_consent_title(), level: 1 });
@@ -94,7 +111,11 @@ export const SignedOutForExactStatement: Story = {
     const link = await gate.findByRole('link', { name: m.account_sign_in() });
     const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
     const destination = new URL(signIn.searchParams.get('return_to')!, signIn);
-    const { property, candidate, slot } = consentFixture().address;
+    const { id, property, candidate, slot } = consentFixture(
+      'private',
+      peopleReadingFixture('sparse').profiles.person,
+    ).address;
+    expect(destination.pathname).toContain(`/subjects/${id}/`);
     expect(destination.pathname.endsWith('/statement-consent')).toBe(true);
     expect(Object.fromEntries(destination.searchParams)).toEqual({ property, candidate, ...slot });
     const back = new URL(title.closest('header')!.querySelector('a')!.getAttribute('href')!, signIn);
@@ -103,12 +124,13 @@ export const SignedOutForExactStatement: Story = {
     expect(gate.queryByRole('checkbox')).toBeNull();
   },
 };
+export const OpenReview: Story = { args: { fromProfile: true } };
 export const Private: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
     await expect(await canvas.findByText('River Ink')).toBeVisible();
-    await expect(await canvas.findByText('The person behind the name')).toBeVisible();
-    await expect(await canvas.findByText(m.statement_consent_unsourced())).toBeVisible();
+    await expect(await canvas.findByText('Nora Chen')).toBeVisible();
+    await expect(await canvas.findByText(m.statement_consent_not_shared())).toBeVisible();
     await expect(await canvas.findByText(m.statement_consent_absent())).toBeVisible();
   },
 };
@@ -166,6 +188,30 @@ export const CurrentPublicRead: Story = {
     await expect(await canvas.findByText(m.statement_consent_public())).toBeVisible();
   },
 };
+export const SharedButNotListed: Story = {
+  args: { scenario: 'shared-unlisted' },
+  play: async ({ canvasElement }) => {
+    const canvas = await open(canvasElement);
+    await expect(await canvas.findByText(m.statement_consent_shared())).toBeVisible();
+    await expect(canvas.getByText(m.statement_consent_absent())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.statement_consent_share() })).toBeNull();
+    await expect(canvas.getByRole('button', { name: m.statement_consent_retract() })).toBeEnabled();
+  },
+};
+
+export const CanReadWithoutConsentAccess: Story = {
+  args: { scenario: 'actions-refused' },
+  play: async ({ canvasElement }) => {
+    const canvas = await open(canvasElement);
+    await expect(await canvas.findByText(m.statement_consent_denied())).toBeVisible();
+    await expect(canvas.getByText(m.statement_consent_authority())).toBeVisible();
+    await expect(canvas.queryByText(m.statement_consent_shared())).toBeNull();
+    await expect(canvas.queryByText(m.statement_consent_not_shared())).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.statement_consent_retract() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.statement_consent_share() })).toBeNull();
+  },
+};
+
 export const Sourced: Story = {
   args: { scenario: 'sourced' },
   play: async ({ canvasElement }) => {
@@ -220,8 +266,21 @@ export const Unavailable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await confirm(canvasElement);
     await expect(await canvas.findByText(m.statement_consent_uncertain())).toBeVisible();
+    await expect(canvas.queryByText(m.statement_consent_not_shared())).toBeNull();
+    await expect(canvas.queryByText(m.statement_consent_absent())).toBeNull();
   },
 };
+export const UnconfirmedRetraction: Story = {
+  args: { scenario: 'lost-response' },
+  play: async ({ canvasElement }) => {
+    const canvas = await confirm(canvasElement, 'retract');
+    await expect(await canvas.findByText(m.statement_consent_uncertain())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.statement_consent_retry_retraction() })).toBeEnabled();
+    await expect(canvas.queryByText(m.statement_consent_not_shared())).toBeNull();
+    await expect(canvas.queryByText(m.statement_consent_terminal())).toBeNull();
+  },
+};
+
 export const RetrySameRequest: Story = {
   args: { scenario: 'lost-response' },
   play: async ({ canvasElement }) => {
@@ -252,7 +311,7 @@ export const IdentityWithheld: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
     await expect(await canvas.findByText(m.statement_consent_identity_help())).toBeVisible();
-    await expect(canvas.queryByText('The person behind the name')).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Nora Chen')).not.toBeInTheDocument();
     await expect(canvas.getByRole('button', { name: m.statement_consent_share() })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: m.statement_consent_retract() })).toBeDisabled();
     await expect(canvas.getByRole('button', { name: m.candidate_reload() })).toBeEnabled();
@@ -276,7 +335,7 @@ export const PrivateReadDenied: Story = {
     const canvas = await open(canvasElement);
     await expect(await canvas.findByRole('alert')).toHaveTextContent(m.statement_consent_denied());
     await expect(canvas.queryByText('River Ink')).not.toBeInTheDocument();
-    await expect(canvas.queryByText('The person behind the name')).not.toBeInTheDocument();
+    await expect(canvas.queryByText('Nora Chen')).not.toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: m.statement_consent_share() })).not.toBeInTheDocument();
   },
 };
@@ -289,9 +348,11 @@ export const RetractionConfirmation: Story = {
     await userEvent.keyboard('{Enter}');
     const confirmation = canvas.getByRole('region', { name: m.statement_consent_retract() });
     await expect(within(confirmation).getByText('River Ink')).toBeVisible();
-    await expect(within(confirmation).getByText('The person behind the name')).toBeVisible();
+    await expect(within(confirmation).getByText('Nora Chen')).toBeVisible();
     await expect(within(confirmation).getByRole('heading')).toHaveFocus();
-    await expect(within(confirmation).getByRole('button', { name: m.statement_consent_confirm() })).toBeDisabled();
+    await expect(
+      within(confirmation).getByRole('button', { name: m.statement_consent_confirm_retract() }),
+    ).toBeDisabled();
     within(confirmation).getByRole('button', { name: m.candidate_cancel() }).focus();
     await userEvent.keyboard('{Enter}');
     await expect(canvas.getByRole('button', { name: m.statement_consent_retract() })).toHaveFocus();
@@ -356,9 +417,9 @@ export const LongLocalizedConfirmation: Story = {
     await expect(within(confirmation).getByRole('heading', { level: 3 })).toHaveFocus();
     await expect(within(confirmation).getByText(m.statement_consent_retract_help({}, options))).toBeVisible();
     await expect(within(confirmation).getByText('River Ink')).toBeVisible();
-    await expect(within(confirmation).getByText('The person behind the name')).toBeVisible();
+    await expect(within(confirmation).getByText('Nora Chen')).toBeVisible();
     await expect(
-      within(confirmation).getByRole('button', { name: m.statement_consent_confirm({}, options) }),
+      within(confirmation).getByRole('button', { name: m.statement_consent_confirm_retract({}, options) }),
     ).toBeDisabled();
   },
 };
