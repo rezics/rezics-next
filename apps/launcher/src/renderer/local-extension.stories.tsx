@@ -37,12 +37,19 @@ function localHost(failOnce: boolean): ComponentProps<typeof WorkbenchExtensions
   let token = 0;
   function preview() {
     const installed = state.extensions[0];
+    const source = { kind: 'file' as const, sha256: 'b741'.repeat(16) };
     return {
       manifest,
-      source: { kind: 'file' as const, sha256: 'b741'.repeat(16) },
+      source,
       revision: String(token),
       permissions: reviewExtensionPermissions(manifest, installed?.manifest),
-      ...(installed && { replaces: installed.manifest.version }),
+      ...(installed && {
+        replaces: {
+          version: installed.manifest.version,
+          enabled: installed.enabled,
+          identical: installed.source.sha256 === source.sha256,
+        },
+      }),
     };
   }
   return {
@@ -64,6 +71,7 @@ function localHost(failOnce: boolean): ComponentProps<typeof WorkbenchExtensions
       }
       const installed = state.extensions[0];
       const review = preview();
+      if (review.replaces?.identical) return review;
       state = {
         ...state,
         extensions: [
@@ -73,15 +81,13 @@ function localHost(failOnce: boolean): ComponentProps<typeof WorkbenchExtensions
             source: review.source,
             enabled: installed?.enabled ?? true,
             settings: {},
-            ...(installed && installed.source.sha256 !== review.source.sha256
-              ? {
-                  rollback: {
-                    version: installed.manifest.version,
-                    source: installed.source,
-                    permissions: reviewExtensionPermissions(installed.manifest, manifest),
-                  },
-                }
-              : installed?.rollback && { rollback: installed.rollback }),
+            ...(installed && {
+              rollback: {
+                version: installed.manifest.version,
+                source: installed.source,
+                permissions: reviewExtensionPermissions(installed.manifest, manifest),
+              },
+            }),
           },
         ],
       };
@@ -150,5 +156,19 @@ export const ChangedAfterReview: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Replace extension' }));
     await expect(await canvas.findByRole('alert')).toHaveTextContent('The file changed after review.');
     await expect(canvas.queryByRole('button', { name: 'Replace extension' })).toBeNull();
+  },
+};
+
+export const DisabledUpdate: Story = {
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    await userEvent.click(await canvas.findByRole('button', { name: 'Disable' }));
+    await openUpdate(context);
+    await expect(canvas.getByRole('region', { name: 'Review extension' })).toHaveTextContent('stay disabled');
+    await userEvent.click(canvas.getByRole('button', { name: 'Replace extension' }));
+    await expect(await canvas.findByText(/Installed Library tools 2.0.0/)).toHaveTextContent('Still disabled');
+    await openUpdate(context);
+    await expect(canvas.queryByRole('button', { name: 'Replace extension' })).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Done' })).toBeEnabled();
   },
 };
