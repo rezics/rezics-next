@@ -4,7 +4,8 @@ import { act } from 'react';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import { PlatformClosedError, withPlatformClosedRecognition } from '../src/kernel/platform-closed';
-import { diarySearch, diaryReturnContext, historyReturn } from '../src/library/private-diary/address';
+import { parseSearch, stringifySearch } from '../src/router-search';
+import { diaryRouteSearch, diarySearch, diaryReturnContext, historyReturn } from '../src/library/private-diary/address';
 import {
   readDiaryPage,
   readReportedYearSummary,
@@ -167,9 +168,11 @@ async function mount(initialAddress = { year: 2020 } as ReturnType<typeof diaryS
   document.body.append(host);
   const root = createRoot(host);
   const base = createRootRoute();
-  const route = createRoute({ getParentRoute: () => base, path: '/library/history', validateSearch: diarySearch });
+  const route = createRoute({ getParentRoute: () => base, path: '/library/history', validateSearch: diaryRouteSearch });
   const router = createRouter({
     routeTree: base.addChildren([route]),
+    parseSearch,
+    stringifySearch,
     history: createMemoryHistory({ initialEntries: [diaryReturnContext(initialAddress)] }),
   });
   await router.load();
@@ -190,7 +193,7 @@ async function mount(initialAddress = { year: 2020 } as ReturnType<typeof diaryS
     root,
     navigate: (address: ReturnType<typeof diarySearch>) =>
       act(async () => {
-        await router.navigate({ to: '/library/history', search: address });
+        await router.navigate({ to: '/library/history', search: diaryRouteSearch(address) });
       }),
     currentAddress: () => diarySearch(router.state.location.search),
     back: () =>

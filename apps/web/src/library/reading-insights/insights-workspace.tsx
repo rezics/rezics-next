@@ -31,14 +31,14 @@ export function InsightsWorkspace({
       </header>
       {reportedYear ? (
         <>
-          <div className="grid min-w-0 items-start gap-7 @min-[58rem]/insights:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid min-w-0 items-start gap-7 @min-[58rem]/insights:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
             {reportedYear}
-            <div className="min-w-0 space-y-6 divide-y @min-[58rem]/insights:border-s @min-[58rem]/insights:ps-6">
-              {allTime}
+            <div className="min-w-0 border-t pt-5 @min-[58rem]/insights:border-t-0 @min-[58rem]/insights:pt-0 @min-[58rem]/insights:border-s @min-[58rem]/insights:ps-6">
               {profiles}
             </div>
           </div>
           <div className="min-w-0 divide-y border-t">
+            {allTime}
             {currentProgress}
             {assessments}
           </div>

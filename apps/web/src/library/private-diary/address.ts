@@ -42,6 +42,16 @@ export function diarySearch(search: Record<string, unknown>): DiaryAddress {
   };
 }
 
+/** Web serializes string search operands. Keep numbers inside the reading boundary. */
+export function diaryRouteSearch(search: Record<string, unknown>) {
+  const { year, month, ...address } = diarySearch(search);
+  return {
+    ...address,
+    ...(year !== undefined && { year: String(year) }),
+    ...(month !== undefined && { month: String(month) }),
+  };
+}
+
 export function sameDiaryAddress(a: DiaryAddress, b: DiaryAddress) {
   return a.cursor === b.cursor && a.year === b.year && a.month === b.month && a.snapshot === b.snapshot;
 }

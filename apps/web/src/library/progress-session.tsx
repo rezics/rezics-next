@@ -61,7 +61,7 @@ import { ProgressCorrectionReview } from './progress-actions';
 import { progressIndexSelectionLocationState, type ProgressReturnContext } from './progress-start-draft-navigation';
 import { subjectProgressEntryLocationState, subjectSlotReturnTo } from './subject-slot-return-context';
 import { PrivateOccurrenceControls } from './private-diary/occurrence-detail';
-import { historyReturn } from './private-diary/address';
+import { diaryRouteSearch, historyReturn } from './private-diary/address';
 import { recordedDay, recordedDayLabel } from './private-diary/timeline';
 import { isPlatformClosedError } from '../session/reading-policy';
 import {
@@ -940,7 +940,7 @@ function ProgressSessionReturnControls({
       {listable && diary?.focus === session.id ? (
         <Link
           to="/library/history"
-          search={diary}
+          search={diaryRouteSearch(diary)}
           preload={false}
           className={returnLink}
           onClick={(event) => {

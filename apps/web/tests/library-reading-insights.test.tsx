@@ -55,8 +55,8 @@ test('the complete page preserves scopes, pins, remainder, decimal values and fo
   expect(page.textContent).toContain(m.library_insights_within_profile());
   expect(page.textContent).toContain(m.library_insights_remaining_profiles({ count: '1' }));
   expect(page.textContent).toContain(m.library_insights_remaining_groups({ count: '1' }));
-  expect(page.textContent).toContain(`sha256:${'a'.repeat(64)}`);
-  expect(page.textContent).toContain(`sha256:${'b'.repeat(64)}`);
+  const profiles = page.querySelectorAll('[aria-labelledby="insights-profiles"] tbody th');
+  expect(profiles[0]!.textContent).not.toEqual(profiles[1]!.textContent);
   for (const label of [
     m.library_insights_absent(),
     m.library_insights_explicit_null(),

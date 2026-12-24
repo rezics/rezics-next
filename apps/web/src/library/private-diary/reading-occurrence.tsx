@@ -2,8 +2,9 @@ import { ResourceDetailsDialog } from '../../resource-details';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ContentItem } from '@rezics/ui/content-item';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ListRow } from '@rezics/ui/list-row';
+import { ContentItemHeading } from '@rezics/ui/content-item';
 import { formatJournalAssessment, formatJournalDate } from '@rezics/progress';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -101,11 +102,7 @@ export function ReadingDay({
   const date = recordedDayLabel(group.date, locale);
   const clock =
     group.rows.length > 1 ? new Intl.DateTimeFormat(locale, { timeZone: 'UTC', timeStyle: 'medium' }) : null;
-  const day = (
-    <time dateTime={group.date}>
-      {date} · UTC
-    </time>
-  );
+  const day = <time dateTime={group.date}>{date} · UTC</time>;
   useLayoutEffect(() => {
     const node = chooser.current;
     return () => {
@@ -165,7 +162,7 @@ export function ReadingDay({
           <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-border" />
         </p>
       )}
-      <ol role="list" className="min-w-0 divide-y divide-border">
+      <ol role="list" className="min-w-0 space-y-3">
         {group.rows.map((occurrence, index) => (
           <ReadingOccurrence
             {...reading}
@@ -260,121 +257,118 @@ function ReadingOccurrence({
       </Button>
     ) : null;
   return (
-    <ContentItem
-      title={title.text}
-      {...(title.lang ? { titleLang: title.lang } : {})}
-      headingLevel={3}
-      className="h-auto min-w-0 [&_h3]:text-lg [&_h3]:[overflow-wrap:anywhere]"
-      state={
-        <span className="h-auto max-w-full text-start text-sm font-medium [overflow-wrap:anywhere]">
-          {stateLabel(occurrence.state)}
-        </span>
-      }
-      metadata={
-        versionAttached ? (
-          <p lang={occurrence.versionSubject?.language ?? undefined}>
-            <span className="font-medium">{m.library_diary_version_subject()}:</span> {versionLabel}
-          </p>
-        ) : null
-      }
-      preview={
-        <div className="min-w-0 space-y-3">
-          <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-2 text-sm">
-            <div className="min-w-0">
-              <dt className="h-auto min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
-                {m.library_diary_reported_start()}
-              </dt>
-              <dd className="h-auto mt-0.5 min-w-0 [overflow-wrap:anywhere]">{startDate}</dd>
-            </div>
-            <div className="min-w-0">
-              <dt className="h-auto min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
-                {m.library_diary_reported_finish()}
-              </dt>
-              <dd className="h-auto mt-0.5 min-w-0 [overflow-wrap:anywhere]">{finishDate}</dd>
-            </div>
-          </dl>
-          <Button
-            ref={trigger}
-            type="button"
-            variant="link"
-            className="ui-control px-0 text-start whitespace-normal"
-            id={canOpenSession ? undefined : occurrenceId}
-            aria-haspopup="dialog"
+    <ListRow className="min-w-0 space-y-2 py-3 [overflow-wrap:anywhere]">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <span>{stateLabel(occurrence.state)}</span>
+        {day ? (
+          <time dateTime={occurrence.recordedStartedAt} className="tabular-nums">
+            {new Intl.DateTimeFormat(getLocale(), { timeZone: 'UTC', timeStyle: 'medium' }).format(
+              new Date(occurrence.recordedStartedAt),
+            )}{' '}
+            UTC
+          </time>
+        ) : null}
+      </div>
+      <ContentItemHeading lang={title.lang} level={3} className="text-lg font-semibold">
+        {canOpenSession ? (
+          <Link
+            className="scroll-mt-28 rounded-sm underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
+            aria-label={title.text + ' · ' + m.library_diary_open_occurrence()}
+            id={occurrenceId}
             aria-describedby={choiceId}
-            onClick={() => onOpenChange(true)}
+            to="/library/progress/$id"
+            params={{ id: occurrence.id }}
+            search={{ history: returnContext }}
           >
-            {m.library_diary_review_details()}
-          </Button>
-          <ResourceDetailsDialog
-            label={m.library_diary_review_details()}
-            open={open}
-            onOpenChange={onOpenChange}
-            triggerRef={trigger}
-            finalFocus={() => {
-              const target = returnChoice.current;
-              return target?.isConnected ? target : trigger.current ?? false;
-            }}
-          >
-            <div className="h-auto min-w-0 space-y-4 pb-4 pt-2 [&_h4]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere]">
-              <p>
-                <span className="font-medium">{m.library_diary_page_order()}:</span>{' '}
-                {new Intl.NumberFormat(getLocale()).format(position)} /{' '}
-                {new Intl.NumberFormat(getLocale()).format(page.occurrences.length)}
-              </p>
-              <dl className="grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-2">
-                {facts.map(({ id, label, value }) => (
-                  <div className="min-w-0" key={id}>
-                    <dt className="h-auto min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{label}</dt>
-                    <dd className="h-auto mt-1 min-w-0 [overflow-wrap:anywhere]">{value}</dd>
-                  </div>
-                ))}
-                <div className="min-w-0">
-                  <dt className="h-auto text-sm font-medium [overflow-wrap:anywhere]">
-                    {m.library_diary_occurrence_id()}
-                  </dt>
-                  <dd className="mt-1 break-all font-mono text-sm">{occurrence.id}</dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="h-auto text-sm font-medium [overflow-wrap:anywhere]">
-                    {m.library_diary_occurrence_revision()}
-                  </dt>
-                  <dd className="mt-1 font-mono text-sm">{String(occurrence.revision)}</dd>
-                </div>
-                <div className="min-w-0">
-                  <dt className="h-auto text-sm font-medium [overflow-wrap:anywhere]">
-                    {m.library_diary_page_revision()}
-                  </dt>
-                  <dd className="mt-1 break-all font-mono text-sm">
-                    {page.currentness?.revision ?? m.library_diary_page_revision_unavailable()}
-                  </dd>
-                </div>
-              </dl>
-              <AssessmentReading occurrence={occurrence} />
-              {backToDay}
-            </div>
-          </ResourceDetailsDialog>
+            <bdi lang={title.lang}>{title.text}</bdi>
+          </Link>
+        ) : (
+          <bdi lang={title.lang}>{title.text}</bdi>
+        )}
+      </ContentItemHeading>
+      {versionAttached ? (
+        <p className="text-sm text-muted-foreground">
+          {m.library_diary_version_subject()}{' '}
+          <bdi lang={occurrence.versionSubject?.language ?? undefined}>{versionLabel}</bdi>
+        </p>
+      ) : null}
+      <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        <div className="min-w-0">
+          <dt className="h-auto min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
+            {m.library_diary_reported_start()}
+          </dt>
+          <dd className="h-auto mt-0.5 min-w-0 [overflow-wrap:anywhere]">{startDate}</dd>
         </div>
-      }
-      actions={
-        canOpenSession ? (
-          <>
-            <Link
-              className={buttonVariants({
-                variant: 'outline',
-                className: 'ui-control scroll-mt-28',
-              })}
-              id={occurrenceId}
-              aria-describedby={choiceId}
-              to="/library/progress/$id"
-              params={{ id: occurrence.id }}
-              search={{ history: returnContext }}
-            >
-              {m.library_diary_open_occurrence()}
-            </Link>
-            {returned ? backToDay : null}
-          </>
-        ) : null
-      }
-    />
+        <div className="min-w-0">
+          <dt className="h-auto min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
+            {m.library_diary_reported_finish()}
+          </dt>
+          <dd className="h-auto mt-0.5 min-w-0 [overflow-wrap:anywhere]">{finishDate}</dd>
+        </div>
+      </dl>
+      <div className="flex flex-wrap items-center gap-x-5">
+        <Button
+          ref={trigger}
+          type="button"
+          variant="link"
+          className="ui-control px-0 text-start whitespace-normal"
+          id={canOpenSession ? undefined : occurrenceId}
+          aria-haspopup="dialog"
+          aria-describedby={choiceId}
+          onClick={() => onOpenChange(true)}
+        >
+          {m.library_diary_review_details()}
+        </Button>
+        <ResourceDetailsDialog
+          label={m.library_diary_review_details()}
+          open={open}
+          onOpenChange={onOpenChange}
+          triggerRef={trigger}
+          finalFocus={() => {
+            const target = returnChoice.current;
+            return target?.isConnected ? target : (trigger.current ?? false);
+          }}
+        >
+          <div className="h-auto min-w-0 space-y-4 pb-4 pt-2 [&_h4]:[overflow-wrap:anywhere] [&_p]:[overflow-wrap:anywhere]">
+            <p>
+              <span className="font-medium">{m.library_diary_page_order()}:</span>{' '}
+              {new Intl.NumberFormat(getLocale()).format(position)} /{' '}
+              {new Intl.NumberFormat(getLocale()).format(page.occurrences.length)}
+            </p>
+            <dl className="grid min-w-0 gap-x-5 gap-y-3 sm:grid-cols-2">
+              {facts.map(({ id, label, value }) => (
+                <div className="min-w-0" key={id}>
+                  <dt className="h-auto min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{label}</dt>
+                  <dd className="h-auto mt-1 min-w-0 [overflow-wrap:anywhere]">{value}</dd>
+                </div>
+              ))}
+              <div className="min-w-0">
+                <dt className="h-auto text-sm font-medium [overflow-wrap:anywhere]">
+                  {m.library_diary_occurrence_id()}
+                </dt>
+                <dd className="mt-1 break-all font-mono text-sm">{occurrence.id}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="h-auto text-sm font-medium [overflow-wrap:anywhere]">
+                  {m.library_diary_occurrence_revision()}
+                </dt>
+                <dd className="mt-1 font-mono text-sm">{String(occurrence.revision)}</dd>
+              </div>
+              <div className="min-w-0">
+                <dt className="h-auto text-sm font-medium [overflow-wrap:anywhere]">
+                  {m.library_diary_page_revision()}
+                </dt>
+                <dd className="mt-1 break-all font-mono text-sm">
+                  {page.currentness?.revision ?? m.library_diary_page_revision_unavailable()}
+                </dd>
+              </div>
+            </dl>
+            <AssessmentReading occurrence={occurrence} />
+            {backToDay}
+          </div>
+        </ResourceDetailsDialog>
+        {returned ? backToDay : null}
+      </div>
+    </ListRow>
   );
 }

@@ -107,7 +107,7 @@ export function ReadingPeriod({
                 className: 'ui-control px-0 text-start',
               })}
               to="/library/history"
-              search={{ year: address.year, returnTo }}
+              search={{ year: address.year?.toString(), returnTo }}
             >
               {m.library_diary_period_return_year({ year: address.year! })}
             </Link>
@@ -144,7 +144,7 @@ export function ReadingPeriod({
                 link={(value, label) => (
                   <Link
                     to="/library/history"
-                    search={{ year: yearSummary.year, month: value, returnTo }}
+                    search={{ year: String(yearSummary.year), month: String(value), returnTo }}
                     aria-current={month === value ? 'page' : undefined}
                     className={monthLink}
                   >

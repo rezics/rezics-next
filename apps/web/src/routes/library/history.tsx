@@ -8,20 +8,18 @@ import { useSession } from '../../session/query';
 import { PrivateDiaryPage } from '../../library/private-diary/page';
 import { readPrivateDiary } from '../../library/private-diary/server';
 
-import { diarySearch } from '../../library/private-diary/address';
+import { diaryRouteSearch, diarySearch } from '../../library/private-diary/address';
 
 export const Route = createFileRoute('/library/history')({
   beforeLoad: async (args) => {
     await requireSignedIn(args);
     await prepareExposure(args.context.queryClient);
   },
-  validateSearch: diarySearch,
-  loaderDeps: ({ search }) => ({
-    cursor: search.cursor,
-    year: search.year,
-    month: search.month,
-    snapshot: search.snapshot,
-  }),
+  validateSearch: diaryRouteSearch,
+  loaderDeps: ({ search }) => {
+    const { cursor, year, month, snapshot } = diarySearch(search);
+    return { cursor, year, month, snapshot };
+  },
   loader: ({ deps }) => readPrivateDiary({ data: deps }),
   staleTime: 0,
   gcTime: 0,
@@ -29,7 +27,7 @@ export const Route = createFileRoute('/library/history')({
     pageHead({ title: m.library_diary_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: function PrivateDiaryRoute() {
     const loaded = Route.useLoaderData();
-    const search = Route.useSearch();
+    const search = diarySearch(Route.useSearch());
     const session = useSession();
     return (
       <PrivateDiaryPage

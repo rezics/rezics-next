@@ -6,7 +6,7 @@ import {
 } from '../publication-note-draft-navigation';
 
 /** Field selection is intent: a deliberate Clear, empty reflection or incomplete date is still a draft. */
-function hasJournalDraft(draft: JournalDraft) {
+export function hasJournalDraft(draft: JournalDraft) {
   return (
     draft.startDate.kind !== 'untouched' ||
     draft.finishDate.kind !== 'untouched' ||
