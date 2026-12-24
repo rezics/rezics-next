@@ -11,7 +11,7 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useRef, useState } from 'react';
 
-function Origin({ source }: { source: ExtensionOrigin }) {
+function Origin({ source, example = false }: { source: ExtensionOrigin; example?: boolean }) {
   return (
     <div className="grid gap-1 text-sm wrap-anywhere">
       {source.kind === 'github' ? (
@@ -48,6 +48,8 @@ function Origin({ source }: { source: ExtensionOrigin }) {
             </>
           )}
         </>
+      ) : example ? (
+        <p>Launcher checked this file against the included example. Review its access before installing.</p>
       ) : (
         <p>Local file · Compare this SHA-256 with the value from a trusted author.</p>
       )}
@@ -232,10 +234,12 @@ function Permissions({ review, comparing }: { review: ExtensionPermissionReview;
 export function ExtensionTrust({
   review,
   installed = false,
+  example = false,
   previous,
 }: {
   review: ExtensionReview;
   installed?: boolean;
+  example?: boolean;
   previous?: ExtensionOrigin | undefined;
 }) {
   const { manifest, source, permissions } = review;
@@ -251,7 +255,7 @@ export function ExtensionTrust({
           {(source.kind !== 'github' || !source.catalogue) && (
             <p>Declared publisher · {manifest.id.split('.')[0]} (unverified)</p>
           )}
-          <Origin source={source} />
+          <Origin source={source} example={example} />
           {review.replaces &&
             previous &&
             (previous.sha256 === source.sha256 ? (

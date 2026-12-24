@@ -1,4 +1,6 @@
 import { bundledSurfaces, type Instance, type WorkbenchContext } from '@rezics/launcher-contract';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   Combobox,
@@ -9,21 +11,27 @@ import {
   ComboboxList,
   ComboboxTrigger,
 } from '@rezics/ui/shadcn/combobox';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { bundledGamePanels, collectionCreators } from '../plugins/builtin-plugins';
-import { Failure, Pending } from './actions';
+import type { DesktopApi } from '../shared/desktop';
+import { marketplaceExamples } from '../shared/marketplace';
+import { describeExtension, extensionStatus } from './marketplace-model';
+import { Failure, Pending, useRemote } from './actions';
 import type { LibraryState } from './library-state';
 import { libraryPageSize, type LibraryGroup } from './library-model';
 import { type ContributionsApi, useContributions } from './workbench-library';
 
 type Props = {
-  api: ContributionsApi;
+  api: ContributionsApi & Pick<DesktopApi, 'listWorkbenchExtensions' | 'previewMarketplaceExample'>;
+  reviewExample: (id: string, instanceId?: string) => void;
   library: LibraryState;
   initialId: string | undefined;
   create: (action: string, group: LibraryGroup) => void;
   open: (instance: Instance, panel: string) => void;
   extensions: (instanceId?: string, provider?: string) => void;
 };
+
+const examples = marketplaceExamples.map((manifest) => ({ manifest, targets: describeExtension(manifest).targets }));
 
 function gameTools(instance: Instance, context: WorkbenchContext) {
   const targets = new Map(bundledGamePanels(instance).map(({ id, label }) => [id, label]));
@@ -63,6 +71,12 @@ function InstanceTools({
 }: Pick<Props, 'api' | 'open' | 'extensions'> & { instance: Instance }) {
   const { context, pending, error, reload } = useContributions(api, instance.id);
   const tools = context && gameTools(instance, context);
+  const providers = new Map<string, ReturnType<typeof gameTools>>();
+  for (const tool of tools ?? []) {
+    const group = providers.get(tool.extension);
+    if (group) group.push(tool);
+    else providers.set(tool.extension, [tool]);
+  }
   return (
     <div className="grid min-w-0 gap-2">
       <div className="actions">
@@ -75,29 +89,31 @@ function InstanceTools({
       {tools &&
         (tools.length ? (
           <ul className="rows">
-            {tools.map(({ id, title, extension, panel, label }, i) => (
-              <li key={id + '/' + i} className="row-item">
-                <div className="row-content">
-                  <div className="row-text">
-                    <strong>
+            {Array.from(providers, ([extension, items]) => (
+              <li key={extension} className="row-item grid gap-2 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="muted min-w-0 wrap-anywhere">
+                    <bdi>{extension}</bdi>
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-label={'Manage ' + extension}
+                    onClick={() => extensions(instance.id, extension)}
+                  >
+                    Manage
+                  </Button>
+                </div>
+                {items.map(({ id, title, panel, label }, index) => (
+                  <div key={id + '/' + index} className="flex flex-wrap items-center justify-between gap-2">
+                    <strong className="min-w-0 flex-[1_1_10rem] text-sm wrap-anywhere">
                       <bdi>{title}</bdi>
                     </strong>
-                    <span className="muted">{id}</span>
-                  </div>
-                  <div className="actions">
                     <Button size="sm" variant="outline" onClick={() => open(instance, panel)}>
                       Open {label}
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={'Manage ' + extension}
-                      onClick={() => extensions(instance.id, extension)}
-                    >
-                      Manage
-                    </Button>
                   </div>
-                </div>
+                ))}
               </li>
             ))}
           </ul>
@@ -110,7 +126,7 @@ function InstanceTools({
   );
 }
 
-export function GameSupport({ api, library, initialId, open, create, extensions }: Props) {
+export function GameSupport({ api, library, initialId, open, create, extensions, reviewExample }: Props) {
   const [id, setId] = useState(initialId);
   const { index } = library;
   const instance = id ? index.byId.get(id) : undefined;
@@ -119,9 +135,16 @@ export function GameSupport({ api, library, initialId, open, create, extensions 
     label: index.duplicateNames.has(name) ? name + ' · ' + id : name,
   }));
   const current = options.find((item) => item.value === instance?.id);
-  const groups = index.groups.filter((g) => g.mode === 'provider');
+  const { data: state, pending, error, reload } = useRemote(api.listWorkbenchExtensions);
+  useEffect(() => api.onExtensionsChanged(reload), [api, reload]);
+  const installed = new Map(state?.extensions.map((item) => [item.manifest.id, item]));
+  const match = (group: LibraryGroup) => !!instance && !!group.eligible?.has(instance.id);
+  const groups = index.groups.filter((g) => g.mode === 'provider').sort((a, b) => Number(match(b)) - Number(match(a)));
   function row(group: LibraryGroup) {
     const provider = group.extension;
+    const optional = examples.filter((item) => item.targets.includes(group.id));
+    const selected = match(group) ? instance?.id : undefined;
+    const hasInstalled = optional.some(({ manifest }) => installed.has(manifest.id));
     const entry = collectionCreators.find((item) => item.collection === group.id && item.action !== 'tool');
     const name = bundledSurfaces.find((s) => s.game === group.id)?.title ?? group.title;
     return (
@@ -156,6 +179,59 @@ export function GameSupport({ api, library, initialId, open, create, extensions 
             )}
           </div>
         </div>
+        {optional.length > 0 && state && !pending && !error && (
+          <NativeDisclosure label={'Optional extensions for ' + name} open={!!selected || hasInstalled}>
+            <ul className="grid gap-4 ps-3">
+              {optional.map(({ manifest }) => {
+                const current = installed.get(manifest.id);
+                const { name, version, description } = current?.manifest ?? manifest;
+                return (
+                  <li key={manifest.id} className="flex flex-wrap items-start gap-2">
+                    <div className="grid min-w-0 flex-[1_1_18rem] gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <strong>
+                          <bdi>{name}</bdi>
+                        </strong>
+                        <Badge variant="outline">
+                          {current ? extensionStatus(current, state.safeMode) : 'Included example'}
+                        </Badge>
+                      </div>
+                      {description && (
+                        <p className="muted">
+                          <bdi>{description}</bdi>
+                        </p>
+                      )}
+                      {current && (
+                        <span className="muted">
+                          {manifest.id} · {version}
+                        </span>
+                      )}
+                    </div>
+                    {current ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={'Manage ' + name}
+                        onClick={() => extensions(selected, manifest.id)}
+                      >
+                        Manage
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        aria-label={'Review ' + name}
+                        onClick={() => reviewExample(manifest.id, selected)}
+                      >
+                        Review
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </NativeDisclosure>
+        )}
       </li>
     );
   }
@@ -212,9 +288,13 @@ export function GameSupport({ api, library, initialId, open, create, extensions 
       <section className="stack">
         <h2>Game collections</h2>
         <p className="muted">
-          Built-in support works in safe mode. Disable an extension to hide its collections and tools while keeping your
-          games.
+          Built-in support works in safe mode. Disabling extensions keeps your games and layout choices.
         </p>
+        {pending && <Pending>Checking optional extensions…</Pending>}
+        {state?.safeMode && (
+          <p role="status">Safe mode pauses extensions. Exit safe mode in Manage extensions to use them.</p>
+        )}
+        <Failure error={error} retry={reload} />
         {library.pending ? (
           <Pending>Reading collections…</Pending>
         ) : (

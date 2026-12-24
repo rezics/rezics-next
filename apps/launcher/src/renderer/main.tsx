@@ -79,7 +79,7 @@ type View =
   | { type: 'library'; instanceId?: string }
   | { type: 'installed'; returnId?: string }
   | { type: 'open-source'; from?: Instance }
-  | { type: 'extensions'; provider?: string; instanceId?: string }
+  | { type: 'extensions'; example?: string; provider?: string; instanceId?: string }
   | { type: 'support'; instanceId?: string }
   | { type: 'archive' }
   | { type: 'game'; instance: Instance; navigation?: GameNavigation }
@@ -447,6 +447,9 @@ function Launcher({ account }: { account: ReactNode }) {
               library.browse(group.id);
               openCreate(kind, group);
             }}
+            reviewExample={(example, instanceId) =>
+              setView({ type: 'extensions', example, ...(instanceId && { instanceId }) })
+            }
             extensions={(instanceId, provider) =>
               setView({ type: 'extensions', ...(instanceId && { instanceId }), ...(provider && { provider }) })
             }
@@ -464,6 +467,7 @@ function Launcher({ account }: { account: ReactNode }) {
                 <WorkbenchExtensions
                   api={api}
                   offline={offline}
+                  initialExample={view.example}
                   initialProvider={view.provider}
                   openSupport={() => support(view.instanceId)}
                 />
