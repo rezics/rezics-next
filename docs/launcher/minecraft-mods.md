@@ -84,7 +84,7 @@ retains its explicit single-import command.
 
 ## Checks
 
-The [focused tests](../../apps/launcher/src/renderer/minecraft-mods.test.tsx) use synthetic instances and
+The [focused tests](../../apps/launcher/src/plugins/minecraft/mods.test.tsx) use synthetic instances and
 a test desktop API. They exercise destination changes, delayed responses, provider review identity,
 update suggestions, local file revisions, permission, dependency changes and offline access.
 [Desktop RPC tests](../../apps/launcher/src/main/plugins/minecraft-jar-review.test.ts) cover native picker

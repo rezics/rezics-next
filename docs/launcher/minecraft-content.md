@@ -83,7 +83,7 @@ are valid, trustworthy or compatible with the selected game. Compatibility still
   If another application changes a file during an operation, stop that application and refresh before retrying.
 
 The [filesystem checks](../../packages/launcher-core/test/minecraft-content.test.ts) use real archives and
-a temporary Launcher profile. The [desktop checks](../../apps/launcher/src/plugins/minecraft-content.test.tsx)
+a temporary Launcher profile. The [desktop checks](../../apps/launcher/src/plugins/minecraft/content.test.tsx)
 exercise the panel, review lifecycle and picker boundary with fixture calls. Catalog tests use
 synthetic Modrinth responses and generated ZIPs. They cover both pack types, publisher and digest
 changes, unexpected redirects, cancellation and destination conflicts. They do not certify a live

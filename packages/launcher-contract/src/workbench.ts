@@ -62,6 +62,7 @@ export type ExtensionResource = Contribution & {
 
 export const gameSurfaceSlots = [
   'overview',
+  'version',
   'mods',
   'models',
   'packs',
@@ -82,6 +83,7 @@ export const surfaceWidgets = {
   'minecraft.installation': { slot: 'overview', game: 'rezics.minecraft' },
   'minecraft.accounts': { slot: 'overview', game: 'rezics.minecraft' },
   'minecraft.mod-files': { slot: 'mods', game: 'rezics.minecraft' },
+  'visual-novel.progress': { slot: 'overview', game: 'rezics.visual-novel' },
   'visual-novel.installation': { slot: 'overview', game: 'rezics.visual-novel' },
   'saves.history': { slot: 'saves' },
 } as const;
@@ -578,6 +580,7 @@ export const bundledSurfaces: WorkbenchSurface[] = [
     id: 'rezics.visual-novel',
     name: 'Visual novels',
     blocks: [
+      { kind: 'widget', id: 'visual-novel.progress' },
       { kind: 'widget', id: 'visual-novel.installation' },
       { kind: 'open', slot: 'settings' },
     ],

@@ -21,6 +21,7 @@ import { visualNovelFrontend } from './visual-novel';
 
 type GamePanelProps<Api> = {
   instances?: readonly Instance[];
+  journals?: import('../renderer/library-model').ReadingIndex | undefined;
   openPanel?: (instance: Instance, panel: string, focusId?: string) => void;
   context?: WorkbenchContext | undefined;
   api: Api;

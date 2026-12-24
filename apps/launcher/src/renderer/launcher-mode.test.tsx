@@ -400,7 +400,7 @@ test('a prepared Minecraft installation opens its game panels and Overlay contro
 test('local Overlay management and Minecraft defaults work offline without querying a provider', () =>
   withDesktop(async ({ root, click, text, network }) => {
     const { LauncherMode } = await import('./launcher-mode');
-    const { MinecraftSelectionFields } = await import('./minecraft-versions');
+    const { MinecraftSelectionFields } = await import('../plugins/minecraft/versions');
     const { Packages } = await import('./packages');
     const { LoadingFeedbackProvider } = await import('@rezics/ui/loading-feedback');
     const readVersions = mock(async () => []);

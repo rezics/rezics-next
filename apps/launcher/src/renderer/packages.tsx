@@ -25,10 +25,10 @@ import { Failure, Pager, Pending, useAction, useCatalogueRead, usePaging, useRem
 import { InstalledReleaseCatalogue } from './installed-release-catalogue';
 import { useOnlineCatalogue } from './launcher-mode';
 import { ConfirmAction } from './confirm-action';
-import { allMods, modInventory, ModDetails, ModFilters } from './minecraft-mod-inventory';
-import { MinecraftJarImport } from './minecraft-jar-review';
-import { ModUpdates } from './minecraft-mod-updates';
-import { MinecraftModFolderPanel } from './minecraft-mod-folder';
+import { allMods, modInventory, ModDetails, ModFilters } from '../plugins/minecraft/mod-inventory';
+import { MinecraftJarImport } from '../plugins/minecraft/jar-review';
+import { ModUpdates } from '../plugins/minecraft/mod-updates';
+import { MinecraftModFolderPanel } from '../plugins/minecraft/mod-folder';
 import { OpenSourceReleaseReview, openSourceTarget, type OpenSourceReviewApi } from './open-source-release-review';
 import { CatalogInstallReview, ModrinthInstallReview } from './package-install-review';
 

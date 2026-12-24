@@ -105,5 +105,5 @@ removal, restart, session changes, generated XMCL arguments, desktop and command
 mounted controls. They provide no evidence of live Microsoft authorization or gameplay.
 
 ```sh
-bun test ./packages/launcher-core/test/minecraft-auth.test.ts ./packages/launcher-core/test/minecraft-accounts.test.ts ./apps/launcher/src/main/minecraft-secret-storage.test.ts ./apps/launcher/src/main/plugins/minecraft-accounts.test.ts ./apps/launcher/src/plugins/minecraft-account.test.tsx
+bun test ./packages/launcher-core/test/minecraft-auth.test.ts ./packages/launcher-core/test/minecraft-accounts.test.ts ./apps/launcher/src/main/minecraft-secret-storage.test.ts ./apps/launcher/src/main/plugins/minecraft-accounts.test.ts ./apps/launcher/src/plugins/minecraft/account.test.tsx
 ```

@@ -1,6 +1,6 @@
 # Visual novel reading journal
 
-Open an installed visual novel in **Library** and choose **Reading journal**. The journal works
+Open an installed visual novel in **Library** and choose **Reading journal**. The default Overview shows the saved status, route counts and rating for this installation. **Open journal** returns to its editor without revealing notes. The journal works
 offline for every engine. Each installation has its own journal, even when two editions share a title
 or a REZICS Subject. Renaming the game, changing its [catalog entry](visual-novel-catalog.md) and
 archiving then restoring the installation preserve the journal.
@@ -92,5 +92,5 @@ routes they care about. It never interprets save files or infers progress from p
 Run the offline store, desktop boundary and editor tests from the repository root.
 
 ```sh
-bun test ./packages/launcher-core/test/visual-novel-journal.test.ts ./apps/launcher/src/main/plugins/visual-novel-journal.test.ts ./apps/launcher/src/plugins/visual-novel-journal.test.tsx
+bun test ./packages/launcher-core/test/visual-novel-journal.test.ts ./apps/launcher/src/main/plugins/visual-novel-journal.test.ts ./apps/launcher/src/plugins/visual-novel/journal.test.tsx
 ```

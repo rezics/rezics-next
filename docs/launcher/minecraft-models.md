@@ -100,6 +100,6 @@ The [core tests](../../packages/launcher-core/test/minecraft-models.test.ts) exe
 service against local files, generated Fabric metadata, synthetic ZIPs and opaque fixture bytes.
 The [instance lifecycle tests](../../packages/launcher-core/test/instance-lifecycle.test.ts) cover model
 duplication, mixed-case paths, aliases, both world choices and retained pack originals.
-The [desktop tests](../../apps/launcher/src/plugins/minecraft-models.test.tsx) cover review, cancellation,
+The [desktop tests](../../apps/launcher/src/plugins/minecraft/models.test.tsx) cover review, cancellation,
 filtering, read-only entries and token handling. These checks do not launch Minecraft, verify real
 encrypted models or establish compatibility with a live multiplayer server.

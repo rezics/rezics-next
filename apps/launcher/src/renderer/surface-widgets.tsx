@@ -2,12 +2,13 @@ import type { Instance, MinecraftPreparation, SurfaceWidget } from '@rezics/laun
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { useCallback, useEffect } from 'react';
-import { MinecraftAccount, type MinecraftAccountApi } from '../plugins/minecraft-account';
-import { MinecraftPreparationPanel, type ReadPreparationApi } from '../plugins/minecraft-preparation';
-import { InspectionSummary } from '../plugins/visual-novel-inspection';
+import { MinecraftAccount, type MinecraftAccountApi } from '../plugins/minecraft/account';
+import { MinecraftPreparationPanel, type ReadPreparationApi } from '../plugins/minecraft/preparation';
+import { ReadingProgress } from '../plugins/visual-novel/reading-progress';
+import { InspectionSummary } from '../plugins/visual-novel/inspection';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending, useRemote } from './actions';
-import { MinecraftModFolderPanel } from './minecraft-mod-folder';
+import { MinecraftModFolderPanel } from '../plugins/minecraft/mod-folder';
 
 type WidgetApi = MinecraftAccountApi &
   ReadPreparationApi &
@@ -25,6 +26,8 @@ type WidgetApi = MinecraftAccountApi &
   >;
 
 export type WidgetHost = {
+  journals?: import('./library-model').ReadingIndex | undefined;
+  selectPanel: (panel: string, focusId: string) => void;
   api: WidgetApi;
   instance: Instance;
   running: boolean;
@@ -141,6 +144,8 @@ export function SurfaceWidgetView({ id, host }: { id: SurfaceWidget; host: Widge
       ) : (
         <ModFiles {...host} />
       );
+    case 'visual-novel.progress':
+      return <ReadingProgress {...host} />;
     case 'visual-novel.installation':
       return instance.kind === 'visual-novel' ? <NovelInstallation {...host} /> : null;
     case 'saves.history':

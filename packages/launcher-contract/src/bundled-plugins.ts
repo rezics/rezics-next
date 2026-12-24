@@ -151,7 +151,15 @@ export const minecraftPlugin = {
   collection: { id: 'rezics.minecraft', title: 'Minecraft' },
   createsInstance: true,
   contributesLocalImport: false,
-  gamePanels: { overview: 'overview', mods: 'game', models: 'game', packs: 'game', content: 'game', settings: 'game' },
+  gamePanels: {
+    overview: 'overview',
+    version: 'game',
+    mods: 'game',
+    models: 'game',
+    packs: 'game',
+    content: 'game',
+    settings: 'game',
+  },
   libraryPanels: [],
   observesGameSessions: false,
 } as const;
