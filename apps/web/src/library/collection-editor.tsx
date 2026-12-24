@@ -19,6 +19,7 @@ import { subjectHref } from '../subject/subject-href';
 import { pageText } from '../features/pages/shared';
 import { libraryTitleValue } from './title';
 import { CollectionMemberDetails, CollectionMemberNoteSaved } from './collection-member-row';
+import { CollectionMemberSummary } from './collection-member-details';
 import { CollectionNoteReader } from './collection-note-reader';
 import { SubjectCover } from './subject-row';
 import { collectionMemberRatio } from './collection-presentation';
@@ -198,7 +199,14 @@ export function CollectionSubjectList({
                 <Menu
                   title={actionsLabel}
                   trigger={
-                    <Button className="ui-touch-target" type="button" aria-label={actionsLabel} title={actionsLabel} size="icon" variant="ghost">
+                    <Button
+                      className="ui-touch-target"
+                      type="button"
+                      aria-label={actionsLabel}
+                      title={actionsLabel}
+                      size="icon"
+                      variant="ghost"
+                    >
                       <EllipsisIcon aria-hidden="true" />
                     </Button>
                   }
@@ -232,6 +240,7 @@ export function CollectionMemberList({
   onRemove,
   onCopy,
   renderApplications,
+  openApplications,
   typeRatios,
   listPresentations,
   comparisonDefinitions,
@@ -256,6 +265,7 @@ export function CollectionMemberList({
   onNoteChange?: (memberId: string, note: string) => void;
   onRemove?: (memberId: string) => void;
   onCopy?: (memberId: string) => void | Promise<void>;
+  openApplications?: ((memberId: string) => void) | undefined;
   renderApplications?: ((memberId: string) => ReactNode) | undefined;
   children?: ReactNode;
 }) {
@@ -266,21 +276,26 @@ export function CollectionMemberList({
     if (placement) {
       positionInput.current?.focus();
       positionInput.current?.select();
-    } else if (restore.current) {
-      const target = restore.current;
-      restore.current = null;
-      if (target.isConnected && !target.disabled) {
-        target.focus({ preventScroll: true });
-        target.scrollIntoView?.({ block: 'nearest' });
-      }
     }
   }, [placement]);
+  useLayoutEffect(() => {
+    if (!placement && restore.current) {
+      const target = restore.current;
+      restore.current = null;
+      if (target.isConnected) {
+        const row = target.closest('[data-member]');
+        const control = target.disabled ? row?.querySelector<HTMLButtonElement>('[data-member-position]') : target;
+        control?.focus({ preventScroll: true });
+        row?.scrollIntoView?.({ block: 'center' });
+      }
+    }
+  }, [placement, members]);
   function closePlacement() {
     restore.current = placement?.opener ?? null;
     setPlacement(undefined);
   }
   return (
-    <ul className="min-w-0 divide-y divide-border" data-collection-members aria-busy={busy}>
+    <ul className="@container/rows min-w-0 divide-y divide-border" data-collection-members aria-busy={busy}>
       {members.map((member, index) => {
         const localizedTitle = member.subject ? pageText(libraryTitleValue(member.subject.label), getLocale()) : null;
         const title = localizedTitle?.text ?? m.library_subject_unavailable();
@@ -289,17 +304,24 @@ export function CollectionMemberList({
         const actionLabel = (action: string) => `${action}: ${actionContext}`;
         const noteId = `collection-member-note-${member.id}`;
         const rowRatio = collectionMemberRatio(member.subject, typeRatios, listPresentations);
+        const applications = editing && member.subject ? renderApplications?.(member.id) : null;
         const landscape = rowRatio === '16:9' || rowRatio === '4:3';
         const columns = editing
           ? landscape
-            ? 'grid-cols-[auto_minmax(0,28%)_minmax(0,1fr)] sm:grid-cols-[auto_192px_minmax(0,1fr)]'
-            : 'grid-cols-[auto_72px_minmax(0,1fr)] sm:grid-cols-[auto_96px_minmax(0,1fr)]'
+            ? 'grid-cols-[auto_minmax(0,25%)_minmax(0,1fr)] @min-[44rem]/rows:grid-cols-[auto_120px_minmax(0,1fr)_auto]'
+            : 'grid-cols-[auto_64px_minmax(0,1fr)] @min-[44rem]/rows:grid-cols-[auto_64px_minmax(0,1fr)_auto]'
           : landscape
             ? 'grid-cols-[128px_minmax(0,1fr)] sm:grid-cols-[192px_minmax(0,1fr)]'
             : 'grid-cols-[72px_minmax(0,1fr)] sm:grid-cols-[96px_minmax(0,1fr)]';
         const moveUpAfter = index === 1 && firstPage ? null : index >= 2 ? members[index - 2]!.id : undefined;
         const movable = canMove && !!onMove && (firstPage || index !== 0) && members.length > (firstPage ? 1 : 2);
         const nextAfter = index < members.length - 1 ? members[index + 1]!.id : undefined;
+        function step(button: HTMLButtonElement, after: string | null | undefined) {
+          if (after === undefined || !onMove) return;
+          restore.current = button;
+          setPlacement(undefined);
+          onMove(member.id, after);
+        }
         const beginDrag = (event: DragEvent<HTMLElement>) => {
           event.dataTransfer.setData(dragType, member.id);
           event.dataTransfer.effectAllowed = 'move';
@@ -307,7 +329,7 @@ export function CollectionMemberList({
         return (
           <ListRow
             key={member.id}
-            className={`grid min-w-0 items-start gap-x-3 gap-y-2 ${columns} ${editing ? 'scroll-my-32 py-4 transition-colors focus-visible:outline-2 focus-visible:outline-ring sm:px-2' : 'py-2'} ${editing && selectedIds.has(member.id) ? 'bg-primary/5 ring-1 ring-inset ring-primary/50' : ''}`}
+            className={`grid min-w-0 items-start gap-x-3 gap-y-2 ${columns} ${editing ? 'scroll-my-32 gap-y-1 py-3 transition-colors focus:outline-2 focus:outline-ring sm:px-2 [&:has([data-collection-note-editor][open])_[data-collection-note-available]]:hidden' : 'py-2'} ${editing && selectedIds.has(member.id) ? 'bg-primary/5 ring-1 ring-inset ring-primary/50' : ''}`}
             data-member={member.id}
             tabIndex={editing ? -1 : undefined}
             aria-label={editing ? actionContext : undefined}
@@ -334,6 +356,7 @@ export function CollectionMemberList({
                   size="icon"
                   className="ui-touch-target text-sm font-semibold tabular-nums"
                   aria-label={actionLabel(m.rw_collections_move())}
+                  data-member-position
                   title={actionLabel(m.rw_collections_move())}
                   aria-expanded={placement?.id === member.id}
                   disabled={busy || !movable}
@@ -387,11 +410,19 @@ export function CollectionMemberList({
                 )}
               </ContentItemHeading>
               <ListRowControl data-content-item-slot="metadata">
-                <CollectionMemberDetails
-                  member={member}
-                  listPresentations={listPresentations}
-                  comparisonDefinitions={comparisonDefinitions}
-                />
+                {editing ? (
+                  <CollectionMemberSummary
+                    member={member}
+                    listPresentations={listPresentations}
+                    comparisonDefinitions={comparisonDefinitions}
+                  />
+                ) : (
+                  <CollectionMemberDetails
+                    member={member}
+                    listPresentations={listPresentations}
+                    comparisonDefinitions={comparisonDefinitions}
+                  />
+                )}
               </ListRowControl>
             </div>
             {editing && placement?.id === member.id && movable ? (
@@ -434,25 +465,25 @@ export function CollectionMemberList({
                       disabled={busy}
                     />
                   </Field>
-                  <Button
-                    size="sm"
-                    type="submit"
-                    variant="outline"
-                    className="ui-control-sm"
-                    disabled={busy}
-                  >
+                  <Button size="sm" type="submit" variant="outline" className="ui-control-sm" disabled={busy}>
                     {m.rw_collections_move()}
                   </Button>
                 </form>
+                {onBoundaryMove ? (
+                  <p className="mt-2 text-sm text-muted-foreground">{m.library_collection_boundary_help()}</p>
+                ) : null}
               </ListRowControl>
             ) : null}
-            {editing && member.subject ? (
-              <ListRowControl
-                data-content-item-slot="preview"
-                className="col-span-full min-w-0 sm:col-span-2 sm:col-start-2"
-              >
+            {!editing && member.subject && member.note ? (
+              <CollectionNoteReader note={member.note} occurrence={actionContext} className="col-start-2" />
+            ) : null}
+            <ListRowControl
+              data-content-item-slot="actions"
+              className={`flex min-w-0 flex-wrap items-center gap-1 ${editing ? 'col-span-full @min-[44rem]/rows:not-has-[details[open]]:col-start-4 @min-[44rem]/rows:not-has-[details[open]]:row-start-1' : 'col-start-2'}`}
+            >
+              {editing && member.subject ? (
                 <details
-                  className="peer min-w-0"
+                  className="min-w-0 open:basis-full"
                   data-collection-note-editor
                   open={textSubmitted && !!collectionTextIssue('note', member.note) ? true : undefined}
                 >
@@ -480,20 +511,9 @@ export function CollectionMemberList({
                     <CollectionTextInputHelp id={noteId} field="note" value={member.note} submitted={textSubmitted} />
                   </Field>
                 </details>
-                {member.note ? (
-                  <p className="line-clamp-2 text-sm text-muted-foreground wrap-anywhere peer-open:hidden">{member.note}</p>
-                ) : null}
-                {savedNoteIds.has(member.id) ? <CollectionMemberNoteSaved memberId={member.id} /> : null}
-              </ListRowControl>
-            ) : member.subject && member.note ? (
-              <CollectionNoteReader note={member.note} occurrence={actionContext} className="col-start-2" />
-            ) : null}
-            <ListRowControl
-              data-content-item-slot="actions"
-              className={`flex min-w-0 flex-wrap items-center gap-2 ${editing ? 'col-span-full sm:col-span-2 sm:col-start-2' : 'col-start-2'}`}
-            >
-              {editing && member.subject ? renderApplications?.(member.id) : null}
-              {member.subject && (onCopy || (editing && onBoundaryMove)) ? (
+              ) : null}
+              {savedNoteIds.has(member.id) ? <CollectionMemberNoteSaved memberId={member.id} /> : null}
+              {member.subject && (onCopy || openApplications || (editing && onBoundaryMove)) ? (
                 <Menu
                   title={actionLabel(m.library_collection_actions())}
                   trigger={
@@ -519,6 +539,16 @@ export function CollectionMemberList({
                           },
                         ]
                       : []),
+                    ...(openApplications
+                      ? [
+                          {
+                            type: 'item' as const,
+                            label: m.collection_applications(),
+                            disabled: busy,
+                            onSelect: () => openApplications(member.id),
+                          },
+                        ]
+                      : []),
                     ...(editing && onBoundaryMove
                       ? [
                           {
@@ -539,7 +569,7 @@ export function CollectionMemberList({
                 />
               ) : null}
               {editing ? (
-                <div className="ms-auto flex items-center gap-2 sm:ms-0">
+                <div className="ms-auto flex items-center gap-2">
                   <Button
                     className="ui-touch-target"
                     type="button"
@@ -548,7 +578,7 @@ export function CollectionMemberList({
                     aria-label={actionLabel(m.library_member_move_up())}
                     title={actionLabel(m.library_member_move_up())}
                     disabled={busy || !movable || moveUpAfter === undefined}
-                    onClick={() => moveUpAfter !== undefined && onMove?.(member.id, moveUpAfter)}
+                    onClick={(event) => step(event.currentTarget, moveUpAfter)}
                   >
                     <ArrowUpIcon aria-hidden="true" />
                   </Button>
@@ -560,7 +590,7 @@ export function CollectionMemberList({
                     aria-label={actionLabel(m.library_member_move_down())}
                     title={actionLabel(m.library_member_move_down())}
                     disabled={busy || !movable || nextAfter === undefined}
-                    onClick={() => nextAfter !== undefined && onMove?.(member.id, nextAfter)}
+                    onClick={(event) => step(event.currentTarget, nextAfter)}
                   >
                     <ArrowDownIcon aria-hidden="true" />
                   </Button>
@@ -579,6 +609,7 @@ export function CollectionMemberList({
                 </div>
               ) : null}
             </ListRowControl>
+            {applications ? <ListRowControl className="col-span-full">{applications}</ListRowControl> : null}
           </ListRow>
         );
       })}

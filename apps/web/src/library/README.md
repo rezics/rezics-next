@@ -785,6 +785,19 @@ Expose Edit beside Add items when the current reader can edit. Keep deletion in 
 the draft visibility beside Save, including the original audience when it changes. Each note stays beside
 its own item. The editor replaces its preview while open.
 
+Item details admit editing only from a current occurrence with a native ID. Match that ID again on the
+owner read and open its note beside the position control. Cancel and Back share the same dirty-draft
+guard. Restore the original row on discard and the latest edited row on confirmed readback. A missing
+occurrence never redirects focus to a different copy of the same work.
+
+The draft tracks the occurrence IDs the curator moved. The save plan places those rows in final order
+after their new predecessors. Moving one work to the end of a page sends one member move. Rebuilding a
+conflicted draft keeps only its remaining moves. The independent parent revision check still runs first.
+
+Only a public, unfiltered `publicMemberWindow` can supply Public view. Render the anonymous page as an
+ordered list with the shared reader. Keep viewer facts, private controls and draft data out of that list.
+Leave independent owner commands mounted while hidden so a pending outcome survives the round trip.
+
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.
 The current page alone supplies selection and positions. Repeated Subjects keep separate occurrence IDs and notes.
@@ -805,6 +818,8 @@ An interrupted Save focuses its results. Review against latest keeps the propose
 before another Save.
 
 The [Collection Editor stories](../stories/library/collections/collection-editor.stories.tsx) use local commands.
+Try CurateRepeats to move the second Snow Country after Kokoro. RepeatedItemReturn compares the result
+with a separate anonymous read and returns to the same item.
 Try Selection with long notes beside an unavailable work, SelectedRemoval to cancel or confirm,
 RemovalAndUndo to restore one repeat, ExpiredUndo for refusal and StaleNote to review concurrent edits.
 

@@ -320,7 +320,15 @@ Decision: Collection title/description/occurrence-note inputs explain native lim
 
 Decision: Collection description and occurrence-note readers retain a focused collapsed disclosure through resize until deliberate blur remeasures its need; expanded text keeps its collapse action, and occurrence expansion remains parent-authoritative when controlled.
 
-Decision: ordinary curated drafts guard page departure against the loaded edit baseline; unresolved commands offer only Stay, confirmed saves clear loss guidance even if refresh fails, and explicit editor Cancel/reload keep their existing behavior.
+Curated drafts compare departure against the loaded edit baseline. Cancel and Back both offer Stay or Leave
+when changes would be lost. An unchanged draft closes directly. Unresolved commands offer only Stay, and
+confirmed saves clear loss guidance even if refresh fails.
+
+Item details can open an admitted edit on the same occurrence. A page move addresses the chosen occurrence
+directly, even when it crosses another copy of that work. Review names its old and new positions on this page.
+Cancel returns to the original occurrence. After saving, return to the edited occurrence on a refreshed page
+only when it is still disclosed. Public view shows the current anonymous page in its original list order.
+Keep private viewer facts, undisclosed members, owner counts and command controls outside that view.
 
 A confirmed save closes the editor. The result belongs to that visit and the matching refreshed
 Collection. A refresh failure leaves the confirmed outcomes visible and offers a read-only retry.
