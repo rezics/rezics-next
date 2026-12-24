@@ -101,16 +101,16 @@ async function journey(canvasElement: HTMLElement) {
   const full = canvasElement.querySelector('[aria-labelledby="full-books-title"]') as HTMLElement;
   await expect(within(ready).getByRole('heading', { level: 2 })).toHaveAttribute('id', 'ready-books-title');
   await expect(within(full).getByRole('heading', { level: 1 })).toHaveAttribute('id', 'full-books-title');
-  await expect(within(ready).getByRole('link', { name: m.home_see_all() })).toHaveAttribute(
+  await expect(within(within(ready).getByRole('heading', { level: 2 })).getByRole('link')).toHaveAttribute(
     'href',
     typeListHref(locale, target, 'ready-books'),
   );
-  await expect(within(ready).getByRole('link', { name: m.library_more() })).toHaveAttribute(
+  await expect(within(ready).getByRole('link', { name: m.library_next_page() })).toHaveAttribute(
     'href',
     typeListHref(locale, target, 'ready-books', cursor),
   );
-  await expect(within(full).queryByRole('link', { name: m.home_see_all() })).toBeNull();
-  await expect(within(full).getByRole('link', { name: m.library_more() })).toHaveAttribute(
+  await expect(within(within(full).getByRole('heading', { level: 1 })).queryByRole('link')).toBeNull();
+  await expect(within(full).getByRole('link', { name: m.library_next_page() })).toHaveAttribute(
     'href',
     typeListHref(locale, target, 'full-books', cursor),
   );

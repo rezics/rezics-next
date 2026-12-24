@@ -61,7 +61,7 @@ function EntryLookup({
   const options = { locale };
   const selection = editor && { ...editor, id: hit?.id, locale, current, returnToLookup };
   const entry = !disabled && hit && { id: hit.id, label: hit.title };
-  const href = disabled ? searchPageHref(locale) : encyclopediaSearchHref(locale, draft);
+  const href = disabled || !draft.trim() ? searchPageHref(locale) : encyclopediaSearchHref(locale, draft);
   const prefix = draft.trim();
   const status = disabled
     ? m.search_suggestions_unavailable({}, options)
@@ -89,7 +89,7 @@ function EntryLookup({
           <div
             ref={picker}
             className="col-span-full row-start-2 min-w-0"
-            onInputCapture={(event) => {
+            onChange={(event) => {
               if (!(event.target instanceof HTMLInputElement) || !current()) return;
               // The picker owns its input. Retire old destinations immediately, before its next debounced read.
               setHit(undefined);
@@ -126,7 +126,7 @@ function EntryLookup({
                 if (!current()) return;
                 setHit(selected);
                 if (selected) {
-                  setDraft('');
+                  setDraft(selected.title);
                   setNotice('');
                 }
               }}
@@ -152,7 +152,7 @@ function EntryLookup({
               void router.navigate({ href });
             }}
           >
-            {m.header_search_global({}, options)}
+            {disabled || draft.trim() ? m.header_search_global({}, options) : m.search_heading({}, options)}
           </a>
         )}
       </div>
@@ -203,7 +203,16 @@ function EntryLookup({
   );
 }
 
-function EditorialLinks({ locale, signedIn }: { locale: Locale; signedIn: boolean }) {
+function GuideLink({ locale }: { locale: Locale }) {
+  return (
+    <ShellPathLink className={action} href={`/${locale}/catalogue/definitions`} path="/catalogue/definitions">
+      <BookOpen aria-hidden="true" />
+      {m.guide_title({}, { locale })}
+    </ShellPathLink>
+  );
+}
+
+function EditorialLinks({ locale }: { locale: Locale }) {
   const create = useOperation('subject.create');
   const review = useOperation('provider_review.list');
   const following = useOperation('follow.list');
@@ -213,41 +222,34 @@ function EditorialLinks({ locale, signedIn }: { locale: Locale; signedIn: boolea
       className="grid min-w-0 content-start gap-0.5 border-t border-border pt-3 lg:border-s lg:border-t-0 lg:ps-5 lg:pt-0"
       aria-label={m.contribute_title({}, options)}
     >
-      {signedIn && following && (
+      {following && (
         <a className={action} href={`/${locale}/library/following?kind=subject`}>
           <BookMarked aria-hidden="true" />
           {m.rwfollowdesk_title({}, options)}
         </a>
       )}
-      {signedIn && review && (
+      {review && (
         <ShellPathLink className={action} href={`/${locale}/imports/review`} path="/imports/review">
           <ListChecks aria-hidden="true" />
           {m.prq_title({}, options)}
           <ChevronRight className="ms-auto rtl:rotate-180" aria-hidden="true" />
         </ShellPathLink>
       )}
-      {signedIn && create && (
+      {create && (
         <ShellPathLink className={action} href={`/${locale}/catalogue/new`} path="/catalogue/new">
           <FilePlus2 aria-hidden="true" />
           {m.contribute_create({}, options)}
         </ShellPathLink>
       )}
-      {signedIn && (
-        <ShellPathLink className={action} href={`/${locale}/my/contexts`} path="/my/contexts">
-          <LibraryBig aria-hidden="true" />
-          {m.ctxw_title({}, options)}
-        </ShellPathLink>
-      )}
-      {signedIn && (
-        <ShellPathLink className={action} href={`/${locale}/my/withdrawn-proposals`} path="/my/withdrawn-proposals">
-          <RotateCcw aria-hidden="true" />
-          {m.proposal_recovery_find({}, options)}
-        </ShellPathLink>
-      )}
-      <ShellPathLink className={action} href={`/${locale}/catalogue/definitions`} path="/catalogue/definitions">
-        <BookOpen aria-hidden="true" />
-        {m.guide_title({}, options)}
+      <ShellPathLink className={action} href={`/${locale}/my/contexts`} path="/my/contexts">
+        <LibraryBig aria-hidden="true" />
+        {m.ctxw_title({}, options)}
       </ShellPathLink>
+      <ShellPathLink className={action} href={`/${locale}/my/withdrawn-proposals`} path="/my/withdrawn-proposals">
+        <RotateCcw aria-hidden="true" />
+        {m.proposal_recovery_find({}, options)}
+      </ShellPathLink>
+      <GuideLink locale={locale} />
     </nav>
   );
 }
@@ -264,8 +266,16 @@ export function Encyclopedia({ locale, result }: { locale: Locale; result: Route
     lookup.current = { isCurrent: visit.current, id: lookup.current.id + 1 };
   return (
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-6">
-      <PageHeading>{m.wikidesk_title({}, { locale })}</PageHeading>
-      <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(14rem,32%)] lg:gap-8">
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <PageHeading>{m.wikidesk_title({}, { locale })}</PageHeading>
+        {!signedIn && <GuideLink locale={locale} />}
+      </div>
+      <div
+        className={cn(
+          'grid min-w-0 items-start gap-4',
+          signedIn && 'lg:grid-cols-[minmax(0,1fr)_minmax(14rem,32%)] lg:gap-8',
+        )}
+      >
         <EntryLookup
           key={JSON.stringify([locale, session.state, visit.reader, visit.generation, signedIn, lookup.current.id])}
           locale={locale}
@@ -274,9 +284,9 @@ export function Encyclopedia({ locale, result }: { locale: Locale; result: Route
           disabled={!signedIn && (session.state !== 'signed-out' || !!visit.reader)}
           current={visit.current}
         />
-        <EditorialLinks locale={locale} signedIn={signedIn} />
+        {signedIn && <EditorialLinks locale={locale} />}
       </div>
-      <CatalogueLists result={result} locale={locale} hostHref={`/${locale}/catalogue`} />
+      <CatalogueLists directory result={result} locale={locale} hostHref={`/${locale}/catalogue`} />
     </div>
   );
 }

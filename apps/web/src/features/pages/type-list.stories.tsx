@@ -18,7 +18,7 @@ const document: CompositionDocument = {
         id: 'selected-books',
         types: ['schema:Book'],
         sort: 'name',
-        limit: 24,
+        limit: 5,
         title: {
           de: 'Lange Bücher',
           en: 'Long books',
@@ -29,7 +29,7 @@ const document: CompositionDocument = {
           'zh-Hans': '长篇书籍',
           'zh-Hant': '長篇書籍',
         },
-        filter: { statement: { property: 'schema:wordCount', range: { gte: 1000001, unit: '1' } } },
+        filter: { statement: { property: 'schema:wordCount', range: { gte: 80000, unit: '1' } } },
       },
     },
   ],
@@ -39,17 +39,24 @@ const node = 'selected-books';
 const first = {
   id: '018f0000-0000-7000-8000-00a000000001',
   type: 'schema:Book',
-  labels: { en: 'The Long Journey' },
+  labels: { en: 'The Crossing' },
   summary: null,
 };
-const last = { ...first, id: '018f0000-0000-7000-8000-00a000000002', labels: { en: 'Winter Chronicle' } };
+const last = { ...first, id: '018f0000-0000-7000-8000-00a000000002', labels: { en: 'White Teeth' } };
 const previewRows = [
-  first,
-  ...['These Quiet Years', 'Through the Valley', 'Under the Orchard', 'When the Tide Returns'].map((title, index) => ({
+  { ...first, facts: { 'schema:datePublished': [{ kind: 'time', year: 1994 }] } },
+  {
     ...first,
-    id: `018f0000-0000-7000-8000-00a00000000${index + 3}`,
-    labels: { en: title },
-  })),
+    id: '018f0000-0000-7000-8000-00a000000006',
+    facts: { 'schema:datePublished': [{ kind: 'time', year: 2015 }] },
+  },
+  ...['The Left Hand of Darkness', 'The Long Way to a Small, Angry Planet', 'The Name of the Rose'].map(
+    (title, index) => ({
+      ...first,
+      id: `018f0000-0000-7000-8000-00a00000000${index + 3}`,
+      labels: { en: title },
+    }),
+  ),
 ];
 
 function State({ state }: { state: 'preview' | 'continued' | 'sparse' | 'unavailable' }) {
@@ -112,19 +119,23 @@ export const FilteredPreview: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const list = await view.findByRole('list');
-    await expect(
-      within(list)
-        .getAllByRole('listitem')
-        .map((item) => item.querySelector('h3')?.textContent),
-    ).toEqual(previewRows.map((row) => row.labels.en));
-    await expect(canvasElement.querySelectorAll('[data-slot="cover-card"]')).toHaveLength(previewRows.length);
-    const more = await view.findByRole('link', { name: m.library_more() });
+    const rows = within(list).getAllByRole('listitem');
+    await expect(rows).toHaveLength(previewRows.length);
+    for (const [index, entry] of previewRows.entries()) {
+      await expect(within(rows[index]!).getByRole('heading')).toHaveTextContent(entry.labels.en);
+    }
+    await expect(rows[0]).toHaveTextContent('1994');
+    await expect(rows[1]).toHaveTextContent('2015');
+    const more = await view.findByRole('link', { name: m.library_next_page() });
     const url = new URL(more.getAttribute('href')!, 'https://rezics.com');
     await expect(url.pathname.endsWith('/search/list')).toBe(true);
     await expect(JSON.parse(url.searchParams.get('page')!)).toEqual(target);
     await expect(url.searchParams.get('list')).toBe(node);
     await expect(url.searchParams.get('cursor')).toBe('native-page-two');
-    await view.findByRole('link', { name: m.home_see_all() });
+    await expect(within(view.getByRole('heading', { level: 2 })).getByRole('link')).toHaveAttribute(
+      'href',
+      url.pathname + '?' + new URLSearchParams({ list: node, page: JSON.stringify(target) }),
+    );
   },
 };
 
@@ -136,8 +147,8 @@ export const ContinuedFullList: Story = {
     const region = view.getByRole('region', { name: heading.textContent ?? '' });
     await expect(region).toHaveAttribute('data-slot', 'type-list');
     await expect(region).toHaveAttribute('tabindex', '-1');
-    await view.findByRole('link', { name: 'Winter Chronicle' });
-    await expect(view.queryByRole('link', { name: m.library_more() })).toBeNull();
+    await view.findByRole('link', { name: /White Teeth/ });
+    await expect(view.queryByRole('link', { name: m.library_next_page() })).toBeNull();
   },
 };
 
@@ -157,7 +168,7 @@ export const SparseContinuation: Story = {
     const view = within(canvasElement);
     await expect(await view.findByRole('status')).toHaveTextContent(m.public_read_sparse());
     await expect(view.queryByText(m.search_no_results())).toBeNull();
-    const more = await view.findByRole('link', { name: m.library_more() });
+    const more = await view.findByRole('link', { name: m.library_next_page() });
     const url = new URL(more.getAttribute('href')!, 'https://rezics.com');
     await expect(url.searchParams.get('cursor')).toBe('native-page-three');
   },

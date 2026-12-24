@@ -22,6 +22,7 @@ import {
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { subjectHref } from '../../subject/subject-href';
+import { CatalogueTargetLink } from '../pages/catalogue-list-context/secondary';
 import { publicationHref } from './definition-publication/model';
 import { unitSymbols } from './statement-editor';
 import { DefinitionMeaning as Meaning } from './definition-meaning';
@@ -572,12 +573,7 @@ function GuideFields({
         {properties.length > 1 && (
           <Field className="min-w-0 sm:max-w-sm">
             <FieldLabel htmlFor={inputId}>{m.rwguilder_filter({}, o)}</FieldLabel>
-            <Input
-              id={inputId}
-              type="search"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-            />
+            <Input id={inputId} type="search" value={filter} onChange={(event) => setFilter(event.target.value)} />
           </Field>
         )}
       </div>
@@ -592,7 +588,8 @@ function GuideFields({
               <ContentItemFrame as="div" className="min-w-0 rounded-none bg-transparent py-1">
                 {release.properties[id] ? (
                   <ContentItemTitleLink
-                    className={cn(linkClassName, 'w-full min-w-0 flex-wrap justify-between gap-x-3 gap-y-1')}
+                    as={CatalogueTargetLink}
+                    className="flex min-h-11 w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-3 py-2 text-sm font-medium text-primary before:inset-0 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                     href={definitionGuideHref(locale, { ...address, property: id })}
                   >
                     <Meaning values={release.properties[id]?.labels} locale={locale} />
@@ -921,6 +918,7 @@ function ActiveGuide({
             <FieldLabel htmlFor={prefixId}>{m.guide_prefix_label({}, o)}</FieldLabel>
             <Input
               id={prefixId}
+              className="max-sm:placeholder:text-transparent"
               maxLength={512}
               value={search.draft}
               placeholder={m.guide_prefix_placeholder({}, o)}
@@ -1263,14 +1261,11 @@ export function DefinitionGuideContent({
           <a className={cn(linkClassName, 'px-0 text-sm')} href={back ?? `/${locale}/catalogue/new`}>
             {back ? m.guide_back({}, o) : m.catalogue_create_title({}, o)}
           </a>
-          <a className={cn(linkClassName, 'px-0 text-sm')} href={publicationHref(locale)}>
-            {m.definition_publication_title({}, o)}
-          </a>
         </div>
         <PageHeading tabIndex={-1} className={recoveryClassName}>
           {m.guide_title({}, o)}
         </PageHeading>
-        {!comparison && (
+        {!comparison && !address.type && (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.guide_intro({}, o)}</p>
         )}
       </header>
@@ -1341,15 +1336,6 @@ export function DefinitionGuideContent({
               {m.guide_digest({}, o)}: <code>{release.digest}</code>
             </p>
           </details>
-          <div className="flex flex-wrap items-center gap-x-3 text-sm">
-            <a
-              className={linkClassName}
-              href={definitionGuideHref(locale, { ...address, type: selected || undefined, property, release: undefined })}
-            >
-              {m.guide_active({}, o)}
-            </a>
-            {field && property && <CompareCurrentLink address={address} locale={locale} />}
-          </div>
           {types.length === 0 ? (
             <p role="status" tabIndex={-1} data-guide-recovery className={recoveryClassName}>
               {m.guide_empty({}, o)}
@@ -1456,8 +1442,25 @@ export function DefinitionGuideContent({
               )}
             </section>
           )}
+          <div className="flex flex-wrap items-center gap-x-3 text-sm">
+            <a
+              className={linkClassName}
+              href={definitionGuideHref(locale, {
+                ...address,
+                type: selected || undefined,
+                property,
+                release: undefined,
+              })}
+            >
+              {m.guide_active({}, o)}
+            </a>
+            {field && property && <CompareCurrentLink address={address} locale={locale} />}
+          </div>
         </>
       )}
+      <a className={cn(linkClassName, 'px-0 text-sm')} href={publicationHref(locale)}>
+        {m.definition_publication_title({}, o)}
+      </a>
       {back && read?.ok && (
         <footer className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t pt-4">
           <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">{m.rwguilder_draft({}, o)}</p>

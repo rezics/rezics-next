@@ -17,10 +17,12 @@ export function CatalogueLists({
   result,
   locale,
   hostHref,
+  directory = false,
 }: {
   result?: RoutePageLoad | undefined;
   locale: string;
   hostHref: string;
+  directory?: boolean;
 }) {
   const o = { locale: locale as never };
   const page = result?.kind === 'page' ? result.page : undefined;
@@ -33,7 +35,7 @@ export function CatalogueLists({
     result?.kind === 'rejected' || result?.kind === 'unavailable' || result?.kind === 'preparing' ? result : undefined;
   return (
     <section aria-labelledby="home-catalogue" className="min-w-0 space-y-5 border-t border-border pt-6">
-      <h2 id="home-catalogue" className="text-xl font-semibold sm:text-2xl">
+      <h2 id="home-catalogue" className={directory ? 'sr-only' : 'text-xl font-semibold sm:text-2xl'}>
         {m.home_catalogue({}, o)}
       </h2>
       {page && lists.length ? (
@@ -66,12 +68,14 @@ export function CatalogueLists({
           ) : null}
         </div>
       )}
-      <a
-        href={searchPageHref(locale)}
-        className="inline-flex ui-touch-target min-h-9 max-w-full items-center whitespace-normal text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
-      >
-        {m.search_heading({}, o)}
-      </a>
+      {!directory && (
+        <a
+          href={searchPageHref(locale)}
+          className="inline-flex ui-touch-target min-h-9 max-w-full items-center whitespace-normal text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {m.search_heading({}, o)}
+        </a>
+      )}
     </section>
   );
 }
