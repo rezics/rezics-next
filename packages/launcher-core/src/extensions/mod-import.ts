@@ -161,7 +161,7 @@ async function inspectPair(directory: string, entry: ImportStage, committed: boo
   return { temp, file, stage, target };
 }
 
-async function removeVerified(
+export async function removeVerified(
   path: string,
   expected: NonNullable<Awaited<ReturnType<typeof importInfo>>>,
   links: number,
@@ -210,7 +210,9 @@ async function reconcile(access: LoaderAccess, directory: string, receipt: Impor
 
 export async function recoverImport(access: LoaderAccess, directory: string) {
   const receipt = await readImport(access, directory);
-  if (receipt) await reconcile(access, directory, receipt);
+  if (!receipt) return;
+  await reconcile(access, directory, receipt);
+  return { kind: 'import' as const, completed: receipt.committed, count: receipt.entries.length };
 }
 
 export async function prepareImport(

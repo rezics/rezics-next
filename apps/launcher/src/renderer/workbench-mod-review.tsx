@@ -108,7 +108,37 @@ export function ChangeReview({
         <h3 tabIndex={-1} ref={title}>
           {headline(action)}
         </h3>
-        <p className="text-sm">{review.change}</p>
+        {review.rename ? (
+          <>
+            <dl className="grid gap-1 text-sm">
+              <div>
+                <dt className="muted">Current file</dt>
+                <dd>
+                  <bdi>
+                    {review.rename.directory}/{review.rename.from}
+                  </bdi>
+                </dd>
+              </div>
+              <div>
+                <dt className="muted">After applying</dt>
+                <dd>
+                  <bdi>
+                    {review.rename.directory}/{review.rename.to}
+                  </bdi>
+                </dd>
+              </div>
+            </dl>
+            <p className="muted">
+              The file stays in place. Choose {action?.action === 'toggle' && action.enabled ? 'Disable' : 'Enable'} to
+              reverse this rename.
+            </p>
+            <NativeDisclosure label="SHA-256 checksum">
+              <code className="select-text text-xs">{review.rename.sha256}</code>
+            </NativeDisclosure>
+          </>
+        ) : (
+          <p className="text-sm">{review.change}</p>
+        )}
       </div>
       <ImportedFiles review={review} />
       {review.before !== undefined && review.after !== undefined && (

@@ -9,6 +9,7 @@ import { pipeline } from 'node:stream/promises';
 import { ZipFile } from 'yazl';
 import { commitImport, stagePath } from '../src/extensions/mod-files.ts';
 import { inspectImport, prepareImport, publishImport } from '../src/extensions/mod-import.ts';
+import { prepareToggle } from '../src/extensions/mod-toggle.ts';
 import { planModChange, readLoader, type LoaderAccess } from '../src/extensions/mods.ts';
 import { Workbench } from '../src/extensions/workbench.ts';
 
@@ -203,6 +204,44 @@ test('a loader that accepts ZIPs keeps the selected file intact and reserves dis
   ).publish();
   await expect(planModChange(access, request)).rejects.toThrow('new file name');
   expect(await readdir(directory)).toEqual(['collection.ZIP.disabled']);
+});
+
+test('interrupted toggles keep the reviewed file and never unlink an outside replacement', async () => {
+  for (const stop of ['before', 'pair', 'after', 'replaced']) {
+    const { access, directory } = await fixture();
+    access.loader = {
+      id: 'packs',
+      title: 'Packs',
+      strategy: 'rename',
+      game: loader.game,
+      directory: loader.directory,
+      extensions: ['.pak'],
+    };
+    await mkdir(directory, { recursive: true });
+    const source = join(directory, 'sky.pak');
+    const target = source + '.disabled';
+    await writeFile(source, 'sky');
+    await prepareToggle(access, directory, 'sky.pak', false, sha('sky'));
+    if (stop !== 'before') await link(source, target);
+    if (stop === 'after') await unlink(source);
+    if (stop === 'replaced') {
+      await unlink(target);
+      await writeFile(target, 'sky');
+      await expect(readLoader(access, selection)).rejects.toThrow('recovery stopped');
+      expect(await text(source)).toBe('sky');
+      expect(await text(target)).toBe('sky');
+      await unlink(target);
+    }
+    const { view } = await readLoader(access, selection);
+    expect(view.recovery).toEqual({
+      kind: 'toggle',
+      name: 'sky.pak',
+      completed: stop === 'after',
+      enabled: stop !== 'after',
+    });
+    expect(await readdir(directory)).toEqual([stop === 'after' ? 'sky.pak.disabled' : 'sky.pak']);
+    expect((await readLoader(access, selection)).view.recovery).toBeUndefined();
+  }
 });
 
 test('content edits, linked game files and a relocated save root block stale mutations', async () => {

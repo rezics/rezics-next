@@ -192,6 +192,9 @@ export type LoaderState = LoaderSelection & {
   extensions?: string[];
   roots?: LoaderRoot[];
   restore?: 'available' | 'changed' | 'missing';
+  recovery?:
+    | { kind: 'toggle'; name: string; enabled: boolean; completed: boolean }
+    | { kind: 'import'; count: number; completed: boolean };
   mods: ModFile[];
   revision: string;
   orderable: boolean;
@@ -203,6 +206,7 @@ export type ModAction =
 export type ModRequest = LoaderSelection & ModAction;
 export type ModReview = LoaderState & {
   change: string;
+  rename?: { directory: string; from: string; to: string; sha256: string };
   before?: string;
   after?: string;
   imports?: { name: string; directory?: string; bytes: number; sha256: string }[];
