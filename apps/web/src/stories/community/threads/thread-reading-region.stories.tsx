@@ -66,6 +66,23 @@ export const LongDocument: Story = {
     const document = canvasElement.querySelector('[data-slot="document-body"]');
     await expect(document).not.toBeNull();
     await expect(document?.className).not.toContain('line-clamp');
+
+    // Repeat from the reader itself to catch a stale return to the previous visit's offscreen link.
+    for (const label of ['Notes', 'Harbour']) {
+      const heading = canvas.getByRole('heading', { name: label, level: 2 });
+      await userEvent.click(canvas.getByRole('button', { name: m.post_sections_title() }));
+      const outline = await screen.findByRole('navigation', { name: m.post_sections_title() });
+      await userEvent.click(
+        within(outline).getByRole('button', { name: m.post_sections_entry({ level: 2, label }) }),
+      );
+      await waitFor(() => expect(heading).toHaveFocus());
+      if (label === 'Notes') {
+        await userEvent.tab();
+        await expect(canvas.getByRole('link', { name: 'field notebook' })).toHaveFocus();
+      }
+      await userEvent.click(canvas.getByRole('button', { name: m.post_sections_return() }));
+      await expect(heading.closest('[data-slot="post-reading-body"]')).toHaveFocus();
+    }
   },
 };
 export const SignedOut: Story = {

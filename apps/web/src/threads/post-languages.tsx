@@ -298,7 +298,6 @@ function Visit({
                 documentLanguage={pin.language}
                 translationRevisionId={pin.revisionId}
                 toolsHeading={toolsHeading}
-                pinDocumentTools={!toolsHeading}
                 locale={locale}
                 mentions={page.mentions}
                 readerIdentity={page}

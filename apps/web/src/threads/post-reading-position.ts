@@ -64,7 +64,6 @@ export type ReadingMove = 'jumped' | 'returned' | 'unavailable' | null;
 /** Bounded target lookups and one deferred action, completed only after the responsive modal releases focus. */
 export class PostReadingPosition {
   private root: HTMLElement | null = null;
-  private controls: HTMLElement | null = null;
   private targets = new Map<number, HTMLHeadingElement>();
   private referenceTargets = new Map<number, HTMLAnchorElement>();
   private previous: Bookmark | null = null;
@@ -82,9 +81,6 @@ export class PostReadingPosition {
   setRoot(element: HTMLElement | null) {
     this.root = element;
   }
-  setControls(element: HTMLElement | null) {
-    this.controls = element;
-  }
   connect() {
     this.connected = true;
     return () => {
@@ -101,7 +97,6 @@ export class PostReadingPosition {
   private clear() {
     this.targets.clear();
     this.referenceTargets.clear();
-    this.controls = null;
     this.previous = null;
     this.opening = null;
     this.readingFocus = null;
@@ -240,18 +235,12 @@ export class PostReadingPosition {
   }
   private focusReader() {
     if (!this.isCurrent()) return;
+    // A return to the reader ends the previous jump. Its destination must not seed the next bookmark.
+    this.readingFocus = null;
     this.root?.focus({ preventScroll: true });
   }
   private scrollAndFocus(target: HTMLElement, focusBlock = false) {
-    // Reserve the existing shell offset plus the local sticky launcher and a wrapping Return row.
-    const margin = target.style.scrollMarginBlockStart;
-    const height = this.controls?.getBoundingClientRect().height ?? 0;
-    target.style.scrollMarginBlockStart = `calc(6rem + ${Math.ceil(height)}px + 4rem)`;
-    try {
-      target.scrollIntoView({ block: 'start', behavior: 'instant' });
-    } finally {
-      target.style.scrollMarginBlockStart = margin;
-    }
+    target.scrollIntoView({ block: 'start', behavior: 'instant' });
     if (!this.live(target)) return;
     const temporaryTabIndex = focusBlock && !target.hasAttribute('tabindex');
     if (temporaryTabIndex) target.tabIndex = -1;
