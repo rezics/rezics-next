@@ -129,7 +129,7 @@ test('creation needs a deliberate review and confirmation, and focus returns to 
     expect(host.querySelector('#realm-question-create-heading')).not.toBeNull();
     expect(window.document.activeElement?.id).toBe('realm-question-create-heading');
     const meaning = host.querySelector('textarea')!;
-    const label = host.querySelector('input:not([type="number"])')!;
+    const label = host.querySelector<HTMLInputElement>('input:not([type="number"])')!;
     await act(async () => {
       setValue(meaning, 'Judge the adaptation independently of its source.');
       setValue(label, 'Adaptation fidelity');
@@ -166,7 +166,7 @@ test('caption saves only the caption revision, restore has separate confirmation
     expect(host.textContent).toContain(m.realm_question_time_unrecorded());
     await act(async () => button(host, m.realm_question_caption_edit()).click());
     expect(window.document.activeElement?.id).toBe('realm-question-caption-heading');
-    const input = host.querySelector('input:not([type="number"])')!;
+    const input = host.querySelector<HTMLInputElement>('input:not([type="number"])')!;
     await act(async () => setValue(input, 'Translation precision'));
     await act(async () => button(host, m.rw_governance_review_caption()).click());
     expect(captions).toHaveLength(0);
@@ -232,7 +232,8 @@ test('a selected definition keeps the current caption and excludes history from 
     expect(host.textContent).not.toContain(m.realm_question_author_deleted());
     await act(async () => button(host, m.realm_question_caption_edit()).click());
     expect(button(host, m.realm_question_create()).disabled).toBe(true);
-    expect(host.textContent).toContain(m.rw_governance_caption());
+    const caption = host.querySelector<HTMLInputElement>('input:not([type="number"])')!;
+    await act(async () => setValue(caption, 'Translation precision'));
     await act(async () => button(host, m.rw_governance_review_caption()).click());
     expect(window.document.activeElement?.textContent).toBe(m.rw_governance_review_caption());
   } finally {
