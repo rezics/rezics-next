@@ -11,6 +11,8 @@ import { sessionQueryKey } from '../../../reader/lifetime/index';
 import { PageStory, pagePaths, newThreadReady } from '../../page';
 import {
   conversationDiscussion,
+  conversationDiscussionReplies,
+  discussionReaderId,
   conversationFailure,
   resetConversationExamples,
 } from '../../../kernel/fake/board-conversation';
@@ -26,6 +28,7 @@ import searchRecording from '../../../kernel/recorded/search.json';
 const meta = {
   title: 'Community/Posts/Post Editor',
   id: 'pages-community-post-editor',
+  beforeEach: resetConversationExamples,
   excludeStories: ['AuthoringRecoveryExample', 'originalRequestJourney'],
   parameters: {
     layout: 'fullscreen',
@@ -35,7 +38,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const reply = () => (
-  <PageStory visitor="Signed In" credentialMode="session" path={threadHref(conversationDiscussion)} />
+  <PageStory
+    visitor="Signed In"
+    credentialMode="session"
+    accountId={discussionReaderId}
+    path={threadHref(conversationDiscussion)}
+  />
 );
 const newThread = () => <PageStory visitor="Signed In" credentialMode="session" path={pagePaths['discussion-new']} />;
 let subjectQueries: string[] = [];
@@ -64,7 +72,10 @@ const emptyReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => 
 };
 const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const { composer, editor, send } = await replyControls(canvasElement);
-  await userEvent.click(editor);
+  const parent = conversationDiscussionReplies[0]!;
+  const post = canvasElement.querySelector<HTMLElement>(`#post-${parent.id}`)!;
+  await userEvent.click(within(post).getByRole('button', { name: m.thread_reply_to_post() }));
+  await waitFor(() => expect(editor).toHaveFocus());
   await userEvent.keyboard('The first time I followed the journey.{Enter}This time I listened for the pauses.');
   await expect(editor).toHaveTextContent('The first time I followed the journey.');
   await expect(editor).toHaveTextContent('This time I listened for the pauses.');
@@ -84,6 +95,10 @@ const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await expect(composer.getByRole('textbox', { name: m.thread_reply_label() })).toBe(editor);
   await expect(editor).toHaveFocus();
   await expect(editor.querySelector('strong')).toHaveTextContent('A new detail.');
+  await expect(composer.getByRole('link', { name: m.thread_reply_parent() })).toHaveAttribute(
+    'href',
+    `#post-${parent.id}`,
+  );
   await waitFor(() => expect(send).toBeEnabled());
 };
 function imageFile(name: string) {
@@ -108,6 +123,7 @@ const refusalPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const response = 'I have a printing with a different illustration on that page.';
   await userEvent.click(editor);
   await userEvent.keyboard(response);
+  await waitFor(() => expect(send).toBeEnabled());
   await waitFor(() => expect(send).toBeEnabled());
   await userEvent.click(send);
   await expect(await composer.findByRole('alert')).toHaveTextContent(m.thread_write_unavailable());
@@ -225,8 +241,14 @@ export const ReplyWithText: Story = {
 export const ReplyWithImage: Story = { name: 'Reply / With image', play: imageReplyPlay, render: reply };
 export const ReplyRefusal: Story = {
   name: 'Reply / Refusal',
-  beforeEach: resetConversationExamples,
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path={threadHref(conversationFailure)} />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={discussionReaderId}
+      path={threadHref(conversationFailure)}
+    />
+  ),
   play: refusalPlay,
 };
 export const NewThreadEmpty: Story = { name: 'New thread / Empty', play: newThreadReady, render: newThread };

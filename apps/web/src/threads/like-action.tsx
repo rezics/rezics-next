@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { QueryClientContext } from '@tanstack/react-query';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
-import { CircleHelp, Globe, HeartIcon, LoaderCircle, LockKeyhole } from 'lucide-react';
+import { CircleHelp, Globe, HeartIcon, LoaderCircle, LockKeyhole, RefreshCw } from 'lucide-react';
 import {
   type ReactNode,
   useContext,
@@ -217,13 +217,17 @@ function LikeControl({
       : collectionPanel
         ? m.like_add_to_liked()
         : m.reaction_like();
+  // A passive read must neither take focus nor announce an alert for every post.
+  const retryRead = failure === 'read' && !collectionPanel && !managedAudience;
+  const retryLabel = `${m.library_progress_index_refresh()} · ${m.reaction_like()}`;
+  const hint = retryRead ? m.subject_reaction_recovery_failure() : display ? description : undefined;
   const control = (
     <Button
       type="button"
       variant={managedAudience ? 'outline' : 'ghost'}
       ref={trigger}
       {...secondary}
-      aria-keyshortcuts="Shift+F10"
+      aria-keyshortcuts={disabled ? undefined : 'Shift+F10'}
       className={
         collectionPanel
           ? 'h-auto min-h-11 w-full min-w-0 gap-3 rounded-md px-1 text-start text-base whitespace-normal'
@@ -231,12 +235,13 @@ function LikeControl({
       }
       aria-pressed={managedAudience || saved === undefined ? undefined : !!saved}
       aria-busy={busy || (!display && !failure) || undefined}
-      aria-disabled={disabled}
-      aria-description={display ? description : undefined}
-      title={display ? description : undefined}
+      aria-disabled={!retryRead && disabled}
+      aria-description={hint}
+      title={hint}
       onClick={() => {
         if (editing) return;
-        if (managedAudience) edit();
+        if (retryRead) setReload((n) => n + 1);
+        else if (managedAudience) edit();
         else if (ready) void change(saved ? null : audience);
       }}
     >
@@ -244,12 +249,16 @@ function LikeControl({
         <>
           {busy || (!display && !failure) ? (
             <LoaderCircle aria-hidden className="animate-spin" />
+          ) : retryRead ? (
+            <RefreshCw aria-hidden />
           ) : failure && saved === undefined ? (
             <CircleHelp aria-hidden />
           ) : (
             <HeartIcon aria-hidden className={saved ? 'fill-current text-red-600 dark:text-red-400' : undefined} />
           )}
-          <span className={collectionPanel ? 'min-w-0 flex-1 wrap-anywhere' : undefined}>{label}</span>
+          <span className={collectionPanel ? 'min-w-0 flex-1 wrap-anywhere' : undefined}>
+            {retryRead ? retryLabel : label}
+          </span>
           {count !== undefined && <span>{count}</span>}
         </>
       )}
@@ -294,7 +303,7 @@ function LikeControl({
   return (
     <>
       {control}
-      {!editing && recovery}
+      {!editing && !retryRead && recovery}
       <Dialog
         open={editing}
         onOpenChange={(next) => {

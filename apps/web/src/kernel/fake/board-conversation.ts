@@ -3,6 +3,7 @@ import type { KernelClient, ReadingPageResponse } from '@rezics/client';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
+import { bookFollowRoutes } from './book-follows';
 import { storyAccountId } from './identities';
 import { authoredReadingPage } from './thread-reading-page';
 import recordedSubject from '../recorded/subject.json';
@@ -30,7 +31,7 @@ export const conversationSubjectId = recordedSubject.subject.id;
 const createdAt = '2026-11-04T10:00:00.000Z';
 const source = { epoch: 2, position: '18' };
 const authors = [
-  { id: 'story-viewer', displayName: 'Casey Reader', handle: 'casey', avatar: null },
+  { id: discussionReaderId, displayName: 'Casey Reader', handle: 'casey', avatar: null },
   { id: id(20), displayName: 'Mira Okabe', handle: 'mira', avatar: null },
   { id: id(21), displayName: 'Jonas Lind', handle: 'jonas', avatar: null },
   {
@@ -387,6 +388,7 @@ export function resetConversationExamples() {
   commands.clear();
   failedCommands.clear();
   watching.clear();
+  follows.clear();
   concluded = false;
 }
 
@@ -607,14 +609,35 @@ async function changeQuestionAnswer(request: Request, value: Thread): Promise<Ke
   return { status: 204 };
 }
 
+const follows = new Set<string>();
+const profiles = authors.slice(1).map((author, index) => ({
+  ...author,
+  state: 'active',
+  subject: { id: id(40 + index), label: author.displayName, type: 'schema:Person' },
+}));
+
 export const routes: FakeRoute[] = [
+  ...bookFollowRoutes(
+    (target) => storyAccountId() === discussionReaderId && profiles.some(({ subject }) => subject.id === target),
+    () => follows,
+  ),
+  {
+    method: 'GET',
+    path: '/v1/accounts',
+    story: ({ request }) => {
+      if (storyAccountId() !== discussionReaderId) return;
+      const handle = new URL(request.url).searchParams.get('handle');
+      const profile = profiles.find((item) => item.handle === handle);
+      if (profile) return { status: 200, accounts: [profile] };
+    },
+  },
   {
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
     story: ({ match }) => {
       const value = suppliedThread(match?.[1]);
-      if (value?.id !== conversationDiscussion.id) return;
-      const locked = concluded;
+      if (value?.kind !== 'discussion') return;
+      const locked = value.id === conversationDiscussion.id && concluded;
       return {
         status: 200,
         __responseBody: { version: locked ? id(91) : null, reason: locked ? 'concluded' : null, canManage: false },
