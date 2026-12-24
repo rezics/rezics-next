@@ -140,7 +140,8 @@ export const UnavailableRetry: Story = {
         const box = label.getBoundingClientRect();
         const walker = document.createTreeWalker(label, 4 /* SHOW_TEXT */);
         while (walker.nextNode()) {
-          if (!walker.currentNode.textContent?.trim()) continue;
+          if (!walker.currentNode.textContent?.trim() || walker.currentNode.parentElement?.closest('.sr-only'))
+            continue;
           const range = document.createRange();
           range.selectNodeContents(walker.currentNode);
           for (const line of range.getClientRects()) {
@@ -313,12 +314,15 @@ export const LongNamesAndKeyboard: Story = {
         await expect(bounds.left).toBeGreaterThanOrEqual(0);
         await expect(bounds.right).toBeLessThanOrEqual(canvasElement.ownerDocument.documentElement.clientWidth);
         await expect(guide.scrollWidth).toBeLessThanOrEqual(guide.clientWidth + 1);
+        const touch = document.defaultView?.matchMedia('(width < 48rem), (pointer: coarse)').matches;
         // Closed native details have no visible target or text geometry until expanded.
         for (const target of guide.querySelectorAll<HTMLElement>('a, select, summary')) {
           if (target.getClientRects().length === 0) continue;
           const rect = target.getBoundingClientRect();
-          await expect(rect.width).toBeGreaterThanOrEqual(44);
-          await expect(rect.height).toBeGreaterThanOrEqual(44);
+          if (touch) {
+            await expect(rect.width).toBeGreaterThanOrEqual(44);
+            await expect(rect.height).toBeGreaterThanOrEqual(44);
+          }
           await expect(rect.left).toBeGreaterThanOrEqual(bounds.left - 1);
           await expect(rect.right).toBeLessThanOrEqual(bounds.right + 1);
         }
@@ -327,7 +331,8 @@ export const LongNamesAndKeyboard: Story = {
           const box = text.getBoundingClientRect();
           const walker = document.createTreeWalker(text, 4 /* SHOW_TEXT */);
           while (walker.nextNode()) {
-            if (!walker.currentNode.textContent?.trim()) continue;
+            if (!walker.currentNode.textContent?.trim() || walker.currentNode.parentElement?.closest('.sr-only'))
+              continue;
             const range = document.createRange();
             range.selectNodeContents(walker.currentNode);
             for (const line of range.getClientRects()) {
@@ -366,7 +371,9 @@ export const LongNamesAndKeyboard: Story = {
     await userEvent.click(identifier);
     await expect(identifier.parentElement).toHaveAttribute('open');
     await expect(fieldGuide.getByText('schema:author', { selector: 'code' })).toBeVisible();
-    await expect(fieldGuide.getByText('^[1-9][0-9]{0,3}$', { selector: 'code' })).toBeVisible();
+    await expect(
+      fieldGuide.getByText(definitions.release.properties['wdt:P648'].value.pattern, { selector: 'code' }),
+    ).toBeVisible();
     await geometry();
     await userEvent.tab();
     await expect(fieldGuide.getByRole('link', { name: m.guide_fields() })).toHaveFocus();

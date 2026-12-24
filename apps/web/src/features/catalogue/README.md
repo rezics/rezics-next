@@ -16,7 +16,12 @@ The recovery window and public selection remain native decisions.
 
 Discover opens [the encyclopedia](../../routes/catalogue/index.tsx) on desktop and phone. The directory
 reuses the public list definitions on Home. It does not query the mixed feed or construct a second list
-of categories. Follow a list to browse further. Browser Back returns from Search to the directory.
+of categories. The heading opens the full list from its beginning. Next page follows the supplied cursor.
+The full list shows its configured order. Browser Back returns from Search to the directory.
+
+The directory keeps the Search handoff beside the entry picker. A field in the released guide opens in
+a separate tab, like a catalogue result. Closing that tab keeps the original query, selected Type and
+field filter available. A pinned field shows its constraints before the links to current definitions.
 
 Choose an entry by name to open it, follow its discussion, inspect sources or read its history. A signed-in
 reader can open proposals. The selection belongs to this visit and disappears on a reader change. Its title

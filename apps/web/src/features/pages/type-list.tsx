@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { createContext, useCallback, useContext, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -92,13 +93,29 @@ export function TypeList({
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
           <ListHeading full={isFull} id={headingId} lang={title.lang}>
-            {title.text}
+            {!isFull && page && href && href !== value.currentHref ? (
+              <a
+                data-slot="see-all"
+                href={href}
+                className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <span className="min-w-0">{title.text || m.home_see_all({}, options)}</span>
+                <ChevronRight className="size-5 shrink-0 rtl:rotate-180" aria-hidden="true" />
+              </a>
+            ) : (
+              title.text
+            )}
           </ListHeading>
         </div>
-        {!isFull && href && href !== value.currentHref && (
-          <a data-slot="see-all" href={href} className={controlClass}>
-            {m.home_see_all({}, options)}
-          </a>
+        {isFull && page && (
+          <p className="text-sm text-muted-foreground wrap-anywhere">
+            {m.search_input_field_order({}, options)} ·{' '}
+            {props.sort === 'name'
+              ? m.release_search_sort_name({}, options)
+              : props.sort === 'distance'
+                ? m.search_sort_distance({}, options)
+                : m.bd_canvas_collections({}, options)}
+          </p>
         )}
       </div>
       {!page ? (
@@ -116,6 +133,7 @@ export function TypeList({
           label={title.text}
           preview={!isFull}
           nextHref={next}
+          nextLabel={m.library_next_page({}, options)}
           mapSourceKey={
             props.geo === undefined
               ? undefined
@@ -258,6 +276,7 @@ type TypeListResultProps = Pick<ComponentProps<typeof CoverList>, 'items' | 'lab
   value: OverviewValue;
   page: NativeTypeListPage;
   nextHref: string | undefined;
+  nextLabel?: string;
 };
 
 type GeographicReader = Extract<GeoAdmission, { state: 'ready' }>;
@@ -337,7 +356,13 @@ function CurrentGeographicTypeList({
   );
 }
 
-function TypeListResults({ page, nextHref, map, ...presentation }: TypeListResultProps & { map?: ReactNode }) {
+function TypeListResults({
+  page,
+  nextHref,
+  nextLabel,
+  map,
+  ...presentation
+}: TypeListResultProps & { map?: ReactNode }) {
   const options = { locale: presentation.value.locale as never };
   return (
     <PublicResultWindow
@@ -362,7 +387,7 @@ function TypeListResults({ page, nextHref, map, ...presentation }: TypeListResul
       navigation={
         nextHref && (
           <a data-slot="next-page" href={nextHref} className={controlClass}>
-            {m.library_more({}, options)}
+            {nextLabel ?? m.library_more({}, options)}
           </a>
         )
       }

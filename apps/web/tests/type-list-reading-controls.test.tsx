@@ -260,7 +260,7 @@ test('embedded and full configured Type lists retain native navigation, failures
         expect(
           await list.getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href'))),
         ).toEqual(subjectHrefs);
-        const seeAll = section.getByRole('link', { name: 'See all', exact: true });
+        const seeAll = heading.getByRole('link', { name: title.ja, exact: true });
         expect(await seeAll.count()).toBe(full ? 0 : 1);
         if (!full) await independent(page, seeAll, href);
         const next = section.locator('[data-slot="next-page"]');
@@ -353,7 +353,7 @@ test('embedded and full configured Type lists retain native navigation, failures
             for (const failed of [false, true]) {
               const target = targets[0]!.target;
               await mount(page, { page: fixture(full, failed ? 503 : 200), full, target, locale });
-              const controls = page.locator('[data-slot="see-all"], [role="alert"] > a, [data-slot="next-page"]');
+              const controls = page.locator('[role="alert"] > a, [data-slot="next-page"]');
               for (const control of await controls.all()) {
                 const destination = (await control.getAttribute('href'))!;
                 // Stress installed localized messages on the actual production anchor, with both spaced and unbroken text.

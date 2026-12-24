@@ -27,7 +27,9 @@ async function directory(element: HTMLElement) {
 }
 
 export const Reader: Story = {
-  render: () => <PageStory path="/catalogue" visitor="Signed Out" prepareSessionOnEntry />,
+  render: () => (
+    <PageStory path="/catalogue" visitor="Signed Out" prepareSessionOnEntry prepareFixture={lookupFixture} />
+  ),
   play: async ({ canvasElement }) => {
     const main = await directory(canvasElement);
     await expect(main.queryByRole('link', { name: m.prq_title() })).toBeNull();
@@ -41,7 +43,9 @@ export const Reader: Story = {
 };
 
 export const Contributor: Story = {
-  render: () => <PageStory path="/catalogue" visitor="Signed In" prepareSessionOnEntry prepareFixture={lookupFixture} />,
+  render: () => (
+    <PageStory path="/catalogue" visitor="Signed In" prepareSessionOnEntry prepareFixture={lookupFixture} />
+  ),
   play: async ({ canvasElement, userEvent }) => {
     const main = await directory(canvasElement);
     await expect(await main.findByRole('link', { name: m.ctxw_title() })).toHaveAttribute(
@@ -68,7 +72,8 @@ function lookupFixture() {
   const original = globalThis.fetch;
   globalThis.fetch = (async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-    if (url.origin !== window.location.origin || url.pathname !== '/api/search/suggestions') return original(input, init);
+    if (url.origin !== window.location.origin || url.pathname !== '/api/search/suggestions')
+      return original(input, init);
     const q = url.searchParams.get('q');
     if (q === recording.query) return Response.json({ code: 'forbidden' }, { status: 403 });
     const entry = (id: string, type: string, year: number) => ({
@@ -96,7 +101,9 @@ function lookupFixture() {
 }
 
 export const SameTitle: Story = {
-  render: () => <PageStory path="/catalogue" visitor="Signed Out" prepareSessionOnEntry prepareFixture={lookupFixture} />,
+  render: () => (
+    <PageStory path="/catalogue" visitor="Signed Out" prepareSessionOnEntry prepareFixture={lookupFixture} />
+  ),
   play: async ({ canvasElement, userEvent }) => {
     const main = await directory(canvasElement);
     const input = main.getByRole('combobox', { name: m.wikidesk_find() });
@@ -125,7 +132,9 @@ export const SameTitle: Story = {
 };
 
 export const UnavailableSuggestions: Story = {
-  render: () => <PageStory path="/catalogue" visitor="Signed In" prepareSessionOnEntry prepareFixture={lookupFixture} />,
+  render: () => (
+    <PageStory path="/catalogue" visitor="Signed In" prepareSessionOnEntry prepareFixture={lookupFixture} />
+  ),
   play: async ({ canvasElement, userEvent }) => {
     const main = await directory(canvasElement);
     const input = main.getByRole('combobox', { name: m.wikidesk_find() });
