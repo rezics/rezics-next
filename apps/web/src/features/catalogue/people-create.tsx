@@ -1,4 +1,4 @@
-import { ClassificationId } from './classification-identity';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   AlertDialog,
@@ -379,7 +379,7 @@ export function PeopleCreate({
                     <p className="text-sm text-muted-foreground">{m.catalogue_create_created({}, o)}</p>
                     <div className="flex flex-wrap items-center gap-x-3">
                       <h2 className="text-xl font-semibold">{returnedIdentity.label}</h2>
-                      <ClassificationId id={returnedIdentity.id} peers={[]} locale={locale} />
+                      <ResourceIdentifier value={returnedIdentity.id} peers={[]} locale={locale} />
                     </div>
                     <div className="flex flex-wrap gap-2">
                       <Button

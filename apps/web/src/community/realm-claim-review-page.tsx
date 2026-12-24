@@ -1,6 +1,6 @@
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
-import { CommunityIdentifier } from './community-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { ArrowRight, Check, RefreshCw } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -132,7 +132,7 @@ function RequestDetails({
       >
         <ManagementField label={m.realm_review_claimant()}>
           {compact ? (
-            <CommunityIdentifier value={request.claimantAccountId} peers={peers} />
+            <ResourceIdentifier value={request.claimantAccountId} peers={peers} />
           ) : (
             <Reference>{request.claimantAccountId}</Reference>
           )}
@@ -355,7 +355,7 @@ function RealmClaimReviewContent({
         <PageHeading id={`${id}-heading`}>{m.realm_review_heading()}</PageHeading>
         {page && showQueue && !context?.name.trim() && (
           <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            {m.realm_review_realm()} <CommunityIdentifier value={realmId} />
+            {m.realm_review_realm()} <ResourceIdentifier value={realmId} />
           </div>
         )}
         {page && showQueue ? (

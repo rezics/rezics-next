@@ -10,7 +10,7 @@ import { isLocale } from '../../../paraglide/runtime.js';
 import { PageHeading } from '../../../shell/page-heading';
 import { type CreateAuthority, observedCreateAuthority, isAllowedCreateAuthority } from '../identity-intake';
 import { CreateAuthorityStatus } from '../identity-intake-view';
-import { ClassificationId } from '../classification-identity';
+import { ResourceIdentifier } from '../../../resource-identifier';
 import { ImportReview } from './review';
 import {
   activateBody,
@@ -544,7 +544,7 @@ function PublicationVisit({
                 <p>
                   {m.definition_publication_current_head({}, o)} {completed.head}
                 </p>
-                <ClassificationId id={completed.digest} peers={[]} locale={locale} />
+                <ResourceIdentifier value={completed.digest} peers={[]} locale={locale} />
                 {preview.kind !== 'extension' && preview.kind !== 'catalogue' && (
                   <a
                     className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}

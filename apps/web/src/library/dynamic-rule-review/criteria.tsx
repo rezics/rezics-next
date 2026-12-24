@@ -1,4 +1,4 @@
-import { ShortIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import type { FilterDocument } from '@rezics/filter';
 import type { GeoSearchCriteria } from '@rezics/geo-contract';
@@ -75,22 +75,6 @@ function stageMessage(stage: RuleReviewStage) {
   return m.library_rule_review_draft();
 }
 
-function Reference({ value, peers }: { value: string; peers?: string[] }) {
-  return (
-    <ShortIdentifier
-      value={value}
-      {...(peers ? { peers } : {})}
-      labels={{
-        copy: m.classification_id_copy(),
-        copied: m.classification_id_copied(),
-        failed: m.classification_id_failed(),
-        inspect: m.classification_id_inspect(),
-        collapse: m.classification_id_hide(),
-      }}
-    />
-  );
-}
-
 function Basis({
   basis,
   kind,
@@ -116,7 +100,7 @@ function Basis({
           <div className="min-w-0">
             <dt className="text-sm text-muted-foreground">{m.library_rule_review_collection()}</dt>
             <dd className="break-all">
-              <Reference value={collectionId} />
+              <ResourceIdentifier value={collectionId} />
             </dd>
           </div>
         ) : null}
@@ -129,7 +113,7 @@ function Basis({
           <div key={label} className="min-w-0">
             <dt className="text-sm text-muted-foreground">{label}</dt>
             <dd className="break-all">
-              {typeof value === 'string' ? <Reference value={value} /> : <code>{value}</code>}
+              {typeof value === 'string' ? <ResourceIdentifier value={value} /> : <code>{value}</code>}
             </dd>
           </div>
         ))}
@@ -148,7 +132,7 @@ function ReleaseStatus({ label, value, peers }: { label: string; value: RuleRevi
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="wrap-anywhere">
         {value.digest ? (
-          <Reference value={value.digest} peers={peers} />
+          <ResourceIdentifier value={value.digest} peers={peers} />
         ) : (
           <span>{failure ?? m.library_rule_review_metadata_unavailable()}</span>
         )}
@@ -432,7 +416,7 @@ export const DynamicRuleReview = memo(function DynamicRuleReview({
         )}
         {returnedId ? (
           <div className="min-w-0">
-            {m.library_rule_review_confirmed_collection()} <Reference value={returnedId} />
+            {m.library_rule_review_confirmed_collection()} <ResourceIdentifier value={returnedId} />
           </div>
         ) : null}
       </div>

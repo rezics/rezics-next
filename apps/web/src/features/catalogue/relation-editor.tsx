@@ -6,7 +6,7 @@ import {
   targetPeers,
   type ScopedTargetSearch,
 } from './credit-fields';
-import { ClassificationId } from './classification-identity';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -1760,8 +1760,8 @@ function RelationEditorLive({
                               !chosen.title ||
                               chosen.title === m.subject_value_unlabelled({}, options) ||
                               targetPeers(chosen).length > 0) && (
-                              <ClassificationId
-                                id={chosen.id}
+                              <ResourceIdentifier
+                                value={chosen.id}
                                 peers={[...peers, ...targetPeers(chosen)]}
                                 locale={locale}
                               />
@@ -1788,8 +1788,8 @@ function RelationEditorLive({
                                   >
                                     {createdCreditIdentity.label}
                                   </a>{' '}
-                                  <ClassificationId
-                                    id={id}
+                                  <ResourceIdentifier
+                                    value={id}
                                     peers={[...peers, createdCreditIdentity.id]}
                                     locale={locale}
                                   />
@@ -1806,7 +1806,7 @@ function RelationEditorLive({
                                     : m.work_franchise_kind_organization({}, options)}
                                 </span>
                                 {peers.length > 0 && (
-                                  <ClassificationId id={createdCreditIdentity.id} peers={peers} locale={locale} />
+                                  <ResourceIdentifier value={createdCreditIdentity.id} peers={peers} locale={locale} />
                                 )}
                               </div>
                               <div className="flex flex-wrap gap-2">
@@ -2680,7 +2680,7 @@ function Statement({
     <div data-relation-statement className="min-w-0 space-y-2 text-sm [overflow-wrap:anywhere]">
       <CandidateValue snak={statement} related={publicRead.related} locale={locale} />
       {subject && (peers.length > 0 || peerIds.length > 0) && (
-        <ClassificationId id={subject} peers={[...peers, ...peerIds]} locale={locale} />
+        <ResourceIdentifier value={subject} peers={[...peers, ...peerIds]} locale={locale} />
       )}
       {roleFirst(statement.qualifiers).map((snak, index) => (
         <div key={index}>

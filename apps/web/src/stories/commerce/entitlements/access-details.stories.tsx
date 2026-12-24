@@ -56,7 +56,7 @@ async function accessDetails(canvasElement: HTMLElement) {
   await expect(canvasElement.querySelector('[data-slot="resource-details"] button')).toHaveFocus();
   const details = await openResourceDetails(canvasElement, m.entitlements_technical_details());
   await userEvent.click(
-    details.getByRole('button', { name: (name) => name.startsWith(m.classification_id_inspect()) }),
+    details.getByRole('button', { name: (name) => name.startsWith(m.resource_id_inspect()) }),
   );
   await expect(details.getByText(activeEntitlement.orderId)).toBeVisible();
   return details;

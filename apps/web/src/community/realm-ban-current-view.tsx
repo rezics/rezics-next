@@ -1,4 +1,4 @@
-import { CommunityIdentifier } from './community-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { normalizeRealmBanTargetHandle } from './realm-ban-target';
@@ -27,7 +27,7 @@ export function RealmBanIdentity({
   const reference = exact ? (
     <ManagementReference>{accountId}</ManagementReference>
   ) : (
-    <CommunityIdentifier value={accountId} peers={peers} />
+    <ResourceIdentifier value={accountId} peers={peers} />
   );
   if (!identity || identity.accountId !== accountId || identity.state !== 'available')
     return (
