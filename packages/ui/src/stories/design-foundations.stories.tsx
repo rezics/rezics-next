@@ -3,6 +3,7 @@ import { BellIcon, BookmarkIcon, LibraryIcon, PlusIcon, SearchIcon, TypeIcon } f
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '@rezics/ui/choice-controls';
 import { ContentItem } from '@rezics/ui/content-item';
+import { DisclosureLabels, NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@rezics/ui/shadcn/card';
@@ -14,6 +15,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from '@rezics/ui/shadcn/dialog';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -529,3 +531,96 @@ export const Foundations: StoryObj<typeof meta> = {
     </main>
   ),
 };
+
+const members = [
+  {
+    name: 'Ari Owner',
+    handle: 'owner',
+    role: 'Owner',
+    restriction: 'Add another owner first. The last owner must keep this role.',
+  },
+  { name: 'Rae Reader', handle: 'reader', role: 'Member' },
+  { name: 'Rae Reader', handle: 'rae.archive', role: 'Member' },
+  {
+    name: 'Account unavailable',
+    role: 'Member',
+    restriction: 'We couldn’t load this account to check whether its role can change.',
+  },
+  {
+    name: 'Lin 周 · International Oral History Archive',
+    handle: 'oralhistoryandtranslationworkinggroup',
+    role: 'Member',
+  },
+];
+
+const consequence = 'As an owner, this member could change roles and remove other members.';
+
+function Roster({ inline }: { inline: boolean }) {
+  return (
+    <main lang="en" className="mx-auto max-w-3xl px-4 py-8 sm:px-8">
+      <h1 className="text-2xl font-bold tracking-tight">Organization members</h1>
+      <p className={'mt-2 ' + caption}>Preview making @rae.archive an owner. No roles will change.</p>
+      <ul className="mt-6 divide-y border-y">
+        {members.map(({ name, handle, role, restriction }) => {
+          const subject = (
+            <span className="sr-only">
+              {' '}
+              for {name} @{handle}
+            </span>
+          );
+          return (
+            <ContentItem
+              key={handle ?? name}
+              title={name}
+              metadata={
+                <>
+                  {handle && <span>@{handle}</span>}
+                  <span className="font-medium text-foreground">{role}</span>
+                </>
+              }
+              preview={
+                restriction ??
+                (inline && (
+                  <NativeDisclosure
+                    label={
+                      <>
+                        <DisclosureLabels moreLabel="Review role" lessLabel="Hide review" />
+                        {subject}
+                      </>
+                    }
+                  >
+                    {consequence}
+                  </NativeDisclosure>
+                ))
+              }
+              actions={
+                !restriction &&
+                !inline && (
+                  <Dialog>
+                    <DialogTrigger render={<Button size="sm" variant="outline" className="ui-control-sm" />}>
+                      Review role{subject}
+                    </DialogTrigger>
+                    <DialogContent className="wrap-anywhere" showCloseButton={false}>
+                      <DialogHeader>
+                        <DialogTitle>
+                          {name} <span className="block text-sm font-normal text-muted-foreground">@{handle}</span>
+                        </DialogTitle>
+                        <DialogDescription>Proposed change from member to owner</DialogDescription>
+                      </DialogHeader>
+                      <p className="text-sm">{consequence}</p>
+                      <DialogFooter>
+                        <DialogClose render={<Button className="ui-control" />}>Back to members</DialogClose>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
+                )
+              }
+            />
+          );
+        })}
+      </ul>
+    </main>
+  );
+}
+export const InlineReview: StoryObj<typeof meta> = { render: () => <Roster inline /> };
+export const RoleReview: StoryObj<typeof meta> = { render: () => <Roster inline={false} /> };
