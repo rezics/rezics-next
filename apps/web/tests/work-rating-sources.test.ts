@@ -12,7 +12,7 @@ const literaryQuestion = id(4);
 const other = id(5);
 const hidden = id(6);
 
-function kernel({ retired = false, questionRealm = literature } = {}) {
+function kernel({ retired = false, questionRealm = literature, noVotes = false } = {}) {
   const calls: Request[] = [];
   const native = createKernelClient('https://kernel.test', {
     fetch: async (raw, init) => {
@@ -53,13 +53,21 @@ function kernel({ retired = false, questionRealm = literature } = {}) {
         return Response.json({
           subject: work,
           question: url.searchParams.get('question'),
-          figures: populations.map((population) => ({
-            population,
-            count: 5,
-            mean: 2,
-            histogram: [0, 0, 5, 0, 0, 0],
-            freshness: { asOf: null, updating: false },
-          })),
+          figures: populations.map((population) =>
+            noVotes
+              ? {
+                  population,
+                  count: 0,
+                  freshness: { asOf: null, updating: false },
+                }
+              : {
+                  population,
+                  count: 5,
+                  mean: 2,
+                  histogram: [0, 0, 5, ...Array(url.searchParams.get('question') === QUESTION ? 18 : 3).fill(0)],
+                  freshness: { asOf: null, updating: false },
+                },
+          ),
         });
       }
       return new Response(null, { status: 404 });
@@ -94,7 +102,11 @@ test('the current Realm comes first, subscriptions cannot duplicate media or dis
   const expectedReader = await preparedRatingReader(request, 'Bearer viewer');
   const data = await readFeaturedWorkRatings(native, request, env, { ...visit, realm: literature, expectedReader });
   expect(data?.realms.map((r) => r.id)).toEqual([literature, other]);
-  expect(data?.realms[0]).toMatchObject({ question: { id: literaryQuestion, label: 'Literature', scale: { max: 5 } } });
+  expect(data?.realms[0]?.question.id).toBe(QUESTION);
+  expect(data?.questions?.[0]).toMatchObject({
+    id: literature,
+    question: { id: literaryQuestion, label: 'Literature', scale: { max: 5 } },
+  });
   const follows = calls.filter((r) => new URL(r.url).pathname === '/v1/follows');
   expect(follows).toHaveLength(1);
   expect(new URL(follows[0]!.url).searchParams.get('targetType')).toBe('realm');
@@ -106,7 +118,8 @@ test('retired and foreign questions cannot label a Realm, and a changed viewer r
   for (const flags of [{ retired: true }, { questionRealm: other }]) {
     const { native } = kernel(flags);
     const data = await readFeaturedWorkRatings(native, request, env, { ...visit, realm: literature });
-    expect(data?.realms).toEqual([]);
+    expect(data?.realms[0]?.question.id).toBe(QUESTION);
+    expect(data?.questions).toEqual([]);
     expect(data?.press?.id).toBe(media);
   }
   const { native, calls } = kernel();
@@ -114,4 +127,14 @@ test('retired and foreign questions cannot label a Realm, and a changed viewer r
     await readFeaturedWorkRatings(native, request, env, { ...visit, expectedReader: 'another-reader' }),
   ).toBeNull();
   expect(calls).toHaveLength(0);
+});
+
+test('only a separately readable Realm can offer reviews when its population supplies no votes', async () => {
+  const { native } = kernel({ noVotes: true });
+  const request = new Request('https://test.example');
+  const data = await readFeaturedWorkRatings(native, request, {}, { ...visit, realm: literature });
+  expect(data?.realms).toEqual([]);
+  expect(data?.places).toEqual([{ id: literature, name: 'Readers' }]);
+  const refused = await readFeaturedWorkRatings(native, request, {}, { ...visit, realm: hidden });
+  expect(refused?.places).toEqual([]);
 });

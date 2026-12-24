@@ -1,8 +1,16 @@
+import type { AnyRouter } from '@tanstack/react-router';
+import type { MouseEvent } from 'react';
 import type { CommunityRegion, CommunityRequest } from './subject-community';
 import { GLOBAL } from './subject-ratings';
 import { subjectCommunityVisitReturn, subjectVisitReturn } from './subject-visit-navigation';
 
 const communityNode = /^[A-Za-z0-9_-]{1,64}$/u;
+
+/** A new place starts a fresh window for this same work. */
+export function placedReviewsHref(href: string, place: string) {
+  const { pathname } = new URL(href, 'https://rezics.invalid');
+  return place === GLOBAL ? pathname : pathname + '?reviewPlace=' + encodeURIComponent(place);
+}
 
 function setReviewQuery(search: URLSearchParams, request: CommunityRequest) {
   for (const key of ['q', 'reviewTagId', 'ratingQuestionId', 'stars'] as const) {
@@ -53,7 +61,9 @@ export function communityRegionReturnTo(input: {
     if (!communityNode.test(node)) return;
     url.searchParams.set('node', node);
   }
-  if (request.place === GLOBAL) url.searchParams.delete('realm');
+  if (url.searchParams.has('reviewPlace')) {
+    if (request.threadKind !== 'review' || url.searchParams.get('reviewPlace') !== request.place) return;
+  } else if (request.place === GLOBAL) url.searchParams.delete('realm');
   else {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu.test(request.place)) return;
     url.searchParams.set('realm', request.place);
@@ -138,4 +148,25 @@ export function communityRegionLinks(input: { href: string; paged: boolean; node
     next: input.paged ? destination(next, hash) : input.href,
     restart: destination(restart, input.node ? encodeURIComponent(input.node) : hash),
   };
+}
+
+export function followReviewLink(
+  router: AnyRouter | undefined,
+  resetScroll: boolean,
+  event: MouseEvent<HTMLAnchorElement>,
+) {
+  if (
+    !router ||
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  )
+    return;
+  const href = event.currentTarget.getAttribute('href');
+  if (!href) return;
+  event.preventDefault();
+  void router.navigate({ href, resetScroll });
 }

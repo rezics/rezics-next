@@ -17,7 +17,7 @@ export function workRatingAssignments(raw: string | undefined): WorkRatingAssign
   }
 }
 
-/** The work overview and the review composer refer to the same one question per Realm. */
+/** The composer defaults to this question. The work comparison always requests the standard question too. */
 export function primaryWorkQuestion(assignments: WorkRatingAssignments, realmId: string): string | null {
   const assigned = assignments.questions?.[realmId];
   if (assigned === undefined) return QUESTION;

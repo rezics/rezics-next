@@ -39,17 +39,34 @@ import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import filmMedia from '../fixtures/anime-film-media.json';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import { subjectReactionKinds } from '../../threads/reaction-request';
-import { communityFeedRecording, communityAuthor, communityThread } from './subject-community';
-import { bookFixtureReviewQuery, bookFixtureSort, showcaseThreadPage } from './book-review-fixtures';
+import {
+  communityCurrentEntry,
+  communityThreadPage,
+  communityFeedRecording,
+  communityAuthor,
+  communityThread,
+} from './subject-community';
+import {
+  matchingBookReviews,
+  bookFixtureReviewQuery,
+  bookFixtureSort,
+  showcaseThreadPage,
+} from './book-review-fixtures';
 import { authoredReadingPage } from './thread-reading-page';
-import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
+import { GLOBAL, QUESTION, ratingsFixtures, ratingPopulationRealms } from './ratings';
 import { storyAccountId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
 
 const profile = profileJson as PresentationProfile;
 const showcasePlan = createShowcaseSubjectPlan(animeRelease, animeDigest);
 type AnimeFailure = 'failure' | 'failed-episodes' | 'failed-counts' | 'failed-own-reaction' | 'failed-listings';
-export type AnimeScenario = 'rich' | 'synopses' | AnimeFailure | 'withheld-episodes' | 'withheld-cover';
+export type AnimeScenario =
+  | 'rich'
+  | 'realm-fallback'
+  | 'synopses'
+  | AnimeFailure
+  | 'withheld-episodes'
+  | 'withheld-cover';
 let scenario: AnimeScenario | undefined;
 let failureShown = false;
 let filmReaction: (typeof subjectReactionKinds)[number] | null = null;
@@ -186,6 +203,31 @@ function threads(kind: 'review' | 'discussion', id: string, member: boolean) {
       viewerReaction: member ? 'like' : null,
     };
   });
+}
+// This visiting reviewer is outside the club's membership aggregate.
+function visitorReview(member: boolean) {
+  const opening = threads('review', anime.id, member)[0]!;
+  const id = animeId(9501);
+  const boardId = animeId(9502);
+  return {
+    ...opening,
+    id,
+    boardId,
+    placeId: animeRealm,
+    title: 'The missing night bus',
+    firstPost: {
+      ...opening.firstPost,
+      id: animeId(9503),
+      revisionId: animeId(9504),
+      threadId: id,
+      boardId,
+      voteCitation: { questionId: QUESTION, units: 8, revision: 1 },
+      body: fromPlainText(
+        'I came to the club screening as a guest. I wish the last episode had followed the driver home.',
+        'blocks',
+      ),
+    },
+  };
 }
 const collectionTitles = ['Small places, wide skies', 'Quiet anime for a rainy evening', 'Cities after the last train'];
 function collections(id: string) {
@@ -363,7 +405,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     ...animeShowcasePage(id, input.target.view, {
       locale: input.languages?.[0] ?? language(request),
       member: request.headers.has('authorization'),
-      ...(input.target.realm ? { realm: input.target.realm } : {}),
+      ...(input.target.realm && scenario !== 'realm-fallback' ? { realm: input.target.realm } : {}),
       ...(input.target.sort ? { sort: input.target.sort } : {}),
       ...(input.target.reviewQuery ? { reviewQuery: input.target.reviewQuery } : {}),
       ...(input.continuation ? { continuation: input.continuation } : {}),
@@ -689,6 +731,34 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const kind = query.get('kind') as 'review' | 'discussion';
       const member = request.headers.has('authorization');
+      const place = query.get('place');
+      if (
+        id === anime.id &&
+        kind === 'review' &&
+        place &&
+        [animeRealm, animeId(9220), ratingPopulationRealms[1]!.id].includes(place)
+      ) {
+        const subject = anime;
+        const reviewQuery = bookFixtureReviewQuery(kind, query);
+        const sort = bookFixtureSort(query);
+        const rows = matchingBookReviews(place === animeRealm ? [visitorReview(member)] : [], reviewQuery, sort);
+        const page = communityThreadPage(
+          kind,
+          subject,
+          rows,
+          null,
+          place,
+          communityCurrentEntry(kind, subject, place, member ? 'allowed' : 'sign-in'),
+        );
+        if (page.context.place.kind === 'realm')
+          page.context.place.title =
+            place === animeRealm
+              ? 'Observatory night visitors'
+              : place === animeId(9220)
+                ? 'Screen Journal'
+                : 'Night Shift Translators';
+        return { status: 200, ...page, reviewQuery, sort, reviewTotal: { state: 'exact', value: rows.length } };
+      }
       return {
         status: 200,
         ...showcaseThreadPage({
@@ -725,6 +795,7 @@ export const routes: FakeRoute[] = [
       const member = request.headers.has('authorization');
       const thread = animeSubjects
         .flatMap((item) => [...threads('review', item.id, member), ...threads('discussion', item.id, member)])
+        .concat(visitorReview(member))
         .find((row) => row.id === match[1]);
       if (!thread) return;
       if (match[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };

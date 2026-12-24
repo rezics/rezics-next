@@ -608,15 +608,15 @@ to the first page with the same filters on continuation. Keep the Global chart i
 On Back from a review in either Overview or Reviews, restore the matching row's title or untitled link.
 If it disappeared or became ambiguous, return to the section heading.
 
-Audience, the configured media Realm and up to three admitted Realm choices show their own count and scale.
-Changing the selection updates the figure and distribution together. The expanded comparison and personal
-controls retain their existing rating providers, recovery and ownership.
+The [score comparison](../../../../../docs/subject-pages.md#scores-on-pages) reads the standard Work
+question for Global, the configured media Realm and up to three admitted Realm choices. A selected
+figure owns its own distribution. Expanded comparison and personal controls retain their existing providers.
 
-`WORK_RATING_SOURCES` is an optional Web binding. Its `press` object maps `book`, `screen` or `game` to a
-Realm UUID. Its `questions` object maps a Realm UUID to a question UUID; an unspecified Realm uses the standard
-Work question. Candidate sources come from the admitted route and a bounded Space subscription read. A candidate
-needs a current native question, Realm and aggregate response before it appears. Viewer replacement retires
-results and outstanding reads. Realm-only pages keep the audience figure and personal control out of that scope.
+`WORK_RATING_SOURCES` is an optional Web binding. Its `press` object maps a domain to a Realm UUID.
+Its `questions` object maps a Realm UUID to an additional active Work question owned by that Realm.
+Candidate sources come from the route and a bounded subscription read. Only current native question,
+Realm and aggregate responses supply scores. A separately authorized Realm name can still link to
+reviews without a score. Viewer replacement retires results and outstanding reads.
 
 The ordinary page projects the supplied summary once. People profiles supply their own biography. Domain
 components retain their statements, ordered members, continuations, evidence and return addresses.

@@ -1,6 +1,12 @@
 import { capturePageRead, admitPageRead } from './page-read-failure';
 import { queryOptions } from '@tanstack/react-query';
-import { isView, type SubjectReviewQuery, type SubjectThreadSort, type View } from '@rezics/composition';
+import {
+  PAGE_GLOBAL_CONTEXT,
+  isView,
+  type SubjectReviewQuery,
+  type SubjectThreadSort,
+  type View,
+} from '@rezics/composition';
 import { notFound } from '@tanstack/react-router';
 import { createIsomorphicFn, createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -285,6 +291,11 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       typeof value.locale !== 'string' ||
       value.locale.length > 35 ||
       !isView(value.view) ||
+      (value.reviewPlace !== undefined &&
+        (value.view !== 'reviews' ||
+          value.realm !== undefined ||
+          value.board !== undefined ||
+          value.reviewPlace === PAGE_GLOBAL_CONTEXT)) ||
       (value.cursor !== undefined && typeof value.cursor !== 'string') ||
       (value.visitSlug !== undefined &&
         (typeof value.visitSlug !== 'string' || value.visitSlug.length > 128 || value.realm || value.board))
@@ -297,6 +308,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       view: value.view,
       cursor: validateViewCursor(value.cursor),
       realm: validatePageRealm(value.realm),
+      reviewPlace: validatePageRealm(value.reviewPlace),
       board: validatePageBoard(value.board),
       reader: validateReader(value.reader),
       node: validatePageNode(value.node),
@@ -317,6 +329,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
         data.reader,
         signal,
         data.board,
+        !!data.reviewPlace,
       );
       assertSubjectPageReadActive(signal);
       const cardLocale = locales.find((locale) => locale === data.locale);
@@ -367,16 +380,25 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
           throw new PageReadError('dependency_unavailable', 503);
         visit = { href: canonical.href, paths: subjectViewPaths(canonical.paths, data.view) };
       }
-      const loaded = await loadViewPages(client, data.id, data.view, data.locale, data.cursor, {
-        realm: data.realm,
-        board: data.board,
-        node: data.node,
-        sort: data.sort,
-        reviewQuery: data.reviewQuery,
-        authorization,
-        signal,
-        overview: preparedOverview?.page,
-      });
+      // An independent review visit uses the public work frame. No private search or
+      // continuation belongs to the Global composition that supplies that frame.
+      const loaded = await loadViewPages(
+        client,
+        data.id,
+        data.view,
+        data.locale,
+        data.reviewPlace ? undefined : data.cursor,
+        {
+          realm: data.realm,
+          board: data.board,
+          node: data.reviewPlace ? undefined : data.node,
+          sort: data.reviewPlace ? undefined : data.sort,
+          reviewQuery: data.reviewPlace ? undefined : data.reviewQuery,
+          authorization: data.reviewPlace ? undefined : authorization,
+          signal,
+          overview: preparedOverview?.page,
+        },
+      );
       assertSubjectPageReadActive(signal);
       if (loaded.kind !== 'page') return { ...loaded, visit };
       const cataloguePage = await includeReleasedWorkCatalogue(
@@ -414,14 +436,28 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
       }
       const enriched = { ...loaded, page, overview };
       const shareCard =
-        data.realm === undefined && authorization === undefined && cardLocale !== undefined
+        !data.reviewPlace && data.realm === undefined && authorization === undefined && cardLocale !== undefined
           ? projectShareCardPage({ kind: 'page', page: overview }, { id: data.id, locale: cardLocale })
           : undefined;
       page.requestedReader = data.reader;
       overview.requestedReader = data.reader;
       page.requestedBoard = data.board;
       overview.requestedBoard = data.board;
-      const result = await withComposedCommunity(client, { kind: 'page', page }, signal);
+      const result = await withComposedCommunity(
+        client,
+        { kind: 'page', page },
+        signal,
+        data.reviewPlace
+          ? {
+              place: data.reviewPlace,
+              cursor: data.cursor,
+              node: data.node,
+              sort: data.sort,
+              reviewQuery: data.reviewQuery,
+              authorization,
+            }
+          : undefined,
+      );
       assertSubjectPageReadActive(signal);
       if (result.kind !== 'page') return result;
       const bookFrame =
@@ -871,6 +907,7 @@ export const subjectViewPagesQuery = (
   visitSlug?: string,
   panelId?: string,
   sort?: SubjectThreadSort,
+  reviewPlace?: string,
 ) =>
   queryOptions({
     ...publicRead,
@@ -886,6 +923,7 @@ export const subjectViewPagesQuery = (
       node ?? null,
       reader,
       board ?? null,
+      ...(reviewPlace ? (['reviewPlace', reviewPlace] as const) : []),
       ...(sort ? (['sort', sort] as const) : []),
       ...(reviewQuery ? ([reviewQuery] as const) : []),
       ...(visitSlug !== undefined ? (['visit', visitSlug] as const) : []),
@@ -902,6 +940,7 @@ export const subjectViewPagesQuery = (
           node,
           reader,
           ...(board ? { board } : {}),
+          ...(reviewPlace ? { reviewPlace } : {}),
           ...(sort ? { sort } : {}),
           ...(reviewQuery ? { reviewQuery } : {}),
           ...(cursor !== undefined ? { cursor } : {}),

@@ -1,6 +1,9 @@
 # Subject community consumer
 
-`withComposedCommunity` reads only the existing composition's `subjectThreads` leaves. Web's
+`withComposedCommunity` uses the existing composition's `subjectThreads` leaves. On an explicit
+`reviewPlace` visit the public template supplies the review node and limit. Discard the Global preview.
+Read the current visitor's Content threads for that Subject and place with the private filters and cursor.
+Validate the returned context and creation advice against the same request. Web's
 `CommunityList` passes each admitted node to `SubjectCommunityRegion` inside the existing Subject
 community, refresh and verification contexts. The shared adapter applies equally to work, character
 person and organization pages; it never infers a placement from a title, Semantic Context or Realm membership.

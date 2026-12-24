@@ -1,5 +1,7 @@
+import { OverviewContext } from './overview-context';
+import { WorkReviewLink } from './work-review-link';
 import { useQuery, useQueryClient, type QueryClient, type QueryCacheNotifyEvent } from '@tanstack/react-query';
-import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -14,7 +16,7 @@ import {
   type PopulationInput,
   type PopulationItem,
 } from './subject-rating-populations';
-import { displayRating, PUBLIC_RATING_SCALE, type RatingQuestion } from './subject-ratings';
+import { QUESTION, displayRating, PUBLIC_RATING_SCALE, type RatingQuestion } from './subject-ratings';
 import { admitRatingRetry } from './rating-retry-admission';
 import { useRetryWait } from '../../kernel/use-retry-wait';
 import { RatingSourceStatus } from './subject-ratings-view';
@@ -298,6 +300,7 @@ function PopulationVisit({
   read: PopulationTransport;
   admission: Admission;
 }) {
+  const reviewsHref = useContext(OverviewContext)?.reviewsHref;
   const options = { locale: locales.find((item) => item === locale) ?? 'en' };
   const { lease, reader, registry } = admission;
   const [pageState, setPageState] = useState(startPopulationProgress);
@@ -665,12 +668,13 @@ function PopulationVisit({
                     level={4}
                     className="text-[17px] leading-snug font-semibold sm:text-lg md:text-xl"
                   >
-                    {item.name}
+                    {m.work_rating_members({ name: item.name }, options)}
                   </ContentItemHeading>
                   <div data-content-item-slot="preview">
                     <PopulationFigure {...{ item, question, locale }} />
                   </div>
                   <ListRowControl data-content-item-slot="actions" className="flex flex-wrap gap-2">
+                    {reviewsHref && <WorkReviewLink href={reviewsHref} id={item.id} name={item.name} locale={locale} />}
                     <Button
                       className={actionClass}
                       type="button"
@@ -752,7 +756,10 @@ function PopulationFigure({
             mean <= question.scale.max ? (
             <p className="text-2xl font-semibold tabular-nums">
               {m.rating_public_mean(
-                { mean: number(displayRating(mean, question.scale)), maximum: number(PUBLIC_RATING_SCALE.max) },
+                {
+                  mean: number(question.id === QUESTION ? displayRating(mean, question.scale) : mean),
+                  maximum: number(question.id === QUESTION ? PUBLIC_RATING_SCALE.max : question.scale.max),
+                },
                 options,
               )}
             </p>

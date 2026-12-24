@@ -6,7 +6,7 @@ import { CAST_PROPERTIES } from '../../subject/cast';
 import { sharedCollectionMemberReturn } from '../../subject/collection-return';
 import { savedQueryReturnTo as savedQueryDirectoryReturn } from '../../library/saved-query-management/return-to';
 import { realmCatalogueReturnHref } from '../../search/realm-catalogue-handoff';
-import { isView, parseSubjectReviewQuery } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, isView, parseSubjectReviewQuery } from '@rezics/composition';
 import { copiesAddress } from '../../library/copies-query';
 import { zoneVisitReturn as parseZoneVisitReturn } from '../../zones/visit';
 import { releaseVisitReturn as parseReleaseVisitReturn } from '../catalogue/release-fidelity/navigation';
@@ -889,6 +889,16 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
     }
     if (subject?.[2] === 'reviews') {
       allowed.add('q');
+      allowed.add('reviewPlace');
+      const place = url.searchParams.get('reviewPlace');
+      if (
+        place !== null &&
+        (!new RegExp(`^${uuid}$`, 'i').test(place) ||
+          place === PAGE_GLOBAL_CONTEXT ||
+          url.searchParams.has('realm') ||
+          url.searchParams.has('board'))
+      )
+        return;
       allowed.add('reviewTagId');
       allowed.add('ratingQuestionId');
       allowed.add('stars');

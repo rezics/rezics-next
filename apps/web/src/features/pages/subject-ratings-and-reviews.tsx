@@ -7,7 +7,6 @@ import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { ReadingDomainContext } from './reading-overview';
 import { SubjectRatingContext } from './book-ratings-authoring';
-import { BookFriendsFollowing } from './book-audience';
 import { OverviewContext } from './overview-context';
 import { OverviewSection } from './overview-section';
 import { RatingControlContext } from './subject-ratings-view';
@@ -120,25 +119,29 @@ export function SubjectRatingsAndReviews({
   const domain = useContext(ReadingDomainContext);
   const page = useContext(OverviewContext);
   const realm = page?.realm;
-  return (
+  const body = (
     <div data-slot="subject-ratings-and-reviews" className="min-w-0 space-y-6 empty:hidden sm:space-y-8">
       <RatingInvitation locale={locale} author={author} invitation={invitation} />
-      {domain && domain !== 'book' && (
-        <WorkRatingSourcesProvider subjectId={subjectId} locale={locale} domain={domain} realm={realm}>
-          <RatingControlContext value={null}>
-            <WorkRatings
-              key={JSON.stringify([subjectId, realm, locale])}
-              subjectId={subjectId}
-              domain={domain}
-              locale={locale}
-              realm={realm}
-              reviewsHref={page?.reviewsHref}
-            />
-          </RatingControlContext>
-        </WorkRatingSourcesProvider>
+      {domain && (
+        <RatingControlContext value={null}>
+          <WorkRatings
+            key={JSON.stringify([subjectId, realm, locale])}
+            subjectId={subjectId}
+            domain={domain}
+            locale={locale}
+            realm={realm}
+            reviewsHref={page?.reviewsHref}
+          />
+        </RatingControlContext>
       )}
-      {domain === 'book' && <BookFriendsFollowing subjectId={subjectId} />}
       {children}
     </div>
+  );
+  return domain ? (
+    <WorkRatingSourcesProvider subjectId={subjectId} locale={locale} domain={domain} realm={realm}>
+      {body}
+    </WorkRatingSourcesProvider>
+  ) : (
+    body
   );
 }

@@ -11,7 +11,7 @@ test('the native vote histogram preserves totals and printed intervals on both s
   expect(bands.at(-1)).toEqual({ min: 8, max: 10, count: 1053 });
   expect(bands[0]).toEqual({ min: 0, max: 1.5, count: 0 });
   expect(bands.reduce((total, bin) => total + bin.count, 0)).toBe(figure.count);
-  const press = animeWorkRatingSources('en', false).press!;
+  const press = animeWorkRatingSources(false).questions![0]!;
   expect(
     workRatingBands(press.question, press.figure, press.id)?.map(({ min, max, count }) => [min, max, count]),
   ).toEqual([

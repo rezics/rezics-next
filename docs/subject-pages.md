@@ -2694,9 +2694,18 @@ to five stars and show the corresponding number to two decimal places. The acces
 maximum. A numeric score without stars needs a visible scale. Display the rating count and any exact
 review total independently. The initial Overview and Reviews reads request the bounded
 [review count](../services/kernel/src/content/README.md). An incomplete count supplies no total.
-Keep custom scales, provenance and population comparisons in the expanded rating details. A Realm-routed page
-never relabels that Global figure as a Realm result. Exact selected Realm populations appear separately; figures
-are never averaged, blended or silently substituted. See [ratings](../services/kernel/src/rating/README.md#display).
+Compare Global with named Realm members side by side for the standard Work question. Show each score,
+scale and vote count together. Keep other questions separate with their own wording and native scale.
+A Realm visit selects its own admitted standard result when present. Global stays labeled Global,
+including after fallback. Keep provenance and additional population choices in the expanded details.
+The rating covers eligible current members, wherever they post. Reviews in that Realm follow the
+publication place, including admitted visitors' posts. Either can exist alone.
+
+From a comparison, open the same work's Reviews with `reviewPlace=<Realm UUID>`. This choice
+starts a fresh Content window without selecting an editorial Context. Preserve the place through
+search, ordering, continuation and return from writing. Show the actual publication destination by
+the writing action. Offer Global reviews of that same work even if the placed read fails. Never
+substitute Global rows or writing advice for a refused Realm read. See [ratings](../services/kernel/src/rating/README.md#display).
 
 ### Independent reading and population comparison
 
@@ -3043,8 +3052,8 @@ All authorization delegates real Access with the same opaque native time, actor,
 | Subject facts, links and current Context label | Request/response and native acceptance frozen here; production Realm wire still required                               |
 | Native Context deletion lifecycle              | NOT YET FROZEN: existing lifecycle acceptance requires DELETE, but the composed Context routes expose only create/read |
 | Sticky public statement audience               | Delivered `statement-disclosure.ts` export; `presentation/reads.ts` wraps actual probe and planned dispatch            |
-| Realm rating figures                           | NOT YET FROZEN: require Rating's actual question/population binding and current authority                              |
-| Realm reviews                                  | NOT YET FROZEN: require Content's actual Context/population read export                                                |
+| Realm rating figures                           | Rating question and population reads with a separate authorized Realm label                              |
+| Realm reviews                                  | Content subject threads by place with current entry advice, independent of editorial adoption                                                |
 | Realm discussion                               | NOT YET FROZEN: require Content's actual Context/population thread export                                              |
 | Realm lists                                    | NOT YET FROZEN: require Library's explicit population binding                                                          |
 | Global review/thread previews                  | Independent Content/Search acceptance; no duplicate fixture in this freeze                                             |

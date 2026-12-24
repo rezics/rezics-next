@@ -58,20 +58,26 @@ export async function readFeaturedWorkRatings(
     .filter((id): id is string => !!id && id !== pressId)
     .slice(0, 6);
   const groups = new Map<string, string[]>();
-  for (const id of pressId ? [pressId, ...candidates] : candidates) {
+  const ids = pressId ? [pressId, ...candidates] : candidates;
+  if (ids.length) groups.set(QUESTION, ids);
+  for (const id of ids) {
     const question = primaryWorkQuestion(configured, id);
-    if (!question) continue;
+    if (!question || question === QUESTION) continue;
     const group = groups.get(question) ?? [];
     group.push(id);
     groups.set(question, group);
   }
   const sources = new Map<string, WorkRatingSource>();
+  const questions = new Map<string, WorkRatingSource>();
+  const places = new Map<string, { id: string; name: string }>();
   const headers = authorization ? { authorization } : {};
   await Promise.all(
     [...groups].map(async ([questionId, selected]) => {
       try {
         const [metadata, populations] = await Promise.all([
-          client['rating-questions']({ questionId }).get({ headers, fetch: { signal } }),
+          client['rating-questions']({ questionId })
+            .get({ headers, fetch: { signal } })
+            .catch(() => null),
           readPreparedRatingPopulations(
             client,
             request,
@@ -81,26 +87,26 @@ export async function readFeaturedWorkRatings(
           ),
         ]);
         signal.throwIfAborted();
-        if (
-          metadata.status !== 200 ||
-          !isRatingQuestion(metadata.data, questionId) ||
-          populations.result.kind !== 'ready'
-        )
+        if (populations.result.kind !== 'ready') return;
+        // These names come from authorized Realm reads, even when there are no ratings.
+        if (questionId === QUESTION)
+          for (const { id, name } of populations.result.value.items) places.set(id, { id, name });
+        if (metadata?.status !== 200 || !isRatingQuestion(metadata.data, questionId) || metadata.data.grain !== 'work')
           return;
         const question: RatingQuestion = metadata.data;
         if (question.lifecycle?.state === 'retired') return;
         for (const item of populations.result.value.items) {
-          if (question.id !== QUESTION && question.realmId !== item.id) continue;
+          if (question.id !== QUESTION && (question.realmId !== item.id || question.lifecycle?.state !== 'active'))
+            continue;
           if (item.figure.kind !== 'ready' || item.figure.value.count === 0) continue;
           const figure = item.figure.value;
           if (figure.mean !== undefined && (figure.mean < question.scale.min || figure.mean > question.scale.max))
             continue;
-          sources.set(item.id, {
+          (questionId === QUESTION ? sources : questions).set(item.id, {
             id: item.id,
             name: item.name,
             question,
             figure,
-            href: `/${encodeURIComponent(input.locale)}/realms/${encodeURIComponent(item.id)}`,
           });
         }
       } catch {
@@ -108,9 +114,16 @@ export async function readFeaturedWorkRatings(
       }
     }),
   );
+  const visible = candidates.filter((id) => sources.has(id) || questions.has(id)).slice(0, 3);
+  if (pressId) visible.push(pressId);
   return {
     subjectId: input.subjectId,
+    questions: visible.flatMap((id) => questions.get(id) ?? []),
+    places: ids
+      .filter((id) => !sources.has(id) && !questions.has(id))
+      .flatMap((id) => places.get(id) ?? [])
+      .slice(0, 3),
     press: pressId ? (sources.get(pressId) ?? null) : null,
-    realms: candidates.flatMap((id) => sources.get(id) ?? []).slice(0, 3),
+    realms: visible.flatMap((id) => (id === pressId ? [] : (sources.get(id) ?? []))),
   };
 }

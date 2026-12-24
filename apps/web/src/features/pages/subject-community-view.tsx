@@ -1,3 +1,4 @@
+import { hasWorkComparison, WorkRatingSourcesContext } from './work-rating-sources';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   createContext,
@@ -22,7 +23,7 @@ import {
   type BookReviewStarBand,
 } from '@rezics/composition';
 import { QueryClientContext, useQuery } from '@tanstack/react-query';
-import { useRouter, type AnyRouter } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
@@ -46,6 +47,7 @@ import {
   communityRegionAnchor,
   communityRegionLinks,
   communityRegionReturnTo,
+  followReviewLink,
 } from './subject-community-navigation';
 import { subjectVisitReturn, withSubjectVisitReturn } from './subject-visit-navigation';
 import { websiteSignInHref } from '../../session/return-target';
@@ -267,7 +269,13 @@ type ReviewRatingSourcesProps = ReviewRatingsProps & {
 function ReviewRatings({ subjectId, locale, starFilter, sources, retryPage, overviewHref }: ReviewRatingSourcesProps) {
   const domain = useContext(ReadingDomainContext);
   const retryOverview = useContext(RatingsRecoveryContext);
-  if (overviewHref && domain && domain !== 'book') return null;
+  const comparison = useContext(WorkRatingSourcesContext);
+  if (
+    overviewHref &&
+    domain &&
+    (domain !== 'book' || (comparison?.subjectId === subjectId && hasWorkComparison(comparison)))
+  )
+    return null;
   const retry = retryPage ?? retryOverview;
   if (!sources) return null;
 
@@ -373,26 +381,34 @@ function ReviewPageSearch(props: ReviewSearchProps & { subjectId: string }) {
   );
 }
 
+function GlobalReviewTitle({
+  title,
+  href,
+  locale,
+  subject,
+}: {
+  title: string;
+  href: string;
+  locale: string;
+  subject: string;
+}) {
+  const sources = useContext(WorkRatingSourcesContext);
+  return (
+    <OverviewTitle
+      title={
+        sources?.subjectId === subject && hasWorkComparison(sources)
+          ? m.work_global_reviews({}, { locale: locale as never })
+          : title
+      }
+      href={href}
+      link={CommunityDirectoryLink}
+    />
+  );
+}
+
 function CommunityDirectoryLink(props: LinkProps) {
   const router = useRouter({ warn: false });
   return <a {...props} onClick={(event) => followReviewLink(router, true, event)} />;
-}
-
-function followReviewLink(router: AnyRouter | undefined, resetScroll: boolean, event: MouseEvent<HTMLAnchorElement>) {
-  if (
-    !router ||
-    event.defaultPrevented ||
-    event.button !== 0 ||
-    event.altKey ||
-    event.ctrlKey ||
-    event.metaKey ||
-    event.shiftKey
-  )
-    return;
-  const href = event.currentTarget.getAttribute('href');
-  if (!href) return;
-  event.preventDefault();
-  void router.navigate({ href, resetScroll });
 }
 
 // The shared Global page reads reviews anonymously, even for signed-in readers.
@@ -486,6 +502,8 @@ function ReviewSearch({ href, request, question, locale, paged, orderControl, so
   const board = base.searchParams.get('board');
   if (board) params.set('board', board);
   const realm = base.searchParams.get('realm');
+  const reviewPlace = base.searchParams.get('reviewPlace');
+  if (reviewPlace) params.set('reviewPlace', reviewPlace);
   const via = base.searchParams.get('via');
   if (realm) params.set('realm', realm);
   if (via) params.set('via', via);
@@ -847,14 +865,21 @@ export function SubjectCommunityRegion({
   const personal = control?.subjectId === subject.id && control.locale === locale ? control : undefined;
   const signedIn = personal ? personal.session === 'signed-in' : reading.signedIn;
   const entry = subjectReviews ? reviewEntry(region, community?.reader, signedIn) : undefined;
-  const title =
-    subjectReviews && !paged
-      ? literary
-        ? m.subject_book_community_reviews({}, options)
-        : m.work_reviews_heading({}, options)
-      : review
-        ? m.subject_reviews({}, options)
-        : m.subject_discussion({}, options);
+  const reviewPlaceName =
+    subjectReviews && region.state === 'ready' && region.context?.place.kind === 'realm'
+      ? region.context.place.title
+      : undefined;
+  const title = reviewPlaceName
+    ? m.work_reviews_in({ place: reviewPlaceName }, options)
+    : subjectReviews && region.state === 'ready' && selection?.has('realm')
+      ? m.work_global_reviews({}, options)
+      : subjectReviews && !paged
+        ? literary
+          ? m.subject_book_community_reviews({}, options)
+          : m.work_reviews_heading({}, options)
+        : review
+          ? m.subject_reviews({}, options)
+          : m.subject_discussion({}, options);
   const threads = region.state === 'ready' ? region.threads : [];
   const empty = region.state === 'ready' && threads.length === 0;
   const next = region.state === 'ready' ? region.next : null;
@@ -897,14 +922,19 @@ export function SubjectCommunityRegion({
     reading.available &&
     currentContext?.subjectId === subject.id &&
     (paged || signedIn || (personal?.session === 'signed-out' && !community?.reader)) && (
-      <WriteReviewLink
-        locale={locale}
-        subjectId={subject.id}
-        placeId={entry.placeId}
-        returnTo={returnTo}
-        guest={entry.guest}
-        current={community?.reader ? reading.privateActionsCurrent : reading.isCurrent}
-      />
+      <div className="inline-flex max-w-full flex-wrap items-center gap-2">
+        <WriteReviewLink
+          locale={locale}
+          subjectId={subject.id}
+          placeId={entry.placeId}
+          returnTo={returnTo}
+          guest={entry.guest}
+          current={community?.reader ? reading.privateActionsCurrent : reading.isCurrent}
+        />
+        <span className="text-sm text-muted-foreground wrap-anywhere">
+          {reviewPlaceName ?? m.prq_global({}, options)}
+        </span>
+      </div>
     );
   const state = empty ? (next ? 'continuation' : 'empty') : region.state === 'ready' ? 'populated' : region.state;
   const links = communityRegionLinks({ href, paged, ...(node ? { node } : {}), region });
@@ -981,12 +1011,25 @@ export function SubjectCommunityRegion({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2">
           <StreamHeading ref={heading} tabIndex={-1} level={headingLevel} id={`${id}-title`} className={headingClass}>
-            <OverviewTitle
-              title={title}
-              href={!paged && region.state === 'ready' ? href : undefined}
-              link={CommunityDirectoryLink}
-            />
+            {subjectReviews && !paged && region.state === 'ready' && region.context.place.kind === 'global' ? (
+              <GlobalReviewTitle subject={subject.id} title={title} href={href} locale={locale} />
+            ) : (
+              <OverviewTitle
+                title={title}
+                href={!paged && region.state === 'ready' ? href : undefined}
+                link={CommunityDirectoryLink}
+              />
+            )}
           </StreamHeading>
+          {subjectReviews && paged && selection?.has('reviewPlace') && (
+            <a
+              className={cn(actionClass, 'inline-flex min-h-10 items-center underline underline-offset-4')}
+              href={href.split('?')[0]}
+              onClick={(event) => followReviewLink(router, true, event)}
+            >
+              {m.work_global_reviews({}, options)}
+            </a>
+          )}
           {!orderBesideFilters && orderControl}
         </div>
         {paged && invitation}
@@ -1052,7 +1095,7 @@ export function SubjectCommunityRegion({
           data-context-place-id={currentContext.place.id}
           className={cn(
             'break-words text-sm text-muted-foreground [overflow-wrap:anywhere]',
-            subjectReviews && currentContext.place.kind === 'global' && 'sr-only',
+            subjectReviews && 'sr-only',
           )}
         >
           {m.subject_community_context_current({ subject: currentSubject, place: currentPlace }, options)}

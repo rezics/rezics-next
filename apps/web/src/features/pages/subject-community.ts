@@ -688,11 +688,55 @@ function literaryCommunityOverview(page: SubjectPageData): boolean {
   return literaryReaderType(type, bases ?? ancestors);
 }
 
+type ReviewVisit = {
+  place: string;
+  cursor: string | undefined;
+  node: string | undefined;
+  sort: CommunityRequest['sort'];
+  reviewQuery: CommunityRequest['reviewQuery'];
+  authorization: string | undefined;
+};
+
+/** A choice of review place never selects a factual Context. Only Content can admit this window. */
+async function readPlacedReviews(
+  client: KernelClient,
+  request: CommunityRequest,
+  visit: ReviewVisit,
+  signal?: AbortSignal,
+) {
+  try {
+    const result = await client.subjects({ id: request.id }).threads.get({
+      query: {
+        place: visit.place,
+        kind: 'review',
+        limit: String(request.limit),
+        ...(visit.sort ? { sort: visit.sort } : {}),
+        ...(visit.cursor ? { cursor: visit.cursor } : { reviewTotal: '1' as const }),
+        ...visit.reviewQuery,
+      },
+      ...(visit.authorization ? { headers: { authorization: visit.authorization } } : {}),
+      fetch: { cache: 'no-store', ...(signal ? { signal } : {}) },
+    });
+    signal?.throwIfAborted();
+    if (result.data?.threads.some((thread) => thread.placeId !== request.place))
+      return { state: 'unavailable', request } satisfies CommunityRegion;
+    return composedCommunityRegion(
+      { status: result.status, body: result.error ? result.error.value : result.data },
+      request,
+      !!visit.authorization,
+    );
+  } catch (error) {
+    signal?.throwIfAborted();
+    return { state: isPlatformClosedError(error) ? 'closed' : 'unavailable', request } satisfies CommunityRegion;
+  }
+}
+
 /** Use the guarded composition leaves and their exact cursor, with one shared public identity batch. */
 export async function withComposedCommunity(
   client: KernelClient,
   loaded: SubjectPageLoad,
   signal?: SubjectPageReadLifetime,
+  reviewVisit?: ReviewVisit,
 ): Promise<SubjectPageLoad> {
   assertSubjectPageReadActive(signal);
   if (loaded.kind !== 'page' || !loaded.page.subject || loaded.page.account) return loaded;
@@ -704,10 +748,28 @@ export async function withComposedCommunity(
   const reads = reader === null ? stripSubjectThreadViewerSlots(loaded.page.reads, plan) : loaded.page.reads;
   const nodes: Record<string, CommunityRegion> = {};
   const regions: SubjectCommunity['regions'] = {};
+  let placedReviews: CommunityRegion | undefined;
   for (const [node, key] of Object.entries(plan.nodes)) {
     const descriptor = plan.reads[key];
     if (descriptor?.kind !== 'subjectThreads') continue;
-    const region = composedCommunityRegion(reads[key], descriptor, reader !== null);
+    let region: CommunityRegion;
+    if (reviewVisit && descriptor.threadKind === 'review') {
+      const request: CommunityRequest = {
+        ...descriptor,
+        place: reviewVisit.place,
+        ...(reviewVisit.cursor ? { cursor: reviewVisit.cursor } : {}),
+        ...(reviewVisit.sort ? { sort: reviewVisit.sort } : {}),
+        ...(reviewVisit.reviewQuery ? { reviewQuery: reviewVisit.reviewQuery } : {}),
+      };
+      // Discard the Global preview even on refusal. Never keep two lists under one heading.
+      delete reads[key];
+      region =
+        reviewVisit.node && node !== reviewVisit.node
+          ? { state: 'unavailable', request }
+          : (placedReviews ??= await readPlacedReviews(client, request, reviewVisit, signal));
+    } else {
+      region = composedCommunityRegion(reads[key], descriptor, reader !== null);
+    }
     nodes[node] = region;
     regions[descriptor.threadKind] ??= region;
   }
