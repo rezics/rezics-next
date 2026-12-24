@@ -24,6 +24,15 @@ export type ListSearch = Readonly<{
   spellCheck?: boolean;
   query: string;
   maxLength?: number;
+  /** Route-owned query identity when presentation changes also update the address. */
+  draftKey?: string;
+  /** Each selection stays on the list's own route. Active entries remove just that condition. */
+  conditions?: readonly Readonly<{
+    id: string;
+    label: string;
+    active: boolean;
+    onSelect(query: string): void;
+  }>[];
   onSubmit(query: string): void;
 }>;
 export type HeaderSearchPreset = Readonly<{

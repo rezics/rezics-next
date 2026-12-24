@@ -9,14 +9,13 @@ import { parseSearch } from '../../router-search';
 import { useSession } from '../../session/query';
 import { recentBucket } from '../recent-history';
 import { useRecentHistory } from '../recent-history-hook';
-import { ListSearchField } from './list-search';
 import { HeaderSearch } from './header-search';
 import { headerSearchAction } from './authority';
 import { loadScopedHeaderSuggestions } from './suggestions';
 import type { SearchScope } from './types';
 import { headerSearchSessionKey, currentHeaderSearchSession, observeHeaderSearchSession } from './session-key';
 import { useHeaderSearchPreset, useMountedListSearch } from './preset';
-import { isGeneralSearchPath, searchPageHref } from '../search-address';
+import { isGeneralSearchPath } from '../search-address';
 import { prepareSubmittedSearch } from '../search-visit-code';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../search-input/intake';
 import { retireSearchResultReturn } from '../search-window/result-return';
@@ -48,9 +47,6 @@ export function ShellSearch({
   const bucket = recentBucket(session.state, session.subject);
   const history = useRecentHistory(bucket);
   const pageScope = scope ?? preset?.scope;
-  useEffect(() => {
-    if (pageScope) history.remember('', pageScope);
-  }, [pageScope, bucket]);
   const standalone = isGeneralSearchPath(location.pathname);
   const committed = standalone || Boolean(preset?.committed);
   const params = committed
@@ -92,36 +88,35 @@ export function ShellSearch({
   ]);
   const list = !standalone && !scope && presentation === 'responsive' ? preset?.list : undefined;
   useMountedListSearch(list);
-  if (list) {
-    const sessionKey = headerSearchSessionKey(session);
-    return (
-      <ListSearchField
-        key={JSON.stringify([location.href, list.query, generation])}
-        list={list}
-        current={() => preset?.isCurrent?.() !== false && headerSearchSessionKey(readSession()) === sessionKey}
-        openGlobal={() => void navigate({ href: searchPageHref(getLocale()) })}
-      />
-    );
-  }
   return (
     <HeaderSearch
+      key={list ? JSON.stringify([location.pathname, generation]) : 'search'}
+      list={list}
       keyboardShortcut
-      nativeEntry={presentation === 'responsive' && !hydrated && Boolean(headerSearchAction(getLocale(), activeScope))}
-      presentation={presentation}
+      nativeEntry={
+        !list && presentation === 'responsive' && !hydrated && Boolean(headerSearchAction(getLocale(), activeScope))
+      }
+      presentation={list ? 'field' : presentation}
       locale={getLocale()}
       history={history}
       loadScopedSuggestions={loadScopedHeaderSuggestions}
       session={session}
       readSession={readSession}
       observeSession={observeSession}
-      scope={activeScope}
-      initialQuery={initialQuery}
-      draftKey={draftKey}
+      scope={list ? undefined : activeScope}
+      initialQuery={list?.query ?? initialQuery}
+      draftKey={list ? JSON.stringify([list.draftKey ?? location.href, list.query]) : draftKey}
       committed={committed}
       standalone={standalone}
-      fields={fields}
+      fields={list ? undefined : fields}
       pages={preset?.pages}
-      isCurrentPreset={preset?.isCurrent}
+      isCurrentPreset={
+        list
+          ? () =>
+              preset?.isCurrent?.() !== false &&
+              headerSearchSessionKey(readSession()) === headerSearchSessionKey(session)
+          : preset?.isCurrent
+      }
       onNavigate={(href) => {
         prepareSubmittedSearch(href);
         void navigate({ href });

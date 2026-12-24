@@ -27,7 +27,7 @@
       gap: 0;
     }
 
-    /* A scoped field shares its space with the list picker, Clear and Submit. */
+    /* A scoped field shares its space with the scope badge and Clear. */
     @media (width < 24rem) {
       &:has([data-list-search]) [data-shell-sign-in] {
         width: 2.75rem;

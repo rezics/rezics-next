@@ -1,7 +1,4 @@
 import type { FilterDocument } from '@rezics/filter';
-import type { SearchResourceScope } from './advanced-scope';
-
-export type FilterScopeDraft = { kind: SearchResourceScope['kind'] | ''; id: string };
 
 export type FilterDraftBaseline = {
   condition?: FilterDocument | undefined;
@@ -9,7 +6,6 @@ export type FilterDraftBaseline = {
   type?: string | undefined;
   kinds?: string[] | undefined;
   facets?: Record<string, string[]> | undefined;
-  scope?: FilterScopeDraft | undefined;
 };
 
 export type FilterDraftState = FilterDraftBaseline & {

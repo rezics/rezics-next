@@ -16,8 +16,9 @@ import { openStorySearch } from '../search-results-story';
 import typedSearch from '../../../../kernel/recorded/search-typed.json';
 import { pickText } from '@rezics/composition';
 import { SearchPreferences } from '../../../../settings/search-preferences';
-import { PageStory, PatternStory, searchTypedReady } from '../../../page';
+import { PageStory, PatternStory, pageReady, pagePaths, searchTypedReady, type PageStoryContext } from '../../../page';
 import { discoveryRealm } from '../../../realms/directory/discovery/fixtures';
+import { labelOperations } from '../../../../kernel/fake/library-labels';
 
 // Illustrative component recordings, not evidence of native qualification or availability.
 const trending: TrendingPage = {
@@ -465,5 +466,97 @@ export const SheetKeyboardSubmission: Story = {
     );
     await expect(canvas.queryByRole('dialog')).toBeNull();
     await expect(input).toHaveAttribute('aria-expanded', 'false');
+  },
+};
+
+let mounted: PageStoryContext | undefined;
+function rememberVisit(visit: PageStoryContext) {
+  mounted = visit;
+  return () => {
+    if (mounted === visit) mounted = undefined;
+  };
+}
+
+export const ListBoundary: Story = {
+  parameters: { admitted: labelOperations },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={`${pagePaths['library-labels']}?q=Winter`}
+      labelsFixture="catalogue"
+      onReady={rememberVisit}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const field = await canvas.findByRole('searchbox', { name: m.library_labels_prefix() });
+    await expect(field).toHaveValue('Winter');
+    await userEvent.click(field);
+    await userEvent.clear(field);
+    await userEvent.type(field, 'private title');
+    const header = within(field.closest<HTMLElement>('[data-header-search]')!);
+    await userEvent.click(
+      header.getByRole('button', {
+        name: m.header_search_remove_scope({ scope: m.library_labels_address_prefix_label() }),
+      }),
+    );
+    const global = await header.findByRole('combobox', { name: m.search_label() });
+    await expect(global).toBe(field);
+    await expect(global).toHaveFocus();
+    await expect(global).toHaveValue('');
+    await expect(global.closest('form')?.querySelector('input[type=hidden][name=filter]')).toBeNull();
+    await userEvent.click(
+      header.getByRole('button', {
+        name: m.header_search_in_scope({ scope: m.library_labels_address_prefix_label() }),
+      }),
+    );
+    await expect(field).toHaveFocus();
+    await expect(field).toHaveValue('Winter');
+    await userEvent.clear(field);
+    for (const flags of [{ isComposing: true }, { repeat: true }]) {
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, ...flags }));
+      await expect(field).toHaveAttribute('type', 'search');
+    }
+    await userEvent.keyboard('{Delete}');
+    await expect(field).toHaveValue('');
+    await expect(field).toHaveFocus();
+    await userEvent.type(field, 'The{Enter}');
+    await waitFor(() => expect(mounted?.router.state.location.pathname).toMatch(/\/search$/u));
+    await expect(mounted!.router.state.location.search).toMatchObject({ q: 'The' });
+    mounted!.router.history.back();
+    await waitFor(() =>
+      expect(canvas.getByRole('searchbox', { name: m.library_labels_prefix() })).toHaveValue('Winter'),
+    );
+  },
+};
+
+export const CatalogueHandoff: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/realms/by-address/readers-realm?view=catalogue" />,
+  play: async (context) => {
+    await pageReady(context);
+    await within(context.canvasElement).findByRole('link', { name: m.realm_catalogue_browse() });
+    const { header, input } = await openStorySearch(context.canvasElement);
+    const form = input.closest('form')!;
+    const realm = new FormData(form).get('filter');
+    await expect(realm).toContain('"realm"');
+    await expect(header.queryByRole('button', { name: m.search_filters() })).toBeNull();
+    await userEvent.click(header.getByRole('button', { name: m.work_franchise_kind_book() }));
+    await expect(input).toHaveFocus();
+    await expect(new FormData(form).get('type')).toBe('schema:Book');
+    await userEvent.keyboard('{Backspace}');
+    await expect(new FormData(form).get('type')).toBeNull();
+    await expect(new FormData(form).get('filter')).toBe(realm);
+    await userEvent.keyboard('{Backspace}');
+    await expect(new FormData(form).get('filter')).toBeNull();
+    await userEvent.click(
+      header.getByRole('button', { name: m.header_search_in_scope({ scope: 'Readers Across Languages' }) }),
+    );
+    await expect(new FormData(form).get('filter')).toBe(realm);
+    await userEvent.click(header.getByRole('button', { name: m.work_franchise_kind_book() }));
+    await userEvent.keyboard('The');
+    await expect(input).toHaveFocus();
+    await expect(new FormData(form).get('q')).toBe('The');
+    await expect(new FormData(form).get('type')).toBe('schema:Book');
   },
 };

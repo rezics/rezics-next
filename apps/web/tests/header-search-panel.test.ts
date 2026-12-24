@@ -4,7 +4,7 @@ import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HeaderSearch, HeaderSearchView } from '../src/search/header-search/header-search';
 import { RecentSearchBinding } from '../src/session/recent-search-binding';
-import { headerSearchAction, removesHeaderScope } from '../src/search/header-search/authority';
+import { headerSearchAction, removesSearchChip } from '../src/search/header-search/authority';
 import {
   initialHeaderSearchState,
   reduceHeaderSearchState,
@@ -131,9 +131,9 @@ test('one actual query surface renders and transitions through scoped expanded a
   expect(scopedMarkup).not.toContain('name="q"');
   expect(headerSearchAction('en', state.scope)).toBeUndefined();
   // Backspace with text cannot widen authority.
-  expect(removesHeaderScope('Backspace', state.query, state.scope)).toBe(false);
+  expect(removesSearchChip('Backspace', state.query, Boolean(state.scope))).toBe(false);
   state = reduceHeaderSearchState(state, { type: 'query', query: '' });
-  expect(removesHeaderScope('Backspace', state.query, state.scope)).toBe(true);
+  expect(removesSearchChip('Backspace', state.query, Boolean(state.scope))).toBe(true);
   state = reduceHeaderSearchState(state, { type: 'remove-scope' });
   expect(headerSearchAction('en', state.scope)).toBe('/en/search');
   state = reduceHeaderSearchState(state, { type: 'query', query: 'Prince' });

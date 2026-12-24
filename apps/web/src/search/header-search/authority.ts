@@ -11,7 +11,7 @@ export function headerSearchAction(locale: string, scope?: SearchScope): string 
   return isLocalHeaderSearchHref(action) ? action : undefined;
 }
 
-/** Empty-input Backspace is the same explicit scope removal as the chip's remove button. */
-export function removesHeaderScope(key: string, query: string, scope?: SearchScope): boolean {
-  return key === 'Backspace' && query.length === 0 && Boolean(scope);
+/** Empty-input deletion is the same explicit scope removal as the chip's remove button. */
+export function removesSearchChip(key: string, query: string, hasChip: boolean): boolean {
+  return (key === 'Backspace' || key === 'Delete') && query.length === 0 && hasChip;
 }

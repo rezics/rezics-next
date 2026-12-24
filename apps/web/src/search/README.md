@@ -5,7 +5,8 @@ The responsive shell serves its native GET field at both widths. While the clien
 focus it, type and submit. A nonce-bound listener tracks whether composition is in progress without storing
 text. On mount Search adopts the draft and focus on the same field and suppresses suggestions until the
 composition ends. Root hydration removes the listener. After mount below 64rem a compact trigger opens that
-field in a full-screen search surface. A replacement Zone header keeps the same search mount and draft.
+field in a full-screen search surface. A primary list keeps its field in the header, with suggestions
+above the visible rows. A replacement Zone header keeps the same search mount and draft.
 After the local menu fits, the header measures the remaining space. A fitting field shows the actual scoped input
 at every viewport width. A narrower slot gets an icon that opens a right-aligned composer on desktop. Either
 entry opens the full-screen composer on phones. The header waits
@@ -160,17 +161,23 @@ for each result kind rendered directly from synthetic data.
 
 ## Page presets
 
-When one admitted list owns the page and its own query grammar, register a memoized
-`{ list: { label, scopeLabel, query, maxLength, onSubmit } }` with `useRegisterHeaderSearchPreset`.
-Supply a localized field label and a short localized scope name. The header shows that name beside the
-editable query even at phone width. Keep the in-page form until the hook reports a mounted list field.
-Overview previews, subordinate finders and pickers keep their own controls.
+Use the shared composer for a single primary list. Overview previews, subordinate finders and pickers
+keep their own controls. Register a memoized `{ list: { label, scopeLabel, query, maxLength, onSubmit } }`
+with `useRegisterHeaderSearchPreset`. Give the field a localized accessible name and the scope badge a
+short localized name. Keep the page form available until the hook reports that the shell field mounted.
 
-Ctrl/Command+K selects the field. Escape restores the committed query. Submit passes trimmed text to the
-page, including an empty string to clear. Dedicated work reviews retain realm, origin, rating criterion
-and stars and restart at the first window. The review route supplies the committed query again on return.
-The scope menu opens a fresh global search without carrying any list text. List drafts never enter
-general suggestions, syntax parsing or recent searches. Navigation and session changes retire the draft.
+Ctrl/Command+K selects the list text. Escape restores the committed query. Submit passes trimmed text to
+the owner, including an empty string to clear. The list owns its query grammar and continuation restart.
+Optional `conditions` supply `id`, `label`, `active` and `onSelect(text)`. The reader can add inactive
+conditions from the focus panel and remove active badges in the field. The callback receives the
+trimmed draft so the owner can keep the other conditions and restart from the first matching row.
+
+Use the badge’s remove button or a single Backspace or Delete with empty text. Keyboard deletion removes
+the last condition before the scope and ignores held keys and composition. Leaving a list starts a clean
+global draft on the same input. Returning restores only the committed list query. List text stays out of
+global suggestions, syntax parsing, Recent and saved searches. The pathname, session, committed text and
+address identify a list draft. A page with presentation-only address changes can supply `list.draftKey`
+instead of the full address. Include every applied query field in that key and omit camera movement or selection.
 
 The current admitted page can register a header search preset with its display scope, local Search action and
 the ordinary Search URL parameters. The same contract accepts a text query, nested conditions, exact kinds,
@@ -178,7 +185,11 @@ properties, ranges, languages and sort. Search owns parsing, executing and editi
 Avatar for the scope identity. Entering a page seeds its draft. A committed result URL, including browser
 Back and Forward, supplies the committed values. Presentation changes preserve the reader's edits.
 
-Opening Filters carries that draft into the header panel and opens the standard editor there.
+On focus, offer an admitted recent Realm or Collection as a starting point for a new query, or a
+compatible type such as Book or Person. Choosing one keeps focus in the field. Opening Filters carries
+that draft into the standard editor. Standalone results provide the first two applied condition labels
+and their clear-one links. An embedded Realm keeps its Filters button and count by the catalogue.
+Its header offers Edit search once the reader starts a new draft, independent of the embedded count.
 Removing the scope keeps compatible conditions and the query text and retires scope-bound facets and cursors.
 An uncommitted page draft stays in the same composer. Removing scope from a committed result issues a fresh
 query with the remaining values. The current route and its admission own suggestions and actions until navigation
@@ -193,13 +204,12 @@ and current reader admission.
 
 ## Filters and condition authoring
 
-Decision: SearchPage owns one Filters draft. Apply submits resource scope, exact result kinds, Subject type,
-facets, ranges, condition and ordered display languages together through the existing Search grammar. Closing
-Filters retains these edits; Revert restores all of them. Committed URL replacement,
-including Back/Forward, replaces the draft. Results, selected-constraint links, sort and result-kind navigation use
-only the committed search. Native option reads also retain that executed owner. Changing resource scope clears its
-old facet selections visibly and pauses facet choices until Apply; it never reads the draft scope as Global.
-Untouched empty ranges add no predicate; edited blank bounds are invalid, and Remove range stages explicit removal.
+SearchPage owns one Filters draft. Apply submits exact result kinds, Subject type, facets, ranges,
+condition and ordered display languages with the composer’s current scope. The editor displays that
+scope without a separate resource selector. Closing Filters retains edits. Revert restores the initial
+values. Committed URL replacement, including Back and Forward, replaces the draft. Results, selected
+constraint links, sort, result-kind navigation and native option reads use the committed search.
+Untouched empty ranges add no predicate. Edited blank bounds are invalid. Remove range stages explicit removal.
 
 A successful exact Book catalogue read covers Subjects of the requested type. When the type is released,
 Filters offers its fields immediately and reads values on demand in the existing bounded batch. The executed
@@ -222,8 +232,7 @@ Filters stays at the left of the composer's second row. `HeaderSearchFilterProvi
 renders the same form in the header while the advanced editor is open. Opening or closing Filters restores keyboard focus for the current surface
 transition to a still-connected captured owner. Reopen, a new committed search, unmount, and a reader who has
 moved retire the request. The header retains the scoped filter through Search submission. Scoped suggestions
-remain unavailable until a native scoped suggestion loader exists; the missing loader never changes the scoped Search
-action into a Global request.
+require an admitted loader that enforces the full scope. A missing loader leaves the scoped action intact.
 
 Decision: condition entity label reads settle independently per exact UUID. Transient unavailable and preparing
 outcomes, withheld values and invalid values stay attached to their operand; credentials or release restart retire all
@@ -407,6 +416,8 @@ send a Global rating request or rerank a loaded preview. The existing native ret
 available for installed membership reads. The recorded Search stories demonstrate page wiring and response states;
 they are not native execution evidence.
 
+Record a deliberate submission or a selected search result. Opening a page or adopting its preset
+leaves history unchanged. A scope taken from Recent and the text typed into it retire with that reader.
 Link the Recent heading above five entries directly to History. Keep private list queries and unsupported
 scopes out of Recent. Confirm clear for the current browser or account, dropping confirmation on owner change.
 Show scope, ordered languages and operator mode in both views to distinguish similar entries before replay.

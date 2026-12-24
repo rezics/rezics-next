@@ -5,7 +5,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@rezics/ui/shadcn/input-group';
 import { Kbd } from '@rezics/ui/shadcn/kbd';
 import { cn } from '@rezics/ui/utils';
-import { ArrowLeft, ArrowUp, FileText, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowLeft, ArrowUp, FileText, Globe, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
 import {
   Activity,
   lazy,
@@ -23,17 +23,20 @@ import {
   type RefObject,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { locales } from '../../paraglide/runtime.js';
+import { recentHistoryDestination } from '../recent-replay';
 import { coverSrc } from '../../media/cover-src';
 import { coverOf, coverSubject } from '../../media/summary';
 import { subjectHref } from '../../subject/subject-href';
 import { hitYear, localizedLabel, SubjectMeta } from '../results';
 import type { SuggestionResult } from '../suggestions';
-import { headerSearchAction, isLocalHeaderSearchHref, removesHeaderScope } from './authority';
+import { headerSearchAction, isLocalHeaderSearchHref, removesSearchChip } from './authority';
 import {
   isSearchResourceScope,
   parseSearchResourceScope,
   removeSearchResourceScope,
   searchFilterWithScope,
+  searchResourceScopeAction,
   type SearchResourceScope,
 } from '../advanced-scope';
 import { withoutRetiredScopeFacets } from '../search-scope-restart';
@@ -44,7 +47,7 @@ import {
   type HeaderSearchFilterRegion,
   type SearchEditor,
 } from './filter-region';
-import { ScopeChip } from './scope-chip';
+import { ScopeChip, SearchChip } from './scope-chip';
 import {
   headerSearchScopeKey,
   initialHeaderSearchState,
@@ -62,7 +65,7 @@ import type { RecentPanel as RecentPanelView, SearchDiscovery } from '../recent-
 import type { SearchRealmDiscoveryLoader } from '../realm-discovery-section';
 import { applyRecentSearch, type RecentEntry, type RecentHistory } from '../recent-history';
 import { nextSuggestion, startTypeahead, validSuggestionText } from '../typeahead';
-import type { HeaderSearchPage, SearchScope } from './types';
+import type { HeaderSearchPage, ListSearch, SearchScope } from './types';
 import { diagnoseText, type TextDiagnostic } from '../../../../../packages/search-text/src/index.ts';
 import { queryTextDiagnosis } from '../query-text-recovery';
 import { usesQueryTextOperators } from '../query-text-operators';
@@ -186,6 +189,7 @@ export type HeaderSearchProps = {
   discovery?: SearchDiscovery | undefined;
   loadRealmDiscovery?: SearchRealmDiscoveryLoader | undefined;
   scope?: SearchScope | undefined;
+  list?: ListSearch | undefined;
   initialQuery?: string;
   fields?: readonly [string, string][] | undefined;
   /** Identity of a new route draft, including a browser-history replacement. */
@@ -237,6 +241,8 @@ function matchingHeaderSearchPages(pages: readonly HeaderSearchPage[], query: st
   return matches;
 }
 
+type SearchChoice = { id: string; label: string; select(): void };
+
 type ViewProps = Pick<
   HeaderSearchProps,
   | 'locale'
@@ -249,6 +255,13 @@ type ViewProps = Pick<
   | 'nativeEntry'
 > & {
   id: string;
+  list?: ListSearch | undefined;
+  onClear?(): void;
+  conditions?: SearchChoice[];
+  choices?: SearchChoice[];
+  switchScope?: Pick<SearchChoice, 'label' | 'select'> | undefined;
+  editingRealmDraft?: boolean;
+  hideFilters?: boolean;
   state: HeaderSearchState;
   region: HeaderSearchFilterRegion | null;
   inputRef?: RefObject<HTMLInputElement | null>;
@@ -286,6 +299,13 @@ type ViewProps = Pick<
 /** The real single-input presenter, also rendered by the stack-free regression. */
 export function HeaderSearchView({
   id,
+  list,
+  onClear,
+  conditions = [],
+  choices = [],
+  switchScope,
+  editingRealmDraft,
+  hideFilters,
   state,
   locale,
   fields = [],
@@ -330,8 +350,9 @@ export function HeaderSearchView({
   const { phoneSheet, scope, query, suggestions, result, activeIndex } = state;
   const editorOpen = editing && !!filters;
   const expanded = state.expanded || editorOpen;
-  const modal = phoneSheet || editorOpen;
+  const modal = (phoneSheet && !list) || editorOpen;
   const anchored = !modal && !iconTrigger;
+  const compactList = Boolean(list && phoneSheet);
   const motion = useRef<HTMLDivElement>(null);
   const [retainDetails, setRetainDetails] = useState(false);
   const detailsClosing = anchored && !expanded && retainDetails;
@@ -358,7 +379,9 @@ export function HeaderSearchView({
   }, [anchored, expanded, retainDetails]);
   const retryable = onRetry !== undefined && retryableSuggestions.includes(suggestions);
   const retryWaiting = useRetryWait(retryable ? state.retryAt : undefined);
-  const action = headerSearchAction(locale, scope);
+  const action = list ? undefined : headerSearchAction(locale, scope);
+  const listName = list?.scopeLabel ?? list?.label;
+  const clearLabel = list?.clearLabel ?? m.header_search_clear({}, { locale: locale as never });
   const retained = headerSearchFields(fields, scope, action);
   const operatorExpression =
     usesQueryTextOperators(query) && retained.some(([key, value]) => key === 'syntax' && value === 'advanced');
@@ -374,6 +397,17 @@ export function HeaderSearchView({
       ? m.header_search_in_scope({ scope: scope.name }, messageOptions)
       : m.header_search_global({}, messageOptions));
   const shortcutLabel = 'Ctrl/⌘ K';
+  const submit = !editorOpen && expanded && (
+    <Button
+      type="submit"
+      size="icon-sm"
+      className={cn('ui-touch-target shrink-0', modal || inlineField ? 'me-1' : 'ms-auto')}
+      disabled={list ? list.disabled || (!query.trim() && !list.query) : !action || !hasSearchDraft(query, scope, retained)}
+      aria-label={m.search_submit({}, messageOptions)}
+    >
+      <ArrowUp aria-hidden="true" />
+    </Button>
+  );
   const byteLimit = usesSearchQueryLimit ?? !scope;
   const showQueryLimitError = expanded && byteLimit && queryLimitError;
   const status = !action
@@ -438,6 +472,7 @@ export function HeaderSearchView({
   return (
     <div
       data-header-search
+      data-list-search={list ? '' : undefined}
       data-expanded={expanded}
       role={modal ? 'dialog' : undefined}
       aria-modal={modal || undefined}
@@ -446,7 +481,7 @@ export function HeaderSearchView({
       className="ui-touch-target relative flex min-h-10 w-full min-w-0 items-center justify-center"
       onKeyDown={onPanelKeyDown}
     >
-      {keyboardShortcut && (
+      {keyboardShortcut && !list && (
         <span id={`${id}-keyboard-help`} className="sr-only">
           {m.header_search_keyboard_help({}, messageOptions)}
         </span>
@@ -459,7 +494,7 @@ export function HeaderSearchView({
         aria-expanded={expanded}
         aria-controls={`${id}-form`}
         aria-keyshortcuts={keyboardShortcut ? 'Control+k Meta+k' : undefined}
-        aria-describedby={keyboardShortcut ? `${id}-keyboard-help` : undefined}
+        aria-describedby={keyboardShortcut && !list ? `${id}-keyboard-help` : undefined}
         title={keyboardShortcut ? m.header_search_keyboard_help({}, messageOptions) : undefined}
         className={cn(
           'header-search-trigger ui-touch-target',
@@ -510,10 +545,10 @@ export function HeaderSearchView({
             ref={formRef}
             id={`${id}-form`}
             role="search"
-            aria-label={m.search_label({}, messageOptions)}
+            aria-label={list?.label ?? m.search_label({}, messageOptions)}
             method="get"
             action={target?.pathname}
-            data-phone-sheet={phoneSheet}
+            data-phone-sheet={phoneSheet && !list}
             className={cn(
               'header-search-surface min-w-0 text-foreground',
               editorOpen
@@ -540,12 +575,21 @@ export function HeaderSearchView({
               data-search-composer
               className={cn(
                 modal ? 'contents' : 'h-auto flex-col items-stretch',
-                anchored && 'absolute inset-x-0 top-0',
+                anchored &&
+                  (compactList
+                    ? 'fixed inset-x-2 top-[max(.25rem,env(safe-area-inset-top))] w-auto'
+                    : 'absolute inset-x-0 top-0'),
                 detailsPresent ? 'rounded-2xl bg-popover text-popover-foreground shadow-md' : 'rounded-full',
               )}
             >
               {/* Count the frame's two border pixels inside the control height, even on touch. */}
-              <div className={cn('ui-touch-target flex h-9 min-w-0 shrink-0 items-center', !modal && '-my-px')}>
+              <div
+                className={cn(
+                  'ui-touch-target flex min-h-9 min-w-0 shrink-0 items-center',
+                  !modal && '-my-px',
+                  expanded && (conditions.length > 0 || (modal && scope)) && 'flex-wrap gap-y-1',
+                )}
+              >
                 {modal && (
                   <Button
                     type="button"
@@ -558,10 +602,44 @@ export function HeaderSearchView({
                     <ArrowLeft aria-hidden="true" />
                   </Button>
                 )}
-                {!editorOpen && (!modal || scope) && (
-                  <InputGroupAddon className="order-none min-w-0 py-0">
-                    {!modal && <Search aria-hidden="true" className="size-4 shrink-0" />}
+                {editorOpen && scope && (
+                  <span
+                    className="max-w-[40%] truncate rounded-full bg-secondary px-2 py-1 text-xs text-secondary-foreground"
+                    title={scope.name}
+                  >
+                    {scope.name}
+                  </span>
+                )}
+                {!editorOpen && (!modal || scope || list || conditions.length > 0) && (
+                  <InputGroupAddon
+                    className={cn(
+                      'order-none min-w-0 justify-start gap-1 py-0',
+                      (modal || list) && 'ps-1',
+                      !expanded && 'max-w-[58%]',
+                      !expanded && list && 'max-lg:[&>span~span]:hidden',
+                      expanded && 'max-w-full flex-wrap',
+                      modal && (conditions.length > 0 || scope) && 'w-[calc(100%-3rem)] lg:w-auto',
+                    )}
+                  >
+                    {!modal && !list && <Search aria-hidden="true" className="size-4 shrink-0" />}
                     {scope && <ScopeChip scope={scope} locale={locale} onRemove={onRemoveScope} />}
+                    {listName && (
+                      <SearchChip
+                        label={listName}
+                        disabled={list?.disabled}
+                        removeLabel={m.header_search_remove_scope({ scope: listName }, messageOptions)}
+                        onRemove={onRemoveScope}
+                      />
+                    )}
+                    {(expanded ? conditions : conditions.slice(0, 1)).map(({ id, label, select }) => (
+                      <SearchChip
+                        key={id}
+                        label={label}
+                        disabled={list?.disabled}
+                        removeLabel={m.search_empty_remove_facet({ value: label }, messageOptions)}
+                        onRemove={select}
+                      />
+                    ))}
                   </InputGroupAddon>
                 )}
                 <InputGroupInput
@@ -569,12 +647,14 @@ export function HeaderSearchView({
                   ref={inputRef}
                   name={action ? 'q' : undefined}
                   data-native-search={nativeEntry || undefined}
-                  type="text"
-                  role={operatorExpression ? 'searchbox' : 'combobox'}
-                  aria-label={m.search_label({}, messageOptions)}
-                  aria-autocomplete={operatorExpression ? 'none' : 'list'}
-                  aria-haspopup={operatorExpression ? undefined : 'listbox'}
-                  aria-expanded={operatorExpression ? undefined : suggestionsOpen}
+                  type={list ? 'search' : 'text'}
+                  disabled={list?.disabled}
+                  spellCheck={list?.spellCheck}
+                  role={list || operatorExpression ? 'searchbox' : 'combobox'}
+                  aria-label={list?.label ?? m.search_label({}, messageOptions)}
+                  aria-autocomplete={list ? undefined : operatorExpression ? 'none' : 'list'}
+                  aria-haspopup={list || operatorExpression ? undefined : 'listbox'}
+                  aria-expanded={list || operatorExpression ? undefined : suggestionsOpen}
                   aria-controls={suggestionsOpen && !operatorExpression ? `${id}-suggestions` : undefined}
                   aria-activedescendant={
                     suggestionsOpen &&
@@ -587,7 +667,7 @@ export function HeaderSearchView({
                   aria-invalid={showQueryLimitError || (expanded && Boolean(syntaxError)) || undefined}
                   aria-describedby={
                     [
-                      keyboardShortcut && `${id}-keyboard-help`,
+                      keyboardShortcut && !list && `${id}-keyboard-help`,
                       suggestionsOpen && !operatorExpression && status && `${id}-status`,
                       showQueryLimitError && `${id}-query-limit-error`,
                       expanded && syntaxError && `${id}-syntax-error`,
@@ -595,23 +675,41 @@ export function HeaderSearchView({
                       .filter(Boolean)
                       .join(' ') || undefined
                   }
-                  title={keyboardShortcut ? m.header_search_keyboard_help({}, messageOptions) : undefined}
+                  title={
+                    list?.label ?? (keyboardShortcut ? m.header_search_keyboard_help({}, messageOptions) : undefined)
+                  }
                   placeholder={
-                    scope
-                      ? m.header_search_in_scope({ scope: scope.name }, messageOptions)
-                      : m.header_search_global({}, messageOptions)
+                    list
+                      ? (list.placeholder ?? m.search_submit({}, messageOptions))
+                      : scope
+                        ? m.header_search_in_scope({ scope: scope.name }, messageOptions)
+                        : m.header_search_global({}, messageOptions)
                   }
                   value={query}
                   autoComplete="off"
-                  maxLength={byteLimit ? undefined : 256}
-                  className={cn('h-full min-w-16 transition-none', inlineField && anchored && 'min-w-20')}
+                  maxLength={list ? list.maxLength : byteLimit ? undefined : 256}
+                  className={cn(
+                    'min-w-16 transition-none',
+                    !expanded && list && 'min-w-0',
+                    list && 'px-1.5 [&::-webkit-search-cancel-button]:hidden',
+                  )}
                 />
-                {keyboardShortcut && (
-                  <InputGroupAddon
-                    align="inline-end"
-                    aria-hidden="true"
-                    className={cn('hidden shrink-0 py-0', !phoneSheet && (!inlineField || modal) && 'lg:flex')}
+                {list && (query || list.query) && (
+                  <Button
+                    type="button"
+                    size="icon-sm"
+                    variant="ghost"
+                    disabled={list.disabled}
+                    aria-label={clearLabel}
+                    title={clearLabel}
+                    onClick={onClear}
                   >
+                    <X aria-hidden="true" />
+                  </Button>
+                )}
+                {(modal || inlineField) && submit}
+                {keyboardShortcut && !inlineField && !modal && (
+                  <InputGroupAddon align="inline-end" aria-hidden="true" className="hidden shrink-0 py-0 lg:flex">
                     <Kbd className="text-foreground">{shortcutLabel}</Kbd>
                   </InputGroupAddon>
                 )}
@@ -633,12 +731,12 @@ export function HeaderSearchView({
                       data-search-details
                       className={cn('flex min-h-0 flex-col', modal ? 'flex-1' : 'max-h-[min(70dvh,38rem)]')}
                     >
-                      <div className="shrink-0 border-b border-border/60">
-                        <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-2">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1 border-b border-border/60 px-2 py-2">
+                        {!hideFilters && (
                           <Button
                             type="button"
                             variant="outline"
-                            size="default"
+                            size="sm"
                             className="ui-touch-target h-auto min-h-9 max-w-full shrink whitespace-normal wrap-anywhere"
                             disabled={!region && !editorOpen}
                             onClick={onFilters}
@@ -651,21 +749,40 @@ export function HeaderSearchView({
                             <SlidersHorizontal aria-hidden="true" />
                             {editorOpen
                               ? m.search_close_filters({}, messageOptions)
-                              : m.search_filters({}, messageOptions)}
-                            {!editorOpen && region && region.activeCount > 0 ? ` (${count})` : ''}
+                              : editingRealmDraft
+                                ? m.search_edit_criteria({}, messageOptions)
+                                : m.search_filters({}, messageOptions)}
+                            {!editorOpen && !editingRealmDraft && region && region.activeCount > 0 ? ` (${count})` : ''}
                           </Button>
-                          {!editorOpen && (
+                        )}
+                        {!editorOpen &&
+                          choices.map(({ id, label, select }) => (
                             <Button
-                              type="submit"
-                              size="icon"
-                              className="ui-touch-target"
-                              disabled={!action || !hasSearchDraft(query, scope, retained)}
-                              aria-label={m.search_submit({}, messageOptions)}
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              key={id}
+                              className="ui-touch-target h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+                              onClick={select}
                             >
-                              <ArrowUp aria-hidden="true" />
+                              <Plus aria-hidden="true" />
+                              {label}
                             </Button>
-                          )}
-                        </div>
+                          ))}
+                        {!editorOpen && switchScope && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="ui-touch-target ms-auto h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+                            disabled={list?.disabled}
+                            onClick={switchScope.select}
+                          >
+                            {list ? <Globe aria-hidden="true" /> : <ArrowLeft aria-hidden="true" />}
+                            {switchScope.label}
+                          </Button>
+                        )}
+                        {!modal && !inlineField && submit}
                       </div>
                       {byteLimit && queryLimitError && (
                         <p id={`${id}-query-limit-error`} role="alert" className="px-4 pb-3 text-sm text-destructive">
@@ -679,7 +796,7 @@ export function HeaderSearchView({
                       )}
                       {suggestionsPresented && (
                         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                          {!query.trim() && (
+                          {!query.trim() && !conditions.length && (
                             <Suspense
                               fallback={
                                 expanded ? (
@@ -852,7 +969,7 @@ export function HeaderSearchView({
             </InputGroup>
             {/* Keep a default submit control for plain GET submission before the composer is expanded. */}
             {(!expanded || editorOpen) && (
-              <button type="submit" hidden tabIndex={-1} disabled={!action}>
+              <button type="submit" hidden tabIndex={-1} disabled={list ? list.disabled : !action}>
                 {m.search_submit({}, messageOptions)}
               </button>
             )}
@@ -881,6 +998,7 @@ function HeaderSearchController({
   session,
   readSession,
   observeSession: subscribeSession,
+  list,
   scope,
   initialQuery = '',
   fields,
@@ -908,6 +1026,11 @@ function HeaderSearchController({
   const appliedScopeKey = useRef(suppliedScopeKey);
   const appliedDraft = useRef({ key: draftKey, query: initialQuery });
   const draftChanged = appliedDraft.current.key !== draftKey;
+  const [outsideList, setOutsideList] = useState(false);
+  const [quickType, setQuickType] = useState<string>();
+  // Mask the old draft during render, before effects can run after navigation.
+  const local = outsideList && !draftChanged ? undefined : list;
+  const selectedType = draftChanged ? undefined : quickType;
   const queryChanged = draftChanged || appliedDraft.current.query !== initialQuery;
   const scopeChanged = suppliedScopeKey !== appliedScopeKey.current;
   // A new supplied scope takes ownership during render; the reducer sync follows in layout.
@@ -925,6 +1048,8 @@ function HeaderSearchController({
     headerSearchSessionKey(session),
     suppliedScopeKey,
     requestScopeKey,
+    selectedType,
+    Boolean(local),
   ]);
   const seed = editorSeed?.owner === editorOwner ? editorSeed : undefined;
   const editorOpen = !!seed?.active && state.expanded;
@@ -942,7 +1067,7 @@ function HeaderSearchController({
   currentSession.current = sessionKey;
   const sessionMatches = sessionKey !== null && sessionKey === observedSession;
   const loader = requestScope ? loadScopedSuggestions : loadSuggestions;
-  const action = headerSearchAction(locale, requestScope);
+  const action = local ? undefined : headerSearchAction(locale, requestScope);
   const supportsOperators = Boolean(
     action && (draftKey !== undefined || action.split('?')[0] === headerSearchAction(locale)),
   );
@@ -966,6 +1091,7 @@ function HeaderSearchController({
   // The native prefix loader accepts ordinary text. A hyphen within a word is ordinary text in both modes.
   const operatorExpression = advanced && usesQueryTextOperators(requestState.query);
   const searchFields = startingFields.filter(([key]) => key !== 'syntax');
+  if (selectedType) searchFields.push(['type', selectedType]);
   if (advanced) searchFields.push(['syntax', 'advanced']);
   const suggestionFieldsKey = JSON.stringify(headerSearchFields(searchFields, requestScope, action));
   const suggestionFields = useMemo(() => JSON.parse(suggestionFieldsKey) as [string, string][], [suggestionFieldsKey]);
@@ -975,8 +1101,8 @@ function HeaderSearchController({
     ? !requestScope && admittedBookSuggestionType(suggestionFields) !== undefined
     : draftKey === undefined ||
       suggestionFields.every(([key]) => key === 'syntax' || key === 'language' || (scopedPrefix && key === 'filter'));
-  const showSuggestions = !editorOpen;
-  const currentPages = requestScope && requestScopeKey === suppliedScopeKey ? pages : undefined;
+  const showSuggestions = !local && !editorOpen;
+  const currentPages = !local && requestScope && requestScopeKey === suppliedScopeKey ? pages : undefined;
   const matches = useMemo(
     () =>
       currentPages && !operatorExpression && sessionMatches
@@ -1006,7 +1132,7 @@ function HeaderSearchController({
     currentSession.current === sessionKey &&
     (!readSession || headerSearchSessionKey(readSession()) === sessionKey);
   const presetIsCurrent = () =>
-    isCurrentPreset?.() !== false && sameHeaderSuggestionOwner(renderedOwner.current, owner);
+    !local?.disabled && isCurrentPreset?.() !== false && sameHeaderSuggestionOwner(renderedOwner.current, owner);
   const canSelectPage = () =>
     matches.length > 0 && renderedPages.current === pages && sessionIsCurrent() && presetIsCurrent();
   // Mask during render as well as clearing stored state before input can select an old option.
@@ -1062,6 +1188,12 @@ function HeaderSearchController({
     () =>
       subscribeSession?.(() => {
         setEditorSeed(undefined);
+        // A scope chosen from Recent belongs to that reader, including any continuation text.
+        if (!scope && state.scope) {
+          dispatch({ type: 'sync-scope', scope: undefined });
+          dispatch({ type: 'sync-query', query: '' });
+          setQuickType(undefined);
+        }
         requestGeneration.current += 1;
         retireRetryEntry();
         resultsRetired.current = true;
@@ -1072,12 +1204,16 @@ function HeaderSearchController({
         dispatch({ type: 'invalidate' });
         retry();
       }),
-    [subscribeSession],
+    [subscribeSession, scope, state.scope],
   );
   useLayoutEffect(() => {
     if (scopeChanged || draftChanged) {
       appliedScopeKey.current = suppliedScopeKey;
       dispatch({ type: 'sync-scope', scope });
+    }
+    if (draftChanged) {
+      setOutsideList(false);
+      setQuickType(undefined);
     }
     if (queryChanged) {
       appliedDraft.current = { key: draftKey, query: initialQuery };
@@ -1208,7 +1344,7 @@ function HeaderSearchController({
     dispatch({
       type: presentation === 'sheet' || window.matchMedia(compactSearch).matches ? 'open-phone' : 'focus',
     });
-    if (state.query.trim() && state.suggestions === 'idle') dispatch({ type: 'query', query: state.query });
+    if (!local && state.query.trim() && state.suggestions === 'idle') dispatch({ type: 'query', query: state.query });
   };
   useLayoutEffect(() => {
     // Take the browser's draft before the first controlled update. Keep the same node and selection for IME.
@@ -1232,7 +1368,7 @@ function HeaderSearchController({
   useLayoutEffect(() => {
     if (editorSeed && !seed) {
       setEditorSeed(undefined);
-      close('outside');
+      if (editorSeed.active) close('outside');
     }
   }, [editorSeed, seed]);
   // Focus only after the responsive input/trigger visibility has committed, including Escape restoration.
@@ -1300,11 +1436,13 @@ function HeaderSearchController({
       if (composing || !field || !entry || !canEnterHeaderSearch(event, field, entry)) return;
       event.preventDefault();
       open();
+      if (local) field.select();
     };
     document.addEventListener('keydown', shortcut);
     return () => document.removeEventListener('keydown', shortcut);
   }, [
     keyboardShortcut,
+    local,
     composing,
     state.expanded,
     state.query,
@@ -1329,7 +1467,7 @@ function HeaderSearchController({
     return () => compact.removeEventListener('change', sync);
   }, [state.expanded, presentation]);
   useLayoutEffect(() => {
-    if (!state.phoneSheet && !editorOpen) return;
+    if (local || (!state.phoneSheet && !editorOpen)) return;
     const surface: HTMLElement | null = editorOpen ? panel.current : form.current;
     if (!surface) return;
     const { body, defaultView: view, documentElement: root } = surface.ownerDocument;
@@ -1383,7 +1521,7 @@ function HeaderSearchController({
       body.style.overflow = previousOverflow;
       if (reserveGutter) root.style.scrollbarGutter = previousGutter;
     };
-  }, [state.phoneSheet, editorOpen]);
+  }, [local, state.phoneSheet, editorOpen]);
   useEffect(() => {
     const discard = () => close('outside');
     const hidden = () => {
@@ -1442,35 +1580,58 @@ function HeaderSearchController({
     else if (query.trim()) url.searchParams.set('q', query);
     visit(`${url.pathname}${url.search}`, scope);
   };
+  const switchList = () => {
+    if (!list || !presetIsCurrent() || composing) return;
+    request.current?.();
+    setEditorSeed(undefined);
+    setQuickType(undefined);
+    setQueryLimitError(false);
+    setSyntaxRejection(undefined);
+    // Crossing a list boundary starts a separate search. Never use the list text as a global prefix.
+    open();
+    setOutsideList(Boolean(local));
+    dispatch({ type: 'sync-scope', scope: undefined });
+    dispatch({ type: 'sync-query', query: local ? '' : list.query });
+  };
   const removeSearchScope = () => {
+    if (composing) return;
+    if (local) return switchList();
     if (!presetIsCurrent()) return;
     const current = requestState.scope ?? state.scope;
     request.current?.();
-    if (committed && (current?.kind === 'Realm' || current?.kind === 'Collection')) {
+    if (
+      committed &&
+      requestScopeKey === suppliedScopeKey &&
+      (current?.kind === 'Realm' || current?.kind === 'Collection')
+    ) {
       const target = headerSearchAction(locale)!;
       visit(headerDraftHref(target, requestState.query, headerSearchFields(suggestionFields, undefined, target)));
       return;
     }
+    open();
     dispatch({ type: 'remove-scope' });
     setQueryLimitError(false);
-    input.current?.focus();
   };
   const matchesCommittedDraft =
     committed &&
+    !selectedType &&
     requestState.query === initialQuery &&
     advanced === routeSyntax &&
     requestScopeKey === suppliedScopeKey;
   const filterRegion = !standalone && (draftKey === undefined ? !requestScope : matchesCommittedDraft) ? region : null;
+  const editingRoute = standalone && !selectedType && requestScopeKey === suppliedScopeKey;
+  const embeddedRealm = !standalone && !committed && requestScope?.kind === 'Realm' && !!region;
+  const generalAction =
+    draftKey !== undefined && action && isGeneralSearchPath(new URL(action, 'https://rezics.invalid').pathname)
+      ? action
+      : undefined;
   const effectiveFilters =
     filterRegion ??
-    (draftKey !== undefined &&
-    action &&
-    onNavigate &&
-    (!standalone || region) &&
-    isGeneralSearchPath(new URL(action, 'https://rezics.invalid').pathname)
+    (generalAction && onNavigate && (!standalone || region)
       ? {
-          activeCount:
-            region?.activeCount ?? suggestionFields.filter(([key]) => key !== 'syntax' && key !== 'sort').length,
+          activeCount: editingRoute
+            ? (region?.activeCount ?? 0)
+            : suggestionFields.filter(([key]) => key !== 'syntax' && key !== 'sort' && key !== 'filter').length,
           open() {
             if (!validateDraft(requestState.query)) return;
             request.current?.();
@@ -1482,7 +1643,7 @@ function HeaderSearchController({
                     owner: editorOwner,
                     query: requestState.query,
                     active: true,
-                    href: headerDraftHref(action, requestState.query, suggestionFields),
+                    href: headerDraftHref(generalAction, requestState.query, suggestionFields),
                   },
             );
             if (state.expanded) input.current?.focus();
@@ -1503,7 +1664,10 @@ function HeaderSearchController({
       effectiveFilters.open();
     },
   }));
-  const dismiss = () => close('escape', true);
+  const dismiss = () => {
+    if (local) dispatch({ type: 'sync-query', query: local.query });
+    close('escape', true);
+  };
   const commands = useRef<SearchEditor>(null);
   commands.current = {
     query: requestState.query,
@@ -1529,7 +1693,7 @@ function HeaderSearchController({
     [requestState.query],
   );
   const filters = seed ? (
-    standalone ? (
+    editingRoute ? (
       <PageFilterOutlet editor={editor} />
     ) : (
       <Suspense fallback={<p role="status">{m.header_search_loading({}, { locale: locale as never })}</p>}>
@@ -1537,8 +1701,125 @@ function HeaderSearchController({
       </Suspense>
     )
   ) : null;
+  const options = { locale: locale as never };
+  const conditions: SearchChoice[] = [];
+  const choices: SearchChoice[] = [];
+  let switchScope: ViewProps['switchScope'];
+  if (list) {
+    switchScope = {
+      label: local
+        ? m.header_search_global({}, options)
+        : m.header_search_in_scope({ scope: list.scopeLabel ?? list.label }, options),
+      select: switchList,
+    };
+  } else if (!requestScope && scope && !committed) {
+    switchScope = {
+      label: m.header_search_in_scope({ scope: scope.name }, options),
+      select() {
+        if (!presetIsCurrent() || composing) return;
+        request.current?.();
+        setQuickType(undefined);
+        dispatch({ type: 'sync-scope', scope });
+        open();
+      },
+    };
+  }
+  if (local) {
+    for (const condition of local.conditions ?? []) {
+      const target = condition.active ? conditions : choices;
+      target.push({
+        id: condition.id,
+        label: condition.label,
+        select() {
+          if (!presetIsCurrent() || composing) return;
+          open();
+          condition.onSelect(requestState.query.trim());
+        },
+      });
+    }
+  } else if (generalAction) {
+    if (editingRoute) {
+      for (const { label, href } of region?.conditions ?? []) {
+        conditions.push({
+          id: href,
+          label,
+          select() {
+            if (!presetIsCurrent() || composing || !validateDraft(requestState.query)) return;
+            const next = new URL(href, 'https://rezics.invalid');
+            if (requestState.query.trim()) next.searchParams.set('q', requestState.query);
+            else next.searchParams.delete('q');
+            visit(next.pathname + next.search);
+          },
+        });
+      }
+    }
+    if (
+      state.expanded &&
+      sessionMatches &&
+      !list &&
+      !scope &&
+      !requestScope &&
+      !selectedType &&
+      !requestState.query &&
+      !startingFields.length
+    ) {
+      // Only offer a resource with current action evidence. A stored UUID alone grants nothing.
+      const seen = new Set<string>();
+      for (const entry of history?.entries ?? []) {
+        const recent = entry.scope;
+        const resource = resourceScope(recent);
+        if (!recent?.name || !resource || !recentHistoryDestination(entry, locales)) continue;
+        const searchAction = searchResourceScopeAction(locale, resource);
+        if (seen.has(searchAction)) continue;
+        seen.add(searchAction);
+        choices.push({
+          id: searchAction,
+          label: recent.name,
+          select() {
+            if (!presetIsCurrent() || composing || history?.owner?.() === false || !sessionIsCurrent()) return;
+            open();
+            dispatch({ type: 'sync-scope', scope: { ...recent, searchAction } });
+          },
+        });
+        if (seen.size === 2) break;
+      }
+    }
+    const types = [
+      { type: 'schema:Book', label: m.work_franchise_kind_book({}, options) },
+      { type: 'schema:Person', label: m.work_franchise_kind_person({}, options) },
+    ];
+    const simple = startingFields.every(
+      ([key]) => key === 'syntax' || key === 'language' || (key === 'filter' && !!requestScope),
+    );
+    if (simple && !choices.length && (!editingRoute || !conditions.length))
+      for (const { type, label } of types) {
+        if (selectedType && selectedType !== type) continue;
+        (selectedType ? conditions : choices).push({
+          id: type,
+          label,
+          select() {
+            if (!presetIsCurrent() || composing) return;
+            request.current?.();
+            setQuickType(selectedType ? undefined : type);
+            open();
+          },
+        });
+      }
+  }
   return (
     <HeaderSearchView
+      list={local}
+      onClear={() => {
+        if (!local || !presetIsCurrent() || composing) return;
+        dispatch({ type: 'sync-query', query: '' });
+        input.current?.focus();
+        if (local.query) local.onSubmit('');
+      }}
+      conditions={conditions}
+      choices={choices}
+      switchScope={switchScope}
+      editingRealmDraft={embeddedRealm}
+      hideFilters={Boolean(local || (embeddedRealm && !editorOpen && !requestState.query && !selectedType))}
       id={id}
       iconTrigger={presentation === 'icon'}
       inlineField={presentation === 'field'}
@@ -1565,7 +1846,7 @@ function HeaderSearchController({
       locale={locale}
       queryLimitError={queryLimitError}
       syntaxError={syntaxError}
-      usesSearchQueryLimit={usesSearchQueryLimit(requestScope)}
+      usesSearchQueryLimit={!local && usesSearchQueryLimit(requestScope)}
       fields={suggestionFields}
       region={effectiveFilters}
       inputRef={input}
@@ -1656,16 +1937,21 @@ function HeaderSearchController({
             return;
           }
           if (editorOpen) return;
-          if (removesHeaderScope(event.key, requestState.query, requestState.scope)) {
+          if (
+            !event.repeat &&
+            removesSearchChip(event.key, requestState.query, Boolean(local || conditions.length || requestState.scope))
+          ) {
             event.preventDefault();
-            removeSearchScope();
+            const last = conditions.at(-1);
+            if (last) last.select();
+            else removeSearchScope();
             return;
           }
-          const local = canSelectPage() ? matches : [];
+          const localPages = canSelectPage() ? matches : [];
           const subjects = canSelectSuggestion()
-            ? (visibleState.result?.subjects ?? []).slice(0, HEADER_SUGGESTION_LIMIT - local.length)
+            ? (visibleState.result?.subjects ?? []).slice(0, HEADER_SUGGESTION_LIMIT - localPages.length)
             : [];
-          const next = nextSuggestion(event.key, visibleState.activeIndex, local.length + subjects.length);
+          const next = nextSuggestion(event.key, visibleState.activeIndex, localPages.length + subjects.length);
           if (next !== undefined && state.expanded) {
             event.preventDefault();
             dispatch({ type: 'active', index: next });
@@ -1673,9 +1959,9 @@ function HeaderSearchController({
           }
           if (event.key === 'Enter' && state.expanded) {
             const activePage =
-              local[visibleState.activeIndex] ??
+              localPages[visibleState.activeIndex] ??
               (!action && requestState.query.trim()
-                ? local.find(
+                ? localPages.find(
                     (page) =>
                       page.label.toLocaleLowerCase(locale) === requestState.query.trim().toLocaleLowerCase(locale),
                   )
@@ -1685,7 +1971,7 @@ function HeaderSearchController({
               visit(activePage.href);
               return;
             }
-            const hit = subjects[visibleState.activeIndex - local.length];
+            const hit = subjects[visibleState.activeIndex - localPages.length];
             if (!hit) return;
             event.preventDefault();
             if (!usesSearchQueryLimit(requestState.scope) || isWithinGlobalSearchQueryLimit(requestState.query))
@@ -1710,6 +1996,13 @@ function HeaderSearchController({
       }}
       formProps={{
         onSubmit: (event) => {
+          if (local) {
+            event.preventDefault();
+            if (composing || !presetIsCurrent()) return;
+            close('outside');
+            local.onSubmit(requestState.query.trim());
+            return;
+          }
           if (editorOpen) {
             const advancedForm = panel.current?.querySelector<HTMLFormElement>('#header-search-filter-form');
             if (advancedForm) {
@@ -1745,7 +2038,11 @@ function HeaderSearchController({
           visit(headerDraftHref(action, query, suggestionFields), requestState.scope);
         },
         onBlur: (event) => {
-          if (!editorOpen && !state.phoneSheet && !event.currentTarget.contains(event.relatedTarget as Node | null))
+          if (
+            !editorOpen &&
+            (!state.phoneSheet || local) &&
+            !event.currentTarget.contains(event.relatedTarget as Node | null)
+          )
             close('outside');
         },
       }}

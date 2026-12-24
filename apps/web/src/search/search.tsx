@@ -42,7 +42,6 @@ import { BottomSheet } from '@rezics/ui/bottom-sheet';
 
 import { PencilIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -84,7 +83,6 @@ import {
 import { useSearchRetryFocus } from './search-retry-focus';
 import { discoverySearchHref, realmCatalogueSearchLoaderDeps, type SearchLoaderDeps } from './search-params';
 import {
-  isSearchResourceScope,
   parseSearchResourceScope,
   removeSearchResourceScope,
   searchFilterWithScope,
@@ -95,7 +93,7 @@ import { validateSearchInput } from './search-query-input';
 import type { BookSearchPresentation, SearchPageData } from './search-query-contract';
 import { searchReadTimeout } from './search-read-timeout';
 export type { SearchFacetValueLabel, SearchPageData } from './search-query-contract';
-import { searchResourceScopeChanged, searchStateWithoutScope } from './search-scope-restart';
+import { searchStateWithoutScope } from './search-scope-restart';
 import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
 
 import { useDiscoveryPersonalResults } from './discovery-personal-host';
@@ -124,12 +122,7 @@ import { useSearchQuery } from './use-search-query';
 import type { RealmDiscoveryState } from '../community/realm-discovery';
 import { conditionAdmission, conditionSearchState } from './condition-editor-model';
 import { conditionConceptSuggestionFilter } from './condition-concept-model';
-import {
-  createFilterDraft,
-  resetFilterDraft,
-  type FilterDraftBaseline,
-  type FilterScopeDraft,
-} from './filter-draft-reset';
+import { createFilterDraft, resetFilterDraft, type FilterDraftBaseline } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
 import { useFilterSurfaceFocus } from './filter-surface-focus';
 import { useConditionComposition } from './condition-composition';
@@ -268,92 +261,6 @@ type MessageOptions = { locale: (typeof locales)[number] };
 
 function messageOptions(locale: string): MessageOptions {
   return { locale: locales.find((value) => value === locale) ?? 'en' };
-}
-
-/** Search filters author a native request-only resource leaf; the server remains the access authority. */
-function AdvancedScope({
-  scope,
-  locale,
-  onChange,
-}: {
-  scope: FilterScopeDraft;
-  locale: string;
-  onChange: (scope: FilterScopeDraft) => void;
-}) {
-  const typeId = useId();
-  const resourceId = useId();
-  const options = messageOptions(locale);
-  const { kind, id } = scope;
-  const selected = kind && isSearchResourceScope({ kind, id }) ? { kind, id: id.toLowerCase() } : undefined;
-  return (
-    <fieldset className="space-y-3 rounded-lg border border-border/60 p-3">
-      <legend className="px-1 text-sm font-medium">{m.access_resource({}, options)}</legend>
-      <Field>
-        <FieldLabel htmlFor={typeId}>{m.library_follow_count_context_select_type({}, options)}</FieldLabel>
-        <Select
-          items={[
-            { value: 'realm', label: m.realm_resource_label({}, options) },
-            { value: 'collection', label: m.library_following_kind_collection({}, options) },
-          ]}
-          value={kind === '' ? null : kind}
-          onValueChange={(nextSelectValue) => {
-            const next = (nextSelectValue ?? '') as SearchResourceScope['kind'] | '';
-            onChange({ kind: next, id: next ? id : '' });
-          }}
-        >
-          <SelectTrigger id={typeId} className="ui-touch-target w-full min-w-0">
-            <SelectValue placeholder={m.header_search_global({}, options)} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value={null}>{m.header_search_global({}, options)}</SelectItem>
-              <SelectItem value="realm">{m.realm_resource_label({}, options)}</SelectItem>
-              <SelectItem value="collection">{m.library_following_kind_collection({}, options)}</SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      </Field>
-      {kind && (
-        <Field>
-          <FieldLabel htmlFor={resourceId}>{m.access_identity_resource_id({}, options)}</FieldLabel>
-          <Input
-            id={resourceId}
-            type="text"
-            value={id}
-            required
-            pattern="[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
-            autoComplete="off"
-            aria-invalid={(id.length > 0 && !selected) || undefined}
-            aria-describedby={id.length > 0 && !selected ? `${resourceId}-error` : undefined}
-            onChange={(event) => onChange({ kind, id: event.currentTarget.value })}
-          />
-          {id.length > 0 && !selected && (
-            <p id={`${resourceId}-error`} className="text-sm text-destructive">
-              {m.search_reader_condition_format({ field: m.access_identity_resource_id({}, options) }, options)}
-            </p>
-          )}
-        </Field>
-      )}
-      {kind && (
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => onChange({ kind: '', id: '' })}
-          className="max-w-full whitespace-normal wrap-anywhere"
-        >
-          {m.header_search_remove_scope(
-            {
-              scope:
-                kind === 'realm'
-                  ? m.realm_resource_label({}, options)
-                  : m.library_following_kind_collection({}, options),
-            },
-            options,
-          )}
-        </Button>
-      )}
-    </fieldset>
-  );
 }
 
 function readPageRefinement(
@@ -595,7 +502,6 @@ export function SearchPage({
     type: committedState.type,
     kinds: committedState.kinds,
     facets: committedState.facets,
-    scope: { kind: currentScope?.kind ?? '', id: currentScope?.id ?? '' },
   };
   const [draft, setDraft] = useState(() => createFilterDraft(stateKey, baseline));
   const [revertedKey, setRevertedKey] = useState<string>();
@@ -610,12 +516,6 @@ export function SearchPage({
   if (draft.key !== stateKey) {
     setDraft(createFilterDraft(stateKey, baseline));
   }
-  const draftScope = draft.scope ?? { kind: '', id: '' };
-  const draftResourceScope = isSearchResourceScope(draftScope)
-    ? { ...draftScope, id: draftScope.id.toLowerCase() }
-    : undefined;
-  const invalidScope = Boolean(draftScope.kind && !draftResourceScope);
-  const scopeChanged = invalidScope || searchResourceScopeChanged(currentScope, draftResourceScope);
   const draftFacets = draft.facets ?? {};
   const draftRanges = { ...committedState.ranges };
   const invalidRanges: string[] = [];
@@ -639,12 +539,7 @@ export function SearchPage({
     kinds: draft.kinds,
     facets: draftFacets,
     ranges: draftRanges,
-    filter: draftResourceScope
-      ? searchFilterWithScope(committedState.filter, draftResourceScope)
-      : draftScope.kind
-        ? committedState.filter
-        : removeSearchResourceScope(committedState.filter),
-    resourceScope: draftResourceScope,
+    resourceScope: currentScope,
   };
   const admit = useMemo(
     () => (data?.conditionMetadata ? conditionAdmission(data.conditionMetadata) : undefined),
@@ -662,19 +557,8 @@ export function SearchPage({
   const editing =
     discoverySearchHref(locale, editedState) !==
       discoverySearchHref(locale, { ...committedState, cursor: undefined }) ||
-    JSON.stringify(draftScope) !== JSON.stringify(baseline.scope) ||
     Object.keys(rangeDraftState.properties).length > 0 ||
     conditionEditorHasRawEdits(conditionDraftState.current);
-  const changeScope = (scope: FilterScopeDraft) => {
-    setDraft((previous) => ({
-      ...previous,
-      scope,
-      facets:
-        previous.scope?.kind === scope.kind && previous.scope?.id.toLowerCase() === scope.id.toLowerCase()
-          ? previous.facets
-          : {},
-    }));
-  };
   const conceptFilter = data?.conditionMetadata ? conditionConceptSuggestionFilter(data.conditionMetadata) : undefined;
   const requiresCurrentReader = !!data?.queryState && searchRequiresCurrentReader(data.queryState);
   const conceptLookup = {
@@ -850,7 +734,8 @@ export function SearchPage({
     });
   if (committedState.condition)
     add('condition', m.condition_heading({}, options), { ...committedState, condition: undefined });
-  if (standalone && !fixedResourceScope && currentScope)
+  const composer = useSearchComposer();
+  if (standalone && !composer && !fixedResourceScope && currentScope)
     add(
       'scope',
       currentScope.kind === 'realm'
@@ -867,7 +752,7 @@ export function SearchPage({
       ...committedState,
       filter: committedState.resourceScope ? searchFilterWithScope(undefined, committedState.resourceScope) : undefined,
     });
-  const showScope = !standalone || fixedResourceScope ? currentScope : undefined;
+  const showScope = !standalone && !fixedResourceScope ? currentScope : undefined;
   const activeFilterCount = constraints.length;
   const filterTitle =
     activeFilterCount > 0
@@ -924,16 +809,26 @@ export function SearchPage({
   }, [data?.problem, openFilters, localEditor]);
 
   const hasFilterPanel = data !== undefined;
+  // Share the same localized labels and clear-one addresses as the visible results.
+  const first = standalone ? constraints[0] : undefined;
+  const second = standalone ? constraints[1] : undefined;
+  const firstText = first?.text;
+  const secondText = second?.text;
+  const firstHref = first && hrefFor(first.state);
+  const secondHref = second && hrefFor(second.state);
   const filterRegion = useMemo(
     () => ({
       activeCount: activeFilterCount,
+      conditions: [
+        ...(firstText && firstHref ? [{ label: firstText, href: firstHref }] : []),
+        ...(secondText && secondHref ? [{ label: secondText, href: secondHref }] : []),
+      ],
       open: openFilters,
       expanded: filterSurface !== undefined,
       controls: filterPanelId,
     }),
-    [activeFilterCount, openFilters, filterSurface, filterPanelId],
+    [activeFilterCount, openFilters, filterSurface, filterPanelId, firstText, firstHref, secondText, secondHref],
   );
-  const composer = useSearchComposer();
   const outlet = useRegisterHeaderSearchFilters(hasFilterPanel && !localEditor, filterRegion);
   const mountedPanel = standalone ? outlet : null;
   const editor = localEditor ?? mountedPanel?.editor;
@@ -950,7 +845,6 @@ export function SearchPage({
     !!editor &&
     data?.recovery?.status !== 'loading' &&
     hasResultSearchIntent(pendingRequest) &&
-    !invalidScope &&
     !invalidRanges.length &&
     !localIssues.length &&
     !conditionEditorHasRawEdits(conditionDraftState.current);
@@ -1101,7 +995,7 @@ export function SearchPage({
     }
     setDraft((previous) => ({ ...previous, attempted: true }));
     setRevertedKey(undefined);
-    if (localIssues.length || invalidRanges.length || invalidScope || router) event.preventDefault();
+    if (localIssues.length || invalidRanges.length || router) event.preventDefault();
     if (invalidRanges.length) {
       setRangeDraftState((previous) => ({
         ...previous,
@@ -1113,7 +1007,7 @@ export function SearchPage({
         ),
       }));
     }
-    if (localIssues.length || invalidRanges.length || invalidScope) {
+    if (localIssues.length || invalidRanges.length) {
       const form = event.currentTarget;
       if (advancedDetails.current) advancedDetails.current.open = true;
       requestAnimationFrame(() =>
@@ -1506,14 +1400,12 @@ export function SearchPage({
       )}
       {(initialOptionsPending ||
         !data?.refinement ||
-        scopeChanged ||
         Object.entries(draftFacets).some(
           ([property]) => !filterRefinementProperties.some((entry) => entry.property === property),
         )) &&
         Object.entries(draftFacets).flatMap(([property, values]) =>
           initialOptionsPending ||
           !data?.refinement ||
-          scopeChanged ||
           !filterRefinementProperties.some((entry) => entry.property === property)
             ? values.map((value) => (
                 <input key={`${property}:${value}`} type="hidden" name={`f.${property}`} value={value} />
@@ -1605,10 +1497,7 @@ export function SearchPage({
             }
             data={{
               ...data.refinement,
-              key: JSON.stringify([data.refinement.key, scopeChanged]),
-              properties: scopeChanged
-                ? filterRefinementProperties.filter((entry) => entry.mode === 'range')
-                : filterRefinementProperties,
+              properties: filterRefinementProperties,
             }}
             showSummary={false}
             deferNavigation
@@ -1683,32 +1572,12 @@ export function SearchPage({
           />
         </section>
       )}
-      <details open={Boolean(draftScope.kind || scopeChanged)} className="min-w-0 border-t border-border/60 pt-3">
-        <NativeDisclosureSummary className="cursor-pointer content-center text-sm font-medium">
-          {m.search_scope_heading({}, options)}
-        </NativeDisclosureSummary>
-        <section aria-label={m.access_resource({}, options)} className="min-w-0 space-y-4">
-          <input type="hidden" name="filter" value={editedState.filter ?? ''} />
-          {!fixedResourceScope && <AdvancedScope scope={draftScope} locale={locale} onChange={changeScope} />}
-          {fixedResourceScope && (
-            <p className="text-sm text-muted-foreground wrap-anywhere">
-              {fixedResourceScope.kind === 'realm'
-                ? m.search_context_scope_realm({ id: fixedResourceScope.id }, options)
-                : m.search_context_scope_collection({ id: fixedResourceScope.id }, options)}
-            </p>
-          )}
-          {scopeChanged && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {filterCopy.scope}
-            </p>
-          )}
-          {draftResourceScope?.kind === 'realm' ? (
-            <RealmAuthorSearchEntry locale={locale} realmId={draftResourceScope.id} />
-          ) : !draftScope.kind && !draft.type && !embedded ? (
-            <RealmAuthorSearchEntry locale={locale} />
-          ) : null}
-        </section>
-      </details>
+      <input type="hidden" name="filter" value={editedState.filter ?? ''} />
+      {currentScope?.kind === 'realm' ? (
+        <RealmAuthorSearchEntry locale={locale} realmId={currentScope.id} />
+      ) : !currentScope && !draft.type && !embedded ? (
+        <RealmAuthorSearchEntry locale={locale} />
+      ) : null}
       {statementRefinementAvailable && !presentationPending ? (
         <details
           ref={advancedDetails}
