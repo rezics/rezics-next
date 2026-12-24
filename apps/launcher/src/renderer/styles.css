@@ -278,10 +278,24 @@
   justify-content: flex-start;
   padding: 3px 0;
   height: auto;
-  flex-wrap: wrap;
-  row-gap: 4px;
-  overflow: visible;
-  border-bottom: 1px solid var(--border);
+  min-width: 0;
+  flex: 1;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-padding-inline: 24px;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--left, 0px),
+    black calc(100% - var(--right, 0px)),
+    transparent
+  );
+}
+.game-sections[data-before] {
+  --left: 22px;
+}
+.game-sections[data-after] {
+  --right: 22px;
 }
 .game-sections button {
   flex: 0 0 auto;
@@ -296,6 +310,9 @@
   color: var(--tint);
 }
 @media (max-width: 860px) {
+  .game-heading .game-title h1 {
+    font-size: 21px;
+  }
   .game-heading[data-overview='true'] {
     padding: 12px;
     gap: 12px;

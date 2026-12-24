@@ -90,6 +90,25 @@ contents and identity, the selected installation and the active game and loader 
   complete batch before publishing any mod. The game and profile filesystems must each support
   hard links. They may be on different drives. Configuration restore does not undo imports.
 
+## Recover an interrupted rename
+
+With a **File renaming** loader, compare both names and optionally expand **SHA-256 checksum**
+before applying. The file stays in its folder. Review the opposite toggle to reverse a change.
+
+If Launcher stops mid-change, keep the game closed. Reopen **Manage mods** for the same game
+and loader before playing. The loader read that recovers the change reports the resulting state.
+A later read shows the ordinary file list. With the original name present, Launcher keeps it and
+rolls back any verified second link. With only the reviewed destination present, the rename
+completed and Launcher keeps the new name.
+
+The host writes an exclusive flushed `mod-toggle-*.json` receipt under the profile's `workbench`
+folder before linking the new name. Removing the original link commits the rename. Recovery checks
+the loader scope, destination directory identity, file identity, link count, size and SHA-256.
+If these checks fail, preserve the game folder and receipt. Check for changed names, outside links,
+a moved installation or a damaged receipt. Resolve discrepancies from a trusted backup before
+reopening the loader. Unrecorded hard links remain blocked. Recovery runs on loader access.
+Startup and Play do not trigger it.
+
 ## Recover an interrupted import
 
 Keep the game closed. Reopen **Manage mods** for the same loader and installation. Launcher checks
@@ -135,6 +154,7 @@ Pass this JSON to `preview-extension-mod` beside a test ZIP containing `alpha.pa
 
 Check `imports` for both SHA-256 digests and `mods` for two disabled files. Pass the same request
 with the returned `revision` to `apply-extension-mod`. Use `extension-mods` with just `instanceId` and
-`loader` to inspect the result. Repeat the preview and apply steps for `toggle` with `name` and
+`loader` to inspect the result. The read that reconciles an interruption includes `recovery`
+with the operation kind, completion flag and either the import count or toggle name and enabled state. Repeat the preview and apply steps for `toggle` with `name` and
 `enabled`, `move` with `name` and `direction` (`up` or `down`), or `restore` by itself.
 Change a file between preview and apply to verify that a stale review cannot be reused.
