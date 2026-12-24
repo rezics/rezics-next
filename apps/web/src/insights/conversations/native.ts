@@ -5,7 +5,14 @@ import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/pla
 import { problemCode } from '../../kernel/problem-code';
 import { isLocale } from '../../paraglide/runtime.js';
 import { isPublicationScopeId } from '../../threads/publication-scope';
-import { conversationCursor, type Activity, type Conversation, type Failure, type Result, type Selection } from './contract';
+import {
+  conversationCursor,
+  type Activity,
+  type Conversation,
+  type Failure,
+  type Result,
+  type Selection,
+} from './contract';
 
 const limit = 20;
 const unavailable = { kind: 'unavailable' } as const;
@@ -60,7 +67,7 @@ export async function readCreatorConversations(
   now = new Date(),
 ): Promise<Result> {
   signal.throwIfAborted();
-  const { locale, kind, cursor } = selection;
+  const { locale, kind, cursor, order } = selection;
   if (!isPublicationScopeId(authorId)) return denied;
   if (!isLocale(locale) || (kind !== 'discussion' && kind !== 'review')) return unavailable;
   if (cursor !== null && !validCursor(cursor)) return { kind: 'expired' };
@@ -68,7 +75,7 @@ export async function readCreatorConversations(
   try {
     const observedAt = now.toISOString();
     const response = await client.accounts({ accountId: authorId }).threads.get({
-      query: { kind, limit: String(limit), ...(cursor !== null ? { cursor } : {}) },
+      query: { kind, order, limit: String(limit), ...(cursor !== null ? { cursor } : {}) },
       fetch: { cache: 'no-store', redirect: 'manual', signal },
     });
     signal.throwIfAborted();
@@ -78,11 +85,7 @@ export async function readCreatorConversations(
     const { threads, next, actionSelection } = response.data;
     // The native producer issues an action selection only for an anonymous visit.
     if (actionSelection !== undefined) return denied;
-    if (
-      !Array.isArray(threads) ||
-      threads.length > limit ||
-      (next !== null && (!validCursor(next) || next === cursor))
-    )
+    if (!Array.isArray(threads) || threads.length > limit || (next !== null && (!validCursor(next) || next === cursor)))
       return unavailable;
 
     const items: Conversation[] = [];
@@ -105,8 +108,7 @@ export async function readCreatorConversations(
       seenThreads.add(row.id);
       seenOpenings.add(post.id);
 
-      if (row.availability === 'erased' || post.availability === 'erased' || post.availability === 'withheld')
-        continue;
+      if (row.availability === 'erased' || post.availability === 'erased' || post.availability === 'withheld') continue;
       if (
         row.visibility === 'draft' ||
         row.visibility === 'taken_down' ||
@@ -137,7 +139,7 @@ export async function readCreatorConversations(
           : v.parse(publicActivity, observed);
       items.push({ id: row.id, title: row.title, ...(publishedAt === undefined ? {} : { publishedAt }), activity });
     }
-    return { kind: 'ready', selection: { locale, kind, cursor }, observedAt, items, next };
+    return { kind: 'ready', selection: { locale, kind, cursor, order }, observedAt, items, next };
   } catch (error) {
     signal.throwIfAborted();
     return isPlatformClosedError(error) ? { kind: 'closed' } : unavailable;

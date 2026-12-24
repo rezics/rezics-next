@@ -10,9 +10,9 @@ import { loadCreatorConversations } from './server';
 import { ConversationView } from './view';
 import { observeConversations } from './visit';
 
-type Props = Pick<Selection, 'kind' | 'cursor'>;
+type Props = Pick<Selection, 'kind' | 'cursor' | 'order'>;
 
-export function CreatorConversationsPage({ kind, cursor }: Props) {
+export function CreatorConversationsPage({ kind, cursor, order }: Props) {
   const client = useQueryClient();
   const source = readerSessionSource(client);
   const revision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
@@ -20,7 +20,7 @@ export function CreatorConversationsPage({ kind, cursor }: Props) {
   const generation = useSyncExternalStore(origin.subscribe, origin.snapshot, source.serverSnapshot);
   const locale = getLocale();
   const location = useLocation();
-  const owner = JSON.stringify(['creator-conversations', origin.id, generation, revision, locale, kind, cursor]);
+  const owner = JSON.stringify(['creator-conversations', origin.id, generation, revision, locale, kind, order, cursor]);
   const [restored, setRestored] = useState(0);
   useEffect(() => {
     function resume(event: PageTransitionEvent) {
@@ -38,6 +38,7 @@ export function CreatorConversationsPage({ kind, cursor }: Props) {
       <ConversationView
         owner={owner}
         kind={kind}
+        order={order}
         result={!reader ? null : { kind: 'denied' }}
         replaced={!!openedFor && reader?.state === 'signed-in' && reader.subject !== openedFor}
         busy={!reader}
@@ -49,7 +50,7 @@ export function CreatorConversationsPage({ kind, cursor }: Props) {
     <Visit
       key={JSON.stringify([owner, location.publicHref, location.state.__TSR_key, restored])}
       owner={owner}
-      selection={{ locale, kind, cursor }}
+      selection={{ locale, kind, order, cursor }}
       revision={revision}
       generation={generation}
     />
@@ -91,8 +92,12 @@ function Visit({
     const accept = (result: Result) => {
       if (!signal.aborted && current()) setApplied({ version, result });
     };
-    void observeConversations(client, selection, () => loadCreatorConversations({ data: selection, signal }), signal)
-      .then(accept, () => accept({ kind: 'unavailable' }));
+    void observeConversations(
+      client,
+      selection,
+      () => loadCreatorConversations({ data: selection, signal }),
+      signal,
+    ).then(accept, () => accept({ kind: 'unavailable' }));
     return () => {
       controller.abort();
       stop();
@@ -106,7 +111,8 @@ function Visit({
   return (
     <ConversationView
       owner={owner}
-      pagingScope={JSON.stringify([origin.id, generation, revision, selection.locale, selection.kind])}
+      pagingScope={JSON.stringify([origin.id, generation, revision, selection.locale, selection.kind, selection.order])}
+      order={selection.order}
       kind={selection.kind}
       result={applied?.result ?? null}
       busy={busy}

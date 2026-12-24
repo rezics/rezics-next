@@ -1,4 +1,5 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Link, useRouter } from '@tanstack/react-router';
 import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import type { MouseEvent } from 'react';
@@ -16,6 +17,7 @@ type Props = {
   owner: string;
   pagingScope?: string;
   kind: ConversationKind;
+  order: Observation['selection']['order'];
   result: Result | null;
   busy: boolean;
   current: () => boolean;
@@ -28,28 +30,61 @@ const control = 'ui-control min-w-0 px-3 text-start';
 const outline = buttonVariants({ variant: 'outline', className: control });
 const quiet = buttonVariants({ variant: 'ghost', className: control });
 
-function KindLinks({ kind }: { kind: ConversationKind }) {
+function KindLinks({ page, current }: { page: Observation; current: () => boolean }) {
+  const { kind, order } = page.selection;
+  const router = useRouter();
   return (
-    <nav aria-label={m.rwcreatorreply_kind()} className="flex flex-wrap gap-2">
+    <nav aria-label={m.rwcreatorreply_kind()} className="flex flex-wrap items-center gap-x-1 gap-y-2 border-b">
       {(['discussion', 'review'] as const).map((value) => {
         const label = value === 'discussion' ? m.rwcreatorreply_discussions() : m.rwcreatorreply_reviews();
         return kind === value ? (
-          <span key={value} aria-current="page" className={buttonVariants({ variant: 'secondary', className: control })}>
+          <span
+            key={value}
+            aria-current="page"
+            className="ui-control inline-flex items-center border-b-2 border-foreground px-2 text-sm font-semibold"
+          >
             {label}
           </span>
         ) : (
-          <Link key={value} to={path} search={{ kind: value }} preload={false} className={outline}>
+          <Link
+            key={value}
+            to={path}
+            search={{ kind: value, order }}
+            preload={false}
+            className={quiet + ' text-muted-foreground'}
+          >
             {label}
           </Link>
         );
       })}
+      <NativeSelect
+        aria-label={m.collection_discovery_order_label()}
+        className="ms-auto w-fit max-w-full"
+        value={order}
+        onChange={(event) => {
+          if (current())
+            void router.navigate({
+              to: path,
+              search: { kind, order: event.currentTarget.value === 'oldest' ? 'oldest' : 'newest' },
+            });
+        }}
+      >
+        <NativeSelectOption value="newest">{m.favorites_order_newest()}</NativeSelectOption>
+        <NativeSelectOption value="oldest">{m.favorites_order_oldest()}</NativeSelectOption>
+      </NativeSelect>
     </nav>
   );
 }
 
-function PageLinks({ page, owner }: { page: Observation; owner: { scope: string | undefined; current: () => boolean } }) {
+function PageLinks({
+  page,
+  owner,
+}: {
+  page: Observation;
+  owner: { scope: string | undefined; current: () => boolean };
+}) {
   const router = useRouter();
-  const { kind, cursor } = page.selection;
+  const { kind, cursor, order } = page.selection;
   if (!cursor && !page.next) return null;
   const entry = router.state.location.state.__TSR_key;
   const frontier =
@@ -89,7 +124,7 @@ function PageLinks({ page, owner }: { page: Observation; owner: { scope: string 
       {previous !== undefined && (
         <Link
           to={path}
-          search={previous === null ? { kind } : { kind, cursor: previous }}
+          search={previous === null ? { kind, order } : { kind, order, cursor: previous }}
           preload={false}
           className={outline}
           onClick={(event) => move(event, 'previous')}
@@ -101,14 +136,14 @@ function PageLinks({ page, owner }: { page: Observation; owner: { scope: string 
         </Link>
       )}
       {cursor && (
-        <Link to={path} search={{ kind }} preload={false} className={quiet} onClick={guard}>
+        <Link to={path} search={{ kind, order }} preload={false} className={quiet} onClick={guard}>
           {m.board_directory_restart()}
         </Link>
       )}
       {page.next && (
         <Link
           to={path}
-          search={{ kind, cursor: page.next }}
+          search={{ kind, order, cursor: page.next }}
           preload={false}
           className={outline + ' ms-auto'}
           onClick={(event) => move(event, 'next')}
@@ -124,13 +159,13 @@ function PageLinks({ page, owner }: { page: Observation; owner: { scope: string 
 }
 
 function conversationHref(page: Observation) {
-  const { kind, cursor } = page.selection;
-  const search = new URLSearchParams({ kind });
+  const { kind, cursor, order } = page.selection;
+  const search = new URLSearchParams({ kind, order });
   if (cursor) search.set('cursor', cursor);
   return path + '?' + search;
 }
 
-export function ConversationView({ result, kind, owner, pagingScope, current, busy, replaced, onRead }: Props) {
+export function ConversationView({ result, kind, order, owner, pagingScope, current, busy, replaced, onRead }: Props) {
   const page = result?.kind === 'ready' ? result : undefined;
   const { titleRef, remember } = useInsightReadFocus(busy, result);
   function read(event: MouseEvent<HTMLButtonElement>) {
@@ -138,44 +173,32 @@ export function ConversationView({ result, kind, owner, pagingScope, current, bu
     remember(event.currentTarget);
     onRead();
   }
-  const checked = page && new Intl.DateTimeFormat(getLocale(), {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(page.observedAt));
+  const checked =
+    page &&
+    new Intl.DateTimeFormat(getLocale(), {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+      timeZone: 'UTC',
+    }).format(new Date(page.observedAt));
   return (
-    <article aria-busy={busy} className="mx-auto grid w-full min-w-0 max-w-3xl gap-5 py-3 text-foreground wrap-anywhere">
+    <article
+      aria-busy={busy}
+      className="mx-auto grid w-full min-w-0 max-w-3xl gap-5 py-3 text-foreground wrap-anywhere"
+    >
       {page && <InsightsRail activity="/insights/studio" conversations={conversationHref(page)} />}
       <header className="grid min-w-0 gap-2">
-        <Link to="/studio" preload={false} className={quiet + ' -ms-3 justify-self-start'}>
-          <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
-          {m.studio_title()}
-        </Link>
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <PageHeading ref={titleRef} tabIndex={-1}>{m.rwcreatorreply_title()}</PageHeading>
+        <div className="flex items-center justify-between gap-2">
+          <Link to="/studio" preload={false} className={quiet + ' -ms-3 justify-self-start'}>
+            <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
+            {m.studio_title()}
+          </Link>
+
           {page && <WorkspaceSectionButton compact label={m.studio_title()} current={m.rwcreatorreply_title()} />}
         </div>
-        {page && (
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <KindLinks kind={kind} />
-            <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-              <span role="status">
-                <time dateTime={page.observedAt}>{m.rw_insights_checked({ time: checked + ' UTC' })}</time>
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                className={control}
-                disabled={busy}
-                focusableWhenDisabled
-                onClick={read}
-              >
-                <RefreshCw aria-hidden className="size-4" />
-                {m.managed_refresh()}
-              </Button>
-            </div>
-          </div>
-        )}
+        <PageHeading ref={titleRef} tabIndex={-1}>
+          {m.rwcreatorreply_title()}
+        </PageHeading>
+        {page && <KindLinks page={page} current={current} />}
       </header>
       {!result && (
         <div role="status" className="space-y-3">
@@ -200,6 +223,24 @@ export function ConversationView({ result, kind, owner, pagingScope, current, bu
           <PageLinks page={page} owner={{ scope: pagingScope, current }} />
         </>
       )}
+      {page && (
+        <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          <span role="status">
+            <time dateTime={page.observedAt}>{m.rw_insights_checked({ time: checked + ' UTC' })}</time>
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            className={control}
+            disabled={busy}
+            focusableWhenDisabled
+            onClick={read}
+          >
+            <RefreshCw aria-hidden className="size-4" />
+            {m.managed_refresh()}
+          </Button>
+        </div>
+      )}
       {result && result.kind !== 'ready' && (
         <div className="grid justify-items-start gap-3" role="alert">
           <p>
@@ -214,7 +255,7 @@ export function ConversationView({ result, kind, owner, pagingScope, current, bu
                   : m.rw_insights_unavailable()}
           </p>
           {(replaced || result.kind === 'expired') && (
-            <Link to={path} search={{ kind }} reloadDocument={!!replaced} preload={false} className={outline}>
+            <Link to={path} search={{ kind, order }} reloadDocument={!!replaced} preload={false} className={outline}>
               {m.board_directory_restart()}
             </Link>
           )}

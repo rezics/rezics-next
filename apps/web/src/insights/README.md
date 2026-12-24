@@ -11,10 +11,11 @@ They store no new events, audience measurements, draft activity, progress or vis
 ## Replies to my writing
 
 Open **Replies to my writing** from Studio or its publication insights. Choose Discussions or Reviews.
-The signed-in author can open a conversation directly from the summary. The status filter uses only the
-loaded page. Choosing another kind starts at its first page. A sparse page can still offer Next page.
+The signed-in author can open a conversation directly from the summary. Choose newest or oldest first across the author index.
+Changing order or kind starts at the first page. The header finds titles on the current page only. Its private
+query stays in this visit and combines with the date and reply filters before counting statuses. A sparse page can still offer Next page.
 
-`/insights/conversations` accepts an optional `kind=discussion|review` and an opaque `cursor`.
+`/insights/conversations` accepts an optional `kind=discussion|review`, `order=newest|oldest` and an opaque `cursor`.
 The server takes the author from its prepared session and reads one authenticated page of up to 20
 openings via `author_threads.list`. It returns titles, Thread IDs, the observation time and the public
 reply observations the reader may see. A supplied Thread publication date narrows the loaded rows to the most recent
@@ -22,7 +23,7 @@ reply observations the reader may see. A supplied Thread publication date narrow
 Show last activity separately when it differs from publication. Never infer publication from creation or last activity.
 The reply status is observed now, so this filter cannot
 count replies made during the chosen dates. Back from an opening can restore the filters after a fresh admission
-of the same row. A status change reveals the row under All and a new UTC period retires the old date filter.
+of the same row. A changed title clears a find that would hide the row. A status change reveals the row under All and a new UTC period retires the old date filter.
 The response and private reader binding are specific to that
 visit. Leaving the page, changing account or restoring a saved browser page requires a fresh read.
 
