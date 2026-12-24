@@ -14,6 +14,7 @@ import {
   FAVORITE_POST_STATE_LIMIT,
   listFavorites,
   listFavoriteRecords,
+  listPublicFavoriteRecords,
   readFavoriteStates,
 } from './favorites.ts';
 import { strictContentSchema } from './schemas.ts';
@@ -49,11 +50,26 @@ const savedTarget = t.Union([
   t.Object({ ...resource, title: t.Union([t.String(), t.Null()]) }, closed),
   t.Null(),
 ]);
+const publicRecords = t.Object(
+  {
+    entries: t.Array(t.Object({ target: savedTarget }, closed), { maxItems: FAVORITE_PAGE_LIMIT }),
+    next: t.Union([cursor, t.Null()]),
+  },
+  closed,
+);
+const recordDestination = t.Union([
+  t.Object({ kind: t.Literal('favorites') }, closed),
+  t.Object({ kind: t.Literal('collection'), id, title: t.String() }, closed),
+  t.Null(),
+]);
 const records = t.Object(
   {
-    entries: t.Array(t.Object({ id: t.Optional(id), audience: t.Optional(audience), target: savedTarget }, closed), {
-      maxItems: FAVORITE_PAGE_LIMIT,
-    }),
+    entries: t.Array(
+      t.Object({ id, audience, savedAt: date, target: savedTarget, destination: recordDestination }, closed),
+      {
+        maxItems: FAVORITE_PAGE_LIMIT,
+      },
+    ),
     next: t.Union([cursor, t.Null()]),
   },
   closed,
@@ -161,7 +177,7 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
       '/v1/publicFavoriteRecords',
       {
         query: t.Object({ accountId: id, cursor: t.Optional(cursor) }, closed),
-        response: { 200: records, ...readFailures },
+        response: { 200: publicRecords, ...readFailures },
         detail: {
           operationId: 'account.public_favorites',
           'x-exposure': 'public',
@@ -173,7 +189,7 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
       ({ actor, query, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         return admission.run('normal', job, () =>
-          listFavoriteRecords(deps, actor, query, job.deadline, query.accountId),
+          listPublicFavoriteRecords(deps, actor, query, job.deadline, query.accountId),
         );
       },
     )

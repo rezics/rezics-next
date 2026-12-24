@@ -263,7 +263,7 @@ async function presentFavorites(
   return page.map((row) => (row.targetKind === 'thread' ? threads[threadIndex++] : pages[pageIndex++]));
 }
 
-export async function listFavoriteRecords(
+async function favoriteRecordWindow(
   deps: FavoriteDependencies,
   actor: Actor,
   query: RecordSelection,
@@ -327,18 +327,72 @@ export async function listFavoriteRecords(
   );
   const targets = await presentFavorites(deps, actor, page.page, deadline);
   const current = owner ? null : new Set((await page.refresh()).map((row) => row.id));
-  if (epoch !== (await admit())) throw new ProblemError('partition_unavailable');
+  return {
+    page,
+    targets,
+    current,
+    async recheck() {
+      if (epoch !== (await admit())) throw new ProblemError('partition_unavailable');
+    },
+  };
+}
+
+export async function listPublicFavoriteRecords(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  query: RecordSelection,
+  deadline: number,
+  publicAccount: string,
+) {
+  const { page, targets, current, recheck } = await favoriteRecordWindow(deps, actor, query, deadline, publicAccount);
+  await recheck();
   const entries = page.page.flatMap((row, index) => {
-    const target = targets[index]!;
-    if (current && (!current.has(row.id) || !target)) return [];
-    return [
-      {
-        ...(owner
-          ? { id: row.id, audience: row.audience === 'public' ? ('public' as const) : ('private' as const) }
-          : {}),
-        target,
-      },
-    ];
+    const target = targets[index];
+    return current?.has(row.id) && target ? [{ target }] : [];
+  });
+  return { entries, next: page.next };
+}
+
+export async function listFavoriteRecords(
+  deps: FavoriteDependencies,
+  actor: Actor,
+  query: RecordSelection,
+  deadline: number,
+) {
+  const { page, targets, recheck } = await favoriteRecordWindow(deps, actor, query, deadline);
+  const ids = [...new Set(page.page.flatMap(({ collectionId }) => (collectionId === null ? [] : [collectionId])))];
+  const destinations = new Map<string, string>();
+  // Bound concurrent Library reads just as for source posts. A missing collection is never Favorites.
+  for (let start = 0; start < ids.length; start += 4) {
+    await Promise.all(
+      ids.slice(start, start + 4).map(async (id) => {
+        if (!deps.favoriteDestination) throw new ProblemError('dependency_unavailable');
+        try {
+          const collection = await deps.favoriteDestination(actor, id, deadline);
+          if (collection?.id === id) destinations.set(id, collection.title);
+        } catch (error) {
+          if (!(error instanceof ProblemError && (error.code === 'forbidden' || error.code === 'not_found')))
+            throw error;
+        }
+      }),
+    );
+  }
+  await recheck();
+  const entries = page.page.map((row, index) => {
+    const id = row.collectionId;
+    const title = id === null ? undefined : destinations.get(id);
+    return {
+      id: row.id,
+      audience: row.audience === 'public' ? ('public' as const) : ('private' as const),
+      savedAt: new Date(row.savedAt).toISOString(),
+      target: targets[index] ?? null,
+      destination:
+        id === null
+          ? { kind: 'favorites' as const }
+          : title === undefined
+            ? null
+            : { kind: 'collection' as const, id, title },
+    };
   });
   return { entries, next: page.next };
 }

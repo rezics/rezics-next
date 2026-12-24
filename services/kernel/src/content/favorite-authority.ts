@@ -19,7 +19,11 @@ export type FavoritePageKey = FavoriteLibraryKey | { resourceKind: 'conversation
 export type FavoriteLibraryKey = { resourceKind: 'subject' | 'realm' | 'zone' | 'collection'; resourceId: string };
 export type FavoriteDependencies = ContentReadDependencies & {
   readonly routeKey: Uint8Array;
-  readonly favoriteDestination?: (actor: Actor, collectionId: string, deadline: number) => Promise<boolean>;
+  readonly favoriteDestination?: (
+    actor: Actor,
+    collectionId: string,
+    deadline: number,
+  ) => Promise<{ id: string; title: string } | null>;
   /** Positional, bounded disclosure from the native page owners. No submitted label or URL is stored. */
   readonly favoritePages?: (
     actor: Actor,

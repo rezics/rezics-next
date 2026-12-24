@@ -44,7 +44,18 @@ Manage visibility to filter across destinations and change individual links. Sha
 the destination Collection, its members, notes, rank, dates or save ID. Saving the same target in two
 places creates independent records. Each must be made private to remove both links from the public view.
 
+The owner sees the source and destination together on each row, in the visibility editor and in the
+confirmation, including when a change removes the row from the current filter. Use the entry ID for
+the edit and readback. Identical source names can refer to different entries across pages. A destination
+link opens the exact Collection. Distinguish same-named Collections on the page by ID. If a destination
+becomes unavailable, show the save time or the record ID when times coincide. The owner can still
+hide a public link when the source or destination disappears.
+
 `GET /v1/contentFavorites/records` lists the owner's entries in descending save time and ID order.
+Only the owner sees the save time and destination. A null stored Collection ID means
+Favorites. For each distinct Collection on the page, Library checks read access, active curated membership
+and the current curator before returning its ID and title. Resolve at most 20 destinations, four at a time.
+A deleted or inaccessible Collection returns a null destination. Temporary failure keeps the page retryable.
 An optional `audience` selects private or public rows before pagination. `PATCH /v1/contentFavorites/:id`
 accepts an audience change alone. It leaves personal notes and manual order intact. Owners can hide
 a shared record even if its source is unavailable.
@@ -65,8 +76,8 @@ management actions require their respective current client scopes. Only the savi
 The supplied entry ID authorizes nothing. Lookups and changes constrain the full owner key before reading an
 entry. An unknown entry and another person's entry have the same outcomes.
 
-Save opens a destination picker. Only confirming Save or Unsave changes a link. Opening, cancelling,
-or paging through the picker does not save a target. The picker reads one exact state per selected destination. A page is identified by `resourceKind`
+**Save link** opens a destination picker. Only confirming **Save link** or **Remove saved link** changes a link.
+Opening, cancelling or paging through the picker leaves the target unchanged. The picker reads one exact state per selected destination. A page is identified by `resourceKind`
 and `resourceId` in both the state and save requests. Content asks the installed Library presentation
 reader for current Subject, Collection, Realm and Zone summaries. A Zone uses its native target adapter.
 Only the source owner supplies the displayed title. Save and Unsave leave following, membership and

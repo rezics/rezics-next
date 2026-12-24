@@ -38,7 +38,10 @@ export type SavedTarget =
       category: 'characters' | 'works' | 'concepts';
       title: string | null;
     };
+export type SavedDestination = { kind: 'favorites' } | { kind: 'collection'; id: string; title: string } | null;
 type SavedEntry = {
+  destination?: SavedDestination;
+  savedAt?: string;
   id?: string;
   transactionId?: string;
   audience?: RecordAudience;
@@ -89,8 +92,21 @@ export const readSavedRecords = createServerFn({ method: 'GET' })
           target = { resourceKind, resourceId, title };
       }
       if (publicView) {
-        if (target && row.id === undefined && row.audience === undefined) entries.push({ target });
-      } else if (row.id && row.audience) {
+        if (target && !('id' in row) && !('audience' in row) && !('destination' in row) && !('savedAt' in row))
+          entries.push({ target });
+      } else if ('id' in row && row.id && row.audience) {
+        if (data.kind === 'favorites') {
+          if (!('destination' in row)) throw new Error('Missing saved link destination');
+          const source = row.destination;
+          const destination: SavedDestination =
+            source?.kind === 'collection'
+              ? { kind: source.kind, id: source.id, title: source.title }
+              : source?.kind === 'favorites'
+                ? { kind: source.kind }
+                : null;
+          entries.push({ target, id: row.id, audience: row.audience, destination, savedAt: row.savedAt });
+          continue;
+        }
         const transactionId = 'transactionId' in row ? row.transactionId : undefined;
         entries.push({ target, id: row.id, audience: row.audience, ...(transactionId ? { transactionId } : {}) });
       }
