@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { isIP } from 'node:net';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { childCatalogues } from '../.storybook/catalogues.ts';
 import {
   bundledWebStage,
@@ -209,6 +209,12 @@ if (import.meta.main) {
       operator = entry.operator;
     }
     const plan = storybookLaunchPlan(args, startupEnv);
+    // Linked review checkouts share the host's inotify quota. Both the story index
+    // and Vite need a working watcher for live review, even when that quota is full.
+    if (plan.kind === 'storybook' && plan.cwd === webRoot && basename(resolve(repoRoot, '..')) === '.temp') {
+      startupEnv.CHOKIDAR_USEPOLLING ??= 'true';
+      startupEnv.CHOKIDAR_INTERVAL ??= '1000';
+    }
     if (operator && plan.kind === 'storybook' && plan.cwd === webRoot) startupEnv.STORYBOOK_REVIEW ??= '1';
     const buildOnly = plan.kind === 'catalogue-build';
     const catalogue = buildOnly || plan.kind === 'catalogue-preview';
