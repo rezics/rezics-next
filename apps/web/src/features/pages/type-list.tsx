@@ -5,6 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { SectionHeading } from '../../library/section-heading';
 import { CoverList } from './cover-list';
+import { CatalogueTargetLink } from './catalogue-list-context/secondary';
 import { OverviewContext, type Item, type OverviewValue } from './overview';
 import { pageText } from './shared';
 import { typeListHref, type TypeListTarget } from './type-list-model';
@@ -34,6 +35,7 @@ const controlClass = buttonVariants({ variant: 'link', size: 'sm', className: 'u
 /** Render the native window and its supplied public comparison context without hydrating its targets. */
 export function TypeList({
   focusRef,
+  directory: inDirectory = false,
   ...props
 }: Record<string, unknown> & { focusRef?: Ref<HTMLElement> | undefined }) {
   const value = useContext(OverviewContext);
@@ -87,6 +89,18 @@ export function TypeList({
   const next = page?.next
     ? (slotHref?.(id, page.next) ?? (target ? typeListHref(value.locale, target, id, page.next) : undefined))
     : undefined;
+  // The directory can present bare titles directly. Preserve every richer window and continuation.
+  const directory =
+    inDirectory === true &&
+    !isFull &&
+    !page?.next &&
+    props.geo === undefined &&
+    !!page?.subjects.length &&
+    page.subjects.every(
+      ({ summary, catalogue }) =>
+        !summary?.cover && catalogue.context.state !== 'ready' && !Object.keys(catalogue.facts ?? {}).length,
+    ) &&
+    !items.some((item) => item.supportSlot);
   return (
     <section
       ref={focusRef}
@@ -94,7 +108,13 @@ export function TypeList({
       data-slot="type-list"
       aria-labelledby={fallbackRegionName ? undefined : headingId}
       aria-label={fallbackRegionName}
-      className="min-w-0 space-y-4"
+      className={
+        directory
+          ? 'grid min-w-0 items-start gap-x-6 border-t border-border py-3 @2xl/directory:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] @2xl/directory:py-5'
+          : inDirectory === true
+            ? 'min-w-0 space-y-4 py-4'
+            : 'min-w-0 space-y-4'
+      }
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">
@@ -131,6 +151,30 @@ export function TypeList({
           locale={value.locale}
           {...(href ? { href } : {})}
         />
+      ) : directory ? (
+        <ul className="grid min-w-0 gap-x-6 @xl/directory:grid-cols-2 @4xl/directory:grid-cols-3">
+          {items.map(({ id, label }, index) => {
+            const title = label.text || value.unlabelled;
+            return (
+              <li key={id} className="min-w-0 py-0.5">
+                {page.subjects[index]?.catalogue.context.target ? (
+                  <CatalogueTargetLink
+                    locale={value.locale}
+                    lang={label.lang}
+                    href={relationTargetHref({ id, label: title }, value.locale, value.context)}
+                    className="flex min-h-11 items-center rounded-sm py-2 text-base font-medium wrap-anywhere text-destination hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {title}
+                  </CatalogueTargetLink>
+                ) : (
+                  <span lang={label.lang} className="flex min-h-11 items-center py-2 wrap-anywhere">
+                    {title}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         <TypeListWindow
           page={page}

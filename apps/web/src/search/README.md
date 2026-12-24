@@ -174,10 +174,17 @@ trimmed draft so the owner can keep the other conditions and restart from the fi
 
 Use the badge’s remove button or a single Backspace or Delete with empty text. Keyboard deletion removes
 the last condition before the scope and ignores held keys and composition. Leaving a list starts a clean
-global draft on the same input. Returning restores only the committed list query. List text stays out of
+global draft on the same input. Returning restores only the committed list query. Ordinary list text stays out of
 global suggestions, syntax parsing, Recent and saved searches. The pathname, session, committed text and
 address identify a list draft. A page with presentation-only address changes can supply `list.draftKey`
 instead of the full address. Include every applied query field in that key and omit camera movement or selection.
+
+The public [Encyclopedia](../features/catalogue/README.md#encyclopedia) opts into Subject suggestions
+with `list.subjects`. Supply the public loader and an exact selection callback together. Header Search
+owns the combobox, phone sheet, request bounds, cancellation and session checks. Selecting an option
+commits its display label and passes the Subject and type labels to the owner. Enter without a selection
+and **Search REZICS** with text call the owner's submit handler with the literal query. Removing this
+scope still starts blank. Never opt a private list or an exact workspace lookup into public suggestions.
 
 A workspace with additional exact lookups can pass them to `ShellSearch` as `lookups`. Give each
 one a stable ID, short localized scope name and an authorized submit handler. These choices appear
