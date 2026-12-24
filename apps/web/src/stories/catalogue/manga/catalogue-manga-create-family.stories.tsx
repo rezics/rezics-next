@@ -199,14 +199,10 @@ async function inspect(canvasElement: HTMLElement) {
     form.querySelector('[data-slot="list-row-link"], a button, a input, a [data-slot="select-trigger"]'),
   ).toBeNull();
   for (const control of form.querySelectorAll<HTMLElement>('[data-slot="select-trigger"]')) {
-    const label = [...form.querySelectorAll<HTMLLabelElement>('label')].find(
-      (label) => label.htmlFor === control.id,
-    );
+    const label = [...form.querySelectorAll<HTMLLabelElement>('label')].find((label) => label.htmlFor === control.id);
     await expect(label).toBeDefined();
   }
-  for (const element of form.querySelectorAll<HTMLElement>(
-    'section, h2, h3, h4, legend, label, button, a',
-  )) {
+  for (const element of form.querySelectorAll<HTMLElement>('section, h2, h3, h4, legend, label, button, a')) {
     if (element.closest('.sr-only')) continue;
     await expect(element.scrollWidth, element.outerHTML.slice(0, 185)).toBeLessThanOrEqual(element.clientWidth + 1);
     if (/^H[234]$/.test(element.tagName)) {
@@ -284,15 +280,22 @@ export const ChooseVolume: Story = {
 };
 
 export const CompleteVolume: Story = {
-  args: { longLabels: true },
-  play: async ({ canvasElement }) => {
+  play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    await terms(canvasElement);
+    if (args.longLabels) await terms(canvasElement);
+    else {
+      await canvas.findByText(m.guide_type_help());
+      await replace(canvas.getByRole('textbox', { name: m.catalogue_create_language() }), 'en');
+      await replace(
+        canvas.getByRole('textbox', { name: m.catalogue_create_description() }),
+        'Nao traces a missing constellation to the observatory’s south tower.',
+      );
+    }
     await chooseSelectValue(
       await enabled(canvas.getByRole('combobox', { name: m.manga_grain() })),
       'schema:PublicationVolume',
     );
-    const title = pickText(mangaExample(true).labels, getLocale()).text;
+    const title = pickText(mangaExample(true).labels, args.longLabels ? getLocale() : 'en').text;
     await replace(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[0]!, title);
     await userEvent.click(await enabled(canvas.getByRole('button', { name: m.identity_intake_search() })));
     await userEvent.click(await canvas.findByRole('button', { name: m.identity_intake_continue() }));
@@ -328,9 +331,16 @@ export const CompleteVolume: Story = {
     await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_create_review() })));
     const review = await canvas.findByRole('region', { name: m.catalogue_create_review_title() });
     await expect(review).toHaveTextContent(title);
+    await expect(within(review).getByText('2')).toBeVisible();
+    await expect(within(review).getByText(/^[+]?192$/)).toBeVisible();
+    await expect(review).toHaveTextContent(mangaVolumeCitation);
+    await expect(review).not.toHaveTextContent('{"amount":');
     await expect(writes()).toHaveLength(0);
     await userEvent.click(await enabled(canvas.getByRole('button', { name: m.manga_title() })));
-    await expect(await canvas.findByText(m.manga_created())).toBeVisible();
+    const receipt = await canvas.findByRole('region', { name: m.manga_created() });
+    await expect(receipt).toHaveFocus();
+    await expect(receipt).toHaveTextContent(title);
+    await expect(receipt).toHaveTextContent(m.manga_reader_volume());
     await expect(writes()).toHaveLength(1);
     const statements = (writes()[0]!.body as ReturnType<typeof mangaExample>).statements;
     await expect(statements['wdt:P179']![0]).toMatchObject({
@@ -348,6 +358,11 @@ export const CompleteVolume: Story = {
       expect.stringContaining(mangaVolumeId),
     );
   },
+};
+export const VolumeLongLabels: Story = {
+  ...CompleteVolume,
+  name: 'Volume with long field names and aliases',
+  args: { longLabels: true },
 };
 export const SeriesRTL: Story = {
   ...CompleteSeries,
