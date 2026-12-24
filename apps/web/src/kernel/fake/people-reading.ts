@@ -21,7 +21,7 @@ import { authoredReadingPage } from './thread-reading-page';
 
 /** Invented public profiles, served through the real application routes and installed read plan. */
 export type PeopleReadingFamily = 'character' | 'person' | 'organization';
-export type PeopleReadingState = 'complete' | 'sparse' | 'relation-failure';
+export type PeopleReadingState = 'complete' | 'performance' | 'sparse' | 'relation-failure';
 export const peopleReadingId = (n: number) => `0193e000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 export const peopleReadingIds = {
   character: peopleReadingId(1),
@@ -262,7 +262,7 @@ export function peopleReadingFixture(scenario: PeopleReadingState = state) {
     organization.subject.statements['wdt:P749'] = [assertion(116, 'wdt:P749', peopleReadingId(999))];
   }
   const workTitles = ['The Harbour Letters', 'At the Last Ferry', 'An Atlas for Tomorrow', 'The Quiet Quay'];
-  for (let i = 0; i < (scenario === 'sparse' ? 1 : 23); i++) {
+  for (let i = 0; i < (scenario === 'sparse' || scenario === 'performance' ? 1 : 23); i++) {
     const title = i < workTitles.length ? workTitles[i]! : `Tide Archive short film ${i + 1}`;
     const work = subject(
       peopleReadingId(200 + i),
