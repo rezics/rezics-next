@@ -5,7 +5,7 @@ export const openingIdentity = {
   human: '11111111-1111-7111-8111-111111111111',
   operator: '22222222-2222-7222-8222-222222222222',
   subject: '33333333-3333-7333-8333-333333333333',
-  reservation: '44444444-4444-4444-8444-444444444444',
+  reservation: '44444444-4444-7444-8444-444444444444',
 };
 
 export type OpeningObservation = {
@@ -40,7 +40,9 @@ async function readBody(input: RequestInfo | URL, url: URL, init?: RequestInit) 
   } | null;
 }
 
-export function installOpeningFixture(observation: OpeningObservation, failFirstReview: boolean) {
+export type OpeningMode = 'open' | 'retry' | 'refused' | 'lost';
+
+export function installOpeningFixture(observation: OpeningObservation, mode: OpeningMode) {
   const origin = window.location.origin;
   const releaseRequest = preparePrivateAuthStoryRequest('/automated/open');
   const stepUpKey = 'rezics.management-operation.step-up';
@@ -56,6 +58,7 @@ export function installOpeningFixture(observation: OpeningObservation, failFirst
     authn_epoch: 0,
     amr: ['pwd'],
   };
+  const opened = { ...session, account_id: openingIdentity.subject, amr: ['operator'] };
   const previousFetch = globalThis.fetch;
   const handle = async (...[input, init]: Parameters<typeof fetch>) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
@@ -64,7 +67,7 @@ export function installOpeningFixture(observation: OpeningObservation, failFirst
     if (url.origin !== origin) return new Response(null, { status: 403 });
     if (url.pathname === '/session' && method === 'GET') {
       observation.sessionReads++;
-      return Response.json(session);
+      return Response.json(observation.issuanceRequests ? opened : session);
     }
     if (url.pathname === reviewPath && method === 'POST') {
       const body = await readBody(input, url, init);
@@ -72,7 +75,7 @@ export function installOpeningFixture(observation: OpeningObservation, failFirst
         body?.operatorAccountId === openingIdentity.operator && body.subjectAccountId === openingIdentity.subject;
       observation.reviewedSelection.push(matches);
       if (!matches) return Response.json({ stage: 'refused' }, { status: 403 });
-      if (failFirstReview && observation.reviewedSelection.length === 1)
+      if (mode === 'retry' && observation.reviewedSelection.length === 1)
         return Response.json({ stage: 'unavailable' }, { status: 503 });
       return Response.json(privateReview);
     }
@@ -85,9 +88,18 @@ export function installOpeningFixture(observation: OpeningObservation, failFirst
           body.operation.operatorAccountId === openingIdentity.operator &&
           body.operation.subjectAccountId === openingIdentity.subject,
       );
+      if (mode !== 'refused' && observation.approvedSelection.at(-1))
+        return Response.json({
+          reference: 'story.' + 'a'.repeat(43),
+          expiresAt: new Date(Date.now() + 60000).toISOString(),
+        });
       return Response.json({ error: 'account_operation_denied', effect_status: 'not_applied' }, { status: 403 });
     }
-    if (url.pathname === issuePath && method === 'POST') observation.issuanceRequests++;
+    if (url.pathname === issuePath && method === 'POST') {
+      observation.issuanceRequests++;
+      if (mode === 'lost') throw new TypeError('Opening response lost');
+      return Response.json(opened);
+    }
     return new Response(null, { status: 403 });
   };
   const receive = Object.assign(handle, { preconnect: previousFetch.preconnect });

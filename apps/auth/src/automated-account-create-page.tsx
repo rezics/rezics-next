@@ -1,3 +1,4 @@
+import { OperatedIdentity } from './operated-identity';
 import { useRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -542,20 +543,20 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
         />
       ) : null}
       {retired ? (
-        <div className="space-y-5">
+        <div className="mt-6 space-y-5">
           <AutomatedCreationReturnView
             history={history}
             dismissed={historyDismissed}
             focusRequest={historyFocusRequest}
             onDismiss={dismissHistory}
           />
-          <div className="flex flex-wrap gap-4">
+          <div className="flex flex-wrap gap-4 underline underline-offset-4">
             <a href="/security">{m.auth_security_heading()}</a>
             <a href="/">{m.auth_home_heading()}</a>
           </div>
         </div>
       ) : (
-        <div className="space-y-5" aria-busy={busy}>
+        <div className="mt-6 space-y-5" aria-busy={busy}>
           <AutomatedCreationReturnView
             history={history}
             dismissed={historyDismissed}
@@ -587,16 +588,23 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
                   {m.auth_account_delete_retry()}
                 </Button>
               ) : null}
-              <div className="flex flex-wrap gap-4">
+              <div className="flex flex-wrap gap-4 underline underline-offset-4">
                 <a href="/security">{m.auth_security_heading()}</a>
                 <a href="/">{m.auth_home_heading()}</a>
               </div>
             </div>
           ) : created ? (
             <div role="status" className="space-y-3">
-              <p className="break-all">{m.auth_automated_created({ account: created })}</p>
-              <a href="/security">{m.auth_security_heading()}</a>
-              <a href="/">{m.auth_home_heading()}</a>
+              <dl id="automated-result" className="divide-y">
+                <OperatedIdentity label={m.auth_automated_created()} id={created}>
+                  <strong>@{selection?.handle}</strong>
+                </OperatedIdentity>
+                <OperatedIdentity label={m.auth_automated_operator()} id={selection?.operatorId} />
+              </dl>
+              <div className="flex flex-wrap gap-4 underline underline-offset-4">
+                <a href="/security">{m.auth_security_heading()}</a>
+                <a href="/">{m.auth_home_heading()}</a>
+              </div>
             </div>
           ) : !selection ? (
             <form noValidate onSubmit={(event) => void review(event)} className="space-y-4">
@@ -616,7 +624,11 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
                     setErrors((value) => ({ ...value, operator: false }));
                   }}
                 />
-                {errors.operator ? <p id="automated-operator-error">{m.auth_automated_operator_invalid()}</p> : null}
+                {errors.operator ? (
+                  <p id="automated-operator-error" className="text-sm">
+                    {m.auth_automated_operator_invalid()}
+                  </p>
+                ) : null}
               </Field>
               <Field data-invalid={errors.handle || undefined}>
                 <FieldLabel htmlFor="automated-handle">{m.auth_signup_handle()}</FieldLabel>
@@ -629,20 +641,25 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
                   autoCapitalize="none"
                   spellCheck={false}
                   aria-invalid={errors.handle}
-                  aria-describedby={`automated-handle-help${errors.handle ? ' automated-handle-error' : ''}`}
+                  aria-describedby={errors.handle ? 'automated-handle-error' : 'automated-handle-help'}
                   onChange={(event) => {
                     work.current = { ...work.current, handle: event.target.value };
                     setHandle(event.target.value);
                     setErrors((value) => ({ ...value, handle: false }));
                   }}
                 />
-                <p id="automated-handle-help">
-                  {m.auth_signup_handle_requirement({
-                    minimum: page!.handleRules.minLength,
-                    maximum: page!.handleRules.maxLength,
-                  })}
-                </p>
-                {errors.handle ? <p id="automated-handle-error">{m.auth_signup_handle_invalid()}</p> : null}
+                {errors.handle ? (
+                  <p id="automated-handle-error" className="text-sm">
+                    {m.auth_signup_handle_invalid()}
+                  </p>
+                ) : (
+                  <p id="automated-handle-help" className="text-sm text-muted-foreground">
+                    {m.auth_signup_handle_requirement({
+                      minimum: page!.handleRules.minLength,
+                      maximum: page!.handleRules.maxLength,
+                    })}
+                  </p>
+                )}
               </Field>
               <Button type="submit" disabled={busy}>
                 {page?.action === 'authenticate' ? m.auth_members_reauthenticate() : m.auth_automated_review()}
@@ -650,20 +667,28 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
             </form>
           ) : (
             <section className="space-y-4" aria-labelledby="automated-confirmation">
-              <h2 id="automated-confirmation" ref={confirmation} tabIndex={-1}>
+              <h2
+                className="text-lg font-semibold outline-offset-4"
+                id="automated-confirmation"
+                ref={confirmation}
+                tabIndex={-1}
+              >
                 {m.auth_automated_confirm_heading()}
               </h2>
-              <p className="break-all">
-                {m.auth_automated_confirm({
-                  handle: selection.handle,
-                  operator:
-                    page?.operator?.displayName?.trim() ||
-                    page?.operator?.handle?.trim() ||
-                    m.auth_automated_operator_unlabelled(),
-                  id: selection.operatorId,
-                })}
-              </p>
-              <p className="break-all">{m.auth_automated_initiator({ account: selection.accountId })}</p>
+              <dl className="divide-y">
+                <OperatedIdentity label={m.auth_opening_human()} id={selection.accountId} />
+                <OperatedIdentity label={m.auth_signup_handle()}>
+                  <strong>@{selection.handle}</strong>
+                </OperatedIdentity>
+                <OperatedIdentity label={m.auth_automated_operator()} id={selection.operatorId}>
+                  {page?.operator && (
+                    <bdi className="block max-h-24 overflow-auto">
+                      {page.operator.displayName?.trim() ||
+                        (page.operator.handle ? '@' + page.operator.handle : m.auth_automated_operator_unlabelled())}
+                    </bdi>
+                  )}
+                </OperatedIdentity>
+              </dl>
               <p>{m.auth_automated_responsibility()}</p>
               {reauth && factor.challenge ? (
                 <AuthenticatorChallengeView
@@ -703,9 +728,10 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
                 </form>
               ) : (
                 <form onSubmit={(event) => void submit(event)} className="space-y-4">
-                  <label className="flex items-start gap-3">
+                  <label className="flex items-start gap-3 text-sm">
                     <input
                       id="automated-confirm"
+                      className="mt-0.5 size-4 shrink-0"
                       type="checkbox"
                       checked={confirmed}
                       disabled={busy}

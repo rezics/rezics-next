@@ -204,6 +204,7 @@ test('cached return keeps generic unknown history, ignores a late read and separ
   expect(page.host.textContent).toContain('Check current session');
   await page.click('Check current session');
   expect(readbacks).toBe(3);
+  expect(document.activeElement?.id).toBe('opening-current-state-heading');
   expect(readSignals[2]!.aborted).toBe(false);
   expect(page.host.querySelector('#opening-current-state-heading')?.textContent).toContain('Current operated session');
   expect(page.host.textContent).toContain('does not prove that the earlier request created it');
@@ -230,8 +231,8 @@ for (const marker of ['absent', 'malformed'] as const)
     await flush(() => transition('pageshow'));
     expect(page.host.querySelector('#opening-return-heading')).not.toBeNull();
     expect(page.host.querySelector('#opening-confirm')).toBeNull();
-    expect(page.host.querySelector<HTMLInputElement>('#opening-subject')?.value).toBe('');
-    expect(page.host.querySelector<HTMLInputElement>('#opening-operator')?.value).toBe('');
+    expect(page.host.querySelector<HTMLInputElement>('#opening-subject')?.value ?? '').toBe('');
+    expect(page.host.querySelector<HTMLInputElement>('#opening-operator')?.value ?? '').toBe('');
     expect(page.host.querySelector('#opening-return-heading')?.textContent).not.toContain(subject);
     expect(read).toHaveBeenCalledTimes(2);
     expect(page.calls.map((call) => call.path)).toEqual(openingRequests);
