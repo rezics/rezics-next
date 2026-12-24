@@ -1,6 +1,8 @@
+import accounts from '../../../kernel/recorded/accounts.json';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
 import { setFakeAdmitted } from '../../../kernel/fake';
 import { setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
 import { m } from '../../../paraglide/messages.js';
@@ -35,11 +37,25 @@ function LabelShelfStory({
   count: number;
   labelId?: string;
   search?: string;
-  scenario?: 'default' | 'reading' | 'sparse';
+  scenario?: 'classic' | 'default' | 'sparse';
 }) {
   setFakeAdmitted(['personal_library', 'reading_progress', 'library_label.assignment_list', 'library_label.unassign']);
   setLibraryLabelStorySizes({ subject: 3, shelf: count, scenario });
-  return <PageStory visitor="Signed In" path={`/library?label=${labelId}${search}`} />;
+  return (
+    <PageStory
+      {...(scenario === 'classic'
+        ? {
+            prepareFixture: prepareClassicBookFixture,
+            accountId: accounts.accounts[0]!.id,
+            credentialMode: 'session' as const,
+            audienceFixture: 'classic' as const,
+            ratingsFixture: 'subject-ratings-global' as const,
+          }
+        : {})}
+      visitor="Signed In"
+      path={`/library?label=${labelId}${search}`}
+    />
+  );
 }
 
 async function shelfReady(context: { canvasElement: HTMLElement }, count: number, heading: string) {
@@ -56,7 +72,7 @@ async function shelfReady(context: { canvasElement: HTMLElement }, count: number
 export const ThreeWorks: Story = {
   name: 'Three works',
   globals: {},
-  render: () => <LabelShelfStory count={3} />,
+  render: () => <LabelShelfStory count={3} scenario="classic" />,
   play: async (context) => {
     await shelfReady(context, 3, 'Reading list');
     const trigger = within(context.canvasElement).getByRole('button', {
@@ -84,11 +100,13 @@ export const Empty: Story = {
 };
 
 export const ShelfActions: Story = {
-  render: () => <LabelShelfStory count={3} />,
+  render: () => <LabelShelfStory count={3} scenario="classic" />,
   play: async (context) => {
     await shelfReady(context, 3, 'Reading list');
     const view = within(context.canvasElement);
-    const trigger = await view.findByRole('button', { name: m.library_entry_actions({ title: 'Label shelf work 1' }) });
+    const trigger = await view.findByRole('button', {
+      name: m.library_entry_actions({ title: 'Dream of the Red Chamber' }),
+    });
     trigger.focus();
     await userEvent.keyboard('{Enter}');
     const surface = await within(document.body).findByRole('dialog');
@@ -166,18 +184,18 @@ export const SparseContinued: Story = {
 
 export const ReadMeaningfulMembers: Story = {
   name: 'Member reading keeps status and progress independent',
-  render: () => <LabelShelfStory count={3} scenario="reading" />,
+  render: () => <LabelShelfStory count={3} scenario="classic" />,
   play: async (context) => {
     await shelfReady(context, 3, 'Reading list');
     const view = within(context.canvasElement);
     await userEvent.click(
       view.getByRole('button', {
-        name: m.library_received_reading_open_named({ position: 1, title: 'The Left Hand of Darkness' }),
+        name: m.library_received_reading_open_named({ position: 1, title: 'Dream of the Red Chamber' }),
       }),
     );
     const reading = context.canvasElement.querySelector<HTMLElement>('[data-received-assignment-reader]')!;
     await expect(reading).toBeVisible();
-    await expect(within(reading).getByRole('heading', { name: 'The Left Hand of Darkness' })).toBeVisible();
+    await expect(within(reading).getByRole('heading', { name: 'Dream of the Red Chamber' })).toBeVisible();
     const details = await openResourceDetails(reading, m.library_labels_reading_details());
     await expect(details.getByText(m.library_progress_unit())).toBeVisible();
     await userEvent.keyboard('{Escape}');
@@ -188,5 +206,10 @@ export const ReadMeaningfulMembers: Story = {
     await expect(href).not.toContain('assignmentId');
     await userEvent.click(within(reading).getByRole('button', { name: m.library_received_reading_close() }));
     await waitFor(() => expect(context.canvasElement.querySelector('[data-received-assignment-reader]')).toBeNull());
+    const work = view.getByRole('link', { name: 'Dream of the Red Chamber' });
+    await expect(work).toHaveAttribute('href', href);
+    await userEvent.click(work);
+    await expect(await view.findByRole('heading', { level: 1, name: 'Dream of the Red Chamber' })).toBeVisible();
+    await expect(await view.findByRole('link', { name: m.book_reader_checkpoint_resume() })).toBeVisible();
   },
 };

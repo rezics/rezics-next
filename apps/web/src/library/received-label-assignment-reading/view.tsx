@@ -78,9 +78,6 @@ export function ReceivedAssignmentReader({
       <p id={membershipId} className="text-sm text-muted-foreground">
         {m.library_received_reading_scope()}
       </p>
-      <p className="text-sm text-muted-foreground">
-        {comparison ? m.library_received_reading_comparison_meaning() : m.library_received_reading_choose_second()}
-      </p>
       {reading.replacement ? (
         <div role="status" className="min-w-0 space-y-3">
           <p className="h-auto break-words">
@@ -115,6 +112,9 @@ export function ReceivedAssignmentReader({
           />
         ))}
       </div>
+      <p className="text-sm text-muted-foreground">
+        {comparison ? m.library_received_reading_comparison_meaning() : m.library_received_reading_choose_second()}
+      </p>
     </section>
   );
 }

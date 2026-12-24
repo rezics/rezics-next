@@ -111,9 +111,9 @@ export function useReceivedAssignmentReading(source: ReceivedReadSource) {
     return (
       <Button
         type="button"
-        variant="outline"
+        variant="link"
         size="sm"
-        className="ui-control-sm relative z-20"
+        className="ui-control-sm aria-expanded:underline relative z-20 h-auto max-w-full px-1 text-xs whitespace-normal wrap-anywhere"
         data-received-assignment-trigger=""
         aria-label={m.library_received_reading_open_named({ position, title })}
         aria-controls={reading.selected.length ? readerId : undefined}
@@ -128,7 +128,7 @@ export function useReceivedAssignmentReading(source: ReceivedReadSource) {
           change(chooseReceivedObservation(reading, observation));
         }}
       >
-        {selected ? m.library_received_reading_selected() : m.library_received_reading_open()}
+        {m.library_received_reading_open()}
       </Button>
     );
   };
