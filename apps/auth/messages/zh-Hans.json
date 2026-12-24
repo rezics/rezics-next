@@ -710,6 +710,7 @@
   "auth_rename_submit": "重命名账户",
   "auth_rename_success": "账户当前的用户名为 @{handle}。",
   "auth_rename_unavailable": "无法重命名账户。我们无法安全确认你的账户。请重新加载后再试。",
+  "auth_rename_unchanged": "这是你当前的用户名，请输入其他名称。",
   "auth_rename_unknown": "改名请求已发送，但结果仍未知。查看当前账户不会重试改名。",
   "auth_route_failure_body": "请尝试重新加载此页面。如果你刚提交了账户操作，请先到提交该操作的页面查看结果，然后再重试该操作。",
   "auth_route_failure_exit_login": "登录",

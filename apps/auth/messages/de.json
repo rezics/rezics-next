@@ -710,6 +710,7 @@
   "auth_rename_submit": "Konto umbenennen",
   "auth_rename_success": "Der aktuelle Benutzername deines Kontos ist @{handle}.",
   "auth_rename_unavailable": "Das Umbenennen des Kontos ist nicht verfügbar. Wir konnten dein Konto nicht sicher bestätigen. Lade neu, bevor du es erneut versuchst.",
+  "auth_rename_unchanged": "Das ist dein aktueller Benutzername. Wähle einen anderen.",
   "auth_rename_unknown": "Eine Umbenennung wurde gesendet, aber ihr Ergebnis ist noch unbekannt. Die Prüfung des aktuellen Kontos wiederholt sie nicht.",
   "auth_route_failure_body": "Versuche, diese Seite erneut zu laden. Wenn du gerade eine Kontoaktion gesendet hast, prüfe ihr Ergebnis auf der Seite, auf der du sie gesendet hast, bevor du diese Aktion erneut versuchst.",
   "auth_route_failure_exit_login": "Anmelden",

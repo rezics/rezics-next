@@ -1109,7 +1109,10 @@ error to the same input and leaves focus, pending behavior and exact step-up con
 `POST /account-management/deletion-page`. Ordinary sessions receive authentication-required without private identity
 or deletion preparation. Deletion is permanent, signs out everywhere and has no account restore. Review operated
 responsibilities, last organization ownership and pending transfers; application/consent inventories cannot establish
-eligibility. Native refusal identifies no prerequisite. Operator guidance uses the existing transfer route;
+eligibility. Keep owned applications and their warning visible with the prerequisites. Granted permissions are
+read-only supporting detail here. Repeat the reviewed email or fallback account ID at confirmation and provide
+a local Security exit beside the decision. Native refusal identifies no prerequisite. Operator guidance uses the existing
+transfer route;
 organization ownership uses supported management, with Security as fallback when no trusted selected target exists.
 
 Entry, retained-document return and deliberate read Retry each send one advice POST, with the five-second
@@ -1316,7 +1319,8 @@ loading and refusal states. Query parameters and response text cannot replace th
 no cancellation, approval or operation-key cleanup; a submitted or uncertain operation still needs its original
 review/reconciliation flow. Completed deletion offers no session-dependent action. Auth bounds the page grid, nested
 form/card items and wrapping actions at phone widths without clipping details or focus. Rename confirmation appears
-only after a valid handle is entered; password guidance is shown before the Security password field.
+only for a valid normalized change or an exact submitted retry. Show forwarding terms only when the reviewed
+account has a former handle to forward. Password guidance is shown before the Security password field.
 
 Automated creation asks Stay/Leave for meaningful input or unresolved review; Leave discards only unsent review, while a tab-local submitted marker preserves the original command for recovery. Caller replacement or permission loss revokes review without prompting.
 

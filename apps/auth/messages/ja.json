@@ -710,6 +710,7 @@
   "auth_rename_submit": "ハンドルを変更",
   "auth_rename_success": "現在のアカウントのハンドルは @{handle} です。",
   "auth_rename_unavailable": "ハンドルの変更は利用できません。アカウントを安全に確認できませんでした。もう一度試す前に、再読み込みしてください。",
+  "auth_rename_unchanged": "現在のハンドルです。別のハンドルを入力してください。",
   "auth_rename_unknown": "ハンドルの変更は送信されましたが、結果はまだ不明です。現在のアカウントを確認しても、再試行にはなりません。",
   "auth_route_failure_body": "このページをもう一度読み込んでみてください。アカウント操作を送信した直後なら、その操作をもう一度試す前に、送信したページで結果を確認してください。",
   "auth_route_failure_exit_login": "ログイン",

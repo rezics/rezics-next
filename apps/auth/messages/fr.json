@@ -710,6 +710,7 @@
   "auth_rename_submit": "Renommer le compte",
   "auth_rename_success": "L’identifiant actuel de votre compte est @{handle}.",
   "auth_rename_unavailable": "Le changement d’identifiant est indisponible. Nous n’avons pas pu confirmer votre compte de façon sûre. Rechargez avant de réessayer.",
+  "auth_rename_unchanged": "C’est déjà votre identifiant. Choisissez-en un autre.",
   "auth_rename_unknown": "Un changement d’identifiant a été envoyé, mais son résultat reste inconnu. Vérifier le compte actuel ne le relance pas.",
   "auth_route_failure_body": "Réessayez de charger cette page. Si vous venez d’envoyer une action sur votre compte, vérifiez son résultat sur la page où vous l’avez envoyée avant de réessayer cette action.",
   "auth_route_failure_exit_login": "Se connecter",

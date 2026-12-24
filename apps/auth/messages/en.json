@@ -710,6 +710,7 @@
   "auth_rename_submit": "Rename account",
   "auth_rename_success": "Your account’s current handle is @{handle}.",
   "auth_rename_unavailable": "Account renaming is unavailable. We could not confirm your account securely. Reload before trying again.",
+  "auth_rename_unchanged": "This is your current handle. Choose another one.",
   "auth_rename_unknown": "A rename was sent, but its outcome is still unknown. Reviewing the current account does not retry it.",
   "auth_route_failure_body": "Try loading this page again. If you just submitted an account action, review its result on the page where you submitted it before you try that action again.",
   "auth_route_failure_exit_login": "Sign in",

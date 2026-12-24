@@ -710,6 +710,7 @@
   "auth_rename_submit": "Cambiar el nombre de la cuenta",
   "auth_rename_success": "El nombre de usuario actual de tu cuenta es @{handle}.",
   "auth_rename_unavailable": "El cambio de nombre de la cuenta no está disponible. No pudimos confirmar tu cuenta de forma segura. Vuelve a cargar antes de intentarlo de nuevo.",
+  "auth_rename_unchanged": "Este es tu nombre de usuario actual. Elige otro.",
   "auth_rename_unknown": "Se envió un cambio de nombre, pero su resultado sigue siendo desconocido. Revisar la cuenta actual no lo reintenta.",
   "auth_route_failure_body": "Intenta cargar esta página de nuevo. Si acabas de enviar una acción de cuenta, revisa su resultado en la página donde la enviaste antes de volver a intentar esa acción.",
   "auth_route_failure_exit_login": "Iniciar sesión",

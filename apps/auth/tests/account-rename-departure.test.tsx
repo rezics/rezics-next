@@ -121,7 +121,11 @@ test('clean navigation is quiet; Stay preserves the proposed handle and confirma
   const cleanUnload = new dom.Event('beforeunload', { cancelable: true });
   window.dispatchEvent(cleanUnload);
   expect(cleanUnload.defaultPrevented).toBe(false);
+  await setHandle(ui.host, 'BEFORE');
+  expect(ui.host.querySelector('#rename-confirm')).toBeNull();
+  expect(ui.host.querySelector('#rename-handle-error')?.textContent).toBe(m.auth_rename_unchanged());
   await setHandle(ui.host, 'after');
+  expect(ui.host.querySelector('#rename-handle-error')).toBeNull();
   await confirm(ui.host);
   const dirtyUnload = new dom.Event('beforeunload', { cancelable: true });
   window.dispatchEvent(dirtyUnload);

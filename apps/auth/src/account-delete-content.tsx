@@ -1,5 +1,5 @@
 import { useBlocker, useRouter } from '@tanstack/react-router';
-import { AuthButton as Button } from './button';
+import { authLinkClass, AuthButton as Button } from './button';
 import { AuthDepartureDialog } from './auth-departure-dialog';
 import { DeletionConfirmationField } from './deletion-confirmation-field';
 import { useCallback, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
@@ -719,7 +719,7 @@ export function DeleteAccountContent({
             <p>
               {privacyBefore}
               <a href={privacyContact} className="wrap-anywhere underline underline-offset-4">
-                {privacyContact}
+                {privacyContact.replace(/^mailto:/i, '')}
               </a>
               {privacyAfter}
             </p>
@@ -739,16 +739,13 @@ export function DeleteAccountContent({
             <ul className="auth-account-operation-requirements">
               <li>
                 <p>{m.auth_account_delete_no_automated_accounts()}</p>
+                <p>{m.auth_account_delete_no_pending_transfer()}</p>
                 <a href="/operators/transfer">{m.auth_transfer_heading()}</a>
               </li>
               <li>
                 <p>{m.auth_account_delete_not_last_owner()}</p>
                 <p>{m.auth_account_delete_ownership_navigation()}</p>
                 <a href="/security">{m.auth_account_operation_return()}</a>
-              </li>
-              <li>
-                <p>{m.auth_account_delete_no_pending_transfer()}</p>
-                <a href="/operators/transfer">{m.auth_transfer_heading()}</a>
               </li>
             </ul>
           </section>
@@ -765,6 +762,7 @@ export function DeleteAccountContent({
         ) : null}
         <form
           ref={review}
+          aria-labelledby="delete-target"
           tabIndex={-1}
           className="auth-login-form"
           method="post"
@@ -777,7 +775,11 @@ export function DeleteAccountContent({
               <AlertDescription>{m.auth_account_operation_reconfirm()}</AlertDescription>
             </Alert>
           ) : null}
-          <p>{m.auth_account_delete_finality()}</p>
+          <h2 className="font-semibold wrap-anywhere" id="delete-target">
+            {advice?.kind === 'review' && identityVisible
+              ? m.auth_account_identity_delete_target({ account: advice.email ?? advice.accountId })
+              : m.auth_account_delete_finality()}
+          </h2>
           {advice?.kind === 'authentication-required' ? (
             <Alert role="status">
               <AlertDescription>
@@ -788,11 +790,11 @@ export function DeleteAccountContent({
               </AlertDescription>
             </Alert>
           ) : advice?.kind === 'review' && advice.action === 'available' ? (
-            <p>{m.auth_account_delete_advice_available()}</p>
+            <p>{privacyContact ? m.auth_account_delete_advice_available() : m.auth_account_delete_unavailable()}</p>
           ) : !message ? (
             <ErrorAlert>{m.auth_account_delete_denied()}</ErrorAlert>
           ) : null}
-          {advice?.kind === 'review' && advice.action === 'available' && !requiresAdviceRefresh ? (
+          {privacyContact && advice?.kind === 'review' && advice.action === 'available' && !requiresAdviceRefresh ? (
             <DeletionConfirmationField
               fieldId="account-delete-confirmation"
               errorId="account-delete-confirmation-error"
@@ -821,6 +823,9 @@ export function DeleteAccountContent({
               </a>
             </ErrorAlert>
           ) : null}
+          <a href="/security" className={authLinkClass()}>
+            {m.auth_account_operation_return()}
+          </a>
           <Button
             type="submit"
             variant="destructive"
