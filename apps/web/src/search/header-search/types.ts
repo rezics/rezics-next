@@ -33,6 +33,8 @@ export type ListSearch = Readonly<{
     active: boolean;
     onSelect(query: string): void;
   }>[];
+  /** Mirror unsubmitted text into a page's separate criteria form. Leaving the scope restores committed text. */
+  onDraftChange?(query: string, input: HTMLInputElement | null): void;
   onSubmit(query: string): void;
 }>;
 export type HeaderSearchPreset = Readonly<{

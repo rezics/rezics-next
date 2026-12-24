@@ -12210,6 +12210,7 @@
   "release_search_platform": "플랫폼",
   "release_search_publisher": "배급사",
   "release_search_related_releases": "관련 출시판",
+  "release_search_relevance_text": "관련도순으로 정렬하려면 제목이나 키워드를 입력하거나 이름순을 선택하세요.",
   "release_search_sort": "정렬 기준",
   "release_search_sort_name": "이름",
   "release_search_sort_rating": "평점",

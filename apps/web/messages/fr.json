@@ -12210,6 +12210,7 @@
   "release_search_platform": "Plateforme",
   "release_search_publisher": "Éditeur",
   "release_search_related_releases": "Éditions associées",
+  "release_search_relevance_text": "Saisissez un titre ou un mot-clé pour trier par pertinence, ou choisissez le tri par nom.",
   "release_search_sort": "Trier par",
   "release_search_sort_name": "Nom",
   "release_search_sort_rating": "Note",

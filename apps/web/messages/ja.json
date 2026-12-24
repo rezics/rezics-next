@@ -12210,6 +12210,7 @@
   "release_search_platform": "プラットフォーム",
   "release_search_publisher": "発売元",
   "release_search_related_releases": "関連するリリース",
+  "release_search_relevance_text": "関連度順にするにはタイトルやキーワードを入力するか、名前順を選んでください。",
   "release_search_sort": "並び順",
   "release_search_sort_name": "名前",
   "release_search_sort_rating": "評価",

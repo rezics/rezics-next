@@ -12210,6 +12210,7 @@
   "release_search_platform": "Plattform",
   "release_search_publisher": "Herausgeber",
   "release_search_related_releases": "Zugehörige Veröffentlichungen",
+  "release_search_relevance_text": "Für die Sortierung nach Relevanz einen Titel oder ein Stichwort eingeben oder nach Namen sortieren.",
   "release_search_sort": "Sortieren nach",
   "release_search_sort_name": "Name",
   "release_search_sort_rating": "Bewertung",

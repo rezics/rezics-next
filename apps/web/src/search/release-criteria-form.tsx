@@ -1,7 +1,9 @@
+import { flushSync } from 'react-dom';
+import { useRegisterHeaderSearchPreset } from './header-search/preset';
 import { readCalendarDate } from '@rezics/filter';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -374,6 +376,41 @@ export function ReleaseSearchFormView({
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const [draft, setDraft] = useState(() => draftFor(parsed));
+  const [serverErrors, setServerErrors] = useState<Set<keyof ReleaseSearchForm>>(
+    () => new Set(parsed.invalid.filter((field): field is keyof ReleaseSearchForm => field !== 'cursor')),
+  );
+  const form = useRef<HTMLFormElement>(null);
+  const headerInput = useRef<HTMLInputElement | null>(null);
+  const inHeader = useRegisterHeaderSearchPreset(
+    useMemo(() => {
+      function updateQuery(q: string) {
+        setDraft((previous) => (previous.form.q === q ? previous : { ...previous, form: { ...previous.form, q } }));
+        setServerErrors((previous) => {
+          if (!previous.has('q') || q === parsed.form.q) return previous;
+          const next = new Set(previous);
+          next.delete('q');
+          return next;
+        });
+      }
+      return {
+        list: {
+          label: m.release_search_text({}, options),
+          scopeLabel: m.subject_releases({}, options),
+          placeholder: m.release_search_text({}, options),
+          query: parsed.form.q,
+          onDraftChange(query: string, input: HTMLInputElement | null) {
+            headerInput.current = input;
+            updateQuery(query);
+          },
+          onSubmit(query: string) {
+            // Clear and Enter may submit a different value in the same event as the edit.
+            flushSync(() => updateQuery(query));
+            form.current?.requestSubmit();
+          },
+        },
+      };
+    }, [locale, parsed.form.q]),
+  );
   const [subjectSelections, setSubjectSelections] = useState<ReleaseSearchSelections>(() => ({
     ...(selections?.platform
       ? { platform: selections.platform }
@@ -395,9 +432,6 @@ export function ReleaseSearchFormView({
   const [pendingSubjects, setPendingSubjects] = useState<Set<SubjectField>>(() => new Set());
   const [composing, setComposing] = useState(false);
   const composition = useConditionComposition('release-search');
-  const [serverErrors, setServerErrors] = useState<Set<keyof ReleaseSearchForm>>(
-    () => new Set(parsed.invalid.filter((field): field is keyof ReleaseSearchForm => field !== 'cursor')),
-  );
   const [corrections, setCorrections] = useState<Set<SemanticField>>(() => new Set());
   const [meaningBaseline, setMeaningBaseline] = useState<Record<SemanticField, string>>(
     () =>
@@ -466,6 +500,8 @@ export function ReleaseSearchFormView({
     return labels[field];
   };
   const issue = (field: keyof ReleaseSearchForm) => {
+    if (field === 'sort' && draft.form.sort === 'relevance' && !draft.form.q.trim())
+      return m.release_search_relevance_text({}, options);
     if ((field === 'gte' || field === 'lte') && controls?.date && !corrections.has(field)) {
       if (draft.form[field] && !readCalendarDate(draft.form[field])) return m.condition_calendar_invalid({}, options);
       if (readCalendarDate(draft.form.gte) && readCalendarDate(draft.form.lte) && current.invalid.includes('gte'))
@@ -636,6 +672,12 @@ export function ReleaseSearchFormView({
       return;
     }
     if (!errors.length && !pendingSubjects.size) return;
+    const disclosure = form.current?.closest('details');
+    if (disclosure) disclosure.open = true;
+    for (const field of errors) {
+      const section = document.getElementById(`release-search-${field}`)?.closest('details');
+      if (section) section.open = true;
+    }
     setAttempted(true);
     event.preventDefault();
     if (summary.current) summary.current.focus();
@@ -644,6 +686,7 @@ export function ReleaseSearchFormView({
 
   return (
     <form
+      ref={form}
       method="get"
       action={`/${encodeURIComponent(locale)}/search/releases`}
       onCompositionStartCapture={(event) => {
@@ -719,14 +762,16 @@ export function ReleaseSearchFormView({
             </Select>
             {errors.includes('subtype') && <span id={issueId('subtype')}>{issue('subtype')}</span>}
           </Field>
-          {fieldInput('q', m.release_search_text({}, options))}
+          {inHeader ? (
+            <input type="hidden" name="q" value={draft.form.q} />
+          ) : (
+            fieldInput('q', m.release_search_text({}, options))
+          )}
           {(controls?.platform || draft.form.platform) && (
             <div className="grid min-w-0 gap-2" data-criteria-field="platform">
               {subjectPicker('platform', m.release_search_platform({}, options))}
             </div>
           )}
-          {(controls?.language || controls?.platform?.languageQualifier || draft.form.releaseLanguage) &&
-            fieldInput('releaseLanguage', m.release_search_languages({}, options))}
           {(controls?.date || draft.form.gte || draft.form.lte) && (
             <FormFields className="sm:col-span-2 grid-cols-2">
               {fieldInput('gte', m.release_search_date_lower({}, options))}
@@ -740,7 +785,10 @@ export function ReleaseSearchFormView({
             </FormFields>
           )}
         </FormFields>
-        {(controls?.ageRating ||
+        {(controls?.language ||
+          controls?.platform?.languageQualifier ||
+          draft.form.releaseLanguage ||
+          controls?.ageRating ||
           Boolean(controls?.producers.length) ||
           draft.form.condition ||
           draft.form.ageGte ||
@@ -750,11 +798,13 @@ export function ReleaseSearchFormView({
           draft.form.publisher) && (
           <NativeDisclosure
             label={m.search_existing_filter({}, options)}
-            open={(['ageGte', 'ageLte', 'ageUnit', 'developer', 'publisher', 'condition'] as const).some(
-              (key) => parsed.form[key] || parsed.invalid.includes(key),
-            )}
+            open={(
+              ['releaseLanguage', 'ageGte', 'ageLte', 'ageUnit', 'developer', 'publisher', 'condition'] as const
+            ).some((key) => parsed.form[key] || parsed.invalid.includes(key))}
           >
             <FormFields>
+              {(controls?.language || controls?.platform?.languageQualifier || draft.form.releaseLanguage) &&
+                fieldInput('releaseLanguage', m.release_search_languages({}, options))}
               {(controls?.ageRating || draft.form.ageGte || draft.form.ageLte || draft.form.ageUnit) && (
                 <FormFields className="sm:col-span-2 lg:grid-cols-3">
                   {fieldInput('ageGte', m.release_search_age_lower({}, options), 'decimal')}
@@ -906,7 +956,11 @@ export function ReleaseSearchFormView({
                 </SelectGroup>
               </SelectContent>
             </Select>
-            {errors.includes('sort') && <span id={issueId('sort')}>{issue('sort')}</span>}
+            {errors.includes('sort') && (
+              <span className="text-destructive" id={issueId('sort')}>
+                {issue('sort')}
+              </span>
+            )}
           </Field>
           <Field className="min-w-0 gap-2 text-sm" data-invalid={errors.includes('threshold') || undefined}>
             <FieldLabel htmlFor="release-search-threshold">{m.release_search_spoilers({}, options)}</FieldLabel>
@@ -958,6 +1012,10 @@ export function ReleaseSearchFormView({
                   className="underline"
                   onClick={(event) => {
                     event.preventDefault();
+                    if (field === 'q' && inHeader) {
+                      headerInput.current?.focus();
+                      return;
+                    }
                     const target = document.getElementById(`release-search-${field}`);
                     const section = target?.closest('details');
                     if (section) section.open = true;
@@ -972,7 +1030,7 @@ export function ReleaseSearchFormView({
         </div>
       )}
       <FormActions className="justify-end">
-        <Button type="submit" className="w-full sm:w-auto">
+        <Button type="submit" className="ui-touch-target w-full sm:w-auto">
           {m.release_search_apply({}, options)}
         </Button>
       </FormActions>

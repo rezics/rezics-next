@@ -12210,6 +12210,7 @@
   "release_search_platform": "平台",
   "release_search_publisher": "發行商",
   "release_search_related_releases": "相關發行版本",
+  "release_search_relevance_text": "依相關性排序需要輸入標題或關鍵字，也可以選擇依名稱排序。",
   "release_search_sort": "排序方式",
   "release_search_sort_name": "名稱",
   "release_search_sort_rating": "評分",

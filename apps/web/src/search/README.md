@@ -558,8 +558,11 @@ work region, while closing, replacement, disposal or moving focus cancels recove
 
 Decision: Draft release criteria against the current native-admitted controls, retain incompatible operands for explicit correction, and apply only a valid GET that starts a fresh result traversal. Display-language preferences reuse Search's bounded ordered-language control; release-language conditions remain separate, and header suggestions are labelled but not role-restricted, so native validation remains final.
 
-The global release form groups matching criteria and result display preferences into two sections under one
-submit action. Date bounds and age-rating bounds stay together. The error summary links back to the original
+Release Search registers the title draft with the shell's list search. The inline title field stays available
+until the shell accepts the registration. Header Enter and the form button submit the same validated criteria.
+Removing the scope restores the committed title to the release form and opens a clean global query.
+Other conditions include release languages, producers and age. Search options include ordered display
+languages, sort and spoilers. Date bounds and age-rating bounds stay together. The error summary links back to the original
 controls for correction before a new result traversal.
 
 ## Personal entry and score recovery

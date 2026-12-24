@@ -12210,6 +12210,7 @@
   "release_search_platform": "Platform",
   "release_search_publisher": "Publisher",
   "release_search_related_releases": "Related releases",
+  "release_search_relevance_text": "Enter a title or keyword to sort by relevance, or sort by name.",
   "release_search_sort": "Sort by",
   "release_search_sort_name": "Name",
   "release_search_sort_rating": "Rating",

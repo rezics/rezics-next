@@ -12210,6 +12210,7 @@
   "release_search_platform": "Plataforma",
   "release_search_publisher": "Editor",
   "release_search_related_releases": "Ediciones relacionadas",
+  "release_search_relevance_text": "Introduce un título o una palabra clave para ordenar por relevancia o elige ordenar por nombre.",
   "release_search_sort": "Ordenar por",
   "release_search_sort_name": "Nombre",
   "release_search_sort_rating": "Valoración",
