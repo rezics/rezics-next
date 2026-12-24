@@ -17,6 +17,19 @@ retain the same supplied context. Full notes, all comparison evidence and copy a
 detail. Essential permission, unavailable and uncertain outcomes remain beside their actions outside the
 CoverCard action row. Shared reading surfaces use whitespace and section dividers, without outlined content cards.
 
+Default to an ordered list. Name the owner's presentation Type or mixed choice beside visibility.
+Suppress repeated Type labels when every available member on the page has the named Type. Keep each
+member's own cover and configured facts. On a page with multiple named Types, let the reader limit
+the visible rows to one Type and restore all without renumbering positions, editing membership or
+changing the native filter or its cursor. Retire the choice with this reading.
+
+A [Subject placement link](../apps/web/src/library/subject-collection-journey.md) may request
+`#find-subject-<uuid>` or `#find-member-<uuid>`. Match only visible, disclosed occurrences on this page.
+The reader can focus each matching original position and continue explicitly to another page.
+The fragment cannot grant access, change which data is read or establish absence on another page.
+An exact member request never falls back to a different occurrence. An onward Subject visit uses
+the existing single-occurrence return address. Sharing uses the canonical public address.
+
 The detail retains every supplied value for the selected four properties, up to three values each, together with
 full localized property labels and exact supplied item IDs. A brief summary never discards access to later values.
 Identical reference labels remain separate links and copy actions by their supplied IDs; a label without a target

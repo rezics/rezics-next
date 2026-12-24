@@ -31,6 +31,7 @@ import {
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
 import {
+  type LaunchSetup,
   collectionCreators,
   bundledGamePanels,
   bundledInstancePresentation,
@@ -578,21 +579,7 @@ function Launcher({ account }: { account: ReactNode }) {
   );
 }
 
-function Game({
-  library,
-  openPanel,
-  instance,
-  back,
-  session,
-  refresh,
-  openInstance,
-  openArchive,
-  openCatalogue,
-  openCloud,
-  preparation,
-  preparingMinecraft,
-  initialNavigation,
-}: {
+type GameProps = {
   library: LibraryState;
   openPanel: (instance: Instance, panel: string, focusId?: string) => void;
   instance: Instance;
@@ -606,7 +593,34 @@ function Game({
   preparation: MinecraftPreparation | undefined;
   preparingMinecraft: boolean;
   initialNavigation: GameNavigation | undefined;
-}) {
+};
+
+function Game(props: GameProps) {
+  const Provider = bundledInstancePresentation(props.instance)?.LaunchSetup;
+  if (!Provider) return <GameWorkspace {...props} />;
+  return (
+    <Provider api={window.launcher} instance={props.instance}>
+      {(setup) => <GameWorkspace {...props} setup={setup} />}
+    </Provider>
+  );
+}
+
+function GameWorkspace({
+  setup,
+  library,
+  openPanel,
+  instance,
+  back,
+  session,
+  refresh,
+  openInstance,
+  openArchive,
+  openCatalogue,
+  openCloud,
+  preparation,
+  preparingMinecraft,
+  initialNavigation,
+}: GameProps & { setup?: LaunchSetup }) {
   const api = window.launcher;
   const offline = useOfflineMode();
   const action = useAction();
@@ -783,6 +797,7 @@ function Game({
               </Button>
             )}
           </div>
+          {setup?.control(selectPanel)}
         </div>
         <div className="actions">
           {!offline && instance.openSource && (
@@ -841,15 +856,19 @@ function Game({
                 repair.pending ||
                 session !== null ||
                 backingUp ||
+                setup?.blocked ||
                 (instance.kind === 'minecraft' && preparingMinecraft)
               }
               onClick={() =>
                 void action.run(async () => {
                   setRepaired(false);
                   try {
-                    if (tracking === 'direct') await api.launch(instance.id);
+                    if (setup)
+                      await api.launch(instance.id, tracking === 'direct' ? undefined : tracking, setup.revision);
+                    else if (tracking === 'direct') await api.launch(instance.id);
                     else await api.launch(instance.id, tracking);
                   } finally {
+                    setup?.refresh();
                     const finishedAt = Date.now();
                     setLaunchAttempt(({ revision }) => ({ revision: revision + 1, finishedAt }));
                   }

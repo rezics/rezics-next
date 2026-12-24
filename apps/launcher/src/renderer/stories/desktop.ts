@@ -1,3 +1,4 @@
+import { presetFixture } from '../../plugins/visual-novel/presets.fixture';
 import type { OverlayPreferences, Session } from '@rezics/launcher-contract';
 import type { DesktopApi, OverlayStatus } from '../../shared/desktop';
 import { editLibrary, journalsFor, libraryFor, type Profile } from './library';
@@ -61,6 +62,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
 
   const api: Partial<DesktopApi> = {
     ...journalsFor(library, false),
+    ...presetFixture(),
     // A host read returns a fresh snapshot, even if only a journal changed.
     readGameLibrary: async () => structuredClone(library),
     searchInstallPlatforms: async (term) =>
@@ -98,6 +100,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
         ...(installSource && { installSource }),
         revision: '1',
         executable: 'D:/Novels/' + id + '/story.exe',
+        ...(id === 'game-night-train' && { saveDirectory: 'D:/Novels/' + id + '/game/saves' }),
         metadata: { title: name, engine: 'renpy', version: '1.2', gameSaveDirectory: 'game/saves' },
       };
     },

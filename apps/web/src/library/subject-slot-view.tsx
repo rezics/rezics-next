@@ -12,7 +12,8 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
 import { LikeAction } from '../threads/like-action';
-import { Menu } from '@rezics/ui/menu';
+import { dismissMenuForNavigation, Menu } from '@rezics/ui/menu';
+import { SubjectCollectionCreation } from './subject-collection-journey/create';
 import {
   useContext,
   useEffect,
@@ -401,6 +402,7 @@ function SubjectLibrarySlotView({
   const [collectionsNext, setCollectionsNext] = useState(data.collectionsNext ?? null);
   const [collectionsProblem, setCollectionsProblem] = useState<'closed' | 'unavailable' | 'expired' | null>(null);
   const [chooserTarget, setChooserTarget] = useState<CapturedChooserTarget | null>(null);
+  const [creatingCollection, setCreatingCollection] = useState(false);
   const chooserTargetRef = useRef<CapturedChooserTarget | null>(null);
   const [restoreMessage, setRestoreMessage] = useState<string | null>(null);
   const captureRestore = (receipt: LibraryRestoreReceipt): LibraryRestoreInput => ({
@@ -630,6 +632,7 @@ function SubjectLibrarySlotView({
   }
   if (collectionOrigin !== collectionLifetime) {
     if (collectionOrigin.seed !== collectionLifetime.seed) {
+      setCreatingCollection(false);
       setChooserTarget(null);
       chooserTargetRef.current = null;
       setMemberResult(undefined);
@@ -1260,6 +1263,10 @@ function SubjectLibrarySlotView({
       operation.response = response.result === 'unavailable' || response.result === 'closed' ? undefined : response;
       if (!collectionLifetime.current()) return;
       if (operation.response) uncertainMember.current = null;
+      const target = chooserTargetRef.current;
+      if (response.result === 'added' && response.addedMemberId && target && target.id === input.collectionId) {
+        setChooserTarget({ ...target, addedMemberId: response.addedMemberId });
+      }
       setMemberResult(response.result);
       await queryClient.invalidateQueries({ queryKey: ['subject-library', subject.id, locale] });
     } catch {
@@ -1299,13 +1306,13 @@ function SubjectLibrarySlotView({
     });
   }
 
-  async function readChooserPage(cursor?: string) {
+  async function readChooserPage(cursor?: string, title?: string) {
     if (!hydrated || !collectionLifetime.current('collection.list'))
       return { state: 'unavailable' as const, collections: null, next: null };
     const visit = ++pickerVisit.current;
     try {
       const response = await readSubjectLibraryCollections({
-        data: { subjectId: subject.id, ...(cursor ? { cursor } : {}) },
+        data: { subjectId: subject.id, ...(cursor ? { cursor } : {}), ...(title ? { title } : {}) },
       });
       if (visit !== pickerVisit.current || !collectionLifetime.current())
         return { state: 'unavailable' as const, collections: null, next: null };
@@ -1894,6 +1901,7 @@ function SubjectLibrarySlotView({
       {data.publicCollections !== null || data.publicCollectionsCount ? (
         <Exposure operation="subject_collection.list">
           <PublicCollectionsPanel
+            subjectId={subject.id}
             inline={!!showPanel}
             key={`${subject.id}:${locale}`}
             locale={locale}
@@ -1970,6 +1978,39 @@ function SubjectLibrarySlotView({
             {showChooser && (
               <Exposure operation="collection.list">
                 <CollectionChooserPanel
+                  createAction={
+                    <Exposure operation="collection.create">
+                      <a
+                        href={`/${encodeURIComponent(locale)}/collections/new`}
+                        data-menu-navigation-selection
+                        aria-disabled={memberPending || !!uncertainMember.current || undefined}
+                        onClick={(event) => {
+                          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+                            return;
+                          if (memberPending || uncertainMember.current) {
+                            event.preventDefault();
+                            return;
+                          }
+                          if (!hydrated || !memberCreateAdmitted || !data.csrfToken) return;
+                          event.preventDefault();
+                          if (
+                            !collectionLifetime.current(
+                              'collection.list',
+                              'collection.create',
+                              'collection_member.create',
+                            )
+                          )
+                            return;
+                          dismissMenuForNavigation(event.currentTarget);
+                          setCreatingCollection(true);
+                        }}
+                        className="flex min-h-11 items-center gap-1 px-1 font-medium text-primary"
+                      >
+                        <Plus aria-hidden className="size-4" />
+                        {m.library_collection_new()}
+                      </a>
+                    </Exposure>
+                  }
                   visit={collectionVisit}
                   subject={subject}
                   locale={locale}
@@ -1999,16 +2040,6 @@ function SubjectLibrarySlotView({
                   }}
                   onConfirm={(collectionId) => void addToCollection(collectionId)}
                 />
-
-                <Exposure operation="collection.create">
-                  <a
-                    href={`/${encodeURIComponent(locale)}/collections/new`}
-                    className="flex min-h-11 items-center gap-3 px-1 font-medium text-primary"
-                  >
-                    <Plus aria-hidden className="size-5" />
-                    {m.library_collection_new()}
-                  </a>
-                </Exposure>
               </Exposure>
             )}
             <div
@@ -2377,6 +2408,24 @@ function SubjectLibrarySlotView({
           </div>
           {(!stateInCollections || !panelOpen) && feedback}
         </>
+      )}
+      {creatingCollection && showChooser && data.csrfToken && (
+        <Exposure operation="collection.create">
+          <SubjectCollectionCreation
+            csrfToken={data.csrfToken}
+            title={subject.label}
+            onReturn={(created) => {
+              setCreatingCollection(false);
+              if (!collectionLifetime.current('collection.list')) return;
+              if (created) {
+                chooserTargetRef.current = created;
+                setChooserTarget(created);
+                setMemberResult(undefined);
+              }
+              slotSection.current?.querySelector<HTMLButtonElement>('[data-add-to-collection]')?.click();
+            }}
+          />
+        </Exposure>
       )}
       {hydrated && !panelOpen && !memberPending && collectionLifetime.current() && uncertainMember.current ? (
         <Button className="ui-control" type="button" variant="outline" onClick={retryMember}>

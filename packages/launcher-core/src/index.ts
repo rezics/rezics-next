@@ -1519,11 +1519,13 @@ export function createLauncher(options: LauncherOptions): Launcher {
       await auth.forget(id);
     },
     signOutMinecraft: () => auth.signOut(),
-    launch(id, mode) {
+    launch(id, mode, setupRevision) {
       if (mode !== undefined && mode !== 'handoff' && mode !== 'confirm') {
         return Promise.reject(new Error('Choose a supported game tracking mode.'));
       }
       return startGame(id, async (instance) => {
+        if (setupRevision !== undefined && instance.kind !== 'visual-novel')
+          throw new Error('Choose a visual novel for this launch setup.');
         if (mode && (instance.kind === 'minecraft' || instance.openSource)) {
           throw new Error('Choose an imported local game or visual novel for launcher tracking.');
         }
@@ -1649,7 +1651,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
           } else {
             try {
               if (instance.openSource) await openSource.verify(instance);
-              const preset = instance.kind === 'visual-novel' ? await novelPresets.launch(instance) : undefined;
+              const preset =
+                instance.kind === 'visual-novel' ? await novelPresets.launch(instance, setupRevision) : undefined;
               const args =
                 preset?.args ??
                 (instance.kind === 'local' && !instance.openSource ? await localGames.launchArguments(instance) : []);
@@ -1671,7 +1674,8 @@ export function createLauncher(options: LauncherOptions): Launcher {
                 stdio: args.length ? 'ignore' : ['ignore', 'pipe', 'pipe'],
                 windowsHide: false,
               });
-            } catch {
+            } catch (error) {
+              if (error instanceof LaunchFailure) throw error;
               throw new LaunchFailure(startupIssue);
             }
             trackGameWork(recording.watch(child));

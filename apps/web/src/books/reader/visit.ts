@@ -67,6 +67,7 @@ export async function observeHostedBookVisit(
   )
     return { state: 'unavailable' };
   let selection: BookSelection | null = null;
+  let chapterParent: string | null = null;
   if (search.occurrence) {
     const pinned = pinnedBookSelection(search);
     const resolved = await api.metadata(catalogueId, search.occurrence, {
@@ -86,6 +87,7 @@ export async function observeHostedBookVisit(
       return { state: 'unavailable' };
     if (row.availability !== 'available') return { state: 'denied' };
     if (row.kind !== 'chapter') return { state: 'not-found' };
+    chapterParent = row.parentId;
     selection = bookSelectionFromNative(row, catalogueId);
     if (!selection) return { state: 'unavailable' };
     if (
@@ -121,7 +123,9 @@ export async function observeHostedBookVisit(
           publication,
           selection,
           ...preferenceAddress,
-          parentOccurrenceId: search.returnParent ?? null,
+          // A saved position has no browsing window. Start at its actual part in this release.
+          // An explicit root continuation still belongs to the root.
+          parentOccurrenceId: search.returnParent ?? (search.returnCursor ? null : chapterParent),
           cursor: search.returnCursor ?? null,
         }
       : null,

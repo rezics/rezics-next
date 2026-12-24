@@ -8,7 +8,7 @@ const instance = { id: 'game-story', kind: 'visual-novel' as const, name: 'Story
 
 test('review paths and argument counts, cancel without writes, save, and return to direct launch', () =>
   withDesktop(async ({ root, click, input, button, text, window }) => {
-    const { VisualNovelPresetsPanel } = await import('./presets');
+    const { LaunchPresetContext, VisualNovelPresetsPanel, useVisualNovelLaunch } = await import('./presets');
     const writes: VisualNovelPresetChange[] = [];
     const patch = 'D:\\VN\\Patch\\Story EN.exe';
     const work = 'D:\\VN\\Patch';
@@ -43,8 +43,15 @@ test('review paths and argument counts, cancel without writes, save, and return 
         return current;
       },
     };
-    const render = (running: boolean) =>
-      act(async () => root.render(<VisualNovelPresetsPanel api={api} instance={instance} running={running} />));
+    function Panel({ running }: { running: boolean }) {
+      const launchPresets = useVisualNovelLaunch(api, instance);
+      return (
+        <LaunchPresetContext value={launchPresets}>
+          <VisualNovelPresetsPanel api={api} instance={instance} running={running} />
+        </LaunchPresetContext>
+      );
+    }
+    const render = (running: boolean) => act(async () => root.render(<Panel running={running} />));
     await render(true);
     expect(button('New preset')?.disabled).toBeTrue();
     await render(false);
@@ -84,5 +91,6 @@ test('review paths and argument counts, cancel without writes, save, and return 
     expect(text()).toContain(direct.executable);
     await click('Use direct launch');
     expect(writes[1]).toEqual({ action: 'select', id: null });
-    expect(text()).toContain('Play uses Direct launch');
+    expect(button('Switch to direct')).toBeUndefined();
+    expect(button('Select preset')).toBeDefined();
   }));

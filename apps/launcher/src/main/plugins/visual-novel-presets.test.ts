@@ -35,6 +35,8 @@ test('bind each changed path to the correct picker, reject shell options, and co
   for (const invalid of [
     { ...save, executable: 'game' },
     { ...save, workingDirectory: 'patch' },
+    { ...save, language: 'English\nother' },
+    { ...save, patch: 'a'.repeat(61) },
     { ...save, shell: true },
     { ...save, args: 'command' },
     { ...save, env: {} },

@@ -5,6 +5,18 @@ const locales = '(?:en|zh-Hant|zh-Hans|ja|ko|fr|de|es)';
 const collectionPath = new RegExp(`^/${locales}/collections/[0-9a-f-]{36}$`, 'i');
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const sharedMemberPath = new RegExp(`^/(${locales})/collections/(${uuid})/members/(${uuid})$`);
+const placementFragment = new RegExp(`^#find-(member|subject)-(${uuid})$`, 'i');
+
+/** A local find request, never a read authority or a claim about another window. */
+export function collectionFindTarget(hash: string) {
+  const match = placementFragment.exec(hash);
+  return match ? { kind: match[1] as 'member' | 'subject', id: match[2]!.toLowerCase(), hash } : undefined;
+}
+
+export function collectionFindHref(locale: string, id: string, subjectId: string, memberId?: string) {
+  const hash = memberId ? `#find-member-${memberId}` : `#find-subject-${subjectId}`;
+  return `/${encodeURIComponent(locale)}/collections/${encodeURIComponent(id)}${collectionFindTarget(hash)?.hash ?? ''}`;
+}
 
 /** The durable public address admits only the exact occurrence and the display layout. */
 export function sharedCollectionMemberReturn(url: URL, locale?: string): string | undefined {

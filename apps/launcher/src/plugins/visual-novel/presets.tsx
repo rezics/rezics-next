@@ -1,6 +1,7 @@
 import {
   localGameArguments,
   presetLabel,
+  presetText,
   visualNovelPresetLimit,
   type Instance,
   type VisualNovelPreset,
@@ -12,9 +13,10 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useCallback, useId, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { PathField } from '../../renderer/instance-fields';
+import type { LaunchSetupProps } from '../builtin-plugins';
 import type { DesktopApi } from '../../shared/desktop';
 
 type Port = VisualNovelPresetsApi & Pick<DesktopApi, 'pickPath'>;
@@ -22,20 +24,82 @@ type Save = Extract<VisualNovelPresetChange, { action: 'save' }>;
 type Draft = { original?: VisualNovelPreset; patch: Save; raw?: string | undefined };
 type Props = { api: Port; instance: Instance; running: boolean };
 
-export function VisualNovelPresetsPanel({ api, instance, running }: Props) {
-  const read = useRemote(useCallback(() => api.readVisualNovelPresets(instance.id), [api, instance.id]));
+export function useVisualNovelLaunch(api: VisualNovelPresetsApi, instance: Instance) {
+  const { id } = instance;
+  const read = useRemote(useCallback(async () => api.readVisualNovelPresets(id), [api, id]));
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const active = read.data?.presets.find((item) => item.id === read.data?.active);
+  const blocked =
+    editing || saving || read.pending || !read.data || !!read.error || read.data.damaged || !!active?.issue;
+  async function apply(change: VisualNovelPresetChange, revision: string) {
+    setSaving(true);
+    try {
+      read.accept(await api.editVisualNovelPresets(id, change, revision));
+    } finally {
+      setSaving(false);
+    }
+  }
+  return { read, active, blocked, apply, setEditing };
+}
+
+type LaunchState = ReturnType<typeof useVisualNovelLaunch>;
+
+export const LaunchPresetContext = createContext<LaunchState | null>(null);
+
+function identity(preset: VisualNovelPreset | Save) {
+  return [preset.label, preset.language, preset.patch && 'Patch ' + preset.patch].filter(Boolean).join(' · ');
+}
+
+export function VisualNovelSetup({ api, instance, children }: LaunchSetupProps) {
+  const launch = useVisualNovelLaunch(api, instance);
   return (
-    <section className="stack" aria-label="Launch presets">
+    <LaunchPresetContext value={launch}>
+      {children({
+        blocked: launch.blocked,
+        revision: launch.read.data?.revision,
+        refresh: launch.read.reload,
+        control: (open) => (
+          <VisualNovelLaunchChoice launch={launch} open={() => open('presets', 'vn-launch-presets')} />
+        ),
+      })}
+    </LaunchPresetContext>
+  );
+}
+
+function VisualNovelLaunchChoice({ launch, open }: { launch: LaunchState; open: () => void }) {
+  const { active, read } = launch;
+  const issue = read.error || read.data?.damaged || active?.issue;
+  const name = read.error || read.data?.damaged ? 'Launch presets' : active ? identity(active) : 'Direct launch';
+  return (
+    <Button
+      variant="link"
+      size="sm"
+      className="mt-1 h-auto max-w-full justify-start px-0 text-left whitespace-normal text-[var(--tint)] underline underline-offset-4 wrap-anywhere"
+      onClick={open}
+    >
+      {read.pending ? 'Checking launch presets…' : (issue ? 'Review ' : 'Change setup · ') + name}
+    </Button>
+  );
+}
+
+export function VisualNovelPresetsPanel({ api, instance, running }: Props) {
+  const launchPresets = useContext(LaunchPresetContext);
+  if (!launchPresets) throw new Error('Launch presets require the current game workspace.');
+  const { read, apply } = launchPresets;
+  return (
+    <section id="vn-launch-presets" tabIndex={-1} className="stack" aria-label="Launch presets">
       {read.pending && <Pending>Checking launch presets…</Pending>}
       <Failure error={read.error} retry={read.reload} />
-      {read.data && (
+      {read.data && !read.error && (
         <Presets
           key={instance.id}
           api={api}
           running={running}
           instance={instance}
           data={read.data}
-          accept={read.accept}
+          setEditing={launchPresets.setEditing}
+          save={apply}
           reload={read.reload}
         />
       )}
@@ -78,14 +142,15 @@ function Target({ target }: { target: ReturnType<typeof paths> }) {
 
 function Presets({
   api,
-  instance,
   running,
   data,
-  accept,
+  save,
+  setEditing,
   reload,
 }: Props & {
   data: VisualNovelPresets;
-  accept: (next: VisualNovelPresets) => void;
+  save: LaunchState['apply'];
+  setEditing: LaunchState['setEditing'];
   reload: () => void;
 }) {
   const id = useId();
@@ -93,6 +158,15 @@ function Presets({
   const [draft, setDraft] = useState<Draft>();
   const [review, setReview] = useState<VisualNovelPresetChange>();
   const [notice, setNotice] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const step = review ? 'review' : draft ? 'edit' : 'list';
+  const previousStep = useRef(step);
+  useEffect(() => {
+    setEditing(step !== 'list');
+    if (previousStep.current !== step) heading.current?.focus();
+    previousStep.current = step;
+    return () => setEditing(false);
+  }, [step, setEditing]);
   const disabled = running || action.pending;
   const current = data.presets.find((item) => item.id === data.active);
   const selected = review && review.action !== 'reset' ? data.presets.find((item) => item.id === review.id) : undefined;
@@ -102,7 +176,11 @@ function Presets({
     setNotice('');
     setDraft({
       ...(original && { original }),
-      patch: { action: 'save', label: original?.label ?? '', ...(original && { id: original.id }) },
+      patch: {
+        action: 'save',
+        label: original?.label ?? '',
+        ...(original && { id: original.id, language: original.language ?? null, patch: original.patch ?? null }),
+      },
     });
   }
 
@@ -127,14 +205,19 @@ function Presets({
       const label = presetLabel(draft.patch.label);
       const lines = draft.raw?.replace(/\r\n/g, '\n').split('\n');
       if (lines?.at(-1) === '') lines.pop();
-      setReview({ ...draft.patch, label, ...(lines && { args: localGameArguments(lines) }) });
+      const change = { ...draft.patch, label, ...(lines && { args: localGameArguments(lines) }) };
+      for (const key of ['language', 'patch'] as const) {
+        const text = change[key];
+        if (text !== undefined) change[key] = text?.trim() ? presetText(text, key + ' label') : null;
+      }
+      setReview(change);
     });
   }
 
   function apply() {
     if (!review || disabled) return;
     void action.run(async () => {
-      accept(await api.editVisualNovelPresets(instance.id, review, data.revision));
+      await save(review, data.revision);
       setDraft(undefined);
       setReview(undefined);
       setNotice(
@@ -160,7 +243,7 @@ function Presets({
   return (
     <>
       <header className="section-heading">
-        <h2>
+        <h2 tabIndex={-1} ref={heading}>
           {review ? 'Review launch preset' : draft ? (draft.original ? 'Edit preset' : 'New preset') : 'Launch presets'}
         </h2>
         {!review && !draft && !data.damaged && (
@@ -184,14 +267,23 @@ function Presets({
             </p>
           ) : (
             <>
-              <h3>{label}</h3>
+              <h3 className="wrap-anywhere">
+                {review.action === 'save' ? identity(review) : selected ? identity(selected) : label}
+              </h3>
               <Target target={paths(data.direct, selected, review.action === 'save' ? review : undefined)} />
               <p>
                 Play will start this file directly. Use a trusted game binary that stays open while you play. A patch
                 can change where the game writes saves. Check its instructions first.
               </p>
               <p className="muted text-sm">
-                The installation and backup folders stay unchanged. Saving this choice does not start the game.
+                {data.saveDirectory ? (
+                  <>
+                    Configured backup folder · <bdi className="wrap-anywhere">{data.saveDirectory}</bdi>.{' '}
+                  </>
+                ) : (
+                  'Backup settings stay unchanged. '
+                )}
+                Saving this choice does not start the game.
               </p>
             </>
           )}
@@ -227,6 +319,27 @@ function Presets({
               onChange={(event) => setDraft({ ...draft, patch: { ...draft.patch, label: event.target.value } })}
             />
           </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(['language', 'patch'] as const).map((key) => (
+              <Field key={key}>
+                <FieldLabel htmlFor={id + key}>
+                  {key === 'language' ? 'Language' : 'Patch name or version'} (optional)
+                </FieldLabel>
+                <Input
+                  id={id + key}
+                  name={'preset-' + key}
+                  maxLength={60}
+                  disabled={disabled}
+                  placeholder={key === 'language' ? 'English' : 'Harbor 1.4'}
+                  value={draft.patch[key] ?? ''}
+                  onChange={(event) => setDraft({ ...draft, patch: { ...draft.patch, [key]: event.target.value } })}
+                />
+              </Field>
+            ))}
+          </div>
+          <p className="muted text-sm">
+            These labels describe your setup. Use the game’s own files or options to apply a patch or change language.
+          </p>
           {(['executable', 'workingDirectory'] as const).map((key) => {
             const value = draft.patch[key] === undefined ? draft.original?.[key] : draft.patch[key];
             return (
@@ -296,13 +409,10 @@ function Presets({
       ) : (
         <>
           <p>
-            Play uses <strong>{current?.label ?? 'Direct launch'}</strong>. Presets belong to this installation and
-            share its journal, saves and play time.
+            Presets share this installation’s journal, play time and backup settings. A patch can write saves elsewhere.
           </p>
           {notice && <p role="status">{notice}</p>}
-          {current?.issue && (
-            <Failure error="The active preset needs review. Edit it or choose direct launch before playing." />
-          )}
+          {current?.issue && <Failure error={current.issue + ' Edit this preset or switch to direct launch.'} />}
           <article className="grid gap-3 border-b pb-4">
             <div className="section-heading">
               <h3>Direct launch</h3>
@@ -324,11 +434,11 @@ function Presets({
           {data.presets.map((preset) => (
             <article className="grid gap-3 border-b pb-4" key={preset.id}>
               <div className="section-heading">
-                <h3 className="[overflow-wrap:anywhere]">{preset.label}</h3>
+                <h3 className="[overflow-wrap:anywhere]">{identity(preset)}</h3>
                 {current === preset && <span className="muted text-sm">Active</span>}
               </div>
               <Target target={paths(data.direct, preset)} />
-              <Failure error={preset.issue} />
+              {current !== preset && <Failure error={preset.issue} />}
               <div className="actions">
                 {current !== preset && (
                   <Button

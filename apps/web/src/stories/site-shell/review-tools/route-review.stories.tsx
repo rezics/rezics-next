@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { albumId } from '../../../kernel/fake/catalogue-album-profile';
 import { gameId } from '../../../kernel/fake/catalogue-game-profile';
@@ -14,8 +15,7 @@ function prepareReceiptHistory() {
   return () => setReceiptMoneyStory(false);
 }
 
-function fixtureFor(entry: string, visitor: RouteReviewArgs['visitor']) {
-  const path = deLocalizeUrl(new URL(entry, 'http://rezics.local')).pathname;
+function fixtureFor(path: string, visitor: RouteReviewArgs['visitor']) {
   if (path === `/subjects/${albumId}/harbour-sessions/album`) return prepareAlbumCorrection;
   if (path === `/subjects/${gameId}/the-lantern-game/game`) return prepareGameCorrection;
   if (visitor === 'Signed In' && (path === '/orders' || path.startsWith('/orders/'))) return prepareReceiptHistory;
@@ -44,7 +44,18 @@ const meta = {
     if (!path.startsWith('/') || /^[/][\\/]/.test(path)) {
       return <p role="alert">Enter a local application path beginning with a slash.</p>;
     }
-    const prepareFixture = fixtureFor(path, visitor);
+    const pathname = deLocalizeUrl(new URL(path, 'http://rezics.local')).pathname;
+    // Start the gallery with the same reading, discovery and discussion cards as the Home stories.
+    if (pathname === '/')
+      return (
+        <PageStory
+          path={path}
+          visitor={visitor}
+          homeFeedFixture="reading"
+          prepareFixture={prepareStoryServerRequests}
+        />
+      );
+    const prepareFixture = fixtureFor(pathname, visitor);
     return (
       <PageStory
         accountId={accounts.accounts[0]!.id}

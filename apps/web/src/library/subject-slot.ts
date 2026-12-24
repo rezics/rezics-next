@@ -12,6 +12,7 @@ import {
   type LibraryStateChoice,
   type LibraryStateRole,
 } from './profiles';
+import { collectionTypeLabel } from './collection-presentation';
 import { readRelease } from '../subject/definitions';
 import { requestLocale } from '../kernel/client';
 import { operationIsAdmitted } from '../kernel/exposure';
@@ -108,6 +109,7 @@ export type SubjectLibraryMutation = {
 };
 export type SubjectLibraryMutationResponse = {
   result: SubjectLibrarySlotResult;
+  addedMemberId?: string;
   entry?: SubjectSlotEntry | null;
   undo?: Omit<LibraryRestoreReceipt, 'subjectId'>;
 };
@@ -227,17 +229,35 @@ async function readPublicCollections(
   return projectPublicPage(readLibraryResult<unknown>(result as never));
 }
 
+type SubjectCollectionSearch = { subjectId: string; title?: string };
+
 async function readCollections(
   client: KernelClient,
   accountId: string,
   authorization: string,
   cursor?: string,
+  search?: SubjectCollectionSearch,
+  locale = 'en',
 ): Promise<{ collections: SubjectSlotCollection[]; next: string | null }> {
   const result = await client.collections.get({
-    query: { ...subjectCollectionListQuery(cursor), curatorAccountId: accountId },
+    query: {
+      ...subjectCollectionListQuery(cursor),
+      curatorAccountId: accountId,
+      ...(search ? { ownerManagement: true, preview: 3 as const } : {}),
+      ...(search?.title ? { title: search.title } : {}),
+    },
     headers: { authorization },
+    fetch: { cache: 'no-store', redirect: 'manual' },
   });
-  return projectChooserPage(readLibraryResult<unknown>(result as never));
+  const page = projectChooserPage(readLibraryResult<unknown>(result as never), search?.subjectId);
+  if (search && page.collections.some((row) => row.presentationKind)) {
+    const release = await readRelease().catch(() => null);
+    for (const row of page.collections) {
+      const name = collectionTypeLabel(release, row.presentationKind, locale);
+      if (name) row.presentationLabel = name;
+    }
+  }
+  return page;
 }
 
 function collectionsFailure(error: unknown, provenance?: SubjectLibraryReadIdentity): SubjectSlotCollectionsResult {
@@ -252,13 +272,21 @@ export async function loadSubjectLibraryCollections(
   request: Request,
   sessionEnv: Partial<SessionEnv>,
   cursor?: string,
+  search?: SubjectCollectionSearch,
 ): Promise<SubjectSlotCollectionsResult> {
   const identity = await readSubjectSlotSession(request, sessionEnv);
   if (identity.state !== 'signed-in') return { state: 'unavailable', collections: null, next: null };
   const provenance = { viewer: identity.subject, csrfToken: identity.csrfToken };
   try {
     collectionCursor(cursor);
-    const page = await readCollections(client, identity.subject, identity.authorization, cursor);
+    const page = await readCollections(
+      client,
+      identity.subject,
+      identity.authorization,
+      cursor,
+      search,
+      requestLocale(request),
+    );
     return { state: 'loaded', collections: page.collections, next: page.next, provenance };
   } catch (error) {
     return collectionsFailure(error, provenance);
@@ -430,7 +458,7 @@ export async function loadSubjectLibrarySlot(
     });
     const collectionPromise =
       loadCollections && identity.subject
-        ? readCollections(client, identity.subject, identity.authorization).then(
+        ? readCollections(client, identity.subject, identity.authorization, undefined, { subjectId }, locale).then(
             (value) => ({ loaded: true as const, value }),
             () => ({ loaded: false as const, value: null }),
           )

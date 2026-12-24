@@ -5,6 +5,9 @@ import { MemberReadingDetail, MemberReadingItem } from '@rezics/ui/list-presenta
 import { collectionPagePositions, type CollectionPageOrder } from './collection-page-order';
 import { CollectionMemberFinder } from './collection-member-finder';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { ArrowRight, X } from 'lucide-react';
 import { ResourceMoreActions } from '../report/content-actions';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { pageText } from '../features/pages/shared';
@@ -82,6 +85,8 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   order = 'original',
   pageReady = true,
   exactOccurrence = false,
+  find,
+  presentationLabel,
   pageKey: suppliedPageKey,
   positionScope: suppliedPositionScope,
   presentationKind,
@@ -103,6 +108,15 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   order?: CollectionPageOrder;
   pageReady?: boolean;
   exactOccurrence?: boolean;
+  presentationLabel?: string | undefined;
+  find?:
+    | {
+        kind: 'subject' | 'member';
+        id: string;
+        next: string | null;
+        navigate: (event: MouseEvent<HTMLAnchorElement>) => void;
+      }
+    | undefined;
   pageKey?: string;
   positionScope?: CollectionPositionScope | null;
   presentationKind?: string | null | undefined;
@@ -180,7 +194,32 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     }
   }, [selectionCurrent]);
 
-  const visibleMemberCount = members.length - (hideFinished ? completedPositions.size : 0);
+  const types = new Map<string, string>();
+  if (!exactOccurrence)
+    for (const { subject } of members) {
+      if (subject?.typeLabel) types.set(subject.type, subject.typeLabel);
+    }
+  const [typeChoice, setTypeChoice] = useState<{
+    pageKey: string;
+    members: readonly Member[];
+    source: object | undefined;
+    type: string;
+  }>();
+  const pageType =
+    pageReady && typeChoice?.pageKey === pageKey && typeChoice.members === members && typeChoice.source === returnSource
+      ? typeChoice.type
+      : '';
+  useEffect(() => {
+    if (!pageType) setTypeChoice(undefined);
+  }, [pageType]);
+  const pageTypes = [
+    { value: 'all', label: m.library_subject_chooser_all_types() },
+    ...Array.from(types, ([value, label]) => ({ value, label })),
+  ];
+  const homogeneous =
+    presentationKind &&
+    presentationLabel &&
+    members.every(({ subject }) => !subject || subject.type === presentationKind);
   const labels = members.map(({ subject }) =>
     subject?.label ? pageText(libraryTitleValue(subject.label), locale) : undefined,
   );
@@ -188,7 +227,21 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     labels.map((label) => label?.text),
     order,
     locale,
-  ).filter((index) => !hideFinished || !completedPositions.has(index));
+  ).filter(
+    (index) =>
+      (!hideFinished || !completedPositions.has(index)) && (!pageType || members[index]?.subject?.type === pageType),
+  );
+  const visibleMemberCount = positions.length;
+  const matches = find
+    ? positions.filter((index) => {
+        const member = members[index]!;
+        return (
+          member.id &&
+          member.subject &&
+          (find.kind === 'member' ? member.id === find.id : member.subject.id === find.id)
+        );
+      })
+    : [];
   const titleAt = (index: number) =>
     labels[index]?.text || (members[index]!.subject ? m.subject_value_unlabelled() : m.library_subject_unavailable());
   const items = positions.map((index) => {
@@ -251,6 +304,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         metadata={
           <CollectionMemberSummary
             member={member}
+            showType={!homogeneous}
             listPresentations={listPresentations}
             comparisonDefinitions={comparisonDefinitions}
             showNote={!exactOccurrence}
@@ -293,7 +347,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     }
   };
 
-  if (!visibleMemberCount && !missingOccurrence && !completedPositions.size) return null;
+  if (!visibleMemberCount && !missingOccurrence && !completedPositions.size && !find) return null;
 
   return (
     <section
@@ -302,6 +356,53 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
       data-slot="collection-reading-region"
       className="min-w-0 space-y-2"
     >
+      {find && (
+        <div data-collection-find className="flex min-w-0 items-center gap-2 border-b pb-2 text-sm">
+          <div className="min-w-0 flex-1">
+            <p role="status" className="font-medium wrap-anywhere">
+              {matches.length
+                ? m.library_subject_chooser_matches({ title: titleAt(matches[0]!) })
+                : m.library_subject_chooser_not_here()}
+            </p>
+            <div className="flex min-w-0 items-center gap-2 overflow-x-auto">
+              {matches.map((index) => (
+                <Button
+                  key={members[index]!.id}
+                  variant="link"
+                  type="button"
+                  size="sm"
+                  className="ui-control px-1 underline"
+                  onClick={() => {
+                    const row = region.current?.ownerDocument.getElementById(`collection-member-${members[index]!.id}`);
+                    if (!row || !region.current?.contains(row)) return;
+                    row.focus({ preventScroll: true });
+                    row.scrollIntoView({ block: 'center' });
+                  }}
+                >
+                  {m.library_collection_position_on_page({ position: index + 1 })}
+                </Button>
+              ))}
+              {find.next && (!matches.length || find.kind === 'subject') && (
+                <a
+                  className={buttonVariants({ variant: 'link', className: 'ui-control px-1' })}
+                  href={find.next}
+                  onClick={find.navigate}
+                >
+                  {m.library_subject_chooser_next()} <ArrowRight aria-hidden />
+                </a>
+              )}
+            </div>
+          </div>
+          <a
+            href={currentHref?.split('#')[0]}
+            onClick={find.navigate}
+            aria-label={m.header_search_clear()}
+            className={buttonVariants({ variant: 'ghost', className: 'size-11' })}
+          >
+            <X aria-hidden />
+          </a>
+        </div>
+      )}
       {completedPositions.size > 0 && viewerProjection?.state === 'current' ? (
         <div className="flex w-fit items-center gap-3 text-sm">
           <Checkbox
@@ -332,15 +433,42 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           {m.library_collection_return_missing_occurrence()}
         </p>
       ) : null}
-      {visibleMemberCount && !exactOccurrence && positionScope ? (
+      {(visibleMemberCount > 0 || !!pageType) && !exactOccurrence && positionScope ? (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <p data-slot="collection-reading-position-scope" className="text-xs leading-relaxed text-muted-foreground">
             {collectionPositionScopeMessage(positionScope)}
           </p>
+          {types.size > 1 && (
+            <Select
+              value={pageType || 'all'}
+              items={pageTypes}
+              onValueChange={(value) => {
+                if (!value) return;
+                setTypeChoice(types.has(value) ? { pageKey, members, source: returnSource, type: value } : undefined);
+                setSelection(undefined);
+              }}
+            >
+              <SelectTrigger
+                aria-label={m.library_subject_chooser_types()}
+                className="min-w-0 max-w-full whitespace-normal"
+              >
+                <SelectValue className="min-w-0 wrap-anywhere" />
+              </SelectTrigger>
+              <SelectContent align="end" alignItemWithTrigger={false}>
+                <SelectGroup>
+                  {pageTypes.map(({ value, label }) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              </SelectContent>
+            </Select>
+          )}
           {visibleMemberCount > 1 && (
             <CollectionMemberFinder
               reading
-              key={JSON.stringify([pageKey, layout, order, hideFinished, locale])}
+              key={JSON.stringify([pageKey, layout, order, hideFinished, pageType, locale])}
               items={positions.map((index) => {
                 const member = members[index]!;
                 return {
