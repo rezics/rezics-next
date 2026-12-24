@@ -8,6 +8,9 @@ import { SourceEditor } from './source-editor.tsx';
 import { EditorDialog } from './editor-dialog.tsx';
 
 function describeFailure({ operation, reason }: LocalFailure): string {
+  if (operation === 'open' && (reason === 'file-unavailable' || reason === 'io')) {
+    return 'Could not open the selected file. Check its location and read permission, then try Open again.';
+  }
   switch (reason) {
     case 'file-unavailable':
       return 'The file is no longer available. Use Save As to keep a copy of your changes.';
@@ -24,7 +27,7 @@ function describeFailure({ operation, reason }: LocalFailure): string {
     default:
       return operation === 'open'
         ? 'The file could not be opened.'
-        : 'The file could not be saved. Your changes are still open.';
+        : 'Could not save here. Check write permission or use Save As to choose another location.';
   }
 }
 
@@ -109,12 +112,36 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
     <main className="workbench">
       <header className="toolbar">
         <div className="file-title">
-          <h1>{session.name}</h1>
-          <span className="file-state" role="status">
-            {busy ? 'Working…' : session.dirty ? 'Unsaved changes' : 'No unsaved changes'}
+          <h1 title={session.name}>
+            <bdi>{session.name}</bdi>
+          </h1>
+          <span className="file-state" data-dirty={session.dirty} role="status">
+            {busy ? 'Working…' : session.dirty ? 'Unsaved changes' : session.hasFile ? 'Saved' : 'New file'}
           </span>
         </div>
-        <div className="file-actions" aria-label="File actions">
+        <div className="mode-bar" role="group" aria-label="Editor view">
+          <button
+            type="button"
+            aria-pressed={session.mode === 'source'}
+            onClick={() => {
+              session.show('source');
+              render();
+            }}
+          >
+            Source
+          </button>
+          <button
+            type="button"
+            aria-pressed={session.mode === 'preview'}
+            onClick={() => {
+              session.show('preview');
+              render();
+            }}
+          >
+            Live Preview
+          </button>
+        </div>
+        <div className="file-actions" role="group" aria-label="File actions">
           <button disabled={busy} type="button" onClick={open}>
             Open…
           </button>
@@ -161,7 +188,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
                 render();
               }}
             >
-              Keep Buffer
+              Keep Editing
             </button>
             <button disabled={busy} className="primary" type="button" onClick={() => run(() => session.saveAs())}>
               Save a Copy…
@@ -170,28 +197,6 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
         </div>
       ) : null}
 
-      <div className="mode-bar" aria-label="Editor view">
-        <button
-          type="button"
-          aria-pressed={session.mode === 'source'}
-          onClick={() => {
-            session.show('source');
-            render();
-          }}
-        >
-          Source
-        </button>
-        <button
-          type="button"
-          aria-pressed={session.mode === 'preview'}
-          onClick={() => {
-            session.show('preview');
-            render();
-          }}
-        >
-          Live Preview
-        </button>
-      </div>
       <div className="panes" data-preview={session.mode === 'preview'}>
         <SourceEditor
           key={'source-' + session.visit}
@@ -209,13 +214,18 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
 
       {dialog === 'open' ? (
         <EditorDialog title="Open another manuscript?" onCancel={() => setDialog(null)}>
-          <p>Opening another file will discard the unsaved changes in this manuscript.</p>
+          <p>
+            If another file opens, you’ll lose your unsaved changes to{' '}
+            <strong>
+              <bdi>{session.name}</bdi>
+            </strong>
+            .
+          </p>
           <div className="dialog-actions">
-            <button autoFocus type="button" onClick={() => setDialog(null)}>
+            <button autoFocus className="primary" type="button" onClick={() => setDialog(null)}>
               Cancel
             </button>
             <button
-              className="primary"
               type="button"
               onClick={() => {
                 setDialog(null);
@@ -229,12 +239,18 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
       ) : null}
       {dialog === 'close' ? (
         <EditorDialog title="Close without saving?" onCancel={() => setDialog(null)}>
-          <p>This manuscript has unsaved changes.</p>
+          <p>
+            You’ll lose your unsaved changes to{' '}
+            <strong>
+              <bdi>{session.name}</bdi>
+            </strong>
+            .
+          </p>
           <div className="dialog-actions">
-            <button autoFocus type="button" onClick={() => setDialog(null)}>
+            <button autoFocus className="primary" type="button" onClick={() => setDialog(null)}>
               Keep Editing
             </button>
-            <button className="primary" type="button" onClick={close}>
+            <button type="button" onClick={close}>
               Close Without Saving
             </button>
           </div>
@@ -243,8 +259,8 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
       {dialog === 'compare' && session.conflict ? (
         <EditorDialog title="Compare file versions" wide onCancel={() => setDialog(null)}>
           <div className="comparison">
-            <section aria-label="Your buffer">
-              <h3>Your buffer</h3>
+            <section aria-label="Your edits">
+              <h3>Your edits</h3>
               <pre tabIndex={0}>{session.source}</pre>
             </section>
             <section aria-label={session.conflict.recoveryName ? 'Recovery copy' : 'File on disk'}>

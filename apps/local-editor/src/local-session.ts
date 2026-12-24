@@ -32,6 +32,9 @@ export class LocalSession {
 
   constructor(private readonly files: LocalFilePort) {}
 
+  get hasFile() {
+    return this.#file !== null;
+  }
   get name() {
     return this.#file?.name ?? 'Untitled.md';
   }
