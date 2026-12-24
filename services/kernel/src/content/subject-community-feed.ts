@@ -11,7 +11,7 @@ import {
 } from '../semantic/subject-community-quotations.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
-import page from './page-subject-community-candidates.sql';
+import { pg } from '../database/pg-fragment.ts';
 import { ContentNotFoundError, discloseThreads, type ThreadView } from './reads.ts';
 import { withSubjectDiscussionReadSnapshot } from './subject-discussion-read-connection.ts';
 import { prepareSubjectThreadEntry } from './subject-entry.ts';
@@ -24,6 +24,7 @@ export const subjectCommunityKinds = ['discussion', 'review', 'question'] as con
 export type SubjectCommunityKind = (typeof subjectCommunityKinds)[number];
 export type SubjectCommunityRequest = Readonly<{
   kind: 'all' | SubjectCommunityKind | 'quotation';
+  sort?: 'newest' | 'oldest';
   cursor?: string;
   limit: number;
 }>;
@@ -163,6 +164,7 @@ async function readThreadKeys(
       query: {
         subjectId,
         kind: input.kind,
+        sort: input.sort ?? 'newest',
         limit: input.limit,
         realms: realms.join(','),
         epochs: [...anchors].map(([partition, value]) => `${partition}:${value.epoch}`).join(','),
@@ -172,24 +174,62 @@ async function readThreadKeys(
       ? await cursorAfter(dependencies, { scope, cursor: input.cursor, epoch: anchor.epoch, now })
       : null;
     if (input.kind === 'quotation') return { anchors: [...anchors.values()], anchor, scope, candidates: [], after };
-    const parameters = {
-      subject_route: subjectRoute,
-      subject_id: subjectId,
-      sources: JSON.stringify(sources(input.kind, realms)),
-      after_at: after?.publishedAt ?? 'infinity',
-      after_id: after?.id ?? minimumId,
-      inclusive: after?.source === 'quotation',
-      limit: rawLimit + 1,
-    };
-    const result = await client.query<(typeof page)['~reylo']['element']>(
-      page.sql,
-      page.params.map((name) => parameters[name as keyof typeof parameters]),
+    // Quotation precedes thread at equal time and ID only in newest order.
+    const oldest = input.sort === 'oldest';
+    const direction = oldest ? pg`ASC` : pg`DESC`;
+    const seek = oldest ? pg`>=` : pg`<=`;
+    const statement = pg`
+WITH input AS NOT MATERIALIZED (
+  SELECT ${subjectRoute}::integer AS subject_route, ${subjectId}::uuid AS subject_id,
+         ${after?.publishedAt ?? (oldest ? '-infinity' : 'infinity')}::timestamptz AS after_at, ${after?.id ?? minimumId}::uuid AS after_id, ${!oldest && after?.source === 'quotation'}::boolean AS inclusive,
+         ${rawLimit + 1}::integer AS page_limit
+), sources AS NOT MATERIALIZED (
+  SELECT * FROM jsonb_to_recordset(${JSON.stringify(sources(input.kind, realms))}::text::jsonb)
+    AS source(realm_id uuid, realm_route integer, kind text, question boolean)
+), candidates AS (
+  SELECT item.thread_id, item.place_id, item.published_at
+  FROM input CROSS JOIN sources AS source
+  CROSS JOIN LATERAL (
+    SELECT direct.thread_id, direct.place_id, direct.published_at
+    FROM content.subject_thread AS direct
+    WHERE source.realm_id IS NULL AND direct.route = input.subject_route AND direct.subject_id = input.subject_id
+      AND direct.kind = source.kind AND direct.question = source.question AND direct.published_at IS NOT NULL
+      AND (direct.published_at, direct.thread_id) ${seek} (input.after_at, input.after_id)
+      AND (input.inclusive OR (direct.published_at, direct.thread_id) <> (input.after_at, input.after_id))
+    ORDER BY direct.published_at ${direction}, direct.thread_id ${direction}
+    LIMIT input.page_limit
+  ) AS item
+  UNION ALL
+  SELECT item.thread_id, source.realm_id AS place_id, item.published_at
+  FROM input CROSS JOIN sources AS source
+  JOIN content.publication_policy AS policy ON policy.route = source.realm_route
+    AND policy.realm_id = source.realm_id AND policy.purpose = CASE source.kind WHEN 'review' THEN 'reviews' ELSE 'discussion' END
+  CROSS JOIN LATERAL (
+    SELECT realm.thread_id, realm.published_at
+    FROM content.publication_policy_thread AS realm
+    WHERE realm.route = policy.route AND realm.board_id = policy.board_id
+      AND realm.published_at IS NOT NULL AND NOT realm.question
+      AND (realm.published_at, realm.thread_id) ${seek} (input.after_at, input.after_id)
+      AND (input.inclusive OR (realm.published_at, realm.thread_id) <> (input.after_at, input.after_id))
+    ORDER BY realm.published_at ${direction}, realm.thread_id ${direction}
+    LIMIT input.page_limit
+  ) AS item
+)
+SELECT candidates.thread_id, candidates.place_id,
+       to_char(candidates.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at
+FROM candidates
+GROUP BY candidates.thread_id, candidates.place_id, candidates.published_at
+ORDER BY candidates.published_at ${direction}, candidates.thread_id ${direction}
+LIMIT (SELECT page_limit FROM input)`.compile();
+    const result = await client.query<{ thread_id: string; place_id: string; published_at: string }>(
+      statement.text,
+      statement.values,
     );
     const candidates: ThreadCandidate[] = result.rows.map((row) => ({
       source: 'thread',
       id: row.thread_id,
-      placeId: row.place_id!,
-      publishedAt: row.published_at!,
+      placeId: row.place_id,
+      publishedAt: row.published_at,
     }));
     return { anchors: [...anchors.values()], anchor, scope, candidates, after };
   });
@@ -230,13 +270,14 @@ export async function listSubjectCommunity(
           context.deadline,
           selected.after,
           rawLimit + 1,
+          input.sort,
         )
       : [];
   const candidates: Candidate[] = [
     ...selected.candidates,
     ...quoteKeys.map((key) => ({ ...key, source: 'quotation' as const })),
   ];
-  candidates.sort(newestFirst);
+  candidates.sort(input.sort === 'oldest' ? (a, b) => newestFirst(b, a) : newestFirst);
   const threadKeys = new Map(selected.candidates.map((candidate) => [candidate.id, candidate]));
   const anchors = [...selected.anchors];
   const visible = new Map<string, ThreadView>();

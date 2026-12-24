@@ -1729,6 +1729,7 @@ const subjectCommunityThreadKind = t.Union([t.Literal('discussion'), t.Literal('
 
 export const SubjectCommunityQuerySchema = t.Object(
   {
+    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
     kind: t.Optional(t.Union([t.Literal('all'), subjectCommunityThreadKind, t.Literal('quotation')])),
     cursor: ContentPageQuerySchema.properties.cursor,
     limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|20)$' })),

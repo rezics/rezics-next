@@ -36,7 +36,8 @@ reservations in [Realm Subject discussion](../../test/content/realm-subject-disc
 and quotations together. Direct opening Subject references apply across publication places. A dedicated Realm
 adds its readable discussion and review openings when the Subject editor has selected that Realm. Questions
 always require a direct Subject reference, including when they were published in a selected Realm. The order
-is first publication time, newest first, with a stable identity and source tie-breaker. A reply or text
+defaults to first publication time descending, then ID descending, then quotation before thread.
+`sort=oldest` reverses all three keys. `sort=newest` selects the default. A reply or text
 revision can change the card without moving its original position. An opening initially saved as a draft
 takes its position only when first published.
 
@@ -48,7 +49,7 @@ media, reactions and any available accepted-answer capability. The optional list
 The query seeks a bounded window from each direct, Realm and Semantic quotation source. It merges one ordered
 frontier and deduplicates direct and Realm discoveries by thread identity. Native disclosure consumes at most
 four merged candidates per requested slot and returns at most 20 cards. An opaque continuation binds the Subject,
-viewer, filter, limit, selected Realm sources and involved partition epochs. Each page rechecks current
+viewer, filter, order, limit, selected Realm sources and involved partition epochs. Each page rechecks current
 opening, place and Subject authority. Index entries convey candidate identity only. Source discovery and card
 hydration release their reads before opening the next owner phase.
 

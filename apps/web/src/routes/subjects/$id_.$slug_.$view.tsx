@@ -214,12 +214,13 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
         deps.q !== undefined ||
         deps.ratingQuestionId !== undefined ||
         deps.stars !== undefined ||
-        deps.sort !== undefined ||
         (view === 'questions' && deps.realmsCursor !== undefined)
       )
         throw notFound();
       const locale = getLocale();
+      const sort = validateSubjectThreadSort(deps.sort, 'discussion');
       const search = new URLSearchParams({
+        ...(sort ? { sort } : {}),
         ...(deps.realm ? { realm: deps.realm } : {}),
         ...(view === 'questions' && deps.placeReturn ? { placeReturn: deps.placeReturn } : {}),
         ...(deps.communityCursor ? { communityCursor: deps.communityCursor } : {}),
@@ -246,6 +247,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
           readSubjectDiscussionVisit({
             data: {
               id: frame.id,
+              sort,
               view,
               locale,
               ...(deps.realm ? { realm: deps.realm } : {}),
@@ -488,6 +490,7 @@ function SubjectCommunityRoute({ data }: { data: Extract<SubjectRouteData, { kin
       view={data.view}
       base={data.href}
       visitHref={data.visitHref}
+      routeHash={location.hash}
       subjectId={data.frame.id}
       selectedRealm={data.authoringRealm}
       locale={locale}

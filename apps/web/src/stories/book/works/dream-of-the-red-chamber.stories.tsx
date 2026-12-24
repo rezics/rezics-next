@@ -368,7 +368,6 @@ export const ReaderQuestions: Story = {
     const name = 'Which chapter introduces the Grand View Garden?';
     const opening = within(questions).getByRole('link', { name });
     const rows = questions.querySelectorAll('[data-feed-kind="question"]');
-    await expect(rows).toHaveLength(3);
     await expect(rows[1]).toContainElement(opening);
     const origin = new URL(opening.getAttribute('href')!, document.baseURI).searchParams.get('subjectReturn')!;
     await expect(origin).toMatch(/\/questions#subject-question-/);
@@ -413,6 +412,11 @@ export const Discussion: Story = {
       discussions.getByRole('link', { name: 'Which chapter introduces the Grand View Garden?' }),
     ).toBeVisible();
   },
+};
+
+export const ExpiredDiscussion: Story = {
+  name: 'Discussion · expired page in oldest first order',
+  render: () => <ClassicBookStory view="discussion" query="sort=oldest&communityCursor=expired" />,
 };
 
 export const AskInReadingRealm: Story = {

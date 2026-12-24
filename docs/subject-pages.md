@@ -2855,7 +2855,9 @@ Offer Questions alongside the open Discussion preview on the general Subject ove
 mixed feed. It filters that feed at `/questions`. Keep it out of the overview bar and the view directory.
 The mixed feed links to Questions and Quotations. On Questions, link directly to Discussion beside the work
 identity and place the admitted Ask action by the heading. Each page names the task once, without an active
-filter linking back to itself. Keep the current window in continuation, publication and question returns.
+filter linking back to itself. Offer newest first (default) and oldest first beside the heading. Order the
+entire feed by first publication. Switching order restarts only the feed and keeps the Realm directory and
+publication place. Keep the ordered window in continuation, publication and question returns.
 The [reply search](../apps/web/src/threads/README.md#search-replies-across-discussions) following the
 current list uses that same window. A question result carries the original question anchor. Quotations
 stay out of the search.

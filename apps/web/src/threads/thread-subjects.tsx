@@ -55,7 +55,7 @@ export function ThreadSubjects({
   const list = (
     <ul
       aria-label={m.thread_subjects_heading()}
-      className={titled.length === 1 ? 'min-w-0 max-w-full' : 'grid w-full min-w-0 gap-x-4 sm:grid-cols-2'}
+      className={titled.length === 1 ? 'min-w-0 max-w-full grow basis-56' : 'grid w-full min-w-0 gap-x-4 sm:grid-cols-2'}
     >
       {titled.map((subject) => (
         <ContentItem

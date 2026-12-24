@@ -31,6 +31,7 @@ import {
   communityAuthor,
   communityCurrentEntry,
   communityThread,
+  communityWindow,
   communityThreadPage,
   withShowcaseReviewReport,
 } from './subject-community';
@@ -249,6 +250,24 @@ const chamberQuestions = [
     text: 'I have just reached the first visit to the Jia household and want to follow the two branches.',
     createdAt: '2026-10-25T00:00:00.000Z',
   },
+  {
+    suffix: 7030,
+    title: 'Which translation keeps the wordplay in the opening couplet?',
+    text: 'I would like to compare how different translators handle truth and illusion.',
+    createdAt: '2026-10-10T00:00:00.000Z',
+  },
+  {
+    suffix: 7040,
+    title: 'Is there a bilingual edition with notes beside the poems instead of at the end of each volume?',
+    text: 'Turning to the endnotes interrupts the rhythm when we read aloud.',
+    createdAt: '2026-10-10T00:00:00.000Z',
+  },
+  {
+    suffix: 7050,
+    title: 'Where does the story of the stone reappear?',
+    text: 'Our reading group wants to trace the framing story across the first volume.',
+    createdAt: '2026-10-11T00:00:00.000Z',
+  },
 ].map(({ suffix, title, text, createdAt }, author) => {
   const thread = withBookReviewAuthor(communityThread('discussion', false, chamberSubject), author);
   const id = classicFixtureId(chamber.id, suffix);
@@ -390,8 +409,7 @@ function classicCommunityVisit(id: string, request: Request) {
     return [{ kind, thread: withReplyCount(thread), context, publishedAt: thread.createdAt }];
   });
   const quotes = id === chamber.id && (filter === 'all' || filter === 'quotation') ? [chamberQuotation] : [];
-  const entries = [...threadRows, ...quotes].sort((left, right) => right.publishedAt.localeCompare(left.publishedAt));
-  const prefix = `classic-community:${id}:${filter}:`;
+  const { entries, prefix } = communityWindow(params, id, filter, limit, [...threadRows, ...quotes]);
   const cursor = params.get('cursor');
   const start = cursor?.startsWith(prefix) ? Number(cursor.slice(prefix.length)) : cursor ? NaN : 0;
   if (!Number.isInteger(start) || start < 0 || start > entries.length) return { status: 400, code: 'invalid_cursor' };

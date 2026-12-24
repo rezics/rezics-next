@@ -1,5 +1,6 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { questionListReturn } from '../../threads/publication-return';
+import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -42,6 +43,30 @@ function communityWindowHref(address: string, key: SubjectCommunityCursor, curso
   if (cursor) url.searchParams.set(key, cursor);
   else url.searchParams.delete(key);
   return `${url.pathname}${url.search}#${anchor}`;
+}
+
+function CommunityOrder({ address, locale }: { address: string; locale: string }) {
+  const options = { locale: locale as never };
+  const labels = { newest: m.library_sort_newest({}, options), oldest: m.library_sort_oldest({}, options) };
+  const url = new URL(address, 'https://rezics.invalid');
+  const current = url.searchParams.get('sort') === 'oldest' ? 'oldest' : 'newest';
+  function href(order: 'newest' | 'oldest') {
+    if (order === current) return address;
+    const next = new URL(url);
+    next.searchParams.delete('communityCursor');
+    if (order === 'oldest') next.searchParams.set('sort', order);
+    else next.searchParams.delete('sort');
+    return next.pathname + next.search;
+  }
+  return (
+    <SortSelector label={m.library_sort_by({}, options)} current={labels[current]}>
+      {(['newest', 'oldest'] as const).map((order) => (
+        <SortOption key={order} selected={current === order} link={<a href={href(order)} />}>
+          {labels[order]}
+        </SortOption>
+      ))}
+    </SortSelector>
+  );
 }
 
 function globalQuestionsHref(visitHref: string) {
@@ -124,11 +149,11 @@ function WindowStatus({
       <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
         {expired ? m.subject_discussion_cursor_expired({}, options) : unavailable}
         {expired ? (
-          <a className={linkClass} href={communityWindowHref(address, cursorKey, null, anchor)}>
+          <a className={destinationClass} href={communityWindowHref(address, cursorKey, null, anchor)}>
             {m.subject_discussion_first_page({}, options)}
           </a>
         ) : (
-          <button type="button" className={linkClass} onClick={() => void onRetry?.()}>
+          <button type="button" className={destinationClass} onClick={() => void onRetry?.()}>
             {m.subject_section_retry({}, options)}
           </button>
         )}
@@ -289,6 +314,7 @@ export function SubjectDiscussionView({
   view,
   base,
   visitHref,
+  routeHash,
   subjectId,
   selectedRealm,
   locale,
@@ -301,6 +327,7 @@ export function SubjectDiscussionView({
   view: SubjectDiscussionView;
   base: string;
   visitHref: string;
+  routeHash?: string | undefined;
   subjectId: string;
   selectedRealm?: string | undefined;
   locale: string;
@@ -324,6 +351,13 @@ export function SubjectDiscussionView({
         locale,
       )
     : undefined;
+  const order = new URL(visitHref, 'https://rezics.invalid').searchParams.get('sort');
+  function questionsHref(realm?: string) {
+    const search = new URLSearchParams();
+    if (order) search.set('sort', order);
+    if (realm) search.set('realm', realm);
+    return `${base}/questions${search.size ? '?' + search : ''}`;
+  }
   const returnHref = `${visitHref}#${feedAnchor}`;
   function discussionReturn(item: DiscussionItem) {
     if (item.kind !== 'question') return returnHref;
@@ -357,8 +391,8 @@ export function SubjectDiscussionView({
           row.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' });
       });
     };
-    const restore = () => {
-      const hash = document.location.hash;
+    const restore = (event?: HashChangeEvent) => {
+      const hash = event || routeHash === undefined ? document.location.hash : '#' + routeHash.replace(/^#/, '');
       if (!hash.startsWith('#subject-question-') || !subjectCommunityVisitReturn(visitHref + hash, locale)) {
         setMissingFrom(undefined);
         return;
@@ -392,7 +426,7 @@ export function SubjectDiscussionView({
       region.removeEventListener('focusin', reveal);
       view?.removeEventListener('hashchange', restore);
     };
-  }, [feed, visitHref, locale, read.now]);
+  }, [feed, visitHref, routeHash, locale, read.now]);
   const publishHref = authoring
     ? subjectPublicationHref({
         locale,
@@ -409,6 +443,7 @@ export function SubjectDiscussionView({
         <ViewHeadingActions
           label={title}
           headingClassName="text-2xl sm:text-4xl"
+          order={<CommunityOrder address={visitHref} locale={locale} />}
           actions={
             (publishHref || selectedRealm) && (
               <>
@@ -446,7 +481,7 @@ export function SubjectDiscussionView({
             aria-label={m.subject_community_views({}, options)}
             className="flex min-w-0 items-center gap-x-3 @sm:gap-x-5"
           >
-            <a className={destinationClass} href={`${base}/questions`}>
+            <a className={destinationClass} href={questionsHref()}>
               <CircleHelp aria-hidden="true" className="hidden size-4 shrink-0 @sm:block" />
               {m.subject_questions({}, options)}
             </a>
@@ -484,7 +519,7 @@ export function SubjectDiscussionView({
                 const anchor = item.kind === 'question' ? subjectQuestionAnchor(item.thread.id) : undefined;
                 return (
                   <DiscussionRow
-                    key={item.kind === 'quotation' ? item.id : item.thread.id}
+                    key={item.kind === 'quotation' ? 'quotation:' + item.id : item.thread.id}
                     item={item}
                     authors={read.authors}
                     rowActions={rowActions}
@@ -554,7 +589,7 @@ export function SubjectDiscussionView({
                     </div>
                     <a
                       className={cn(linkClass, 'inline-flex min-h-11 items-center')}
-                      href={`${base}/questions?${new URLSearchParams({ realm: realm.id })}`}
+                      href={questionsHref(realm.id)}
                       aria-label={m.subject_question_ask_realm({ realm: realm.title }, options)}
                     >
                       {m.subject_question_ask({}, options)}
