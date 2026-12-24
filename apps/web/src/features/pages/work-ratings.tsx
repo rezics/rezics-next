@@ -9,6 +9,7 @@ import { BookRatingAverage, formatBookRating } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
 import {
+  hasRatingComparison,
   hasWorkComparison,
   useWorkRatingSources,
   type WorkRatingSource,
@@ -201,7 +202,7 @@ export function WorkRatings({
               {chosen && chosen.id === press?.id && (
                 <p className="text-xs text-muted-foreground">{m.work_rating_media({}, options)}</p>
               )}
-              <h3 className={domain !== 'asset' && !comparison && !realm ? 'sr-only' : 'text-sm font-semibold'}>
+              <h3 className={domain !== 'asset' && !hasRatingComparison(owned) && !realm ? 'sr-only' : 'text-sm font-semibold'}>
                 {caption}
               </h3>
               {(mean !== undefined || count !== undefined) && (

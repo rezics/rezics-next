@@ -112,21 +112,20 @@ test('guests can sign in to rate or review the displayed Book', () => {
   });
   const document = renderedDocument(html);
   const links = Array.from(document.querySelectorAll('a[href^="/auth/sign-in?"]'));
-  expect(links).toHaveLength(3);
+  expect(links).toHaveLength(2);
   const ratings = links.filter(
     (link) =>
       link.getAttribute('aria-label') === 'Sign in to read or change your rating.' ||
       link.textContent?.includes('Sign in to read or change your rating.'),
   );
-  expect(ratings).toHaveLength(2);
+  expect(ratings).toHaveLength(1);
   for (const rating of ratings) {
     expect(rating.getAttribute('href')).toContain(encodeURIComponent(returnTo));
   }
   const section = document.querySelector('#book-ratings-and-reviews')!;
   expect(section.querySelector('h2')?.textContent).toBe('Ratings & Reviews');
-  const invitation = section.querySelector('[data-slot=book-ratings-actions]')!;
-  expect(invitation.querySelector('[data-slot=book-rating-star]')).toBeNull();
-  const link = invitation.querySelector('[data-slot=book-write-review]')!;
+  expect(section.querySelectorAll('button, a')).toHaveLength(1);
+  const link = section.querySelector('[data-slot=book-write-review]')!;
   expect(link.textContent).toBe('Sign in to write a review');
   const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
   expect(signIn.pathname).toBe('/auth/sign-in');
@@ -138,7 +137,7 @@ test('guests can sign in to rate or review the displayed Book', () => {
 test('a signed-in reader opens the review composer directly from a public Global Book page', () => {
   const entry = { state: 'current', policy: { title: 'Reviews', revision: '1' }, action: 'sign-in' } as const;
   const document = renderedDocument(renderAuthoring('signed-in', entry, GLOBAL, null));
-  const link = document.querySelector('[data-slot=book-ratings-actions] [data-slot=book-write-review]')!;
+  const link = document.querySelector('#book-ratings-and-reviews [data-slot=book-write-review]')!;
   const composer = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
   expect(composer.pathname).toBe(`/en/subjects/${subjectId}/publish/${GLOBAL}/review`);
   expect(composer.searchParams.get('returnTo')).toBe(`${returnTo}#subject-community-reviews`);

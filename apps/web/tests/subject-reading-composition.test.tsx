@@ -129,7 +129,7 @@ test('the Game overview pairs the signed-in review action with its public previe
   if (result.kind !== 'page') throw new Error('Expected the Game overview');
   const { page } = result;
   const document = await renderPage(page, sources, 'signed-in');
-  const link = document.querySelector('[data-slot=book-ratings-actions] a#write-review')!;
+  const link = document.querySelector('#book-ratings-and-reviews a#write-review')!;
   const composer = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
   expect(composer.pathname).toBe(`/en/subjects/${page.subject}/publish/${PAGE_GLOBAL_CONTEXT}/review`);
   const reviews = document.querySelector('[data-slot=review-list]')!;
@@ -151,10 +151,9 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(ratings.compareDocumentPosition(reviews) & 4).toBeTruthy();
     const action = '[data-slot="rating-control-reserved"] a[href^="/auth/sign-in?"]';
     const signIn = `/auth/sign-in?return_to=${encodeURIComponent(overviewHref(page))}`;
-    expect(ratings.querySelector(action)?.getAttribute('href')).toBe(signIn);
+    expect(ratings.querySelector(action)).toBeNull();
     const heroRating = read.querySelector(`[data-slot="subject-primary-actions"] ${action}`);
-    if (domain === 'game') expect(heroRating).toBeNull();
-    else expect(heroRating?.getAttribute('href')).toBe(signIn);
+    expect(heroRating?.getAttribute('href')).toBe(signIn);
     const expectedScore = '8.40';
     const publicScore =
       domain === 'book'

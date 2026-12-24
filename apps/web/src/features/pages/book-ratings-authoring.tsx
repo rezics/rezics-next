@@ -12,7 +12,7 @@ import {
 
 export const SubjectRatingContext = createContext<ReactNode>(null);
 
-/** The cover and the reviews share one command lifetime, including retries and reader changes. */
+/** The Subject owns one personal rating and its recovery across tab changes. */
 export function BookRatingProvider({
   subjectId,
   locale,

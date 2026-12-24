@@ -12,7 +12,7 @@ import type { RatingControlState } from './rating-control';
 import { ReadingDomainContext } from './reading-overview';
 import { displayRating, validRatingUnits, type RatingQuestion } from './subject-ratings';
 
-/** Both placements of the star action share one command and recovery, with independent drafts. */
+/** Open the personal score without placing an editable draft in the public review list. */
 export function CoverRating({
   saved,
   bookStars,
@@ -57,7 +57,7 @@ export function CoverRating({
         <a
           href={websiteSignInHref(returnTo)}
           aria-label={m.subject_rating_control_signed_out({}, options)}
-          className="flex min-h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-full text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
         >
           <Pencil aria-hidden className="size-3.5" />
           {label}
@@ -90,7 +90,7 @@ export function CoverRating({
         data-slot="personal-rating-trigger"
         aria-haspopup="dialog"
         aria-expanded={open}
-        className="h-auto min-h-11 w-full gap-1 rounded-lg px-0.5 text-sm tabular-nums whitespace-normal wrap-anywhere"
+        className="h-auto min-h-11 w-full gap-1 px-0.5 text-sm tabular-nums whitespace-normal wrap-anywhere"
         onClick={edit}
       >
         <span>{text}</span>

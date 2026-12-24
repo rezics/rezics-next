@@ -95,7 +95,7 @@ async function createWork(label: string) {
 }
 
 function bookRating(page: Page) {
-  return page.locator('#book-ratings-and-reviews [data-slot="rating-control-reserved"]');
+  return page.locator('[data-slot="subject-primary-actions"]');
 }
 
 async function expectBrowserRatingCommand(
@@ -142,7 +142,6 @@ async function rateSubjectWithoutScript() {
       publicQuestionReads.map(({ authorization, responseStatus }) => [Boolean(authorization), responseStatus]),
     ).toEqual([[false, 200]]);
     expect(documentRequests.some(({ url }) => url === votePath)).toBe(false);
-    await noScriptPage.locator('#book-ratings-and-reviews summary').first().click();
     const rating = bookRating(noScriptPage);
     const noScriptForm = rating.locator('noscript form');
     expect(await noScriptForm.count(), (await rating.innerText()).slice(0, 300)).toBe(1);

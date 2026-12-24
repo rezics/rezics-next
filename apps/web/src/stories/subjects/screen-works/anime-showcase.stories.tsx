@@ -463,11 +463,11 @@ export const RatingSources: Story = {
       expect(within(ratings().getByRole('tabpanel')).getByText(m.work_rating_count({ count: '36' }))).toBeVisible(),
     );
     await userEvent.click(ratings().getByRole('tab', { name: new RegExp(m.prq_global()) }));
-    const score = new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 2 }).format(4.2);
+    const score = new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 2 }).format(8.4);
     await waitFor(
       async () => {
         const panel = () => within(ratings().getByRole('tabpanel'));
-        await expect(panel().getByText(score)).toBeVisible();
+        await expect(panel().getByRole('img', { name: m.rating_public_mean({ mean: score, maximum: '10' }) })).toBeVisible();
         await expect(panel().getByRole('figure')).toBeVisible();
       },
       { timeout: 15000 },

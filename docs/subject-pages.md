@@ -401,9 +401,9 @@ offers retry for the same revision. Changing reader, selection, language or Cont
 
 ### Browse and narrow reviews
 
-On Overview and full Reviews, put the available score and counted themes together. Place the summary beside
-them when both columns fit. On a phone, lead with the score and two themes, let **Show more** reveal the
-remaining themes, then show the article. Reclaim the space of each absent section.
+On Overview and full Reviews, give the score distribution, counted themes and summary separate full-width
+rows in that order. On a phone, show two themes and let **Show more** reveal the others. Omit each
+absent row and its spacing independently.
 
 On full Reviews, use the header search for review text. Offer up to two leading themes on focus. A condition
 change there submits the current text in the same place and order from the first window. Keep active themes,
@@ -609,14 +609,12 @@ Open the personal rating from the cover actions. A reader reviews the score and 
 saves or clears the rating, then returns to the same action. Closing discards unsubmitted changes.
 An audience change alone preserves the exact score. For both status and rating use the record’s audience
 when present, the reader’s preference for new records and private when unknown. Name public writes before
-submission. Ratings and Reviews shares the saved value, pending state and recovery. Signed-out readers
-return to the same work after signing in.
+submission. Signed-out readers return to the same work after signing in.
 
 Ratings and Reviews uses the same width, heading and spacing as the surrounding Book Overview sections.
-Place the personal rating and **Write a Review** beside the heading, wrapping below it on small screens.
-The editor identifies the work. Reserve portraits for authored reviews. Label the audience for each Library
-state, rating and author follow independently. The cover and review section open the same editor and require
-an explicit save. Only a confirmed change updates both scores.
+**Write a Review** is the only action beside that heading. The standalone personal rating belongs with
+the work actions. Show the publishing destination in the composer where the writer can decide. A reader
+can write without a rating. Saving a personal score and citing one in a review are separate choices.
 The link opens the dedicated review page for the displayed Subject and the place admitted by the review list.
 Guests sign in on the way to that page. Returning restores the review section of the same Book visit.
 The standalone Reviews page places the same link by the list heading and preserves its search, filters and cursor.

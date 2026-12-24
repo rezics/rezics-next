@@ -21,8 +21,12 @@ export type WorkRatingVisit = {
   realm?: string | undefined;
 };
 
+export function hasRatingComparison(data: WorkRatingSources | undefined) {
+  return !!(data?.press || data?.realms.length || data?.questions?.length);
+}
+
 export function hasWorkComparison(data: WorkRatingSources | undefined) {
-  return !!(data?.press || data?.realms.length || data?.questions?.length || data?.places?.length);
+  return hasRatingComparison(data) || !!data?.places?.length;
 }
 
 export const WorkRatingSourcesContext = createContext<WorkRatingSources | undefined>(undefined);

@@ -93,8 +93,8 @@ page action, without prefetch, per-row hydration, private snapshots or accumulat
 
 The shared Subject, Book and discovery controls offer public or private visibility for each score.
 New ratings use the account preference, initially private. A current score uses its saved audience.
-The slider saves the visibility and value together. A star selection saves directly, as does changing
-visibility on a scored Book. A script-free form offers explicit public and private choices, preserving
+The score editor saves the visibility and value together. Choosing a point or changing the audience on
+a Book stages the change until the reader saves. A script-free form offers explicit public and private choices, preserving
 the existing audience or defaulting a new score to private. Retrying an uncertain command reuses the
 original audience and key. Reviews continue to cite only an explicitly selected answer.
 
@@ -590,13 +590,13 @@ unfiltered first window. The personal and imported scores never supply that figu
 
 `SubjectRatingsAndReviews` groups the rating, invitation and published review preview for every Subject
 overview with a ReviewList. One `BookRatingProvider` owns the personal vote, pending state and recovery.
-Where the cover also offers a rating, both controls share that state and can retry the original request.
-The Game overview keeps its personal rating in the review section.
+Place one personal rating with the Subject actions, including the Game lead. The review heading offers
+only the writing invitation. Keep public results independent of private rating recovery.
 
 `SubjectCommunityRegion` binds one `WriteReviewLink` to the same Subject, place and reading as the reviews.
 A public Global read can supply sign-in advice for a signed-in visitor. The browser session determines
-navigation and the composer checks current publishing rights. On Overview, the section heading groups the personal
-score and the writing action. Show author identity with actual reviews. Keep denial and retry guidance by the list.
+navigation and the composer checks current publishing rights. The composer identifies the destination before publication.
+Show author identity with actual reviews. Keep denial and retry guidance by the list.
 The full Reviews view places the link beside its heading. Both visits open the dedicated composer with
 `subjectPublicationHref` and preserve `communityRegionReturnTo` through sign-in and the published Thread,
 including the mounted list query, cursor and region. In the composer, page through joined Realms even
@@ -648,8 +648,8 @@ The mounted passage owns disclosure. Its footnote list moves into Notes with the
 The general Sources link opens a separate reader. The [Anime example](../../stories/subjects/screen-works/anime-showcase.stories.tsx)
 switches between English and Japanese and follows the evidence address.
 
-The [composition checks](../../../tests/subject-reading-composition.test.tsx) cover reading order, both personal
-rating placements and independent public recovery. The Book header shows an admitted public mean. Reviews owns the retry
+The [composition checks](../../../tests/subject-reading-composition.test.tsx) cover reading order, one personal
+rating per Subject and independent public recovery. The Book header shows an admitted public mean. Reviews owns the retry
 for a failed score or distribution. On Overview the personal form owns question recovery. A missing figure stays
 absent. The [personal rating journey](../../../tests/subject-personal-reader-rating.test.tsx) covers private
 draft preservation and retirement.

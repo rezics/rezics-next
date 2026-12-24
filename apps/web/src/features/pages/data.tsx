@@ -701,7 +701,12 @@ function subjectHeader(
           tags={detail.tags}
           audience={detail.audience}
           rating={rating}
-          actions={detail.showLibrary && headerActions}
+          actions={
+            <>
+              {detail.showLibrary && headerActions}
+              <BookPersonalRating />
+            </>
+          }
         />
       );
     const square = ['music', 'organization', 'platform', 'software'].includes(detail.family);
@@ -810,6 +815,7 @@ function subjectHeader(
         >
           {headerActions}
           {purchase}
+          {options.subject === subject.id && <BookPersonalRating />}
         </div>
         {aliases.length > 0 && !literary && (
           <details data-slot="subject-aliases" className="col-span-full min-w-0 text-sm sm:col-start-2 sm:col-span-1">

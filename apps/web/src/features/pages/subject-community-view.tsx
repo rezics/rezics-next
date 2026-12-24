@@ -1,4 +1,4 @@
-import { hasWorkComparison, WorkRatingSourcesContext } from './work-rating-sources';
+import { hasRatingComparison, hasWorkComparison, WorkRatingSourcesContext } from './work-rating-sources';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   createContext,
@@ -274,15 +274,15 @@ type ReviewRatingSourcesProps = ReviewRatingsProps & {
   subjectId: string;
   sources: Pick<RatingSources, ReviewRatingSource> | null | undefined;
   retryPage?: (source: ReviewRatingSource) => void;
-  overviewHref?: string | undefined;
+  onOverview?: boolean;
 };
 
-function ReviewRatings({ subjectId, locale, starFilter, sources, retryPage, overviewHref }: ReviewRatingSourcesProps) {
+function ReviewRatings({ subjectId, locale, starFilter, sources, retryPage, onOverview }: ReviewRatingSourcesProps) {
   const domain = useContext(ReadingDomainContext);
   const retryOverview = useContext(RatingsRecoveryContext);
   const comparison = useContext(WorkRatingSourcesContext);
   if (
-    overviewHref &&
+    onOverview &&
     domain &&
     (domain !== 'book' || (comparison?.subjectId === subjectId && hasWorkComparison(comparison)))
   )
@@ -314,21 +314,6 @@ function ReviewRatings({ subjectId, locale, starFilter, sources, retryPage, over
   const figure = sources.global.kind === 'ready' ? sources.global.value : undefined;
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const options = { locale: locale as never };
-  if (overviewHref) {
-    return status(
-      'figure',
-      <a
-        id="work-ratings"
-        data-slot="work-ratings"
-        className="inline-flex flex-wrap items-center gap-x-2 text-sm underline-offset-4 hover:underline"
-        href={overviewHref}
-        onClick={starFilter.onClick}
-      >
-        <BookRatingAverage mean={headline.mean} locale={locale} compact />
-        <span className="text-muted-foreground">{m.subject_ratings_distribution({}, options)} →</span>
-      </a>,
-    );
-  }
   const distribution =
     question && figure ? (
       <WorkRatingDistribution
@@ -406,7 +391,7 @@ function GlobalReviewTitle({
   return (
     <OverviewTitle
       title={
-        sources?.subjectId === subject && hasWorkComparison(sources)
+        sources?.subjectId === subject && hasRatingComparison(sources)
           ? m.work_global_reviews({}, { locale: locale as never })
           : title
       }
@@ -594,7 +579,7 @@ function ReviewSearch({
       {...ratingProps}
       subjectId={request.id}
       sources={sources}
-      overviewHref={paged ? undefined : href}
+      onOverview={!paged}
       {...(retryPage ? { retryPage } : {})}
     />
   );
@@ -986,7 +971,7 @@ export function SubjectCommunityRegion({
     });
     return stop;
   }, [subjectReviews, region.state, updatingReading, currentHref, reading.key, reading.available, router, summary]);
-  // One invitation belongs beside the rating on Overview or beside the heading on full Reviews.
+  // The overview and the full list each offer one route into the composer.
   const literary = useLiteraryReviews();
   const personal = control?.subjectId === subject.id && control.locale === locale ? control : undefined;
   const signedIn = personal ? personal.session === 'signed-in' : reading.signedIn;
@@ -1048,19 +1033,14 @@ export function SubjectCommunityRegion({
     reading.available &&
     currentContext?.subjectId === subject.id &&
     (paged || signedIn || (personal?.session === 'signed-out' && !community?.reader)) && (
-      <div className="inline-flex max-w-full flex-wrap items-center gap-2">
-        <WriteReviewLink
-          locale={locale}
-          subjectId={subject.id}
-          placeId={entry.placeId}
-          returnTo={returnTo}
-          guest={entry.guest}
-          current={community?.reader ? reading.privateActionsCurrent : reading.isCurrent}
-        />
-        <span className="text-sm text-muted-foreground wrap-anywhere">
-          {reviewPlaceName ?? m.prq_global({}, options)}
-        </span>
-      </div>
+      <WriteReviewLink
+        locale={locale}
+        subjectId={subject.id}
+        placeId={entry.placeId}
+        returnTo={returnTo}
+        guest={entry.guest}
+        current={community?.reader ? reading.privateActionsCurrent : reading.isCurrent}
+      />
     );
   const state = empty ? (next ? 'continuation' : 'empty') : region.state === 'ready' ? 'populated' : region.state;
   const links = communityRegionLinks({ href, paged, ...(node ? { node } : {}), region: publicRegion });
