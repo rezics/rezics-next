@@ -172,3 +172,21 @@ export function timePresentation(input: unknown, locale: string): TimePresentati
     ...(jsonLdDate ? { structuredDate: jsonLdDate } : {}),
   };
 }
+
+/** Preserve the stated date precision without printing the storage calendar alongside each title. */
+export function readingDateText(presentation: Extract<TimePresentation, { state: 'supported' }>, locale: string) {
+  if (!presentation.structuredDate) return presentation.text;
+  const [yearText, monthText, dayText] = presentation.structuredDate.split('-');
+  const year = Number(yearText);
+  // Intl's calendar range cannot represent the native reader's arbitrarily long signed years.
+  if (year < 1 || year > 9999) return presentation.text;
+  const anchor = new Date(0);
+  anchor.setUTCFullYear(year, Number(monthText ?? 1) - 1, Number(dayText ?? 1));
+  return new Intl.DateTimeFormat(locale, {
+    calendar: 'gregory',
+    timeZone: 'UTC',
+    year: 'numeric',
+    ...(presentation.precision >= 10 ? { month: 'long' as const } : {}),
+    ...(presentation.precision === 11 ? { day: 'numeric' as const } : {}),
+  }).format(anchor);
+}

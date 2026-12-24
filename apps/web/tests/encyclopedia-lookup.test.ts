@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { readHeaderSuggestions } from '../src/search/header-search/suggestions';
-import { encyclopediaSearchHref, lookupEntries } from '../src/features/catalogue/encyclopedia-lookup';
+import { subjectSearchHref, lookupEntries } from '../src/search/header-search/subject-lookup';
 
 const item = (index: number) => ({
   id: `018f0000-0000-7000-8000-${String(index).padStart(12, '0')}`,
@@ -64,11 +64,11 @@ test('one bounded catalogue lookup uses the current locale, preserves homonyms a
 
 test('full Search hands one literal query to the localized results page, including text longer than a prefix', () => {
   const query = '砂'.repeat(65) + ' & #?q=another+title';
-  const href = encyclopediaSearchHref('zh-Hant', query)!;
+  const href = subjectSearchHref('zh-Hant', query)!;
   const address = new URL(href, 'https://site.test');
   expect(address.pathname).toBe('/zh-Hant/search');
   expect(address.hash).toBe('');
   expect([...address.searchParams]).toEqual([['q', query]]);
-  expect(encyclopediaSearchHref('en', '   ')).toBeUndefined();
-  expect(encyclopediaSearchHref('en', '砂'.repeat(171))).toBeUndefined();
+  expect(subjectSearchHref('en', '   ')).toBeUndefined();
+  expect(subjectSearchHref('en', '砂'.repeat(171))).toBeUndefined();
 });

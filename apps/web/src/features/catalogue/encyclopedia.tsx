@@ -33,7 +33,7 @@ import type { RoutePageLoad } from '../pages/route';
 import { usePageVisitHost } from '../pages/visit-host-port';
 import { EncyclopediaCitations } from './encyclopedia-citations';
 import { EncyclopediaLabels } from './encyclopedia-labels';
-import { encyclopediaSearchHref, lookupEntries } from './encyclopedia-lookup';
+import { subjectSearchHref, lookupEntries } from '../../search/header-search/subject-lookup';
 
 type Locale = (typeof locales)[number];
 
@@ -132,7 +132,7 @@ function EntryLookup({
               setQuery('');
               return;
             }
-            const href = encyclopediaSearchHref(locale, text);
+            const href = subjectSearchHref(locale, text);
             if (href) void router.navigate({ href });
           },
         },

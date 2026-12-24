@@ -8,9 +8,10 @@ import {
   type View,
 } from '@rezics/composition';
 import { originalLanguage, originalTitle } from '../../subject/language';
-import { timePresentation } from '../../subject/reader';
+import { readingDateText, timePresentation } from '../../subject/time-presentation';
 import type { Subject } from '../../subject/read-contract';
 import type { SubjectSummary } from '../../media/summary';
+import { subjectRead } from './subject-read';
 import { assertSamePageContext } from './context-subject';
 import { pageContext, type SubjectPageData } from './page-model';
 import { assertSubjectPageReadActive, type SubjectPageReadLifetime } from './subject-page-read-lifetime';
@@ -33,18 +34,6 @@ export type SubjectFrameData = {
   summary: SubjectSummary | null;
 };
 
-function subjectRead(
-  page: SubjectPageData,
-): { subject: Subject; summary: SubjectSummary | null; account: boolean } | undefined {
-  const planned = Object.entries(
-    planReads(platformRegistry, page.document as CompositionDocument, pageContext(page)).reads,
-  ).find(([, read]) => read.kind === 'subject' && read.id === page.subject);
-  const result = planned ? page.reads[planned[0]] : undefined;
-  if (result?.status !== 200 || !isRecord(result.body) || !isRecord(result.body.subject)) return;
-  const summary = isRecord(result.body.summary) ? (result.body.summary as unknown as SubjectSummary) : null;
-  return { subject: result.body.subject as unknown as Subject, summary, account: !!result.body.account };
-}
-
 /** The first date the subject states, at its own precision, in the reader's language. */
 function dateOf(subject: Subject, locale: string): string | undefined {
   const statements = subject.statements as unknown as Record<string, Stmt[]>;
@@ -53,7 +42,7 @@ function dateOf(subject: Subject, locale: string): string | undefined {
     for (const statement of bestRank(eligible.filter((value) => spoilerLevel(value) === 0))) {
       if (statement.property.data_type !== 'time') continue;
       const presented = timePresentation(statement.value, locale);
-      if (presented.state === 'supported' && presented.structuredDate) return presented.text;
+      if (presented.state === 'supported' && presented.structuredDate) return readingDateText(presented, locale);
     }
   }
 }
@@ -62,15 +51,22 @@ function dateOf(subject: Subject, locale: string): string | undefined {
 export function subjectFrame(overview: SubjectPageData, locale: string): SubjectFrameData | undefined {
   const read = subjectRead(overview);
   if (!read) return;
-  const { subject, summary } = read;
+  const summary = isRecord(read.body.summary) ? (read.body.summary as unknown as SubjectSummary) : null;
+  return {
+    ...subjectIdentityFrame(read.subject, summary, locale),
+    allowLike: !overview.account && !read.body.account,
+    context: overview.context?.id ?? read.subject.context,
+  };
+}
+
+export function subjectIdentityFrame(subject: Subject, summary: SubjectSummary, locale: string): SubjectFrameData {
   const label = pageText(subject.labels, locale, originalLanguage(subject));
   const first = originalTitle(subject);
   const date = dateOf(subject, locale);
   return {
     id: subject.id,
-    allowLike: !overview.account && !read.account,
     type: subject.type,
-    context: overview.context?.id ?? subject.context,
+    context: subject.context,
     title: label,
     ...(first && label.text && first.text !== label.text ? { original: first } : {}),
     ...(date ? { date } : {}),

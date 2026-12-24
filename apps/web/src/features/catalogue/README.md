@@ -20,7 +20,7 @@ has a linked heading and compact list of admitted destinations. Artwork, compari
 controls and continuation keep the full TypeList presentation. A heading opens its full list at the
 beginning. Next page follows the supplied cursor. The full list shows its configured order.
 
-Find an entry in the **Encyclopedia** scope in the site header. The [lookup](encyclopedia-lookup.ts)
+Find an entry in the **Encyclopedia** scope in the site header. The [lookup](../../search/header-search/subject-lookup.ts)
 uses Search's bounded Subject suggestions. The entire response must pass identity, label and summary
 checks before any option is available. Equal titles keep separate IDs, type labels and recorded years.
 Choose a result with a tap or the arrow keys and Enter. A guest opens the exact Subject directly.

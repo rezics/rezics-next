@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { encyclopediaEntries } from '../../../kernel/fake/reference-showcase';
-import definitions from '../../../kernel/recorded/definitions-release.json';
+import { lookupFixture } from '../../support/subject-lookup';
 import recording from '../../../kernel/recorded/search.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -16,46 +16,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const { novel, film, author, concept } = encyclopediaEntries;
-function lookupFixture(denied = false) {
-  const original = globalThis.fetch;
-  globalThis.fetch = (async (input, init) => {
-    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-    if (url.origin !== window.location.origin || url.pathname !== '/api/search/suggestions')
-      return original(input, init);
-    const q = url.searchParams.get('q');
-    if (denied && q === recording.query) return Response.json({ code: 'forbidden' }, { status: 403 });
-    const entry = ({ id, type, labels }: typeof film, year?: number) => ({
-      id,
-      type,
-      labels,
-      summary: null,
-      ...(year ? { facts: { 'schema:datePublished': [{ kind: 'time', year }] } } : {}),
-    });
-    const subjects = [
-      entry(novel, 1965),
-      entry(film, 1984),
-      entry(author),
-      entry(concept),
-      ...recording.subjects.map(({ id, labels, type }) => ({ id, labels, type, summary: null })),
-    ].filter(
-      (item) => q && Object.values(item.labels).some((label) => label.toLowerCase().includes(q.trim().toLowerCase())),
-    );
-    return Response.json({
-      as_of: recording.as_of,
-      subjects,
-      types: {
-        'schema:Book': definitions.release.types['schema:Book'].labels,
-        'schema:Movie': definitions.release.types['schema:Movie'].labels,
-        'schema:Person': definitions.release.types['schema:Person'].labels,
-        'skos:Concept': definitions.release.types['skos:Concept'].labels,
-      },
-    });
-  }) as typeof fetch;
-  return () => {
-    globalThis.fetch = original;
-  };
-}
+const { film, author } = encyclopediaEntries;
 
 async function directory(element: HTMLElement) {
   const canvas = within(element);

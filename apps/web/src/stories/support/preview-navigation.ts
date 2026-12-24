@@ -8,6 +8,8 @@ type PreviewNavigateEvent = Event & {
   formData: FormData | null;
 };
 
+export type PreviewNewTabs = boolean | ((destination: URL) => URL | undefined);
+
 /** Adapt document navigation to this mounted PageStory's existing router, including location.assign. */
 export function bindPreviewNavigation({
   router,
@@ -23,7 +25,7 @@ export function bindPreviewNavigation({
   onLocation: (href: string) => void;
   onLimitation: (message: string | undefined) => void;
   /** Keep a connected product demonstration in the preview when its reader opens related pages in a new tab. */
-  previewNewTabs?: boolean;
+  previewNewTabs?: PreviewNewTabs;
 }): () => void {
   const window = document.defaultView!;
   const navigation = (window as Window & { navigation?: EventTarget }).navigation;
@@ -79,6 +81,15 @@ export function bindPreviewNavigation({
     if (href.startsWith('#')) return;
     const url = destination(href);
     if (!url) return;
+    if (anchor.target === '_blank' && typeof previewNewTabs === 'function') {
+      // A second renderer can own its own locale and session while preserving this tab's draft.
+      const preview = previewNewTabs(url);
+      if (preview && preview.origin === window.location.origin) {
+        event.preventDefault();
+        window.open(preview.href, '_blank', 'noopener,noreferrer');
+        return;
+      }
+    }
     event.preventDefault();
     visit(url);
   }
@@ -99,6 +110,15 @@ export function bindPreviewNavigation({
     for (const [name, value] of new FormData(form, submitter))
       params.append(name, typeof value === 'string' ? value : value.name);
     url.search = params.toString();
+    if (anchor.target === '_blank' && typeof previewNewTabs === 'function') {
+      // A second renderer can own its own locale and session while preserving this tab's draft.
+      const preview = previewNewTabs(url);
+      if (preview && preview.origin === window.location.origin) {
+        event.preventDefault();
+        window.open(preview.href, '_blank', 'noopener,noreferrer');
+        return;
+      }
+    }
     event.preventDefault();
     visit(url);
   }

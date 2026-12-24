@@ -1,11 +1,11 @@
-import { loadGlobalHeaderSuggestions, type HeaderSuggestionLoader } from '../../search/header-search/suggestions';
-import { isWithinGlobalSearchQueryLimit } from '../../search/query-text-limit';
-import { localizedLabel } from '../../search/results';
-import { searchPageHref } from '../../search/search-address';
-import { validSuggestionText } from '../../search/typeahead';
+import { loadGlobalHeaderSuggestions, type HeaderSuggestionLoader } from './suggestions';
+import { isWithinGlobalSearchQueryLimit } from '../query-text-limit';
+import { localizedLabel } from '../results';
+import { searchPageHref } from '../search-address';
+import { validSuggestionText } from '../typeahead';
 
 /** Only an explicit handoff sends the literal text to the Search page. */
-export function encyclopediaSearchHref(locale: string, query: string) {
+export function subjectSearchHref(locale: string, query: string) {
   if (!query.trim() || !query.isWellFormed() || !isWithinGlobalSearchQueryLimit(query)) return undefined;
   return searchPageHref(locale, new URLSearchParams({ q: query }));
 }

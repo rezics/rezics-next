@@ -179,8 +179,12 @@ global suggestions, syntax parsing, Recent and saved searches. The pathname, ses
 address identify a list draft. A page with presentation-only address changes can supply `list.draftKey`
 instead of the full address. Include every applied query field in that key and omit camera movement or selection.
 
-The public [Encyclopedia](../features/catalogue/README.md#encyclopedia) opts into Subject suggestions
-with `list.subjects`. Supply the public loader and an exact selection callback together. Header Search
+The public [Encyclopedia](../features/catalogue/README.md#encyclopedia) and [Save to REZICS](../../save-to-rezics.md)
+use the [same public lookup](header-search/subject-lookup.ts) through `list.subjects`. The header wraps titles
+so a format or year at the end can distinguish editions. A new draft retires the previous destination
+without replacing the text being typed. Pasted publisher URLs stay in the generator’s separate field.
+
+Supply the public loader and an exact selection callback together. Header Search
 owns the combobox, phone sheet, request bounds, cancellation and session checks. Selecting an option
 commits its display label and passes the Subject and type labels to the owner. Enter without a selection
 and **Search REZICS** with text call the owner's submit handler with the literal query. Removing this

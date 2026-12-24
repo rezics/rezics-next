@@ -63,7 +63,7 @@ import libraryProgressSessionsRecording from '../kernel/recorded/library-progres
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
 import { PageVisitBinding } from '../subject/page-visit-binding';
-import { bindPreviewNavigation } from './support/preview-navigation';
+import { bindPreviewNavigation, type PreviewNewTabs } from './support/preview-navigation';
 
 const missingSubjectId = '00000000-0000-4000-8000-000000000000';
 
@@ -179,7 +179,7 @@ export function PageStory({
   prepareFixture?: PreparePageFixture;
   /** Resolve the recorded session before mounting a route that observes its lifetime. */
   prepareSessionOnEntry?: boolean;
-  previewNewTabs?: boolean;
+  previewNewTabs?: PreviewNewTabs;
   /** Use the routed Favorites reader and command against a prepared Kernel fixture. */
   nativeFavorites?: boolean;
   /** Let a routed story drive current admission and history through this page's actual owners. */
@@ -304,7 +304,11 @@ export function PageStory({
             <RouterProvider router={visit.router} />
           </WorkAudienceProvider>
         </StorySavedResources>
-        {limitation && <aside role="note" className="wrap-anywhere">{limitation}</aside>}
+        {limitation && (
+          <aside role="note" className="wrap-anywhere">
+            {limitation}
+          </aside>
+        )}
       </QueryClientProvider>
     </RatingsPreviewContext.Provider>
   );
