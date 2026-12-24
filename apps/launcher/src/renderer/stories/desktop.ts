@@ -17,7 +17,7 @@ function signal<T>() {
   };
 }
 
-function desktop(profile: Profile) {
+function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
   let library = libraryFor(profile);
   const sessions = signal<Session | null>();
   const overlays = signal<OverlayStatus>();
@@ -162,6 +162,8 @@ function desktop(profile: Profile) {
     },
   };
 
+  Object.assign(api, overrides);
+
   // Keep unsupported calls stable for useRemote dependencies. Never forward a call to a preload bridge.
   const unavailable = async () => {
     throw new Error('This action requires the desktop host.');
@@ -176,7 +178,7 @@ function desktop(profile: Profile) {
   });
 }
 
-export function withDesktop(profile: Profile) {
+export function withDesktop(profile: Profile, setup?: () => Partial<DesktopApi>) {
   return () => {
     const values = new Map<string, string>();
     if (profile !== 'welcome') values.set('rezics.launcher.mode', 'offline');
@@ -191,7 +193,7 @@ export function withDesktop(profile: Profile) {
       clear: () => values.clear(),
     };
     // Scope preferences and generated artwork to this canvas, including when served alongside Web.
-    const overrides = { launcher: desktop(profile), localStorage: storage, indexedDB: undefined };
+    const overrides = { launcher: desktop(profile, setup?.()), localStorage: storage, indexedDB: undefined };
     const original = Object.keys(overrides).map((key) => [key, Object.getOwnPropertyDescriptor(window, key)] as const);
     for (const [key, value] of Object.entries(overrides)) {
       Object.defineProperty(window, key, { configurable: true, value });

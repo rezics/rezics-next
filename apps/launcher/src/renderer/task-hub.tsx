@@ -143,7 +143,9 @@ function TaskRow({
           {online || catalogue
             ? 'Review the current online state before trying again.'
             : save
-              ? 'Check save history before trying again.'
+              ? task.kind === 'restore' && task.state === 'interrupted'
+                ? 'Preview a backup to compare it with current saves. A “Before restore” backup alone does not prove the restore finished.'
+                : 'Check save history before trying again.'
               : task.kind === 'game-repair'
                 ? 'Repair verifies the installed release and may download files.'
                 : 'Review the current installation before trying again.'}
