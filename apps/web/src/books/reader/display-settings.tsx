@@ -27,7 +27,7 @@ export const defaultBookDisplay: Readonly<BookDisplay> = {
   lineSpacing: 'standard',
   paragraphSpacing: 'standard',
   punctuation: 'standard',
-  navigation: 'pinned',
+  navigation: 'flow',
 };
 
 /** Display choices only: no document, chapter coordinates, identity or private reading state. */
@@ -47,7 +47,7 @@ export function parseBookDisplay(value: string | null): BookDisplay {
       lineSpacing: row.lineSpacing === 'relaxed' ? 'relaxed' : 'standard',
       paragraphSpacing: row.paragraphSpacing === 'relaxed' ? 'relaxed' : 'standard',
       punctuation: row.punctuation === 'strict' ? 'strict' : 'standard',
-      navigation: row.navigation === 'flow' ? 'flow' : 'pinned',
+      navigation: row.navigation === 'pinned' ? 'pinned' : 'flow',
     };
   } catch {
     return { ...defaultBookDisplay };

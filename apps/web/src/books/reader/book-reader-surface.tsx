@@ -298,7 +298,6 @@ function BookReaderView({
     selectedRelease &&
     page?.currentReleaseRevisionId &&
     selectedRelease !== page.currentReleaseRevisionId;
-  const pinTools = page?.kind === 'chapter' && pinNavigation;
   const isPageCurrent = useCallback(
     () => reader.canShow() && reader.getSnapshot() === state && state.state === 'ready',
     [reader, state],
@@ -773,7 +772,6 @@ function BookReaderView({
         busy={state.state === 'loading'}
         locale={locale}
         readingMode={pinNavigation ? 'pinned' : 'flow'}
-        pinReadingPosition={pinTools}
         mobileToolsHidden={mobileToolsHidden}
       >
         {page?.kind === 'chapter' ? (
@@ -801,7 +799,7 @@ function BookReaderView({
                     : {})}
                   documentLanguage={page.language}
                   documentDirection={page.direction}
-                  pinDocumentTools={!pinTools}
+                  pinDocumentTools={false}
                   readerIdentity={state}
                   isReaderCurrent={isPageCurrent}
                   wideVisitKey={JSON.stringify(page.address)}
@@ -845,7 +843,7 @@ function BookReaderView({
             ) : null}
             {!offline ? (
               <nav
-                data-book-reader-tools
+                data-book-reader-tools={pinNavigation || undefined}
                 data-slot="chapter-footer"
                 aria-label={m.book_reader_navigation({}, options)}
                 className={`${pinNavigation ? 'sticky bottom-0 z-10' : ''} mx-auto grid w-full min-w-0 max-w-3xl grid-cols-[minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)] items-stretch gap-1 bg-background pb-[env(safe-area-inset-bottom)] [overflow-wrap:anywhere]`}
@@ -872,7 +870,7 @@ function BookReaderView({
               </nav>
             ) : (
               <div
-                data-book-reader-tools
+                data-book-reader-tools={pinNavigation || undefined}
                 data-slot="chapter-footer"
                 className={cn(
                   'mx-auto w-full max-w-3xl bg-background pb-[env(safe-area-inset-bottom)]',

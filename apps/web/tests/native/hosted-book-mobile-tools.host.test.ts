@@ -41,14 +41,15 @@ async function middle(target: Locator) {
 async function expectToolbar(page: Page, expected: 'visible' | 'hidden') {
   await page.waitForFunction((state) => {
     const reader = document.querySelector('[data-slot="hosted-book-reader"]');
-    const tools = reader?.querySelector('nav[data-book-reader-tools]');
+    const tools = reader?.querySelector('[data-slot="chapter-footer"]');
     const top = reader?.querySelector('[data-slot="reading-position"]');
     return (
       reader?.getAttribute('data-mobile-tools') === state &&
       !!top &&
       getComputedStyle(top).opacity === (state === 'visible' ? '1' : '0') &&
       !!tools &&
-      getComputedStyle(tools).opacity === (state === 'visible' ? '1' : '0')
+      getComputedStyle(tools).opacity === '1' &&
+      getComputedStyle(tools).position !== 'sticky'
     );
   }, expected);
 }
@@ -106,7 +107,7 @@ nativeTest(
         const top = document.querySelector('[data-slot="reading-position"]')!.getBoundingClientRect();
         const bottom = document.querySelector('[data-slot="chapter-footer"]')!.getBoundingClientRect();
         const text = node.getBoundingClientRect();
-        return text.top >= top.bottom && text.bottom <= bottom.top;
+        return text.top >= top.bottom && text.bottom <= Math.min(bottom.top, innerHeight);
       })).toBe(true);
 
       let point = await middle(passage);
@@ -114,12 +115,12 @@ nativeTest(
       await page.touchscreen.tap(point.x, point.y);
       await expectToolbar(page, 'hidden');
       expect(await page.evaluate(() => scrollY)).toBe(baseline);
-      const keyboardContents = page
-        .getByRole('navigation', { name: 'Chapter navigation' })
-        .getByRole('button', { name: 'Contents' });
-      await keyboardContents.focus();
-      expect(await keyboardContents.evaluate((button) => getComputedStyle(button.closest('nav')!).opacity)).toBe('1');
-      await keyboardContents.blur();
+      const keyboardTools = page.locator('[data-slot="chapter-tools"] > summary');
+      await keyboardTools.focus();
+      expect(await keyboardTools.evaluate((button) =>
+        getComputedStyle(button.closest('[data-slot="reading-position"]')!).opacity,
+      )).toBe('1');
+      await keyboardTools.blur();
       await expectToolbar(page, 'hidden');
       point = await middle(passage);
       await page.touchscreen.tap(point.x, point.y);

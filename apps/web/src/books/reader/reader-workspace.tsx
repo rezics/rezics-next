@@ -18,7 +18,6 @@ type ReaderWorkspaceProps = {
   busy: boolean;
   locale: string;
   readingMode: 'pinned' | 'flow';
-  pinReadingPosition: boolean;
   mobileToolsHidden: boolean;
 };
 
@@ -51,23 +50,18 @@ export function ReaderWorkspace({
   busy,
   locale,
   readingMode,
-  pinReadingPosition,
   mobileToolsHidden,
 }: ReaderWorkspaceProps) {
   const titleNoteId = titleNote ? `${headingId}-note` : undefined;
   const position = readingPosition ? (
     <div
       data-slot="reading-position"
-      data-pinned={pinReadingPosition}
+      data-pinned={chapter}
       onKeyDown={dismissReadingDisclosure}
       className={`mx-auto flex w-full min-w-0 flex-wrap items-center sm:gap-x-1 bg-background py-0.5 wrap-anywhere scroll-mt-[var(--shell-header-height,0px)] ${
         chapter
-          ? 'min-h-12 border-b border-border/60 text-muted-foreground max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)]'
+          ? 'min-h-12 border-b border-border/60 text-muted-foreground max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)] sticky top-[var(--shell-header-height,0px)] z-20 max-h-[42dvh] self-start overflow-y-auto overscroll-contain'
           : 'max-w-3xl border-y'
-      } ${
-        pinReadingPosition
-          ? 'sticky top-[var(--shell-header-height,0px)] z-20 max-h-[42dvh] self-start overflow-y-auto overscroll-contain'
-          : ''
       }`}
     >
       {chapter && exit ? (

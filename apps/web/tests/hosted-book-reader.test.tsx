@@ -2951,9 +2951,9 @@ test('Book reading display persists locally without replacing exact content or r
   expect(article.dataset.face).toBe('serif');
   expect(article.dataset.lineSpacing).toBe('standard');
   expect(article.dataset.paragraphSpacing).toBe('standard');
-  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
-  await click(button(m.book_reader_hide_controls()));
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
+  await click(button(m.book_reader_show_controls()));
+  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
   await click(host.querySelector<HTMLButtonElement>(`button[aria-label="${m.book_reader_display_larger()}"]`)!);
   await click(button(m.book_reader_display_narrow()));
   await click(button(m.book_reader_display_sans()));
@@ -3005,11 +3005,11 @@ test('Book reading display persists locally without replacing exact content or r
   expect(host.querySelector('article')?.dataset.face).toBe('sans');
   expect(host.querySelector('article')?.dataset.lineSpacing).toBe('relaxed');
   expect(host.querySelector('article')?.dataset.paragraphSpacing).toBe('relaxed');
-  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
-  await click(button(m.book_reader_display_reset()));
-  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
-  await click(button(m.book_reader_show_controls()));
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
+  await click(button(m.book_reader_display_reset()));
+  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
+  await click(button(m.book_reader_hide_controls()));
+  expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
   expect(host.querySelector('article')?.dataset.size).toBe('18');
   expect(host.querySelector('article')?.dataset.face).toBe('serif');
   expect(host.querySelector('article')?.dataset.lineSpacing).toBe('standard');
@@ -3032,28 +3032,29 @@ test('the chapter tools share one sticky panel with or without a checkpoint', as
   expect(checkpointPanel.classList.contains('sticky')).toBe(true);
   expect(documentTools.classList.contains('sticky')).toBe(false);
 
-  await click(button(m.book_reader_hide_controls()));
-  expect(checkpointPanel.classList.contains('sticky')).toBe(false);
-  expect(documentTools.classList.contains('sticky')).toBe(true);
-
+  const steps = host.querySelector('[data-slot="chapter-footer"]')!;
+  expect(steps.classList.contains('sticky')).toBe(false);
   await click(button(m.book_reader_show_controls()));
+  expect(steps.classList.contains('sticky')).toBe(true);
   expect(checkpointPanel.classList.contains('sticky')).toBe(true);
   expect(documentTools.classList.contains('sticky')).toBe(false);
+  await click(button(m.book_reader_hide_controls()));
+  expect(steps.classList.contains('sticky')).toBe(false);
   expect(host.querySelector('article')).toBe(article);
   expect(article.querySelector('[data-slot="post-reading-controls"]')).toBe(documentTools);
   expect(source.read).toHaveBeenCalledTimes(1);
 });
 
-test('Book reading display keeps the previous pin default for old or invalid stored preferences', () => {
+test('Only an explicit pin keeps chapter navigation over the text', () => {
   expect(parseBookDisplay(JSON.stringify({ version: 1, size: 24, face: 'serif' }))).toMatchObject({
     size: 24,
     face: 'serif',
-    navigation: 'pinned',
+    navigation: 'flow',
     lineSpacing: 'standard',
     paragraphSpacing: 'standard',
   });
   expect(parseBookDisplay(JSON.stringify({ version: 1, navigation: 'flow' })).navigation).toBe('flow');
-  expect(parseBookDisplay(JSON.stringify({ version: 1, navigation: 'unknown' })).navigation).toBe('pinned');
+  expect(parseBookDisplay(JSON.stringify({ version: 1, navigation: 'unknown' })).navigation).toBe('flow');
   expect(
     parseBookDisplay(JSON.stringify({ version: 1, lineSpacing: 'not-a-preset', paragraphSpacing: 'relaxed' })),
   ).toMatchObject({ lineSpacing: 'standard', paragraphSpacing: 'relaxed' });
