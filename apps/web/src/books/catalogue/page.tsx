@@ -1,10 +1,9 @@
 import { useId } from 'react';
 import { ArrowUpRight, BookCopy, BookOpen, LibraryBig } from 'lucide-react';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -20,11 +19,6 @@ const bookKinds = {
 };
 
 type NamedChoice = BookCatalogueChoice & { label: string };
-
-const browseClass = cn(
-  buttonVariants({ variant: 'outline' }),
-  'ui-control shrink justify-center',
-);
 
 /** Submit the exact released Type to Search's canonical route; Search admits the query. */
 function BookSearch({ locale, choices }: { locale: string; choices: readonly NamedChoice[] }) {
@@ -79,18 +73,32 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Nam
 function TypeRow({ locale, choice }: { locale: string; choice: NamedChoice }) {
   const options = { locale: locale as never };
   const { Icon } = bookKinds[choice.type];
+  const label = <bdi lang={choice.language ?? undefined}>{choice.label}</bdi>;
   return (
     <li
-      className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-3 sm:gap-x-4"
+      className="relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 py-3 sm:gap-x-4"
       data-book-type={choice.type}
     >
-      <span className="grid size-9 place-items-center rounded-lg bg-muted text-muted-foreground">
+      <span className="row-span-2 grid size-9 place-items-center rounded-lg bg-muted text-muted-foreground">
         <Icon className="size-5" strokeWidth={1.6} aria-hidden="true" />
       </span>
-      <h2 className="min-w-0 font-semibold wrap-anywhere" lang={choice.language ?? undefined}>
-        {choice.label}
+      <h2 className="min-w-0 font-semibold wrap-anywhere">
+        {choice.state === 'ready' ? (
+          <a
+            className="group flex items-center justify-between gap-3 after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
+            href={bookDiscoveryHref(locale, choice.type)}
+            target="_blank"
+            rel="noopener"
+          >
+            {label}
+            <span className="flex max-w-[45%] shrink-0 items-center gap-1 text-sm font-medium group-hover:underline">
+              {m.library_browse({}, options)} <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
+              <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
+            </span>
+          </a>
+        ) : label}
       </h2>
-      <div className="col-span-2 col-start-2 row-start-2 min-w-0 empty:hidden">
+      <div className="col-start-2 mt-1 min-w-0 empty:hidden">
         {choice.state === 'ready' ? (
           choice.description ? (
             <p
@@ -108,19 +116,6 @@ function TypeRow({ locale, choice }: { locale: string; choice: NamedChoice }) {
           </p>
         )}
       </div>
-      {choice.state === 'ready' ? (
-        <a
-          className={cn(browseClass, 'col-start-3 row-start-1 h-auto max-w-32 px-2 whitespace-normal wrap-anywhere sm:max-w-none sm:px-4')}
-          href={bookDiscoveryHref(locale, choice.type)}
-          target="_blank"
-          rel="noopener"
-        >
-          {m.library_browse({}, options)} <ArrowUpRight aria-hidden="true" />
-          <span className="sr-only">
-            <bdi lang={choice.language ?? undefined}>{choice.label}</bdi> — {m.books_catalogue_new_tab({}, options)}
-          </span>
-        </a>
-      ) : null}
     </li>
   );
 }
@@ -143,7 +138,7 @@ export function BookCataloguePage({
   const ready = named.filter((choice) => choice.state === 'ready');
   const isbnLocale = locales.find((candidate) => candidate === locale);
   return (
-    <section className="mx-auto min-w-0 max-w-3xl space-y-4" data-slot="book-catalogue">
+    <section className="mx-auto min-w-0 max-w-3xl space-y-3" data-slot="book-catalogue">
       <PageHeading>{m.books_catalogue_title({}, options)}</PageHeading>
       {ready.length > 0 && <BookSearch key={ready.map(({ type }) => type).join('|')} locale={locale} choices={ready} />}
       {readIsbn && isbnLocale && <BookIsbnIntake locale={isbnLocale} read={readIsbn} />}
@@ -161,7 +156,7 @@ export function BookCataloguePage({
         <h2 className="text-sm font-medium">{m.library_shelf_private({}, options)}</h2>
         <ul className="flex min-w-0 flex-wrap items-center gap-y-1">
           {ready.map((choice) => (
-            <li key={choice.type} className="min-w-0">
+            <li key={choice.type} className="min-w-0 max-w-full">
               <BookShelfLink
                 locale={locale}
                 type={choice.type}
@@ -172,7 +167,7 @@ export function BookCataloguePage({
           ))}
           <li className="min-w-0">
             <a className={bookLinkClass} href={`/${locale}/library/continue`} target="_blank" rel="noopener">
-              {m.library_continue({}, options)}
+              <span className="underline underline-offset-4">{m.library_continue({}, options)}</span>
               <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
             </a>
           </li>

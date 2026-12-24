@@ -1481,7 +1481,7 @@
   "books_catalogue_new_tab": "Opens in a new tab",
   "books_catalogue_retry": "Reload catalogue choices",
   "books_catalogue_shelf": "My shelf for this type",
-  "books_catalogue_title": "Book Library",
+  "books_catalogue_title": "Book catalogue",
   "books_catalogue_unavailable": "This type is unavailable right now.",
   "bulk_operation_cancel_effect": "Cancellation stops remaining work where possible. Changes already made stay.",
   "bulk_operation_cancelled": "Cancellation requested. Check again for current progress.",

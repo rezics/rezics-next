@@ -205,12 +205,14 @@ test('supplied facts retain the four-value and three-per-property bounds and fac
     {
       ...hit('schema:TVSeries'),
       facts: {
-        'schema:numberOfEpisodes': [{ kind: 'quantity', amount: '12', unit: '' }],
+        'schema:numberOfEpisodes': [{ kind: 'quantity', amount: '12', unit: '1' }],
         'schema:duration': [{ kind: 'quantity', amount: '24', unit: 'min' }],
       },
     },
   ]);
   expect(properties(series)).toEqual(['schema:numberOfEpisodes']);
+  expect(series).toContain('12');
+  expect(series).not.toContain('12 1');
   expect(series).not.toContain('24 min');
   const absent = renderResults([hit('schema:TVSeries')]);
   expect(absent).not.toContain('data-property');

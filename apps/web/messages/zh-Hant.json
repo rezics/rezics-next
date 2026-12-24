@@ -1481,7 +1481,7 @@
   "books_catalogue_new_tab": "在新分頁中開啟",
   "books_catalogue_retry": "重新載入目錄選項",
   "books_catalogue_shelf": "我的此類型書架",
-  "books_catalogue_title": "圖書館",
+  "books_catalogue_title": "圖書目錄",
   "books_catalogue_unavailable": "此類型暫時無法使用。",
   "bulk_operation_cancel_effect": "取消會盡可能停止剩餘工作。已經完成的變更會保留。",
   "bulk_operation_cancelled": "已要求取消。請再次查看目前進度。",

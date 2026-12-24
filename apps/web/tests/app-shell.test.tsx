@@ -141,7 +141,7 @@ test('the rail keeps All first even with empty or unavailable subscriptions', ()
     for (const label of ['Home', 'Library']) expect(rail).toContain(label);
     expect(rail).toContain('href="/en/feeds"');
     for (const label of [
-      'Book Library',
+      'href="/en/books"',
       'Film &amp; TV',
       'Games',
       'Search',

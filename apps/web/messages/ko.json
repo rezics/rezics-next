@@ -1481,7 +1481,7 @@
   "books_catalogue_new_tab": "새 탭에서 열림",
   "books_catalogue_retry": "카탈로그 선택지 새로고침",
   "books_catalogue_shelf": "이 유형의 내 책장",
-  "books_catalogue_title": "도서 라이브러리",
+  "books_catalogue_title": "도서 목록",
   "books_catalogue_unavailable": "현재 이 유형을 이용할 수 없습니다.",
   "bulk_operation_cancel_effect": "취소하면 가능한 범위에서 남은 작업이 중지됩니다. 이미 적용된 변경은 유지됩니다.",
   "bulk_operation_cancelled": "취소를 요청했습니다. 현재 진행 상황을 다시 확인하세요.",

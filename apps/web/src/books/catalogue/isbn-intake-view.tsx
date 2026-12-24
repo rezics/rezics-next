@@ -1,5 +1,7 @@
+import { ChevronDown } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -23,6 +25,7 @@ type IntakeResult = { bookmark?: BookIsbnBookmark } & (
 );
 
 export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBookIsbn }) {
+  const disclosure = useRef<HTMLDetailsElement>(null);
   const inputId = useId();
   const statusId = useId();
   const [input, setInput] = useState('');
@@ -49,6 +52,11 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
       const next = await lookUpBookIsbn(isbn, read, locale, operation.signal).catch(() => undefined);
       if (!next || operation.signal.aborted || active.current !== operation) return;
       active.current = null;
+      // The native toggle event may still be queued when the resolver settles.
+      if (!disclosure.current?.open) {
+        setResult({ state: 'idle' });
+        return;
+      }
       if (next.state === 'unique' && !bookmark) {
         writeBookIsbnReturn(window.history, { isbn, action: 'edition', editionId: next.edition.id });
         window.location.assign(subjectHref(next.edition, locale).href);
@@ -78,6 +86,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
         setResult((current) => (current.state === 'idle' ? current : { state: 'idle' }));
         return;
       }
+      if (disclosure.current) disclosure.current.open = true;
       setInput(bookmark.isbn);
       void lookup(bookmark.isbn, bookmark);
     }
@@ -148,7 +157,20 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
   const contribution = result.state === 'unknown' ? catalogueEntries.publication({ locale, isbn: result.isbn }) : null;
 
   return (
-    <div data-slot="book-isbn-intake" className="space-y-2">
+    <details
+      ref={disclosure}
+      data-slot="book-isbn-intake"
+      className="group space-y-2"
+      onToggle={(event) => {
+        if (event.currentTarget.open || !active.current) return;
+        active.current.abort();
+        active.current = null;
+        setResult({ state: 'idle' });
+      }}
+    >
+      <NativeDisclosureSummary className="flex w-fit cursor-pointer items-center gap-1 text-sm font-medium hover:underline">
+        ISBN-10 / ISBN-13 <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
+      </NativeDisclosureSummary>
       <form
         className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:gap-3"
         aria-busy={result.state === 'pending'}
@@ -159,7 +181,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
         }}
       >
         <Field className="min-w-0 gap-1">
-          <FieldLabel htmlFor={inputId}>ISBN-10 / ISBN-13</FieldLabel>
+          <FieldLabel className="sr-only" htmlFor={inputId}>ISBN-10 / ISBN-13</FieldLabel>
           <Input
             id={inputId}
             value={input}
@@ -235,6 +257,6 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
           })}
         </ul>
       )}
-    </div>
+    </details>
   );
 }

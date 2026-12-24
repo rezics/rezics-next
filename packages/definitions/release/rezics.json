@@ -2,7 +2,7 @@
   "format": "https://rezics.com/definitions/release/1",
   "catalogue": {
     "id": "https://rezics.com/catalogue/rezics",
-    "version": "1.0.31"
+    "version": "1.0.32"
   },
   "generator": {
     "name": "@neverblink/linkml",
@@ -3633,7 +3633,7 @@
       },
       "descriptions": {
         "de": "Eine Buchreihe; jedes Mitglied verweist mit der Serienzugehörigkeit auf sie und kann seine Position angeben.",
-        "en": "A series of books; each member links to the series with part of the series, optionally recording its position.",
+        "en": "A group of related books. Each book can have a number indicating its place in the series.",
         "es": "Una serie de libros; cada miembro se vincula con parte de la serie y puede indicar su posición.",
         "fr": "Une série de livres ; chaque membre s’y rattache par son appartenance à la série et peut préciser sa position.",
         "ja": "書籍のシリーズ。各作品からシリーズ所属の関連を張り、必要に応じて位置を記録します。",

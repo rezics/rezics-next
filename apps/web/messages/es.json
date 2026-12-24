@@ -1481,7 +1481,7 @@
   "books_catalogue_new_tab": "Se abre en otra pestaña",
   "books_catalogue_retry": "Recargar opciones del catálogo",
   "books_catalogue_shelf": "Mi estantería de este tipo",
-  "books_catalogue_title": "Biblioteca de libros",
+  "books_catalogue_title": "Catálogo de libros",
   "books_catalogue_unavailable": "Este tipo no está disponible ahora.",
   "bulk_operation_cancel_effect": "La cancelación detiene el trabajo pendiente cuando es posible. Los cambios ya realizados se mantienen.",
   "bulk_operation_cancelled": "Cancelación solicitada. Vuelve a comprobar el progreso actual.",

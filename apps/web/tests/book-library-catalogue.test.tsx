@@ -162,8 +162,8 @@ test('entry resolves exactly three released Types, preserves partial metadata an
   });
   expect(reads).toEqual(bookCatalogueTypes.map((type) => `ja:${type}`));
   await render(<BookCataloguePage {...data} />);
-  expect(host.querySelector('[data-book-type="schema:Book"] h2')?.getAttribute('lang')).toBe('ja');
-  expect(host.querySelector('[data-book-type="schema:Book"] h2')?.textContent).toBe('港');
+  expect(host.querySelector('[data-book-type="schema:Book"] h2 bdi')?.getAttribute('lang')).toBe('ja');
+  expect(host.querySelector('[data-book-type="schema:Book"] h2 bdi')?.textContent).toBe('港');
   for (const type of ['schema:BookSeries', 'bf:Instance'])
     expect(host.querySelector(`[data-book-type="${type}"] a`)).toBeNull();
   expect(host.querySelector('a[href="/ja/books"]')?.textContent).toBe(m.books_catalogue_retry({}, { locale: 'ja' }));
@@ -200,6 +200,7 @@ test('Books offers an on-demand contribution only for the current complete empty
   const options = { locale: 'ja' } as const;
   const origin = window.location.href;
 
+  await act(async () => user.click(intake.querySelector('summary')!));
   await act(async () => user.type(input, '0-8044-2957-x'));
   for (let attempt = 0; attempt < 2; attempt++) {
     await submit();
@@ -223,6 +224,33 @@ test('Books offers an on-demand contribution only for the current complete empty
   expect(readIsbn.mock.calls.map(([isbn, locale]) => [isbn, locale])).toEqual(
     Array.from({ length: 4 }, () => [normalized, 'ja']),
   );
+});
+
+test('closing ISBN lookup retires a late unique match and leaves the number ready to retry', async () => {
+  const response = deferred<Awaited<ReturnType<ReadBookIsbn>>>();
+  const read = mock<ReadBookIsbn>(() => response.promise);
+  await render(<BookCataloguePage locale="en" choices={readyChoices} readIsbn={read} />);
+  const user = userEvent.setup({ document });
+  const intake = host.querySelector('[data-slot="book-isbn-intake"]')!;
+  const toggle = intake.querySelector('summary')!;
+  const input = intake.querySelector<HTMLInputElement>('input')!;
+  const origin = window.location.href;
+  await act(async () => {
+    await user.click(toggle);
+    await user.type(input, '0-8044-2957-X{Enter}');
+    await user.click(toggle);
+  });
+  expect(read.mock.calls[0]![2].aborted).toBe(true);
+  const edition = bookEditions[0]!;
+  await act(async () => response.resolve({
+    state: 'ready',
+    complete: true,
+    editions: [{ id: edition.id, label: edition.labels.en! }],
+  }));
+  expect(window.location.href).toBe(origin);
+  await act(async () => user.click(toggle));
+  expect(input.value).toBe('0-8044-2957-X');
+  expect(intake.querySelector('form')?.getAttribute('aria-busy')).toBe('false');
 });
 
 test('Books Back rechecks the ISBN and focuses the exact Edition or the withdrawal status', async () => {
@@ -300,6 +328,7 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
       await tick();
     });
     expect(visit.state.location.publicHref).toBe('/en/books');
+    expect(intake()?.hasAttribute('open')).toBe(true);
     expect(input().value).toBe(normalized);
     expect(intake()?.querySelector('[data-isbn-edition]')).toBeNull();
     expect(intake()?.querySelector('form')?.getAttribute('aria-busy')).toBe('true');
@@ -316,6 +345,7 @@ test('Books Back rechecks the ISBN and focuses the exact Edition or the withdraw
     });
     const initialInput = input();
     await act(async () => {
+      await user.click(intake()!.querySelector('summary')!);
       await user.type(initialInput, '0-8044-2957-X');
       await user.keyboard('{Enter}');
     });
@@ -423,8 +453,7 @@ test('search precedes the type list, rows keep one browse action, and personal d
   expect(types.compareDocumentPosition(personal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
   expect(search.querySelector('input[name="type"]')?.getAttribute('value')).toBe('schema:Book');
   const book = types.querySelector('[data-book-type="schema:Book"]')!;
-  expect(book.querySelector('h2')?.textContent).toBe(long);
-  expect(book.querySelector('a')?.textContent).toContain(long);
+  expect(book.querySelector('h2 a')?.textContent).toContain(long);
   expect(book.querySelector('p')?.textContent).toBe(`${long} 解説`);
   expect([...book.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
     bookDiscoveryHref('ja', 'schema:Book'),
@@ -467,8 +496,8 @@ test.each(locales)(
     ]);
     for (const type of bookCatalogueTypes) {
       const row = host.querySelector(`[data-book-type="${type}"]`)!;
-      expect(row.querySelector('h2')?.lang).toBe(locale);
-      expect(row.querySelector('h2')?.textContent).not.toBe(type);
+      expect(row.querySelector('bdi')?.lang).toBe(locale);
+      expect(row.querySelector('bdi')?.textContent).not.toBe(type);
       const browse = [...row.querySelectorAll<HTMLAnchorElement>('a')];
       expect(browse.map((link) => link.getAttribute('href'))).toEqual([bookDiscoveryHref(locale, type)]);
       expect(browse[0]!.target === '_blank' && browse[0]!.rel.includes('noopener')).toBe(true);

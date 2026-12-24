@@ -321,6 +321,7 @@ export function ResultRow({
             {facts.length > 0 ? (
               <p data-slot="member-list-row-facts">
                 <MetaLine
+                  className="flex flex-wrap items-baseline gap-x-1 [&>span]:min-w-0"
                   items={facts.map((fact, index) => (
                     <span
                       key={index}

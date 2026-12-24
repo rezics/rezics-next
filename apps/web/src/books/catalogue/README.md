@@ -4,7 +4,7 @@ Decision: retain the installed canonical typed Search handoff and separate-tab e
 extend their native composition and currentness assertions, with native/browser acceptance in the dev verifier. Route
 composition imports the declared `route.tsx` facade, which re-exports the existing page and loader owners.
 
-`/{locale}/books` is the public Book Library entry. Its owner navigation contribution is installed in the shared
+`/{locale}/books` is the public Book catalogue entry. Its owner navigation contribution is installed in the shared
 shell, including phone navigation. Interface copy covers all eight launch locales. The entry offers Book,
 BookSeries and Edition separately, using the exact released `schema:Book`, `schema:BookSeries` and `bf:Instance`
 identities. Each choice reads its current descriptor through the existing definitions directory. Missing and
@@ -12,7 +12,7 @@ unavailable descriptors remain visible without an actionable catalogue or shelf 
 reload the same three choices. Supplied labels and descriptions retain their language. A missing or technical label
 falls back to the localized display name for the type.
 
-Search comes first. Each released type has one Browse link with its name in the accessible label.
+Search comes first. Each ready type has one Browse link spanning the row. The supplied name keeps its own language inside the localized action.
 The private Library group below lists each ready type once and keeps Continue available even when
 all descriptors are unavailable. Search and Library links announce that they open a new tab.
 
@@ -39,7 +39,7 @@ The ordinary Subject composition supplies covers, names, facts and admitted cont
 the actual work, series or Edition identity and directed bibliography windows. Semantic bibliography does not
 become Content's authored chapter table of contents. Missing creator or publication context is not hydrated here.
 
-An explicit ISBN lookup checks the pasted number and sends its normalized ISBN-13 to the anonymous
+Closing the ISBN disclosure cancels any pending read and keeps the entered number for another attempt. The disclosure keeps the secondary form out of the title search. An explicit ISBN lookup checks the pasted number and sends its normalized ISBN-13 to the anonymous
 Semantic Edition resolver. A complete single match from an explicit submission opens the exact canonical
 Edition. Distinct matches remain selectable. A reader can send a deliberately chosen Edition to the existing
 private copy draft with only its Subject ID. The draft owns editing, cancellation and submission.
@@ -50,7 +50,7 @@ draft. An unavailable or incomplete zero result keeps the lookup retryable.
 
 The Books history entry keeps the normalized ISBN and the initiating action when the current tab opens an
 Edition, Add Copy or a new publication contribution. The first two also keep the chosen Edition ID. This
-includes direct navigation after a single complete match. Back rechecks the ISBN and presents the current
+includes direct navigation after a single complete match. Back reopens the disclosure, rechecks the ISBN and presents the current
 results as a list even if there is now only one match. Only explicit submission can open an Edition
 automatically. The original link regains focus when still available and the reader has not moved focus.
 If the link is gone, focus can move to the result status. A persisted departure removes the results
@@ -120,7 +120,7 @@ tests, typing, builds, browser checks and captures to the dev verifier; the exis
 
 The **Library → Reading → Book Library Visit** stories use the actual application router.
 `pages-books-catalogue--public-entry` opens `/books` and `--member-shelf-handoff` presents the signed-in shelf handoff.
-The preview follows the entry's separate-tab links and GET forms in its mounted router.
+The preview follows the entry's separate-tab links and GET forms in its mounted router. The public entry uses sourced classics for Book and separate illustrative records for BookSeries and Edition.
 [Book Library visit stories](../../stories/library/reading/book-library-catalogue.stories.tsx)
 
 In **Discover → Search → Book Results**, `pages-books-catalogue--complete-book-list` opens the global Book results.
