@@ -10,6 +10,7 @@ export type LibraryFollowingStoryMode =
   | 'account-attribution'
   | 'none'
   | 'inactive-page'
+  | 'kind-windows'
   | 'last-follow'
   | 'many'
   | 'unavailable'
@@ -69,7 +70,7 @@ export function libraryFollowingStoryReads() {
   return [...listReads];
 }
 
-function zoneRow(targetId = followingStoryZoneId): FollowEdge {
+function zoneRow(targetId = followingStoryZoneId, label = followingStoryZoneTitle): FollowEdge {
   return {
     targetId,
     targetType: 'zone',
@@ -77,7 +78,11 @@ function zoneRow(targetId = followingStoryZoneId): FollowEdge {
     reason: 'explicit',
     updatedAt: followsRecording.follows[0]!.updatedAt,
     ownerId: '00000000-0000-4000-8000-000000000001',
-    target: { id: targetId, type: 'zone', label: followingStoryZoneTitle },
+    target: {
+      id: targetId,
+      type: 'zone',
+      label,
+    },
     destination: { kind: 'zone', zoneId: targetId },
   };
 }
@@ -228,12 +233,24 @@ function list(request: Request) {
     };
   }
   if (mode === 'none') return page([], null, targetType);
+  if (mode === 'kind-windows' && (targetType === 'subject' || targetType === 'zone')) {
+    const targets =
+      targetType === 'zone'
+        ? [zoneRow(), zoneRow('00000000-0000-4000-8000-000000000085', 'After-hours book club')]
+        : base.filter((row) => row.targetType === 'subject');
+    const cursor = query.get('cursor');
+    if (cursor === followingStoryCursor) return page([], 'following/native+page/3', targetType);
+    if (cursor === 'following/native+page/3') return page(targets.slice(1), null, targetType);
+    return page(targets.slice(0, 1), followingStoryCursor, targetType);
+  }
   if (mode === 'inactive-page')
-    return page(
-      base.map((follow) => ({ ...follow, state: 'unfollowed' })),
-      'next-page',
-      targetType,
-    );
+    return query.get('cursor') === 'next-page'
+      ? page(base, null, targetType)
+      : page(
+          base.map((follow) => ({ ...follow, state: 'unfollowed' })),
+          'next-page',
+          targetType,
+        );
   if (mode === 'last-follow')
     return page(
       base.filter((follow) => follow.targetId === followsRecording.follows[2]!.targetId),

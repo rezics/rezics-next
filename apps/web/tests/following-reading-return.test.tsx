@@ -103,9 +103,9 @@ test('Zone continuation and return keep the kind and suspend opening until a fre
       m.following_kind_zone(),
     ]);
     expect(h.host.querySelector('a[href*="native%2Fnext"]')?.getAttribute('href')).toContain('kind=zone');
-    expect(h.host.querySelector('h1')?.textContent).toBe(m.rw_zones_all());
-    expect(h.host.querySelector('header a[href="/en/zones"]')?.textContent).toBe(m.library_browse());
-    expect(h.host.querySelector('header a[href="/en/my/zones/new"]')?.textContent).toBe(m.zones_owner_create());
+    expect(h.host.querySelector('h1')?.textContent).toBe(m.library_following_heading());
+    expect(h.host.querySelector('footer a[href="/en/zones"]')?.textContent).toBe(m.library_browse());
+    expect(h.host.querySelector('footer a[href="/en/my/zones/new"]')?.textContent).toBe(m.zones_owner_create());
     const trigger = await h.inspect(spaceId);
     const link = h.host.querySelector<HTMLAnchorElement>('[role="dialog"] a')!;
     expect(link.getAttribute('href')).toBe(`/en/zones/${spaceId}`);

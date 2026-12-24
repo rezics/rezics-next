@@ -100,8 +100,10 @@ test('an empty Realm list keeps Browse available and follows creation admission'
   const view = await mountFollowing(page());
   try {
     await view.settle(() => view.router.navigate({ to: '/library/following', search: { kind: 'realm' } }));
-    expect(view.host.querySelector('header a[href="/en/realms/directory"]')?.textContent).toBe(m.library_browse());
-    const create = () => view.host.querySelector('header a[href="/en/realms/new"]');
+    expect(view.host.querySelector('[data-slot="empty-state"] a[href="/en/realms/directory"]')?.textContent).toBe(
+      m.library_browse(),
+    );
+    const create = () => view.host.querySelector('[data-slot="empty-state"] a[href="/en/realms/new"]');
     expect(create()).toBeNull();
     await view.admit(['personal_library', 'collections', 'realm.create']);
     expect(create()?.textContent).toBe(m.realm_setup_create_realm());

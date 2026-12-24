@@ -15,7 +15,7 @@ import type { OwnMediaInventoryPage } from './wire';
 
 const operations = [OWN_MEDIA_ADMISSION_OPERATION] as const;
 
-type ReadWindow = (input: { data: { cursor: string | null } }) => Promise<OwnMediaRead>;
+export type ReadWindow = (input: { data: { cursor: string | null } }) => Promise<OwnMediaRead>;
 
 export function ownMediaQuery(
   subject: string,

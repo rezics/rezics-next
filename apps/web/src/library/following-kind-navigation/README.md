@@ -35,3 +35,14 @@ commit after an exact current-viewer read. Movement waits for any unsettled remo
 The browser retains up to eight predecessor cursors of 2,048 JavaScript code units each, the current
 and one staged cursor and kind, two opaque source identity tokens and one FULL page. Visit markers
 are numbers. The predecessor stack stores no rows or destinations.
+
+The site shell keeps the same visit when only the kind or cursor changes. A server read can seed
+a direct request. In-app movement uses the current browser read. Previous replaces First when both
+would reach the same address. A sparse window with a continuation keeps the reader in the list.
+A successful empty window without a continuation offers discovery for its kind. When follows
+are present the same links follow the list. A single result can be searched and needs no sorting.
+
+Following and record management show every kind in a wrapping navigation row. The page heading
+identifies the task, the current link identifies the filter and the visibility action opens the
+management view. The [routed example](https://storybook.rezics.com/?path=/story/pages-library-following-kind-navigation--previous-available)
+uses real kind and cursor links with fictional reads.

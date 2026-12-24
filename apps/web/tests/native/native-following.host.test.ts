@@ -251,11 +251,11 @@ describe('native private Following destination', () => {
     ).toBeVisible();
     await expectWindow(followingPage, records.slice(0, 20));
 
-    const more = followingPage.getByRole('link', { name: m.library_collection_more({}, en), exact: true });
-    const nextUrl = new URL((await more.getAttribute('href'))!, followingPage.url());
+    const next = followingPage.getByRole('link', { name: m.library_next_page({}, en), exact: true });
+    const nextUrl = new URL((await next.getAttribute('href'))!, followingPage.url());
     expect(nextUrl.pathname).toBe('/en/library/following');
     expect(nextUrl.searchParams.get('cursor')).toBeTruthy();
-    await more.focus();
+    await next.focus();
     await followingPage.keyboard.press('Enter');
     await browserExpect(followingPage).toHaveURL(nextUrl.href);
     await expectWindow(followingPage, records.slice(20, 40));

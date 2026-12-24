@@ -23,5 +23,6 @@ The [Browse uploads story](https://storybook.rezics.com/?path=/story/library-pri
 mounts the shell and private reader over fictional data. Local Chromium at 390 touch and 1280
 keyboard reached the second matching file via the linked-item return, cancelled, recovered the
 original removal after inspecting another file, passed a sparse page, retried a failed read and
-went back from the end. Narrow layout samples include 320. The linked destination is a stand-in.
+went back from the end. Narrow layout samples include 320. The linked thread opens through
+the same site router. Browser Back restores the second file among the matching uploads.
 No real session, download authorization, media removal or persistence was exercised.

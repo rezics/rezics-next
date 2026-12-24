@@ -3,8 +3,8 @@
 The signed-in `/library/media` route reads one window of up to 20 uploads. A row identifies the
 purpose, a collision-aware reference, processing state, local reservation date and available size.
 Only disclosed thread and Realm destinations navigate. Returning to a present row restores its
-inspection and keyboard target. The history hint holds the row ID, viewer, cursor, locale and
-source. The newly admitted page supplies all content.
+inspection and keyboard target. The shared history return uses the exact media identity, viewer,
+cursor, locale and source. The newly admitted page supplies all content.
 
 Open a row for exact reference inspection and copy, timestamps, file details and available formats.
 The inventory requests no media bodies. Each advertised format opens separately through the existing
@@ -32,5 +32,6 @@ An empty continuing page still offers Next. A later terminal page means end of l
 address offers Restart. Keyboard movement targets the new heading unless focus has moved on.
 
 The visit key separates clients, viewer observations, admission changes, locales and sources.
-Cursor changes replace the workspace and retire the shared read origin. The existing no-store and
+The shell treats cursor changes as movement inside this visit. Each change replaces the
+workspace and retires the shared read origin. The existing no-store and
 zero-disposal-retention policy applies. See the [discovery and acceptance record](../../../../../ref/web/media-inventory.md).

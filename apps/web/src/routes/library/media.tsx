@@ -7,6 +7,7 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 
 export const Route = createFileRoute('/library/media')({
+  staticData: { readingWindowSearch: /^cursor$/ },
   validateSearch: (search: Record<string, unknown>) => {
     const address = ownMediaCursor(search.cursor);
     return {
