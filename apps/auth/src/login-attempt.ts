@@ -92,7 +92,7 @@ export class LoginAttempt {
   }
 }
 
-export function useLoginJourney() {
+export function useLoginJourney(initialHistory: LoginReturnHistory = []) {
   const { history } = useRouter();
   const sequence = useRef(0);
   const [journey, setJourney] = useState<{
@@ -101,7 +101,7 @@ export function useLoginJourney() {
     attempt: LoginAttempt;
     restored: boolean;
   } | null>(null);
-  const [records, setRecords] = useState<LoginReturnHistory>([]);
+  const [records, setRecords] = useState<LoginReturnHistory>(initialHistory);
   useLayoutEffect(() => {
     let current: LoginAttempt | null = null;
     const remember = () => {

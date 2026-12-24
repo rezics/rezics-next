@@ -102,10 +102,16 @@ function MembershipNavigation({ choose }: { choose: () => Promise<boolean> }) {
   useBlocker({ shouldBlockFn: async () => !(await choose()), enableBeforeUnload: false });
   return null;
 }
-function MembershipReview({ organizationId }: { organizationId: string }) {
+export function MembershipReview({
+  organizationId,
+  initialHistory = [],
+}: {
+  organizationId: string;
+  initialHistory?: MembershipHistory;
+}) {
   const router = useRouter({ warn: false });
   const [showCurrentHeading, setShowCurrentHeading] = useState(false);
-  const [history, setHistory] = useState<MembershipHistory>([]);
+  const [history, setHistory] = useState<MembershipHistory>(initialHistory);
   const phase = useRef<MembershipHistoryKind | null>(null);
   function remember(kind: MembershipHistoryKind) {
     setHistory((previous) => retainMembershipHistory(previous, kind));

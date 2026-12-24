@@ -32,7 +32,7 @@ import {
 } from '../step-up';
 import { LoginAttempt, useLoginJourney } from '../login-attempt';
 import { LoginReturnView } from '../login-return-view';
-import { type LoginPhase } from '../login-return';
+import { type LoginPhase, type LoginReturnHistory } from '../login-return';
 import { changeAccount, savedAccounts, type AccountAction } from '../browser-accounts';
 import { loadSignInPage, loadSignInPageForJourney } from '../signin-page';
 import {
@@ -70,8 +70,8 @@ function LoginPage() {
     );
   return <SignInPage />;
 }
-function SignInPage() {
-  const { journey, records, dismiss } = useLoginJourney();
+export function SignInPage({ initialHistory }: { initialHistory?: LoginReturnHistory }) {
+  const { journey, records, dismiss } = useLoginJourney(initialHistory);
   const heading = useRef<HTMLHeadingElement>(null);
   return (
     <AuthPage heading={m.auth_login_heading()} headingRef={heading} headingTabIndex={-1}>

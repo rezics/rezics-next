@@ -227,7 +227,7 @@ export function RosterPageControls({
               size="sm"
               variant="outline"
               disabled={busy}
-              aria-label={m.auth_members_reload_current()}
+              aria-description={m.auth_members_reload_current()}
               onClick={() => onNavigate('reload')}
             >
               {m.auth_inventory_reload()}
