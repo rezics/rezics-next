@@ -1,10 +1,13 @@
 # Launch presets for visual novels
 
-Open a visual novel and choose **Launch presets**. **Direct launch** uses the executable and working
+Open a visual novel. The setup below the title identifies what Play will start, even after a restart.
+Choose **Change setup** or **Launch presets**. **Direct launch** uses the executable and working
 folder in Settings. Play starts there by default. Choose **New preset** to keep another setup for the
 same installation, such as a translation patch or a windowed mode supported by the game.
 
-1. Give the preset a distinct name. Choose the actual game binary if the patch supplies another one.
+1. Give the preset a distinct name. Optionally record the language and patch name or version, up to
+   60 characters each. These labels describe an existing setup. They have no effect on game files,
+   locale or arguments. Choose the actual game binary if the patch supplies another one.
    Leave the working folder unchanged to keep using the folder in Settings. Choose another folder only
    when the game requires it. Keep alternate binaries and custom working folders in the directory
    containing the original executable or one of its subfolders.
@@ -14,7 +17,12 @@ same installation, such as a translation patch or a windowed mode supported by t
    This affects the next Play action. It does not launch the game.
 
 Use **Select preset** to switch between saved choices or **Switch to direct** to return to Settings.
-Both actions show a review before applying the change. Editing a preset preserves existing arguments
+Both actions show a review before applying the change. While editing or reviewing a setup, Play waits
+for you to finish or cancel. A broken active preset shows **Review** under the title and blocks Play.
+Switch to direct launch to keep the preset for later repair. While the setup is loading or unavailable,
+the rest of the workspace stays open. Retry a failed read from **Launch presets**. The desktop sends
+the displayed setup revision with Play. A different revision in the host stops the launch and reloads
+the choices so a changed setup cannot start silently. Editing a preset preserves existing arguments
 until you choose **Replace arguments**. Leave the replacement blank to clear them. Removing the active
 preset restores direct launch. No preset action edits game files, archives an installation or moves saves.
 
@@ -35,11 +43,13 @@ direct launch. Changing only the arguments keeps the original paths.
 Launcher passes the selected executable an argument array with no command shell. The original installation
 ID continues to own the session, play time, reading journal, overlays and backups. Presets share the
 installation’s save configuration. A patched game can choose another save location internally.
-Check the patch documentation and your backup folders before relying on an automatic backup.
+Review shows the configured backup folder when you chose one. Check the patch documentation and
+your backup folders before relying on an automatic backup. Play starts the chosen program. Load a
+saved game inside the game.
 [Ren’Py save configuration](https://www.renpy.org/doc/html/config.html#var-config.save_directory)
 explains how a game chooses its own storage on each platform.
 
-Direct play expects the chosen process to stay open for the entire session. For a patcher that
+**Track game process** expects the chosen process to stay open for the entire session. For a patcher that
 starts another program, choose [child tracking or manual confirmation](local-game.md#when-another-program-starts-the-game)
 beside Play. Tracking applies to the current selection, including a named preset. Windows presets require
 a local `.exe`. On Linux choose an executable native game binary. The preset picker rejects common
@@ -62,6 +72,16 @@ when saving, selecting and playing. A new registration can block an existing pre
 are unchanged. If a file changes or moves, review and save the preset again or
 return to direct launch. If a regular preset file becomes unreadable as configuration, **Review reset**
 offers to discard all presets for that installation. A linked file must be removed outside Launcher.
+
+## Offline observation
+
+A Linux [headless host](../../apps/launcher/README.md#headless-launcher-host) opened one isolated
+profile in five separate processes. With two local fixture executables, a named translation preset,
+a selected save folder and an existing snapshot, an old setup revision was refused. The second process read the saved language and patch
+and launched the alternate program in its own folder. Removing that program blocked launch. Switching
+back to direct launch and reopening started the original in its original folder. The synthetic save
+and backup history remained available. This covers local process selection and file custody. Actual
+language support, patch compatibility and in-game save loading depend on the game.
 
 ## Design references
 

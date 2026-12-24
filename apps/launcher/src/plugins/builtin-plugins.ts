@@ -8,7 +8,7 @@ import type {
   MinecraftPreparation,
   WorkbenchContext,
 } from '@rezics/launcher-contract';
-import type { ComponentType, SVGProps } from 'react';
+import type { ComponentType, ReactNode, SVGProps } from 'react';
 import type { DesktopApi, Picker } from '../shared/desktop';
 import type { LibraryState } from '../renderer/library-state';
 import type { ImportCollection } from '../renderer/import-collection';
@@ -95,7 +95,21 @@ export type LocalImportContribution<Api> = {
   instanceOptions: (options: LocalImportOptions, paths: LocalImportPaths) => LocalImportOptions;
 };
 
+export type LaunchSetup = {
+  blocked: boolean;
+  revision: string | undefined;
+  refresh: () => void;
+  control: (open: (panel: string, focusId: string) => void) => ReactNode;
+};
+
+export type LaunchSetupProps = {
+  api: DesktopApi;
+  instance: Instance;
+  children: (setup: LaunchSetup) => ReactNode;
+};
+
 type InstancePresentation = {
+  LaunchSetup?: ComponentType<LaunchSetupProps>;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
   canLaunch: (instance: Instance) => boolean;
   metadata: (instance: Instance) => (string | false)[];

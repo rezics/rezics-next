@@ -13,6 +13,17 @@ its own local storage. Create a profile, import an encrypted backup or connect t
 
 The website can read filled credentials immediately. Confirm only on a site you trust.
 
+## First login on a new profile
+
+From the login page, open Vault. Create your local profile, save the recovery code and confirm it.
+Then choose **Create vault**, name it and keep its destruction code safe. Vault shows **Add login
+for this site** when the original page request is still active. Verify the address before adding
+your login. Setup never sends either code to the site.
+
+Take the time you need to store both codes. Setup does not extend the two-minute request. If
+it expires, finish setup, return to the login page and open Vault from the toolbar again.
+Locking or switching away from the original profile also ends the request.
+
 ## Save a login from a site
 
 Open Vault from the website with the toolbar action or shortcut. Select a vault with permission
