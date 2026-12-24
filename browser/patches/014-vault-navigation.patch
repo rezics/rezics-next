@@ -1,0 +1,306 @@
+diff --git a/chrome/browser/resources/settings/people_page/people_page.ts b/chrome/browser/resources/settings/people_page/people_page.ts
+--- a/chrome/browser/resources/settings/people_page/people_page.ts
++++ b/chrome/browser/resources/settings/people_page/people_page.ts
+@@ -37,6 +37,7 @@
+ import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
+ 
++import {PasswordManagerImpl, PasswordManagerPage} from '../autofill_page/passwords/password_manager_proxy.js';
+ import {loadTimeData} from '../i18n_setup.js';
+ import {routes} from '../route.js';
+ import type {Route} from '../router.js';
+@@ -325,11 +326,13 @@
+   // </if>
+ 
+   protected onSyncClick_() {
+-    OpenWindowProxyImpl.getInstance().openUrl('chrome://vault/');
++    PasswordManagerImpl.getInstance().showPasswordManager(
++        PasswordManagerPage.PASSWORDS);
+   }
+ 
+   protected onAccountClick_() {
+-    OpenWindowProxyImpl.getInstance().openUrl('chrome://rezics-account/');
++    PasswordManagerImpl.getInstance().showPasswordManager(
++        PasswordManagerPage.REZICS_ACCOUNT);
+   }
+ 
+   protected onGoogleServicesClick_() {
+diff --git a/chrome/browser/resources/settings/autofill_page/passwords/password_manager_proxy.ts b/chrome/browser/resources/settings/autofill_page/passwords/password_manager_proxy.ts
+--- a/chrome/browser/resources/settings/autofill_page/passwords/password_manager_proxy.ts
++++ b/chrome/browser/resources/settings/autofill_page/passwords/password_manager_proxy.ts
+@@ -75,6 +75,7 @@
+ export enum PasswordManagerPage {
+   PASSWORDS = 0,
+   CHECKUP = 1,
++  REZICS_ACCOUNT = 2,
+ }
+ 
+ /**
+diff --git a/chrome/browser/ui/webui/settings/password_manager_handler.cc b/chrome/browser/ui/webui/settings/password_manager_handler.cc
+--- a/chrome/browser/ui/webui/settings/password_manager_handler.cc
++++ b/chrome/browser/ui/webui/settings/password_manager_handler.cc
+@@ -17,7 +17,8 @@
+ enum class PasswordManagerPage {
+   kPasswords = 0,
+   kCheckup,
+-  kLastItem = kCheckup
++  kRezicsAccount,
++  kLastItem = kRezicsAccount
+ };
+ 
+ }  // namespace
+@@ -50,6 +51,9 @@
+     case PasswordManagerPage::kCheckup:
+       chrome::ShowPasswordCheck(current_browser);
+       return;
++    case PasswordManagerPage::kRezicsAccount:
++      chrome::ShowSettingsSubPage(current_browser, "rezicsAccount");
++      return;
+     default:
+       NOTREACHED();
+   }
+diff --git a/chrome/browser/resources/settings/autofill_page/autofill_page.ts b/chrome/browser/resources/settings/autofill_page/autofill_page.ts
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page.ts
+@@ -44,7 +44,7 @@
+ import {PasswordManagerImpl, PasswordManagerPage} from './passwords/password_manager_proxy.js';
+ import {PaymentsManagerImpl} from './payments/payments_manager_proxy.js';
+ import type {PaymentsManagerProxy} from './payments/payments_manager_proxy.js';
+-import {DataManagementSurvey, SavedInfoHandlerImpl} from './saved_info_handler_proxy.js';
++import {SavedInfoHandlerImpl} from './saved_info_handler_proxy.js';
+ 
+ type AddressEntry = chrome.autofillPrivate.AddressEntry;
+ type CreditCardEntry = chrome.autofillPrivate.CreditCardEntry;
+@@ -163,7 +163,8 @@
+   }
+ 
+   protected onBrowserAccountClick_() {
+-    OpenWindowProxyImpl.getInstance().openUrl('chrome://rezics-account/');
++    PasswordManagerImpl.getInstance().showPasswordManager(
++        PasswordManagerPage.REZICS_ACCOUNT);
+   }
+ 
+   private initializeDataTypeHierarchy_(): DataTypeHierarchy {
+@@ -177,12 +178,6 @@
+             icon: 'cr20:password-manager',
+             isVisibleWhenNoEntitiesOfTypeExists: () => true,
+           },
+-          {
+-            id: YourSavedInfoDataChip.PASSKEYS,
+-            label: this.i18n('passkeysLabel'),
+-            icon: 'settings20:passkey',
+-            isVisibleWhenNoEntitiesOfTypeExists: () => true,
+-          },
+         ],
+       },
+       payments: {
+@@ -306,18 +301,6 @@
+   }
+ 
+   private setupDataTypeCounters() {
+-    // Password and passkey counts.
+-    const setPasswordCount =
+-        (count: {passwordCount: number, passkeyCount: number}) => {
+-          this.setChipCount_(
+-              YourSavedInfoDataChip.PASSWORDS, count.passwordCount);
+-          this.setChipCount_(
+-              YourSavedInfoDataChip.PASSKEYS, count.passkeyCount);
+-        };
+-    this.addWebUiListener('password-count-changed', setPasswordCount);
+-    SavedInfoHandlerImpl.getInstance().getPasswordCount().then(
+-        setPasswordCount);
+-
+     // Addresses: Request initial data.
+     const setAddressesListener = (addresses: AddressEntry[]) => {
+       this.setChipCount_(YourSavedInfoDataChip.ADDRESSES, addresses.length);
+@@ -539,11 +522,8 @@
+   private navigateToLeafPage_(categoryId: YourSavedInfoDataCategory) {
+     switch (categoryId) {
+       case YourSavedInfoDataCategory.PASSWORD_MANAGER:
+-        PasswordManagerImpl.getInstance().recordPasswordsPageAccessInSettings();
+         PasswordManagerImpl.getInstance().showPasswordManager(
+             PasswordManagerPage.PASSWORDS);
+-        SavedInfoHandlerImpl.getInstance().requestDataManagementSurvey(
+-            DataManagementSurvey.PASSWORDS, true);
+         break;
+       case YourSavedInfoDataCategory.PAYMENTS:
+         Router.getInstance().navigateTo(routes.PAYMENTS);
+@@ -579,11 +559,8 @@
+   protected onPasswordManagerRelatedServiceClick_() {
+     this.metricsBrowserProxy_.recordYourSavedInfoRelatedServiceClick(
+         YourSavedInfoRelatedService.GOOGLE_PASSWORD_MANAGER);
+-    PasswordManagerImpl.getInstance().recordPasswordsPageAccessInSettings();
+     PasswordManagerImpl.getInstance().showPasswordManager(
+         PasswordManagerPage.PASSWORDS);
+-    SavedInfoHandlerImpl.getInstance().requestDataManagementSurvey(
+-        DataManagementSurvey.PASSWORDS, true);
+   }
+ 
+   /**
+diff --git a/chrome/browser/resources/settings/autofill_page/autofill_page_v2.ts b/chrome/browser/resources/settings/autofill_page/autofill_page_v2.ts
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page_v2.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page_v2.ts
+@@ -40,7 +40,7 @@
+ import {PasswordManagerImpl, PasswordManagerPage} from './passwords/password_manager_proxy.js';
+ import {PaymentsManagerImpl} from './payments/payments_manager_proxy.js';
+ import type {PaymentsManagerProxy} from './payments/payments_manager_proxy.js';
+-import {DataManagementSurvey, SavedInfoHandlerImpl} from './saved_info_handler_proxy.js';
++import {SavedInfoHandlerImpl} from './saved_info_handler_proxy.js';
+ 
+ type AddressEntry = chrome.autofillPrivate.AddressEntry;
+ type CreditCardEntry = chrome.autofillPrivate.CreditCardEntry;
+@@ -68,7 +68,6 @@
+ 
+   static override get properties() {
+     return {
+-      passwordManagerCount_: {type: Number},
+       paymentsCount_: {type: Number},
+       contactInfoCount_: {type: Number},
+       identityDocsCount_: {type: Number},
+@@ -80,7 +79,6 @@
+     };
+   }
+ 
+-  protected accessor passwordManagerCount_: number|undefined;
+   protected accessor paymentsCount_: number|undefined;
+   protected accessor contactInfoCount_: number|undefined;
+   protected accessor identityDocsCount_: number|undefined;
+@@ -123,15 +121,6 @@
+   }
+ 
+   private setupDataTypeCounters_() {
+-    // Password and passkey counts.
+-    const setPasswordCount =
+-        (count: {passwordCount: number, passkeyCount: number}) => {
+-          this.passwordManagerCount_ = count.passwordCount + count.passkeyCount;
+-        };
+-    this.addWebUiListener('password-count-changed', setPasswordCount);
+-    SavedInfoHandlerImpl.getInstance().getPasswordCount().then(
+-        setPasswordCount);
+-
+     // Addresses: Request initial data.
+     const setAddressesListener = (addresses: AddressEntry[]) => {
+       this.contactInfoCount_ = addresses.length;
+@@ -303,11 +292,8 @@
+   protected onPasswordManagerClick_() {
+     this.metricsBrowserProxy_.recordYourSavedInfoCategoryClick(
+         YourSavedInfoDataCategory.PASSWORD_MANAGER);
+-    PasswordManagerImpl.getInstance().recordPasswordsPageAccessInSettings();
+     PasswordManagerImpl.getInstance().showPasswordManager(
+         PasswordManagerPage.PASSWORDS);
+-    SavedInfoHandlerImpl.getInstance().requestDataManagementSurvey(
+-        DataManagementSurvey.PASSWORDS, true);
+   }
+ 
+   protected onPaymentsClick_() {
+@@ -352,11 +338,8 @@
+   protected onPasswordManagerRelatedServiceClick_() {
+     this.metricsBrowserProxy_.recordYourSavedInfoRelatedServiceClick(
+         YourSavedInfoRelatedService.GOOGLE_PASSWORD_MANAGER);
+-    PasswordManagerImpl.getInstance().recordPasswordsPageAccessInSettings();
+     PasswordManagerImpl.getInstance().showPasswordManager(
+         PasswordManagerPage.PASSWORDS);
+-    SavedInfoHandlerImpl.getInstance().requestDataManagementSurvey(
+-        DataManagementSurvey.PASSWORDS, true);
+   }
+ 
+   /**
+diff --git a/chrome/browser/resources/settings/autofill_page/autofill_page_v2.html.ts b/chrome/browser/resources/settings/autofill_page/autofill_page_v2.html.ts
+--- a/chrome/browser/resources/settings/autofill_page/autofill_page_v2.html.ts
++++ b/chrome/browser/resources/settings/autofill_page/autofill_page_v2.html.ts
+@@ -11,10 +11,9 @@
+ 
+ <settings-section page-title="$i18n{autofillPageTitle}">
+   <cr-link-row label="$i18n{localPasswordManager}"
+-      sub-label="$i18n{passwordManagerSublabel}" external
++      sub-label="$i18n{passwordsLabel}" external
+       @click="${this.onPasswordManagerClick_}"
+       start-icon="cr20:password-manager">
+-    <span slot="icon-label">${this.passwordManagerCount_}</span>
+   </cr-link-row>
+   <cr-link-row id="paymentManagerButton" label="$i18n{paymentsTitle}"
+       sub-label="$i18n{paymentsSublabel}" @click="${this.onPaymentsClick_}"
+diff --git a/chrome/browser/ui/webui/settings/saved_info_handler.cc b/chrome/browser/ui/webui/settings/saved_info_handler.cc
+--- a/chrome/browser/ui/webui/settings/saved_info_handler.cc
++++ b/chrome/browser/ui/webui/settings/saved_info_handler.cc
+@@ -49,31 +49,8 @@
+ }
+ 
+ void SavedInfoHandler::OnJavascriptAllowed() {
+-  if (!saved_passwords_presenter_) {
+-    auto* affiliation_service =
+-        AffiliationServiceFactory::GetForProfile(profile_);
+-    auto* passkey_model = PasskeyModelFactory::GetForProfile(profile_);
+-    if (!affiliation_service || !passkey_model) {
+-      return;
+-    }
+-    saved_passwords_presenter_ =
+-        std::make_unique<password_manager::SavedPasswordsPresenter>(
+-            affiliation_service,
+-            ProfilePasswordStoreFactory::GetForProfile(
+-                profile_, ServiceAccessType::EXPLICIT_ACCESS),
+-            AccountPasswordStoreFactory::GetForProfile(
+-                profile_, ServiceAccessType::EXPLICIT_ACCESS),
+-            passkey_model);
+-    saved_passwords_presenter_->Init();
+-  }
+-
+-  password_observation_.Reset();
+-  password_observation_.Observe(saved_passwords_presenter_.get());
+-
+-  auto* passkey_model = PasskeyModelFactory::GetForProfile(profile_);
+-  passkey_observation_.Reset();
+-  passkey_observation_.Observe(passkey_model);
+-
++  // Vault owns its inventory. Loading unrelated settings such as loyalty
++  // cards must not initialize Chromium's password and passkey observers.
+   if (autofill::ValuablesDataManager* valuables_data_manager =
+           autofill::ValuablesDataManagerFactory::GetForProfile(profile_)) {
+     valuables_data_manager_observation_.Reset();
+diff --git a/chrome/browser/ui/chrome_pages.cc b/chrome/browser/ui/chrome_pages.cc
+--- a/chrome/browser/ui/chrome_pages.cc
++++ b/chrome/browser/ui/chrome_pages.cc
+@@ -112,6 +112,15 @@
+ // page if it is open.
+ void ShowSingletonTabIgnorePathOverwriteNTP(BrowserWindowInterface* browser,
+                                             const GURL& url) {
++  // These aliases resolve to a bundled page. Re-navigating to the alias
++  // would reload its editor even when the correct tab is already open.
++  if (url.SchemeIs("chrome") &&
++      (url.host() == "password-manager" ||
++       (url.host() == kChromeUISettingsHost &&
++        url.path() == "/rezicsAccount"))) {
++    ShowSingletonTabOverwritingNTP(browser, url, NavigateParams::RESPECT);
++    return;
++  }
+   ShowSingletonTabOverwritingNTP(browser, url,
+                                  NavigateParams::IGNORE_AND_NAVIGATE);
+ }
+diff --git a/chrome/browser/ui/navigator/browser_navigator_params_utils.cc b/chrome/browser/ui/navigator/browser_navigator_params_utils.cc
+--- a/chrome/browser/ui/navigator/browser_navigator_params_utils.cc
++++ b/chrome/browser/ui/navigator/browser_navigator_params_utils.cc
+@@ -141,6 +141,10 @@
+   content::BrowserURLHandler::GetInstance()->RewriteURLIfNecessary(
+       &rewritten_url, browser->GetProfile());
+ 
++  // Vault uses fragments to separate passwords, account and authenticator.
++  const bool vault = rewritten_url.SchemeIs("chrome-extension") &&
++                     rewritten_url.host() == "kbgfahkodffaokdhlpbbdahnlpmdocog";
++
+   TemplateURLService* turl_service =
+       TemplateURLServiceFactory::GetForProfile(browser->GetProfile());
+ 
+@@ -176,6 +180,13 @@
+     GURL rewritten_tab_url = tab_url;
+     content::BrowserURLHandler::GetInstance()->RewriteURLIfNecessary(
+         &rewritten_tab_url, browser->GetProfile());
++
++    if (vault) {
++      if (rewritten_tab_url == rewritten_url) {
++        return tab_index;
++      }
++      continue;
++    }
+ 
+     GURL::Replacements replacements;
+     replacements.ClearRef();

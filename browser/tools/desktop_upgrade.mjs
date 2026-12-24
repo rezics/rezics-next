@@ -15,6 +15,30 @@ const installed = release === "--installed"
 const label = "Upgrade journal"
 let stage = "baseline"
 
+// Account, Authenticator and Passwords share one bundled page. A singleton
+// match that ignores the fragment can replace a different task or reload a draft.
+async function checkSettingsReturn(manager) {
+  const context = manager.context()
+  const settings = await context.newPage()
+  const codes = await context.newPage()
+  const destination = new URL("#authenticator", manager.url()).href
+  await codes.goto(destination)
+  await codes.waitForURL(destination)
+  const opened = context.pages().length
+  const documentStart = await manager.evaluate(() => performance.timeOrigin)
+  for (const [path, control] of [["autofill", "#passwordManagerButton"], ["people", "#sync-setup"]]) {
+    await settings.bringToFront()
+    await settings.goto("chrome://settings/" + path)
+    await settings.locator(control).click()
+    await manager.waitForFunction(() => !document.hidden)
+    assert.equal(codes.url(), destination)
+    assert.equal(context.pages().length, opened)
+    assert.equal(await manager.evaluate(() => performance.timeOrigin), documentStart)
+  }
+  await codes.close()
+  await settings.close()
+}
+
 async function run(executablePath, tag, inspect) {
   const context = await chromium.launchPersistentContext(profile, {
     executablePath,
@@ -91,6 +115,7 @@ try {
     await restored(page)
     // Exit the baseline while unlocked. The candidate must require a new unlock.
     if (check) {
+      await checkSettingsReturn(page)
       await click(page, "Lock")
       await field(page, "Master password").waitFor()
       stage = "shutdown"
