@@ -388,13 +388,23 @@ link the exact public review revisions in the article and credit any assistance.
 publishable in its own right, including every historical version. Never import private material, transcribe
 protected sources or derive prose from ratings, search matches or review reads. Links grant no access.
 
-On full Reviews use the [same selection process](catalogue-editing.md#select-an-introduction) with
-`rezics:reviewSummaryPost` in its own slot. Use the matching overview Subject, Context and release,
-the exact interface language and the same Content place as the reviews. Show a disclosure on the first
-unfiltered window only. An editorial selection has no bearing on ratings, counts, search or ordering.
-Inside it, show the credited Post with its date, licence, exact revision link and native revision history.
-Closing it returns to the review list in place. If the selection or exact read is absent, ambiguous,
-unavailable or withdrawn, leave Reviews alone. Clearing the selection leaves Post publication unchanged.
+Every Subject with a Reviews region can show a summary on its main overview and on the first
+unfiltered window of full Reviews. The first ReviewList in the composition owns the single placement,
+before the review controls. Skip boards, searches, filtered windows and continuations. A summary has
+no bearing on ratings, counts, search or ordering. Themes and the summary are independent. Render each
+only when it has content, with its own heading and spacing. Without a selection, skip the Post read.
+
+Show the text immediately with its revision date and references. Keep the licence visible.
+**Post and credits** opens the exact revision with attribution and provenance. Revision history opens in
+place and can show a newer version without changing the selection. Keep social bylines on the individual
+reviews. Back from the Post or a cited review returns to the Reviews region. If the selection or read is
+absent, ambiguous, unavailable or withdrawn, leave Reviews alone. AI assistance belongs to the independent
+publishing workflow. The reader neither generates text nor infers AI authorship from a placement.
+
+The existing [catalogue citation](catalogue-editing.md#select-an-introduction)
+`rezics:reviewSummaryPost` authorizes only its recorded revision for the matching overview Subject,
+Context, release, interface language and review place. It grants no authority to follow later edits.
+Clearing the citation leaves Post publication unchanged.
 
 ## Read a game work and its editions
 

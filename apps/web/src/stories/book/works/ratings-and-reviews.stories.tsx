@@ -37,6 +37,7 @@ async function openRating({ canvasElement }: { canvasElement: HTMLElement }) {
 }
 
 export const EditorialSummary: Story = {
+  name: 'Review summary on full Reviews',
   render: () => <BookStory view="reviews" />,
 };
 
@@ -214,7 +215,7 @@ export const CommunityReviewDisclosure: Story = {
   play: async (context) => {
     const canvas = within(context.canvasElement);
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
-    const [first, second] = within(community).getAllByRole('article');
+    const [first, second] = Array.from(community.querySelectorAll<HTMLElement>('[data-slot="subject-review"]'));
     const row = within(first!);
     const detail = first!.querySelector<HTMLDetailsElement>('[data-slot="native-text-disclosure"] > details')!;
     const summary = detail.querySelector('summary')!;
@@ -257,9 +258,9 @@ export const CommunityReviewSearch: Story = {
     await expect(reviewRegion().querySelectorAll('article')).toHaveLength(1);
     await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('reading aloud');
     await userEvent.click(canvas.getByRole('button', { name: m.subject_book_review_search_clear() }));
-    await expect(await canvas.findByRole('link', { name: bookReviewTitles[0]! })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { name: bookReviewTitles[0]! })).toBeVisible();
     await userEvent.click(within(reviewRegion()).getByRole('link', { name: m.work_reviews_more() }));
-    await waitFor(() => expect(within(reviewRegion()).queryByRole('link', { name: bookReviewTitles[0]! })).toBeNull());
+    await waitFor(() => expect(within(reviewRegion()).queryByRole('heading', { name: bookReviewTitles[0]! })).toBeNull());
     await search('whose cloth went around a parcel');
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[5]! })).toBeVisible();
     await expect(reviewRegion().querySelectorAll('article')).toHaveLength(1);
@@ -323,6 +324,27 @@ export const SignedOutNavigationInteraction: Story = {
       expect(bounds.bottom).toBeLessThanOrEqual(window.innerHeight);
     });
     await visit(context, 'overview');
+  },
+};
+
+export const SummaryReturnInteraction: Story = {
+  name: 'Interaction · return to the summary after checking a citation',
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  render: () => <BookStory />,
+  play: async (context) => {
+    const canvas = within(context.canvasElement);
+    const readSummary = async () => {
+      const heading = await canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
+      return within(heading.closest('article')!);
+    };
+    const summary = await readSummary();
+    // This link names the same review as the first feed row, but opens the cited revision.
+    await userEvent.click(summary.getByRole('link', { name: bookReviewTitles[0]! }));
+    await expect(await canvas.findByRole('heading', { name: m.exact_revision_heading(), level: 1 })).toBeVisible();
+    await historyTo(context, 'back', 'overview');
+    await readSummary();
+    await waitFor(() => expect(canvas.getByRole('heading', { name: m.subject_book_community_reviews() })).toHaveFocus());
   },
 };
 

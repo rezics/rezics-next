@@ -35,17 +35,31 @@ export function rememberBookReviewReturn(address: string, link: HTMLAnchorElemen
   )
     return;
   const region = link.closest('section[data-slot="review-list"]')?.id;
-  replaceEntry(window, { ...entryState(window), [historyKey]: { address, href, region } });
+  // The summary is admitted asynchronously. Return to Reviews even if that pin was withdrawn.
+  // Never persist a cited document's address in the page entry.
+  const opener = link.closest('[data-slot="review-summary-post"]')
+    ? { address, region, summary: true }
+    : { address, href, region };
+  replaceEntry(window, { ...entryState(window), [historyKey]: opener });
 }
 
 /** A composer returns to the named section. A review detail returns to its exact opener in the same window. */
-export function restoreBookReviewReturn(address: string, section: HTMLElement, heading: HTMLElement) {
+export function restoreBookReviewReturn(
+  address: string,
+  section: HTMLElement,
+  heading: HTMLElement,
+  summary?: 'pending' | 'settled',
+) {
   const { ownerDocument: document } = section;
   const window = document.defaultView;
   if (!window) return;
   const { [historyKey]: saved, ...state } = entryState(window);
   const opener = saved && typeof saved === 'object' && 'address' in saved && saved.address === address ? saved : null;
   if (opener && 'region' in opener && opener.region && opener.region !== section.id) return;
+  const fromSummary = opener && 'summary' in opener && opener.summary === true;
+  // Late reader preferences can replace the overview panels before the Post has loaded.
+  if (summary === 'pending' && fromSummary) return;
+  if (summary === 'settled' && !fromSummary) return;
   if (opener) replaceEntry(window, state);
   else if (!section.id || !address.endsWith('#' + section.id)) return;
 

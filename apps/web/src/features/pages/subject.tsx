@@ -16,7 +16,7 @@ import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { GameContents } from '../catalogue/game-reader/reading/contents';
 import { AboutPost, AboutPostProvider, ReviewSummarySelection } from '../../about-post';
-import { subjectIntroduction } from '../../subject/about-selection';
+import { subjectIntroduction, subjectReviewSummary } from '../../subject/about-selection';
 import { DescriptionPassage } from './subject-passage';
 import { gameOverviewInitial } from './game-overview';
 import type { GameReaderRead, GameStatement } from '../catalogue/game-reader/model';
@@ -550,6 +550,7 @@ export function SubjectPage({
   recoverCatalogueFileReader,
   recoverMusicReleaseReader,
   readingAdmission,
+  reviewSummaryPending = false,
   communityQueryKey,
 }: {
   page: SubjectPageData;
@@ -562,6 +563,8 @@ export function SubjectPage({
   recoverMusicReleaseReader?: () => Promise<void>;
   /** Existing route session identity retires public selections without starting another session read. */
   readingAdmission?: string | undefined;
+  /** Wait for the initial panel identity before mounting the optional exact revision. */
+  reviewSummaryPending?: boolean;
   /** Mounted native connection readers share this visit’s labels, disclosure and selected Context. */
   connections?: ReactNode;
   /** The current frame's label for list-only documents that do not repeat the subject read. */
@@ -1414,6 +1417,16 @@ export function SubjectPage({
   const reviewNode = Array.from(walkStructuralContent(platformRegistry, readingParts.reviews.content)).find(
     (node) => node.type === 'ReviewList',
   )?.props.id;
+  // Multiple ReviewList nodes can share one Subject. Only its first slot hosts the selected article.
+  const reviewSummary = useMemo(() => {
+    if (typeof reviewNode !== 'string') return;
+    const selection = overview
+      ? subjectReviewSummary(page, page, locale)
+      : view === 'reviews'
+        ? page.reviewSummary
+        : undefined;
+    return selection && { node: reviewNode, selection, pending: reviewSummaryPending };
+  }, [reviewNode, overview, view, page, locale, reviewSummaryPending]);
   const reviewCount = page.community && read && typeof reviewNode === 'string' && (
     <BookReviewCount
       community={page.community}
@@ -2672,7 +2685,7 @@ export function SubjectPage({
       surface
     );
   return (
-    <ReviewSummarySelection.Provider value={page.reviewSummary}>
+    <ReviewSummarySelection.Provider value={reviewSummary}>
       <AboutPostProvider value={introduction}>
         {workVisit && page.context?.population.kind !== 'realm' ? (
           <BookRatingProvider {...workVisit}>{readingSurface}</BookRatingProvider>

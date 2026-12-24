@@ -27,7 +27,7 @@ import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { useSearchLibraryActionHost } from '../../search/library-action-port';
-import { ReviewSummary } from '../../about-post';
+import { ReviewSummary, useReviewSummary } from '../../about-post';
 import { Byline } from '../../threads/byline';
 import { threadLocation } from '../../threads/thread-href';
 import type { ThreadReactionsProps } from '../../threads/thread-reactions';
@@ -797,6 +797,19 @@ export function SubjectCommunityRegion({
       threads: region.threads.map(({ actions: _actions, viewerReaction: _viewerReaction, ...thread }) => thread),
     };
   }
+  const summary = useReviewSummary(
+    id,
+    subject.id,
+    subjectReviews &&
+      reading.available &&
+      !updatingReading &&
+      region.state === 'ready' &&
+      region.context.subjectId === subject.id &&
+      !region.request?.cursor &&
+      !region.request?.reviewQuery
+      ? region.context.place.id
+      : undefined,
+  );
   const section = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const router = useRouter({ warn: false });
@@ -809,7 +822,12 @@ export function SubjectCommunityRegion({
   useLayoutEffect(() => {
     if (!subjectReviews || !currentHref || !section.current || !heading.current || !reading.isCurrent()) return;
     if (region.state === 'loading' || updatingReading) return;
-    const target = restoreBookReviewReturn(currentHref, section.current, heading.current);
+    const target = restoreBookReviewReturn(
+      currentHref,
+      section.current,
+      heading.current,
+      summary ? 'pending' : undefined,
+    );
     if (!target || !router) return;
     const stop = router.subscribe('onRendered', ({ toLocation }) => {
       if (toLocation.publicHref !== currentHref) return;
@@ -817,7 +835,7 @@ export function SubjectCommunityRegion({
       if (reading.isCurrent()) revealBookReviewReturn(target);
     });
     return stop;
-  }, [subjectReviews, region.state, updatingReading, currentHref, reading.key, reading.available, router]);
+  }, [subjectReviews, region.state, updatingReading, currentHref, reading.key, reading.available, router, summary]);
   // One invitation belongs beside the rating on Overview or beside the heading on full Reviews.
   const literary = useLiteraryReviews();
   const personal = control?.subjectId === subject.id && control.locale === locale ? control : undefined;
@@ -944,7 +962,9 @@ export function SubjectCommunityRegion({
           return;
         }
         if (subjectReviews && currentHref && isDomElement(target)) {
-          const link = target.closest<HTMLAnchorElement>('a[data-book-review-return][href]');
+          const link = target.closest<HTMLAnchorElement>(
+            'a[data-book-review-return][href], [data-slot="review-summary-post"] a[href]',
+          );
           if (link) rememberBookReviewReturn(currentHref, link, event.nativeEvent);
         }
       }}
@@ -970,14 +990,17 @@ export function SubjectCommunityRegion({
           </a>
         )}
       </div>
-      {review &&
-        paged &&
-        reading.available &&
-        !updatingReading &&
-        region.state === 'ready' &&
-        region.context.subjectId === subject.id &&
-        !region.request?.cursor &&
-        !region.request?.reviewQuery && <ReviewSummary subject={subject.id} place={region.context.place.id} />}
+      {summary && !summary.pending && (
+        <ReviewSummary
+          selection={summary.selection}
+          headingLevel={rowHeadingLevel}
+          onSettled={() => {
+            if (!currentHref || !section.current || !heading.current || !reading.isCurrent()) return;
+            const target = restoreBookReviewReturn(currentHref, section.current, heading.current, 'settled');
+            if (target) section.current.scrollIntoView({ block: 'start', behavior: 'instant' });
+          }}
+        />
+      )}
       {subjectReviews && region.state === 'ready' && (
         <ReviewControls
           key={region.request?.reviewQuery?.q ?? ''}

@@ -7,7 +7,7 @@ import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PostInspection } from './post-inspection';
 import { ArrowLeft, History } from 'lucide-react';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { realmHomePath, realmRulesAnchor } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -196,32 +196,37 @@ export function RevisionArticle({
   readingIdentity,
   isReadingCurrent,
   language,
+  summaryHeading,
 }: {
   page: Extract<ExactRevisionState, { state: 'ready' }>;
   identity: ExactRevisionIdentity;
   readingIdentity?: unknown;
   isReadingCurrent?: (() => boolean) | undefined;
   language?: string;
+  summaryHeading?: ReactNode;
 }) {
   const locale = getLocale();
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-y py-3">
-        <Byline
-          author={page.authors?.[page.revision.authorId]}
-          createdAt={page.revision.revisedAt ?? page.revision.createdAt}
-          now={page.now}
-          className="min-w-0 [&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal"
-        />
-        <p className="max-w-full text-xs text-muted-foreground">
-          {m.thread_history_licence()}{' '}
-          <span className="ms-1 select-text font-medium text-foreground">{page.revision.licence}</span>
-        </p>
-      </div>
+      {!summaryHeading && (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-y py-3">
+          <Byline
+            author={page.authors?.[page.revision.authorId]}
+            createdAt={page.revision.revisedAt ?? page.revision.createdAt}
+            now={page.now}
+            className="min-w-0 [&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal"
+          />
+          <p className="max-w-full text-xs text-muted-foreground">
+            {m.thread_history_licence()}{' '}
+            <span className="ms-1 select-text font-medium text-foreground">{page.revision.licence}</span>
+          </p>
+        </div>
+      )}
       <PreviewScope identity={readingIdentity ?? page.revision}>
         <PreviewImages.Provider value={(id) => revisionDocumentImage(page.documentMedia, page.revision, id)}>
           <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
             <PostReadingBody
+              toolsHeading={summaryHeading}
               renderExtension={(occurrence) => renderSubjectExtension(occurrence, { ...identity, immutable: true })}
               key={`${page.revision.id}:${page.revision.revisionId}`}
               readerIdentity={readingIdentity ?? page.revision}
