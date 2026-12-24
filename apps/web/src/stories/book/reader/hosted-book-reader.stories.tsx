@@ -507,7 +507,8 @@ export const ReadingChapter: Story = {
     const first = article.querySelector<HTMLElement>('[data-block-id]')!;
     const view = canvasElement.ownerDocument.defaultView!;
     if (view.innerWidth === 390 && view.innerHeight >= 800) {
-      await expect(first.getBoundingClientRect().top + 72).toBeLessThan(navigation.getBoundingClientRect().top);
+      const bottom = Math.min(view.innerHeight, navigation.getBoundingClientRect().top);
+      await expect(first.getBoundingClientRect().top + 72).toBeLessThan(bottom);
     }
   },
 };

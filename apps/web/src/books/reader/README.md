@@ -380,8 +380,10 @@ disclosure without erasing drafts. Closing Tools suspends chapter search and clo
 Reopening a bookmark list rechecks its source. Account bookmarks group this chapter separately from other
 bookmarks in the edition. Device bookmarks describe this book on this device.
 
-Navigation defaults to pinned. A local choice can let the bar and chapter steps scroll away, independently
-of resetting typography. The pinned panel scrolls within a bounded height. At short viewport heights controls
+Chapter steps belong at the end of the text by default. They remain available when a center tap hides
+the top controls. **Pin chapter navigation** in Tools keeps the steps and chapter position visible during
+reading. Only a saved pin opts in. Resetting typography preserves the choice. The top reader bar keeps exit,
+Save and Tools reachable in either mode. Its open panel scrolls within a bounded height. At short viewport heights controls
 flow with the text. On phones use large touch targets, with arrow icons and full accessible names for the
 pinned steps. Unpinned steps include neighbour titles. Explain an unavailable step. The percentage describes
 only the visible extent of the article and changes neither the checkpoint nor Library progress.
