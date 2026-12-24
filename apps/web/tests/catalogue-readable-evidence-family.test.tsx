@@ -112,7 +112,9 @@ test('Changes filters adoption decisions locally and keeps the native continuati
       history: createMemoryHistory({ initialEntries: [`${initial.page.href}/changes`] }),
     });
     await render(h(RouterContextProvider, { router }, h(SubjectChanges, { locale: 'en', transport })));
-    const toggle = host.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const toggle = [...host.querySelectorAll<HTMLButtonElement>('[role="toolbar"] button')].find(
+      (button) => button.textContent === m.changes_adoptions_only(),
+    )!;
     const revision = (value: number) =>
       [...host.querySelectorAll<HTMLButtonElement>('ol li button')].find((button) =>
         button.textContent?.includes(m.changes_revision({ revision: String(value) })),
@@ -132,8 +134,7 @@ test('Changes filters adoption decisions locally and keeps the native continuati
     };
     const empty = m.changes_adoptions_empty_page();
     const end = m.changes_adoptions_end();
-    expect(toggle.labels?.[0]?.textContent).toBe(m.changes_adoptions_only());
-    expect(toggle.checked).toBe(false);
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
     await act(async () => revision(5)!.click());
     expect(host.textContent).toContain(m.changes_limited());
 

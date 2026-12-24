@@ -51,6 +51,12 @@ async function replace(canvasElement: HTMLElement) {
     if (choice.getAttribute('aria-checked') === 'true') await userEvent.click(choice);
   await userEvent.click(canvas.getAllByRole('checkbox').at(-1)!);
   await userEvent.click(canvas.getByRole('button', { name: m.context_adopt() }));
+  const title = m.candidate_confirm_title({ action: m.context_adopt() });
+  const confirmation = canvas.getByRole('region', { name: title });
+  await expect(confirmation).toHaveTextContent(m.context_confirm_replace());
+  await expect(confirmation).toHaveTextContent(m.rwreviewevidence_selection_rank());
+  await expect(confirmation).toHaveTextContent(m.rwreviewoutcome_readback());
+  await expect(confirmation).not.toHaveTextContent(m.context_global());
   return canvas;
 }
 async function confirm(canvasElement: HTMLElement) {
@@ -63,6 +69,7 @@ export const Inherited: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
     await canvas.findByText(m.context_inherited());
+    expect(canvas.getByRole('combobox', { name: m.context_mode() })).toHaveTextContent(m.context_inherit());
     expect(canvas.getByRole('link', { name: m.candidate_view_public() })).toBeTruthy();
   },
 };
@@ -103,6 +110,7 @@ export const Suppressed: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
     await canvas.findByText(m.context_suppressed());
+    expect(canvas.getByRole('combobox', { name: m.context_mode() })).toHaveTextContent(m.context_suppress());
   },
 };
 export const Unresolved: Story = {
@@ -110,6 +118,9 @@ export const Unresolved: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
     await canvas.findByText(m.context_unresolved());
+    await expect(canvas.getByRole('link', { name: m.candidate_view_public() })).toHaveAttribute(
+      'href', expect.stringContaining('/subjects/'),
+    );
   },
 };
 export const Saved: Story = {

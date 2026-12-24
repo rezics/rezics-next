@@ -1,7 +1,5 @@
 import { useCatalogueLifetime, type CandidateSessionLease } from '../../subject/candidate-lifetime';
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type Ref } from 'react';
-import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Link2 } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -136,6 +134,7 @@ function RevisionFilters({
   const toolbar = useRef<HTMLDivElement>(null);
   const number = new Intl.NumberFormat(locale);
   const options = [
+    { value: 'adoptions', label: m.changes_adoptions_only({}, o) },
     { value: 'proposals', label: m.wikitimeline_proposals({}, o) },
     { value: 'reviews', label: m.wikitimeline_reviews({}, o) },
   ] as const;
@@ -150,7 +149,7 @@ function RevisionFilters({
         onKeyDown={(event) => {
           if (event.altKey || event.ctrlKey || event.metaKey) return;
           if (!['Home', 'End', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return;
-          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="checkbox"], button'));
+          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('button'));
           const index = controls.findIndex((control) => control === event.target);
           if (index < 0) return;
           const rtl = event.currentTarget.matches(':dir(rtl)');
@@ -163,20 +162,6 @@ function RevisionFilters({
           controls[(next + controls.length) % controls.length]?.focus();
         }}
       >
-        <Field orientation="horizontal" className="w-fit min-w-0 max-w-full gap-2 pe-2">
-          <Checkbox
-            id={id}
-            aria-controls={listId}
-            checked={filter === 'adoptions'}
-            disabled={busy}
-            tabIndex={tabStop === 'adoptions' ? 0 : -1}
-            onFocus={() => setTabStop('adoptions')}
-            onCheckedChange={(checked) => onChange(checked ? 'adoptions' : 'all')}
-          />
-          <FieldLabel className="min-h-11 min-w-0 whitespace-normal" htmlFor={id}>
-            {m.changes_adoptions_only({}, o)}
-          </FieldLabel>
-        </Field>
         {options.map(({ value, label }) => (
           <Button
             key={value}
@@ -199,7 +184,7 @@ function RevisionFilters({
           id={`${id}-scope`}
           aria-live="polite"
           aria-atomic="true"
-          className={filter === 'all' ? 'sr-only' : 'tabular-nums'}
+          className="tabular-nums"
         >
           {m.wikitimeline_scope({ shown: number.format(shown), loaded: number.format(loaded) }, o)}
         </span>
@@ -211,7 +196,7 @@ function RevisionFilters({
             className={`${actionClassName} px-0`}
             onClick={(event) => {
               if (event.detail === 0) {
-                toolbar.current?.querySelector<HTMLElement>('[aria-pressed="true"], [aria-checked="true"]')?.focus();
+                toolbar.current?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
               }
               onChange('all');
             }}

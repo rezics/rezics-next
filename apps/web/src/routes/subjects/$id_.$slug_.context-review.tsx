@@ -132,7 +132,7 @@ function ContextReviewRoute() {
   const { slug } = Route.useParams();
   if (!currentReader) return <PendingPage />;
   return (
-    <article className="mx-auto w-full max-w-4xl space-y-8">
+    <article className="mx-auto w-full max-w-4xl space-y-5">
       <SubjectFrame
         frame={frame}
         context={context}

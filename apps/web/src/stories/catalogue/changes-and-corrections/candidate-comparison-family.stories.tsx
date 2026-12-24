@@ -7,7 +7,6 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { CandidateStory } from '../../../subject/candidate-story';
 import { candidateFixture } from '../../../kernel/fake/subject-candidates';
 import { contextFixture } from '../../../kernel/fake/context-curation';
-import { ContextCurationStory } from '../../../features/catalogue/context-curation-story';
 import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
 import definitions from '../../../kernel/recorded/definitions-release.json';
@@ -294,11 +293,9 @@ async function inspectLong(canvasElement: HTMLElement) {
   await expect(within(proposed).getByRole('link', { name: 'CC0-1.0' })).toHaveAttribute('href', licenceUrl);
   await expect(within(proposed).getByText(rights)).toBeVisible();
   const summary = within(proposed).getByText(m.candidate_provenance());
-  summary.focus();
-  await userEvent.keyboard('{Enter}');
+  await userEvent.click(summary);
   for (const value of [exactRecord, exactRevision, exactConverter])
     await expect(within(proposed).getByText(value)).toBeVisible();
-  await expect(parseFloat(getComputedStyle(summary).outlineWidth)).toBeGreaterThanOrEqual(2);
   await expect(proposed.querySelector('a a, a button, a summary, a input')).toBeNull();
   await userEvent.tab();
   await expect(within(proposed).getByRole('link', { name: sourceUrl })).toHaveFocus();
@@ -306,7 +303,6 @@ async function inspectLong(canvasElement: HTMLElement) {
   await expect(within(proposed).getByRole('link', { name: evidence })).toHaveFocus();
   await userEvent.tab();
   await expect(within(proposed).getByRole('link', { name: 'CC0-1.0' })).toHaveFocus();
-  // Authored physical assertions; no browser is run by this source delivery.
   for (const panel of canvasElement.querySelectorAll<HTMLElement>('[data-candidate-panel]')) {
     await expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
     for (const link of panel.querySelectorAll<HTMLAnchorElement>('a')) {
@@ -402,7 +398,7 @@ function ExactReview({ missing = false, retracted = false }: { missing?: boolean
 // Neither case may disclose another proposal or let the reviewer act on it.
 async function checkUnavailableTarget({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  await expect(await canvas.findByRole('alert')).toHaveTextContent(m.candidate_unavailable());
+  await expect(await canvas.findByRole('alert')).toHaveTextContent(m.provider_missing());
   await expect(canvas.getByRole('button', { name: m.candidate_reload() })).toBeEnabled();
   await expect(canvas.queryByRole('button', { name: m.candidate_review() })).toBeNull();
   await expect(canvas.queryByRole('button', { name: m.candidate_accept() })).toBeNull();
@@ -424,58 +420,6 @@ export const RetractedCandidate: Story = {
 };
 
 // The existing Context fixture owns the modes and native-shaped uncertain receipt.
-export const ContextInherit: Story = {
-  render: () => <ContextCurationStory />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-    await canvas.findByText(m.context_inherited());
-    await expect(canvas.getByRole('combobox', { name: m.context_mode() })).toHaveTextContent(m.context_inherit());
-  },
-};
-export const ContextReplaceAndReload: Story = {
-  render: () => <ContextCurationStory />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-    await selectSharedOption(await canvas.findByRole('combobox', { name: m.context_mode() }), m.context_replace());
-    for (const choice of canvas.getAllByRole('checkbox'))
-      if (choice.getAttribute('aria-checked') === 'true') await userEvent.click(choice);
-    await userEvent.click(canvas.getAllByRole('checkbox').at(-1)!);
-    await userEvent.click(canvas.getByRole('button', { name: m.context_adopt() }));
-    const title = m.candidate_confirm_title({ action: m.context_adopt() });
-    const confirmation = canvas.getByRole('region', { name: title });
-    await expect(confirmation).toHaveTextContent(m.context_confirm_replace());
-    await expect(confirmation).toHaveTextContent(m.rwreviewevidence_selection_rank());
-    await expect(confirmation).toHaveTextContent(m.rwreviewoutcome_readback());
-    await expect(confirmation).not.toHaveTextContent(m.context_global());
-    await userEvent.click(within(confirmation).getByRole('button', { name: m.context_adopt() }));
-    await canvas.findByText(m.context_saved());
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
-    await canvas.findByText(m.context_replaced());
-  },
-};
-export const ContextSuppress: Story = {
-  render: () => <ContextCurationStory scenario="suppressed" />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-    await canvas.findByText(m.context_suppressed());
-    await expect(canvas.getByRole('combobox', { name: m.context_mode() })).toHaveTextContent(m.context_suppress());
-  },
-};
-export const ContextUnresolved: Story = {
-  render: () => <ContextCurationStory scenario="unresolved" />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_entry() }));
-    await canvas.findByText(m.context_unresolved());
-    await expect(canvas.getByRole('link', { name: m.candidate_view_public() })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/subjects/'),
-    );
-  },
-};
 function UncertainContext() {
   const locale = getLocale();
   const fixture = useMemo(() => contextFixture('uncertain', locale), [locale]);

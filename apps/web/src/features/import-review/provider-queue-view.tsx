@@ -203,7 +203,7 @@ export function ProviderQueue({
         }}
       >
         <fieldset disabled={actionHeld} className="min-w-0">
-          <FieldGroup className="grid min-w-0 items-start gap-x-4 gap-y-3 @min-[35rem]/queue:grid-cols-2 @min-[56rem]/queue:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
+          <FieldGroup className={`grid min-w-0 items-start gap-x-4 gap-y-3 @min-[35rem]/queue:grid-cols-2 @min-[56rem]/queue:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] ${load ? '@min-[22rem]/queue:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}`}>
             <Field data-invalid={invalidSource}>
               <FieldLabel htmlFor={`${id}-source`}>{m.prq_source()}</FieldLabel>
               <Input
@@ -247,7 +247,7 @@ export function ProviderQueue({
               <p
                 id={`${id}-source-help`}
                 role={invalidSource ? 'alert' : undefined}
-                className="text-sm text-muted-foreground"
+                className={load && !invalidSource ? 'sr-only' : 'text-sm text-muted-foreground'}
               >
                 {invalidSource ? m.provider_scope_source_invalid() : m.provider_scope_source_help()}
               </p>
@@ -812,7 +812,7 @@ function ProviderQueueResults({
       {browsing && entries.length > 0 && operations && (
         <p role="status" className="text-sm text-muted-foreground">
           {decisions.length > 0 ? (
-            <span className="font-medium text-foreground">
+            <span className="block font-medium text-foreground">
               {m.prq_actions_current()} {new Intl.ListFormat(locale).format(decisions)}
             </span>
           ) : (
