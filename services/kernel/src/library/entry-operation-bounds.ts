@@ -76,7 +76,7 @@ function jsonBytes(value: unknown): number {
 
 // The accepting Type is carried from the bounded canonical release artifact. JSON escaping can
 // expand one UTF-8 source byte to at most six JSON bytes; profile IDs themselves are at most 64.
-function profilePinBytes() {
+export function profilePinBytes() {
   return memoizedValue(
     profilePinBytes,
     () =>

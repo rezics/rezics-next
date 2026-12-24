@@ -19,6 +19,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import { MediaProblem } from '../media/kernel';
 import { isPlatformClosedError } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
+import { nativeProgressPresentation, type NativeProgressPresentation } from './progress-reads';
 import type { ProgressLabelInput } from './progress-label';
 import { libraryAnyStateLabel, libraryStateLabel, libraryStateOptions, type LibraryStateChoice } from './profiles';
 import type { Release } from '../subject/definitions.ts';
@@ -174,10 +175,34 @@ type RawEntry = {
   updatedAt: string;
   lastActivityAt?: string;
   finishedAt?: string | null;
-  activeProgressSession?: ProgressLabelInput | null;
+  activeProgressSession?: (ProgressLabelInput & { presentation?: NativeProgressPresentation }) | null;
   personalScore?: number | null;
   subject?: Parameters<typeof subjectOf>[0];
 };
+
+function shelfProgress(session: RawEntry['activeProgressSession']): ProgressLabelInput | null {
+  if (!session) return null;
+  const { mode, unit, amount, total, completedUnitCount, locator, position } = session;
+  const value = {
+    mode,
+    unit,
+    amount,
+    total,
+    completedUnitCount,
+    locator,
+    ...(position === undefined ? {} : { position }),
+  };
+  const presentation = nativeProgressPresentation(session);
+  if (presentation?.meaning !== 'known') return value;
+  const { unitLabel, unitLabelLanguage, unitCountForms, dimension } = presentation;
+  return {
+    ...value,
+    ...(unitLabel === undefined ? {} : { unitLabel }),
+    ...(unitLabelLanguage === undefined ? {} : { unitLabelLanguage }),
+    ...(unitCountForms === undefined ? {} : { unitCountForms }),
+    ...(dimension === undefined ? {} : { dimension }),
+  };
+}
 
 function presentEntry(entry: RawEntry): ReloadedLibraryEntry {
   return {
@@ -190,7 +215,7 @@ function presentEntry(entry: RawEntry): ReloadedLibraryEntry {
     updatedAt: entry.updatedAt,
     ...(entry.lastActivityAt === undefined ? {} : { lastActivityAt: entry.lastActivityAt }),
     ...(entry.finishedAt === undefined ? {} : { finishedAt: entry.finishedAt }),
-    activeProgressSession: entry.activeProgressSession ?? null,
+    activeProgressSession: shelfProgress(entry.activeProgressSession),
     subject: subjectOf(entry.subject),
     ...(entry.subject && entry.facts ? { facts: entry.facts } : {}),
     ...(entry.personalScore !== undefined ? { personalScore: entry.personalScore } : {}),

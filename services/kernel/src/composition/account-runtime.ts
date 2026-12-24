@@ -1,5 +1,5 @@
 /** Native platform commands without the Knowledge HTTP host, product validators or background consumers. */
-import type { Pool } from 'pg';
+import type { Pool, QueryConfig } from 'pg';
 import { assertReceiptKeyRing, configureReceiptKeys, readReceiptKeyRing } from '../command/receipt-key.ts';
 import { initializeAccountEventTypes } from '../events/catalogue.ts';
 import * as commandHistory from '../history/adapters/command-history.ts';
@@ -17,10 +17,11 @@ export function installAccountCommands(pool: Pool, env: NodeJS.ProcessEnv = proc
 
 /** Verify placement before any registration, signing state or durable workflow changes. */
 export async function installAccountRuntime(pool: Pool, env: NodeJS.ProcessEnv = process.env) {
-  const marker = await pool.query({
+  const markerQuery: QueryConfig & { query_timeout: number } = {
     text: 'SELECT singleton FROM platform_control.installation LIMIT 2',
     query_timeout: 5000,
-  });
+  };
+  const marker = await pool.query<{ singleton: boolean }>(markerQuery);
   if (marker.rows.length !== 1 || marker.rows[0]?.singleton !== true)
     throw new Error('Expected the standalone Platform installation');
   const tokens = readTokenKeys(env);

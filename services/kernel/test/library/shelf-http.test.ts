@@ -44,6 +44,14 @@ const session = {
   versionSubjectId: newId(0x2200),
   mode: 'cursor_position' as const,
   unit: 'page' as const,
+  presentation: {
+    meaning: 'known',
+    unitLabel: 'leaf',
+    unitLabelLanguage: 'en',
+    unitCountForms: { one: 'leaf', other: 'leaves' },
+    structure: 'unverified',
+    recording: { state: 'unavailable' },
+  } as const,
   total: '100.00',
   amount: null,
   locator: 'chapter:two',
@@ -72,10 +80,15 @@ const summary: ShelfSummary = {
   },
 };
 const calls: { method: string; actor: Actor; input: unknown }[] = [];
+const progressWindows: unknown[] = [];
+// Stable private fields exercise response redaction without changing the window between owner reads.
+const entryTransaction = randomUUID();
+const sessionTransaction = randomUUID();
 let failure: ProblemError | AuthenticationError | null = null;
 // Only the read port is injected: these assertions cover HTTP transport, not SQL shelf semantics.
 const reads: ShelfReads = {
-  async listShelf(actor, input) {
+  async listShelf(actor, input, progressWindow) {
+    progressWindows.push(progressWindow);
     calls.push({ method: 'page', actor, input });
     if (failure) throw failure;
     return {
@@ -83,14 +96,15 @@ const reads: ShelfReads = {
         {
           ...shelfEntry,
           accountId: accounts.owner,
-          transactionId: randomUUID(),
+          transactionId: entryTransaction,
           activeProgressSession:
             shelfEntry.activeProgressSession === null
               ? null
               : {
                   ...shelfEntry.activeProgressSession,
                   accountId: accounts.owner,
-                  transactionId: randomUUID(),
+                  transactionId: sessionTransaction,
+                  libraryProfilePin: { releaseDigest: 'secret' },
                   completedUnits: ['secret'],
                   subject: { private: true },
                 },
@@ -184,14 +198,26 @@ afterAll(async () => {
 
 test('shelf HTTP preserves full CURIEs and requires progress admission', async () => {
   const path = `/v1/libraryEntries?orderBy=lastActivity&direction=asc&state=in_progress&type=${encodeURIComponent(fullType)}&limit=48`;
-  expect(await json(await get(path))).toEqual({ libraryEntries: [shelfEntry], next: 'opaque-page' });
+  const start = progressWindows.length;
+  expect(await json(await get(path))).toEqual({
+    libraryEntries: [shelfEntry],
+    next: 'opaque-page',
+    viewerFacts: expect.any(Object),
+  });
+  expect(progressWindows.slice(start)).toHaveLength(2);
+  expect(progressWindows[start]).toBeDefined();
+  expect(progressWindows[start + 1]).toBe(progressWindows[start]);
   expect(calls.at(-1)).toMatchObject({
     method: 'page',
     actor: { accountId: accounts.owner },
     input: { orderBy: 'lastActivity', direction: 'asc', state: 'in_progress', type: fullType, limit: 48 },
   });
   const full = await json(await get(`${path}&view=FULL`));
-  expect(full).toEqual({ libraryEntries: [{ ...shelfEntry, subject: null }], next: 'opaque-page' });
+  // The injected subject has no public identity. FULL still rechecks the window before omitting it.
+  expect(full).toEqual({ libraryEntries: [], next: 'opaque-page' });
+  expect(progressWindows.slice(start)).toHaveLength(4);
+  expect(progressWindows[start + 2]).not.toBe(progressWindows[start]);
+  expect(progressWindows[start + 3]).toBe(progressWindows[start + 2]);
   expect(calls.at(-1)!.input).not.toHaveProperty('view');
   // Other scalar and sparse-unit BASIC values, including null sessions and finished dates, survive serialization.
   for (const active of [
@@ -282,6 +308,7 @@ test('shelf port transport keeps old entries and rejects closed queries and unau
     );
   await progress(false);
   const old = {
+    viewerFacts: expect.any(Object),
     libraryEntries: [
       { ...baseEntry, subjectId: secondId, updatedAt: '2026-01-03T00:00:00.000Z', incarnationId: null },
       { ...baseEntry, incarnationId: null },

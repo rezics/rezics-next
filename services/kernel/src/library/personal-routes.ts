@@ -63,7 +63,12 @@ import { createFollowCommands } from './follows.ts';
 import type { FollowingRealmProjection } from './following-realm-contract.ts';
 import { admitShelfRead } from './shelf-admission.ts';
 import type { ShelfTypeDigest } from './shelf-type-keys.ts';
-import { ShelfContractNotImplementedError, type ShelfEntry, type ShelfReads } from './shelf-contract.ts';
+import {
+  ShelfContractNotImplementedError,
+  type ShelfEntry,
+  type ShelfProgressWindow,
+  type ShelfReads,
+} from './shelf-contract.ts';
 import { libraryStoredVocabularySchema, libraryVocabularyIdSchema } from './profile-schemas.ts';
 export type {
   PersonalEntry,
@@ -1018,6 +1023,7 @@ function shelfEntryView(entry: ShelfEntry) {
             versionSubjectId: session.versionSubjectId,
             mode: session.mode,
             unit: session.unit,
+            presentation: session.presentation,
             total: session.total,
             amount: session.amount,
             locator: session.locator,
@@ -1474,14 +1480,19 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         if (query.orderBy !== undefined) {
           shelfOwner(actor);
           const pageQuery = basicQuery(query);
+          const progressWindow: ShelfProgressWindow = {};
           const readPage = () =>
             admission.run('normal', job, async () => {
               await admitShelfRead({ ...config(), clock: dependencies.clock ?? systemClock }, actor, job.deadline);
               return command(() =>
-                shelves('listShelf').listShelf(actor, {
-                  ...pageQuery,
-                  ...(query.orderBy === 'title' ? { languages } : {}),
-                }),
+                shelves('listShelf').listShelf(
+                  actor,
+                  {
+                    ...pageQuery,
+                    ...(query.orderBy === 'title' ? { languages } : {}),
+                  },
+                  progressWindow,
+                ),
               );
             });
           const result = await readPage();

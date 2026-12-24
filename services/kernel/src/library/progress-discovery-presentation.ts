@@ -11,6 +11,8 @@ import {
   consumeSessionWork,
 } from './session-operation-bounds.ts';
 
+export const PROGRESS_DISCOVERY_BATCH = 50;
+
 export type ProgressDiscoveryPresentation = {
   presentation: ProgressPresentation;
   measures: ProgressMeasurePresentation[];
@@ -19,10 +21,14 @@ export type ProgressDiscoveryPresentation = {
 /** Present each page from its retained profile snapshot with one bounded release batch. */
 export async function presentProgressDiscovery(
   pool: Pool,
-  facts: readonly ProgressDiscoveryFact[],
+  facts: readonly {
+    session: Pick<ProgressDiscoveryFact['session'], 'id' | 'mode' | 'unit' | 'measures'>;
+    profilePin: ProgressDiscoveryFact['profilePin'];
+  }[],
   deadline: number,
 ): Promise<Map<string, ProgressDiscoveryPresentation>> {
-  if (facts.length > 50) throw new RangeError('Progress discovery presentation accepts at most 50 sessions');
+  if (facts.length > PROGRESS_DISCOVERY_BATCH)
+    throw new RangeError('Progress discovery presentation accepts at most 50 sessions');
   const digests = [...new Set(facts.flatMap(({ profilePin }) => (profilePin ? [profilePin.releaseDigest] : [])))];
   const snapshots = new Map<string, { digest: string; release: Release }>();
   if (digests.length) {
@@ -58,7 +64,7 @@ export async function presentProgressDiscovery(
             unit: measure.unit,
             presentation: presentProgressSession(
               {
-                session: { ...session, unit: measure.unit, amount: measure.amount, total: measure.total },
+                session: { mode: session.mode, unit: measure.unit },
                 pin: profilePin,
               },
               snapshot,

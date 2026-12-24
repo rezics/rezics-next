@@ -1,7 +1,7 @@
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import { FactSchema } from '../search/http/routes.ts';
-import { SHELF_DIRECTIONS, SHELF_ORDERS } from './contract/index.ts';
+import { progressPresentationSchema, SHELF_DIRECTIONS, SHELF_ORDERS } from './contract/index.ts';
 import { embedded, subjectFields, viewQuery } from './views.ts';
 import { libraryStoredVocabularySchema } from './profile-schemas.ts';
 
@@ -38,8 +38,8 @@ export const shelfTypesQuerySchema = t.Object(shelfPageQuery, closed);
 
 // Shelf owns its wire schema; progress routes keep their independent schema ownership.
 const uuid = t.String({ format: 'uuid' });
-export function shelfSessionSchema() {
-  return memoizedValue(shelfSessionSchema, () =>
+export function basicShelfSessionSchema() {
+  return memoizedValue(basicShelfSessionSchema, () =>
     t.Object(
       {
         id: uuid,
@@ -59,6 +59,11 @@ export function shelfSessionSchema() {
       },
       closed,
     ),
+  );
+}
+export function shelfSessionSchema() {
+  return memoizedValue(shelfSessionSchema, () =>
+    t.Object({ ...basicShelfSessionSchema().properties, presentation: progressPresentationSchema }, closed),
   );
 }
 export function shelfEntrySchema() {

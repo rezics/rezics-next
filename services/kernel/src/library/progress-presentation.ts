@@ -47,7 +47,7 @@ export function progressInputRules(unit: LibraryProgressUnitDescriptor): Progres
 
 /** Exact accepted meaning and independently observed current admission; values never enter this projection. */
 export function presentProgressSession(
-  fact: Fact,
+  fact: { session: Pick<ProgressSession, 'unit' | 'mode'>; pin: LibraryProfilePin | null },
   snapshot: Snapshot,
   source: LibraryProfileSource,
 ): ProgressPresentation {
@@ -129,7 +129,7 @@ export async function prepareProgressPresentation(deps: LibraryProfileSourceDepe
       measurePresentations: (session.measures ?? []).map((measure): ProgressMeasurePresentation => ({
         unit: measure.unit,
         presentation: presentProgressSession(
-          { ...fact, session: { ...session, unit: measure.unit, amount: measure.amount, total: measure.total } },
+          { ...fact, session: { mode: session.mode, unit: measure.unit } },
           snapshot,
           source,
         ),

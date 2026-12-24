@@ -85,7 +85,7 @@ export async function createDynamicCollectionsFixture(sparseCapacity = 4096, ins
       },
       async activateProfileRelease(name, change) {
         const schema = JSON.parse(input.schemas['fixture.yaml']!);
-        const className = name === 'game' ? 'Parent' : name === 'recipe' ? 'Recipe' : 'Record';
+        const className = name === 'game' ? 'Parent' : name === 'recipe' ? 'FixtureRecipe' : 'Record';
         const declaration = schema.classes[className].annotations.library;
         declaration.entryStateSet.states = change.states.map((state) => ({
           id: state.id,
@@ -107,7 +107,7 @@ export async function createDynamicCollectionsFixture(sparseCapacity = 4096, ins
       },
       async retireProfile(name) {
         const schema = JSON.parse(input.schemas['fixture.yaml']!);
-        const className = name === 'game' ? 'Parent' : name === 'recipe' ? 'Recipe' : 'Record';
+        const className = name === 'game' ? 'Parent' : name === 'recipe' ? 'FixtureRecipe' : 'Record';
         const removed = [schema.classes[className].annotations.library.id];
         delete schema.classes[className].annotations.library;
         // Parent must not inherit Root's otherwise applicable profile after retirement.

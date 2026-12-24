@@ -11,7 +11,8 @@ WITH input AS MATERIALIZED (
   SELECT :route::integer AS route, :account_id::uuid AS account_id,
          :subject_ids::uuid[] AS subject_ids
 )
-SELECT active.id, active."subjectId", active."versionSubjectId", active.mode, active.unit,
+SELECT CASE WHEN :include_pin::boolean THEN active.library_profile_pin END AS "libraryProfilePin",
+       active.id, active."subjectId", active."versionSubjectId", active.mode, active.unit,
        active.total, active.amount, active.locator, active.position, active."completedUnitCount",
        active.state, active.revision, active."startedAt", active."completedAt"
 FROM input
@@ -22,7 +23,7 @@ CROSS JOIN LATERAL (
   WITH point AS MATERIALIZED (
     SELECT input.route, input.account_id, input.subject_ids[step.i] AS subject_id
   )
-  SELECT session.session_id AS id, session.subject_id AS "subjectId",
+  SELECT session.library_profile_pin, session.session_id AS id, session.subject_id AS "subjectId",
          session.version_subject_id AS "versionSubjectId",
          session.mode, session.unit, session.total::text AS total, session.amount::text AS amount,
          session.locator, session.position::text AS position,
@@ -30,7 +31,7 @@ CROSS JOIN LATERAL (
          session.started_at::text AS "startedAt", session.completed_at::text AS "completedAt"
   FROM point
   CROSS JOIN LATERAL (
-    SELECT sought.session_id, sought.subject_id, sought.version_subject_id, sought.mode, sought.unit,
+    SELECT sought.library_profile_pin, sought.session_id, sought.subject_id, sought.version_subject_id, sought.mode, sought.unit,
            sought.total, sought.amount, sought.locator, sought.position, sought.completed_unit_count,
            sought.state, sought.revision, sought.started_at, sought.completed_at
     FROM library.progress_session AS sought

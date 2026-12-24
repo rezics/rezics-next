@@ -22,20 +22,27 @@ helper; old readable HMAC tokens are refused. `direction` and `type` without
 | `state`     | exact validated profile state ID, optional                                      |
 | `type`      | exact full primary-type CURIE, optional                                         |
 | `view`      | `BASIC` (default), `FULL`                                                       |
-| `limit`     | 1 to 100, default 20. The personal page asks 100.                               |
+| `limit`     | 1 to 100, default 20.                                                          |
 | `cursor`    | opaque, at most 4096 characters                                                 |
 
-The response is `{libraryEntries, next}`. Each item has the BASIC entry fields (`subjectId`, optional nullable `incarnationId`, `state`, `revision`,
-`createdAt`, `updatedAt`) and four additions. FULL adds only `subject`, as it does today; the embedded session never gains
-`subject`.
+The response carries `libraryEntries` and `next`, plus `viewerFacts` for a nonempty admitted response and
+`scoreQuestion` for personal score order when supplied. Each item has the BASIC entry fields (`subjectId`, optional
+nullable `incarnationId`, `state`, `audience`, `revision`, `createdAt`, `updatedAt`) and the shelf fields below.
+FULL adds authorized `subject` and `facts` on the entry. The embedded session never gains a subject.
 
 - `lastActivityAt`: RFC 3339.
 - `finishedAt`: RFC 3339 or `null`.
 - `priority`: owner-local rank `1`–`100` or `null` (Unranked), present only for `orderBy=priority`.
-- `activeProgressSession`: `null` or exactly the BASIC per-session shape of `GET /v1/progressSessions` (`id`, `subjectId`,
-  `versionSubjectId`, `mode`, `unit`, `total`, `amount`, `locator`, `position`, `completedUnitCount`, `state`, `revision`,
-  `startedAt`, `completedAt`). No `accountId`, `transactionId` or unit rows. Strings and nulls are passed through as the
-  session API returns them; `completed_units` returns the maintained count and never the sparse set.
+- `activeProgressSession` is null or the BASIC session fields plus required `presentation`, in both ordered views.
+  The closed BASIC fields are `id`, `subjectId`, `versionSubjectId`, `mode`, `unit`, `total`, `amount`, `locator`, `position`,
+  `completedUnitCount`, `state`, `revision`, `startedAt` and `completedAt`. Keep exact decimal strings and nulls.
+  Use the maintained count for completed units. Exclude account and transaction IDs, private pins and sparse units.
+  Label assignment tiles retain the closed BASIC session alone.
+- Historical `presentation` uses the primary unit from the session's accepted release. A validated matching unit
+  supplies its English label, language and any count forms or dimension. A missing pin or unknown unit yields
+  `meaning=unknown`. Missing, malformed or mismatched retained definitions yield `meaning=unavailable`. Neither
+  fallback supplies label fields. Structure stays unverified and recording unavailable. Never infer meaning from a
+  current subject, unit code or another session. Web preserves the numeric value when meaning is absent.
 
 The Continue row is `state=in_progress&orderBy=lastActivity`. Defaults are the web's choice, exported as
 `SHELF_DEFAULT_ORDER`: completed `finishedAt`, planned `createdAt`, every other exact profile state `lastActivity`, all `desc`.
@@ -294,8 +301,12 @@ at most O(limit) candidates. A bounded merge sort over branch results is allowed
 DESC seeks K < boundary or equal K with subject_id > boundary; ASC mirrors both. Finished dates include the null group
 last in DESC, first in ASC; within it seek by subject id. Compare exact stored timestamp text cast to timestamptz,
 never JavaScript Date. One separate active-session statement probes the partial index once per emitted entry and returns
-only BASIC session fields, never sparse units/history. Summary uses at most thirteen exact counter keys, never COUNT of
-entries, sessions or Collection members.
+the BASIC fields and the private accepted pin for ordered shelves. Keep pins separate from response rows. After
+releasing the owner transaction, load retained definitions in discovery batches before the final admission and
+partition check. Revalidate the complete ordered page after FULL facts and again after viewer facts. Each recheck
+repeats authorization, owner reads and final admission. Reuse only this request's original presentation for the
+same session ID and pin. Reject changed pins, sessions, row values, order, lookahead or score question and preserve
+the original cursor. Summary uses at most thirteen exact counter keys, never COUNT of entries, sessions or members.
 
 Facet discovery first reads at most limit+1 positive private keys, counts and stored encoded lengths. It then chooses the
 emittable prefix and fetches ONLY those full values, by primary key. The serialized response (including escaped values,
@@ -424,8 +435,15 @@ tests; they name file and literal test title only. Their geometric scales belong
 
 ### Shelf page
 
-- Touches: owner admission/epoch, one fixed keyset shape, then bounded active-session probes; FULL adds existing subject reads.
-- Bound: R O(s), B O(s L(N)), S constant for BASIC; no account/session population sort, sparse-unit or history scan.
+- Each owner page read performs admission and epoch checks, one fixed keyset selection and one active-session
+  statement with at most s probes. Nonempty BASIC makes two page reads including viewer revalidation. FULL makes
+  at most three including both fact rechecks. Add the existing authorized subject and viewer fact work separately.
+- Across the entire HTTP request, split at most s active sessions into batches of 50. Each batch reads its distinct
+  retained digests once, skipping an empty set. At most two release statements and s release rows for s ≤ 100,
+  including all revalidation. Each release body is bounded by the definition release byte limit. Charge each
+  owner read for pin bytes and the initial projection for release decoding, validation and presentation bytes.
+- R O(s), B O(s L(N)) for bounded row sizes, S constant for the page and retained release work. No population
+  sort, sparse-unit lookup, progress history scan or current profile lookup for unit labels.
 - Growth check: `test/library/growth-shelves.test.ts` — `shelf reads stay bounded as private populations grow`.
 
 ### Summary

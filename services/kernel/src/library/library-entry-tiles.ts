@@ -5,7 +5,7 @@ import type { Static } from 'typebox';
 import { libraryStoredVocabularySchema } from './profile-schemas.ts';
 import { createShelfActiveReader } from './shelf-active.ts';
 import { executeLabelSql, LABEL_PAGE_MAX, labelEntryTilesPlan } from './label-operation-bounds.ts';
-import { shelfSessionSchema } from './shelf-schemas.ts';
+import { basicShelfSessionSchema } from './shelf-schemas.ts';
 import entryTiles from './library-entry-tiles.sql';
 
 const uuid = t.String({ format: 'uuid' });
@@ -22,7 +22,7 @@ export function libraryEntryTileSchema() {
         incarnationId: t.Union([uuid, t.Null()]),
         lastActivityAt: t.String(),
         finishedAt: nullableText,
-        activeProgressSession: t.Union([shelfSessionSchema(), t.Null()]),
+        activeProgressSession: t.Union([basicShelfSessionSchema(), t.Null()]),
       },
       { additionalProperties: false },
     ),

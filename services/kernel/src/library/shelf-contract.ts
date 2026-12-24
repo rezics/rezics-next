@@ -41,7 +41,8 @@ import type { CursorResult } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { EntryState } from './entry-model.ts';
-import type { ProgressSession } from './progress-model.ts';
+import type { LibraryProfilePin } from './profile.ts';
+import type { ProgressPresentation, ProgressSession } from './progress-model.ts';
 import type { ShelfMaintenanceCheckpoint, ShelfMaintenanceOps } from './shelf-maintenance-ops-contract.ts';
 
 /**
@@ -74,8 +75,10 @@ export type ShelfSeek = { key: string; subjectId: string };
 
 // --- Result model ---------------------------------------------------------------------------------------------
 
-/** The exact BASIC per-session shape of `GET /v1/progressSessions`. No account or transaction id. */
-export type ShelfSession = Omit<ProgressSession, 'accountId' | 'transactionId'>;
+/** Ordered shelves add historical meaning after releasing the owning snapshot. Pins stay private. */
+export type ShelfSession = Omit<ProgressSession, 'accountId' | 'transactionId'> & {
+  presentation?: ProgressPresentation;
+};
 
 /** Existing BASIC entry fields plus the shelf additions. FULL adds `subject` at the transport layer. */
 export type ShelfEntry = {
@@ -223,7 +226,12 @@ export function createShelfTypeKeys(options?: ShelfTypeKeysOptions): ShelfTypeKe
 // --- Reader ---------------------------------------------------------------------------------------------------
 
 /** One bounded statement set: at most `limit + 1` entry rows and one active-session probe per returned entry. */
-export type ShelfRows = { entries: ShelfEntry[]; more: boolean; after?: ShelfSeek };
+export type ShelfRows = {
+  sessionPins?: Map<string, LibraryProfilePin>;
+  entries: ShelfEntry[];
+  more: boolean;
+  after?: ShelfSeek;
+};
 /** Date adapters return candidates before the independent active-session enrichment. */
 export type ShelfDateRows = { entries: Omit<ShelfEntry, 'activeProgressSession'>[]; more: boolean; after?: ShelfSeek };
 export interface ShelfDateReader {
@@ -255,6 +263,7 @@ export interface ShelfActiveReader {
     route: number,
     accountId: string,
     subjectIds: readonly string[],
+    sessionPins?: Map<string, LibraryProfilePin>,
   ): Promise<Map<string, ShelfSession>>;
 }
 
@@ -285,8 +294,14 @@ export interface ShelfFacetReader {
 }
 export interface ShelfReader extends ShelfPageReader, ShelfSummaryReader, ShelfFacetReader {}
 
+/** Private to one ordered HTTP response and its sequential currentness checks. */
+export type ShelfProgressObservation = { pin: LibraryProfilePin | null; presentation: ProgressPresentation };
+export type ShelfProgressWindow = {
+  observed?: ReadonlyMap<string, ShelfProgressObservation>;
+};
+
 export type ShelfReads = {
-  listShelf(actor: Actor, query: unknown): Promise<ShelfPage>;
+  listShelf(actor: Actor, query: unknown, progressWindow?: ShelfProgressWindow): Promise<ShelfPage>;
   summary(actor: Actor, input: { type?: string }): Promise<ShelfSummary>;
   listTypes(actor: Actor, input: { cursor?: string; limit?: number }): Promise<ShelfTypePage>;
 };
