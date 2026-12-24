@@ -109,6 +109,9 @@ export type LaunchSetupProps = {
 };
 
 type InstancePresentation = {
+  LaunchRecovery?: ComponentType<
+    Pick<GamePanelProps<PluginDesktopApi<'launch-diagnostics'>>, 'api' | 'instance' | 'selectPanel'>
+  >;
   LaunchSetup?: ComponentType<LaunchSetupProps>;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
   canLaunch: (instance: Instance) => boolean;
