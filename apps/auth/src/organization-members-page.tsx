@@ -1,3 +1,4 @@
+import { OrganizationIdentity } from './organization-identity';
 import { Link, useBlocker, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -807,6 +808,10 @@ export function MembershipReview({
     setObserved(false);
     setReviewCurrent(false);
   }
+  const initiator =
+    page?.kind === 'ready' && page.members.state === 'ready'
+      ? page.members.holders.find((holder) => holder.accountId === command?.accountId)
+      : undefined;
   const selected =
     page?.kind === 'ready' && page.members.state === 'ready'
       ? page.members.holders.find((holder) => holder.accountId === command?.operation.memberAccountId)
@@ -1001,20 +1006,12 @@ export function MembershipReview({
               </p>
               <p>{effect}</p>
             </div>
-            <dl className="grid gap-2 text-sm">
-              <div>
-                <dt>{m.auth_members_organization_id()}</dt>
-                <dd>
-                  <code className="break-all text-xs">{command.operation.organizationId}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>{m.auth_members_initiator()}</dt>
-                <dd>
-                  <code className="break-all text-xs">{command.accountId}</code>
-                </dd>
-              </div>
-            </dl>
+            <OrganizationIdentity
+              handle={initiator?.account?.handle}
+              accountId={command.accountId}
+              organizationId={command.operation.organizationId}
+              label={m.auth_members_initiator()}
+            />
             <p className="text-sm text-muted-foreground">{m.auth_members_authority()}</p>
             <form onSubmit={(event) => void submit(event)} className="flex flex-wrap items-center gap-3">
               {!reauth ? (

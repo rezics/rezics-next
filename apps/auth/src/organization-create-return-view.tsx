@@ -1,6 +1,7 @@
 import { AuthButton as Button } from './button';
 import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { m } from './paraglide/messages.js';
+import { OrganizationIdentity } from './organization-identity';
 import { membershipId } from './organization-membership';
 import type { OrganizationCreatePhase } from './organization-create-return';
 import { useId, type Ref } from 'react';
@@ -15,6 +16,7 @@ export type OrganizationCreateReturnViewProps = {
   dismiss?: () => void;
   handle?: string;
   accountId?: string;
+  ownerId?: string;
   canRetryCreation?: boolean;
   accountChecked?: boolean;
   canRetryRead?: boolean;
@@ -34,6 +36,7 @@ export function OrganizationCreateReturnView({
   dismiss,
   handle,
   accountId,
+  ownerId,
   canRetryCreation = false,
   accountChecked = false,
   canRetryRead = false,
@@ -45,6 +48,7 @@ export function OrganizationCreateReturnView({
   const readHelp = useId();
   const retryHelp = useId();
   const dismissalHelp = useId();
+  const organizationId = membershipId(accountId) ? accountId : undefined;
   const currentSuccess = phase === 'acknowledged' && Boolean(handle);
   const hasUnknownHistory = history === 'unconfirmed' && !['preflight', 'approval', 'execution'].includes(phase);
   const hasAcknowledgedHistory = history === 'acknowledged';
@@ -101,12 +105,19 @@ export function OrganizationCreateReturnView({
       case 'acknowledged':
         return currentSuccess ? (
           <div className="mt-6 grid gap-4 text-start [overflow-wrap:anywhere]" role="status">
-            <p>{m.auth_organization_created({ handle: handle! })}</p>
-            {membershipId(accountId ?? '') ? (
+            <p className="text-lg font-semibold">{m.auth_organization_created({ handle: handle! })}</p>
+            {ownerId && (
+              <OrganizationIdentity
+                accountId={ownerId}
+                organizationId={organizationId}
+                label={m.auth_organization_first_owner()}
+              />
+            )}
+            {organizationId ? (
               <p>
                 <a
                   className="underline underline-offset-2"
-                  href={`/organizations/members?${new URLSearchParams({ organizationId: accountId! })}`}
+                  href={`/organizations/members?${new URLSearchParams({ organizationId })}`}
                 >
                   {m.auth_members_heading()}
                 </a>
