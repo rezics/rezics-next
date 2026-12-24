@@ -43,6 +43,8 @@ by game type or by title. A separate filter selects properties known locally, wi
 and all active facets required. A saved search updates as games are added, reconfigured or archived.
 
 **All games** shows a portrait grid or a list. Sort by title, game type or most recent play.
+When installations share a title, compare their local IDs in the sidebar, game grid or list and game details.
+Generated artwork follows the installation across renames. Several games can use the same illustration.
 Games appear in batches of 60. Returning from a game restores focus to it in the current sort
 order. Use **Show previous games** or **Show more games** to expand around that position.
 Restoring from the device-wide archive opens the game from **All games**. Collection membership
@@ -57,9 +59,9 @@ membership and cover art. The Settings page stores the theme, cover size and mot
 
 The two built-in provider collections are visible before the first installation.
 
-- **Minecraft** offers **Accounts** and **Browse mods**. Its lower-right **+** adds a registered
+- **Minecraft** offers **Accounts** and **Browse mods**. The **Add** menu in its header adds a registered
   instance, creates a new one, [imports an instance folder](minecraft-folder.md) or imports a pack.
-- **Visual novels** offers single and folder import through **+**. It also accepts registered novels.
+- **Visual novels** offers single and folder import through **Add**. It also accepts registered novels.
   [Reading progress](visual-novel-journal.md) shows counts per status and a shortcut to the most recently
   played or updated title marked Reading. The shortcut opens its details. It never auto-starts a process.
 

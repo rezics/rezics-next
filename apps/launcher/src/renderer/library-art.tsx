@@ -88,13 +88,13 @@ function illustration(kind: LibraryArtProps['kind'], hash: number) {
     case 'minecraft':
       return scenes.valley;
     case 'visual-novel':
-      return scenes.train;
+      return [scenes.train, scenes.cape, scenes.fleet, scenes.star][hash % 4]!;
     case 'favorites':
       return scenes.star;
     case 'collection':
       return scenes.fleet;
     case 'local':
-      return [scenes.flight, scenes.cape, scenes.ridge, scenes.train, scenes.fleet, scenes.star][hash % 6]!;
+      return [scenes.flight, scenes.cape, scenes.ridge, scenes.fleet, scenes.star][hash % 5]!;
   }
 }
 

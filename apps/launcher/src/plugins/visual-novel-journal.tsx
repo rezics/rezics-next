@@ -93,6 +93,15 @@ function Editor({ api, instance, initial, refresh }: Props & { initial: VisualNo
   const [incoming, setIncoming] = useState<VisualNovelJournalImport>();
   const [replaceNotes, setReplaceNotes] = useState(false);
   const [message, setMessage] = useState('');
+  const notice = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!message) return;
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === document.body || document.activeElement?.matches(':disabled'))
+        notice.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [message]);
   const focusRoute = useRef(false);
   const lastRoute = useRef<HTMLInputElement>(null);
   const busy = action.pending;
@@ -358,7 +367,7 @@ function Editor({ api, instance, initial, refresh }: Props & { initial: VisualNo
         </div>
       )}
       {message && (
-        <p role="status" className="muted">
+        <p ref={notice} tabIndex={-1} role="status" className="muted">
           {message}
         </p>
       )}

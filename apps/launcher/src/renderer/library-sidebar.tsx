@@ -7,6 +7,7 @@ import { LibraryFilters } from './library-filters';
 import { hasFilter, railGroups, type Grouping, type LibraryIndex, type RailGroup } from './library-model';
 
 function GameRows({
+  duplicateNames,
   row,
   active,
   playing,
@@ -14,6 +15,7 @@ function GameRows({
   openGroup,
   groupId,
 }: {
+  duplicateNames: Set<string>;
   row: RailGroup;
   active?: string | undefined;
   playing?: string | undefined;
@@ -67,7 +69,10 @@ function GameRows({
                 <span className="rail-thumbnail">
                   <GameArt game={game} compact deferred={index >= 32} />
                 </span>
-                <span className="rail-name">{game.name}</span>
+                <span className="rail-name">
+                  {game.name}
+                  {duplicateNames.has(game.name) && <small className="installation-id">{game.id}</small>}
+                </span>
                 {playing === game.id && <span className="rail-playing" aria-label="Playing" />}
               </button>
             </li>
@@ -155,6 +160,7 @@ export function GameSidebar({
         {rows.map((row) => (
           <GameRows
             key={row.id}
+            duplicateNames={index.duplicateNames}
             row={row}
             active={active}
             playing={playing}

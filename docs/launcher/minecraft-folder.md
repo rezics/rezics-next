@@ -1,6 +1,6 @@
 # Import a Minecraft Java instance folder
 
-From the Minecraft collection’s **+** menu, choose **Import instance folder**. Close the original game and
+From the Minecraft collection’s **Add** menu, choose **Import instance folder**. Close the original game and
 keep its folder unchanged until the copy finishes. The desktop picker opens a single local folder. The
 original stays in place. The [library](library.md) owns collection membership.
 

@@ -279,13 +279,15 @@ const GameTile = memo(function GameTile({
   library: LibraryState | undefined;
 }) {
   const favorite = library?.index.favorites.has(instance.id);
+  const duplicate = library?.index.duplicateNames.has(instance.name);
+  const label = duplicate ? instance.name + ' · ' + instance.id : instance.name;
   const collection = library?.current;
   return (
     <li className="game-tile" aria-posinset={position} aria-setsize={total}>
       <button
         className="game-card"
         id={'installed-' + instance.id}
-        title={instance.name}
+        title={label}
         onClick={() => open(instance)}
         onContextMenu={(event) => {
           if (library) {
@@ -299,6 +301,7 @@ const GameTile = memo(function GameTile({
         </span>
         <span className="game-description">
           <strong>{instance.name}</strong>
+          {duplicate && <small className="installation-id">{instance.id}</small>}
           <MetaLine
             className="muted"
             items={readingMetadata(instance, library?.index.journals) ?? instanceMetadata(instance)}
@@ -314,7 +317,7 @@ const GameTile = memo(function GameTile({
             variant="ghost"
             aria-pressed={favorite}
             title={favorite ? 'Unfavorite' : 'Favorite'}
-            aria-label={(favorite ? 'Unfavorite ' : 'Favorite ') + instance.name}
+            aria-label={(favorite ? 'Unfavorite ' : 'Favorite ') + label}
             disabled={library.locked}
             onClick={() => library.membership('favorites', instance, !favorite)}
           >
@@ -323,12 +326,7 @@ const GameTile = memo(function GameTile({
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
-                <Button
-                  size="icon-xs"
-                  variant="ghost"
-                  aria-label={'Options for ' + instance.name}
-                  title="Game options"
-                />
+                <Button size="icon-xs" variant="ghost" aria-label={'Options for ' + label} title="Game options" />
               }
             >
               <Ellipsis />

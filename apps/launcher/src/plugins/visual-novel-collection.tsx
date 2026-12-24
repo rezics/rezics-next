@@ -58,8 +58,19 @@ export function VisualNovelCollection({
         );
       })}
       {next && (
-        <Button size="sm" data-continue variant="outline" title={next.name} onClick={() => open(next)}>
-          <BookOpen aria-hidden="true" /> Continue <span className="max-w-40 truncate">{next.name}</span>
+        <Button
+          size="sm"
+          className="h-auto"
+          data-continue
+          variant="outline"
+          title={next.name}
+          onClick={() => open(next)}
+        >
+          <BookOpen aria-hidden="true" /> Continue{' '}
+          <span className="max-w-40 whitespace-normal wrap-anywhere">
+            {next.name}
+            {library.index.duplicateNames.has(next.name) && <small className="installation-id">{next.id}</small>}
+          </span>
         </Button>
       )}
     </div>
