@@ -544,7 +544,8 @@ export function NewOrganizationPage({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void createOrganization();
+    // Enter in a locked handle must not retry an unresolved creation.
+    if (!unknown && !canRetryCreation) void createOrganization();
   }
 
   function retryRead() {
@@ -606,6 +607,7 @@ export function NewOrganizationPage({
         returnFocus.current?.focus();
       }}
       {...(createdHandle ? { handle: createdHandle, accountId: createdAccountId } : {})}
+      accountChecked={reload > 0 && returned && canRetryCreation && !showRetry}
       canRetryRead={canRetryRead}
       canRetryCreation={canRetryCreation}
       signedOut={loadState === 'signed-out'}
@@ -617,7 +619,7 @@ export function NewOrganizationPage({
 
   if (loadState === 'signed-out')
     return (
-      <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
+      <AuthPage returnToSecurity showLeaveNotice={pending} heading={m.auth_organization_heading()}>
         {departure}
         {returnView}
         <div className="auth-login-form">
@@ -628,7 +630,7 @@ export function NewOrganizationPage({
 
   if (loadState === 'failure')
     return (
-      <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
+      <AuthPage returnToSecurity showLeaveNotice={pending} heading={m.auth_organization_heading()}>
         {departure}
         {returnView}
         <ErrorAlert>{loadMessage}</ErrorAlert>
@@ -637,7 +639,7 @@ export function NewOrganizationPage({
 
   if (loadState === 'loading')
     return (
-      <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
+      <AuthPage returnToSecurity showLeaveNotice={pending} heading={m.auth_organization_heading()}>
         {departure}
         {returnView}
         <p role="status">{m.auth_inventory_loading()}</p>
@@ -646,7 +648,7 @@ export function NewOrganizationPage({
 
   if (recoveryUnavailable)
     return (
-      <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
+      <AuthPage returnToSecurity showLeaveNotice={pending} heading={m.auth_organization_heading()}>
         {departure}
         {returnView}
       </AuthPage>
@@ -654,14 +656,14 @@ export function NewOrganizationPage({
 
   if (createdHandle || acknowledged.current)
     return (
-      <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
+      <AuthPage returnToSecurity showLeaveNotice={pending} heading={m.auth_organization_heading()}>
         {departure}
         {returnView}
       </AuthPage>
     );
 
   return (
-    <AuthPage returnToSecurity showLeaveNotice={pending || unknown} heading={m.auth_organization_heading()}>
+    <AuthPage returnToSecurity showLeaveNotice={pending} heading={m.auth_organization_heading()}>
       {departure}
       <form className="auth-login-form" method="post" action="/account-operations/approve" noValidate onSubmit={submit}>
         <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
@@ -703,7 +705,7 @@ export function NewOrganizationPage({
             <p>{message}</p>
           </ErrorAlert>
         ) : null}
-        {!unknown ? (
+        {!unknown && !canRetryCreation ? (
           <Button type="submit" disabled={pending || restricted} aria-busy={pending} className="w-full">
             {m.auth_organization_create()}
           </Button>

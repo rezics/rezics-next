@@ -1,3 +1,4 @@
+import { m } from '../src/paraglide/messages.js';
 import { expect, spyOn, test } from 'bun:test';
 import { creationFixture, approval, button, fill, flush, leave, open, send, session } from './creation-page-fixture';
 import { NewOrganizationPage } from '../src/organization-create-page';
@@ -12,7 +13,7 @@ const body = { account_id: initial.accountId, client_id: initial.clientId, scope
 test('initial read retries the saved draft; uncertain creation requires the same handle and command', async () => {
   storePendingOrganizationHandle('Team-Alpha');
   const page = await open(<NewOrganizationPage initial={{ kind: 'failure', message: 'Unavailable' }} />, body);
-  await flush(() => button(page.host, 'Check current status')!.click());
+  await flush(() => button(page.host, m.auth_organization_return_read_retry())!.click());
   expect(page.host.querySelector<HTMLInputElement>('input')!.value).toBe('Team-Alpha');
   await flush(() => send(page.host));
   await flush(() => page.calls[0]!.resolve(approval()));
@@ -25,6 +26,8 @@ test('initial read retries the saved draft; uncertain creation requires the same
   expect(page.host.querySelector<HTMLInputElement>('input')!.readOnly).toBe(true);
   expect(page.calls).toHaveLength(2);
   await flush(() => send(page.host));
+  expect(page.calls).toHaveLength(2);
+  await flush(() => button(page.host, 'Retry this creation')!.click());
   expect(page.calls[2]!.body.operationKey).toBe(saved.operationKey);
   expect(page.calls[2]!.body.operation).toEqual(saved.operation);
   await flush(() => page.calls[2]!.resolve(approval()));

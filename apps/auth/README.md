@@ -1279,7 +1279,10 @@ existing membership-ID validator or Security fallback. Failed, signed-out, chang
 final reads remove private operands and navigation while preserving generic acknowledgement. Adoption cleanup
 compares the owned marker, key and draft, so final-read replacement storage survives.
 
-Read Retry/restoration cannot restore private details, settle unknown execution or reopen acknowledged work.
+Check the signed-in account first. This read cannot settle unknown execution, restore private details after
+acknowledgement or reopen acknowledged work. Only the explicit retry control resends an unresolved request
+with its original handle and key. Enter in the locked handle cannot resend it. Hiding the explanation keeps
+the unresolved status visible.
 Fresh documents use exact continuations and assert no historical acknowledgement. A retired reply stays unknown, and only acknowledgement of that original operation settles it.
 No created-account lookup or persistent completion record is added. Generic history dismissal survives mounted
 read Retry/cached return; new acknowledgement reappears as new evidence. Dismissal cannot undo, confirm or authorize

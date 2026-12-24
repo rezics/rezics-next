@@ -3,7 +3,7 @@ import { Alert, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { m } from './paraglide/messages.js';
 import { membershipId } from './organization-membership';
 import type { OrganizationCreatePhase } from './organization-create-return';
-import type { Ref } from 'react';
+import { useId, type Ref } from 'react';
 
 export type OrganizationCreateReturnViewProps = {
   phase: OrganizationCreatePhase;
@@ -16,6 +16,7 @@ export type OrganizationCreateReturnViewProps = {
   handle?: string;
   accountId?: string;
   canRetryCreation?: boolean;
+  accountChecked?: boolean;
   canRetryRead?: boolean;
   signedOut?: boolean;
   readRetry?: () => void;
@@ -34,12 +35,16 @@ export function OrganizationCreateReturnView({
   handle,
   accountId,
   canRetryCreation = false,
+  accountChecked = false,
   canRetryRead = false,
   signedOut = false,
   readRetry,
   creationRetry,
   focusRef,
 }: OrganizationCreateReturnViewProps) {
+  const readHelp = useId();
+  const retryHelp = useId();
+  const dismissalHelp = useId();
   const currentSuccess = phase === 'acknowledged' && Boolean(handle);
   const hasUnknownHistory = history === 'unconfirmed' && !['preflight', 'approval', 'execution'].includes(phase);
   const hasAcknowledgedHistory = history === 'acknowledged';
@@ -116,23 +121,13 @@ export function OrganizationCreateReturnView({
   return (
     <div ref={focusRef} tabIndex={-1} className="flex flex-col gap-3 outline-none" data-organization-create-return>
       {genericHistory && !dismissed ? (
-        <Alert role="status">
-          <AlertDescription>
-            <p>
-              {hasAcknowledgedHistory
-                ? m.auth_organization_return_acknowledged()
-                : m.auth_organization_creation_unknown()}
-            </p>
-            {dismiss ? (
-              <>
-                <p>{m.auth_organization_return_dismiss_help()}</p>
-                <Button type="button" variant="outline" onClick={dismiss}>
-                  {m.auth_organization_return_dismiss()}
-                </Button>
-              </>
-            ) : null}
-          </AlertDescription>
-        </Alert>
+        <p role="status" className="font-medium">
+          {hasAcknowledgedHistory ? m.auth_organization_return_acknowledged() : m.auth_organization_creation_unknown()}
+        </p>
+      ) : showUnknown && !accountChecked ? (
+        <p role="status" className="font-medium">
+          {m.auth_organization_return_dismissed_unknown()}
+        </p>
       ) : null}
       {checkingAdvice ? (
         <Alert role="status" aria-busy="true">
@@ -141,28 +136,41 @@ export function OrganizationCreateReturnView({
       ) : null}
       {adviceReady ? <p role="status">{m.auth_organization_return_advice_ready()}</p> : null}
       {view}
-      {showUnknown || (hasAcknowledgedHistory && !currentSuccess) || phase === 'unavailable' || signedOut ? (
-        <div className="flex flex-wrap items-center gap-3">
-          {canRetryRead && readRetry ? (
-            <Button type="button" variant="outline" onClick={readRetry}>
-              {m.auth_organization_return_read_retry()}
-            </Button>
+      {canRetryRead && readRetry ? (
+        <div className="grid gap-2">
+          {showUnknown ? (
+            <p id={readHelp} role="status" className="text-sm text-muted-foreground">
+              {accountChecked ? m.auth_organization_return_read_checked() : m.auth_organization_return_read_help()}
+            </p>
           ) : null}
-          {canRetryCreation && creationRetry ? (
-            <Button type="button" onClick={creationRetry}>
-              {m.auth_organization_return_creation_retry()}
-            </Button>
-          ) : null}
-          {signedOut ? (
-            <a className="underline underline-offset-2" href="/login">
-              {m.auth_security_sign_in()}
-            </a>
-          ) : null}
-          {!signedOut ? (
-            <a className="underline underline-offset-2" href="/security">
-              {m.auth_security_heading()}
-            </a>
-          ) : null}
+          <Button type="button" aria-describedby={showUnknown ? readHelp : undefined} onClick={readRetry}>
+            {m.auth_organization_return_read_retry()}
+          </Button>
+        </div>
+      ) : null}
+      {canRetryCreation && creationRetry ? (
+        <div className="grid gap-2 border-t pt-3">
+          <p id={retryHelp} className="text-sm">
+            {m.auth_organization_return_creation_retry_help()}
+          </p>
+          <Button type="button" variant="outline" aria-describedby={retryHelp} onClick={creationRetry}>
+            {m.auth_organization_return_creation_retry()}
+          </Button>
+        </div>
+      ) : null}
+      {signedOut ? (
+        <a className="underline underline-offset-2" href="/login">
+          {m.auth_security_sign_in()}
+        </a>
+      ) : null}
+      {genericHistory && !dismissed && dismiss ? (
+        <div className="self-start text-sm text-muted-foreground">
+          <Button type="button" variant="ghost" aria-describedby={dismissalHelp} onClick={dismiss}>
+            {m.auth_organization_return_dismiss()}
+          </Button>
+          <p className="sr-only" id={dismissalHelp}>
+            {m.auth_organization_return_dismiss_help()}
+          </p>
         </div>
       ) : null}
     </div>

@@ -16,7 +16,7 @@ function CreationReview() {
   return ready ? <NewOrganizationPage initial={initial} readSession={readSession} /> : null;
 }
 const page = (
-  mode: 'success' | 'execution-pending' | 'closed' | 'refused' | 'unknown' | 'unavailable' = 'success',
+  mode: 'success' | 'execution-pending' | 'closed' | 'refused' | 'unknown-then-refused' | 'unavailable' = 'success',
   returning = false,
 ) => (
   <AuthStory mode={mode} {...(returning ? { returning: 'organization' as const } : {})}>
@@ -52,7 +52,7 @@ export const Refused = {
   },
 };
 export const UnknownOutcome = {
-  render: () => page('unknown'),
+  render: () => page('unknown-then-refused'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await submit(canvasElement);
     await waitFor(() => canvasElement.textContent?.includes(m.auth_organization_creation_unknown()));

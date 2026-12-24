@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { OrganizationCreateReturnView } from '../../../organization-create-return-view';
+import { AuthPage } from '../../../frame';
+import { m } from '../../../paraglide/messages.js';
 import { AuthStory } from '../../support/auth-story';
 import type { OrganizationCreateReturnViewProps } from '../../../organization-create-return-view';
 
@@ -17,15 +19,17 @@ function ReturnExample({ props }: { props: OrganizationCreateReturnViewProps }) 
   const [recovered, setRecovered] = useState(false);
   return (
     <AuthStory>
-      <main className="auth-login-form mx-auto w-full max-w-2xl p-6">
-        <OrganizationCreateReturnView
-          {...props}
-          {...(recovered ? { phase: 'acknowledged' as const, adviceReady: true, canRetryRead: false } : {})}
-          readRetry={() => setRecovered(true)}
-          dismissed={dismissed}
-          dismiss={() => setDismissed(true)}
-        />
-      </main>
+      <AuthPage heading={m.auth_organization_heading()} returnToSecurity showLeaveNotice={false}>
+        <div className="auth-login-form">
+          <OrganizationCreateReturnView
+            {...props}
+            {...(recovered ? { phase: 'acknowledged' as const, adviceReady: true, canRetryRead: false } : {})}
+            readRetry={() => setRecovered(true)}
+            dismissed={dismissed}
+            dismiss={() => setDismissed(true)}
+          />
+        </div>
+      </AuthPage>
     </AuthStory>
   );
 }
