@@ -18,6 +18,9 @@ Lists and change reviews use the same local dates and say when access has no end
 Filter just the returned window by recipient, status, role or permission. Show management controls only for
 a manageable row with a ready guard. A foreground read locks changes while retaining the last admitted rows.
 Loss of admission removes them. Changing the source or losing permission retires its editor and confirmation.
+Grant review leads with the recipient, resource and acting authority. Keep supplied handles and exact IDs
+beside the names so similar labels can be checked without leaving review. Compare only an edited grant with
+its proposal. A new grant shows the addition alone because the recipient may already have other grants.
 Revocation reviews the exact grant. The page cannot determine the last owner from a window of grants.
 
 The [2026-11-21 comparison](../../../../../docs/research/community-platform-comparison-codex.md#who-manages-what)

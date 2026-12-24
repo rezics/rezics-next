@@ -143,7 +143,6 @@
   "access_review_description": "Vérifiez le destinataire, l’autorisation et les dates avant de confirmer.",
   "access_review_edit": "Revenir à la modification",
   "access_review_expansion": "Autorisations de ce rôle",
-  "access_review_no_current": "Il n’y a aucune attribution actuelle à comparer.",
   "access_review_proposed": "Proposé",
   "access_review_title": "Vérifier la modification de l’attribution",
   "access_revoke": "Révoquer l’attribution",

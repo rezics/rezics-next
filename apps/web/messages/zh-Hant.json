@@ -143,7 +143,6 @@
   "access_review_description": "確認前，請檢查接收者、權限與日期。",
   "access_review_edit": "返回編輯",
   "access_review_expansion": "此角色中的權限",
-  "access_review_no_current": "沒有可供比較的目前授權。",
   "access_review_proposed": "提議內容",
   "access_review_title": "檢查授權變更",
   "access_revoke": "撤銷授權",

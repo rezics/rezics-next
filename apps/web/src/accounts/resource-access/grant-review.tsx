@@ -87,10 +87,20 @@ function GrantValue({
 }) {
   return (
     <section aria-label={label} className="min-w-0 border-t border-border pt-3">
-      <h4 className="font-semibold">{label}</h4>
-      {state === 'active' ? <p>{m.access_active()}</p> : null}
-      {state === 'scheduled' ? <p>{m.access_scheduled()}</p> : null}
-      {state === 'expired' ? <p>{m.access_expired()}</p> : null}
+      <div className="mb-2 flex flex-wrap items-baseline gap-x-3">
+        <h4 className="font-semibold">{label}</h4>
+        {state && (
+          <span className="text-sm text-muted-foreground">
+            {state === 'active'
+              ? m.access_active()
+              : state === 'scheduled'
+                ? m.access_scheduled()
+                : state === 'expired'
+                  ? m.access_expired()
+                  : null}
+          </span>
+        )}
+      </div>
       <GrantContents kind={kind} role={role} actions={actions} />
       <p className="mt-2 text-sm text-muted-foreground">{grantInterval({ startsAt, endsAt })}</p>
       <ResourceDetails label={m.access_identity_valid()}>
@@ -105,6 +115,7 @@ export function GrantReview({
   grant,
   change,
   recipientLabel,
+  recipientHandle,
   recipientKind,
   recipientId,
   startsAt,
@@ -116,6 +127,7 @@ export function GrantReview({
   grant: Grant | null;
   change: Omit<Change, 'key'>;
   recipientLabel: string;
+  recipientHandle: string | null | undefined;
   recipientKind: string;
   recipientId: string | null;
   startsAt: string;
@@ -124,7 +136,10 @@ export function GrantReview({
   onConfirm(): void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => heading.current?.focus(), []);
+  useLayoutEffect(() => {
+    heading.current?.focus();
+    heading.current?.scrollIntoView?.({ block: 'start' });
+  }, []);
   const actor = page.identities.find((identity) => identity.id === page.authority.accountId);
   const principal = page.authority.principalId
     ? page.identities.find((identity) => identity.id === page.authority.principalId)
@@ -158,16 +173,41 @@ export function GrantReview({
         </h3>
         <p className="text-sm text-muted-foreground">{m.access_review_description()}</p>
       </header>
-      <dl className="grid min-w-0 gap-4 text-sm [overflow-wrap:anywhere] @2xl:grid-cols-2 [&_code]:select-all [&_code]:break-all [&_code]:text-xs [&_code]:text-muted-foreground">
+      <dl className="grid min-w-0 gap-x-5 gap-y-3 text-sm [overflow-wrap:anywhere] @2xl:grid-cols-2 @4xl:grid-cols-3 [&_code]:select-all [&_code]:break-all [&_code]:text-xs [&_code]:text-muted-foreground">
         <div>
-          <dt className="font-medium">{m.access_resource()}</dt>
-          <dd>{resourceName(page)}</dd>
+          <dt className="text-muted-foreground">
+            {m.access_recipient()} · {recipientKind}
+          </dt>
+          {change.subject.kind === 'active_accounts' ? (
+            <dd>{m.access_active_accounts_description()}</dd>
+          ) : (
+            <dd className="flex flex-wrap items-baseline gap-x-2">
+              <bdi className="text-base font-semibold">{recipientLabel}</bdi>
+              {recipientHandle && <bdi className="text-muted-foreground">@{recipientHandle}</bdi>}
+            </dd>
+          )}
+          {recipientId ? (
+            <dd>
+              <code>{recipientId}</code>
+            </dd>
+          ) : null}
+        </div>
+        <div>
+          <dt className="text-muted-foreground">{m.access_resource()}</dt>
+          <dd className="text-base font-semibold">
+            <bdi>{resourceName(page)}</bdi>
+          </dd>
           <dd>
             <code>{page.resource.id}</code>
           </dd>
         </div>
-        <div>
+        <div className="@2xl:@max-4xl:col-span-full @2xl:@max-4xl:flex @2xl:@max-4xl:flex-wrap @2xl:@max-4xl:items-baseline @2xl:@max-4xl:gap-x-2">
           <dt className="font-medium">{m.access_acting_as({ name: actorName })}</dt>
+          {actor?.state === 'active' && actor.displayName && actor.handle && (
+            <dd>
+              <bdi>@{actor.handle}</bdi>
+            </dd>
+          )}
           <dd>
             <code>{page.authority.accountId}</code>
           </dd>
@@ -180,22 +220,9 @@ export function GrantReview({
             </>
           )}
         </div>
-        <div className="col-span-full">
-          <dt className="font-medium">{recipientKind}</dt>
-          {change.subject.kind === 'active_accounts' ? (
-            <dd>{m.access_active_accounts_description()}</dd>
-          ) : (
-            <dd className="text-base font-semibold">{recipientLabel}</dd>
-          )}
-          {recipientId ? (
-            <dd>
-              <code>{recipientId}</code>
-            </dd>
-          ) : null}
-        </div>
       </dl>
-      <div className="grid min-w-0 gap-5 @2xl:grid-cols-2">
-        {grant ? (
+      <div className={grant ? 'grid min-w-0 gap-5 @2xl:grid-cols-2' : 'min-w-0'}>
+        {grant && (
           <GrantValue
             label={m.access_review_current()}
             kind={grant.kind}
@@ -206,14 +233,9 @@ export function GrantReview({
             endsAt={grant.endsAt}
             state={grant.state}
           />
-        ) : (
-          <section aria-label={m.access_review_current()} className="border-t border-border pt-3">
-            <h4 className="font-semibold">{m.access_review_current()}</h4>
-            <p>{m.access_review_no_current()}</p>
-          </section>
         )}
         <GrantValue
-          label={m.access_review_proposed()}
+          label={grant ? m.access_review_proposed() : m.access_add_grant()}
           kind={change.kind}
           role={change.role}
           actions={proposedActions}
@@ -222,11 +244,11 @@ export function GrantReview({
           endsAt={nativeDate(endsAt)}
         />
       </div>
-      <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
-        <Button className="ui-control" type="button" variant="outline" onClick={onBack}>
+      <div className="grid gap-2 border-t border-border pt-4 @lg:flex @lg:justify-end">
+        <Button className="ui-control h-auto whitespace-normal" type="button" variant="outline" onClick={onBack}>
           {m.access_review_edit()}
         </Button>
-        <Button className="ui-control" type="button" onClick={onConfirm}>
+        <Button className="ui-control h-auto whitespace-normal" type="button" onClick={onConfirm}>
           {m.access_review_confirm()}
         </Button>
       </div>

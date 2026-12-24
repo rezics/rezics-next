@@ -339,6 +339,9 @@ function GrantForm({
           grant={grant}
           change={currentReview.change}
           recipientLabel={recipientLabel}
+          recipientHandle={
+            reviewedIdentity?.state === 'active' && reviewedIdentity.displayName ? reviewedIdentity.handle : null
+          }
           recipientKind={recipientKind}
           recipientId={recipientId}
           startsAt={startsAt}

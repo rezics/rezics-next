@@ -143,7 +143,6 @@
   "access_review_description": "Check the recipient, permission, and dates before confirming.",
   "access_review_edit": "Back to editing",
   "access_review_expansion": "Permissions in this role",
-  "access_review_no_current": "There is no current grant to compare.",
   "access_review_proposed": "Proposed",
   "access_review_title": "Review grant change",
   "access_revoke": "Revoke grant",
