@@ -194,13 +194,20 @@ export function focusableClassificationHolder(
   return drafts.some((draft) => factHolder(draft) === holder) ? holder : null;
 }
 
+/** Opening an empty target keeps an editable holder, but does not propose a Subject. */
+export function classificationChanges(drafts: FactDraft[]): FactDraft[] {
+  return includedChanges(drafts).filter(
+    (draft) => draft.command || draft.baseline !== null || hasAuthoredClassificationContent(draft.statement),
+  );
+}
+
 export function classificationConfirmable(input: {
   drafts: FactDraft[];
   reviewCurrent: boolean;
   admitted: ReadonlySet<string>;
   readFailed: boolean;
 }): boolean {
-  const changed = includedChanges(input.drafts);
+  const changed = classificationChanges(input.drafts);
   if (!changed.length) return false;
   const fresh = changed.filter((draft) => !draft.command);
   if (input.readFailed && fresh.length) return false;
@@ -210,7 +217,7 @@ export function classificationConfirmable(input: {
 }
 
 export function classificationReviewableDrafts(drafts: FactDraft[]): FactDraft[] {
-  return includedChanges(drafts).filter((draft) => !factLocked(draft));
+  return classificationChanges(drafts).filter((draft) => !factLocked(draft));
 }
 
 /** After native selection, reread this Character; proposal success never marks the assertion selected. */

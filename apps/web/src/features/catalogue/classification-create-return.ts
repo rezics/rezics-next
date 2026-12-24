@@ -228,8 +228,11 @@ function decode(token: string, value: unknown): ClassificationCreateHandoff | un
   if (!drafts.some((draft) => draft.holder === item.holder && draft.property === item.propertyId)) return undefined;
   if (item.identity !== undefined && !validIdentity(item.identity, item.createdId as string | undefined))
     return undefined;
-  if ((item.phase === 'ready' || item.phase === 'returning' || item.phase === 'returned') && !item.identity)
-    return undefined;
+  // Both a cancelled draft and an explicit identity return settle in the returned phase.
+  if (item.phase === 'returningDraft' && item.createdId !== undefined) return undefined;
+  const needsIdentity =
+    item.phase === 'ready' || item.phase === 'returning' || (item.phase === 'returned' && item.createdId !== undefined);
+  if (needsIdentity && !item.identity) return undefined;
   return item as unknown as ClassificationCreateHandoff;
 }
 

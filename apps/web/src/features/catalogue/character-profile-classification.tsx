@@ -16,7 +16,6 @@ import {
   factChanged,
   factHolder,
   factLocked,
-  includedChanges,
   sealFacts,
   sendFacts,
   type ChangedSetReview,
@@ -61,6 +60,7 @@ import {
   bindClassificationReview,
   classificationCandidateSlot,
   classificationAdmitted,
+  classificationChanges,
   classificationConfirmable,
   classificationNeedsDeparture,
   focusableClassificationHolder,
@@ -241,9 +241,10 @@ function CharacterClassificationSetLive({
   const current: FactsCurrent = overlay && overlay.ok ? overlay : read;
   const readFailed = overlay != null && !overlay.ok;
   const proposal = requireProfileAdvice ? correctionProposalAvailability(current.actions) : 'allowed';
-  const blocked = proposal !== 'allowed' && includedChanges(drafts).some((draft) => !draft.command);
+  const changes = classificationChanges(drafts);
+  const blocked = proposal !== 'allowed' && changes.some((draft) => !draft.command);
   const admitted = new Set(properties.filter((property) => classificationAdmitted(current, property)));
-  const fingerprint = changedSetFingerprint(drafts);
+  const fingerprint = changes.length ? changedSetFingerprint(changes) : '';
   const nextReview = advanceChangedSetReview(changedReview, fingerprint);
   if (
     nextReview.status !== changedReview.status ||
@@ -326,8 +327,9 @@ function CharacterClassificationSetLive({
     )
       return;
     running.current = true;
-    const sealed = sealFacts(current.public.subject.id, current.release, drafts);
-    setDrafts(sealed);
+    const sealed = sealFacts(current.public.subject.id, current.release, changes);
+    const byHolder = new Map(sealed.map((draft) => [factHolder(draft), draft]));
+    setDrafts(drafts.map((draft) => byHolder.get(factHolder(draft)) ?? draft));
     setOperation('submit');
     try {
       await sendFacts(
@@ -575,7 +577,10 @@ function CharacterClassificationSetLive({
           const result = applyReuse(drafts, reuse.source, chosen, current.release);
           setDrafts(result.drafts);
           setReuse({ ...reuse, applied: result.applied, refused: result.refused });
-          setChangedReview({ status: 'stale', fingerprint: changedSetFingerprint(result.drafts) });
+          setChangedReview({
+            status: 'stale',
+            fingerprint: changedSetFingerprint(classificationChanges(result.drafts)),
+          });
           const first = result.applied[0];
           if (first) openHolder(first.holder, first.index);
         }}

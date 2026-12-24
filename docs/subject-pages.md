@@ -1507,6 +1507,9 @@ Refresh retains a still-selected source; a withdrawn choice requires an explicit
 
 Generic and Manga scalar corrections always confirm local discard, including empty additions; Cancel or Escape preserves the full assertion, while confirmation removes only the original unsent draft, releases its slot and focuses the retained source choice or staging control under current-reading, busy and sealed-command guards.
 Each local fact-discard confirmation is a single-use question bound to the exact draft and current reading; Cancel, Confirm, replacement or departure retires it synchronously.
+Opening a blank Character classification or returning with an offered Concept keeps the picker available.
+The change count, review and submission exclude that empty addition until the author selects a target
+or supplies content such as a citation. A returned identity needs an explicit choice.
 Character classification uses one profile-level Stay/Leave decision across all holders; Stay retains authored assertions and exact unresolved commands through current-reading failures, while Leave retires only local recovery, and untouched empty additions, unchanged source copies or confirmed results alone do not block departure.
 Character and StoryArc classification keyboard Edit/Add focuses the new private draft's entity picker; pointer activation, refused staging and read refresh stay quiet, and moved focus or retired holder, reading or admission cancels the opening intent.
 Classification correction feedback links unknown or withdrawn pointers to the nearest rendered labelled statement group; unknown statement-level pointers link to the labelled correction-fields group.

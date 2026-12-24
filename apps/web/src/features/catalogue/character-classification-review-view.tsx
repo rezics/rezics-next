@@ -20,7 +20,6 @@ import {
   factChanged,
   factHolder,
   factLimit,
-  includedChanges,
   projectChangedSet,
   type ChangedSetReview,
   type FactDraft,
@@ -29,6 +28,7 @@ import {
 import {
   classificationAdmitted,
   classificationBaselineKind,
+  classificationChanges,
   classificationConfirmable,
   classificationReuseReason,
   classificationRetainedOutcomes,
@@ -369,7 +369,7 @@ export function ClassificationReviewWorkspace({
   onReuseOpen: (holder: string, index: number) => void;
 }) {
   const o = { locale: locale as never };
-  const changed = includedChanges(drafts);
+  const changed = classificationChanges(drafts);
   const workspace = useRef<HTMLDivElement>(null);
   const items = projectChangedSet(classificationReviewableDrafts(drafts));
   const retained = classificationRetainedOutcomes(drafts, read);

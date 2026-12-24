@@ -32,6 +32,7 @@ async function mounted(
               ? window.sessionStorage
               : window[name as keyof typeof window],
     });
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
@@ -42,7 +43,7 @@ async function mounted(
     await run({
       host,
       assigned,
-      render: async (node) => act(async () => root.render(node)),
+      render: async (node) => act(async () => root.render(h(PageVisitBinding, { children: node }))),
     });
   } finally {
     await act(async () => root.unmount());
@@ -136,8 +137,12 @@ test('a missing classification concept returns to the exact unsent holder and re
     );
     const target = () => host.querySelector<HTMLInputElement>('input[role="combobox"]')!;
     expect(target().value).toBe('');
+    expect(button(host, m.facts_review()).disabled).toBe(true);
+    expect(host.querySelector('[data-classification-review]')).toBeNull();
     await act(async () => button(host, m.classification_create_choose()).click());
     expect(target().value).toBe(identity.label);
+    expect(button(host, m.facts_review()).disabled).toBe(false);
+    expect(host.querySelector('[data-classification-review]')?.textContent).toContain(identity.label);
     expect(
       [...host.querySelectorAll('button')].some((node) => node.textContent === m.classification_create_choose()),
     ).toBe(false);
