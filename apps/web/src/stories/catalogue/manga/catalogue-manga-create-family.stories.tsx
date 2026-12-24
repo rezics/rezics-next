@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
 import { PageStory, PatternStory } from '../../page';
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { relationTargetSearch } from '../../../features/catalogue/relation-editor-search';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
@@ -22,6 +23,7 @@ let pendingWrite = false;
 let releaseWrite = () => {};
 
 function MangaCreationStory({
+  scenario = 'ready',
   signedOut = false,
   direction = 'ltr',
 }: {
@@ -33,7 +35,13 @@ function MangaCreationStory({
 }) {
   return (
     <div dir={direction}>
-      <PageStory visitor={signedOut ? 'Signed Out' : 'Signed In'} path="/catalogue/manga" />
+      <PageStory
+        visitor={signedOut ? 'Signed Out' : 'Signed In'}
+        path="/catalogue/manga"
+        {...(!signedOut && scenario === 'ready'
+          ? { accountId: catalogueContributor, prepareSessionOnEntry: true }
+          : {})}
+      />
     </div>
   );
 }
@@ -144,6 +152,7 @@ async function add(canvasElement: HTMLElement, group: string, property: string) 
 }
 async function terms(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
+  await canvas.findByText(m.guide_type_help());
   const longName = `The Paper Observatory — ${'The complete supplied name 紙の天文台 '.repeat(7)}`;
   const longAlias = `Alternative ${'unbrokenalias'.repeat(18)}`;
   await replace(await canvas.findByRole('textbox', { name: m.catalogue_create_label() }), longName);
@@ -233,6 +242,37 @@ export const CompleteSeries: Story = {
     await expect(canvas.getByRole('button', { name: m.identity_intake_search() })).toBeEnabled();
   },
 };
+export const ChooseVolume: Story = {
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const series = 'schema:ComicSeries';
+    const volume = 'schema:PublicationVolume';
+    await canvas.findByText(m.guide_type_help());
+    const type = canvas.getByRole('combobox', { name: m.manga_grain() });
+    const label = (id: string) => pickText(fixture.release.types[id]!.labels, getLocale()).text;
+    await expect(type).toHaveTextContent(label(series));
+    await expect(canvas.getAllByText(m.manga_grain())).toHaveLength(1);
+    const name = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
+    const title = pickText(mangaExample().labels, getLocale()).text;
+    await replace(name, title);
+    await chooseSelectValue(type, volume);
+    await expect(type).toHaveTextContent(label(volume));
+    const independent = canvas.getByRole('checkbox', { name: m.manga_independent() });
+    await userEvent.click(independent);
+    await chooseSelectValue(type, series);
+    await expect(type).toHaveTextContent(label(series));
+    await expect(canvas.queryByRole('checkbox', { name: m.manga_independent() })).toBeNull();
+    await chooseSelectValue(type, volume);
+    await expect(type).toHaveTextContent(label(volume));
+    await expect(canvas.getByRole('checkbox', { name: m.manga_independent() })).toBeChecked();
+    await expect(name).toHaveValue(title);
+    await expect(await canvas.findByText(m.identity_intake_authority_allowed())).toBeVisible();
+    const guide = canvas.getByText(m.guide_type_help()).closest('a')!;
+    await expect(new URL(guide.href).searchParams.get('type')).toBe(volume);
+  },
+};
+
 export const CompleteVolume: Story = {
   args: { longLabels: true },
   play: async ({ canvasElement }) => {
