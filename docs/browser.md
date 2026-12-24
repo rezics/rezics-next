@@ -42,9 +42,11 @@ The [script guide](../apps/browser-scripts/README.md) covers community releases,
    one item for review or filter by title or source. Complete imports are temporary until you
    choose **Keep locally**. Reopening the same record with the same branch and media skips duplicates.
    Different snapshots remain independent. Local data is readable by anyone using the browser profile.
-3. Open an item. Choose the entire record, a branch through a particular message, one answer
-   and its parent, or a single message. Checkboxes show which messages the copy includes. Change
-   a checkbox to adjust that selection. Filtering the list keeps hidden messages selected.
+3. Open an item. If the provider identifies a current message, Connect starts with the path
+   to that message. Otherwise it starts with the entire record. Choose **Entire conversation**
+   for every branch. **Use** beside any message selects just that message, its exchange with
+   its parent or the branch through it. Change individual checkboxes to adjust the selection.
+   Filtering keeps hidden messages selected and shows how many are outside the filter.
    Inspect the export title, toggle speaker and metadata options, replace literal text
    and review the resulting copy. Anonymous mode uses [Conversation projection](conversations.md).
    A typed name, URL, unique model label or topic can still identify a person.
@@ -68,8 +70,10 @@ writers are available to [CLI and MCP hosts](../examples/conversations/README.md
 ## Compare and continue
 
 Select two local records and **Compare**, or compare two messages within a reviewed copy.
-Choose the exact answers. Inspect each prompt, record an assessment and export Markdown or
-prepare an edited Conversation with independent parent chains. Identical words alone cannot
+When the current answer and an alternative share a parent in the same copy, Connect starts
+with that pair. Inspect both prompts and choose the exact messages. Write an assessment and
+export Markdown or prepare an edited Conversation with independent parent chains. Use
+**Comparison** to return to the same pair and revise the assessment. Identical words alone cannot
 establish a shared history. A review remains a human observation.
 
 Use **Continue in another AI** to choose a starting message and a text budget. Earlier AI

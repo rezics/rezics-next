@@ -1,4 +1,5 @@
 import { useMemo, type ComponentProps } from 'react';
+import { expect } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Library } from '../../library';
 import { studioAccessDeclined } from '../../studio';
@@ -42,13 +43,13 @@ function visit(
   };
   switch (screen) {
     case 'branches':
-      return { type: 'review', item: tides, start: { options: { scope: 'branch' } } };
+      return { type: 'review', item: tides };
     case 'anonymize':
       return { type: 'review', item: privateNote, start: { options: anonymous } };
     case 'research':
       return { type: 'review', item: guide, start: { preview: {} } };
     case 'preview':
-      return { type: 'review', item: tides, start: { options: { scope: 'branch' }, preview: {} } };
+      return { type: 'review', item: tides, start: { preview: {} } };
     case 'compare':
       return { type: 'compare', items: [tides, schedule] };
     case 'context':
@@ -135,6 +136,23 @@ export const LongResearch: Story = { name: 'Long formatted research', args: { sc
 
 export const ReviewCopy: Story = { args: { screen: 'preview' } };
 export const CompareAnswers: Story = { args: { screen: 'compare' } };
+
+/** Opening a review must keep the chosen response and the assessment available for revision. */
+export const ComparisonReturn: Story = {
+  args: { screen: 'compare' },
+  play: async ({ canvas, userEvent }) => {
+    const first = canvas.getByRole('combobox', { name: 'Message 1' });
+    const alternate = canvas.getByRole('option', { name: /^#4 · ChatGPT/ });
+    const note = 'Check the clock against the recording.';
+    await userEvent.selectOptions(first, alternate);
+    await userEvent.type(canvas.getByRole('textbox', { name: 'Review' }), note);
+    await userEvent.click(canvas.getByRole('button', { name: 'Review as a new conversation' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Comparison' }));
+    await expect(canvas.getByRole('combobox', { name: 'Message 1' })).toHaveDisplayValue(/^#4 · ChatGPT/);
+    await expect(canvas.getByRole('textbox', { name: 'Review' })).toHaveValue(note);
+    await expect(canvas.getByRole('button', { name: 'Review as a new conversation' })).toHaveFocus();
+  },
+};
 export const ContinueInAnotherAi: Story = { name: 'Continue in another AI', args: { screen: 'context' } };
 
 /** Send the reviewed copy. The Studio permission control can also decline the first attempt. */

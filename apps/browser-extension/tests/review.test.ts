@@ -12,7 +12,10 @@ const attachment = { messageId: messages[2]!.id, name: 'media-1.png', file: new 
 const item = { ...source, media: [attachment] };
 
 test('copy and ZIP operate on the visible branch, including media selection and anonymization', async () => {
-  const branch = project(item, { ...plan(item), scope: 'branch', focus: messages[1]!.id });
+  const visible = { ...item, currentId: messages[1]!.id };
+  const branch = project(visible, plan(visible));
+  expect(branch.conversation.messages).toHaveLength(2);
+  expect(project(visible, { ...plan(visible), scope: 'all' }).media).toHaveLength(1);
   expect(branch.media).toBeUndefined();
   const zipped = await bundle([branch, branch], 'json', true);
   const unpacked = await readConversations([new File([zipped], 'export.zip')]);
