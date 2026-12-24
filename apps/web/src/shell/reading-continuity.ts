@@ -16,7 +16,7 @@ declare module '@tanstack/react-router' {
 export const ReadingUpdateContext = createContext(false);
 
 const reviewPath = /^\/(?:[^/]+\/)?subjects\/[^/]+\/[^/]+\/reviews$/;
-export const bookReviewWindowSearch = /^(q|ratingQuestionId|stars|node|cursor)$/;
+export const bookReviewWindowSearch = /^(q|reviewTagId|ratingQuestionId|stars|node|cursor)$/;
 
 function scopeSearch(url: URL, windowFields: RegExp | undefined) {
   const search = new URLSearchParams();

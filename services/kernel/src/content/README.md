@@ -2809,6 +2809,35 @@ groups each interval ending on its whole star, and includes zero in the one-star
 on the disclosed opening citations and can match a standard citation after another criterion. Search combines
 with the star band. An explicit question id can accompany a star band only if it is the standard question.
 
+### Review themes
+
+Review creation accepts up to five distinct `reviewTagIds` alongside the one required review target.
+An opening revision by its author with the observed head in `If-Match` can replace that selection.
+Omission retains it and an empty list clears it. Accept only currently readable, labelled, terminal
+`skos:Concept` Subjects. The exact UUID identifies the theme across languages. A redirected Concept
+requires reselection. Tags are independent of the target, its catalogue metadata, rating citations
+and private Library organization.
+
+The immutable opening revision has separate author and platform assignment sets. Only the author set
+is writable through this contract. An upstream platform writer would need explicit assignment authority
+and revision-specific publication and withdrawal rules. No such writer or classifier is installed.
+A new opening revision does not inherit platform assignments. Raw assignments stay server-side.
+
+`reviewTagId` intersects one exact theme with all other filters. A selected readable Concept supplies
+`selectedReviewTagName`, including on continuation. A missing or concealed Concept yields no matches
+or label. Both filtering and counting use the currently disclosed published review Thread and published
+opening. Protected, restricted, withheld, erased and withdrawn openings contribute no themes.
+No reply, superseded revision, prose inference or sentiment signal contributes.
+
+An exact initial total without a selected tag may also supply `reviewTags`. Each eligible review contributes
+once per distinct Concept even when both sources selected it. Order by descending review count and then
+ascending UUID, returning at most six. The revision batch projects two bounded arrays on the same indexed
+keys. Counting reuses the bounded snapshot below and retains at most 2,000 IDs across 200 candidates.
+After releasing that checkout, resolve and verify at most one batch of 100 distinct IDs through Semantic.
+Omit the group if this limit is exceeded or the total is incomplete. Never extrapolate from a window.
+
+### Review filters and counts
+
 The result acknowledges the normalized filter as `reviewQuery`. The cursor binds the filter and selected question
 revision. Optional `board` continues to select creation
 advice for this Subject/place. Listing membership follows the Subject/place index.

@@ -1,4 +1,6 @@
 import {
+  rankReviewThemes,
+  reviewTagIds,
   bookReviewStarBand,
   normalizeReviewTitle,
   parseSubjectReviewQuery,
@@ -18,6 +20,8 @@ type Example = {
   units: number | null;
   aspect?: { questionId: string; units: number; revision: number };
   spoiler?: true;
+  authorTags?: readonly Concept[];
+  platformTags?: readonly Concept[];
 };
 type Thread = ReturnType<typeof communityThread>;
 
@@ -25,6 +29,7 @@ export function bookFixtureReviewQuery(kind: string, search: URLSearchParams) {
   return kind === 'review'
     ? parseSubjectReviewQuery({
         q: search.get('q') ?? undefined,
+        reviewTagId: search.get('reviewTagId') ?? undefined,
         ratingQuestionId: search.get('ratingQuestionId') ?? undefined,
         stars: search.get('stars') ?? undefined,
       })
@@ -34,6 +39,58 @@ export function bookFixtureReviewQuery(kind: string, search: URLSearchParams) {
 export function bookFixtureSort(query: URLSearchParams): SubjectThreadSort | undefined {
   const sort = query.get('sort');
   return sort === 'newest' || sort === 'oldest' ? sort : undefined;
+}
+
+// Assigned to specific opening revisions in the fixture. No public row carries raw provenance.
+const assignments = new WeakMap<Thread['firstPost'], Set<string>>();
+const concepts = {
+  sound: ['0193b000-0000-7000-8000-000000080007', 'Sound design'],
+  puzzles: ['0193b000-0000-7000-8000-000000080008', 'Environmental puzzles'],
+  voice: ['0193b000-0000-7000-8000-000000080001', 'Narrative voice'],
+  maps: ['0193b000-0000-7000-8000-000000080002', 'Illustrations'],
+  memory: ['0193b000-0000-7000-8000-000000080003', 'Memory'],
+  place: ['0193b000-0000-7000-8000-000000080004', 'Setting'],
+  translation: ['0193b000-0000-7000-8000-000000080005', 'Translation'],
+  aloud: ['0193b000-0000-7000-8000-000000080006', 'Reading aloud'],
+} as const;
+type Concept = keyof typeof concepts;
+const names = new Map<string, string>(Object.values(concepts));
+export function assignAtlasThemes(thread: Thread, example: Example) {
+  const id = (key: Concept) => concepts[key][0];
+  assignments.set(
+    thread.firstPost,
+    reviewTagIds(example.authorTags?.map(id) ?? [], example.platformTags?.map(id) ?? []),
+  );
+}
+
+export function assignHarbourThemes(thread: Thread, example: number) {
+  const tags: Partial<Record<number, Concept[]>> = {
+    0: ['place'],
+    1: ['sound'],
+    4: ['translation'],
+    6: ['place'],
+    7: ['puzzles'],
+    11: ['puzzles', 'aloud'],
+  };
+  assignments.set(
+    thread.firstPost,
+    reviewTagIds(
+      (tags[example] ?? []).map((key) => concepts[key][0]),
+      [],
+    ),
+  );
+}
+
+export function bookReviewThemes(rows: Thread[], query: SubjectReviewQuery | undefined, includeTotal: boolean) {
+  if (query?.reviewTagId) {
+    const name = names.get(query.reviewTagId);
+    return name ? { selectedReviewTagName: name } : {};
+  }
+  if (!includeTotal) return {};
+  const counts = new Map<string, number>();
+  for (const row of rows)
+    for (const id of assignments.get(row.firstPost) ?? []) counts.set(id, (counts.get(id) ?? 0) + 1);
+  return counts.size ? { reviewTags: rankReviewThemes(counts, (id) => names.get(id)) } : {};
 }
 
 export function matchingBookReviews<T extends Thread>(
@@ -49,6 +106,7 @@ export function matchingBookReviews<T extends Thread>(
   if (!query) return rows;
   const text = query.q;
   return rows.filter(({ title, firstPost, card }) => {
+    if (query.reviewTagId && !assignments.get(firstPost)?.has(query.reviewTagId)) return false;
     const citations = firstPost.voteCitations ?? (firstPost.voteCitation ? [firstPost.voteCitation] : []);
     if (query.ratingQuestionId && !citations.some((c) => c.questionId === query.ratingQuestionId)) return false;
     if (query.stars !== undefined) {
@@ -93,7 +151,7 @@ export function showcaseThreadPage({
   const total = place === GLOBAL ? population.length : 0;
   const row = (index: number) => population.at(index)!;
   const matches =
-    sort || reviewQuery
+    sort || reviewQuery || (kind === 'review' && includeTotal && !cursor && total <= 200)
       ? matchingBookReviews(
           Array.from({ length: total }, (_, index) => row(index)),
           reviewQuery,
@@ -112,6 +170,7 @@ export function showcaseThreadPage({
   const entry = review ? communityCurrentEntry(kind, subject, place, member ? 'allowed' : 'sign-in') : undefined;
   return {
     ...communityThreadPage(kind, subject, rows, next, place, entry),
+    ...(review && matches ? bookReviewThemes(matches, reviewQuery, includeTotal && !cursor && total <= 200) : {}),
     ...(sort ? { sort } : {}),
     ...(reviewQuery ? { reviewQuery } : {}),
     ...(includeTotal && review && !cursor ? { reviewTotal: { state: 'exact' as const, value: count } } : {}),
@@ -120,24 +179,29 @@ export function showcaseThreadPage({
 
 export const atlasReviewExamples: readonly Example[] = [
   {
+    authorTags: ['place', 'maps'],
+    platformTags: ['maps', 'memory'],
     title: 'A city worth getting lost in',
     text: 'The quiet precision of the harbour scenes stayed with me long after the mystery resolved. Sora’s choices make the city feel lived in, and the illustrations reward returning to earlier chapters. The earliest drawing puts the fish market almost at the centre. As the story goes on, the same wedge of street appears at the side of other maps, half a block here and a narrow corner there. It took me a surprisingly long time to notice that I had been carrying the first map in my head.\n\nI particularly liked the scenes in which someone brings a lost object to the wrong doorstep. The people who answer usually know whose it is before Sora does, but they don’t all agree about what returning it would mean. A borrowed day might be a gift to one person and a difficult memory to another. The book allows them both the time to decide.\n\nThe middle lagged for me when several new narrators arrived one after the other. I read a few interludes separately on the second pass and caught more of what they were doing. On its own, the account of a window left open during a storm is a small domestic story. In sequence, you can see why the next narrator thinks the storm happened on a different day. That was worth slowing down for.\n\nI came back the evening after I finished to look at the last map again. There is a little route I had drawn in my head that is never on the page. I think that is what I liked most about the book: it makes room for what its readers remember incorrectly.',
     units: 14,
     aspect: { questionId: reviewQuestions[1].id, units: 8, revision: 1 },
   },
   {
+    authorTags: ['maps'],
     title: 'The maps tell a second story',
     text: 'I kept a finger in the map pages throughout. The visual clues are subtle, never substitutes for the prose. At first I was looking for evidence that would tell me exactly where a character had gone. After a few chapters I began to ask what the illustrator had chosen to leave outside the frame instead. The same lane can look like part of a neighbourhood or like a road into town depending on how much of the shore we see.\n\nThe spaces without a drawing mattered too. Without a map of the post office, I had to listen to the woman at the counter explaining how she knew which delivery had gone astray. When the building finally appears again in the later foldout, I recognised it by the order of the doors. It is a lovely way of making the reader earn the view.\n\nI would have appreciated a slightly larger foldout in my edition. I read with a lamp beside me and still had to lean in a few times. That is a small complaint about a book whose images I expect to come back to.',
     units: 15,
     aspect: { questionId: reviewQuestions[2].id, units: 9, revision: 1 },
   },
   {
+    authorTags: ['translation', 'voice'],
     title: 'On reading the translation beside the original',
     text: 'Mara Chen keeps the deliberate repetitions without flattening the different voices. The afterword is especially useful after reading the last interlude. I read the English first and used the original to revisit three of the shorter pieces. The station keeper repeats a greeting that other narrators use as a farewell. I had read past that detail in both languages until I heard how the greeting sounded in the middle of a longer exchange.\n\nSome of the names arrive with a different rhythm in the English. They still sound as though a person could call them across a crowded landing, which I appreciated. The trickier choices were the small expressions everybody in the harbour seems to know. The translator gives them enough room to become familiar before they get used in an argument. I found that more helpful than being told what they meant at their first appearance.',
     units: 16,
     aspect: { questionId: reviewQuestions[3].id, units: 10, revision: 1 },
   },
   {
+    authorTags: ['voice'],
     title: 'Patient, luminous, and occasionally difficult',
     text: 'I almost stopped in the first market chapter. Then I read the next interlude on its own, without trying to find where it belonged on the map. That was the first time the book’s rhythm made sense to me. We get just enough of a person’s morning to see what they were hoping to do before the tide brought them something else.\n\nThe slow opening felt earned by the time the map returned with another person’s handwriting. I would still have swapped the order of two of the early interludes. Reading them close together made the people who speak briefly sound more alike than they are. Later, when the same people have a reason to disagree, the voices become much easier to distinguish.\n\nI recommended it to a friend with the advice to stop occasionally between chapters. We ended up talking about a chapter in which almost nothing happens except that a lantern is returned to the wrong shelf.',
     units: 13,
@@ -145,17 +209,20 @@ export const atlasReviewExamples: readonly Example[] = [
   },
   { title: 'An atlas of ordinary kindness', text: 'The borrowed kettle was my favourite small detail.', units: 18 },
   {
+    platformTags: ['memory', 'place'],
     title: 'A reread after ten years',
     text: 'On my first reading I wanted the mystery solved. This time the scenes at the ferry landing mattered more. The old man knows everyone by their parcels, and that turns out to be a more useful kind of remembering. He has no explanation for the atlas and no interest in what the council says it is worth. He can tell whose cloth went around a parcel just by laying it flat on the bench.\n\nI wanted the book to spend a little more time with him. Then I realised he is often there when other people have a reason to talk. On rereading, his brief replies did as much to set the pace as any of the long monologues. The ordinary timetable was still running while the numbered days were being counted and exchanged.\n\nThis time I finished slowly over a weekend. It was good to be surprised by a book I thought I remembered almost whole.',
     units: 17,
     aspect: { questionId: reviewQuestions[1].id, units: 13, revision: 1 },
   },
   {
+    authorTags: ['voice', 'memory'],
     title: 'The interludes finally clicked for me',
     text: 'It helped to give the interludes their own evenings. The different narrators remember the same stairway with different numbers of steps. I tried writing them down to see if they were correcting one another. After the third walk it was clearer that each person was counting from a different door. It is the sort of partial knowledge the novel uses often, even when people are trying their best to be precise.\n\nThe repeated walks ended up as my favourite part of the book. I would read another volume about the minor characters without needing the atlas itself to make another appearance. The girl who carries water to the print shop has a whole day beyond the one we see, for instance. She is briefly annoyed about a missing bowl, and that was enough to make me wonder where she lived.\n\nSome of the chapters in the middle were easier to follow when I didn’t try to slot every recollection into a single timeline. Each voice had its own reason for starting where it did.',
     units: 16,
   },
   {
+    authorTags: ['maps'],
     title: 'The revised edition gives the ending room',
     text: 'The extra space around the last map helped me follow the return journey. The folded letter was my favourite part of the ending, especially when the person who expected to receive it stops and delivers it instead. I had assumed the atlas would hold the route for her. She remembers the steps from a walk someone else described without knowing she was listening.',
     units: null,
@@ -167,17 +234,21 @@ export const atlasReviewExamples: readonly Example[] = [
     units: 12,
   },
   {
+    authorTags: ['place'],
     title: 'I wanted more of the station keeper',
     text: 'The only character who checks the timetable twice deserves another chapter. I realised late that the station keeper notices arrivals by what the travellers ask about. If someone asks where the harbour is, they get a different answer from someone who asks whether the ferry is still running. Those brief directions quietly tell us which people have been here before.\n\nThe passage about taking a late message to a neighbour was one of the most effective scenes. Once the keeper decides to leave the station, the things normally held in place by the timetable start happening somewhere else. I wanted to see what that meant the following morning, when everyone would be waiting again.\n\nI liked the illustrations and the mystery, but the people working through their ordinary day gave me most of my reasons to stay.',
     units: 11,
   },
   {
+    authorTags: ['voice', 'aloud'],
+    platformTags: ['voice'],
     title: 'A good book for reading aloud',
     text: 'We read one interlude each night. The changes of voice were much easier to hear than to spot on the page, especially when two narrators described the same house.',
     units: 19,
     aspect: { questionId: reviewQuestions[1].id, units: 18, revision: 1 },
   },
   {
+    platformTags: ['maps'],
     title: 'The map is useful after the last page',
     text: 'I saved the foldout until I finished. Following the canal backwards revealed a path I had missed.',
     units: 14,
@@ -212,7 +283,7 @@ const atlasReadingNotes = [
   'The hardest scene to picture',
   'My favourite interlude',
   'Better aloud',
-  'Something the illustrations caught',
+  { label: 'Something the illustrations caught', authorTags: ['maps'] },
   'The translator’s choice of words',
   'A scene that took its time',
   'What I missed on the first pass',
@@ -227,7 +298,8 @@ export const atlasReviewPopulation: readonly Example[] = [
   ...atlasReviewExamples,
   ...atlasReadingNotes.flatMap((note, perspective) =>
     atlasScenes.map(([scene, text], index) => ({
-      title: `${note} – ${scene}`,
+      ...(typeof note === 'string' ? {} : { authorTags: note.authorTags }),
+      title: `${typeof note === 'string' ? note : note.label} – ${scene}`,
       text: `${text} I marked this page because it altered how I remembered the chapters on either side of it.`,
       units: 4 + ((perspective + index * 3) % 17),
     })),

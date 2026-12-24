@@ -1646,6 +1646,10 @@ BEGIN
   IF thread_kind IS NULL THEN
     RAISE EXCEPTION 'Revision thread is missing' USING ERRCODE = '23503';
   END IF;
+  IF (thread_kind <> 'review' OR NEW.post_id <> first_post_id)
+     AND (cardinality(NEW.review_tag_ids) > 0 OR cardinality(NEW.platform_review_tag_ids) > 0) THEN
+    RAISE EXCEPTION 'Only a review opening can carry review tags' USING ERRCODE = '23514';
+  END IF;
   IF thread_kind = 'review' THEN
     IF NEW.post_id = first_post_id AND NEW.subject_ids IS DISTINCT FROM ARRAY[review_subject_id]::uuid[] THEN
       RAISE EXCEPTION 'A review revision must retain exactly its target subject' USING ERRCODE = '23514';
@@ -1694,11 +1698,11 @@ BEGIN
   END IF;
   IF ROW(NEW.route, NEW.thread_id, NEW.post_id, NEW.revision_id,
          NEW.licence, NEW.subject_ids, NEW.board_id, NEW.recorded_transaction_id, NEW.recorded_at,
-         NEW.media_ids, NEW.vote_citation)
+         NEW.media_ids, NEW.vote_citation, NEW.review_tag_ids, NEW.platform_review_tag_ids)
      IS DISTINCT FROM
      ROW(OLD.route, OLD.thread_id, OLD.post_id, OLD.revision_id,
          OLD.licence, OLD.subject_ids, OLD.board_id, OLD.recorded_transaction_id, OLD.recorded_at,
-         OLD.media_ids, OLD.vote_citation)
+         OLD.media_ids, OLD.vote_citation, OLD.review_tag_ids, OLD.platform_review_tag_ids)
      OR OLD.availability <> 'available' OR NEW.availability <> 'erased'
      OR OLD.body IS NULL OR OLD.body_sha256 IS NULL
      OR NEW.body IS NOT NULL OR NEW.body_sha256 IS NOT NULL OR NEW.search_text IS NOT NULL
@@ -6448,6 +6452,8 @@ CREATE TABLE content.revision (
     recorded_transaction_id uuid NOT NULL,
     recorded_at timestamp with time zone DEFAULT transaction_timestamp() NOT NULL,
     media_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    review_tag_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    platform_review_tag_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
     vote_citation jsonb,
     CONSTRAINT revision_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT revision_body_sha256_check CHECK ((octet_length(body_sha256) = 32)),
@@ -6460,6 +6466,7 @@ CREATE TABLE content.revision (
     CONSTRAINT revision_licence_size CHECK ((((char_length(licence) >= 1) AND (char_length(licence) <= 128)) AND ((licence ~ '^[A-Za-z0-9.+-]+$'::text) OR (licence ~ '^LicenseRef-[A-Za-z0-9.-]+$'::text)))),
     CONSTRAINT revision_media_ids_limit CHECK ((cardinality(media_ids) <= 32)),
     CONSTRAINT revision_media_routes_check CHECK (content.media_routes_match(route, media_ids)),
+    CONSTRAINT revision_review_tags_limit CHECK (((cardinality(review_tag_ids) <= 5) AND (cardinality(platform_review_tag_ids) <= 5))),
     CONSTRAINT revision_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT revision_subject_ids_limit CHECK ((cardinality(subject_ids) <= 128)),
     CONSTRAINT revision_vote_citation_check CHECK (content.valid_review_citations(vote_citation))

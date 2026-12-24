@@ -1,4 +1,6 @@
 import {
+  REVIEW_THEME_LIMIT,
+  type ReviewTheme,
   LITERARY_REVIEW_PREVIEW_LIMIT,
   literaryReaderType,
   parseSubjectReviewQuery,
@@ -95,6 +97,8 @@ export type CommunityRegion = (
       context: CommunityDisplayContext;
       reactionsAsOf: CommunityReactionFreshness;
       reviewTotal?: ReviewTotal;
+      reviewTags?: ReviewTheme[];
+      selectedReviewTagName?: string;
       entry?: CommunityEntry;
     }
 ) & { request?: CommunityRequest };
@@ -117,6 +121,34 @@ const validCursor = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= COMMUNITY_CURSOR_LIMIT;
 
 type ReviewTotal = { state: 'exact'; value: number } | { state: 'incomplete' };
+
+function tagName(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 512 && !!value.trim();
+}
+function admittedReviewTags(value: unknown, total: ReviewTotal | undefined) {
+  if (total?.state !== 'exact' || !Array.isArray(value) || !value.length || value.length > REVIEW_THEME_LIMIT) return;
+  const tags: ReviewTheme[] = [];
+  for (const tag of value) {
+    if (
+      !isRecord(tag) ||
+      typeof tag.id !== 'string' ||
+      !tagName(tag.name) ||
+      typeof tag.count !== 'number' ||
+      !Number.isSafeInteger(tag.count) ||
+      tag.count < 1 ||
+      tag.count > total.value ||
+      tags.some((other) => other.id === tag.id)
+    )
+      return;
+    try {
+      parseSubjectReviewQuery({ reviewTagId: tag.id });
+    } catch {
+      return;
+    }
+    tags.push({ id: tag.id, name: tag.name, count: tag.count });
+  }
+  return tags;
+}
 
 function admittedReviewTotal(value: unknown, returned: number): ReviewTotal | undefined {
   if (value === undefined) return;
@@ -585,6 +617,7 @@ function decodeCommunityRegion(
     if (
       read.body.sort !== expected.sort ||
       (read.body.reviewQuery !== undefined && !acknowledged) ||
+      acknowledged?.reviewTagId !== expected.reviewQuery?.reviewTagId ||
       acknowledged?.q !== expected.reviewQuery?.q ||
       acknowledged?.ratingQuestionId !== expected.reviewQuery?.ratingQuestionId ||
       acknowledged?.stars !== expected.reviewQuery?.stars
@@ -611,8 +644,14 @@ function decodeCommunityRegion(
     }
     const reviewTotal =
       expected.threadKind === 'review' ? admittedReviewTotal(read.body.reviewTotal, threads.length) : undefined;
+    const selected = expected.reviewQuery?.reviewTagId;
+    const reviewTags = !selected && !expected.cursor && admittedReviewTags(read.body.reviewTags, reviewTotal);
     return {
       state: 'ready',
+      ...(reviewTags ? { reviewTags } : {}),
+      ...(selected && tagName(read.body.selectedReviewTagName)
+        ? { selectedReviewTagName: read.body.selectedReviewTagName }
+        : {}),
       threads,
       next: read.body.next,
       context,

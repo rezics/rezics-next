@@ -5,7 +5,7 @@ import { subjectCommunityVisitReturn, subjectVisitReturn } from './subject-visit
 const communityNode = /^[A-Za-z0-9_-]{1,64}$/u;
 
 function setReviewQuery(search: URLSearchParams, request: CommunityRequest) {
-  for (const key of ['q', 'ratingQuestionId', 'stars'] as const) {
+  for (const key of ['q', 'reviewTagId', 'ratingQuestionId', 'stars'] as const) {
     const value = request.reviewQuery?.[key];
     if (value === undefined) search.delete(key);
     else search.set(key, String(value));

@@ -14399,6 +14399,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                         })[];
                         closesAt?: string;
                     };
+                    reviewTagIds?: string[];
                     voteCitation?: {
                         questionId: string;
                         units: number;
@@ -16184,6 +16185,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             subjectIds?: string[];
                             boardId?: string;
                             mediaIds?: string[];
+                            reviewTagIds?: string[];
                             voteCitation?: {
                                 questionId: string;
                                 units: number;
@@ -17964,6 +17966,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                             place: string;
                             kind: "discussion" | "review";
                             q?: string;
+                            reviewTagId?: string;
                             ratingQuestionId?: string;
                             stars?: string | number;
                             sort?: "newest" | "oldest";
@@ -17975,6 +17978,12 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                         response: {
                             200: {
                                 sort?: "newest" | "oldest";
+                                reviewTags?: {
+                                    id: string;
+                                    name: string;
+                                    count: number;
+                                }[];
+                                selectedReviewTagName?: string;
                                 reviewTotal?: {
                                     state: "exact";
                                     value: number;
@@ -17983,6 +17992,7 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                 };
                                 reviewQuery?: {
                                     q?: string;
+                                    reviewTagId?: string;
                                     ratingQuestionId?: string;
                                     stars?: number;
                                 };
@@ -38308,6 +38318,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                         })[];
                         closesAt?: string;
                     };
+                    reviewTagIds?: string[];
                     voteCitation?: {
                         questionId: string;
                         units: number;
@@ -40093,6 +40104,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             subjectIds?: string[];
                             boardId?: string;
                             mediaIds?: string[];
+                            reviewTagIds?: string[];
                             voteCitation?: {
                                 questionId: string;
                                 units: number;
@@ -41873,6 +41885,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                             place: string;
                             kind: "discussion" | "review";
                             q?: string;
+                            reviewTagId?: string;
                             ratingQuestionId?: string;
                             stars?: string | number;
                             sort?: "newest" | "oldest";
@@ -41884,6 +41897,12 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                         response: {
                             200: {
                                 sort?: "newest" | "oldest";
+                                reviewTags?: {
+                                    id: string;
+                                    name: string;
+                                    count: number;
+                                }[];
+                                selectedReviewTagName?: string;
                                 reviewTotal?: {
                                     state: "exact";
                                     value: number;
@@ -41892,6 +41911,7 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                 };
                                 reviewQuery?: {
                                     q?: string;
+                                    reviewTagId?: string;
                                     ratingQuestionId?: string;
                                     stars?: number;
                                 };

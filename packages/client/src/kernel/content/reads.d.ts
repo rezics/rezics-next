@@ -157,6 +157,8 @@ type Row = {
     board_purpose: 'discussion' | 'reviews' | null;
     pin_revision?: (typeof readBoardBatch)['~reylo']['element']['pin_revision'];
     vote_citation: StoredReviewCitations;
+    review_tag_ids?: string[];
+    platform_review_tag_ids?: string[];
     title: string | null;
     visibility: Visibility;
     security_revision: string;
@@ -183,6 +185,7 @@ type Key = {
     at: string;
     id: string;
 };
+export declare function publishedReviewTags(thread: ThreadView): ReadonlySet<string> | undefined;
 type ThreadPostSelectionWitness = Readonly<{
     interval: string;
     fullOpening: boolean;

@@ -67,7 +67,7 @@ function viaAddress(destination: URL) {
 export const Home: Story = {
   parameters: {
     reportPreview: true,
-    docs: { description: { story: 'Reviewer totals, tags and following are local Storybook samples.' } },
+    docs: { description: { story: 'Reviewer totals and following are local Storybook samples.' } },
   },
   render: () => <BookStory />,
   play: async (context) => {

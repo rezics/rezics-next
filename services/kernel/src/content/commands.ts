@@ -38,6 +38,7 @@ import { withConnection } from '../database/pool.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
 import { isStoredRatingUnit, ratingQuestionHistogramIndex } from '../rating/question-scale.ts';
+import { requireReviewTags } from './review-tags.ts';
 import { MAX_REVIEW_CITATIONS, type StoredReviewCitations } from './review-citations.ts';
 import { readVisibleRatingQuestion } from '../rating/question-directory.ts';
 import { STANDARD_QUESTION_ID } from '../rating/votes.ts';
@@ -686,6 +687,7 @@ async function appendRevision(
   transactionId: string,
   time: AuthoritativeTime,
   voteCitation: StoredReviewCitations = null,
+  reviewTagIds: string[] = [],
 ) {
   await insertRevision.run(tx, {
     route: route(value.threadId),
@@ -700,6 +702,7 @@ async function appendRevision(
     board_id: boardId,
     media_ids: [...mediaIds],
     vote_citation: voteCitation,
+    review_tag_ids: reviewTagIds,
     transaction_id: transactionId,
     at: authoritativeTimeValue(time),
   });
@@ -981,6 +984,8 @@ export async function createThread(
       if (threadKind !== 'discussion' || body.visibility === 'draft') throw new InvalidDocumentError();
       poll = normalizeCommunityPoll(body.poll);
     }
+    if (publication?.reviewTagIds !== undefined && threadKind !== 'review') throw new InvalidDocumentError();
+    await requireReviewTags({ ...dependencies, actor, deadline: context.deadline }, publication?.reviewTagIds);
     const citations = proposedReviewCitations(body);
     if (threadKind === 'review') await requireReviewQuestions(dependencies, author, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
@@ -1061,6 +1066,7 @@ export async function createThread(
         command.transactionId,
         command.time,
         citation,
+        publication?.reviewTagIds,
       );
       if (poll) await insertCommunityPoll(tx, target.route, value.threadId, poll);
       inserted.set(tx, command.transactionId);
@@ -1355,6 +1361,7 @@ async function writePostRevision(
   try {
     const replay = await probeSlowModeReplay(dependencies.pool, commandOptions, preflightAuthorization);
     if (replay) return replay;
+    await requireReviewTags({ ...dependencies, actor, deadline: context.deadline }, revision.reviewTagIds);
     const citations = proposedReviewCitations(revision);
     await requireReviewQuestions(dependencies, author, citations, context.deadline);
     const outcome = await runCommand(dependencies.pool, { ...commandOptions, authorization }, async (tx, command) => {
@@ -1409,6 +1416,14 @@ async function writePostRevision(
           revisedSubjectIdsInput[0] !== container.current.thread.review_subject_id)
       )
         throw new InvalidDocumentError('A review must retain exactly its target subject');
+      if (
+        revision.reviewTagIds !== undefined &&
+        (container.current.thread.kind !== 'review' ||
+          !isFirstPost ||
+          previous.author_account_id !== author.accountId ||
+          !expectedRevisionId)
+      )
+        throw new InvalidDocumentError('Only the author may replace tags on the observed review opening');
       const previousCitations = previous.vote_citation as StoredReviewCitations;
       let currentCitation = previousCitations;
       if (revision.voteCitation !== undefined || revision.voteCitations !== undefined) {
@@ -1437,6 +1452,7 @@ async function writePostRevision(
         command.transactionId,
         command.time,
         currentCitation,
+        revision.reviewTagIds ?? storedSubjectIds(previous.review_tag_ids),
       );
       if (
         revision.subjectIds !== undefined &&

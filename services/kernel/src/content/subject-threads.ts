@@ -1,4 +1,6 @@
 import {
+  rankReviewThemes,
+  type ReviewTheme,
   BOOK_REVIEW_QUESTION_ID,
   bookReviewStarBand,
   normalizeReviewTitle,
@@ -9,6 +11,7 @@ import {
 } from '@rezics/composition';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { ProblemError } from '../http/problem-error.ts';
+import { readReviewConcepts } from './review-tags.ts';
 import { revisionCitations } from './review-citations.ts';
 import { assertCurrentRatingQuestionSelection, resolveRatingQuestionSelection } from './review-context-eligibility.ts';
 import { accessCheck } from './access-port.ts';
@@ -23,6 +26,7 @@ import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor
 import type { KeyRing } from '../tokens/seal.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import {
+  publishedReviewTags,
   contentSourceWitness,
   ContentNotFoundError,
   readSubjectThreads,
@@ -63,6 +67,8 @@ export type SubjectThreadPage = {
   sort?: SubjectThreadSort;
   reviewQuery?: SubjectReviewQuery;
   reviewTotal?: SubjectReviewTotal;
+  reviewTags?: ReviewTheme[];
+  selectedReviewTagName?: string;
   entry: SubjectThreadEntry;
   entries: readonly SubjectThreadCardEntry[];
   reactionsAsOf: ReactionCountFreshness | null;
@@ -212,7 +218,7 @@ async function pageCandidates(
   return { candidates, anchor };
 }
 
-function matchesReview(thread: ThreadView, query: SubjectReviewQuery): boolean {
+function matchesReview(thread: ThreadView, query: SubjectReviewQuery, selectedTag: string | undefined): boolean {
   const opening = thread.firstPost;
   return (
     thread.kind === 'review' &&
@@ -220,6 +226,8 @@ function matchesReview(thread: ThreadView, query: SubjectReviewQuery): boolean {
     thread.availability === 'available' &&
     opening.availability === 'available' &&
     opening.visibility === 'published' &&
+    (query.reviewTagId === undefined ||
+      (!!selectedTag && publishedReviewTags(thread)?.has(query.reviewTagId) === true)) &&
     (query.q === undefined || matchesReviewText(thread.title, opening.body, query.q)) &&
     // The exact Subject read has already removed citations the viewer cannot read.
     ((query.ratingQuestionId === undefined && query.stars === undefined) ||
@@ -248,7 +256,8 @@ async function currentReviewTotal(
   context: ReadContext,
   initial: CandidatePage,
   selected: readonly ThreadView[],
-): Promise<SubjectReviewTotal> {
+  selectedTag: string | undefined,
+): Promise<SubjectReviewTotal & { tags?: ReviewTheme[] }> {
   const incomplete = { state: 'incomplete' } as const;
   if (input.cursor !== undefined) return incomplete;
   const now = Date.now();
@@ -263,7 +272,8 @@ async function currentReviewTotal(
       { route, id: subjectId, eligibility: subjectReadEligibility({ route, id: subjectId }) },
       { pool: dependencies.pool, deadline: bounded.deadline },
     );
-    return await withSubjectThreadPopulation<SubjectReviewTotal>(
+    const counts = new Map<string, number>();
+    const total = await withSubjectThreadPopulation<SubjectReviewTotal>(
       dependencies,
       bounded,
       subjectId,
@@ -295,7 +305,11 @@ async function currentReviewTotal(
             candidates.slice(offset, offset + REVIEW_TOTAL_BATCH).map(({ threadId }) => threadId),
           );
           for (const { value: thread } of rows) {
-            if (!thread || thread.kind !== 'review' || (input.reviewQuery && !matchesReview(thread, input.reviewQuery)))
+            if (
+              !thread ||
+              thread.kind !== 'review' ||
+              (input.reviewQuery && !matchesReview(thread, input.reviewQuery, selectedTag))
+            )
               continue;
             const previous = expected.get(thread.id);
             if (
@@ -303,6 +317,9 @@ async function currentReviewTotal(
               (!contentSourceWitness(previous) || contentSourceWitness(previous) !== contentSourceWitness(thread))
             )
               return incomplete;
+            if (!input.reviewQuery?.reviewTagId) {
+              for (const id of publishedReviewTags(thread) ?? []) counts.set(id, (counts.get(id) ?? 0) + 1);
+            }
             expected.delete(thread.id);
             count++;
           }
@@ -310,6 +327,12 @@ async function currentReviewTotal(
         return expected.size ? incomplete : { state: 'exact', value: count };
       },
     );
+    // Release the Content snapshot before asking Semantic for current exact labels.
+    if (total.state !== 'exact' || !counts.size || counts.size > 100) return total;
+    const concepts = await readReviewConcepts({ ...dependencies, ...bounded }, [...counts.keys()]);
+    const tags = rankReviewThemes(counts, concepts.name);
+    await concepts.verify();
+    return tags.length ? { ...total, tags } : total;
   } catch (error) {
     if (
       classifyUnavailability(error) ||
@@ -358,6 +381,9 @@ export async function listSubjectThreads(
   const questionId = reviewQuery?.stars === undefined ? reviewQuery?.ratingQuestionId : BOOK_REVIEW_QUESTION_ID;
   const question =
     questionId === undefined ? undefined : await resolveRatingQuestionSelection(dependencies, questionId, context);
+  const tag = reviewQuery?.reviewTagId;
+  const selection = tag ? await readReviewConcepts({ ...dependencies, ...context }, [tag]) : undefined;
+  const selectedReviewTagName = tag ? selection?.name(tag) : undefined;
   const rawLimit = limit * SCAN_FACTOR;
   const candidates = await pageCandidates(
     dependencies,
@@ -389,13 +415,23 @@ export async function listSubjectThreads(
       scanned++;
       lastScanned = batch[index]!;
       anchors.push(result.anchor);
-      if (result.value && (!reviewQuery || matchesReview(result.value, reviewQuery))) entries.push(result.value);
+      if (result.value && (!reviewQuery || matchesReview(result.value, reviewQuery, selectedReviewTagName)))
+        entries.push(result.value);
     }
   }
 
   const hasMore = scanned < candidates.candidates.length || candidates.candidates.length === rawLimit;
   const reviewTotal = input.includeReviewTotal
-    ? await currentReviewTotal(dependencies, subjectId, subjectRoute, request, context, candidates, entries)
+    ? await currentReviewTotal(
+        dependencies,
+        subjectId,
+        subjectRoute,
+        request,
+        context,
+        candidates,
+        entries,
+        selectedReviewTagName,
+      )
     : undefined;
   const conversationActivity = await selectSubjectThreadConversationActivity(
     dependencies.pool,
@@ -417,6 +453,7 @@ export async function listSubjectThreads(
       const entry = await entryPage.finish();
       finalEntry = entry.entry;
       anchors.push(...entry.anchors);
+      await selection?.verify();
       if (question) await assertCurrentRatingQuestionSelection(dependencies, question, context);
       if (
         candidates.emptyDiscussion &&
@@ -453,8 +490,14 @@ export async function listSubjectThreads(
     context: finalContext!,
     ...(input.sort ? { sort: input.sort } : {}),
     ...(reviewQuery ? { reviewQuery } : {}),
+    ...(selectedReviewTagName ? { selectedReviewTagName } : {}),
     ...(reviewTotal
-      ? { reviewTotal: composed.entries.length === entries.length ? reviewTotal : { state: 'incomplete' } }
+      ? composed.entries.length === entries.length && reviewTotal.state === 'exact'
+        ? {
+            reviewTotal: { state: 'exact' as const, value: reviewTotal.value },
+            ...(reviewTotal.tags ? { reviewTags: reviewTotal.tags } : {}),
+          }
+        : { reviewTotal: { state: 'incomplete' as const } }
       : {}),
     entry: finalEntry!,
     entries: composed.entries,

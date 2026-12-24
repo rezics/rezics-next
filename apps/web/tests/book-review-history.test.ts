@@ -76,6 +76,23 @@ test('Book Reviews consumes the exact filtered entry and restores focus to its c
   }
 });
 
+test('replacing a restored title in the same render keeps keyboard focus on its exact match', async () => {
+  const { browser, window, section, link, remember, restore } = reviewWindow();
+  try {
+    section.dataset.slot = 'review-list';
+    section.id = 'subject-community-reviews';
+    remember();
+    restore();
+    const replacement = link.cloneNode() as HTMLAnchorElement;
+    link.blur();
+    link.replaceWith(replacement);
+    await Promise.resolve();
+    expect(window.document.activeElement).toBe(replacement);
+  } finally {
+    await browser.close();
+  }
+});
+
 test('Book Reviews returns to its heading when the opening review has been withdrawn', async () => {
   const { browser, window, section, heading, link, remember, restore } = reviewWindow();
   try {

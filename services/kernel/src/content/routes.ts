@@ -1745,6 +1745,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
                 ...(query.sort ? { sort: query.sort } : {}),
                 reviewQuery: {
                   ...(query.q === undefined ? {} : { q: query.q }),
+                  ...(query.reviewTagId === undefined ? {} : { reviewTagId: query.reviewTagId }),
                   ...(query.ratingQuestionId === undefined ? {} : { ratingQuestionId: query.ratingQuestionId }),
                   ...(query.stars === undefined ? {} : { stars: query.stars as BookReviewStarBand }),
                 },
@@ -1763,6 +1764,8 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               context: page.context,
               ...(page.sort ? { sort: page.sort } : {}),
               ...(page.reviewQuery ? { reviewQuery: page.reviewQuery } : {}),
+              ...(page.reviewTags ? { reviewTags: page.reviewTags } : {}),
+              ...(page.selectedReviewTagName ? { selectedReviewTagName: page.selectedReviewTagName } : {}),
               ...(page.reviewTotal ? { reviewTotal: page.reviewTotal } : {}),
               reactionsAsOf: page.reactionsAsOf,
             };

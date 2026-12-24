@@ -889,11 +889,13 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
     }
     if (subject?.[2] === 'reviews') {
       allowed.add('q');
+      allowed.add('reviewTagId');
       allowed.add('ratingQuestionId');
       allowed.add('stars');
       // The enclosing catch rejects invalid or overlong operands before admitting the address.
       parseSubjectReviewQuery({
         q: url.searchParams.get('q') ?? undefined,
+        reviewTagId: url.searchParams.get('reviewTagId') ?? undefined,
         ratingQuestionId: url.searchParams.get('ratingQuestionId') ?? undefined,
         stars: url.searchParams.get('stars') ?? undefined,
       });

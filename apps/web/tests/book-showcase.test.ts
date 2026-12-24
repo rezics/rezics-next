@@ -115,6 +115,18 @@ test('both Book fixtures serve ten native reviews and a distinct continuation wi
   }
 });
 
+test('Atlas counts a shared author and platform theme once even beyond the first ten reviews', async () => {
+  const threads = client().subjects({ id: book.id }).threads;
+  const query = { kind: 'review', place: PAGE_GLOBAL_CONTEXT, limit: 10, reviewTotal: '1' } as const;
+  const first = await threads.get({ query });
+  const voice = first.data?.reviewTags?.find((tag) => tag.name === 'Narrative voice');
+  expect(voice?.count).toBe(4);
+  expect(first.data?.threads.map((row) => row.id)).not.toContain(bookId(1010));
+  const filtered = await threads.get({ query: { ...query, reviewTagId: voice!.id } });
+  expect(filtered.data?.threads.map((row) => row.id)).toEqual([1002, 1003, 1006, 1010].map((id) => bookId(id)));
+  expect(filtered.data?.reviewTotal).toEqual({ state: 'exact', value: 4 });
+});
+
 test('Book text search can find published titles and review bodies outside the first preview window', async () => {
   const kernel = client();
   const chamber = classicBook('dream-of-the-red-chamber');

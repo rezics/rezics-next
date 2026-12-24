@@ -479,6 +479,8 @@ function requestFor(
       url.searchParams.set('place', descriptor.place);
       if (descriptor.sort) url.searchParams.set('sort', descriptor.sort);
       if (descriptor.reviewQuery?.q !== undefined) url.searchParams.set('q', descriptor.reviewQuery.q);
+      if (descriptor.reviewQuery?.reviewTagId !== undefined)
+        url.searchParams.set('reviewTagId', descriptor.reviewQuery.reviewTagId);
       if (descriptor.reviewQuery?.ratingQuestionId !== undefined)
         url.searchParams.set('ratingQuestionId', descriptor.reviewQuery.ratingQuestionId);
       if (descriptor.reviewQuery?.stars !== undefined)

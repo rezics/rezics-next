@@ -72,7 +72,6 @@ export function BookStory({
       reviewer={atlasShowcaseReviewer}
       reviewCount={494}
       followerCount={2002}
-      tags={['Illustrated fiction', 'Harbour stories', 'Rereads']}
     >
       {page}
     </SubjectReviewProfileStory>

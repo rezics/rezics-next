@@ -137,6 +137,11 @@ export { typeListFilter, parsePublicPageFilter, validateDocumentFilters } from '
 export { typeListGeoMatch, typeListSearchOptions, type TypeListGeoMatch } from './geo-type-list.ts';
 
 export {
+  REVIEW_TAG_LIMIT,
+  REVIEW_THEME_LIMIT,
+  type ReviewTheme,
+  reviewTagIds,
+  rankReviewThemes,
   normalizeReviewTitle,
   parseSubjectReviewQuery,
   bookReviewStarBand,

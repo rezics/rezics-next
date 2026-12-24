@@ -1,3 +1,4 @@
+import { REVIEW_TAG_LIMIT } from '@rezics/composition';
 import { checkDocument, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
 import type { KernelClient } from '@rezics/client';
@@ -182,10 +183,25 @@ function validateThreadDraft(input: unknown): StartThreadInput {
       visibility !== undefined
     )
       throw new Error('Invalid review draft');
-    return { ...base, kind: 'review', subjectId, ...reviewCitationSelection(input) };
+    const tags = 'reviewTagIds' in input ? input.reviewTagIds : [];
+    if (
+      !Array.isArray(tags) ||
+      tags.length > REVIEW_TAG_LIMIT ||
+      !tags.every(isPublicationScopeId) ||
+      new Set(tags).size !== tags.length
+    )
+      throw new Error('Invalid review themes');
+    return {
+      ...base,
+      kind: 'review',
+      subjectId,
+      ...(tags.length ? { reviewTagIds: [...tags] } : {}),
+      ...reviewCitationSelection(input),
+    };
   }
   if (
     ('kind' in input && input.kind !== undefined && input.kind !== 'discussion') ||
+    'reviewTagIds' in input ||
     'voteCitation' in input ||
     'voteCitations' in input
   )

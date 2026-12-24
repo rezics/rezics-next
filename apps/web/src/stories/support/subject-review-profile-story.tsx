@@ -9,14 +9,12 @@ export function SubjectReviewProfileStory({
   reviewer,
   reviewCount,
   followerCount,
-  tags,
   children,
 }: {
   threadId: string;
   reviewer: { id: string; displayName: string };
   reviewCount: number;
   followerCount: number;
-  tags: readonly string[];
   children: ReactNode;
 }) {
   const [following, setFollowing] = useState(false);
@@ -27,7 +25,6 @@ export function SubjectReviewProfileStory({
           authorId: reviewer.id,
           reviewCount,
           followerCount: followerCount + Number(following),
-          tags,
           follow: (
             <FollowControl
               locale={getLocale()}

@@ -381,6 +381,18 @@ Keep the ordinary introduction while loading. Keep it when no translation matche
 ambiguous, the slot is cleared or suppressed, or the revision has been withdrawn. A temporary failure
 offers retry for the same revision. Changing reader, selection, language or Context retires the old read.
 
+### Review themes
+
+On any Subject with a Reviews section, show the leading [review themes](../services/kernel/src/content/README.md#review-themes)
+and their review counts on Overview and full Reviews when supplied. Keep these separate from the optional
+editorial Post and the distribution of ratings. A theme opens full Reviews for the same Subject and place,
+starting at the first window and retaining the review order, text, question and star band. Opening a review
+and going Back restores that filtered window. Clear the selected theme independently, even when its current
+name or the matching list is unavailable. On continuation retain the choice without repeating old counts.
+
+When writing a review, the author can choose up to five Concepts. Selection is optional. A theme describes
+what the author chose to tag, with no implied judgment about the work.
+
 ### Editorial review summaries
 
 A contributor can publish an independent Post about public reviews. Identify the coverage and date,
@@ -501,8 +513,8 @@ ratings population while the result window reports the admitted number of matchi
 
 Book review rows show five star marks for cited standard work ratings, preserving partial stars. The linked review retains citation provenance.
 The review card supplies author identity, media and permitted actions.
-Reviewer totals, a follow target and reader-assigned review tags are outside that card read. Atlas and Harbour Lights
-supply those examples as local Storybook data. Following in those demos updates the shown follower count for the visit.
+Atlas and Harbour Lights supply reviewer totals and a follow action only in local Storybook data.
+Following in those demos updates the shown follower count for the visit.
 Reviews use unboxed rows, a linked title, and the shared feed engagement bar. The bar reads reactions and comment
 counts from the same native card. Write controls follow that card's current advice.
 Browser Back from a review opened through the full Reviews view restores the exact title link in the current
