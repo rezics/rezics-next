@@ -205,11 +205,8 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
     );
     const reading = () => host.querySelector<HTMLElement>('[data-slot="post-reading-body"][tabindex="-1"]')!;
     const originalTargets = Array.from(reading().querySelectorAll<HTMLHeadingElement>('h1,h2,h3'));
-    const margins: string[] = [];
     const scrolls = originalTargets.map((target) => {
-      const scroll = mock(() => {
-        margins.push(target.style.scrollMarginBlockStart);
-      });
+      const scroll = mock(() => undefined);
       target.scrollIntoView = scroll;
       return scroll;
     });
@@ -222,8 +219,7 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
     expect(sections().querySelectorAll('li')).toHaveLength(3);
     await click(sections().querySelectorAll('button')[2]!);
     expect(scrolls[2]).toHaveBeenCalledTimes(1);
-    expect(margins[0]).toContain('calc(6rem');
-    expect(originalTargets[2]!.style.scrollMarginBlockStart).toBe('');
+    expect(scrolls[2]).toHaveBeenCalledWith({ block: 'start', behavior: 'instant' });
     expect(window.document.activeElement).toBe(originalTargets[2]);
     expect(window.location.hash).toBe('#post-retained');
     await click(button(m.post_sections_return()));

@@ -171,7 +171,6 @@
 @media (max-height: 28rem) {
   /* At high zoom, the pinned panels can otherwise occupy the remaining reading area. */
   [data-slot='hosted-book-reader'] [data-slot='reading-position'],
-  .book-reading-display [data-slot='post-reading-controls'],
   [data-slot='reading-content'] > .book-reading-display ~ [data-book-reader-tools] {
     position: static;
     max-block-size: none;
@@ -191,6 +190,7 @@
 
 .book-reading-display [data-slot='post-reading-controls'] {
   display: flex;
+  width: fit-content;
   align-items: center;
   gap: 0.75rem;
   margin-inline: auto;

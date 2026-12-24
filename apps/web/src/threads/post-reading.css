@@ -50,7 +50,8 @@
 }
 
 /* The thread column sets the measure. Keep the title, author, prose and actions on one edge. */
-.post-reading-frame .post-reading-body {
+.post-reading-frame .post-reading-body,
+.post-reading-frame [data-slot='post-reading-controls'] {
   max-width: none;
   margin-inline: 0;
 }
@@ -78,7 +79,11 @@
 
 .post-reading-document :is(h1, h2, h3, h4, h5, h6) {
   text-wrap: pretty;
-  scroll-margin-block-start: 6rem;
+}
+
+/* Keep direct links, reading jumps and tab navigation clear of the shell and secondary navigation. */
+.post-reading-body :where([id], [data-block-id], [tabindex], a, button, summary, h1, h2, h3, h4, h5, h6) {
+  scroll-margin-block-start: calc(var(--shell-header-height, 4rem) + 4rem);
 }
 
 .post-reading-document :is(a, figcaption, blockquote, td, th) {

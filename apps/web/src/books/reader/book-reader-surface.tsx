@@ -799,7 +799,6 @@ function BookReaderView({
                     : {})}
                   documentLanguage={page.language}
                   documentDirection={page.direction}
-                  pinDocumentTools={false}
                   readerIdentity={state}
                   isReaderCurrent={isPageCurrent}
                   wideVisitKey={JSON.stringify(page.address)}

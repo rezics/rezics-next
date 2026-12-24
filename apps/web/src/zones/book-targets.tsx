@@ -350,7 +350,6 @@ function ChapterRow(props: ChapterRowProps) {
               isReaderCurrent={() => reading?.signal.aborted === false}
               wideVisitKey={href}
               locale={locale}
-              pinDocumentTools={false}
               returnFromFootnotes
             />
           </article>

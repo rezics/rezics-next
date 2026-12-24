@@ -253,7 +253,6 @@ export function RevisionArticle({
                   language ??
                   (typeof page.revision.body.doc.attrs?.lang === 'string' ? page.revision.body.doc.attrs.lang : null)
                 }
-                {...(language ? { pinDocumentTools: false } : {})}
                 document={page.revision.body}
                 mentions={page.mentions}
                 locale={locale}

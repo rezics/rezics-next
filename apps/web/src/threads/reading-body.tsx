@@ -26,8 +26,6 @@ type ReadingProps = Omit<ComponentProps<typeof DocumentBody>, 'footnoteNavigatio
   translationRevisionId?: string;
   onFollowReference?: () => void;
   documentDirection?: 'ltr' | 'rtl' | 'auto';
-  /** A host with its own pinned reading-position controls can keep document tools in flow. */
-  pinDocumentTools?: boolean;
   /** Place a host heading beside the outline and references in a compact reading region. */
   toolsHeading?: ReactNode;
   /** The supplied source/viewer/route visit; replacing it retires equal document bytes as well. */
@@ -91,7 +89,6 @@ function ReadingVisit({
   translationRevisionId,
   onFollowReference,
   documentDirection,
-  pinDocumentTools = true,
   toolsHeading,
   returnFromFootnotes = false,
   locale = getLocale(),
@@ -225,13 +222,8 @@ function ReadingVisit({
       onFocusCapture={(event) => position.rememberFocus(event.target as HTMLElement)}
     >
       <div
-        ref={(element) => position.setControls(element)}
         data-slot="post-reading-controls"
-        className={
-          toolsHeading
-            ? 'mb-2'
-            : `mb-3 w-fit max-w-full rounded-xl bg-background p-1${pinDocumentTools ? ' sticky top-24 z-10' : ''}`
-        }
+        className={toolsHeading ? 'mb-2' : 'mx-auto mb-3 max-w-(--post-prose-measure)'}
         lang={locale}
       >
         <div className="flex max-w-full flex-wrap items-center gap-1">
