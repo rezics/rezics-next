@@ -69,6 +69,14 @@ local verifier through a same-origin form. Book uses the exact hosted reader doc
 fixed same-origin preparation document. The Website sets its own HttpOnly session cookie and redirects to the stored
 exact address. Returning without the callback cancels the pending attempt.
 
+If Android recreates the activity on cancellation and repeats the original chapter intent, the saved chapter
+still takes precedence. A new supported link or a valid sign-in callback retains its own destination.
+
+In Web Storybook, open **Book → Reader → Installed Reader → Mobile Sign In** and choose **Sign in**.
+Cancel to keep reading, complete the simulated sign-in to reread the earlier French chapter, or simulate
+withdrawal to check that the passage disappears. This exercises the Web link and reader with local fixtures.
+It does not exercise Android activity recreation, the Custom Tab, App Link, verifier or session cookie.
+
 An isolated HTTPS callback witness requires a matching Web BFF origin and an Android App Link association.
 
 ## Downloaded chapters

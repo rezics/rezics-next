@@ -81,8 +81,8 @@ public final class MainActivity extends BridgeActivity {
             if (savedPath != null && savedPath.startsWith("/")) {
                 String saved = hostedPath(webOrigin + savedPath);
                 if (startPath == null) startPath = saved;
-                else if (!pendingSignIn && !signInReturn && OfflineChapterStore.readerChapter(webOrigin, saved) != null) {
-                    // Recreation repeats the launch intent even after the reader has moved to another chapter.
+                else if (!signInReturn && OfflineChapterStore.readerChapter(webOrigin, saved) != null) {
+                    // Recreation repeats the launch intent even on cancellation from a later chapter.
                     OfflineChapterStore.Chapter launch = OfflineChapterStore.readerChapter(webOrigin, startPath);
                     if (launch != null && launch.href().equals(state.getString(LAUNCH_CHAPTER))) startPath = saved;
                 }
