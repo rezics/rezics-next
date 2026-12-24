@@ -324,7 +324,8 @@ Other admitted reactions use the labelled smile-plus picker. Chips retain the te
   has a visible row state, and the character count sits beside the details hint when space permits. The verification
   slot and submission actions follow the fields within the dialog's scroll area.
 - `Reactions` offers upvote, downvote, like, love, laugh, insightful and sad unless the caller narrows the permitted kinds. Each reader has one slot per target. `disabled` turns the chips and the React trigger off until the page has hydrated.
-- `RatingSummary` takes the aggregates the rating module returns (count, sum and histogram per population, plus the threshold) and never shows a score without its population and count. The headline is the page's own population; every other population is a labelled list and is never averaged or substituted; imported source scores follow, labelled with their source and scale. Below the threshold it shows the count, the votes still needed and why the distribution is hidden; with no votes it draws nothing.
+- `RatingBands` displays the admitted score ranges and counts shared by Subject reviews and the standard rating examples. Supply links for filtering only where a review destination exists. The caller owns scale, population and publication checks.
+- `RatingSummary` shows the headline population and its count. Use `wholePointBands` for the standard ten-point question. Other questions retain their own histogram. Keep other populations and imported scores separate. Below threshold, show the missing votes. An empty population has no score.
 - `RatingInput` is one slider over the question's scale plus a clear button. It works in displayed points and reports stored units, saves optimistically and rolls back with an announced message when saving fails.
 
 ## Identity and disclosure

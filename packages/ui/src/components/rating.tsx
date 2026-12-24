@@ -3,7 +3,9 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Slider } from '@rezics/ui/shadcn/slider';
 import { cn } from '../utils.ts';
-import { MetaLine, metaText } from './meta-line.tsx';
+import { Star } from 'lucide-react';
+import { RatingBands, type RatingBand } from './rating-bands.tsx';
+import { metaText } from './meta-line.tsx';
 
 const useSafeLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
@@ -22,6 +24,8 @@ export interface RatingScale {
   maximum: number;
   /** Stored units per displayed point; 2 shows the standard 0 to 20 units as 0 to 10 in steps of 0.5. */
   unitsPerPoint: number;
+  /** Select whole-point intervals for the standard question. Other scales retain their raw bins. */
+  wholePointBands?: boolean;
 }
 
 /** A set of people whose votes an aggregate counts. */
@@ -192,6 +196,33 @@ function Distribution({
   locale: string;
   labels: RatingLabels;
 }) {
+  if (
+    aggregate.updating ||
+    aggregate.histogram.length !== scale.maximum - scale.minimum + 1 ||
+    aggregate.histogram.some((votes) => !Number.isSafeInteger(votes) || votes < 0) ||
+    aggregate.histogram.reduce((sum, count) => sum + count, 0) !== aggregate.count
+  )
+    return null;
+  if (scale.wholePointBands) {
+    const bands: RatingBand[] = [];
+    aggregate.histogram.forEach((count, index) => {
+      const point = (scale.minimum + index) / scale.unitsPerPoint;
+      const previous = bands.at(-1);
+      if (previous && Math.max(1, Math.ceil(point)) === Math.max(1, Math.ceil(previous.max))) {
+        previous.max = point;
+        previous.count += count;
+      } else bands.push({ min: point, max: point, count });
+    });
+    return (
+      <RatingBands
+        className="flex-[1_1_32rem]"
+        bands={bands}
+        label={labels.distribution}
+        locale={locale}
+        countLabel={labels.distributionVotes}
+      />
+    );
+  }
   const peak = Math.max(1, ...aggregate.histogram);
   const first = scale.minimum / scale.unitsPerPoint;
   const last = topOf(scale);
@@ -201,7 +232,7 @@ function Distribution({
       <div aria-hidden="true" className="flex h-16 items-end gap-px">
         {aggregate.histogram.map((votes, index) => (
           <span
-            className={cn('min-w-0 flex-1 rounded-t-sm', votes > 0 ? 'bg-primary' : 'bg-border')}
+            className={cn('min-w-0 flex-1 rounded-t-sm', votes > 0 ? 'bg-brand' : 'bg-border')}
             // A vote is always visible, however small next to the peak.
             key={index}
             style={{ height: votes > 0 ? `max(${(votes / peak) * 100}%, 3px)` : '1px' }}
@@ -261,24 +292,21 @@ function Figure({
   }
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <p className="flex min-w-0 items-baseline gap-x-2">
-        <MetaLine
-          className="min-w-0 flex-1"
-          items={[
-            mean === null ? null : (
-              <span className={cn('shrink-0 font-semibold tabular-nums', large ? 'text-4xl' : 'text-base')}>
-                {number(locale, mean, [1, 1])}
-                <span className="sr-only"> {fill(labels.outOf, { max })}</span>
-              </span>
-            ),
-            <span
-              className={cn('min-w-0 text-muted-foreground text-sm [overflow-wrap:anywhere]', large && 'text-base')}
-            >
-              {countLine(locale, labels, aggregate)}
-            </span>,
-          ]}
-        />
-      </p>
+      <div className={cn('flex flex-wrap items-center gap-x-2 gap-y-1', large && 'flex-col items-start')}>
+        {mean !== null && (
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
+            <Star aria-hidden className={cn('fill-current text-brand', large ? 'size-5 sm:size-7' : 'size-4')} />
+            <strong className={cn('font-semibold tracking-tight', large ? 'text-3xl sm:text-5xl' : 'text-base')}>
+              {number(locale, mean, [2, 2])}
+            </strong>
+            <span className="sr-only"> {fill(labels.outOf, { max })}</span>
+            <span aria-hidden className="self-end pb-1 text-sm text-muted-foreground">
+              /{max}
+            </span>
+          </span>
+        )}
+        <span className="text-sm text-muted-foreground wrap-anywhere">{countLine(locale, labels, aggregate)}</span>
+      </div>
       {state === 'withheld' ? <p className="text-sm">{moreLine(locale, labels, aggregate)}</p> : null}
     </div>
   );
@@ -336,19 +364,25 @@ export function RatingSummary(props: RatingSummaryProps) {
             {fill(labels.realmContext, { population: headline.population.label })}
           </p>
         ) : null}
-        <Figure aggregate={headline} labels={labels} large locale={locale} scale={scale} />
-        {headline.updating ? (
-          <Badge className="w-fit" data-slot="rating-updating" variant="outline">
-            {labels.updating}
-          </Badge>
-        ) : null}
-        {state === 'published' ? (
-          <Distribution aggregate={headline} labels={labels} locale={locale} scale={scale} />
-        ) : state === 'withheld' ? (
-          <p className="text-muted-foreground text-sm" data-slot="rating-distribution-hidden">
-            {fill(labels.distributionHidden, { threshold: number(locale, headline.threshold, [0, 0]) })}
-          </p>
-        ) : null}
+        <div
+          className={cn('flex min-w-0 gap-3', scale.wholePointBands ? 'flex-wrap items-center sm:gap-8' : 'flex-col')}
+        >
+          <div className="min-w-0 space-y-1">
+            <Figure aggregate={headline} labels={labels} large locale={locale} scale={scale} />
+            {headline.updating ? (
+              <Badge className="w-fit" data-slot="rating-updating" variant="outline">
+                {labels.updating}
+              </Badge>
+            ) : null}
+          </div>
+          {state === 'published' ? (
+            <Distribution aggregate={headline} labels={labels} locale={locale} scale={scale} />
+          ) : state === 'withheld' ? (
+            <p className="text-muted-foreground text-sm" data-slot="rating-distribution-hidden">
+              {fill(labels.distributionHidden, { threshold: number(locale, headline.threshold, [0, 0]) })}
+            </p>
+          ) : null}
+        </div>
       </div>
 
       {aside ? (
@@ -360,7 +394,9 @@ export function RatingSummary(props: RatingSummaryProps) {
       {own === null ? null : (
         <p className="flex flex-wrap items-baseline gap-x-2 text-sm" data-slot="rating-own">
           <span className="font-medium">{labels.own}</span>
-          <span className="font-semibold tabular-nums">{number(locale, own / scale.unitsPerPoint, [0, 1])}</span>
+          <span className="font-semibold tabular-nums">
+            {number(locale, own / scale.unitsPerPoint, [2, 2])} / {number(locale, topOf(scale), [0, 1])}
+          </span>
           <span className="text-muted-foreground">{labels.ownHint}</span>
         </p>
       )}

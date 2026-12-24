@@ -116,7 +116,7 @@ export function OwnVotesInspection({
             {selected ? (
               <div id={editorId} className="mt-4" data-slot="own-vote-selected">
                 {selectedEditor}
-                <OwnRatingReviews key={pair} subjectId={entry.targetId} questionId={entry.questionId} locale={locale} />
+                <OwnRatingReviews subjectId={entry.targetId} questionId={entry.questionId} locale={locale} />
               </div>
             ) : null}
           </li>
