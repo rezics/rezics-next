@@ -18,6 +18,7 @@ export type Scenario =
   | 'emergency'
   | 'studio'
   | 'similar'
+  | 'changingShare'
   | 'offline'
   | 'downloading'
   | 'interrupted'
@@ -35,6 +36,7 @@ const desktop = id(1);
 const phone = id(2);
 const profile = id(3);
 const reader = id(4);
+export const sampleRecipient = reader;
 const vault = id(5);
 const server = 'https://vault.example.invalid';
 export const sampleRecovery = 'RV1-PREVIEW-ONLY-fictional-profile-example-X7mQ';
@@ -100,7 +102,7 @@ function studio(scenario: Scenario): View {
     revision(9, mail, { ...mailbox, secret: 'fictional-new-password', links: [otp] }, 3),
     { ...revision(10, old, retired, 5), deleted: true },
   ];
-  if (scenario === 'similar') {
+  if (scenario === 'similar' || scenario === 'changingShare') {
     edits.push(
       revision(12, id(18), {
         kind: 'login',
@@ -114,6 +116,12 @@ function studio(scenario: Scenario): View {
         username: 'client-deliveries-and-production@studio.example.invalid',
       }),
       revision(14, id(20), { kind: 'login', title: mailbox.title, url: 'https://accounts.example.invalid' }),
+    );
+  }
+  if (scenario === 'changingShare') {
+    edits.push(
+      revision(15, id(21), { kind: 'api', title: 'Deployment token', secret: 'first-sample' }),
+      revision(16, id(22), { kind: 'api', title: 'Deployment token', secret: 'second-sample' }),
     );
   }
   if (scenario === 'conflict')
@@ -500,7 +508,10 @@ export function previewClient(scenario: Scenario): Client {
   }
   function members(key: string, change: (list: Member[]) => Member[]) {
     const v = view(key);
-    replace({ ...v, directory: { ...v.directory, members: change(v.directory.members) } });
+    replace({
+      ...v,
+      directory: { ...v.directory, epoch: v.directory.epoch + 1, members: change(v.directory.members) },
+    });
   }
   async function unavailable(): Promise<never> {
     throw Error('This action needs a real Vault installation. Use only sample data in Storybook.');
@@ -666,6 +677,13 @@ export function previewClient(scenario: Scenario): Client {
       return { events, next: view(key).directory.head };
     },
     async person(key) {
+      if (scenario === 'changingShare') {
+        const archive = view(vault).heads.find((row) => row.item === id(18));
+        if (archive && archive.value.title === 'Studio mail')
+          append(vault, [
+            { item: archive.item, parents: [archive.id], value: { ...archive.value, title: 'Archive login' } },
+          ]);
+      }
       return identity(key.toLowerCase());
     },
     async enroll() {
@@ -703,10 +721,13 @@ export function previewClient(scenario: Scenario): Client {
     emergencyAudit: unavailable,
     emergency: unavailable,
     async grant(key, member) {
-      members(key, (list) => [...list.filter((m) => m.item !== member.item || m.id !== member.id), member]);
+      members(key, (list) => [
+        ...list.filter((m) => m.emergency || m.item !== member.item || m.id !== member.id),
+        member,
+      ]);
     },
     async revoke(key, recipient, item) {
-      members(key, (list) => list.filter((m) => m.id !== recipient || m.item !== item));
+      members(key, (list) => list.filter((m) => m.emergency || m.id !== recipient || m.item !== item));
     },
     startLogin: unavailable,
     finishLogin: unavailable,

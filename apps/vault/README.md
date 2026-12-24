@@ -254,11 +254,15 @@ when your host does not report screen lock.
    In **Settings** name each device, then check the name, ID and last connection before revoking access.
    Encrypted names are visible to your unlocked clients and in the history device filter. A revoked device
    can keep its offline copy. To reconnect it, approve a new pairing.
-5. Under **Access and activity**, enter the recipient's profile ID, choose one item or the vault, and compare
-   both public keys with the recipient's **Settings** over a separate channel. Editing and earlier versions are
-   independent choices. Revocation stops future delivery for the selected grant. A separate grant can still
-   provide access. When a grant changes, unrelated edits continue syncing. Choose **Recover
-   unpublished edits** to copy blocked edits and their dependent drafts into a new private vault.
+5. Under **Access and activity**, enter the recipient’s profile ID and choose one item or the entire vault.
+   For similar items, check the site, username and folder. If those also match, use **Check item ID**
+   to compare the exact item with **Version details** in **All items**.
+   Choose **Review access** and compare both public keys with the recipient’s **Settings** over a separate
+   channel. Editing and earlier versions are independent choices. If the item changes during review, close
+   and review it again. Check the result under **People with access**. Use **Check recipient ID** before
+   revoking a share. Revocation stops future delivery for that share. A separate share can still provide access.
+   When a grant changes, unrelated edits continue syncing. Choose **Recover unpublished edits**
+   to copy blocked edits and their dependent drafts into a new private vault.
 6. Under **Conflicts**, review each version and merge from a selected version or keep a deletion.
    If another edit arrives while you type, review the versions below your draft. **Keep new versions
    separate** saves your draft alongside later changes. **Merge all current versions** replaces the
