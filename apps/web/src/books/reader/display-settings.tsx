@@ -19,9 +19,9 @@ export type BookDisplay = {
   navigation: 'pinned' | 'flow';
 };
 export const defaultBookDisplay: Readonly<BookDisplay> = {
-  size: 17,
+  size: 18,
   width: 'standard',
-  face: 'sans',
+  face: 'serif',
   indent: false,
   spacing: 'auto',
   lineSpacing: 'standard',
@@ -41,7 +41,7 @@ export function parseBookDisplay(value: string | null): BookDisplay {
     return {
       size: bookTextSizes.some((size) => row.size === size) ? (row.size as number) : defaultBookDisplay.size,
       width: row.width === 'narrow' || row.width === 'wide' ? row.width : 'standard',
-      face: row.face === 'serif' ? 'serif' : 'sans',
+      face: row.face === 'sans' ? 'sans' : 'serif',
       indent: row.indent === true,
       spacing: row.spacing === 'none' ? 'none' : 'auto',
       lineSpacing: row.lineSpacing === 'relaxed' ? 'relaxed' : 'standard',

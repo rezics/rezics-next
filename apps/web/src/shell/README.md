@@ -2,6 +2,12 @@
 
 Every route uses `AppShell` from the root route. The root mounts Library's installed application boundary around the reader host, shell and route content, so the shell's current-reader consumer and route error or closed states use the same capabilities. Library owns this consumer composition; Session retains its installed reader and admission producers. The platform header presents global navigation, search and session actions. Account display controls use the existing theme, contrast and locale protocols; the shell keeps system preference listeners mounted while the menu is closed. The phone navigation and navigation drawer use the shared responsive Menu.
 
+The displayed Book reader match uses a bare main landmark for chapters and published openings.
+[Book](../books/reader/README.md#presentation) owns exit, the outline and chapter tools. Do not mount
+the global header, search, navigation, sidebar shortcut or phone clearance while reading. Match the displayed
+path and selection together because a new address can arrive while the previous page still owns focus.
+The work, chooser and Contents use normal shell navigation.
+
 ## Storybook review
 
 Browse Site Shell → Errors and Recovery → Route Errors for [unavailable](https://storybook.rezics.com/?path=/story/pages-shell-errors--unavailable),
@@ -192,9 +198,7 @@ and the hosted draft picker. Selecting the current document reaches its canvas; 
 switches reveal the existing route-owned review without discarding the draft. Keep editing returns to that canvas.
 A clean accepted open dismisses while the existing request and destination-focus owner continue. Refused/busy
 selections do not dismiss. Workspace edits only invoke this seam; editor, creation and organization form placement
-remain with their existing owners. Book outline chapter destinations and ancestor destinations explicitly admit
-both native anchors and standalone buttons, including hosted reader retirement on navigation; loading/refused
-destinations stay open. Knowledge placement and return Links use Menu's physical link behavior and retain their
+remain with their existing owners. Knowledge placement and return Links use Menu's physical link behavior and retain their
 existing route/history and departure guards; a current-document placement focuses the existing main canvas without
 requiring a path change. Branch disclosure, paging, More, Retry and organization controls remain in navigation.
 Document rows select their canvas; publication inclusion choices belong to the central publication section.
@@ -278,7 +282,7 @@ check exercises the same entries through the rail, drawer and bottom tabs.
 | Move between site areas                      | `ShellContent` and `TopBar` mount the same shell around all production routes. `NavigationEntries` owns placement and admission. `ShellPathLink` owns activation for ordinary destinations across surfaces.           | App Shell and Global Destinations stories cover session states, current destinations and the routed entrances.                                                                                  |
 | Resume search from the header                | `TopBar` embeds `ShellSearch`; the root installs `RecentSearchBinding` around the header and outlet. Search owns the composer, filters, results page and its return state.                                   | Keep the single header slot and shared search binding in place. Search owns migrations inside the composer or results.                                                                          |
 | Browse or return within a Zone               | `ZoneShell`, mounted by the Zone routes, supplies `SecondaryNavigation` with admitted links, branch tree, branding, breadcrumb trail and the header search preset. The shell holds the compact slot and search mount. | Breadcrumb visibility defaults to off. Zone owns where an authored hierarchy should be shown and which ancestors are disclosed. Its branch and list-return stories remain the acceptance entry. |
-| Switch workspace documents                   | Book Reader, Studio and Knowledge use `ShellContextNavigation`. The Contextual Selection stories cover keyboard selection, draft retention and consumer-owned focus.                                                  | Keep workspace selection and departure in the consumer. The shell continues to move the one admitted region between the desktop rail and phone drawer.                                          |
+| Switch workspace documents                   | Studio and Knowledge use `ShellContextNavigation`. The Contextual Selection stories cover keyboard selection, draft retention and consumer-owned focus.                                                  | Keep workspace selection and departure in the consumer. The shell continues to move the one admitted region between the desktop rail and phone drawer.                                          |
 | Return to a specific item or recover a route | Inbox, Library, Zone, Knowledge and Board retain their own return state, admitted addresses and focus restoration. The root Pending and RouteState stories cover preparation, closed, missing and failure outcomes.   | Keep page-specific return and recovery controls at their current owners. A global Back control cannot reconstruct a page's selected window or retry permission.                                 |
 
 Selected source comparison: experiment `7c041ee376` supplied the phone session/return behavior and path-change focus

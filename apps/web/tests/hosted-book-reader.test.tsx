@@ -445,7 +445,7 @@ test('a rejected outline source can be retried without replacing the current cha
   source.read.mockImplementationOnce(async () => {
     throw new Error('Standalone source disconnected');
   });
-  await click(button(m.book_reader_root()));
+  await click(button(m.book_reader_expand_outline()));
   expect(host.querySelector('article') === article).toBe(true);
   expect(host.textContent).toContain(m.book_reader_unavailable());
   const failed = source.read.mock.calls.at(-1)![0];
@@ -515,7 +515,7 @@ test('a direct exact chapter explicitly reveals root and nested branches without
   await mount(source, chapter);
   const article = await waitForReader(() => host.querySelector('article'), 'exact chapter body');
   expect(source.read).toHaveBeenCalledTimes(1);
-  await click(button(m.book_reader_root()));
+  await click(button(m.book_reader_expand_outline()));
   expect(source.read).toHaveBeenCalledTimes(2);
   expect(source.read.mock.calls[1]![0].address).toEqual({ ...book.contents(), selection: chapter.selection });
   expect(host.querySelector('article')).toBe(article);
@@ -1208,7 +1208,7 @@ test('native host uses the admitted current title with frozen exact targets and 
     visit.address,
   );
   await waitForChapter('The keeper opened the eastern shutters.');
-  expect(host.querySelector('header > p')?.textContent).toBe(title!);
+  expect(host.querySelector('header p > bdi')?.textContent).toBe(title!);
   const current = await api.catalogue(ids.catalogue, { kind: 'publication' });
   if (current.state !== 'ready') throw new Error('Expected current publication');
   for (const refused of [
@@ -1348,7 +1348,7 @@ test('the chapter toolbar returns to the exact selection, keeps local adjustment
   const tools = toolbar.querySelector<HTMLDetailsElement>('[data-slot="chapter-tools"]')!;
   expect(tools.open).toBe(false);
   await click(tools.querySelector('summary')!);
-  const contents = toolbar.querySelector<HTMLAnchorElement>('a')!;
+  const contents = tools.querySelector<HTMLAnchorElement>('a')!;
   expect(contents.textContent).toBe(m.book_reader_contents());
   expect(Object.fromEntries(new URL(contents.href).searchParams)).toEqual(
     hostedBookSearch({ ...origin, selection: chapter.selection }),
@@ -1364,7 +1364,7 @@ test('the chapter toolbar returns to the exact selection, keeps local adjustment
   expect(settings.open).toBe(false);
   expect(document.activeElement).toBe(summary);
   expect(host.querySelector('article')).toBe(body);
-  expect(body.dataset.size).toBe('18');
+  expect(body.dataset.size).toBe('19');
   expect(source.read).toHaveBeenCalledTimes(1);
   expect(host.querySelector('a[href="/en/interactive"]')).not.toBeNull();
   await act(async () => book.replace());
@@ -1392,7 +1392,7 @@ test('a deep trail discloses the middle links without rereading and keeps the ro
   });
   await mount(source, address, { hrefForAddress: (target) => hostedBookAddressHref(target, 'en') });
   const body = await waitForChapter('The keeper opened the eastern shutters.');
-  const trail = host.querySelector('header nav')!;
+  const trail = host.querySelector('[data-slot="chapter-outline"] nav')!;
   const panel = trail.querySelector<HTMLDetailsElement>('details')!;
   const root = trail.querySelector<HTMLAnchorElement>('a')!;
   expect(new URL(root.href).searchParams.get('preferred')).toBe('de,fr');
@@ -1403,7 +1403,7 @@ test('a deep trail discloses the middle links without rereading and keeps the ro
   expect(panel.open).toBe(true);
   expect(panel.querySelectorAll('a')).toHaveLength(2);
   expect(source.read).toHaveBeenCalledTimes(1);
-  await click(button(m.book_reader_root()));
+  await click(button(m.book_reader_expand_outline()));
   expect(source.read.mock.calls[1]![0].address.languagePreference).toEqual(languagePreference);
   expect(host.querySelector('article')).toBe(body);
 });
@@ -1531,7 +1531,7 @@ test('the default production route reads native contents and exact chapters, the
     });
     await settle();
     expect(sourceReads).toHaveLength(beforeBack + 2);
-    expect(host.querySelector('header > p')?.textContent).toBe(title);
+    expect(host.querySelector('header p > bdi')?.textContent).toBe(title);
     expect(sourceReads.at(-1)?.address).toEqual(await book.chapter(true));
     await click(button(m.book_reader_contents()));
     expect(sourceReads.at(-1)?.address).toEqual({
@@ -2869,11 +2869,10 @@ test('the mounted chooser rereads exact sparse, previous, retry, first and selec
     await click(selected);
     expect(publicationReads).toBe(1);
     expect(host.textContent).toContain('Part I · The journey');
-    for (const anchor of host.querySelectorAll<HTMLAnchorElement>('header a')) {
-      expect(new URL(anchor.href).searchParams.get('catalogueCursor')).toBe(illustrativeBookLastCursor);
-    }
     const beforeReturn = cursors.length;
-    await click(link(m.book_reader_catalogues_return()));
+    const returnLink = link(m.book_reader_catalogues_return());
+    expect(new URL(returnLink.href).searchParams.get('cursor')).toBe(illustrativeBookLastCursor);
+    await click(returnLink);
     expect(cursors).toHaveLength(beforeReturn + 1);
     expect(cursors.at(-1)).toBe(illustrativeBookLastCursor);
     expect(document.activeElement).toBe(host.querySelector('li a'));
@@ -2948,8 +2947,8 @@ test('Book reading display persists locally without replacing exact content or r
   const article = await waitForChapter('The keeper opened the eastern shutters.');
   const document = article.querySelector('.post-reading-document');
   const content = document?.innerHTML;
-  expect(article.dataset.size).toBe('17');
-  expect(article.dataset.face).toBe('sans');
+  expect(article.dataset.size).toBe('18');
+  expect(article.dataset.face).toBe('serif');
   expect(article.dataset.lineSpacing).toBe('standard');
   expect(article.dataset.paragraphSpacing).toBe('standard');
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
@@ -2957,7 +2956,7 @@ test('Book reading display persists locally without replacing exact content or r
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
   await click(host.querySelector<HTMLButtonElement>(`button[aria-label="${m.book_reader_display_larger()}"]`)!);
   await click(button(m.book_reader_display_narrow()));
-  await click(button(m.book_reader_display_serif()));
+  await click(button(m.book_reader_display_sans()));
   await click(button(m.book_reader_display_indent()));
   const displayGroup = (title: string) =>
     [...host.querySelectorAll('fieldset')].find((fieldset) => fieldset.querySelector('legend')?.textContent === title)!;
@@ -2971,9 +2970,9 @@ test('Book reading display persists locally without replacing exact content or r
   await click(relaxed(m.book_reader_display_paragraph_spacing()));
   expect(article.dataset.paragraphSpacing).toBe('relaxed');
   expect(article.dataset.spacing).toBe('auto');
-  expect(article.dataset.size).toBe('18');
+  expect(article.dataset.size).toBe('19');
   expect(article.dataset.width).toBe('narrow');
-  expect(article.dataset.face).toBe('serif');
+  expect(article.dataset.face).toBe('sans');
   expect(article.dataset.indent).toBe('true');
   expect(article.querySelector('.post-reading-document')).toBe(document);
   expect(document?.innerHTML).toBe(content);
@@ -3001,9 +3000,9 @@ test('Book reading display persists locally without replacing exact content or r
   client.clear();
   host.remove();
   await mount(source, address);
-  expect((await waitForChapter('The keeper opened the eastern shutters.')).dataset.size).toBe('18');
+  expect((await waitForChapter('The keeper opened the eastern shutters.')).dataset.size).toBe('19');
   expect(host.querySelector('article')?.dataset.width).toBe('narrow');
-  expect(host.querySelector('article')?.dataset.face).toBe('serif');
+  expect(host.querySelector('article')?.dataset.face).toBe('sans');
   expect(host.querySelector('article')?.dataset.lineSpacing).toBe('relaxed');
   expect(host.querySelector('article')?.dataset.paragraphSpacing).toBe('relaxed');
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
@@ -3011,8 +3010,8 @@ test('Book reading display persists locally without replacing exact content or r
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('flow');
   await click(button(m.book_reader_show_controls()));
   expect(host.querySelector('[data-reading-mode]')?.getAttribute('data-reading-mode')).toBe('pinned');
-  expect(host.querySelector('article')?.dataset.size).toBe('17');
-  expect(host.querySelector('article')?.dataset.face).toBe('sans');
+  expect(host.querySelector('article')?.dataset.size).toBe('18');
+  expect(host.querySelector('article')?.dataset.face).toBe('serif');
   expect(host.querySelector('article')?.dataset.lineSpacing).toBe('standard');
   expect(host.querySelector('article')?.dataset.paragraphSpacing).toBe('standard');
   expect(JSON.stringify(admitted.exactDocument)).toBe(original);

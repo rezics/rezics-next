@@ -79,6 +79,7 @@ function BookReaderRoute() {
         />
       </>
     );
+  const chapter = visit.state === 'ready' && visit.address.kind === 'chapter';
   const navigation = hostedBookNavigationForRouter(
     router,
     client,
@@ -88,8 +89,9 @@ function BookReaderRoute() {
   const subjectId = visit.state === 'ready' ? visit.subjectId : undefined;
   return (
     <>
-      {downloads}
+      {!chapter && downloads}
       <HostedBookVisitView
+        chapterDownloads={chapter && downloads}
         visit={visit}
         responseVersion={responseVersion}
         navigation={navigation}

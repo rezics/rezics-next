@@ -55,7 +55,7 @@ export const PublicationSelection: Story = {
 export const GuestTraversal: Story = {
   ...PublicationSelection,
   tags: ['!dev', 'interaction'],
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await expect(
       await canvas.findByRole('heading', { level: 1, name: m.book_reader_catalogues_heading() }),
     ).toBeVisible();
@@ -68,6 +68,11 @@ export const GuestTraversal: Story = {
     const chapterReady = async (number: number) => {
       const title = await canvas.findByRole('heading', { level: 1, name: chapterTitle(number) });
       await expect(title).toBeVisible();
+      await expect(
+        canvasElement.querySelector('[data-phone-navigation], [data-shell-header], [data-shell-desktop-navigation]'),
+      ).toBeNull();
+      const outline = canvas.getByText(m.book_reader_outline(), { selector: 'summary span' }).closest('summary')!;
+      await userEvent.click(outline);
       const trail = canvas.getByRole('navigation', { name: m.book_reader_context() });
       const links = [...trail.querySelectorAll('a')];
       await expect(links.map((link) => link.textContent)).toEqual([
@@ -75,6 +80,7 @@ export const GuestTraversal: Story = {
         catalogueStressVolume(1),
         catalogueStressPartLabel(1),
       ]);
+      await userEvent.click(outline);
       await expect(await canvas.findByRole('article')).toBeVisible();
     };
     await chapterReady(1);
@@ -84,6 +90,7 @@ export const GuestTraversal: Story = {
     await chapterReady(2);
     await expect(canvas.queryByRole('button', { name: m.book_reader_checkpoint_save() })).toBeNull();
     await expect(canvas.queryByText(m.book_reader_bookmarks())).toBeNull();
+    await userEvent.click(canvas.getByText(m.book_reader_tools(), { selector: 'summary span' }).closest('summary')!);
     const contents = canvas.getByRole('link', { name: m.book_reader_contents() });
     const origin = new URL(contents.getAttribute('href')!, window.location.origin);
     await expect(origin.searchParams.get('view')).toBe('contents');
@@ -96,6 +103,7 @@ export const GuestTraversal: Story = {
       current: 'location',
     });
     await waitFor(() => expect(selected).toHaveFocus());
+    await expect(canvasElement.querySelector('[data-shell-header]')).toBeVisible();
     await expect(new URL(selected.getAttribute('href')!, window.location.origin).searchParams.get('occurrence')).toBe(
       origin.searchParams.get('occurrence'),
     );

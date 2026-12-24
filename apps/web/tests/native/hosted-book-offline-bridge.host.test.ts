@@ -87,9 +87,9 @@ nativeTest(
         await summary.waitFor({ state: 'visible' });
         if ((await library.getAttribute('open')) === null) await summary.click();
       };
+      await page.locator('[data-slot="chapter-tools"] > summary').click();
       await openLibrary();
       await empty.waitFor();
-      await page.locator('[data-slot="chapter-tools"] > summary').click();
       await page.getByRole('button', { name: 'Download chapter', exact: true }).click();
       await page.getByText('Chapter downloaded on this device.', { exact: true }).waitFor();
       await library.getByText(fixture.manifest.publicationTitle, { exact: true }).waitFor();

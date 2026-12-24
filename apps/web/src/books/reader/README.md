@@ -345,49 +345,46 @@ current parent absent from the frozen release may be unavailable; no alternative
 
 ## Presentation
 
-Decision: use one restrained reading column, linked work/part breadcrumbs and an expandable Book outline in the main
-Shell navigation through `ShellContextNavigation({ label, children })`. Shell owns placement, responsive disclosure
-and fallback outside its provider; Book supplies its actual outline consumer, never a second sidebar. Chapter titles
-open their exact body in the center. Container disclosure buttons expand in place with truthful `aria-expanded` and
-`aria-controls`; Enter/Space and direction-aware horizontal arrows operate them. Containers with a body retain
-separate Read and expansion controls. Current
-selection remains visible and focusable; sparse windows keep their exact More/Retry operands. The chapter uses
-Content's existing multilingual prose measure, outline, wide blocks and anchor renderer. Compact chapter navigation
-can be pinned or unpinned without changing the body, focus or saved position. The choice persists as a device-local
-display preference, defaults to pinned when absent, and stays unchanged when typography is reset. The primary
-chapter navigation and display controls use larger targets on narrow screens. Unpinned navigation shows full neighbour
-titles. Pinned navigation keeps their full accessible names.
+A chapter or a published opening is a reading destination. The [shell](../../shell/README.md) keeps its session
+and appearance providers but omits its header, search, sidebar, drawer, phone tabs and their clearance.
+The chooser, Contents and the work remain browsing destinations. Android's hosted WebView uses this same
+boundary. Its packaged offline reader already mounts the reading surface directly.
 
-Keep the first passage visible at 390 px. A single bar below the heading keeps **Save position** and
-**Continue reading** within reach when available. Its pinned placement below the app header also applies to
-anonymous and offline chapters. The shared Outline and References then stay in the document flow. Unpinning
-lets the bar scroll away. **Saved position** opens the chapter title and Clear in one step. The same title
-describes **Continue reading** and appears beside it in contents and in the chapter. On phones, the trail
-keeps the root and immediate parent visible and folds intermediate parts into a disclosure.
-A pending, uncertain or conflicting action shows the original
-request and the last observed position together. A confirmed save or clear announces its result once.
-Progress extensions follow the body and fail independently.
+A chapter opens with a single reader bar, the publication and served language when supplied, and a centered
+chapter title. Show an identical title once. Keep the article in the shared multilingual renderer with its
+measured prose, wide blocks, sections, references and authored anchors. The first passage should be visible
+at 360 px. **Back to work** retains the admitted public return, including its window and row. Otherwise the
+arrow leads back to the publication chooser when available or to Books on a direct visit.
 
-The reading header groups the publication and path above the exact chapter title. An identical title appears once.
-With more than two ancestors, keep the root and nearest parent visible and disclose the intervening links in order. Contents opens the originating
-window with its selected occurrence. All contents opens the publication root with the same language preference.
-The toolbar supplies a canonical Contents link when the host has a destination. The footer action uses the reader's
-retained position. Both preserve keyboard return to the selected row. Branch expansion stays local to the outline.
-These are destinations and disclosures. The reader has no peer tab strip. Embedded controls, including authored
-tab lists and input methods, keep their own arrow keys.
+**Outline** opens the chapter path, selection and expandable branches inside the reader. Keep the root and
+nearest parent accessible and fold intermediate ancestors on phones or deep paths. **All contents** opens the
+publication root with the same language preference. On direct entry **Expand outline** reads its root in place.
+Use Enter, Space or direction-aware arrows on branch controls. Containers with a body keep separate Read and
+expand actions. Keep the current selection focusable and preserve the precise operands of More and Retry.
 
-**Tools** groups reading appearance, language selection, chapter search, named bookmarks, pinning and
-available publication actions. Show the served language with the publication when supplied. Keep discussion,
-source Post, share and report actions beside the end of the text. **Library reading progress** follows the
-chapter only when the host supplies an action or recovery. Starting a session is a separate explicit choice.
+**Tools** includes the canonical Contents link, appearance, language, chapter search, named bookmarks, pinning
+and available publication actions. An online guest can sign in from here and return to this reading address.
+Native hosts expose their download list here while reading online. The footer's Contents action and the Tools
+link return to the originating window and restore keyboard focus to the selected occurrence when present.
+Embedded controls, text selection and input methods keep their arrow keys.
 
-Escape returns from an open disclosure to its summary without erasing edits. Closing Tools suspends chapter
-search and closes nested panels. Reopening a bookmark list rechecks its source. Account bookmarks group the
-selected chapter separately from other bookmarks in this edition. Device bookmarks describe the book on this
-device. The pinned region scrolls within a bounded height so an open list leaves text visible. At short viewport heights the controls move into the document flow.
-On narrow screens pinned chapter steps use arrows with full accessible names, and an unavailable step retains an
-explanation. The percentage describes the visible extent of this article. It changes neither the checkpoint nor
-Library progress.
+The bar keeps **Save position** and **Continue reading** within reach. The saved title describes Continue
+and appears in Contents, on wide screens and in **Saved position** with Clear. A failed checkpoint read has
+one alert-marked Retry action with the explanation as its accessible description. Keep uncertain or conflicting
+writes visible with the original request and last observation. Announce a confirmed save or clear once.
+Keep discussion, the source Post, share and report at the end of the text. Library progress appears there
+only for an available action or recovery. Starting a session is explicit.
+
+Opening a panel uses the bar's space and leaves reading controls mounted. Escape returns focus to the
+disclosure without erasing drafts. Closing Tools suspends chapter search and closes nested panels.
+Reopening a bookmark list rechecks its source. Account bookmarks group this chapter separately from other
+bookmarks in the edition. Device bookmarks describe this book on this device.
+
+Navigation defaults to pinned. A local choice can let the bar and chapter steps scroll away, independently
+of resetting typography. The pinned panel scrolls within a bounded height. At short viewport heights controls
+flow with the text. On phones use large touch targets, with arrow icons and full accessible names for the
+pinned steps. Unpinned steps include neighbour titles. Explain an unavailable step. The percentage describes
+only the visible extent of the article and changes neither the checkpoint nor Library progress.
 
 Print, EPUB, native download and [interactive reading](../../narrata/README.md) use only their respective offers.
 Keep server-supplied links usable during initial rendering. A refused or retired reading drops the offered actions
@@ -456,8 +453,7 @@ An admitted online reader visit validates the address through the existing Subje
 return grammar and retains the originating locale, cursor and row focus across interface language changes. That
 address travels independently of `returnParent`, `returnCursor` and chooser return. The Subject route checks access
 again on return. An invalid work return is discarded and the exact chapter can still open. Studio supplies exact
-public release links from its publication surface. The reader uses Shell context navigation and Library
-checkpoints through their installed ports.
+public release links from its publication surface. The reader owns its outline and uses the installed Library checkpoint port.
 
 [ContentsPagination](contents-pagination.tsx) renders Previous, First, More and Retry for the reader outline
 and standalone publication chooser. The route supplies links with exact continuation addresses. The reader outline keeps
@@ -482,8 +478,7 @@ passage reopens the original release and chapter through normal Content admissio
 matches that address, and the one-time focus intent retires on unrelated navigation or session replacement.
 
 Keyboard navigation focuses the heading while its original focus intent remains. Pointer activation never schedules
-a focus transfer. Contents return focuses the selected occurrence where present. Choosing
-a shared search/header control during navigation or moving focus during a request cancels the transfer. Arrow
+a focus transfer. Contents return focuses the selected occurrence where present. Moving focus during a request cancels the transfer. Arrow
 navigation stays inside the reading region, mirrors the document direction, and respects text selection, editable
 and interactive controls, modifiers, held keys and input methods. Controls wrap at the official control size and keep phone safe
 area spacing; the document's language/direction is independent of the interface locale. Eight launch locales cover
@@ -514,11 +509,11 @@ renderer keeps authored IDs on code and table defaults or caller-output wrappers
 and restore its existing block identity together with its authored language and direction.
 
 `checkpoint-position.ts` binds capture and restoration to one current page and its article ref. Save scans that
-article once, below the app header and any visible checkpoint controls, choosing the innermost block at the viewport's reading edge or
+article once, below the visible checkpoint controls, choosing the innermost block at the viewport's reading edge or
 the first visible block below it. It does not scan the global document or retain an anchor index. The initial private
 checkpoint observation may restore once, after the renderer mounts, only when the prepared viewer remains current,
 resume is available, catalogue, release, occurrence, language, source, revision and digest match the admitted body, and its anchor exists
-and is rendered. Restoration scrolls instantly below the header and any pinned checkpoint controls without focusing. User wheel, touch, pointer,
+and is rendered. Restoration scrolls instantly below any pinned checkpoint controls without focusing. User wheel, touch, pointer,
 scroll-key input or a changed viewport cancels the pending restoration; ordinary initial navigation focus settles
 before the restore frame. Missing/hidden anchors, old null positions and stale exact coordinates leave normal
 chapter navigation usable. No observer waits for a missing anchor and later readback never moves the reader.
@@ -568,7 +563,7 @@ current access. The chapter, checkpoint and device controls have independent lif
 ## Reading display and parity
 
 Decision: Book-owned appearance controls change only scoped CSS, retaining the shared renderer and exact admitted
-Document object. Text size includes 12–32 px, with the incumbent 17 px default; line width, serif/sans, paragraph
+Document object. Text defaults to 18 px serif and supports 12–32 px. Line width, serif/sans, paragraph
 indent, CJK spacing and line breaking are explicit local choices. A versioned, bounded, validated browser value
 contains display fields only. Storage denial keeps the visit usable and reports that choices cannot persist.
 SSR starts with defaults; the client restores once. No account preference, body, position, identity, native request
@@ -627,7 +622,7 @@ expanded branches, at most 20 per branch. The visit keeps one center chapter in 
 Each chapter's canonical link and originating contents position use the page which actually revealed that occurrence;
 reused body bytes never merge distinct placements. Selected state compares the publication, occurrence and exact
 body. A direct chapter entry shows only its admitted current chapter and bounded ancestors until an explicit
-All contents read, which reveals the root without replacing the body. Ordinary chapter/contents navigation may retain the outline; Back/Forward still prepares admission
+**Expand outline** request reveals the root without replacing the body. Ordinary chapter/contents navigation may retain the outline; Back/Forward still prepares admission
 and rereads the exact URL. The compatibility coordinate window retains at most eight observed predecessor operands;
 it does not drive append or expansion. Failed/withheld admission, chooser entry, source retirement, publication/current release/structure, locale, session,
 viewer/credential replacement, pagehide and departure discard all branches, pending reads and focus. A same-address

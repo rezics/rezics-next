@@ -8,7 +8,6 @@ import { ChapterContentsList, ChapterContentsRow } from './chapter-contents-list
 import { ContentsPagination } from './contents-pagination';
 import { BOOK_OUTLINE_WINDOW_SIZE } from './outline-state';
 import { sameSelection, type BookContentsAddress, type BookPage, type BookSelection } from './source';
-import { useShellContextNavigationSelection } from '../../shell/contextual-navigation';
 
 const control = 'ui-control-sm text-start';
 type OutlineProps = {
@@ -21,27 +20,7 @@ type OutlineProps = {
 };
 type BranchAction = (parent: string | null, action: () => void, keyboard: boolean, rowIndex?: number) => void;
 
-/** This content is placed in the existing main navigation by ShellContextNavigation. */
 export function BookOutlineView({ reader, locale, page, selection, destination, registerRow }: OutlineProps) {
-  const selectNavigation = useShellContextNavigationSelection(reader);
-  const pageSnapshot = reader.getSnapshot();
-  const admittedSelection = useRef(false);
-  // This wrapper covers only deliberate destinations, including standalone button renderers.
-  const documentDestination: BookDestination = (address, title, extra) => (
-    <div
-      data-menu-navigation-selection
-      onClickCapture={() => {
-        admittedSelection.current =
-          reader.current() && reader.getSnapshot() === pageSnapshot && pageSnapshot.state !== 'loading';
-      }}
-      onClick={(event) => {
-        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-        selectNavigation(admittedSelection.current && (!reader.current() || reader.getSnapshot() !== pageSnapshot));
-      }}
-    >
-      {destination(address, title, extra)}
-    </div>
-  );
   const outline = reader.outline;
   const snapshot = useSyncExternalStore(outline.subscribe, outline.getRootSnapshot, outline.getRootSnapshot);
   const options = { locale: locale as never };
@@ -134,7 +113,7 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
         <nav aria-label={m.book_reader_contents({}, options)}>
           <OutlineBranch
             {...{ reader, locale, selection, registerRow, request }}
-            destination={documentDestination}
+            destination={destination}
             parent={snapshot.root}
             registerRegion={(parent, element) => {
               if (element) regions.current.set(parent, element);
@@ -144,11 +123,6 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
         </nav>
       ) : page?.kind === 'chapter' ? (
         <nav aria-label={m.book_reader_contents({}, options)} className="grid gap-1">
-          {page.ancestors.map((ancestor) => (
-            <div key={ancestor.occurrenceId}>
-              {documentDestination(ancestor.contents, <bdi>{ancestor.title}</bdi>, { appearance: 'breadcrumb' })}
-            </div>
-          ))}
           <Button
             size="sm"
             variant="ghost"
@@ -172,7 +146,7 @@ export function BookOutlineView({ reader, locale, page, selection, destination, 
             }
           >
             <ListTree aria-hidden="true" className="size-4 shrink-0" />
-            {m.book_reader_root({}, options)}
+            {m.book_reader_expand_outline({}, options)}
           </Button>
         </nav>
       ) : null}

@@ -297,71 +297,72 @@ function BookJourney({
       </>
     );
   };
+  const surface = (
+    <div className="min-w-0">
+      {address ? (
+        <HostedBookReader
+          address={address}
+          source={runtime.source}
+          readingIdentity={runtime.book}
+          credentialMode={signedIn ? 'session' : 'anonymous'}
+          locale={getLocale()}
+          hrefForAddress={(target, origin) =>
+            hostedBookAddressHref(
+              target,
+              getLocale(),
+              origin ?? (address.kind === 'contents' ? address : contentsReturn),
+            )
+          }
+          contentsReturn={contentsReturn}
+          contentsNavigation={runtime.navigation.contents}
+          onNavigate={(target, origin, focus) => {
+            runtime.navigation.captureFocus(focus);
+            setFocusOnRead(runtime.navigation.focusOnRead());
+            setContentsReturn(origin);
+            setAddress(target);
+          }}
+          {...(focusOnRead ? { focusOnRead } : {})}
+          {...(chapterTools || checkpoint === 'unavailable'
+            ? {
+                renderProgress: (_page: BookChapterPage, current: () => boolean) => (
+                  <IllustrativeProgress current={current} />
+                ),
+              }
+            : {})}
+          {...(chapterTools
+            ? {
+                renderDiscussion: (page: BookChapterPage, current: () => boolean) => (
+                  <HostedBookDiscussion
+                    address={page.address}
+                    origin={storyBookmarkOrigin}
+                    locale={getLocale()}
+                    viewer={storyViewer}
+                    isCurrent={current}
+                    navigate={(href) => {
+                      setDiscussion(href);
+                    }}
+                  />
+                ),
+              }
+            : {})}
+          {...(signedIn ? { renderCheckpoint } : {})}
+          {...(chapterTools ? { renderBookmarks } : {})}
+        />
+      ) : (
+        <p role="status">{m.book_reader_loading()}</p>
+      )}
+      {discussion ? <a href={discussion}>{m.subject_discussion()}</a> : null}
+      {replaceAdmission && (
+        <Button variant="outline" onClick={() => runtime.book.replace()}>
+          Replace publication / target / viewer admission
+        </Button>
+      )}
+    </div>
+  );
   return (
     <PatternStory visitor={signedIn ? 'Signed In' : 'Signed Out'} path={`/books/${illustrativeBookIds.catalogue}/read`}>
       <QueryClientProvider client={runtime.client}>
-        <AppShell communities={null}>
-          <div className="min-w-0">
-            {address ? (
-              <HostedBookReader
-                address={address}
-                source={runtime.source}
-                readingIdentity={runtime.book}
-                credentialMode={signedIn ? 'session' : 'anonymous'}
-                locale={getLocale()}
-                hrefForAddress={(target, origin) =>
-                  hostedBookAddressHref(
-                    target,
-                    getLocale(),
-                    origin ?? (address.kind === 'contents' ? address : contentsReturn),
-                  )
-                }
-                contentsReturn={contentsReturn}
-                contentsNavigation={runtime.navigation.contents}
-                onNavigate={(target, origin, focus) => {
-                  runtime.navigation.captureFocus(focus);
-                  setFocusOnRead(runtime.navigation.focusOnRead());
-                  setContentsReturn(origin);
-                  setAddress(target);
-                }}
-                {...(focusOnRead ? { focusOnRead } : {})}
-                {...(chapterTools || checkpoint === 'unavailable'
-                  ? {
-                      renderProgress: (_page: BookChapterPage, current: () => boolean) => (
-                        <IllustrativeProgress current={current} />
-                      ),
-                    }
-                  : {})}
-                {...(chapterTools
-                  ? {
-                      renderDiscussion: (page: BookChapterPage, current: () => boolean) => (
-                        <HostedBookDiscussion
-                          address={page.address}
-                          origin={storyBookmarkOrigin}
-                          locale={getLocale()}
-                          viewer={storyViewer}
-                          isCurrent={current}
-                          navigate={(href) => {
-                            setDiscussion(href);
-                          }}
-                        />
-                      ),
-                    }
-                  : {})}
-                {...(signedIn ? { renderCheckpoint } : {})}
-                {...(chapterTools ? { renderBookmarks } : {})}
-              />
-            ) : (
-              <p role="status">{m.book_reader_loading()}</p>
-            )}
-            {discussion ? <a href={discussion}>{m.subject_discussion()}</a> : null}
-            {replaceAdmission && (
-              <Button variant="outline" onClick={() => runtime.book.replace()}>
-                Replace publication / target / viewer admission
-              </Button>
-            )}
-          </div>
-        </AppShell>
+        {address?.kind === 'chapter' ? surface : <AppShell communities={null}>{surface}</AppShell>}
       </QueryClientProvider>
     </PatternStory>
   );
@@ -459,11 +460,11 @@ export const ExactChapter: Story = {
     const unpin = canvas.queryByRole('button', { name: m.book_reader_hide_controls() });
     if (unpin) await userEvent.click(unpin);
     await expect(reader).toHaveAttribute('data-reading-mode', 'flow');
-    await userEvent.click(canvas.getByRole('button', { name: m.book_reader_display_serif() }));
-    await expect(article).toHaveAttribute('data-face', 'serif');
+    await userEvent.click(canvas.getByRole('button', { name: m.book_reader_display_sans() }));
+    await expect(article).toHaveAttribute('data-face', 'sans');
     await expect(article.querySelector('.post-reading-document')).toBe(document);
     await userEvent.click(canvas.getByRole('button', { name: m.book_reader_display_reset() }));
-    await expect(article).toHaveAttribute('data-size', '17');
+    await expect(article).toHaveAttribute('data-size', '18');
     await expect(reader).toHaveAttribute('data-reading-mode', 'flow');
     await userEvent.click(canvas.getByRole('button', { name: m.book_reader_show_controls() }));
     await expect(reader).toHaveAttribute('data-reading-mode', 'pinned');
