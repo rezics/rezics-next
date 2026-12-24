@@ -14585,6 +14585,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                         })[];
                         closesAt?: string;
                     };
+                    reviewTagIds?: string[];
                     voteCitation?: {
                         questionId: string;
                         units: number;
@@ -16370,6 +16371,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                             subjectIds?: string[];
                             boardId?: string;
                             mediaIds?: string[];
+                            reviewTagIds?: string[];
                             voteCitation?: {
                                 questionId: string;
                                 units: number;
@@ -18150,6 +18152,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                             place: string;
                             kind: "discussion" | "review";
                             q?: string;
+                            reviewTagId?: string;
                             ratingQuestionId?: string;
                             stars?: string | number;
                             sort?: "newest" | "oldest";
@@ -18161,6 +18164,12 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                         response: {
                             200: {
                                 sort?: "newest" | "oldest";
+                                reviewTags?: {
+                                    id: string;
+                                    name: string;
+                                    count: number;
+                                }[];
+                                selectedReviewTagName?: string;
                                 reviewTotal?: {
                                     state: "exact";
                                     value: number;
@@ -18169,6 +18178,7 @@ export declare function knowledgeRoutes(app: ReturnType<typeof hostedChapterRout
                                 };
                                 reviewQuery?: {
                                     q?: string;
+                                    reviewTagId?: string;
                                     ratingQuestionId?: string;
                                     stars?: number;
                                 };

@@ -14398,6 +14398,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                         })[];
                         closesAt?: string;
                     };
+                    reviewTagIds?: string[];
                     voteCitation?: {
                         questionId: string;
                         units: number;
@@ -16183,6 +16184,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             subjectIds?: string[];
                             boardId?: string;
                             mediaIds?: string[];
+                            reviewTagIds?: string[];
                             voteCitation?: {
                                 questionId: string;
                                 units: number;
@@ -17963,6 +17965,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                             place: string;
                             kind: "discussion" | "review";
                             q?: string;
+                            reviewTagId?: string;
                             ratingQuestionId?: string;
                             stars?: string | number;
                             sort?: "newest" | "oldest";
@@ -17974,6 +17977,12 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                         response: {
                             200: {
                                 sort?: "newest" | "oldest";
+                                reviewTags?: {
+                                    id: string;
+                                    name: string;
+                                    count: number;
+                                }[];
+                                selectedReviewTagName?: string;
                                 reviewTotal?: {
                                     state: "exact";
                                     value: number;
@@ -17982,6 +17991,7 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                 };
                                 reviewQuery?: {
                                     q?: string;
+                                    reviewTagId?: string;
                                     ratingQuestionId?: string;
                                     stars?: number;
                                 };

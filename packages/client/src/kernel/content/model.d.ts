@@ -195,6 +195,7 @@ export type ThreadInput = Readonly<{
     body: unknown;
     licence: string;
     visibility: 'published' | 'draft' | 'protected';
+    reviewTagIds?: string[];
     voteCitation?: ReviewVoteCitation;
     voteCitations?: ReviewVoteCitation[];
     poll?: import('./community-poll-store.ts').CommunityPollInput;
@@ -222,6 +223,7 @@ export type RevisionInput = Readonly<{
     mediaIds?: readonly MediaId[];
     /** Head the caller last observed. Required for discussion titles; the digest records an omitted head. */
     expectedRevisionId?: string | null;
+    reviewTagIds?: string[];
     voteCitation?: ReviewVoteCitation;
     voteCitations?: ReviewVoteCitation[];
 }>;

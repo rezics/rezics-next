@@ -268,6 +268,7 @@ export declare function ThreadInputSchema(): import("typebox").TObject<{
         }>]>>;
         closesAt: import("typebox").TOptional<import("typebox").TString>;
     }>>;
+    reviewTagIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
     voteCitation: import("typebox").TOptional<import("typebox").TObject<{
         questionId: import("typebox").TString;
         units: import("typebox").TInteger;
@@ -296,6 +297,7 @@ export declare function RevisionInputSchema(): import("typebox").TObject<{
     subjectIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
     boardId: import("typebox").TOptional<import("typebox").TString>;
     mediaIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
+    reviewTagIds: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
     voteCitation: import("typebox").TOptional<import("typebox").TObject<{
         questionId: import("typebox").TString;
         units: import("typebox").TInteger;
@@ -2693,6 +2695,7 @@ export declare const SubjectThreadsQuerySchema: import("typebox").TObject<{
     place: import("typebox").TString;
     kind: import("typebox").TUnion<[import("typebox").TLiteral<"discussion">, import("typebox").TLiteral<"review">]>;
     q: import("typebox").TOptional<import("typebox").TString>;
+    reviewTagId: import("typebox").TOptional<import("typebox").TString>;
     ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
     stars: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TNumber, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
     sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
@@ -2779,6 +2782,12 @@ export declare function SubjectThreadCardSchema(): import("typebox").TUnsafe<Rea
 }>>;
 export declare function SubjectThreadsResponseSchema(): import("typebox").TObject<{
     sort: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"newest">, import("typebox").TLiteral<"oldest">]>>;
+    reviewTags: import("typebox").TOptional<import("typebox").TArray<import("typebox").TObject<{
+        id: import("typebox").TString;
+        name: import("typebox").TString;
+        count: import("typebox").TInteger;
+    }>>>;
+    selectedReviewTagName: import("typebox").TOptional<import("typebox").TString>;
     reviewTotal: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TObject<{
         state: import("typebox").TLiteral<"exact">;
         value: import("typebox").TInteger;
@@ -2787,6 +2796,7 @@ export declare function SubjectThreadsResponseSchema(): import("typebox").TObjec
     }>]>>;
     reviewQuery: import("typebox").TOptional<import("typebox").TObject<{
         q: import("typebox").TOptional<import("typebox").TString>;
+        reviewTagId: import("typebox").TOptional<import("typebox").TString>;
         ratingQuestionId: import("typebox").TOptional<import("typebox").TString>;
         stars: import("typebox").TOptional<import("typebox").TInteger>;
     }>>;

@@ -14420,6 +14420,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                             })[];
                             closesAt?: string;
                         };
+                        reviewTagIds?: string[];
                         voteCitation?: {
                             questionId: string;
                             units: number;
@@ -16205,6 +16206,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 subjectIds?: string[];
                                 boardId?: string;
                                 mediaIds?: string[];
+                                reviewTagIds?: string[];
                                 voteCitation?: {
                                     questionId: string;
                                     units: number;
@@ -17985,6 +17987,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 place: string;
                                 kind: "discussion" | "review";
                                 q?: string;
+                                reviewTagId?: string;
                                 ratingQuestionId?: string;
                                 stars?: string | number;
                                 sort?: "newest" | "oldest";
@@ -17996,6 +17999,12 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                             response: {
                                 200: {
                                     sort?: "newest" | "oldest";
+                                    reviewTags?: {
+                                        id: string;
+                                        name: string;
+                                        count: number;
+                                    }[];
+                                    selectedReviewTagName?: string;
                                     reviewTotal?: {
                                         state: "exact";
                                         value: number;
@@ -18004,6 +18013,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                     };
                                     reviewQuery?: {
                                         q?: string;
+                                        reviewTagId?: string;
                                         ratingQuestionId?: string;
                                         stars?: number;
                                     };
