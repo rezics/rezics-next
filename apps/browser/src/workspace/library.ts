@@ -197,6 +197,11 @@ export async function addLocal(spaceId: string, folder: boolean) {
   await openItem(item);
 }
 
+export function siteLabel(address: string) {
+  const url = new URL(address);
+  return (url.protocol === 'http:' ? url.origin : url.host) + (url.pathname === '/' ? '' : url.pathname);
+}
+
 export function siteUrl(value: string): URL {
   const address = value.trim();
   const invalid = new Error('Enter an HTTP or HTTPS address without sign-in details.');

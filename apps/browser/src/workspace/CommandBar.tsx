@@ -8,6 +8,8 @@ import { siteUrl, type Run } from './library';
 export type Command = {
   title: string;
   detail?: string;
+  effect?: string;
+  address?: string;
   icon: LucideIcon;
   action: () => void;
 };
@@ -24,7 +26,7 @@ export function CommandBar({
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const [index, setIndex] = useState<number | null>(null);
+  const [index, setIndex] = useState<number | 'web' | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const value = query.trim();
   const commandOnly = value.startsWith('>');
@@ -40,12 +42,13 @@ export function CommandBar({
         }
       : undefined;
   const needle = (commandOnly ? value.slice(1) : value).trim().toLowerCase();
-  const choices =
+  const choices: Command[] =
     asking && reader
       ? [reader]
-      : commands.filter((c) => (c.title + ' ' + (c.detail || '')).toLowerCase().includes(needle)).slice(0, 7);
+      : commands.filter((c) => (c.title + ' ' + (c.address || c.detail || '')).toLowerCase().includes(needle));
   // Only a local match can be activated by Enter before the user picks a result.
-  const defaultIndex = choices.length ? 0 : -1;
+  const localCount = choices.length;
+  const defaultIndex = localCount ? 0 : -1;
   if (value && !commandOnly) {
     const address =
       !/\s/.test(value) &&
@@ -61,7 +64,8 @@ export function CommandBar({
         }),
     });
   }
-  const selected = Math.min(index ?? defaultIndex, choices.length - 1);
+  // A live tab disappearing must never move a local selection onto web search.
+  const selected = index === 'web' ? localCount : index !== null && index < localCount ? index : defaultIndex;
   const visible = !!value;
   useEffect(() => {
     function focus(event: KeyboardEvent) {
@@ -162,6 +166,7 @@ export function CommandBar({
             if (e.key === 'Escape') {
               e.currentTarget.setCustomValidity('');
               setQuery('');
+              setIndex(null);
               setOpen(false);
               requestAnimationFrame(() => trigger.current?.focus());
             }
@@ -174,7 +179,7 @@ export function CommandBar({
               e.preventDefault();
               const next =
                 e.key === 'ArrowUp' ? (selected <= 0 ? choices.length : selected) - 1 : (selected + 1) % choices.length;
-              setIndex(next);
+              setIndex(next === localCount ? 'web' : next);
               document.getElementById('result-' + next)?.scrollIntoView({ block: 'nearest' });
             }
           }}
@@ -221,12 +226,14 @@ export function CommandBar({
               onPointerDown={(event) => event.preventDefault()}
               onClick={() => choose(command)}
             >
-              <command.icon />
+              <command.icon className={command.effect ? 'max-sm:hidden' : undefined} />
               <span className="row-label">
                 <bdi>{command.title}</bdi>
-                {command.detail && <small>{command.detail}</small>}
+                {command.detail && (
+                  <small className={command.effect ? 'destination' : undefined}>{command.detail}</small>
+                )}
               </span>
-              <ArrowUpRight />
+              {command.effect ? <small className="ms-auto shrink-0">{command.effect}</small> : <ArrowUpRight />}
             </li>
           ))}
           {!choices.length && <li>No matching commands</li>}

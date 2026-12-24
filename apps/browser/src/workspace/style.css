@@ -74,6 +74,7 @@ body {
   .row-label > * {
     @apply block truncate;
   }
+  .row-label > .destination,
   .row-label > .local-name {
     @apply whitespace-normal;
   }
