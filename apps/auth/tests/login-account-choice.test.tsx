@@ -237,7 +237,7 @@ test.each(['method', 'browser'])(
     );
     expect(button(p.host, 'Sign in with a passkey')).toBeUndefined();
     expect(p.host.textContent).toContain(
-      kind === 'method' ? 'Passkey sign-in is unavailable here' : 'not supported by this browser',
+      kind === 'method' ? m.auth_login_passkey_method_unavailable() : m.auth_login_passkey_browser_unsupported(),
     );
     await flush(() => send(p.host));
     expect(p.calls).toHaveLength(0);

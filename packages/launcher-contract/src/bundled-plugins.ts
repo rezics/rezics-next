@@ -170,7 +170,7 @@ export const launchDiagnosticsPlugin = {
     'launch-log': { input: 'text', argument: 'instance-id', description: 'Read filtered launch diagnostics.' },
     'launch-report': { input: 'text', argument: 'instance-id', description: 'Read the structured launch outcome.' },
   } as const satisfies Record<string, HostCommandDeclaration>,
-  desktopCommands: ['readLaunchReport', 'copyLaunchDiagnostic'],
+  desktopCommands: ['readLaunchReport', 'readLastLaunchFailure', 'copyLaunchDiagnostic'],
   instanceKind: 'all',
   createsInstance: false,
   contributesLocalImport: false,

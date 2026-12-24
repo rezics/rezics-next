@@ -8,7 +8,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { PasswordSignInFields } from '../password-sign-in-fields';
 import { m } from '../paraglide/messages.js';
 import { AuthPage } from '../frame';
-import { AuthNotice } from '../auth-task-view';
+import { AuthNotice, AuthTask } from '../auth-task-view';
 import { organizationAppsStepUp } from '../sign-in';
 import { passkeysSupported } from '../passkeys';
 import { completeStepUpFactor, confirmStepUp, confirmStepUpWithPasskey, type StepUpOutcome } from '../step-up';
@@ -19,6 +19,7 @@ import { useStepUpAdvice, useStepUpReturnReview, type StepUpHistory } from '../s
 import { StepUpReturnView, StepUpHistoryNotice, StepUpReadingNotice } from '../step-up-return-view';
 import { ErrorAlert } from '../alert';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
+import { RecoveryLink } from '../recovery-link';
 
 const emailId = 'step-up-email';
 const passwordId = 'step-up-password';
@@ -174,8 +175,9 @@ function StepUpForm({
   const [message, setMessage] = useState('');
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
+  const [accountChoice, setAccountChoice] = useState(0);
   // Passkey controls appear only after the browser reports WebAuthn, so the server render has none.
-  const [passkeys, setPasskeys] = useState(false);
+  const [passkeys, setPasskeys] = useState<boolean | null>(null);
   const [passkeyPending, setPasskeyPending] = useState(false);
   const alert = useRef<HTMLDivElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
@@ -195,6 +197,10 @@ function StepUpForm({
   const origin = browserRequest?.origin ?? '';
   const organizationId = organizationAppsStepUp(query);
   const preview = readingStepUpReturn(query);
+  const viewer = page?.viewer.kind === 'signed-in' ? page.viewer : null;
+  const currentEmail = viewer?.email;
+  const usingCurrentEmail = email.trim() === currentEmail;
+  const showPassword = !page || page.methods.password;
   const showPasskey = passkeys && page?.methods.passkey && page.actions.authenticate;
   const returning = history !== null && !fresh;
   const returnReview = useStepUpReturnReview(
@@ -215,8 +221,13 @@ function StepUpForm({
         Boolean(emailValue.current.trim() || passwordValue.current || confirming.current || challengeRef.current)),
     [history, journey],
   );
+  const departureLink = useRef<HTMLAnchorElement | null>(null);
   const blocker = useBlocker({
-    shouldBlockFn: ({ next }) => shouldWarn() && next.pathname !== '/step-up',
+    shouldBlockFn: ({ next }) => {
+      if (!shouldWarn() || next.pathname === '/step-up') return false;
+      departureLink.current = document.activeElement?.closest<HTMLAnchorElement>('a[href]') ?? null;
+      return true;
+    },
     enableBeforeUnload: false,
     withResolver: true,
   });
@@ -312,6 +323,24 @@ function StepUpForm({
     };
   }, [router, shouldWarn]);
 
+  function chooseEmail(address: string) {
+    // Keep the exact request, but never carry a password across account choices.
+    clearSecrets();
+    setEmailError('');
+    setPasswordError('');
+    if (history === 'unsent' && message === m.auth_login_passkey_method_unavailable()) setMessage('');
+    if (!usingCurrentEmail) {
+      emailValue.current = address;
+      setEmail(address);
+    }
+    setAccountChoice((previous) => previous + 1);
+  }
+  useLayoutEffect(() => {
+    if (!accountChoice) return;
+    if (emailValue.current) document.getElementById(passwordId)?.focus();
+    else emailInput.current?.focus();
+  }, [accountChoice]);
+
   const stay = () => {
     if (blocker.status === 'blocked') blocker.reset();
   };
@@ -321,6 +350,10 @@ function StepUpForm({
     if (blocker.status === 'blocked') blocker.proceed();
   };
   const focusForm = () => {
+    if (departureLink.current?.isConnected) {
+      departureLink.current.focus();
+      return;
+    }
     if (returning) {
       returnStatus.current?.focus();
       return;
@@ -517,84 +550,130 @@ function StepUpForm({
           />
         ) : (
           <>
-            {history ? (
+            {history && !(pending && history === 'unsent') ? (
               <div className="mt-4">
                 <StepUpHistoryNotice history={history} />
               </div>
             ) : null}
             {advice.state.kind === 'loading' ? <p role="status">{m.auth_inventory_loading()}</p> : null}
             {advice.state.kind === 'unavailable' ? (
-              <>
+              <AuthTask>
                 <ErrorAlert>{m.auth_failure_unavailable()}</ErrorAlert>
                 <Button type="button" onClick={advice.retry}>
                   {m.auth_login_retry()}
                 </Button>
-              </>
-            ) : null}
-            {page?.viewer.kind === 'signed-in' ? (
-              <div className="mt-6">
-                <SignInIdentity current account={page.viewer} />
-              </div>
-            ) : null}
-            <form className="auth-login-form" method="post" action="/signin" noValidate onSubmit={submit}>
-              {!organizationId && !preview ? <p>{m.auth_step_up_explanation()}</p> : null}
-              {!preview && page?.continuation === 'authenticate-before-review' ? (
-                <p className="text-sm text-muted-foreground">{m.auth_step_up_review_required()}</p>
-              ) : null}
-              {message ? (
-                <ErrorAlert tabIndex={-1} ref={alert}>
-                  {message}
-                </ErrorAlert>
-              ) : null}
-              {showPasskey ? (
-                <Button
-                  type="button"
-                  variant="default"
-                  disabled={pending}
-                  aria-busy={passkeyPending}
-                  onClick={() => void submitPasskey()}
+                <a className={authLinkClass('outline')} href="/security">
+                  {m.auth_step_up_return_exit()}
+                </a>
+              </AuthTask>
+            ) : (
+              <>
+                {viewer && page ? (
+                  <div className="mt-5 grid items-center gap-x-3 rounded-2xl bg-muted/60 px-4 pt-3 pb-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:pb-3">
+                    <SignInIdentity current account={viewer} />
+                    {page.methods.password && currentEmail ? (
+                      <Button
+                        variant="link"
+                        className="justify-self-start px-0 underline underline-offset-4 max-sm:ms-[3.25rem] max-sm:max-w-[calc(100%-3.25rem)]"
+                        disabled={pending}
+                        onClick={() => chooseEmail(currentEmail)}
+                      >
+                        {usingCurrentEmail ? m.auth_login_switch_account() : m.auth_step_up_use_email()}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+                <form
+                  className={page ? 'mt-4 grid min-w-0 gap-4' : 'auth-login-form'}
+                  method="post"
+                  action="/signin"
+                  noValidate
+                  onSubmit={submit}
                 >
-                  <KeyRound aria-hidden="true" />
-                  {m.auth_step_up_passkey()}
-                </Button>
-              ) : null}
-              <PasswordSignInFields
-                email={{
-                  ref: emailInput,
-                  id: emailId,
-                  name: 'email',
-                  maxLength: page?.requirements.email_max_length,
-                  value: email,
-                  onChange: (event) => {
-                    emailValue.current = event.target.value;
-                    setEmail(event.target.value);
-                    setEmailError('');
-                  },
-                  readOnly: pending && !passkeyPending,
-                }}
-                password={{
-                  id: passwordId,
-                  name: 'password',
-                  value: password,
-                  onChange: (event) => {
-                    passwordValue.current = event.target.value;
-                    setPassword(event.target.value);
-                    setPasswordError('');
-                  },
-                  readOnly: pending && !passkeyPending,
-                }}
-                emailError={emailError}
-                passwordError={passwordError}
-              />
-              <Button
-                type="submit"
-                variant={showPasskey ? 'outline' : 'default'}
-                disabled={(pending && !passkeyPending) || !page?.actions.authenticate || !page.methods.password}
-                aria-busy={pending && !passkeyPending}
-              >
-                {m.auth_step_up_heading()}
-              </Button>
-            </form>
+                  {page && !preview ? (
+                    <p className="text-sm leading-relaxed text-pretty text-muted-foreground">
+                      {!organizationId && <span>{m.auth_step_up_explanation()}</span>}{' '}
+                      {m.auth_step_up_review_required()}
+                    </p>
+                  ) : !organizationId && !preview ? (
+                    <p>{m.auth_step_up_explanation()}</p>
+                  ) : null}
+                  {message ? (
+                    <ErrorAlert tabIndex={-1} ref={alert}>
+                      {message}
+                    </ErrorAlert>
+                  ) : null}
+                  {showPasskey ? (
+                    <Button
+                      type="button"
+                      variant="default"
+                      size="lg"
+                      disabled={pending}
+                      aria-busy={passkeyPending}
+                      onClick={() => void submitPasskey()}
+                    >
+                      <KeyRound aria-hidden="true" />
+                      {m.auth_step_up_passkey()}
+                    </Button>
+                  ) : page && passkeys !== null ? (
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {page.methods.passkey
+                        ? m.auth_login_passkey_browser_unsupported()
+                        : m.auth_login_passkey_method_unavailable()}
+                    </p>
+                  ) : null}
+                  {showPassword && (
+                    <PasswordSignInFields
+                      key={accountChoice}
+                      email={{
+                        ref: emailInput,
+                        id: emailId,
+                        name: 'email',
+                        maxLength: page?.requirements.email_max_length,
+                        value: email,
+                        onChange: (event) => {
+                          emailValue.current = event.target.value;
+                          setEmail(event.target.value);
+                          setEmailError('');
+                        },
+                        readOnly: pending && !passkeyPending,
+                      }}
+                      password={{
+                        id: passwordId,
+                        name: 'password',
+                        value: password,
+                        onChange: (event) => {
+                          passwordValue.current = event.target.value;
+                          setPassword(event.target.value);
+                          setPasswordError('');
+                        },
+                        readOnly: pending && !passkeyPending,
+                      }}
+                      emailError={emailError}
+                      passwordError={passwordError}
+                    />
+                  )}
+                  {browserRequest && (
+                    <div className="-my-3">
+                      <RecoveryLink query={query} />
+                    </div>
+                  )}
+                  {currentEmail && email.trim() && !usingCurrentEmail ? (
+                    <AuthNotice role="status">{m.auth_step_up_replace()}</AuthNotice>
+                  ) : null}
+                  {showPassword && (
+                    <Button
+                      type="submit"
+                      variant={showPasskey ? 'outline' : 'default'}
+                      disabled={(pending && !passkeyPending) || !page?.actions.authenticate || !page.methods.password}
+                      aria-busy={pending && !passkeyPending}
+                    >
+                      {m.auth_step_up_heading()}
+                    </Button>
+                  )}
+                </form>
+              </>
+            )}
           </>
         )}
         <AuthDepartureDialog

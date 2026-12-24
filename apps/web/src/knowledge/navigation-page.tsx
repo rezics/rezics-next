@@ -1,8 +1,8 @@
-import { ResourceDetails } from '../resource-details';
+import { notebookChoices, NotebookInformation } from './notebook-identity';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { KnowledgeValue, knowledgeSummary } from './workspace';
+import { knowledgeSummary } from './workspace';
 import { ArrowLeft, BookOpen, ChevronRight, Plus } from 'lucide-react';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverSrc } from '../media/cover-src';
@@ -97,6 +97,7 @@ function NavigationFrame({
               ? (notebookTitle ?? m.knowledge_navigation_outline({}, options))
               : m.knowledge_navigation_heading({}, options)}
           </PageHeading>
+          {notebookId && <NotebookInformation key={notebookId} notebookId={notebookId} locale={locale} />}
           {primaryAction}
         </div>
         {role && (
@@ -109,13 +110,6 @@ function NavigationFrame({
       </header>
       {children}
       {actions}
-      {notebookId && (
-        <ResourceDetails label={m.knowledge_workspace_notebook_details({}, options)}>
-          <dl>
-            <KnowledgeValue label={m.knowledge_private_notebook_id({}, options)} value={notebookId} exact />
-          </dl>
-        </ResourceDetails>
-      )}
     </div>
   );
 }
@@ -291,7 +285,6 @@ function KnowledgeNavigationRows({
   const [subjects, setSubjects] = useState<EntityPickerSubject[]>([]);
   const actions = reading.actions(snapshot);
   const page = snapshot.page?.kind === 'owned' ? snapshot.page : undefined;
-  const date = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }), [locale]);
   const pending = snapshot.state === 'preparing' || snapshot.state === 'retired';
   useLoadingFeedback(snapshot.state === 'preparing', page ? 'activity' : 'cover');
   const denied = snapshot.state === 'denied' || snapshot.state === 'signed-out' || snapshot.state === 'retired';
@@ -334,7 +327,7 @@ function KnowledgeNavigationRows({
             </p>
           )}
           <ul className="min-w-0 divide-y divide-border empty:hidden border-y border-border">
-            {page.notebooks.map((row) => (
+            {notebookChoices(page.notebooks, locale).map(({ row, date: created, reference }) => (
               <li key={row.notebookId}>
                 <Link
                   to="/knowledge/notebooks/$notebookId"
@@ -350,13 +343,19 @@ function KnowledgeNavigationRows({
                     <h3 className="min-w-0 flex-1 font-semibold leading-snug group-hover:underline">
                       <bdi>{row.title}</bdi>
                     </h3>
-                    <time
+                    <span
                       id={`${rowPrefix}-date-${row.notebookId}`}
-                      dateTime={row.createdAt}
                       className="text-sm tabular-nums text-muted-foreground"
                     >
-                      {m.knowledge_organization_notebook_created({}, options)} · {date.format(new Date(row.createdAt))}
-                    </time>
+                      {m.knowledge_organization_notebook_created({}, options)} ·{' '}
+                      <time dateTime={row.createdAt}>{created}</time>
+                      {reference ? (
+                        <>
+                          {' '}
+                          · <bdi>{reference}</bdi>
+                        </>
+                      ) : null}
+                    </span>
                   </div>
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
                 </Link>

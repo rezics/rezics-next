@@ -1,6 +1,8 @@
-import { useEffect, useLayoutEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { notebookChoices } from './notebook-identity';
 import { m } from '../paraglide/messages.js';
+import { KnowledgeDetails, KnowledgeValue } from './workspace';
 import type { KnowledgePublicReusePreview } from './public-read';
 import { KnowledgeReuseProvenance } from './reference-view';
 import type { KnowledgeTransferBinding, KnowledgeTransferSource } from './transfer';
@@ -54,7 +56,9 @@ export function KnowledgeTransferEntry({
   );
   const snapshot = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const heading = useId();
+  const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }), [locale]);
   const region = useRef<HTMLElement>(null);
+  const download = useRef<HTMLButtonElement>(null);
   const presentationFocus = useRef<HTMLElement | null>(null);
   const destinationAction = (event: { detail: number; currentTarget: HTMLElement }, action: () => void) => {
     presentationFocus.current = null;
@@ -138,92 +142,65 @@ export function KnowledgeTransferEntry({
       </p>
     );
   if (snapshot.retired || (!canExport && !canCopy && !signInHref)) return null;
-  const showSource = source.representation === 'authoring' || scopePage || publicPreview?.provenance || canExport;
+  const choosing = canCopy && snapshot.copyState !== 'idle' && !snapshot.receipt;
+  const showExport = canExport && !choosing;
+  const prepared = snapshot.exportState === 'saved' || snapshot.exportState === 'save-failed';
   return (
     <section
       aria-labelledby={heading}
-      className="min-w-0 space-y-5 border-t border-border pt-6 [overflow-wrap:anywhere]"
+      className="min-w-0 space-y-4 border-t border-border pt-6 [overflow-wrap:anywhere]"
     >
-      <h2 id={heading} className="text-lg font-semibold">
-        {m.knowledge_transfer_heading({}, options)}
-      </h2>
-      <div
-        className={
-          showSource && (signInHref || canCopy)
-            ? 'grid min-w-0 gap-5 lg:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.2fr)]'
-            : 'min-w-0 space-y-4'
-        }
-      >
-        {showSource && (
-          <section className="min-w-0 space-y-4">
-            {source.representation === 'authoring' || scopePage ? (
-              <div className="min-w-0 space-y-2">
-                <h3 className="break-words text-base font-semibold">{title}</h3>
-                <dl className="space-y-2 text-sm">
-                  <div>
-                    <dt className="font-medium">{m.knowledge_private_revision({}, options)}</dt>
-                    <dd>
-                      <bdi dir="ltr">{source.revisionId}</bdi>
-                    </dd>
-                  </div>
-                  {source.representation === 'authoring' ? (
-                    <div>
-                      <dt className="font-medium">{m.knowledge_private_document_id({}, options)}</dt>
-                      <dd>
-                        <bdi dir="ltr">{source.documentId}</bdi>
-                      </dd>
-                    </div>
-                  ) : null}
-                  {publicPreview ? (
-                    <div>
-                      <dt className="font-medium">{m.knowledge_licence({}, options)}</dt>
-                      <dd>{publicPreview.licence}</dd>
-                    </div>
-                  ) : null}
-                </dl>
-              </div>
+      <div className="min-w-0 space-y-1">
+        <h2 id={heading} className="text-lg font-semibold">
+          {m.knowledge_transfer_heading({}, options)}
+        </h2>
+        {canCopy || canExport ? (
+          <p className="font-medium" dir="auto">
+            {title}
+          </p>
+        ) : null}
+        {publicPreview && (canCopy || canExport) ? (
+          <p className="text-sm text-muted-foreground">
+            {m.knowledge_licence({}, options)} · {publicPreview.licence}
+          </p>
+        ) : null}
+        {publicPreview?.provenance ? (
+          <KnowledgeReuseProvenance provenance={publicPreview.provenance} locale={locale} />
+        ) : null}
+      </div>
+      {canCopy || canExport ? (
+        <KnowledgeDetails label={m.knowledge_reference_details({}, options)}>
+          <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+            <KnowledgeValue label={m.knowledge_private_revision({}, options)} value={source.revisionId} exact />
+            {source.representation === 'authoring' ? (
+              <KnowledgeValue label={m.knowledge_private_document_id({}, options)} value={source.documentId} exact />
             ) : null}
-            {publicPreview?.provenance ? (
-              <KnowledgeReuseProvenance provenance={publicPreview.provenance} locale={locale} />
-            ) : null}
-            {canExport ? (
-              <div id={`${heading}-export`} className="max-w-prose space-y-2 text-sm leading-relaxed">
-                <bdi dir="ltr" className="block font-mono text-xs">{knowledgeExportFilename(source)}</bdi>
-                <p>{m.knowledge_transfer_export_scope({}, options)}</p>
-                <p>
-                  {source.representation === 'public'
-                    ? m.knowledge_transfer_export_public({}, options)
-                    : m.knowledge_transfer_export_authoring({}, options)}
-                </p>
-              </div>
-            ) : null}
-            {canExport ? (
-              <Button
-                aria-describedby={`${heading}-export`}
-                type="button"
-                variant="outline"
-                className={control}
-                disabled={exporting || command || awaitingReadback}
-                onClick={() => void visit.exportFresh()}
-              >
-                {m.knowledge_transfer_export({}, options)}
-              </Button>
-            ) : null}
-            {snapshot.exportState === 'saved' || snapshot.exportState === 'save-failed' ? (
-              <Button type="button" variant="outline" className={control} onClick={() => visit.saveAgain()}>
-                {m.knowledge_transfer_save_again({}, options)}
-              </Button>
-            ) : null}
-            <div role="status" aria-live="polite" className="text-sm text-muted-foreground">
-              {snapshot.exportState === 'preparing' ? m.knowledge_preparing({}, options) : null}
-              {snapshot.exportState === 'saved' ? m.knowledge_transfer_download_requested({}, options) : null}
-              {snapshot.exportState === 'save-failed' ? m.knowledge_transfer_save_failed({}, options) : null}
-              {snapshot.exportState === 'unavailable' ? m.knowledge_unavailable({}, options) : null}
-            </div>
-          </section>
-        )}
+          </dl>
+          {showExport ? (
+            <bdi dir="ltr" className="block font-mono text-xs">
+              {knowledgeExportFilename(source)}
+            </bdi>
+          ) : null}
+          {showExport && prepared ? (
+            <Button
+              type="button"
+              variant="outline"
+              className={control}
+              disabled={command || awaitingReadback}
+              onClick={() => {
+                download.current?.focus();
+                void visit.exportFresh();
+              }}
+            >
+              {m.knowledge_transfer_recheck({}, options)}
+            </Button>
+          ) : null}
+        </KnowledgeDetails>
+      ) : null}
+      <div className={showExport && canCopy ? 'grid min-w-0 gap-6 lg:grid-cols-2' : 'min-w-0 space-y-4'}>
         {signInHref ? (
-          <div>
+          <div className="flex min-w-0 items-center gap-3">
+            <p className="max-w-prose text-sm leading-relaxed">{m.knowledge_transfer_sign_in_help({}, options)}</p>
             <a href={signInHref} className={buttonVariants({ variant: 'outline', className: control })}>
               {m.knowledge_private_sign_in({}, options)}
             </a>
@@ -242,25 +219,53 @@ export function KnowledgeTransferEntry({
                 {snapshot.notebook?.title ?? m.knowledge_transfer_choose_notebook({}, options)}
               </h3>
               {snapshot.notebook ? (
-                <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
-                  <div className="min-w-0">
-                    <dt className="font-medium">{m.knowledge_private_notebook_id({}, options)}</dt>
-                    <dd className="break-words">
-                      <bdi dir="ltr">{snapshot.notebook.notebookId}</bdi>
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    {m.knowledge_organization_notebook_created({}, options)} ·{' '}
+                    <time dateTime={snapshot.notebook.createdAt}>
+                      {dates.format(new Date(snapshot.notebook.createdAt))}
+                    </time>
+                  </p>
+                  <dl className="min-w-0 text-sm">
+                    <dt className="text-muted-foreground">{m.knowledge_private_destination_parent({}, options)}</dt>
+                    <dd className="font-medium" dir="auto">
+                      {parent?.title ?? m.knowledge_navigation_root({}, options)}
                     </dd>
-                  </div>
-                  <div className="min-w-0">
-                    <dt className="font-medium">{m.knowledge_private_destination_parent({}, options)}</dt>
-                    <dd className="break-words">{parent?.title ?? m.knowledge_navigation_root({}, options)}</dd>
-                  </div>
-                </dl>
+                  </dl>
+                  <KnowledgeDetails label={m.knowledge_workspace_notebook_details({}, options)}>
+                    <dl className="grid min-w-0 gap-3 sm:grid-cols-2">
+                      <KnowledgeValue
+                        label={m.knowledge_private_notebook_id({}, options)}
+                        value={snapshot.notebook.notebookId}
+                        exact
+                      />
+                      {scopePage ? (
+                        <KnowledgeValue
+                          label={m.knowledge_private_structure_revision({}, options)}
+                          value={scopePage.structureRevisionId}
+                          exact
+                        />
+                      ) : null}
+                      {parent ? (
+                        <KnowledgeValue
+                          label={m.knowledge_private_destination_parent({}, options)}
+                          value={parent.placementId}
+                          exact
+                        />
+                      ) : null}
+                    </dl>
+                  </KnowledgeDetails>
+                </>
               ) : null}
-              <p className="max-w-prose text-sm leading-relaxed">{m.knowledge_transfer_description({}, options)}</p>
+              {!snapshot.receipt ? (
+                <p className="max-w-prose text-sm leading-relaxed">{m.knowledge_transfer_description({}, options)}</p>
+              ) : null}
             </div>
             {snapshot.copyState === 'idle' || (snapshot.copyState === 'unavailable' && !snapshot.receipt) ? (
               <Button
                 type="button"
                 className={control}
+                disabled={exporting}
                 onClick={(event) => destinationAction(event, () => void visit.openCopy())}
               >
                 {m.knowledge_transfer_copy({}, options)}
@@ -277,7 +282,7 @@ export function KnowledgeTransferEntry({
                       disabled={busy}
                       onClick={(event) => destinationAction(event, () => visit.owned())}
                     >
-                      {m.knowledge_transfer_choose_notebook({}, options)}
+                      {m.knowledge_transfer_change_notebook({}, options)}
                     </Button>
                     {parent ? (
                       <Button
@@ -340,15 +345,27 @@ export function KnowledgeTransferEntry({
                   <>
                     <ul className="min-w-0 divide-y divide-border">
                       {visiblePage.kind === 'owned'
-                        ? visiblePage.notebooks.map((row) => (
+                        ? notebookChoices(visiblePage.notebooks, locale).map(({ row, date, repeated, reference }) => (
                             <li key={row.notebookId} className="py-2">
                               <Button
                                 type="button"
                                 variant="ghost"
-                                className={control}
+                                className={`${control} h-auto min-w-0 max-w-full flex-col items-start gap-1 whitespace-normal`}
                                 onClick={(event) => destinationAction(event, () => visit.chooseNotebook(row))}
                               >
                                 {row.title}
+                                {repeated ? (
+                                  <span className="text-xs font-normal text-muted-foreground">
+                                    {m.knowledge_organization_notebook_created({}, options)} ·{' '}
+                                    <time dateTime={row.createdAt}>{date}</time>
+                                    {reference ? (
+                                      <>
+                                        {' '}
+                                        · <bdi>{reference}</bdi>
+                                      </>
+                                    ) : null}
+                                  </span>
+                                ) : null}
                               </Button>
                             </li>
                           ))
@@ -388,33 +405,6 @@ export function KnowledgeTransferEntry({
                 ) : null}
                 {scopePage ? (
                   <div className="space-y-3 border-t border-border pt-4">
-                    <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
-                      <div className="min-w-0">
-                        <dt className="font-medium">{m.knowledge_private_notebook_id({}, options)}</dt>
-                        <dd className="break-words">
-                          <bdi dir="ltr">{scopePage.notebookId}</bdi>
-                        </dd>
-                      </div>
-                      <div className="min-w-0">
-                        <dt className="font-medium">{m.knowledge_private_structure_revision({}, options)}</dt>
-                        <dd className="break-words">
-                          <bdi dir="ltr">{scopePage.structureRevisionId}</bdi>
-                        </dd>
-                      </div>
-                      <div className="min-w-0 sm:col-span-2">
-                        <dt className="font-medium">{m.knowledge_private_destination_parent({}, options)}</dt>
-                        <dd className="break-words">
-                          {scopePage.parentPlacementId === null ? (
-                            m.knowledge_navigation_root({}, options)
-                          ) : (
-                            <>
-                              {parent?.title ?? m.knowledge_navigation_root({}, options)}{' '}
-                              <bdi dir="ltr">{scopePage.parentPlacementId}</bdi>
-                            </>
-                          )}
-                        </dd>
-                      </div>
-                    </dl>
                     {snapshot.copyState === 'review' ? (
                       <Button
                         type="button"
@@ -507,8 +497,49 @@ export function KnowledgeTransferEntry({
                     </div>
                   </div>
                 ) : null}
+                {choosing && !locked ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className={control}
+                    onClick={(event) => destinationAction(event, () => visit.cancelCopy())}
+                  >
+                    {m.knowledge_transfer_cancel({}, options)}
+                  </Button>
+                ) : null}
               </>
             ) : null}
+          </section>
+        ) : null}
+        {showExport ? (
+          <section className="min-w-0 space-y-3">
+            <h3 className="font-semibold">{m.knowledge_transfer_file({}, options)}</h3>
+            <div id={`${heading}-export`} className="max-w-prose space-y-2 text-sm leading-relaxed">
+              <p>
+                {source.representation === 'public'
+                  ? m.knowledge_transfer_export_public({}, options)
+                  : m.knowledge_transfer_export_authoring({}, options)}
+              </p>
+              <p className="text-muted-foreground">{m.knowledge_transfer_export_scope({}, options)}</p>
+            </div>
+            <Button
+              ref={download}
+              aria-describedby={`${heading}-export`}
+              type="button"
+              variant="outline"
+              className={control}
+              aria-disabled={exporting || undefined}
+              disabled={command || awaitingReadback}
+              onClick={() => (prepared ? visit.saveAgain() : void visit.exportFresh())}
+            >
+              {prepared ? m.knowledge_transfer_save_again({}, options) : m.knowledge_transfer_export({}, options)}
+            </Button>
+            <div role="status" aria-live="polite" className="text-sm text-muted-foreground empty:hidden">
+              {exporting ? m.knowledge_preparing({}, options) : null}
+              {snapshot.exportState === 'saved' ? m.knowledge_transfer_download_requested({}, options) : null}
+              {snapshot.exportState === 'save-failed' ? m.knowledge_transfer_save_failed({}, options) : null}
+              {snapshot.exportState === 'unavailable' ? m.knowledge_unavailable({}, options) : null}
+            </div>
           </section>
         ) : null}
       </div>

@@ -249,6 +249,13 @@ export class KnowledgeTransferVisit {
     this.publish({ notebook: row, parents: [], copyState: 'choosing' });
     void this.readDestination({ kind: 'outline', notebookId: row.notebookId, parentPlacementId: null });
   }
+  cancelCopy() {
+    if (!this.current() || this.locked() || this.value.copyState === 'preparing') return;
+    ++this.navigationSequence;
+    this.navigation = { kind: 'owned' };
+    this.intent = null;
+    this.publish({ ...initial(), exportState: this.value.exportState });
+  }
   owned() {
     if (!this.current() || this.locked() || this.value.navigationState === 'preparing') return;
     this.publish({ notebook: null, parents: [], copyState: 'choosing' });
