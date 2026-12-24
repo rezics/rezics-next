@@ -136,6 +136,7 @@ function IdentifiersRoute() {
     <IdentifiersProfileSession
       key={JSON.stringify([id, locale, visit])}
       id={id}
+      publicLabel={label}
       locale={locale}
       initialReview={visit.initialReview}
       initialInspection={visit.initialInspection}

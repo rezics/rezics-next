@@ -20,12 +20,14 @@ import { ViewHeading } from '../pages/view-heading';
 
 export function IdentifierOriginChoice({
   locale,
+  publicLabel,
   origin,
   originHref,
   globalHref,
   onChooseGlobal,
 }: {
   locale: string;
+  publicLabel?: string | undefined;
   origin: IdentifierVisitOrigin;
   originHref?: string | undefined;
   globalHref?: string | undefined;
@@ -57,10 +59,12 @@ export function IdentifierOriginChoice({
       {originHref ? (
         <a className={visitLinkClass} href={originHref}>
           {m.identifiers_return_origin({}, o)}
+          {publicLabel && ` · ${publicLabel}`}
         </a>
       ) : globalHref ? (
         <a className={visitLinkClass} href={globalHref}>
           {m.identifiers_open_global_subject({}, o)}
+          {publicLabel && ` · ${publicLabel}`}
         </a>
       ) : null}
       <Button type="button" variant="outline" className={`${visitControl} self-start`} onClick={onChooseGlobal}>
@@ -188,6 +192,15 @@ function IdentifierVisitReader({
                       : m.identifiers_origin_unavailable({}, o)}
             </p>
           )}
+          {evidence && (
+            <p className="text-sm text-muted-foreground">
+              {origin?.kind === 'realm'
+                ? origin.state === 'current' && origin.realmTitle
+                  ? m.subject_context_selected({ title: origin.realmTitle }, o)
+                  : m.identifiers_origin_realm({}, o)
+                : m.subject_context_global({}, o)}
+            </p>
+          )}
           {evidence && inspection ? (
             <>
               {statement ? (
@@ -201,7 +214,7 @@ function IdentifierVisitReader({
                 <p role="status">{m.value_not_selected({}, o)}</p>
               )}
               <Button
-                variant="link"
+                variant="outline"
                 className={visitControl}
                 type="button"
                 onClick={() => {
@@ -246,6 +259,12 @@ function IdentifierVisitReader({
                     <ol className="min-w-0 divide-y divide-border">
                       {(evidence.subject.statements[property] ?? []).map((item, index) => {
                         const address = { property, statement: item.id };
+                        const citation =
+                          evidence.subject.statements[property]!.length > 1
+                            ? item.references[0]?.parts.find(
+                                (part) => part.property.data_type === 'url' && part.value.type === 'value',
+                              )
+                            : undefined;
                         return (
                           <li
                             key={item.id}
@@ -261,6 +280,11 @@ function IdentifierVisitReader({
                             <div dir="auto" className="min-w-0 text-lg font-medium leading-snug wrap-anywhere">
                               <CandidateValue snak={item} related={evidence.related} locale={locale} />
                             </div>
+                            {citation && typeof citation.value.content === 'string' && (
+                              <p className="text-sm text-muted-foreground wrap-anywhere">
+                                {m.sources_citations({}, o)} · <bdi>{citation.value.content}</bdi>
+                              </p>
+                            )}
                             <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
                               <Button
                                 variant="outline"
@@ -295,21 +319,23 @@ function IdentifierVisitReader({
                 ))}
             </>
           ) : null}
-          <Button
-            variant="link"
-            type="button"
-            className={visitControl}
-            disabled={query.isFetching}
-            onClick={() => {
-              if (!lifetime.active() || query.isFetching) return;
-              focusLease.current?.cancel();
-              pending.current = undefined;
-              setInspection(undefined);
-              setReading((revision) => revision + 1);
-            }}
-          >
-            {m.identifiers_public_reload({}, o)}
-          </Button>
+          {!(evidence && inspection) && (
+            <Button
+              variant="link"
+              type="button"
+              className={visitControl}
+              disabled={query.isFetching}
+              onClick={() => {
+                if (!lifetime.active() || query.isFetching) return;
+                focusLease.current?.cancel();
+                pending.current = undefined;
+                setInspection(undefined);
+                setReading((revision) => revision + 1);
+              }}
+            >
+              {m.identifiers_public_reload({}, o)}
+            </Button>
+          )}
         </div>
       )}
     </section>
@@ -336,7 +362,7 @@ export function IdentifierOccurrence({
       data-slot="identifier-exact-occurrence"
       className="min-w-0 space-y-4 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:max-w-full [&_a]:items-center [&_a]:wrap-anywhere [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-ring"
     >
-      <dl className="grid min-w-0 gap-3 border-y border-border py-4 text-sm sm:grid-cols-3 [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:font-medium">
+      <dl className="grid min-w-0 gap-2 border-y border-border py-3 text-sm sm:grid-cols-3 [&_dt]:text-muted-foreground sm:[&_dd]:mt-1 [&_dd]:font-medium max-sm:[&>div]:grid max-sm:[&>div]:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         <div>
           <dt>{m.identifiers_inspect_holder({}, o)}</dt>
           <dd lang={pageText(evidence.subject.labels, locale).lang}>

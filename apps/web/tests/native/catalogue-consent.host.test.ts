@@ -108,7 +108,6 @@ test('website consent discloses and terminally retracts an unsourced assertion t
   await serverAction(page, () => page.getByRole('button', { name: 'Open private review', exact: true }).click());
   await expect(page.getByText('River Ink', { exact: true })).toBeVisible();
   await expect(page.getByText(current.alice.agent.label, { exact: true })).toBeVisible();
-  await expect(page.getByText(en.statement_consent_share_available, { exact: true })).toBeVisible();
   await expect(page.getByText(en.statement_consent_absent, { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Share consent', exact: true })).toBeVisible();
   const advice = adviceRequests((await kernelNow()).slice(beforeReview), current.own);

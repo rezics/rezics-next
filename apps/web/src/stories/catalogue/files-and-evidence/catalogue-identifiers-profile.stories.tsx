@@ -1,3 +1,4 @@
+import { subjectHref } from '../../../subject/subject-href';
 import { chooseSelectValue, readSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState, type ComponentProps } from 'react';
@@ -55,7 +56,7 @@ function OriginVisitExample({ unsupported = false }: { unsupported?: boolean }) 
         state: 'current',
         kind: 'realm',
       };
-  const subject = { id: identifiersSubject, label: 'A book' };
+  const subject = { id: identifiersSubject, label: pickText(fixture.publicRead.subject.labels, locale).text };
   return (
     <PatternStory visitor="Signed In">
       <AppShell>
@@ -68,12 +69,15 @@ function OriginVisitExample({ unsupported = false }: { unsupported?: boolean }) 
             transport={fixture.transport}
             review={fixture.review}
             origin={origin}
-            editorHref={identifierRouteHref(locale, identifiersSubject, 'a-book', { origin })}
+            editorHref={identifierRouteHref(locale, identifiersSubject, subjectHref(subject, locale).params.slug, {
+              origin,
+            })}
             originHref={unsupported ? undefined : identifierOriginHref(subject, locale, origin)}
             globalHref={identifierOriginHref(subject, locale)}
           />
         ) : (
           <IdentifierOriginChoice
+            publicLabel={subject.label}
             locale={locale}
             origin={origin}
             originHref={unsupported ? undefined : identifierOriginHref(subject, locale, origin)}
