@@ -80,6 +80,9 @@ function prepareSidebarFixture() {
         };
         return Response.json(page);
       }
+      if (request.method === 'GET' && url.pathname === `/v1/follows/${catalogue.id}`) {
+        return Response.json({ code: 'not_found' }, { status: 404 });
+      }
       if (request.method === 'GET' && url.pathname === '/v1/follows') {
         if (!request.headers.has('authorization')) return Response.json({}, { status: 401 });
         if (url.searchParams.get('targetType') === 'subject') {
@@ -242,7 +245,7 @@ function preparePersonalSidebar() {
     readingFixture('default', {
       sidebar: {
         sections: [{ id: 'subjects', visible: true, collapsed: false, limit: 6, items: [] }],
-        favorites: [],
+        favorites: [`zone:${catalogue.id}`],
         hidden: [],
         directories: {},
         feeds: [{ id: 'books', title: 'Book releases', sources: ['books'], events: ['releases'], pinned: true }],
@@ -270,13 +273,18 @@ export const PersonalSections: Story = {
       );
     };
     const panel = await customize();
+    const stars = within(panel.getByRole('group', { name: m.sidebar_starred() }));
+    await userEvent.click(stars.getByRole('button', { name: new RegExp(m.sidebar_options()) }));
+    await userEvent.click(
+      within(stars.getByRole('group', { name: m.library_subject_unavailable() })).getByRole('button', {
+        name: m.library_remove(),
+      }),
+    );
     await userEvent.click(panel.getByRole('button', { name: m.editor_preferences_reset() }));
     await userEvent.click(panel.getByRole('checkbox', { name: m.following_kind_subject() }));
     await userEvent.type(panel.getByRole('textbox', { name: m.sidebar_section_name() }), 'Weekend');
     await userEvent.click(panel.getByRole('button', { name: m.sidebar_new() }));
     const section = panel.getByRole('group', { name: 'Weekend' });
-    const details = section.querySelector('details')!;
-    if (!details.open) await userEvent.click(details.querySelector('summary')!);
     const editor = within(section);
     await userEvent.type(editor.getByRole('textbox', { name: m.sidebar_link_name() }), 'Browse this weekend');
     await userEvent.click(editor.getByRole('button', { name: m.sidebar_add_link() }));
@@ -303,7 +311,7 @@ export const PersonalSections: Story = {
       sidebar: { ...saved, feeds: saved.feeds!.map((feed) => ({ ...feed, title: 'Reading club' })) },
     });
     await userEvent.click(draft.getByRole('button', { name: m.favorites_save() }));
-    await expect(await draft.findByRole('alert')).toHaveTextContent(m.sidebar_save_error());
+    await expect(await draft.findByRole('alert')).toHaveTextContent(m.sidebar_conflict());
     await userEvent.click(draft.getByRole('button', { name: m.action_cancel() }));
     await expect(await rail.findByRole('link', { name: 'Reading club' })).toHaveAttribute(
       'href',

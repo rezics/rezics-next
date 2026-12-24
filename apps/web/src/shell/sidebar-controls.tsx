@@ -13,7 +13,7 @@ export type SidebarController = {
   failed: boolean;
   retry: () => void;
   busy: boolean;
-  save?: (settings: SidebarSettings) => Promise<boolean>;
+  save?: (settings: SidebarSettings, feedback?: 'inline') => Promise<boolean>;
 };
 
 export const SidebarContext = createContext<SidebarController>({
