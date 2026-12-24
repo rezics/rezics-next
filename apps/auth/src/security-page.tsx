@@ -1998,6 +1998,7 @@ function SecurityPageView({
                   </section>
 
                   <SecurityInventory
+                    account={{ accountId, email: identity.state.kind === 'ready' ? identity.state.email : null }}
                     lifetime={lifetime.current.signal}
                     {...(inventorySource ? { source: inventorySource } : {})}
                     operation={{ blocked: operationBlocked, begin: beginConsentReview }}

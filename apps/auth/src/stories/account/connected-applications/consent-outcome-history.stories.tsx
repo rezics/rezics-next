@@ -31,7 +31,11 @@ type Mode =
 // Presentation responses only; the stories make no native execution claim.
 function Visit({ mode }: { mode: Mode }) {
   const mixed = mode === 'mixed';
-  const scope = mixed ? 'openid offline_access archive:write archive:read' : 'openid';
+  const scope = mixed
+    ? 'openid offline_access archive:write archive:read'
+    : mode === 'long-copy'
+      ? 'openid organization:membership access:grant gate:any gate:vault account:read'
+      : 'openid';
   const [ready, setReady] = useState(false);
   const [router] = useState(() => {
     const parent = createRootRoute();
@@ -57,11 +61,12 @@ function Visit({ mode }: { mode: Mode }) {
     let release: ((response: Response) => void) | undefined;
     const review = {
       client_id: 'story-consent',
-      display_name:
-        mode === 'long-copy'
+      display_name: mixed
+        ? null
+        : mode === 'long-copy'
           ? 'Internationale Lesegemeinschaft für gemeinsame Sammlungen, Leselisten und Veröffentlichungen'
           : 'Reading companion',
-      scopes: mixed ? ['openid', 'offline_access', 'subject:read'] : ['openid'],
+      scopes: mixed ? ['openid', 'offline_access', 'subject:read'] : scope.split(' '),
       requested: scope.split(' '),
       granted: mixed ? ['openid', 'subject:read'] : [],
       pending_reduction: false,
@@ -75,12 +80,12 @@ function Visit({ mode }: { mode: Mode }) {
           return new Promise<Response>((resolve) => {
             release = resolve;
           });
-        return mixed || mode === 'acknowledged' || (mode === 'approved' && posts > 1)
+        return mixed || mode === 'long-copy' || mode === 'acknowledged' || (mode === 'approved' && posts > 1)
           ? Response.json({
               client_id: review.client_id,
               account_id: 'story-viewer',
               requested: review.requested,
-              scope: mixed ? ['openid', 'subject:read', 'offline_access'] : ['openid'],
+              scope: mixed ? ['openid', 'subject:read', 'offline_access'] : review.requested,
             })
           : Response.json({ code: 'unavailable' }, { status: 503 });
       }
@@ -179,11 +184,12 @@ export const UnknownThenDeclined = {
 };
 
 export const MixedAccess = {
+  name: 'New and existing access for an unnamed app',
   render: () => <Visit mode="mixed" />,
 };
 
 export const LongLocaleConsentReview = {
-  name: 'Long application details',
+  name: 'Review six new permissions',
   render: () => <Visit mode="long-copy" />,
 };
 export const IndependentReadRecovery = {

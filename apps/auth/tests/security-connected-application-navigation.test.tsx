@@ -194,7 +194,7 @@ test('current reload keeps accepted history and backward navigation uses exact c
 
 test('unnamed applications keep their own permission, review target and focus through a cancelled draft', async () => {
   const apps = ['sync-client', 'catalogue-client'].map((id) => ({
-    ...consent(id, '', ['access:grant', 'gate:any', 'gate:vault']),
+    ...consent(id, '', ['access:grant', 'gate:any', 'gate:vault', 'gate:future']),
     display_name: null,
   }));
   await mount(sourceFor(() => ready(apps)));
@@ -219,6 +219,7 @@ test('unnamed applications keep their own permission, review target and focus th
   expect([...draft.querySelectorAll('code')].map((node) => node.textContent)).toEqual([
     'access:grant',
     'gate:vault',
+    'gate:future',
     'gate:any',
   ]);
   expect(draft.textContent?.split(m.auth_connected_unrecognized_detail())).toHaveLength(2);
@@ -238,20 +239,20 @@ test('removing sign-in-only access keeps the session and rechecks just the curre
     sourceFor((cursor) => (cursor === undefined ? ready([ordinary], nextCursor) : ready(removed ? [] : [connected]))),
   );
   await flush(() => click(m.auth_inventory_remove_named({ name: 'Ordinary app' })));
-  expect(consentSection()?.textContent).toContain(m.auth_inventory_remove_confirm({ name: 'Ordinary app' }));
+  expect(consentSection()?.textContent).toContain(m.auth_inventory_remove_confirm());
   await flush(() => click(m.auth_inventory_cancel()));
   await flush(() => click(m.auth_inventory_next()));
   await waitText(name);
   expect(consentSection()?.querySelector('a[href="/sharing"]')?.textContent).toBe(sharingMessages().heading);
   expect(consentSection()?.textContent).toContain(sharingMessages().connection);
-  await flush(() => click(m.auth_inventory_remove_named({ name })));
-  expect(consentSection()?.textContent).toContain(m.auth_inventory_remove_signin_confirm({ name }));
-  expect(consentSection()?.textContent).not.toContain(m.auth_inventory_remove_confirm({ name }));
+  await flush(() => click(m.auth_connected_disconnect_named({ name })));
+  expect(consentSection()?.textContent).toContain(m.auth_inventory_remove_signin_confirm());
+  expect(consentSection()?.textContent).not.toContain(m.auth_inventory_remove_confirm());
   fetchHandler = async () => {
     removed = true;
     return Response.json({ client_id: clientId, scope: [] });
   };
-  await flush(() => click(m.auth_inventory_remove()));
+  await flush(() => click(m.auth_connected_disconnect()));
   await waitReady(0);
   expect(fetchCalls).toEqual([{ method: 'POST', path: '/consent', body: { client_id: clientId, scope: [] } }]);
   expect(readCalls.map(({ cursor }) => cursor)).toEqual([undefined, nextCursor, nextCursor, nextCursor]);

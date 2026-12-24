@@ -14,11 +14,15 @@ export function ConsentRequestReturnView({
 }) {
   const first = useRef<HTMLElement>(null);
   const latest = useRef<HTMLElement>(null);
-  const mounted = useRef(false);
+  const previous = useRef(notices);
   useLayoutEffect(() => {
     // A fresh document has no historical assertion and keeps ordinary review focus.
-    if (mounted.current) (latest.current ?? first.current ?? current.current)?.focus();
-    mounted.current = true;
+    const dismissedFirst = previous.current.first && !notices.first;
+    if (previous.current !== notices || notices.first) {
+      const leadWithHistory = dismissedFirst || notices.first || notices.latest?.outcome === 'refused';
+      (leadWithHistory ? (latest.current ?? first.current ?? current.current) : current.current)?.focus();
+    }
+    previous.current = notices;
   }, [notices, current]);
   return (
     <>

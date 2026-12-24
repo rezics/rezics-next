@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { SecurityInventory, type InventorySource } from '../../../security-inventory-view';
 import type { GrantedConsent, InventoryPage } from '../../../security-inventory';
 import { SecurityPage } from '../../../routes/security';
@@ -41,7 +42,42 @@ const anonymous = [
   unnamed('reader-web', ['openid']),
 ];
 const readOnlyAccess = inventory(() => anonymous.map((app) => ({ ...app, reducible: false })));
-const editableAccess = inventory(() => anonymous);
+const bookClub = {
+  ...consent,
+  client_id: 'app-322d80a7-e56a-4090-a028-f9376eb1983f',
+  display_name: 'Book club',
+  granted: ['openid'],
+};
+const editable = [
+  ...anonymous,
+  bookClub,
+  {
+    ...consent,
+    client_id: 'book-club-catalogue',
+    display_name: 'Book club',
+    granted: ['subject:read', 'archive:read', 'archive:write'],
+  },
+];
+function EditableApps() {
+  const preview = useMemo(() => {
+    let rows = editable;
+    return {
+      source: inventory(() => rows),
+      update(client: string, retained: string[]) {
+        rows = rows.map((row) =>
+          row.client_id === client
+            ? { ...row, granted: retained, status: retained.length ? 'current' : 'inactive' }
+            : row,
+        );
+      },
+    };
+  }, []);
+  return (
+    <AuthStory grants={editable} onConsent={preview.update}>
+      <SecurityPage initial={initial} identitySource={identitySource} inventorySource={preview.source} />
+    </AuthStory>
+  );
+}
 
 // Enter like the Account link without adding a history step inside the composed preview.
 function enterConnections() {
@@ -60,12 +96,9 @@ export const UnnamedApplications = {
   ),
 };
 export const ReviewUnnamedApplications = {
+  name: 'Remove permissions or disconnect sign-in',
   beforeEach: enterConnections,
-  render: () => (
-    <AuthStory grants={anonymous}>
-      <SecurityPage initial={initial} identitySource={identitySource} inventorySource={editableAccess} />
-    </AuthStory>
-  ),
+  render: () => <EditableApps />,
 };
 
 async function expectAuthPage(canvas: HTMLElement, heading = m.auth_security_heading()) {
@@ -91,7 +124,7 @@ async function selectSubset(canvas: HTMLElement) {
     )
   ).click();
   (await waitFor(() => !review.disabled && review)).click();
-  await waitFor(() => canvas.textContent?.includes(m.auth_inventory_reduce_confirm({ name: 'Reading companion' })));
+  await waitFor(() => canvas.textContent?.includes(m.auth_inventory_reduce_confirm()));
   const fieldset = canvas.querySelector('#inventory-consents-heading')?.parentElement?.querySelector('fieldset');
   if (!fieldset?.textContent?.includes('offline_access'))
     throw new Error('Confirmation must show exact removed permission');

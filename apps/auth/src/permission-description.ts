@@ -3,6 +3,7 @@ import { m } from './paraglide/messages.js';
 /** Presentation only: exact native scopes, never registration or grant authority.
  * Protocol scopes: services/auth/src/website-provider.ts and website.ts.
  * Actions: semantic/http/subjects.ts and access/README.md in services/kernel/src.
+ * Membership: organization-membership.ts. Gate exceptions: services/kernel/src/access/gates/README.md.
  * Unknown tokens (including familiar prefixes) deliberately keep the fallback.
  */
 export function permissionDescription(scope: string): { label: string; detail: string; unknown?: true } {
@@ -53,6 +54,11 @@ export function permissionDescription(scope: string): { label: string; detail: s
         label: m.auth_permission_description_subject_read(),
         detail: m.auth_permission_description_subject_read_detail(),
       };
+    case 'access:grant':
+      return {
+        label: m.auth_permission_description_access_grant(),
+        detail: m.auth_permission_description_access_grant_detail(),
+      };
     case 'account:read':
       return {
         label: m.auth_permission_description_account_read(),
@@ -77,6 +83,21 @@ export function permissionDescription(scope: string): { label: string; detail: s
       return {
         label: m.auth_permission_description_organization_create(),
         detail: m.auth_permission_description_organization_create_detail(),
+      };
+    case 'gate:any':
+      return {
+        label: m.auth_permission_description_gate_any(),
+        detail: m.auth_permission_description_gate_any_detail(),
+      };
+    case 'gate:vault':
+      return {
+        label: m.auth_permission_description_gate_vault(),
+        detail: m.auth_permission_description_gate_vault_detail(),
+      };
+    case 'organization:membership':
+      return {
+        label: m.auth_permission_description_organization_membership(),
+        detail: m.auth_permission_description_organization_membership_detail(),
       };
     default:
       return {
