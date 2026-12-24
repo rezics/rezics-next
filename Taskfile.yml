@@ -131,6 +131,10 @@ tasks:
     desc: Build Web, UI, Launcher, Vault, Account Web and Browser Extensions Storybooks (STORYBOOK_OUTPUT_DIR selects output)
     cmds: ['bun run --cwd apps/web storybook:build --operator']
 
+  design-inventory:
+    desc: Map interface sources, callers and optional Storybook indexes (pass catalogue=file after --)
+    cmds: ['bun scripts/design-inventory.ts {{.CLI_ARGS}}']
+
   design-review:
     desc: Start or refresh a local interface review from Storybook capture receipts (pass a journey name after --)
     cmds: ['bun apps/web/scripts/design-review.ts {{.CLI_ARGS}}']

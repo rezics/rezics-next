@@ -5,6 +5,31 @@ Assign one [complete journey](delivery.md#parallel-ownership) at a time. Start w
 [product scope](../scope.md), owner document and current source. Follow a problem across the host,
 shared controls, data contract and examples as far as its cause. Preserve current access boundaries.
 
+## Find the next journey
+
+Run `task design-inventory` in the checkout to inspect. Optionally supply saved Storybook indexes by
+catalogue ID (`web`, `account`, `ui`, `launcher`, `vault`, `browser`). Give parallel scans distinct names.
+
+```sh
+DESIGN_INVENTORY=triage task design-inventory -- web=/path/to/web/index.json account=/path/to/auth/index.json
+```
+
+Open the printed Markdown in the primary checkout’s ignored `.temp/design/surface-map/`. Start from the
+[Web scenarios](../../ref/web/route-inventory.md) or an app’s host, route or overlay leads. Follow parent
+renderers, redirects, gates and native returns. Inspect helpers and composed examples before adding a
+missing story. Compare the same decision at another caller. In the TSV, search a case ID, read the story’s
+other caller samples, then look up a caller by its first column. Trace imports and reverse callers through
+shared packages. Filter by area or architecture owner for services, tools and docs. Blank owners need routing.
+
+The scan lists tracked and unignored sources. TS/TSX imports include types and re-exports. Literal paths,
+shared TSX imports and markup are hints that can miss dynamic paths or match unrelated controls. Indexes
+may describe another revision. Counts establish neither distinct screens nor review status.
+
+Keep decisions in journey journals. Optionally record assignments in `surface-map/assignments.tsv`, one
+repository-relative file, journey owner and journal path per line separated by tabs, without a header.
+Assigned files move out of the queue. Missing files stay visible. Reruns replace only the named
+`*.generated.md` and `*.generated.tsv` pair (default `inventory`). Refresh links from a live checkout after cleanup.
+
 ## Review workspace
 
 Run from a linked checkout. Use a distinct name per journey. The command prints the journal and a

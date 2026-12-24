@@ -215,7 +215,7 @@ function readJson(path: string): Record<string, unknown> | undefined {
   }
 }
 
-function packageRoots(root: string, manifest: ArchitectureManifest): Map<string, string> {
+export function packageRoots(root: string, manifest: ArchitectureManifest): Map<string, string> {
   const workspaces = new Set<string>();
   for (const sourceRoot of manifest.sourceRoots) {
     const workspace = workspaceForPath(sourceRoot.path);
@@ -490,7 +490,7 @@ function workspaceExportTargets(
   return [...results].sort();
 }
 
-function resolveSpecifier(
+export function resolveSpecifier(
   root: string,
   fromPath: string,
   specifier: string,
