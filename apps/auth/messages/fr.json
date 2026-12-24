@@ -937,6 +937,7 @@
   "auth_signup_return_current_session_heading": "État de la connexion",
   "auth_signup_return_new_attempt": "Il s’agit d’une nouvelle inscription. Consulter cette page n’indique pas si le compte de l’inscription précédente a été créé.",
   "auth_signup_return_new_attempt_created": "Il s’agit d’une nouvelle inscription. Le compte de l’inscription précédente a été créé. Cette vérification n’a pas confirmé que vous êtes connecté.",
+  "auth_signup_return_restart": "Je comprends. Commencer une nouvelle inscription",
   "auth_signup_return_retry_read": "Vérifier à nouveau les options du compte",
   "auth_signup_return_unavailable_body": "Les options du compte n’ont pas pu être chargées. Le résultat précédent demeure. Vérifiez à nouveau, connectez-vous ou récupérez l’accès.",
   "auth_signup_return_unavailable_heading": "Les options du compte sont indisponibles",

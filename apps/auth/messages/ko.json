@@ -937,6 +937,7 @@
   "auth_signup_return_current_session_heading": "로그인 상태",
   "auth_signup_return_new_attempt": "새 가입입니다. 이 페이지를 검토해도 이전 계정이 생성되었는지는 알 수 없습니다.",
   "auth_signup_return_new_attempt_created": "새 가입입니다. 이전 계정은 생성되었습니다. 이 검토로 로그인되어 있는지는 확인되지 않았습니다.",
+  "auth_signup_return_restart": "내용을 확인하고 새로 가입하기",
   "auth_signup_return_retry_read": "계정 옵션 다시 확인",
   "auth_signup_return_unavailable_body": "계정 옵션을 불러오지 못했습니다. 이전 결과는 그대로입니다. 다시 확인하거나, 로그인하거나, 접근을 복구하세요.",
   "auth_signup_return_unavailable_heading": "계정 옵션을 사용할 수 없습니다",

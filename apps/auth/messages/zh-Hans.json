@@ -937,6 +937,7 @@
   "auth_signup_return_current_session_heading": "登录状态",
   "auth_signup_return_new_attempt": "这是一次新的注册。查看此页面并不能说明先前的账户是否已创建。",
   "auth_signup_return_new_attempt_created": "这是一次新的注册。先前的账户已创建。此次查看并未确认你已登录。",
+  "auth_signup_return_restart": "我已了解，开始新的注册",
   "auth_signup_return_retry_read": "再次检查账户选项",
   "auth_signup_return_unavailable_body": "无法加载账户选项。先前的结果保持不变。请再次检查、登录或恢复访问。",
   "auth_signup_return_unavailable_heading": "账户选项不可用",

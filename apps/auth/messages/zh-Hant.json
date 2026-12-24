@@ -937,6 +937,7 @@
   "auth_signup_return_current_session_heading": "登入狀態",
   "auth_signup_return_new_attempt": "這是新的註冊。查看此頁面，無法顯示先前是否已建立帳戶。",
   "auth_signup_return_new_attempt_created": "這是新的註冊。先前的帳戶已建立。此次檢查並未確認你已登入。",
+  "auth_signup_return_restart": "我已瞭解，開始新的註冊",
   "auth_signup_return_retry_read": "再次檢查帳戶選項",
   "auth_signup_return_unavailable_body": "無法載入帳戶選項。先前的結果維持不變。請再檢查一次、登入，或復原存取權。",
   "auth_signup_return_unavailable_heading": "帳戶選項無法使用",

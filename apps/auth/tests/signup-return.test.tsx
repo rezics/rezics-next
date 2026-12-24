@@ -141,7 +141,7 @@ async function setup() {
     setAdvice: (next: RegistrationPage) => {
       advice = next;
     },
-    acknowledge: () => flush(() => button(document.body, 'I have reviewed this')!.click()),
+    acknowledge: () => flush(() => button(document.body, 'I understand. Start a new registration')!.click()),
   };
 }
 

@@ -152,21 +152,29 @@ function Page({ mode }: { mode: Mode }) {
   return website ? <RecoverySignInNavigation value={navigation}>{route}</RecoverySignInNavigation> : route;
 }
 const returned = async (canvas: HTMLElement) => {
-  const input = await waitFor(() => canvas.querySelector<HTMLInputElement>('input'));
-  fill(input!, input!.name === 'email' ? 'reader@example.test' : 'story private password');
-  await waitFor(() => input!.value.length > 0);
-  button(canvas, input!.name === 'email' ? m.auth_recovery_start_submit() : m.auth_recovery_complete_submit())!.click();
+  const input = await waitFor(() =>
+    canvas.querySelector<HTMLInputElement>('input[name="email"], input[name="new_password"]'),
+  );
+  fill(input, input.name === 'email' ? 'reader@example.test' : 'story private password');
+  await waitFor(() => input.value.length > 0);
+  button(canvas, input.name === 'email' ? m.auth_recovery_start_submit() : m.auth_recovery_complete_submit())!.click();
   await waitFor(
-    () => canvas.textContent?.includes(m.auth_recovery_start_success()) || canvas.querySelector('[role="alert"]'),
+    () =>
+      canvas.textContent?.includes(m.auth_recovery_start_success()) ||
+      canvas.textContent?.includes(
+        input.name === 'email' ? m.auth_recovery_start_unknown() : m.auth_recovery_unknown(),
+      ),
   );
   window.dispatchEvent(new Event('recovery-story-return'));
   await waitFor(() => canvas.textContent?.includes(m.auth_recovery_return_heading()));
-  if (canvas.querySelector('input')) throw new Error('Returned history must not restore credentials');
+  if (canvas.querySelector('form input')) throw new Error('Returned history must not restore credentials');
 };
 const story = (mode: Mode) => ({
   render: () => <Page mode={mode} />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => returned(canvasElement),
 });
+export const ChooseMethod = { render: () => <Page mode="start-unknown" /> };
+export const ResetPassword = { render: () => <Page mode="complete-unknown" /> };
 export const StartAcknowledged = story('start-acknowledged');
 export const StartUnknown = story('start-unknown');
 export const CompletionUnknown = story('complete-unknown');
@@ -222,3 +230,19 @@ const websiteStory = (mode: WebsiteMode) => ({
 export const WebsiteReturn = websiteStory('website-return');
 export const WebsiteReturnNewBrowser = websiteStory('website-new-browser');
 export const WebsiteReturnRetry = websiteStory('website-retry');
+
+export const KeyboardFreshStart = {
+  render: () => <Page mode="complete-unknown" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await returned(canvasElement);
+    const trigger = await waitFor(() => {
+      const control = button(canvasElement, m.auth_recovery_new_link());
+      return control && !control.disabled ? control : null;
+    });
+    trigger.focus();
+    trigger.click();
+    const email = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('input[name="email"]'));
+    if (email.value || email !== document.activeElement)
+      throw new Error('Fresh recovery must focus an empty email field after the trigger is removed.');
+  },
+};
