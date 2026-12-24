@@ -277,9 +277,9 @@ nativeTest(
       .getByRole('listitem')
       .filter({ has: page.getByText(text.notebook, { exact: true }) });
     await expect(notebookRow.getByText(text.notebook, { exact: true })).toBeVisible();
-    await notebookRow.locator('[data-slot="resource-details"] button[data-slot="content-action-trigger"]').click();
-    await page.getByText(copy.notebookDetails, { exact: true }).click();
+    await notebookRow.getByRole('button', { name: copy.notebookDetails, exact: true }).click();
     const notebookDetails = page.getByRole('dialog', { name: copy.notebookDetails });
+    await notebookDetails.getByRole('button', { name: m.classification_id_inspect() }).click();
     await expect(notebookDetails.getByText(sourceNotebookId, { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(notebookDetails).toBeHidden();
@@ -666,7 +666,8 @@ nativeTest(
     await expect(page.getByText(text.reuseSeedTitle)).toBeVisible();
     await knowledgeJourneyClick(page, copy.reviewDestination);
     const confirmCopy = page.getByRole('button', { name: copy.confirmCopy, exact: true });
-    const destinationReview = confirmCopy.locator('xpath=..');
+    const destinationReview = page.getByRole('region', { name: text.reuseNotebook, exact: true });
+    await destinationReview.getByText(m.knowledge_workspace_notebook_details(), { exact: true }).click();
     await expect(destinationReview.getByText(reuseNotebookId, { exact: true })).toBeVisible();
     await expect(destinationReview.getByText(reuseRoot.structureRevisionId, { exact: true })).toBeVisible();
     await confirmCopy.click();
@@ -752,7 +753,9 @@ nativeTest(
     exportPage.once('download', () => {
       downloadedAfterWithdrawal = true;
     });
-    await knowledgeJourneyClick(exportPage, m.knowledge_transfer_export());
+    const reuse = openExactReader.getByRole('region', { name: m.knowledge_transfer_heading() });
+    await reuse.getByText(m.knowledge_reference_details(), { exact: true }).click();
+    await knowledgeJourneyClick(exportPage, m.knowledge_transfer_recheck());
     const sourceLostAlert = openExactReader.getByRole('alert');
     await expect(sourceLostAlert).toBeVisible();
     await expect(sourceLostAlert).toHaveText(m.knowledge_unavailable());

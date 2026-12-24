@@ -17,6 +17,7 @@ import {
   retainKnowledgeHistoryNavigation,
   type KnowledgeHistoryNavigation,
 } from './history-navigation';
+import { notebookChoices } from './notebook-identity';
 import type { KnowledgeNavigationPage, KnowledgeNavigationResult, KnowledgeNotebookRow } from './navigation-read';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import { referenceCopy } from './reference-copy';
@@ -36,7 +37,7 @@ export type KnowledgeHistoryBacklinks = Readonly<{
   readNotebooks(cursor: string | null, expected: KnowledgeHistoryBinding): Promise<KnowledgeNavigationResult>;
 }>;
 
-type Selection = Pick<KnowledgeNotebookRow, 'notebookId' | 'title'>;
+type Selection = Pick<KnowledgeNotebookRow, 'notebookId' | 'title'> & { detail?: string };
 type Ready = Extract<KnowledgeBacklinksRead, { state: 'ready' }>;
 type Relationship = 'all' | 'references' | 'copies' | KnowledgeReference['role'];
 type ReadView =
@@ -303,6 +304,7 @@ export function KnowledgeBacklinksPanel({
       <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
         <span className="font-medium">{m.knowledge_backlinks_scope({}, options)}</span>
         <bdi>{selection?.title ?? m.knowledge_backlinks_current_notebook({}, options)}</bdi>
+        {selection?.detail && <bdi className="text-muted-foreground">{selection.detail}</bdi>}
       </p>
       <div className="flex min-w-0 flex-wrap gap-2">
         <Button
@@ -342,19 +344,25 @@ export function KnowledgeBacklinksPanel({
           {notebooks.state === 'ready' && (
             <>
               <ul className="divide-y divide-border">
-                {notebooks.page.notebooks.map((row) => (
-                  <li key={row.notebookId}>
-                    <Button
-                      className="ui-control-sm text-start leading-snug"
-                      size="sm"
-                      {...common}
-                      variant="ghost"
-                      onClick={(event) => selectNotebook(row, event)}
-                    >
-                      <bdi>{row.title}</bdi>
-                    </Button>
-                  </li>
-                ))}
+                {notebookChoices(notebooks.page.notebooks, locale).map(({ row, date, reference, repeated }) => {
+                  const detail = repeated ? [date, reference].filter(Boolean).join(' · ') : '';
+                  return (
+                    <li key={row.notebookId}>
+                      <Button
+                        className="ui-control-sm h-auto max-w-full flex-col items-start whitespace-normal text-start leading-snug"
+                        size="sm"
+                        {...common}
+                        variant="ghost"
+                        onClick={(event) =>
+                          selectNotebook({ notebookId: row.notebookId, title: row.title, detail }, event)
+                        }
+                      >
+                        <bdi>{row.title}</bdi>
+                        {detail && <bdi className="text-xs font-normal text-muted-foreground">{detail}</bdi>}
+                      </Button>
+                    </li>
+                  );
+                })}
               </ul>
               {!notebooks.page.notebooks.length && (
                 <p role="status">

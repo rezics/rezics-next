@@ -11,6 +11,7 @@ import {
   GitMerge,
   History as Timeline,
   KeyRound,
+  KeySquare,
   LockKeyhole,
   Plus,
   RefreshCw,
@@ -30,6 +31,8 @@ import { useWorkspaceLinks } from './browser-workspace-links';
 import { browserClient, updateVaultTitle } from './browser';
 import { Access } from './access';
 import { Browse, type Filter } from './browse';
+import { EditorActivity } from './editor';
+import { LoginLibrary } from './login-library';
 import { AuthenticatorPage } from './authenticator-page';
 import { liveFolder } from './folders';
 import { History } from './history';
@@ -41,7 +44,7 @@ import { group } from './model';
 import { access, automatic, items, syncLabel, text, timeline } from './messages';
 import type { BackupStatus, StartBackups } from './backups';
 
-export type Page = Filter | 'totp' | 'history' | 'access' | 'settings' | 'workspace';
+export type Page = Filter | 'logins' | 'totp' | 'history' | 'access' | 'settings' | 'workspace';
 type Created = { id: string; code: string };
 
 function NewVault({ recover, close, done }: { recover: boolean; close: () => void; done: (created: Created) => void }) {
@@ -89,26 +92,32 @@ function Manager({
   const [codeFolder, setCodeFolder] = useState<string>();
   const [create, setCreate] = useState<'new' | 'recover'>();
   const direction = state.delegation ? undefined : workspaceDirection();
-  const [page, navigate] = useState<Page>(() =>
-    direction ? 'workspace' : routing && location.hash === '#authenticator' ? 'totp' : initialPage,
-  );
+  const home = browserClient && routing ? 'logins' : 'all';
+  const destination: Page = direction
+    ? 'workspace'
+    : routing && location.hash === '#authenticator'
+      ? 'totp'
+      : browserClient && routing && location.hash === '#sync'
+        ? 'settings'
+        : home;
+  const [page, navigate] = useState<Page>(() => (routing || direction ? destination : initialPage));
+  // Browser commands can retarget this tab while an editor owns an unsaved draft.
+  // Follow the latest fragment when the editor closes. Lock still unmounts the manager.
+  const [editing, setEditing] = useState(false);
+  const [requested, request] = useState(false);
   useEffect(() => {
     if (!routing) return;
-    const follow = () => {
-      setCodeFolder(undefined);
-      navigate(
-        !state.delegation && workspaceDirection()
-          ? 'workspace'
-          : location.hash === '#authenticator'
-            ? 'totp'
-            : browserClient && location.hash === '#sync'
-              ? 'settings'
-              : 'all',
-      );
-    };
+    const follow = () => request(true);
     window.addEventListener('hashchange', follow);
     return () => window.removeEventListener('hashchange', follow);
-  }, [routing, state.delegation]);
+  }, [routing]);
+  useLayoutEffect(() => {
+    if (requested && !editing) {
+      setCodeFolder(undefined);
+      navigate(destination);
+      request(false);
+    }
+  }, [requested, editing, destination]);
   function setPage(next: Page) {
     if (next !== 'totp') setCodeFolder(undefined);
     if (
@@ -147,7 +156,7 @@ function Manager({
   if (owner) nav.push({ id: 'access', title: access.manage, icon: Users });
   if (direction) nav.push({ id: 'workspace', title: 'Workspace snapshot', icon: FolderOpen });
   const current = nav.find((entry) => entry.id === page) ?? nav[0]!;
-  const active: Page = page === 'settings' || page === 'totp' || folder ? page : current.id;
+  const active: Page = page === 'logins' || page === 'settings' || page === 'totp' || folder ? page : current.id;
   function openFolder(item?: string) {
     setPage(item ? `folder:${item}` : 'folders');
   }
@@ -206,7 +215,7 @@ function Manager({
               title={text.settings}
               className="ui-touch-target"
               aria-pressed={page === 'settings'}
-              onClick={() => setPage(page === 'settings' ? 'all' : 'settings')}
+              onClick={() => setPage(page === 'settings' ? home : 'settings')}
             >
               <Settings2 />
             </Button>
@@ -255,6 +264,15 @@ function Manager({
         {view && (
           <aside className="flex min-w-0 items-center gap-2 border-b bg-muted/40 px-3 py-2 lg:block lg:overflow-y-auto lg:border-r lg:border-b-0 lg:py-4">
             <Button
+              variant={active === 'logins' ? 'secondary' : 'ghost'}
+              className="ui-control hidden min-w-0 w-full justify-start gap-3 rounded-lg text-left lg:flex"
+              aria-current={active === 'logins' ? 'page' : undefined}
+              onClick={() => setPage('logins')}
+            >
+              <KeySquare />
+              Logins
+            </Button>
+            <Button
               variant={active === 'totp' ? 'secondary' : 'ghost'}
               className="ui-control hidden min-w-0 w-full justify-start gap-3 rounded-lg text-left lg:flex"
               aria-current={active === 'totp' ? 'page' : undefined}
@@ -269,6 +287,7 @@ function Manager({
               value={folder ? 'folders' : active}
               onChange={(event) => setPage(event.target.value as Page)}
             >
+              <option value="logins">Logins</option>
               <option value="totp">{items.otp}</option>
               {nav.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -279,7 +298,7 @@ function Manager({
             </NativeSelect>
             <div
               className={
-                active === 'totp'
+                active === 'totp' || active === 'logins'
                   ? 'mt-3 hidden items-center gap-2 border-t pt-4 lg:flex'
                   : 'flex min-w-0 flex-1 items-center gap-2 lg:mt-3 lg:border-t lg:pt-4'
               }
@@ -307,7 +326,13 @@ function Manager({
                 <Plus />
               </Button>
             </div>
-            <nav aria-label={text.section}>
+            <nav aria-label={text.section} className="flex items-center gap-1 lg:block">
+              {active === 'logins' && (
+                <Button className="ui-control lg:hidden" variant="ghost" onClick={() => setPage('all')}>
+                  <KeyRound />
+                  {items.all}
+                </Button>
+              )}
               <Button
                 size="icon"
                 variant="ghost"
@@ -354,80 +379,87 @@ function Manager({
             </nav>
           </aside>
         )}
-        <main key={active === 'totp' ? active : view?.directory.id} className="min-h-0 min-w-0 lg:overflow-y-auto">
-          {active === 'settings' ? (
-            <Settings state={state} openVault={switchVault} backupStatus={backup} />
-          ) : !view && state.signedIn && !state.lastSync ? (
-            <EmptyState
-              title={state.status === 'syncing' ? text.initialSync : text.awaitingSync}
-              description={text.syncDetail}
-              icon={<RefreshCw className={state.status === 'syncing' ? 'motion-safe:animate-spin' : undefined} />}
-              headingLevel={1}
-              role="status"
-              busy={state.status === 'syncing'}
-              actions={
-                state.status !== 'syncing' && (
-                  <Button disabled={pending} onClick={() => run(() => client.sync())}>
-                    {text.resumeSync}
+        <EditorActivity value={setEditing}>
+          <main
+            key={active === 'totp' || active === 'logins' ? active : view?.directory.id}
+            className="min-h-0 min-w-0 lg:overflow-y-auto"
+          >
+            {active === 'settings' ? (
+              <Settings state={state} openVault={switchVault} backupStatus={backup} />
+            ) : !view && state.signedIn && !state.lastSync ? (
+              <EmptyState
+                title={state.status === 'syncing' ? text.initialSync : text.awaitingSync}
+                description={text.syncDetail}
+                icon={<RefreshCw className={state.status === 'syncing' ? 'motion-safe:animate-spin' : undefined} />}
+                headingLevel={1}
+                role="status"
+                busy={state.status === 'syncing'}
+                actions={
+                  state.status !== 'syncing' && (
+                    <Button disabled={pending} onClick={() => run(() => client.sync())}>
+                      {text.resumeSync}
+                    </Button>
+                  )
+                }
+              />
+            ) : !view ? (
+              <EmptyState
+                title={text.empty}
+                description={text.emptyDetail}
+                headingLevel={1}
+                icon={<KeyRound />}
+                actions={
+                  <Button onClick={() => setCreate('new')}>
+                    <Plus />
+                    {text.newVault}
                   </Button>
-                )
-              }
-            />
-          ) : !view ? (
-            <EmptyState
-              title={text.empty}
-              description={text.emptyDetail}
-              headingLevel={1}
-              icon={<KeyRound />}
-              actions={
-                <Button onClick={() => setCreate('new')}>
-                  <Plus />
-                  {text.newVault}
-                </Button>
-              }
-            />
-          ) : active === 'totp' ? (
-            <AuthenticatorPage
-              initialFolder={codeFolder}
-              vaults={state.vaults}
-              profile={profile}
-              preferred={view.directory.id}
-              selectVault={setVault}
-            />
-          ) : active === 'workspace' ? (
-            direction && (
-              <BrowserWorkspace
-                key={view.directory.id + '/' + view.directory.epoch + '/' + direction}
+                }
+              />
+            ) : active === 'logins' ? (
+              <LoginLibrary state={state} current={view} selectVault={setVault} createVault={() => setCreate('new')} />
+            ) : active === 'totp' ? (
+              <AuthenticatorPage
+                initialFolder={codeFolder}
+                vaults={state.vaults}
+                profile={profile}
+                preferred={view.directory.id}
+                selectVault={setVault}
+              />
+            ) : active === 'workspace' ? (
+              direction && (
+                <BrowserWorkspace
+                  key={view.directory.id + '/' + view.directory.epoch + '/' + direction}
+                  view={view}
+                  profile={profile}
+                  direction={direction}
+                  close={() => setPage('all')}
+                />
+              )
+            ) : active === 'history' ? (
+              <History
+                key={view.directory.id + '/' + view.directory.epoch}
                 view={view}
                 profile={profile}
-                direction={direction}
-                close={() => setPage('all')}
+                devices={state.devices}
               />
-            )
-          ) : active === 'history' ? (
-            <History
-              key={view.directory.id + '/' + view.directory.epoch}
-              view={view}
-              profile={profile}
-              devices={state.devices}
-            />
-          ) : active === 'access' ? (
-            <Access view={view} connected={state.signedIn} />
-          ) : (
-            <Browse
-              key={active}
-              filter={active}
-              view={view}
-              profile={profile}
-              title={folder?.value.title ?? current.title}
-              openFolder={openFolder}
-              showCodes={(folder) => {
-                setCodeFolder(view.directory.id + '/' + folder);
-                setPage('totp');
-              }}
-            />
-          )}
-        </main>
+            ) : active === 'access' ? (
+              <Access view={view} connected={state.signedIn} />
+            ) : (
+              <Browse
+                key={active}
+                filter={active}
+                view={view}
+                profile={profile}
+                title={folder?.value.title ?? current.title}
+                openFolder={openFolder}
+                showCodes={(folder) => {
+                  setCodeFolder(view.directory.id + '/' + folder);
+                  setPage('totp');
+                }}
+              />
+            )}
+          </main>
+        </EditorActivity>
       </div>
       {create && (
         <NewVault
@@ -436,7 +468,7 @@ function Manager({
           done={({ id, code }) => {
             setCreated({ id, code });
             setCreate(undefined);
-            if (active === 'totp') {
+            if (active === 'totp' || active === 'logins') {
               setVault(id);
               setCodeFolder(undefined);
             } else switchVault(id);

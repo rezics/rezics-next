@@ -351,12 +351,25 @@ and an unconfirmed response enters current-session review without a resend or a 
 
 ## Recovery
 
+The recovery chooser pairs trusted-device approval with sign-in and the saved Account key with the
+72-hour minimum wait. The Standard protection limit belongs with password reset. Opening the key form
+needs no account lookup. Cancel returns focus to the key option. A trip to the inbox refreshes the
+available methods. Keep the key challenge mounted but hidden and disabled until that read succeeds.
+Show the entered mailbox with the code field. A failed read can be retried without resending the code.
+The departure guard covers unfinished key recovery, including a pending challenge. Withdrawal of
+the key method or leaving the journey retires that work.
+
+Sign-in and step-up use the same recovery link. Only a recognized Website request carries the fixed
+`continue=website` marker. Sign-in exits from that recovery journey use the configured Website to
+start a fresh transaction. All other exits use `/login`. Never pass credentials or a pending action
+from confirmation into recovery.
+
 Recovery has an email-start form and a new-password form. Each submit makes one browser Auth request; native commands retain their existing Access checks. Every 200 start response shows the same acceptance acknowledgement while leaving the email editable. A recovery fragment is
 removed from browser history before the completion form can send a request. Completion sends the account id, token and
 new password as JSON; the token is not rendered in the page or placed in a request URL. The page sets
 `Referrer-Policy: no-referrer` and `Cache-Control: no-store`.
 
-Successful completion revokes the account's sessions and sends the person to `/login` with a localized success notice.
+Successful completion revokes the account's sessions and returns the person to sign-in with a localized success notice.
 An invalid or expired link offers a new recovery link. Rate limits show a valid `Retry-After` duration, and outages
 ask the person to try again later.
 
@@ -1703,6 +1716,12 @@ A signed-in browser whose session is not fresh enough for `prompt=login` or `max
 needed. The form asks for email (`autocomplete="username"`) and password
 (`autocomplete="current-password"`).
 
+Keep the private signed-in identity beside the choice to use its email. Selecting the address fills
+only the email field and focuses the password. Choosing another account clears both fields, restores
+password masking and focuses email. Explain that signing in with a different account replaces the
+session and may require restarting the request. Neither choice signs in or changes the pending action.
+If the current account read fails, withhold credential entry and offer Retry or Security.
+
 Departure is protected when the email has non-whitespace text, the password is nonempty, or a confirmation is pending; leaving clears local input and retires callbacks while any dispatched sign-in continues.
 
 `src/step-up.ts` reuses `signIn` and `signInTarget`. Confirmation is one browser `POST /signin` with
@@ -1713,10 +1732,12 @@ page paths (now only `/security`), and to `/security` otherwise. `return_to` is 
 an absolute URL or another origin is never followed. The response body never supplies a navigation target. Security
 settings send a person to `/step-up?return_to=%2Fsecurity`, so password and passkey confirmation both return there.
 
-Where the browser has WebAuthn, a "Verify with a passkey" button sits below the password form. It asks
+When the method is available and the browser has WebAuthn, a "Verify with a passkey" button precedes password entry. It asks
 `POST /signin/passkey/options` for options, prompts, and sends `POST /signin/passkey` with the same `client_id` and
 `scope`; success resumes as above. A dismissed prompt is silent and other failures use the same alert. Without WebAuthn
-the button is absent.
+the button is absent. Explain unavailable methods without assuming everyone has a password. Keep
+account recovery within reach of the credential form. Staying after a departure prompt returns
+focus to the initiating link when it is still present.
 
 A wrong password, rate limit or outage uses a destructive alert with an icon and title for 401, 429 and 503 and keeps
 the person on the page. Submission validates email and password, links field errors to their inputs and focuses the

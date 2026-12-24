@@ -17,6 +17,11 @@ $env:REZICS_TEST_ELECTRON = 'C:\path\to\electron.exe'
 bun run --cwd apps/launcher verify:desktop
 ```
 
+If Electron stops with **Socket path too long** in a Unix worktree, set
+`REZICS_TEST_TMPDIR` to a short, disposable directory created for this run under the primary
+checkout’s `.temp/`. Remove it after Electron exits. The profile and home stay inside the
+fixture sandbox.
+
 To rerun the same build, use `node scripts/verify-desktop.ts` in `apps/launcher`. It checks for the debug marker
 and built renderer before launch. Run builds and [live development checks](debugging.md) sequentially.
 Each replaces the same `.temp/app` directory.
@@ -40,14 +45,16 @@ bun run --cwd apps/launcher verify:live
 
 - [Library](../../apps/launcher/scripts/verify-library.ts) imports synthetic Steam and Prism folders, edits
   games, detaches and reattaches a Minecraft instance, creates manual and dynamic groups, changes covers
-  and appearance, and checks two window sizes. It tests a missing dependency, reviewed installation,
+  and appearance, and checks two window sizes. Game support shows the installed Starlight collection
+  and keeps the built-in games available when the extension is disabled. It tests a missing dependency, reviewed installation,
   disable impact, recovery, a game command and replacement views. Simulated connectivity exercises the
   mock account's online surface. All outbound requests remain blocked.
 - [Visual novels](../../apps/launcher/scripts/verify-novels.ts) imports Ren'Py and TyranoScript fixtures,
-  keeps two journals separate, tests catalog, presets, review and restore, and checks a saved reading query
+  keeps two journals separate, checks language and patch labels through review and reload, tests
+  catalog and restore, and checks a saved reading query
   across reload and archive recovery.
 - [Minecraft](../../apps/launcher/scripts/verify-minecraft.ts) creates two Fabric instances, selects local
-  players and changes a single instance's content. It checks JAR review before writing, toggling, model
+  players and changes a single instance's content. It checks a missing Fabric ID in JAR review and after reload, toggling, model
   resources, resource and shader ZIPs, wrong-instance isolation and persistence. The files are synthetic.
   No Java game client, Microsoft identity or licensed model is required or validated.
 - [Live mode](debugging.md) exercises the loopback development server, renderer isolation and state

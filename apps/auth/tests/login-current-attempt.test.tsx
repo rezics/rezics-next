@@ -9,6 +9,7 @@ import {
 import { button, creationFixture, dom, fill, flush, open as mount } from './creation-page-fixture';
 import { WebAuthnAbortService } from '@simplewebauthn/browser';
 import { initializeDocumentLocale } from '../src/locale-observation';
+import { m } from '../src/paraglide/messages.js';
 import * as passkeys from '../src/passkeys';
 import type { PasskeySignInResult } from '../src/passkeys';
 import { nativeSignInProof } from './sign-in-fixture';
@@ -116,7 +117,7 @@ test('failed passkey options leave typing alone and explain explicit retry befor
   expect(page.host.querySelector('[role="alert"]')).toBeNull();
   await flush(() => button(page.host, 'Sign in with a passkey')!.click());
   await flush(() => page.ceremonies[1]!.resolve({ ok: false, reason: 'unavailable' }));
-  expect(page.host.querySelector('[role="alert"]')?.textContent).toContain('Passkey sign-in is unavailable here');
+  expect(page.host.querySelector('[role="alert"]')?.textContent).toContain(m.auth_login_passkey_method_unavailable());
   expect(button(page.host, 'Sign in')!.disabled).toBe(false);
 });
 

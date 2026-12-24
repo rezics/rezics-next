@@ -3,6 +3,7 @@ import { ChevronRight, Plus } from 'lucide-react';
 import type { State, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { Draft } from './editor';
+import { items } from './messages';
 import { ItemAudience } from './item-audience';
 import { useItemList } from './item-list';
 import { itemAudience, writable } from './model';
@@ -15,7 +16,7 @@ export function destinations(state: State) {
   return state.vaults.filter((view) => writable(view, profile));
 }
 
-export function AddSiteLogin({
+export function NewItem({
   site,
   state,
   views,
@@ -25,14 +26,14 @@ export function AddSiteLogin({
   createVault,
   disabled,
 }: {
-  site: string;
+  site?: string;
   state: State;
   views: View[];
   current?: View;
-  active: () => boolean;
-  edit: (draft: Draft) => void;
+  active?: () => boolean;
+  edit: (draft: Draft, vault: string) => void;
   createVault?: () => void;
-  disabled: boolean;
+  disabled?: boolean;
 }) {
   const client = useClient();
   const [item, setItem] = useState('');
@@ -54,14 +55,14 @@ export function AddSiteLogin({
     });
   }
   function choose(view: View, id: string) {
-    if (document.hidden || document.documentElement.hasAttribute('data-vault-covered') || !active()) return;
+    if (document.hidden || document.documentElement.hasAttribute('data-vault-covered') || (site && !active?.())) return;
     const latest = client.snapshot();
     const { id: vault, epoch } = view.directory;
     const target = destinations(latest).find((candidate) => candidate.directory.id === vault);
     if (
       !target ||
       latest.profileId !== profile ||
-      blocked(latest, site) ||
+      (site && blocked(latest, site)) ||
       target.directory.epoch !== epoch ||
       itemAudience(target, profile, id).key !== itemAudience(view, profile, id).key
     ) {
@@ -69,15 +70,20 @@ export function AddSiteLogin({
       setChanged(true);
       return;
     }
-    edit({
-      item: id,
-      parents: [],
-      value: { kind: 'login', title: new URL(site).host, url: site },
-      site: { vault, epoch, origin: site, showVaultId: ambiguous(view, id) },
-    });
+    edit(
+      {
+        item: id,
+        parents: [],
+        value: { kind: 'login', title: site ? new URL(site).host : '', url: site },
+        site: site ? { vault, epoch, origin: site } : undefined,
+        showVaultId: ambiguous(view, id),
+      },
+      vault,
+    );
+    close();
   }
   function start() {
-    if (!active()) return;
+    if (site && !active?.()) return;
     const id = crypto.randomUUID();
     const only = views[0];
     if (views.length === 1 && only && current?.directory.id === only.directory.id) {
@@ -97,8 +103,15 @@ export function AddSiteLogin({
   return (
     <>
       {views.length > 0 ? (
-        <Button variant="outline" disabled={disabled} onClick={start}>
-          Add login for this site
+        <Button className="ui-control" variant={site ? 'outline' : 'default'} disabled={disabled} onClick={start}>
+          {site ? (
+            'Add login for this site'
+          ) : (
+            <>
+              <Plus />
+              {items.new}
+            </>
+          )}
         </Button>
       ) : (
         state.vaults.length > 0 &&
@@ -111,11 +124,17 @@ export function AddSiteLogin({
       {item && (
         <Prompt
           title="Choose a vault"
-          description={<bdi className="font-semibold text-foreground wrap-anywhere">{site}</bdi>}
+          description={
+            site ? (
+              <bdi className="font-semibold text-foreground wrap-anywhere">{site}</bdi>
+            ) : (
+              'Choose who can read this item.'
+            )
+          }
           close={close}
         >
           <section className="grid gap-3">
-            <p>Choose who can read this password.</p>
+            {site && <p>Choose who can read this password.</p>}
             {current && !writable(current, profile) && (
               <p className="text-sm text-muted-foreground">
                 <bdi>{current.name}</bdi> doesn’t allow new items. Choose another vault.

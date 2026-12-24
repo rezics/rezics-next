@@ -34,6 +34,7 @@ async function fixtures(folder: string) {
       id: 'yes_steve_model',
       version: '2.6.5',
       name: 'Yes Steve Model',
+      depends: { fixture_api: '>=1.0' },
     }),
   });
   const model = join(folder, 'Snowfall.ysm');
@@ -260,6 +261,15 @@ async function verify(output: string, sandbox: string) {
     await install.waitFor();
     assert.ok(await install.isDisabled());
     assert.deepEqual(await entries(join(game, 'mods')), []);
+    const checkDependency = async () => {
+      const requirement = main
+        .locator('li')
+        .filter({ has: page.locator('code', { hasText: 'fixture_api' }) })
+        .last();
+      await requirement.getByText('No matching top-level ID', { exact: true }).waitFor();
+      await requirement.getByText('>=1.0', { exact: true }).waitFor();
+    };
+    await checkDependency();
     await capture('jar-review');
     await main.getByRole('checkbox', { name: /code/iu }).click();
     await install.click();
@@ -364,6 +374,7 @@ async function verify(output: string, sandbox: string) {
     await tab('Mods');
     await button(disableMod).waitFor();
     await details();
+    await checkDependency();
     await tab('Mod resources');
     await button('Disable Snowfall.ysm').waitFor();
     await tab('Resources & shaders');

@@ -12,6 +12,7 @@ import { RecoverySignInNavigation, Route } from '../../../routes/recovery';
 import { RECOVERY_COMPLETE_NOTICE_KEY } from '../../../api';
 import { m } from '../../../paraglide/messages.js';
 import { button, fill, waitFor } from '../../support/auth-story';
+import { recoveryStartAdvice, recoveryKeyResponse } from '../../support/recovery';
 
 const storyWebsiteOrigin = 'https://website.recovery-story.invalid';
 
@@ -22,6 +23,7 @@ export default {
 
 type WebsiteMode = 'website-return' | 'website-new-browser' | 'website-retry';
 type Mode =
+  | 'inbox'
   | 'start-acknowledged'
   | 'start-unknown'
   | 'complete-unknown'
@@ -75,7 +77,7 @@ function Page({ mode }: { mode: Mode }) {
     const originalUrl = window.location.href;
     const originalNotice = website ? window.sessionStorage.getItem(RECOVERY_COMPLETE_NOTICE_KEY) : null;
     const openRecovery = () => {
-      if (mode === 'start-acknowledged' || mode === 'start-unknown') {
+      if (mode === 'start-acknowledged' || mode === 'start-unknown' || mode === 'inbox') {
         setInstalled(true);
         return;
       }
@@ -88,23 +90,29 @@ function Page({ mode }: { mode: Mode }) {
       setInstalled(true);
     };
     let reads = 0;
+    let interruptInbox = false;
     let originalSubmission: string | undefined;
     globalThis.fetch = (async (input, init) => {
       if (input === '/recovery/page') {
         reads++;
+        if (interruptInbox) {
+          interruptInbox = false;
+          return new Response('', { status: 503 });
+        }
         if (reads === 2 && mode === 'retry-pending') return new Response('', { status: 503 });
         if (reads > 2 && (mode === 'fresh-pending' || mode === 'retry-pending')) return new Promise<Response>(() => {});
         if (reads > 1 && mode === 'unavailable') return new Response('', { status: 503 });
         if (reads > 1 && mode === 'pending') return new Promise<Response>(() => {});
         const stage = JSON.parse(String(init?.body)).stage;
         return Response.json({
+          ...recoveryStartAdvice,
           stage,
-          viewer: { kind: 'signed-out' },
-          methods: { email: true, password: true, passkey: false },
-          requirements: { email_max_length: 254, password_min_length: 8, password_max_length: 128 },
-          continuation: 'sign-in',
           actions: { start: stage === 'start', complete: stage === 'complete', authenticate: false },
         });
+      }
+      if (String(input).startsWith('/recovery/passkey/')) {
+        interruptInbox = mode === 'inbox' && input === '/recovery/passkey/start';
+        return recoveryKeyResponse(String(input));
       }
       if (input === '/recovery/start' && mode === 'start-acknowledged') return Response.json({ success: true });
       if (input === '/recovery/complete' && website) {
@@ -174,6 +182,31 @@ const story = (mode: Mode) => ({
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => returned(canvasElement),
 });
 export const ChooseMethod = { render: () => <Page mode="start-unknown" /> };
+export const CheckInbox = {
+  render: () => <Page mode="inbox" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const open = await waitFor(() => button(canvasElement, m.auth_kit_recover()));
+    open.click();
+    const email = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#kit-email'));
+    fill(email, 'reader@example.test');
+    fill(canvasElement.querySelector<HTMLInputElement>('#kit-key')!, 'x'.repeat(43));
+    (
+      await waitFor(() => {
+        const next = button(canvasElement, m.auth_login_continue());
+        return next && !next.disabled && next;
+      })
+    ).click();
+    const code = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('#account-mail-code'));
+    window.dispatchEvent(new Event('focus'));
+    const retry = await waitFor(() => button(canvasElement, m.auth_login_retry()));
+    if (!code.matches(':disabled')) throw new Error('Do not accept a code before fresh recovery advice.');
+    retry.focus();
+    retry.click();
+    await waitFor(() => code.isConnected && !code.matches(':disabled'));
+    if (!canvasElement.textContent?.includes('reader@example.test'))
+      throw new Error('Lost the mailbox after returning.');
+  },
+};
 export const ResetPassword = { render: () => <Page mode="complete-unknown" /> };
 export const StartAcknowledged = story('start-acknowledged');
 export const StartUnknown = story('start-unknown');
@@ -208,6 +241,11 @@ const websiteStory = (mode: WebsiteMode) => ({
     const password = await waitFor(() => canvasElement.querySelector<HTMLInputElement>('input[name="new_password"]'));
     if (window.location.hash || window.location.search !== '?continue=website')
       throw new Error('Recovery should scrub the synthetic proof and retain only the Website marker');
+    if (
+      canvasElement.querySelector('main a')?.getAttribute('href') !==
+      storyWebsiteOrigin + '/auth/sign-in?resume_recovery=1'
+    )
+      throw new Error('Returning to sign-in should start a fresh Website transaction.');
     const submit = await waitFor(() => {
       const control = button(canvasElement, m.auth_recovery_complete_submit());
       return control && !control.disabled ? control : null;

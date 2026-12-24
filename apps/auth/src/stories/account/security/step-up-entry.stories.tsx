@@ -11,6 +11,8 @@ import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import type { RecoveryPage } from '../../../recovery-page';
 import { Route } from '../../../routes/step-up';
+import { Route as RecoveryRoute } from '../../../routes/recovery';
+import { recoveryStartAdvice, recoveryKeyResponse } from '../../support/recovery';
 import { button, fill, readerAccount, waitFor } from '../../support/auth-story';
 
 const sampleEmail = readerAccount.email;
@@ -37,6 +39,7 @@ function installStepUpResponses(scenario: Scenario, observation: Observation) {
     if (url.pathname === '/recovery/page') {
       const request = new Request(input instanceof Request ? input : url, init);
       const payload = (await request.json()) as { stage?: string };
+      if (payload?.stage === 'start') return Response.json(recoveryStartAdvice);
       if (payload?.stage !== 'step-up') return Response.json({ error: 'invalid_request' }, { status: 400 });
       observation.adviceReads++;
       if (scenario === 'unavailable' || (scenario === 'retry' && observation.adviceReads === 1))
@@ -45,6 +48,8 @@ function installStepUpResponses(scenario: Scenario, observation: Observation) {
         scenario === 'passkey' ? { ...advice, methods: { ...advice.methods, passkey: true } } : advice,
       );
     }
+    if (url.pathname.startsWith('/recovery/passkey/')) return recoveryKeyResponse(url.pathname);
+    if (url.pathname === '/recovery/start') return Response.json({ success: true });
     if (url.pathname === '/signin/passkey/options') return new Response(null, { status: 503 });
     if (url.pathname === '/signin') {
       const request = new Request(input instanceof Request ? input : url, init);
@@ -75,9 +80,14 @@ function StepUpEntry({ scenario }: { scenario: Scenario }) {
       ),
     });
     const stepUp = createRoute({ getParentRoute: () => root, path: '/step-up', component: Route.options.component! });
+    const recovery = createRoute({
+      getParentRoute: () => root,
+      path: '/recovery',
+      component: RecoveryRoute.options.component!,
+    });
     return createRouter({
       history: createMemoryHistory({ initialEntries: ['/step-up'] }),
-      routeTree: root.addChildren([stepUp]),
+      routeTree: root.addChildren([stepUp, recovery]),
     });
   });
   useLayoutEffect(() => {
@@ -150,6 +160,32 @@ async function submitPassword(canvas: HTMLElement, notice: () => string, message
 }
 
 export const PasskeyOptionsUnavailable = { render: () => <StepUpEntry scenario="passkey" /> };
+export const DifferentAccount = {
+  render: () => <StepUpEntry scenario="ready" />,
+  play: async ({ canvasElement }: Interaction) => {
+    (await waitFor(() => button(canvasElement, m.auth_step_up_use_email()))).click();
+    const password = await waitFor(() => {
+      const field = canvasElement.querySelector<HTMLInputElement>('#step-up-password');
+      return field && field === document.activeElement && field;
+    });
+    if (canvasElement.querySelector<HTMLInputElement>('#step-up-email')?.value !== sampleEmail)
+      throw new Error('The selected address must match the current private account.');
+    fill(password, samplePassword);
+    button(canvasElement, m.auth_security_show_password())!.click();
+    await waitFor(() => password.type === 'text' && password.value === samplePassword);
+    button(canvasElement, m.auth_login_switch_account())!.click();
+    const email = await waitFor(() => {
+      const field = canvasElement.querySelector<HTMLInputElement>('#step-up-email');
+      return field && field === document.activeElement && field;
+    });
+    const cleared = canvasElement.querySelector<HTMLInputElement>('#step-up-password');
+    if (email.value || cleared?.value || cleared?.type !== 'password' || password.value)
+      throw new Error('Changing the account must clear both fields and hide the next password.');
+    fill(email, 'reader@another.example.test');
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_step_up_replace()));
+    if (observed(canvasElement).syntheticSubmissions.length) throw new Error('Changing the account sent a sign-in.');
+  },
+};
 export const SignedIn = {
   render: () => <StepUpEntry scenario="ready" />,
   play: async ({ canvasElement }: Interaction) => {
@@ -166,7 +202,10 @@ export const AdviceUnavailable = {
     await waitFor(() =>
       canvasElement.querySelector('[role="alert"]')?.textContent?.includes(m.auth_failure_unavailable()),
     );
-    if (!confirmation(canvasElement)?.disabled || observed(canvasElement).syntheticSubmissions.length !== 0)
+    if (
+      canvasElement.querySelector('input[name="password"]') ||
+      observed(canvasElement).syntheticSubmissions.length !== 0
+    )
       throw new Error('Unavailable advice must withhold authentication.');
   },
 };
@@ -176,7 +215,8 @@ export const AdviceRetry = {
   render: () => <StepUpEntry scenario="retry" />,
   play: async ({ canvasElement }: Interaction) => {
     const retry = await waitFor(() => button(canvasElement, m.auth_login_retry()));
-    if (!confirmation(canvasElement)?.disabled) throw new Error('Wait for current advice before confirming.');
+    if (canvasElement.querySelector('input[name="password"]'))
+      throw new Error('Wait for current advice before confirming.');
     const beforeRetry = observed(canvasElement).adviceReads;
     retry.click();
     await ready(canvasElement);

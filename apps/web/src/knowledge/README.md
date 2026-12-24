@@ -171,6 +171,13 @@ The transfer visit follows both digests, the publication, the admitted reference
 attribution. A fresh public export compares that same selection with the canonical envelope before downloading.
 Any mismatch retires the displayed source, its loader observation and the retained download. Retry requests a
 fresh reading at the original address. Local Save again still uses the admitted bytes of the same visit.
+Keep the document title, the public or private scope and the limits of the file visible. Source details
+hold the exact identifiers and filename. Once a file is prepared, the main download action saves those
+same bytes. A separate request in source details rechecks access and exports this revision again.
+Choosing a notebook replaces export controls with the destination and its private-copy consequences.
+Cancelling an unsubmitted selection preserves the prepared download. A pending, uncertain or acknowledged
+copy must resolve through its existing command and readback path.
+
 Fresh export and copy confirmation cannot overlap, so an export cannot discard a pending copy, an uncertain
 retry or an outstanding receipt read. A source change never rewrites a previously created private copy.
 
