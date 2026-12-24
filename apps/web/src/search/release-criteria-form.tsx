@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
+import { useRegisterHeaderSearchPreset } from './header-search/preset';
+import { readCalendarDate } from '@rezics/filter';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -131,7 +136,6 @@ function issueText(
 function ReleaseSearchSubjectPicker({
   name,
   label,
-  help,
   locale,
   invalid,
   errorId,
@@ -143,7 +147,6 @@ function ReleaseSearchSubjectPicker({
 }: {
   name: SubjectField;
   label: string;
-  help: string;
   locale: string;
   invalid: boolean;
   errorId?: string;
@@ -156,7 +159,7 @@ function ReleaseSearchSubjectPicker({
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const inputId = `release-search-${name}`;
   const listId = `${inputId}-suggestions`;
-  const helpId = `${inputId}-help`;
+
   const inputRef = useRef<HTMLInputElement>(null);
   const request = useRef<AbortController | undefined>(undefined);
   const [query, setQuery] = useState('');
@@ -214,7 +217,7 @@ function ReleaseSearchSubjectPicker({
   const choose = (subject: SuggestionResult['subjects'][number]) => {
     if (composition.isComposing() || suggestionQuery !== query.trim()) return;
     cancel();
-    const text = localizedLabel(subject.labels, locale).text || subject.id;
+    const text = localizedLabel(subject.labels, locale).text;
     onSelection({ id: subject.id, label: text, type: subject.type });
     onPendingChange(false);
     setQuery('');
@@ -228,104 +231,89 @@ function ReleaseSearchSubjectPicker({
         : status === 'unavailable'
           ? m.search_suggestions_unavailable({}, options)
           : undefined;
-  const describedBy = [helpId, `${inputId}-status`, errorId].filter(Boolean).join(' ');
+  const searchHelp = Boolean(query.trim() && !selection);
+  const describedBy = [searchHelp && `${inputId}-help`, `${inputId}-status`, errorId].filter(Boolean).join(' ');
 
   return (
     <Field className="min-w-0 gap-2 text-sm" data-invalid={invalid || undefined}>
       <FieldLabel htmlFor={inputId}>{label}</FieldLabel>
-      <Input
-        ref={inputRef}
-        id={inputId}
-        type="search"
-        autoComplete="off"
-        placeholder={m.search_placeholder({}, options)}
-        value={query}
-        role="combobox"
-        aria-autocomplete="list"
-        aria-expanded={query.trim().length >= 2 && status !== 'idle'}
-        aria-controls={listId}
-        aria-activedescendant={active ? `${listId}-${activeIndex}` : undefined}
-        aria-invalid={invalid || undefined}
-        aria-describedby={describedBy}
-        onChange={(event) => {
-          cancel();
-          const text = event.currentTarget.value;
-          setQuery(text);
-          onSelection(undefined);
-          onPendingChange(Boolean(text.trim()));
-        }}
-        onCompositionEnd={(event) => {
-          const text = event.currentTarget.value;
-          if (text === query) return;
-          cancel();
-          setQuery(text);
-          onSelection(undefined);
-          onPendingChange(Boolean(text.trim()));
-        }}
-        onKeyDown={(event) => {
-          if (composition.isComposing(event)) return;
-          const count = currentSuggestions?.subjects.length ?? 0;
-          if (event.key === 'ArrowDown' && count) {
-            event.preventDefault();
-            setActiveIndex((index) => Math.min(index + 1, count - 1));
-          } else if (event.key === 'ArrowUp' && count) {
-            event.preventDefault();
-            setActiveIndex((index) => Math.max(index - 1, 0));
-          } else if (event.key === 'Enter' && active) {
-            event.preventDefault();
-            choose(active);
-          } else if (event.key === 'Escape') {
+      <div className="flex min-w-0 items-center gap-2">
+        <Input
+          ref={inputRef}
+          id={inputId}
+          type="search"
+          autoComplete="off"
+          placeholder={m.search_placeholder({}, options)}
+          value={selection ? selection.label || shortenIdentifier(selection.id) : query}
+          onFocus={(event) => {
+            if (selection) event.currentTarget.select();
+          }}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={query.trim().length >= 2 && status !== 'idle'}
+          aria-controls={listId}
+          aria-activedescendant={active ? `${listId}-${activeIndex}` : undefined}
+          aria-invalid={invalid || undefined}
+          aria-describedby={describedBy}
+          onChange={(event) => {
             cancel();
-            setQuery('');
-            onPendingChange(false);
-            inputRef.current?.setCustomValidity('');
-          }
-        }}
-      />
-      <input type="hidden" name={name} value={selection?.id ?? ''} />
-      <FieldDescription id={helpId}>{help}</FieldDescription>
-      {selection && (
-        <div
-          role="group"
-          aria-label={label}
-          className="flex min-w-0 flex-wrap items-center gap-2 rounded-md border p-2"
-        >
-          <span className="[overflow-wrap:anywhere]">
-            {selection.label ?? m.search_suggestions_unavailable({}, options)}
-          </span>
-          {selection.type && <span className="text-muted-foreground">{selection.type}</span>}
-          <code className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{selection.id}</code>
+            const text = event.currentTarget.value;
+            setQuery(text);
+            onSelection(undefined);
+            onPendingChange(Boolean(text.trim()));
+          }}
+          onCompositionEnd={(event) => {
+            const text = event.currentTarget.value;
+            if (text === query) return;
+            cancel();
+            setQuery(text);
+            onSelection(undefined);
+            onPendingChange(Boolean(text.trim()));
+          }}
+          onKeyDown={(event) => {
+            if (composition.isComposing(event)) return;
+            const count = currentSuggestions?.subjects.length ?? 0;
+            if (event.key === 'ArrowDown' && count) {
+              event.preventDefault();
+              setActiveIndex((index) => Math.min(index + 1, count - 1));
+            } else if (event.key === 'ArrowUp' && count) {
+              event.preventDefault();
+              setActiveIndex((index) => Math.max(index - 1, 0));
+            } else if (event.key === 'Enter' && active) {
+              event.preventDefault();
+              choose(active);
+            } else if (event.key === 'Escape') {
+              cancel();
+              setQuery('');
+              onPendingChange(false);
+              inputRef.current?.setCustomValidity('');
+            }
+          }}
+        />
+        {(selection || query) && (
           <Button
             type="button"
-            variant="link"
+            variant="ghost"
             size="sm"
-            className="ui-touch-target h-auto min-h-8 whitespace-normal"
+            className="ui-touch-target"
+            aria-label={m.refinement_remove({ value: selection?.label || label }, options)}
             onClick={() => {
               cancel();
+              setQuery('');
               onSelection(undefined);
               onPendingChange(false);
+              inputRef.current?.focus();
             }}
           >
             {m.library_subject_clear({}, options)}
           </Button>
-        </div>
+        )}
+      </div>
+      <input type="hidden" name={name} value={selection?.id ?? ''} />
+      {searchHelp && (
+        <FieldDescription id={`${inputId}-help`}>{m.release_search_subject_help({}, options)}</FieldDescription>
       )}
-      {query && !selection && (
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          className="ui-touch-target h-auto min-h-8 w-fit! self-start whitespace-normal"
-          onClick={() => {
-            cancel();
-            setQuery('');
-            onPendingChange(false);
-          }}
-        >
-          {m.library_subject_clear({}, options)}
-        </Button>
-      )}
-      <p id={`${inputId}-status`} role="status" aria-live="polite" className="text-muted-foreground">
+      <p id={`${inputId}-status`} role="status" aria-live="polite" className="text-muted-foreground empty:hidden">
         {statusText}
       </p>
       {status === 'ready' && currentSuggestions && (
@@ -338,19 +326,34 @@ function ReleaseSearchSubjectPicker({
           {currentSuggestions.subjects.slice(0, HEADER_SUGGESTION_LIMIT).map((subject, index) => {
             const subjectLabel = localizedLabel(subject.labels, locale);
             const typeLabel = localizedLabel(currentSuggestions.types[subject.type] ?? {}, locale);
+            const peers = currentSuggestions.subjects.filter(
+              (candidate) => localizedLabel(candidate.labels, locale).text === subjectLabel.text,
+            );
             return (
               <li
                 key={subject.id}
                 id={`${listId}-${index}`}
                 role="option"
                 aria-selected={activeIndex === index}
-                className="cursor-pointer px-2.5 py-1.5 text-sm hover:bg-muted"
+                className="cursor-pointer px-2.5 py-2.5 text-sm wrap-anywhere hover:bg-muted aria-selected:bg-muted"
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={() => choose(subject)}
               >
-                <span lang={subjectLabel.lang}>{subjectLabel.text || subject.id}</span>
-                <span className="text-muted-foreground"> · {typeLabel.text || subject.type}</span>
-                <code className="ml-2 text-xs text-muted-foreground">{subject.id}</code>
+                <span lang={subjectLabel.lang}>{subjectLabel.text}</span>
+                {typeLabel.text && typeLabel.text !== subject.type && (
+                  <span lang={typeLabel.lang} className="text-muted-foreground">
+                    {' '}
+                    · {typeLabel.text}
+                  </span>
+                )}
+                {(!subjectLabel.text || peers.length > 1) && (
+                  <code className="mx-1 text-xs text-muted-foreground">
+                    {shortenIdentifier(
+                      subject.id,
+                      peers.map((peer) => peer.id),
+                    )}
+                  </code>
+                )}
               </li>
             );
           })}
@@ -373,6 +376,41 @@ export function ReleaseSearchFormView({
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const [draft, setDraft] = useState(() => draftFor(parsed));
+  const [serverErrors, setServerErrors] = useState<Set<keyof ReleaseSearchForm>>(
+    () => new Set(parsed.invalid.filter((field): field is keyof ReleaseSearchForm => field !== 'cursor')),
+  );
+  const form = useRef<HTMLFormElement>(null);
+  const headerInput = useRef<HTMLInputElement | null>(null);
+  const inHeader = useRegisterHeaderSearchPreset(
+    useMemo(() => {
+      function updateQuery(q: string) {
+        setDraft((previous) => (previous.form.q === q ? previous : { ...previous, form: { ...previous.form, q } }));
+        setServerErrors((previous) => {
+          if (!previous.has('q') || q === parsed.form.q) return previous;
+          const next = new Set(previous);
+          next.delete('q');
+          return next;
+        });
+      }
+      return {
+        list: {
+          label: m.release_search_text({}, options),
+          scopeLabel: m.subject_releases({}, options),
+          placeholder: m.release_search_text({}, options),
+          query: parsed.form.q,
+          onDraftChange(query: string, input: HTMLInputElement | null) {
+            headerInput.current = input;
+            updateQuery(query);
+          },
+          onSubmit(query: string) {
+            // Clear and Enter may submit a different value in the same event as the edit.
+            flushSync(() => updateQuery(query));
+            form.current?.requestSubmit();
+          },
+        },
+      };
+    }, [locale, parsed.form.q]),
+  );
   const [subjectSelections, setSubjectSelections] = useState<ReleaseSearchSelections>(() => ({
     ...(selections?.platform
       ? { platform: selections.platform }
@@ -390,12 +428,10 @@ export function ReleaseSearchFormView({
         ? { publisher: { id: parsed.form.publisher } }
         : {}),
   }));
+  const [attempted, setAttempted] = useState(false);
   const [pendingSubjects, setPendingSubjects] = useState<Set<SubjectField>>(() => new Set());
   const [composing, setComposing] = useState(false);
   const composition = useConditionComposition('release-search');
-  const [serverErrors, setServerErrors] = useState<Set<keyof ReleaseSearchForm>>(
-    () => new Set(parsed.invalid.filter((field): field is keyof ReleaseSearchForm => field !== 'cursor')),
-  );
   const [corrections, setCorrections] = useState<Set<SemanticField>>(() => new Set());
   const [meaningBaseline, setMeaningBaseline] = useState<Record<SemanticField, string>>(
     () =>
@@ -439,7 +475,7 @@ export function ReleaseSearchFormView({
       ...serverErrors,
       ...blocked,
       ...corrections,
-      ...pendingSubjects,
+      ...(attempted ? pendingSubjects : []),
     ]),
   ];
   const issueId = (field: keyof ReleaseSearchForm) => `release-search-${field}-error`;
@@ -463,10 +499,18 @@ export function ReleaseSearchFormView({
     };
     return labels[field];
   };
-  const issue = (field: keyof ReleaseSearchForm) =>
-    corrections.has(field as SemanticField)
+  const issue = (field: keyof ReleaseSearchForm) => {
+    if (field === 'sort' && draft.form.sort === 'relevance' && !draft.form.q.trim())
+      return m.release_search_relevance_text({}, options);
+    if ((field === 'gte' || field === 'lte') && controls?.date && !corrections.has(field)) {
+      if (draft.form[field] && !readCalendarDate(draft.form[field])) return m.condition_calendar_invalid({}, options);
+      if (readCalendarDate(draft.form.gte) && readCalendarDate(draft.form.lte) && current.invalid.includes('gte'))
+        return m.condition_calendar_reversed({}, options);
+    }
+    return corrections.has(field as SemanticField)
       ? m.release_search_correction_required({ field: fieldLabel(field) }, options)
       : issueText(field, draft, controls, locale);
+  };
   const clearServerError = (field: keyof ReleaseSearchForm) =>
     setServerErrors((currentErrors) => {
       if (!currentErrors.has(field)) return currentErrors;
@@ -542,15 +586,14 @@ export function ReleaseSearchFormView({
   const fieldInput = (
     name: Exclude<keyof ReleaseSearchForm, 'subtype' | 'language' | 'platform' | 'developer' | 'publisher'>,
     label: string,
-    help?: string,
     inputMode?: 'decimal',
   ) => {
     const id = `release-search-${name}`;
     const invalid = errors.includes(name);
-    const helpId = `${id}-help`;
     const dateText = name === 'gte' || name === 'lte';
     const describedBy = [
-      help ? helpId : undefined,
+      inputMode === 'decimal' ? 'release-search-age-help' : undefined,
+      dateText ? 'release-search-date-help' : undefined,
       dateText ? `${id}-precision` : undefined,
       invalid ? issueId(name) : undefined,
     ]
@@ -564,18 +607,14 @@ export function ReleaseSearchFormView({
           id={id}
           name={name}
           type="text"
+          placeholder={dateText ? '2024-02' : undefined}
           inputMode={inputMode}
           value={draft.form[name]}
           aria-invalid={invalid || undefined}
           aria-describedby={describedBy || undefined}
           onChange={(event) => setField(name, event.currentTarget.value)}
         />
-        {help && <FieldDescription id={helpId}>{help}</FieldDescription>}
-        {dateText && (
-          <FieldDescription id={`${id}-precision`}>
-            {precisionText} · {m.condition_calendar_help({}, options)}
-          </FieldDescription>
-        )}
+        {dateText && <FieldDescription id={`${id}-precision`}>{precisionText}</FieldDescription>}
         {invalid && (
           <p id={issueId(name)} className="text-destructive">
             {issue(name)}
@@ -600,7 +639,6 @@ export function ReleaseSearchFormView({
       <ReleaseSearchSubjectPicker
         name={name}
         label={label}
-        help={m.release_search_subject_help({}, options)}
         locale={locale}
         invalid={errors.includes(name)}
         {...(errors.includes(name) ? { errorId: issueId(name) } : {})}
@@ -633,13 +671,22 @@ export function ReleaseSearchFormView({
       event.preventDefault();
       return;
     }
-    if (!errors.length) return;
+    if (!errors.length && !pendingSubjects.size) return;
+    const disclosure = form.current?.closest('details');
+    if (disclosure) disclosure.open = true;
+    for (const field of errors) {
+      const section = document.getElementById(`release-search-${field}`)?.closest('details');
+      if (section) section.open = true;
+    }
+    setAttempted(true);
     event.preventDefault();
-    summary.current?.focus();
+    if (summary.current) summary.current.focus();
+    else requestAnimationFrame(() => summary.current?.focus());
   };
 
   return (
     <form
+      ref={form}
       method="get"
       action={`/${encodeURIComponent(locale)}/search/releases`}
       onCompositionStartCapture={(event) => {
@@ -673,7 +720,7 @@ export function ReleaseSearchFormView({
       onSubmit={submit}
       className="grid min-w-0 gap-4"
     >
-      <FormSection title={m.search_filters({}, options)}>
+      <FormSection>
         {edited && (
           <p
             role="status"
@@ -715,120 +762,147 @@ export function ReleaseSearchFormView({
             </Select>
             {errors.includes('subtype') && <span id={issueId('subtype')}>{issue('subtype')}</span>}
           </Field>
-          {fieldInput('q', m.release_search_text({}, options))}
+          {inHeader ? (
+            <input type="hidden" name="q" value={draft.form.q} />
+          ) : (
+            fieldInput('q', m.release_search_text({}, options))
+          )}
           {(controls?.platform || draft.form.platform) && (
             <div className="grid min-w-0 gap-2" data-criteria-field="platform">
               {subjectPicker('platform', m.release_search_platform({}, options))}
             </div>
           )}
-          {(controls?.language || controls?.platform?.languageQualifier || draft.form.releaseLanguage) &&
-            fieldInput('releaseLanguage', m.release_search_languages({}, options))}
           {(controls?.date || draft.form.gte || draft.form.lte) && (
-            <FormFields className="sm:col-span-2">
+            <FormFields className="sm:col-span-2 grid-cols-2">
               {fieldInput('gte', m.release_search_date_lower({}, options))}
               {fieldInput('lte', m.release_search_date_upper({}, options))}
+              <NativeDisclosure
+                className="col-span-full text-muted-foreground"
+                label={m.search_quantity_range_help({}, options)}
+              >
+                <p id="release-search-date-help">{m.condition_calendar_help({}, options)}</p>
+              </NativeDisclosure>
             </FormFields>
-          )}
-          {(controls?.ageRating || draft.form.ageGte || draft.form.ageLte || draft.form.ageUnit) && (
-            <FormFields className="sm:col-span-2 lg:grid-cols-3">
-              {fieldInput(
-                'ageGte',
-                m.release_search_age_lower({}, options),
-                m.release_search_age_help({}, options),
-                'decimal',
-              )}
-              {fieldInput(
-                'ageLte',
-                m.release_search_age_upper({}, options),
-                m.release_search_age_help({}, options),
-                'decimal',
-              )}
-              <Field className="min-w-0 gap-2 text-sm" data-invalid={errors.includes('ageUnit') || undefined}>
-                <FieldLabel htmlFor="release-search-ageUnit">{m.release_search_age_unit({}, options)}</FieldLabel>
-                <Select
-                  name="ageUnit"
-                  value={draft.form.ageUnit === '' ? null : draft.form.ageUnit}
-                  onValueChange={(nextSelectValue) => setField('ageUnit', nextSelectValue ?? '')}
-                >
-                  <SelectTrigger
-                    id="release-search-ageUnit"
-                    className="w-full"
-                    aria-invalid={errors.includes('ageUnit') || undefined}
-                    aria-describedby={errors.includes('ageUnit') ? issueId('ageUnit') : undefined}
-                  >
-                    <SelectValue>{draft.form.ageUnit ? unitLabel(draft.form.ageUnit, locale) : '—'}</SelectValue>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value={null}>—</SelectItem>
-                      {draft.form.ageUnit && !controls?.ageRating?.units.includes(draft.form.ageUnit) && (
-                        <SelectItem value={draft.form.ageUnit}>{unitLabel(draft.form.ageUnit, locale)}</SelectItem>
-                      )}
-                      {controls?.ageRating?.units.map((unit) => (
-                        <SelectItem key={unit} value={unit}>
-                          {unitLabel(unit, locale)}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                {errors.includes('ageUnit') && (
-                  <p id={issueId('ageUnit')} className="text-destructive">
-                    {issue('ageUnit')}
-                  </p>
-                )}
-              </Field>
-            </FormFields>
-          )}
-          {(['developer', 'publisher'] as const).map(
-            (role) =>
-              (controls?.producers.some((producer) => producer.role === role) || draft.form[role]) && (
-                <div key={role} className="grid min-w-0 gap-2" data-criteria-field={role}>
-                  {subjectPicker(
-                    role,
-                    role === 'developer'
-                      ? m.release_search_developer({}, options)
-                      : m.release_search_publisher({}, options),
-                  )}
-                </div>
-              ),
-          )}
-          {draft.form.condition && (
-            <Field
-              className="min-w-0 gap-2 text-sm sm:col-span-2"
-              data-invalid={errors.includes('condition') || undefined}
-            >
-              <FieldLabel htmlFor="release-search-condition">{m.release_search_condition({}, options)}</FieldLabel>
-              <Textarea
-                id="release-search-condition"
-                className="min-h-20"
-                name="condition"
-                value={draft.form.condition}
-                aria-invalid={errors.includes('condition') || undefined}
-                aria-describedby={errors.includes('condition') ? issueId('condition') : undefined}
-                onChange={(event) => setField('condition', event.currentTarget.value)}
-              />
-              {errors.includes('condition') && (
-                <p id={issueId('condition')} className="text-destructive">
-                  {issue('condition')}
-                </p>
-              )}
-              {errors.includes('condition') && (
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  className="ui-touch-target h-auto min-h-8 w-fit! self-start whitespace-normal"
-                  onClick={() => clear('condition')}
-                >
-                  {m.library_subject_clear({}, options)}
-                </Button>
-              )}
-            </Field>
           )}
         </FormFields>
+        {(controls?.language ||
+          controls?.platform?.languageQualifier ||
+          draft.form.releaseLanguage ||
+          controls?.ageRating ||
+          Boolean(controls?.producers.length) ||
+          draft.form.condition ||
+          draft.form.ageGte ||
+          draft.form.ageLte ||
+          draft.form.ageUnit ||
+          draft.form.developer ||
+          draft.form.publisher) && (
+          <NativeDisclosure
+            label={m.search_existing_filter({}, options)}
+            open={(
+              ['releaseLanguage', 'ageGte', 'ageLte', 'ageUnit', 'developer', 'publisher', 'condition'] as const
+            ).some((key) => parsed.form[key] || parsed.invalid.includes(key))}
+          >
+            <FormFields>
+              {(controls?.language || controls?.platform?.languageQualifier || draft.form.releaseLanguage) &&
+                fieldInput('releaseLanguage', m.release_search_languages({}, options))}
+              {(controls?.ageRating || draft.form.ageGte || draft.form.ageLte || draft.form.ageUnit) && (
+                <FormFields className="sm:col-span-2 lg:grid-cols-3">
+                  {fieldInput('ageGte', m.release_search_age_lower({}, options), 'decimal')}
+                  {fieldInput('ageLte', m.release_search_age_upper({}, options), 'decimal')}
+                  <Field className="min-w-0 gap-2 text-sm" data-invalid={errors.includes('ageUnit') || undefined}>
+                    <FieldLabel htmlFor="release-search-ageUnit">{m.release_search_age_unit({}, options)}</FieldLabel>
+                    <Select
+                      name="ageUnit"
+                      value={draft.form.ageUnit === '' ? null : draft.form.ageUnit}
+                      onValueChange={(nextSelectValue) => setField('ageUnit', nextSelectValue ?? '')}
+                    >
+                      <SelectTrigger
+                        id="release-search-ageUnit"
+                        className="w-full"
+                        aria-invalid={errors.includes('ageUnit') || undefined}
+                        aria-describedby={errors.includes('ageUnit') ? issueId('ageUnit') : undefined}
+                      >
+                        <SelectValue>{draft.form.ageUnit ? unitLabel(draft.form.ageUnit, locale) : '—'}</SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          <SelectItem value={null}>—</SelectItem>
+                          {draft.form.ageUnit && !controls?.ageRating?.units.includes(draft.form.ageUnit) && (
+                            <SelectItem value={draft.form.ageUnit}>{unitLabel(draft.form.ageUnit, locale)}</SelectItem>
+                          )}
+                          {controls?.ageRating?.units.map((unit) => (
+                            <SelectItem key={unit} value={unit}>
+                              {unitLabel(unit, locale)}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    {errors.includes('ageUnit') && (
+                      <p id={issueId('ageUnit')} className="text-destructive">
+                        {issue('ageUnit')}
+                      </p>
+                    )}
+                  </Field>
+                  <p id="release-search-age-help" className="col-span-full text-sm text-muted-foreground">
+                    {m.release_search_age_help({}, options)}
+                  </p>
+                </FormFields>
+              )}
+              {(['developer', 'publisher'] as const).map(
+                (role) =>
+                  (controls?.producers.some((producer) => producer.role === role) || draft.form[role]) && (
+                    <div key={role} className="grid min-w-0 gap-2" data-criteria-field={role}>
+                      {subjectPicker(
+                        role,
+                        role === 'developer'
+                          ? m.release_search_developer({}, options)
+                          : m.release_search_publisher({}, options),
+                      )}
+                    </div>
+                  ),
+              )}
+              {draft.form.condition && (
+                <Field
+                  className="min-w-0 gap-2 text-sm sm:col-span-2"
+                  data-invalid={errors.includes('condition') || undefined}
+                >
+                  <FieldLabel htmlFor="release-search-condition">{m.release_search_condition({}, options)}</FieldLabel>
+                  <Textarea
+                    id="release-search-condition"
+                    className="min-h-20"
+                    name="condition"
+                    value={draft.form.condition}
+                    aria-invalid={errors.includes('condition') || undefined}
+                    aria-describedby={errors.includes('condition') ? issueId('condition') : undefined}
+                    onChange={(event) => setField('condition', event.currentTarget.value)}
+                  />
+                  {errors.includes('condition') && (
+                    <p id={issueId('condition')} className="text-destructive">
+                      {issue('condition')}
+                    </p>
+                  )}
+                  {errors.includes('condition') && (
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className="ui-touch-target h-auto min-h-8 w-fit! self-start whitespace-normal"
+                      onClick={() => clear('condition')}
+                    >
+                      {m.library_subject_clear({}, options)}
+                    </Button>
+                  )}
+                </Field>
+              )}
+            </FormFields>
+          </NativeDisclosure>
+        )}
       </FormSection>
-      <FormSection>
+      <NativeDisclosure
+        label={m.search_context_about({}, options)}
+        open={parsed.invalid.some((key) => ['language', 'sort', 'threshold'].includes(key))}
+      >
         <FormFields>
           <div
             id="release-search-language"
@@ -875,12 +949,18 @@ export function ReleaseSearchFormView({
                     <SelectItem value={draft.form.sort}>{draft.form.sort}</SelectItem>
                   )}
                   {orders.map(({ value, label }) => (
-                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
                   ))}
                 </SelectGroup>
               </SelectContent>
             </Select>
-            {errors.includes('sort') && <span id={issueId('sort')}>{issue('sort')}</span>}
+            {errors.includes('sort') && (
+              <span className="text-destructive" id={issueId('sort')}>
+                {issue('sort')}
+              </span>
+            )}
           </Field>
           <Field className="min-w-0 gap-2 text-sm" data-invalid={errors.includes('threshold') || undefined}>
             <FieldLabel htmlFor="release-search-threshold">{m.release_search_spoilers({}, options)}</FieldLabel>
@@ -904,7 +984,9 @@ export function ReleaseSearchFormView({
                     <SelectItem value={draft.form.threshold}>{draft.form.threshold}</SelectItem>
                   )}
                   {thresholds.map(({ value, label }) => (
-                    <SelectItem key={value} value={value}>{label}</SelectItem>
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
                   ))}
                 </SelectGroup>
               </SelectContent>
@@ -912,7 +994,7 @@ export function ReleaseSearchFormView({
             {errors.includes('threshold') && <span id={issueId('threshold')}>{issue('threshold')}</span>}
           </Field>
         </FormFields>
-      </FormSection>
+      </NativeDisclosure>
       {errors.length > 0 && (
         <div
           ref={summary}
@@ -930,19 +1012,25 @@ export function ReleaseSearchFormView({
                   className="underline"
                   onClick={(event) => {
                     event.preventDefault();
-                    document.getElementById(`release-search-${field}`)?.focus();
+                    if (field === 'q' && inHeader) {
+                      headerInput.current?.focus();
+                      return;
+                    }
+                    const target = document.getElementById(`release-search-${field}`);
+                    const section = target?.closest('details');
+                    if (section) section.open = true;
+                    target?.focus();
                   }}
                 >
                   {fieldLabel(field)}
                 </a>
-                {`: ${issue(field)}`}
               </li>
             ))}
           </ul>
         </div>
       )}
       <FormActions className="justify-end">
-        <Button type="submit" className="w-full sm:w-auto">
+        <Button type="submit" className="ui-touch-target w-full sm:w-auto">
           {m.release_search_apply({}, options)}
         </Button>
       </FormActions>

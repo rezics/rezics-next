@@ -1043,6 +1043,10 @@ function HeaderSearchController({
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const listDraft = local ? requestState.query : list?.query;
+  useLayoutEffect(() => {
+    if (listDraft !== undefined) list?.onDraftChange?.(listDraft, local ? input.current : null);
+  }, [list, listDraft, local, state.phoneSheet]);
   const [editorSeed, setEditorSeed] = useState<{ owner: string; href: string; query: string; active: boolean }>();
   const editorOwner = JSON.stringify([
     draftKey,

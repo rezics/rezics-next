@@ -245,7 +245,7 @@ async function readSelections(parsed: ParsedReleaseSearch, locale: string): Prom
 }
 
 const readReleaseSearch = createServerFn({ method: 'GET' })
-  .validator(v.object({ locale: v.string(), rawJson: v.pipe(v.string(), v.maxLength(65536)) }))
+  .validator(v.parser(v.object({ locale: v.string(), rawJson: v.pipe(v.string(), v.maxLength(65536)) })))
   .handler(async ({ data }): Promise<ReleaseSearchResult> => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const release = await refreshRelease();
@@ -274,12 +274,14 @@ const readReleaseSearch = createServerFn({ method: 'GET' })
 
 export const readReleaseSearchChildren = createServerFn({ method: 'POST' })
   .validator(
-    v.object({
-      locale: v.string(),
-      rawJson: v.pipe(v.string(), v.maxLength(65536)),
-      work: v.pipe(v.string(), v.regex(subjectId)),
-      cursor: v.pipe(v.string(), v.minLength(1), v.maxLength(cursorLimit)),
-    }),
+    v.parser(
+      v.object({
+        locale: v.string(),
+        rawJson: v.pipe(v.string(), v.maxLength(65536)),
+        work: v.pipe(v.string(), v.regex(subjectId)),
+        cursor: v.pipe(v.string(), v.minLength(1), v.maxLength(cursorLimit)),
+      }),
+    ),
   )
   .handler(async ({ data }): Promise<ReleaseSearchChildrenState> => {
     const release = await refreshRelease();
