@@ -116,7 +116,6 @@ for (const [kind, destination] of (['Person', 'Character'] as const).flatMap((ki
       await draw(h(RouterProvider, { router }));
       expect(host.querySelector<HTMLDetailsElement>('[data-slot="people-profile-details"]')?.open).toBe(false);
       await act(async () => {
-        host.querySelector<HTMLDetailsElement>('[data-slot="people-profile-details"]')!.open = true;
         host.querySelector<HTMLDetailsElement>('#supplied-names details')!.open = true;
       });
       const input = host.querySelector<HTMLInputElement>('input')!;
@@ -191,7 +190,7 @@ for (const [kind, destination] of (['Person', 'Character'] as const).flatMap((ki
       expect(host.querySelector<HTMLInputElement>('input')?.value).toBe('Mél');
       expect(host.textContent).toContain('Mél—旅人 39');
       expect(document.activeElement === host.querySelector(`[data-names-${destination}] a`)).toBe(true);
-      const details = host.querySelector<HTMLDetailsElement>('[data-slot="people-profile-details"]')!;
+      const details = host.querySelector<HTMLDetailsElement>('#supplied-names > details')!;
       expect(details.open).toBe(true);
       await act(async () => {
         details.open = false;
@@ -362,10 +361,7 @@ for (const [kind, outcome] of (['Person', 'Character'] as const).flatMap((kind) 
       }
       await act(async () => router.load());
       await draw(h(RouterProvider, { router }));
-      for (const details of host.querySelectorAll<HTMLDetailsElement>(
-        '[data-slot="people-profile-details"], #supplied-names > details',
-      ))
-        details.open = true;
+      host.querySelector<HTMLDetailsElement>('#supplied-names > details')!.open = true;
       const group = host.querySelector<HTMLDetailsElement>(`[data-name-language="${language}"]`)!;
       group.open = true;
       await act(async () => [...group.querySelectorAll('button')].find((b) => b.textContent === 'More names')!.click());
@@ -417,7 +413,7 @@ for (const [kind, outcome] of (['Person', 'Character'] as const).flatMap((kind) 
       await draw(h(RouterProvider, { router }));
       if (controlled) {
         expect(pending.length).toBeGreaterThan(0);
-        const details = host.querySelector<HTMLDetailsElement>('[data-slot="people-profile-details"]')!;
+        const details = host.querySelector<HTMLDetailsElement>('#supplied-names > details')!;
         expect(details.open).toBe(true);
         if (outcome === 'source') {
           current = structuredClone(current);

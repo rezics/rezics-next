@@ -6,6 +6,7 @@ import { characterRelationshipsFixture } from '../../../kernel/fake/character-re
 import { PeopleNamesView } from '../../../features/catalogue/people-names/view';
 import { peopleNames, type NamesAdvice } from '../../../features/catalogue/people-names/model';
 import { personReaderExample } from '../../../features/catalogue/person-reader/examples';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime';
 import { subjectHref } from '../../../subject/subject-href';
 import { AppShell } from '../../../shell/shell';
@@ -54,17 +55,35 @@ function Example({
       read.subject.labels = {};
       read.subject.aliases = {};
     }
-    if (state === 'fallback') read.subject.labels = { ar: 'المسافر — 旅人' };
+    if (state === 'fallback') {
+      read.subject.labels = { ar: 'المسافر — 旅人' };
+      read.subject.aliases = {
+        ar: ['المسافر', 'Mél — المسافر'],
+        ja: ['旅の人・Mél—旅人', '旅人'],
+        fr: ['Mél', 'Mel'],
+      };
+    }
     const names =
       state === 'malformed' || state === 'oversized' ? ({ state } as const) : peopleNames(read.subject, locale);
-    return { names, read, href: subjectHref({ id: read.subject.id, label: '旅の人' }, locale).href };
+    return {
+      names,
+      read,
+      href: subjectHref({ id: read.subject.id, label: names.state === 'ready' ? names.selected.text : '' }, locale)
+        .href,
+    };
   }, [state, locale, kind]);
   return (
     <PatternStory>
       <AppShell>
         <main className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
-          <h1 className="text-2xl font-semibold" lang="ja" dir="auto">
-            旅の人・Mél—旅人
+          <h1 className="text-2xl font-semibold wrap-anywhere">
+            {names.state === 'ready' && names.selected.text ? (
+              <bdi lang={names.selected.lang ?? locale} dir="auto">
+                {names.selected.text}
+              </bdi>
+            ) : (
+              m.subject_value_unlabelled()
+            )}
           </h1>
           {state === 'evidence-unavailable' ? (
             <SubjectSourcesPage
@@ -80,6 +99,7 @@ function Example({
               locale={locale}
               retired={state === 'retired'}
               advice={advice}
+              initiallyOpen
               captureSourcesVisit
               returnStatus={state === 'changed' ? 'changed' : state === 'filtered' ? 'restored' : 'none'}
               restored={

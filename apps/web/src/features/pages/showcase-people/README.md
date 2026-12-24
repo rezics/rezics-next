@@ -45,8 +45,9 @@ order, Context, qualifiers, counts and continuation.
 
 Person leads with biography, occupations and working languages; Character keeps admitted identity and traits
 separate from appearances and qualified cast credits; Organization leads with authored history and partial dates
-beside the first directed relationship with readable, disclosed targets. Other relationships remain in Details. Measurements, identifiers, supplied names, editorial destinations
-and provenance remain mounted in Details. Returning from a native fact inspection reopens a collapsed ancestor
+beside the first directed relationship with readable, disclosed targets. Other relationships remain in Details.
+Person and Character offer [Names and aliases](../../catalogue/people-names/README.md) independently
+of Details. Measurements, identifiers, other editorial destinations and provenance remain mounted in Details. Returning from a native fact inspection reopens a collapsed ancestor
 before restoring its surviving opener. Missing or withheld biographies never borrow supplied prose from
 another record. Sparse optional groups stay out of primary reading; requested unsupported Person fields remain named in Details.
 

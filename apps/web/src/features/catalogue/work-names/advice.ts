@@ -15,6 +15,7 @@ export function useNamesAdvice(
   current: () => boolean,
   loader: NamesAdviceLoader,
   initial?: TermsPageAuthority,
+  enabled = true,
 ) {
   const [advice, setAdvice] = useState<NamesAdvice>(initial ? peopleNamesAdvice(initial) : 'unavailable');
   const [attempt, setAttempt] = useState(0);
@@ -22,7 +23,7 @@ export function useNamesAdvice(
   const latest = useRef(current);
   latest.current = current;
   useEffect(() => {
-    if (observation.state !== 'signed-in' || !latest.current() || (initial && attempt === 0)) return;
+    if (!enabled || observation.state !== 'signed-in' || !latest.current() || (initial && attempt === 0)) return;
     let active = true;
     inFlight.current = true;
     setAdvice('pending');
@@ -42,7 +43,7 @@ export function useNamesAdvice(
       active = false;
       inFlight.current = false;
     };
-  }, [observation, loader, initial, attempt]);
+  }, [observation, loader, initial, attempt, enabled]);
   return {
     advice:
       observation.state === 'signed-out'

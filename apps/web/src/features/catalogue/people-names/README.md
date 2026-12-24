@@ -2,12 +2,11 @@
 
 `PeopleNamesEntry` reads only the supplied public labels and aliases through the bounded
 [model](model.ts). Person and Character mount it through
-[SuppliedNames](../../pages/showcase-people/names.tsx); it does not fetch names or infer spellings,
+[SuppliedNames](../../pages/showcase-people/names.tsx). The entry never fetches names or infers spellings,
 language roles or permissions.
 
-Decision: Reader preference allocation does not create a new name authority episode. Undefined to
-first prepared preferences, including actual default values, and fresh equal-valued preference
-objects preserve the open disclosure, local spelling filter, language/name windows and current
+Preparing reader preferences, including default values, and refreshing equal-valued preferences
+preserve the open disclosure, local spelling filter, language/name windows and current
 Sources/Terms handoff. Preparation during pending native advice keeps that existing request and
 allows its current reply. Spoiler and suitability disclosure retirement belongs to
 [PeopleFacts](../people-facts/visit.tsx), not this supplied-name identity.
@@ -19,44 +18,44 @@ replacement. Preference preparation cannot restore withdrawn names, old advice o
 
 [Native advice](../work-names/advice.ts) keeps its existing lifetime and explicit retry policy.
 [Names handoff](../work-names/navigation.tsx) owns frozen return operands and surviving exact-name
-focus; [local navigation](navigation.ts) binds the supplied origin and selected Realm. Sources and
+focus. [Local navigation](navigation.ts) binds the supplied origin and selected Realm. Sources and
 Terms keep their [reading](../subject-sources-page.tsx) and [command](../subject-terms-session.tsx)
 contracts. Preference observations neither replace a return binding nor move focus off a connected
 control.
 
-## Profile return reveal
+## Choosing and copying a spelling
 
-Decision: Person and Character keep their enclosing
-[ProfileDetails](../../pages/shared.tsx) compact until the existing names handoff admits a return.
-[SuppliedNames](../../pages/showcase-people/names.tsx) passes one ephemeral reveal intent from the
-current mounted names visit to that disclosure's existing `reveal` prop. The visit observes only
-the handoff's `restored`, `changed` or `restart` result, with the existing lifetime still current
-and supplied names still rendered. It does not read browser state or admit another return.
+Person and Character show **Names and aliases** alongside Details. Opening the name list keeps the
+biography and identifying facts in view without opening the citation controls or secondary profile fields.
+The [Subject caller](../../pages/subject.tsx) keeps the same public reading across unrelated renders.
+A changed source, subject, related material, account or summary creates a new observation. Work overviews
+offer **Titles and aliases** separately from their tools and retain their own original-language evidence.
 
-The intent stays equal through exact-name fallback, preference preparation, equal readings,
-pending advice and unrelated renders. A visitor's subsequent collapse therefore survives them;
-a later admitted visit can reveal again. Withdrawal and visit replacement clear the intent.
-Retired-row orientation uses a connected summary whose ancestors are visible.
+The unpartitioned Global overview is public for every visitor. Its anonymous page read does not identify
+the browser viewer. In that case [Work titles](../work-names/entry.tsx) use the browser observation and
+request current edit advice only when opened. Preserve the requested reader for Realm, board and
+reader-specific visits. Profile edits remain subject to the destination’s admission and readback.
 
-[Names navigation](../work-names/navigation.tsx) owns admission, the spelling filter and language
-windows, exact language/role/spelling identity and return focus. Its focus restoration must wait
-for the caller's layout reveal update to commit, then check current authority, connected visitor
-focus and visible target ancestors, including after asynchronous exact-name hashing. Keeping the
-enclosing Details outside the handoff host preserves its window capture and summary fallback.
+Show the language in the interface language and its own script when they differ. Label the spelling that
+matches both the displayed language and exact page name. Each spelling has its own direction and language.
+Keep names, aliases and titles distinct and retain both roles when an exact spelling has both. Search only
+the current list. Keep punctuation, accents and scripts intact. Expand short groups and matches directly.
+Retain eight language groups per page, 24 spellings per group page and the shared 8192-byte handoff bound.
 
-Decision: Queue names return focus after layout updates commit, then recheck authority, connected
-visitor focus and target visibility. A manual collapse during spelling hashing or disconnected-row
-recovery orients to the outermost visible summary without reopening the disclosure.
+Copy uses the exact spelling. A blocked attempt leaves focus on Copy and adds a read-only field next in
+keyboard order. Tapping or focusing that field selects its contents for manual copying. Manual recovery
+belongs to the same spelling. Keep the method out of navigation state.
 
-Cost stays one admitted supplied-name model, one local filter, eight language groups with 24 names
-per group window, one advice lifetime and one ephemeral reveal intent per mounted profile. There
-are no per-name reads, additional retained payloads or changes to the 8192-byte handoff.
+## Return from Sources or editing
 
-Consumer regressions in [people-names](../../../../tests/people-names.test.tsx) and
-[people-names-source-visit](../../../../tests/people-names-source-visit.test.tsx) cover mounted
-Person/Character preparation, bounded view continuity, pending advice, source/session retirement
-and exact Sources return. The mounted return cases also cover both profiles' Sources/Terms and
-Back returns, changed or missing return recovery, exact-name/group/link orientation, visible
-ancestors at focus, ordinary compact rendering and manual collapse. Controlled spelling hashes
-also cover collapse before completion and source replacement, session retirement and departure
-while return focus is pending. Their execution belongs to integrated verification.
+[Names navigation](../work-names/navigation.tsx) restores the disclosure, filter and window before
+orienting to the surviving language, role and exact spelling. Changing the filter discards the old group
+indices. Keep Details independent even on return. When a returned row is still focused and delayed content
+moves it beyond the reading area, bring it back into view. Stop on visitor input, another focus, retirement
+or departure. A deliberate collapse leaves focus on a visible summary.
+
+The [routed Person story](../../../stories/subjects/people/people-profile-reading.stories.tsx) follows
+the Japanese spelling to Sources and back. The [mixed-script example](../../../stories/subjects/people/people-names.stories.tsx)
+compares similar aliases and exercises long lists. The mounted [name](../../../../tests/people-names.test.tsx)
+and [source return](../../../../tests/people-names-source-visit.test.tsx) cases cover preparation, retirement,
+copy recovery and exact return.

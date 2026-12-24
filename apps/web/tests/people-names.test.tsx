@@ -208,7 +208,7 @@ test('mounted signed-out search, overflow, exact copying, advice retry and A-B-A
   try {
     await draw();
     expect(reads).toBe(0);
-    expect(host.textContent).toContain('signed out');
+    expect(host.textContent).toContain(m.people_names_signed_out({}, { locale: 'en' }));
     expect(host.querySelector('details')?.open).toBe(false);
     host.querySelector('details')!.open = true;
     host.querySelector<HTMLDetailsElement>('[data-name-language]')!.open = true;
@@ -247,8 +247,13 @@ test('mounted signed-out search, overflow, exact copying, advice retry and A-B-A
     await click(copy);
     expect(copy.parentElement?.textContent).toContain('Could not copy');
     expect(document.activeElement).toBe(copy);
+    const manual = host.querySelector('textarea')!;
+    expect(manual.readOnly).toBe(true);
+    manual.focus();
+    expect(manual.value.slice(manual.selectionStart, manual.selectionEnd)).toBe(copied);
     await setQuery('unmatched');
-    expect(host.textContent).toContain('No supplied names match');
+    expect(host.querySelector('textarea')).toBeNull();
+    expect(host.textContent).toContain(m.people_names_no_match({}, { locale: 'en' }));
     await click(button('Clear filter'));
     expect(document.activeElement).toBe(input);
     expect(host.querySelectorAll('h1')).toHaveLength(1);
@@ -263,7 +268,7 @@ test('mounted signed-out search, overflow, exact copying, advice retry and A-B-A
     expect(host.textContent).toContain(m.people_names_advice_unavailable({}, { locale: 'en' }));
     expect(host.textContent).toContain('名・en');
     reply = async () => denied;
-    await click(button('Retry Terms advice'));
+    await click(button(m.people_names_retry({}, { locale: 'en' })));
     expect(reads).toBe(2);
     expect(host.textContent).toContain(m.people_names_advice_denied({}, { locale: 'en' }));
     reply = async () => allowed;

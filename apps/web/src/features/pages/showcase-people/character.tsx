@@ -1,5 +1,5 @@
 import { pickText } from '@rezics/composition';
-import { useContext, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useLayoutEffect, useRef } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { characterGroups } from '../../catalogue/character-profile';
 import { CharacterProfileEntry } from '../../catalogue/character-profile-entry';
@@ -25,7 +25,6 @@ import { OverviewSection } from '../overview-section';
 /** Supplied facts and the existing bounded associations share one native fact visit. */
 export function CharacterReader(input: ProfileReading & { associations?: CharacterAssociations }) {
   const lead = useContext(SubjectDetailContext);
-  const [namesReveal, revealNames] = useState<string>();
   const reading = { ...input, documents: input.documents ?? input.public.documents };
   const groups = characterGroups(reading.release);
   const documents = (reading.release.types[reading.public.subject.type]?.properties ?? []).filter(
@@ -56,7 +55,8 @@ export function CharacterReader(input: ProfileReading & { associations?: Charact
             />
           )}
           {!lead && input.associations && <CharacterPublicReading {...input.associations} />}
-          <ProfileFactDetails locale={reading.locale} reveal={namesReveal}>
+          <SuppliedNames reading={reading} />
+          <ProfileFactDetails locale={reading.locale}>
             <nav
               className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium"
               data-slot="character-reader-destinations"
@@ -96,7 +96,7 @@ export function CharacterReader(input: ProfileReading & { associations?: Charact
               fields={groups.measurements.filter((id) => !intro.includes(id))}
             />
             <CharacterFacts reading={reading} kind="identifiers" fields={groups.identifiers} />
-            <SuppliedNames reading={reading} onReturnReveal={revealNames} />
+
             <CharacterProfileEntry
               id={reading.public.subject.id}
               label={label.text}

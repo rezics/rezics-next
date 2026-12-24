@@ -33,7 +33,9 @@ test('Person identity keeps names, sites, biography and named unsupported occupa
     expect(html).toContain('href="#connections"');
     expect(html).toContain(m.person_identity_unconfirmed({}, { locale }));
     expect(html).toContain(m.people_biography_unsupported({}, { locale }));
-    const occupations = personGroups(fixture.release, fixture.read, locale).find((group) => group.kind === 'occupations')!;
+    const occupations = personGroups(fixture.release, fixture.read, locale).find(
+      (group) => group.kind === 'occupations',
+    )!;
     expect(new Set(occupations.fields.filter((field) => !field.admitted).map((field) => field.id))).toEqual(
       new Set(['schema:hasOccupation', 'schema:occupation']),
     );
@@ -139,10 +141,8 @@ test('Person names filter accepts keyboard entry and keeps the supplied identity
     expect(host.textContent).toContain(m.person_identity_unconfirmed({}, { locale: 'en' }));
     const { within } = await import('@testing-library/dom');
     const names = host.querySelector<HTMLElement>('#supplied-names')!;
-    const profile = names.closest('details')!;
-    await act(async () => profile.querySelector('summary')!.click());
-    expect(profile.open).toBe(true);
-    const summary = within(names).getByText(m.people_names_open(), { selector: 'summary' });
+    expect(names.closest('details')).toBeNull();
+    const summary = within(names).getByText(m.people_names_heading(), { selector: 'summary' });
     await act(async () => summary.click());
     const input = within(names).getByRole('searchbox', { name: m.people_names_filter() }) as HTMLInputElement;
     const results = () => [...names.querySelectorAll('[data-supplied-name]')].map((node) => node.textContent);

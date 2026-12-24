@@ -1663,13 +1663,15 @@ export function SubjectPage({
         ),
       }
     : undefined;
-  const organizationPublic = useMemo(
-    () => (read?.subject.type === 'schema:Organization' ? composedSubjectRead(read) : undefined),
+  // The name and fact readers retire their controls when their public observation changes.
+  // Keep the same observation through unrelated updates to the surrounding Subject.
+  const profilePublic = useMemo(
+    () => (read ? composedSubjectRead(read) : undefined),
     [page, read?.subject, read?.related, read?.account, read?.summary],
   );
   const peopleProfiles = (
     <>
-      {overview && read && !page.account && read.subject.type === 'schema:Organization' ? (
+      {overview && read && profilePublic && !page.account && read.subject.type === 'schema:Organization' ? (
         <OrganizationOverview
           id={read.subject.id}
           context={read.subject.context}
@@ -1678,7 +1680,7 @@ export function SubjectPage({
           reader={page.requestedReader ?? null}
           {...(realm !== undefined ? { realm } : {})}
           link={ContextLink}
-          public={organizationPublic}
+          public={profilePublic}
           release={page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined}
           documents={read.documents}
           preferences={readerPreferencesPending ? null : (reader ?? null)}
@@ -1686,24 +1688,24 @@ export function SubjectPage({
           returnTo={visitReturn}
         />
       ) : null}
-      {overview && read && !page.account && read.subject.type === 'wd:Q95074' ? (
+      {overview && read && profilePublic && !page.account && read.subject.type === 'wd:Q95074' ? (
         <CharacterOverview
           source={page}
           viewer={page.requestedReader ?? null}
           locale={locale}
-          public={composedSubjectRead(read)}
+          public={profilePublic}
           documents={read.documents}
           release={page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined}
           link={ContextLink}
           {...(reader ? { reader } : {})}
         />
       ) : null}
-      {overview && read && !page.account && read.subject.type === 'schema:Person' ? (
+      {overview && read && profilePublic && !page.account && read.subject.type === 'schema:Person' ? (
         <PersonOverview
           source={page}
           viewer={page.requestedReader ?? null}
           locale={locale}
-          public={composedSubjectRead(read)}
+          public={profilePublic}
           documents={read.documents}
           release={page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined}
           link={ContextLink}
@@ -1804,7 +1806,7 @@ export function SubjectPage({
           ),
         }
       : undefined;
-  const contextAndNames = (
+  const subjectContextNavigation = (
     <>
       {!page.account && (
         <ContextNavigation
@@ -1817,23 +1819,27 @@ export function SubjectPage({
           locale={locale}
         />
       )}
-      {overview && read && !page.account && workAddress ? (
-        <WorkNamesEntry
-          subject={read.subject}
-          ancestors={read.summary?.types}
-          source={page}
-          locale={locale}
-          context={page.context?.id ?? null}
-          release={page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined}
-          releaseDigest={page.catalogue?.digest}
-          termsAuthority={page.termsAuthority}
-          expectedReader={page.requestedReader}
-          link={ContextLink}
-          sourcesHref={contextHref(`${workAddress.href}/sources`, realm)}
-        />
-      ) : null}
     </>
   );
+  // Global overview data is shared even for signed-in visitors. Its anonymous read cannot
+  // identify the browser viewer or supply that viewer's Terms advice.
+  const publicTitles = !realm && !page.requestedBoard && page.requestedReader == null;
+  const workTitles =
+    overview && read && !page.account && workAddress ? (
+      <WorkNamesEntry
+        subject={read.subject}
+        ancestors={read.summary?.types}
+        source={page}
+        locale={locale}
+        context={page.context?.id ?? null}
+        release={page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined}
+        releaseDigest={page.catalogue?.digest}
+        termsAuthority={publicTitles ? undefined : page.termsAuthority}
+        expectedReader={publicTitles ? undefined : page.requestedReader}
+        link={ContextLink}
+        sourcesHref={contextHref(`${workAddress.href}/sources`, realm)}
+      />
+    ) : null;
   const aboutOwner =
     detailTop && read && !page.account && !read.account
       ? { kind: 'subject' as const, id: read.subject.id, context: read.subject.context }
@@ -2197,7 +2203,8 @@ export function SubjectPage({
             link={ContextLink}
           />
         ) : null}
-        {!readingLayout && contextAndNames}
+        {!readingLayout && subjectContextNavigation}
+        {!readingLayout && workTitles}
         {overview && !readingOverview && read && !page.account && showcaseWork && workReturn ? (
           <WorkFranchiseOverview
             subject={read.subject}
@@ -2477,6 +2484,7 @@ export function SubjectPage({
             hasReviewSection={typeof reviewNode === 'string'}
           />
         )}
+        {readingLayout && workTitles}
         {readingLayout ? (
           <ReadingOverviewTools
             locale={locale}
@@ -2521,7 +2529,7 @@ export function SubjectPage({
             )}
 
             {!tagDestination && !peopleFamily && overviewTags}
-            {contextAndNames}
+            {subjectContextNavigation}
             {editorialActions}
             {editorialReview}
           </ReadingOverviewTools>
