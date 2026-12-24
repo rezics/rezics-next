@@ -239,6 +239,7 @@ function GlobalWindow() {
             </time>
           ) : null}
           <DiscussionFilters
+            origin={rowOrigin}
             value={filters}
             questionsEnabled={state === 'ready' && page.state === 'ready' && page.questionsEnabled}
             href={(next) => discussionWindowHref(locale, { sort, ...next })}

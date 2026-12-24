@@ -4,9 +4,9 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
-import { useNavigate } from '@tanstack/react-router';
-import { SearchIcon } from 'lucide-react';
-import { useId } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
+import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { QuestionStatus } from './question-status';
@@ -17,21 +17,50 @@ type Props = {
   questionsEnabled: boolean;
   href: (next: DiscussionFiltersValue) => string;
   locale: string;
+  origin: { key: string; isCurrent(): boolean } | undefined;
 };
 
-export function DiscussionFilters({ value, questionsEnabled, href, locale }: Props) {
+export function DiscussionFilters({ value, questionsEnabled, href, locale, origin }: Props) {
   const id = useId();
-  const navigate = useNavigate();
+  const router = useRouter();
   const options = { locale: locale as Locale };
-  const clear = href({});
+  const label = m.board_discussion_search_label({}, options);
+  const scopeLabel = m.board_discussion_search_scope({}, options);
+  const visit = origin?.key;
+  // The route supplies fresh callbacks on each render. Register once per admitted window.
+  const latest = useRef({ origin, href, value });
+  useLayoutEffect(() => {
+    latest.current = { origin, href, value };
+  });
+  const preset = useMemo(() => {
+    if (!visit) return null;
+    const isCurrent = () => latest.current.origin?.key === visit && latest.current.origin.isCurrent();
+    return {
+      isCurrent,
+      list: {
+        label,
+        scopeLabel,
+        placeholder: label,
+        query: value.query ?? '',
+        maxLength: discussionQueryLimit,
+        onSubmit(query: string) {
+          if (!isCurrent()) return;
+          const { href, value } = latest.current;
+          void router.navigate({ href: href(discussionFilters({ ...value, query })), resetScroll: false });
+        },
+      },
+    };
+  }, [visit, router, label, scopeLabel, value.query]);
+  const mounted = useRegisterHeaderSearchPreset(preset);
+  const clear = href(mounted ? discussionFilters({ query: value.query }) : {});
   const listing = new URL(clear, 'https://rezics.invalid');
   const sort = listing.searchParams.get('sort');
-  const active = value.query || value.questionsOnly || value.questionStatus;
+  const active = (!mounted && value.query) || value.questionsOnly || value.questionStatus;
   const form = (
     <form
       key={JSON.stringify([clear, value.query, value.questionsOnly, value.questionStatus])}
-      role="search"
-      aria-label={m.board_discussion_search_label({}, options)}
+      role={mounted ? 'group' : 'search'}
+      aria-label={mounted ? m.search_filters({}, options) : label}
       method="get"
       action={listing.pathname}
       className="flex min-w-0 basis-full flex-wrap items-end gap-2 py-1"
@@ -44,20 +73,18 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
           questionsOnly: questionsOnly.length === 1 ? questionsOnly[0] : undefined,
           questionStatus: data.get('questionStatus'),
         });
-        void navigate({ href: href(next), resetScroll: false });
+        void router.navigate({ href: href(next), resetScroll: false });
       }}
     >
       {sort && <input type="hidden" name="sort" value={sort} />}
-      <Field className="min-w-0 flex-[2_1_16rem] gap-1.5">
-        <FieldLabel htmlFor={id}>{m.board_discussion_search_label({}, options)}</FieldLabel>
-        <Input
-          type="search"
-          name="query"
-          id={id}
-          defaultValue={value.query ?? ''}
-          maxLength={discussionQueryLimit}
-        />
-      </Field>
+      {mounted ? (
+        <input type="hidden" name="query" value={value.query ?? ''} />
+      ) : (
+        <Field className="min-w-0 flex-[2_1_16rem] gap-1.5">
+          <FieldLabel htmlFor={id}>{label}</FieldLabel>
+          <Input type="search" name="query" id={id} defaultValue={value.query ?? ''} maxLength={discussionQueryLimit} />
+        </Field>
+      )}
       <Field orientation="horizontal" className="w-auto max-w-full gap-2 px-1">
         <Checkbox
           id={`${id}-questions`}
@@ -79,7 +106,9 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
             defaultValue={value.questionStatus ?? ''}
           >
             <NativeSelectOption value="">{m.board_discussion_any_status({}, options)}</NativeSelectOption>
-            <NativeSelectOption value="no-public-replies">{m.board_question_no_public_replies({}, options)}</NativeSelectOption>
+            <NativeSelectOption value="no-public-replies">
+              {m.board_question_no_public_replies({}, options)}
+            </NativeSelectOption>
             <NativeSelectOption value="unaccepted">{m.board_question_unaccepted({}, options)}</NativeSelectOption>
             <NativeSelectOption value="answered">{m.board_question_answered({}, options)}</NativeSelectOption>
           </NativeSelect>
@@ -91,17 +120,45 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
         </div>
       ) : null}
       <Button type="submit" className="ui-control">
-        <SearchIcon aria-hidden="true" />
-        {m.search_submit({}, options)}
+        {mounted ? m.search_apply({}, options) : m.search_submit({}, options)}
       </Button>
       {active && (
-        <a href={clear} className={buttonVariants({ variant: 'ghost', className: 'ui-control' })}>
+        <a
+          href={clear}
+          onClick={(event) => {
+            if (
+              event.defaultPrevented ||
+              event.button !== 0 ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            )
+              return;
+            event.preventDefault();
+            void router.navigate({ href: clear, resetScroll: false });
+          }}
+          className={buttonVariants({ variant: 'ghost', className: 'ui-control' })}
+        >
           {m.board_discussion_reset({}, options)}
         </a>
       )}
     </form>
   );
-  // A returned search always shows its scope and reset, even before hydration.
-  if (active) return form;
-  return <NativeDisclosure label={m.board_discussion_find({}, options)}>{form}</NativeDisclosure>;
+  return (
+    <>
+      {mounted && value.query && (
+        <p className="line-clamp-2 min-w-0 basis-full wrap-anywhere text-sm text-muted-foreground sm:hidden">
+          {label} · <bdi className="font-medium text-foreground">{value.query}</bdi>
+        </p>
+      )}
+      {active ? (
+        form
+      ) : (
+        <NativeDisclosure label={mounted ? m.search_filters({}, options) : m.board_discussion_find({}, options)}>
+          {form}
+        </NativeDisclosure>
+      )}
+    </>
+  );
 }

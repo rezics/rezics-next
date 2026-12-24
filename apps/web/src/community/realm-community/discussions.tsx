@@ -236,6 +236,7 @@ function RealmWindow({ realmId, search }: RealmList) {
           ) : null}
           {page.state === 'ready' ? (
             <DiscussionFilters
+              origin={rowOrigin}
               locale={locale}
               value={filters}
               questionsEnabled={page.questions !== undefined}

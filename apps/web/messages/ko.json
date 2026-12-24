@@ -1133,6 +1133,7 @@
   "board_discussion_search_label": "토론의 첫 게시물 검색",
   "board_discussion_search_next": "다음 검색 결과",
   "board_discussion_search_restart_help": "이 페이지를 더 이상 볼 수 없습니다. 같은 검색을 다시 시작해 최신 결과를 확인하세요.",
+  "board_discussion_search_scope": "주제",
   "board_discussion_search_sparse": "이 페이지에 일치하는 결과가 없습니다. 다음 페이지를 확인하세요.",
   "board_feed_copy_close": "닫기",
   "board_feed_copy_failed": "링크를 복사하지 못했습니다. 아래 토론 URL을 선택하여 복사하세요.",

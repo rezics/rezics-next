@@ -1133,6 +1133,7 @@
   "board_discussion_search_label": "Rechercher dans les messages d’ouverture",
   "board_discussion_search_next": "Résultats suivants",
   "board_discussion_search_restart_help": "Cette page n’est plus disponible. Relancez la même recherche pour afficher les résultats actuels.",
+  "board_discussion_search_scope": "Sujet",
   "board_discussion_search_sparse": "Aucun résultat sur cette page. Consultez la page suivante.",
   "board_feed_copy_close": "Fermer",
   "board_feed_copy_failed": "Impossible de copier le lien. Sélectionnez et copiez l’adresse de la discussion ci-dessous.",

@@ -1133,6 +1133,7 @@
   "board_discussion_search_label": "搜尋討論首篇貼文",
   "board_discussion_search_next": "下一頁結果",
   "board_discussion_search_restart_help": "此頁已無法使用。請重新執行相同的搜尋以查看目前的結果。",
+  "board_discussion_search_scope": "首篇",
   "board_discussion_search_sparse": "這一頁沒有符合的結果，請查看下一頁。",
   "board_feed_copy_close": "關閉",
   "board_feed_copy_failed": "無法複製連結。請選取並複製下方的討論網址。",
