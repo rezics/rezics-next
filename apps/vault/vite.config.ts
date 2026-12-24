@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
-import manifest from './extension/manifest.json';
+import manifest from './extension/manifest.json' with { type: 'json' };
 
 function extensionIcons(): Plugin {
   return {

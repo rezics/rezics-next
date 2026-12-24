@@ -1,3 +1,4 @@
+import { brandAssets } from '@rezics/brand-tools/web';
 import { readFileSync } from 'node:fs';
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
@@ -55,6 +56,7 @@ const config: StorybookConfig = {
     config.resolve.alias = { ...config.resolve.alias, ...accountAliases };
     config.plugins ??= [];
     config.plugins.push(
+      brandAssets('auth'),
       ...appMessagePlugin(app, {
         ...messages,
         project: resolve(app, 'project.inlang'),

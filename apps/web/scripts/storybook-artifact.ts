@@ -230,10 +230,13 @@ export async function readStorybookArtifactIdentity(
     }
   }
 
-  if (mode === 'full') {
-    const pin = 'browser/chromium.pin';
+  for (const path of [
+    'packages/brand-tools/index.mjs',
+    'packages/brand-tools/web.mjs',
+    ...(mode === 'full' ? ['browser/chromium.pin'] : []),
+  ]) {
     try {
-      files.set(pin, await readFile(join(root, pin)));
+      files.set(path, await readFile(join(root, path)));
     } catch (error) {
       if (errorCode(error) !== 'ENOENT') throw error;
     }
