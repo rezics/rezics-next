@@ -631,7 +631,7 @@ invalid listing cursor offers the first page in the same language and directory,
 On a configured directory, changing the language or paging the directory keeps the current composition cursor
 separate from the listing cursor. An already restarted composition drops its obsolete cursor.
 Opening a Zone or one of its sections records the exact browser history entry and the Zone identity for focus
-return. Back re-reads that directory window before restoring focus to its current Open Zone link. If the row
+return. Back re-reads that directory window before restoring focus to its current linked title. If the row
 is absent, focus goes to the directory heading when the directory remains available. Focus movement during
 the read takes precedence. This applies to the direct and configured Zone directories.
 Directory reads are read-only and non-cacheable. The seek is logarithmic in indexed Zones, with

@@ -11,13 +11,14 @@
   inset-inline: 0;
 }
 
-/* The title and primary language stay together even beside a long translated action. */
+/* The title and primary language stay together. */
 [data-zone-directory-entry] [data-discovery-card='tile'] > div:first-child {
+  position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
-    'title open more'
-    'language open more';
+    'title more'
+    'language more';
   gap: 0.25rem 0.5rem;
 }
 
@@ -33,16 +34,8 @@
 }
 
 [data-zone-directory-entry] [data-zone-more] {
+  position: relative;
   grid-area: more;
-}
-
-[data-zone-directory-entry] [data-history-return-key] {
-  grid-area: open;
-  height: auto;
-  min-height: 2.75rem;
-  max-width: 100%;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 
 [data-zone-directory-entry] [data-slot='card-description'] p {
@@ -61,12 +54,9 @@
   }
 }
 
-@container (max-width: 25rem) {
-  [data-zone-directory-entry] [data-discovery-card='tile'] > div:first-child {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      'title title title'
-      'language open more';
-    row-gap: 0.5rem;
-  }
+/* Extend the title target over its language without covering the menu or section links. */
+[data-zone-directory-entry] [data-history-return-key]::after {
+  position: absolute;
+  inset: 0;
+  content: '';
 }
