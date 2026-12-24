@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:3ac157abfa3157ad2036e6f9a422f511dc1958a650708d2d4ed4f93ea33168c9",
+  "digest": "sha256:9fd057fbd8bef2f45c945bd211bc0a6ef01670a0572685757e79de50911d440f",
   "release": {
     "types": {
       "wd:Q2095": {
@@ -1564,7 +1564,7 @@
         "listPresentation": { "keyFacts": [], "imageAspect": "portrait" },
         "descriptions": {
           "de": "Eine Buchreihe; jedes Mitglied verweist mit der Serienzugehörigkeit auf sie und kann seine Position angeben.",
-          "en": "A series of books; each member links to the series with part of the series, optionally recording its position.",
+          "en": "A group of related books. Each book can have a number indicating its place in the series.",
           "es": "Una serie de libros; cada miembro se vincula con parte de la serie y puede indicar su posición.",
           "fr": "Une série de livres ; chaque membre s’y rattache par son appartenance à la série et peut préciser sa position.",
           "ja": "書籍のシリーズ。各作品からシリーズ所属の関連を張り、必要に応じて位置を記録します。",
@@ -4551,7 +4551,7 @@
       "schema": "http://schema.org/",
       "marcrel": "http://id.loc.gov/vocabulary/relators/"
     },
-    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.31" },
+    "catalogue": { "id": "https://rezics.com/catalogue/rezics", "version": "1.0.32" },
     "generator": { "name": "@neverblink/linkml", "version": "0.19.2" },
     "properties": {
       "wdt:P31": {
