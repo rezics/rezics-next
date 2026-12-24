@@ -491,8 +491,10 @@ function ScalarControl({
                 </SelectContent>
               </Select>
             </Field>
-            <div className="grid grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,1fr))] items-end gap-2">
-              {field('year', m.correction_year({}, o), date?.[1] ?? '', (value) => setDate(0, value))}
+            <div className="flex min-w-0 items-end gap-2 [&>*]:flex-1 [&>*:first-child]:flex-[1.4]">
+              {field('year', m.correction_year({}, o), date?.[1]?.replace(/^\+/, '') ?? '', (value) =>
+                setDate(0, value),
+              )}
               {precision !== undefined &&
                 precision >= 10 &&
                 field(

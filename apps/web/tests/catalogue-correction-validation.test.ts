@@ -66,7 +66,7 @@ test('A contributor can find and correct an invalid date without reading an API 
     await edit(m.correction_month({}, o), '2');
     const day = await edit(m.correction_day({}, o), '30');
     const dayId = day.id;
-    expect(input(m.correction_year({}, o)).value).toBe('+1946');
+    expect(input(m.correction_year({}, o)).value).toBe('1946');
     expect(input(m.correction_month({}, o)).value).toBe('2');
     expect(day.value).toBe('30');
     await submit();

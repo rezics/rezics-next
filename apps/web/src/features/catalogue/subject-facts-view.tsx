@@ -158,7 +158,7 @@ function SelectedFacts({ property, read, locale }: { property: string; read: Fac
       <ol className="min-w-0 space-y-3">
         {selected.map((statement, index) => (
           <li key={statement.id} className="min-w-0">
-            <ContentItemFrame as="div" className="min-w-0 space-y-2 border-s-2 border-border ps-4">
+            <ContentItemFrame as="div" className="min-w-0 space-y-1">
               {selected.length > 1 && (
                 <p className="text-sm font-semibold">{m.facts_selected_value({ number: index + 1 }, o)}</p>
               )}
@@ -186,12 +186,19 @@ function SelectedFacts({ property, read, locale }: { property: string; read: Fac
                   })}
                 </FactRows>
               )}
-              <StatementReferenceGroups
-                references={statement.references}
-                locale={locale}
-                label={(id) => pageText(read.release.properties[id]?.labels, locale)}
-                value={(part) => <PartValue part={part} read={read} locale={locale} />}
-              />
+              {!!statement.references.length && (
+                <details className="text-sm">
+                  <NativeDisclosureSummary className="min-h-10">
+                    {m.subject_sources({}, o)} ({statement.references.length})
+                  </NativeDisclosureSummary>
+                  <StatementReferenceGroups
+                    references={statement.references}
+                    locale={locale}
+                    label={(id) => pageText(read.release.properties[id]?.labels, locale)}
+                    value={(part) => <PartValue part={part} read={read} locale={locale} />}
+                  />
+                </details>
+              )}
             </ContentItemFrame>
           </li>
         ))}
@@ -444,7 +451,8 @@ function FactField({
     const document = opener.ownerDocument;
     const originalRow = row.current;
     if (!active() || !visible || draft || busy || !canStage || !originalRow?.isConnected || opener.disabled) return;
-    if (event.detail !== 0 || document.activeElement !== opener) {
+    const keyboard = event.detail === 0;
+    if (keyboard && document.activeElement !== opener) {
       onStage(source);
       return;
     }
@@ -485,9 +493,27 @@ function FactField({
     )
       return;
     const heading = document.getElementById(privateHeadingId);
-    if (heading?.isConnected && originalRow.contains(heading) && !heading.closest('[hidden]')) heading.focus();
+    if (heading?.isConnected && originalRow.contains(heading) && !heading.closest('[hidden]')) {
+      if (keyboard) heading.focus({ preventScroll: true });
+      heading.scrollIntoView?.({ block: 'start' });
+    }
   }
   if (!visible) return null;
+  const inlineEdit =
+    !draft && !sourceUnavailable && (!selected.length || (choice.automatic && !definition.multivalued));
+  const editButton = (
+    <Button
+      type="button"
+      variant="outline"
+      className={factActionClassName}
+      disabled={!canEdit}
+      onClick={(event) => {
+        if (canEdit) stage(event, sourceSelected ? source : null);
+      }}
+    >
+      {m.facts_edit_field({}, o)}
+    </Button>
+  );
   return (
     <section ref={row} aria-label={label} className="min-w-0 [overflow-wrap:anywhere]">
       <ContentItemFrame
@@ -495,10 +521,10 @@ function FactField({
         className={
           fieldId
             ? 'grid min-w-0 gap-4 border-b border-border py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] md:gap-x-8'
-            : 'min-w-0 space-y-4 rounded-xl bg-card p-4 sm:p-5'
+            : 'min-w-0 space-y-2 border-b py-3'
         }
       >
-        <div className="min-w-0 space-y-1">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <ContentItemHeading
             id={fieldId}
             tabIndex={fieldId ? -1 : undefined}
@@ -508,9 +534,10 @@ function FactField({
           >
             {label}
           </ContentItemHeading>
+          {inlineEdit && editButton}
         </div>
         {(!!selected.length || draft) && <SelectedFacts property={property} read={read} locale={locale} />}
-        {!draft ? (
+        {inlineEdit ? null : !draft ? (
           <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end md:col-start-2">
             {sourceUnavailable && (
               <p id={recoveryId} role="status" className="w-full text-sm text-muted-foreground">
@@ -559,17 +586,7 @@ function FactField({
               </Field>
             )}
             <div className="flex min-w-0 flex-col flex-wrap gap-2 sm:flex-row sm:flex-wrap">
-              <Button
-                type="button"
-                variant="outline"
-                className={factActionClassName}
-                disabled={!canEdit}
-                onClick={(event) => {
-                  if (canEdit) stage(event, sourceSelected ? source : null);
-                }}
-              >
-                {m.facts_edit_field({}, o)}
-              </Button>
+              {editButton}
               {(!!selected.length || sourceUnavailable) && definition.multivalued && (
                 <Button
                   type="button"
@@ -584,7 +601,7 @@ function FactField({
             </div>
           </div>
         ) : (
-          <div className="col-span-full min-w-0 space-y-4 border-s-2 border-primary ps-4 sm:ps-6">
+          <div className="col-span-full min-w-0 space-y-4 border-t pt-4">
             <ContentItemHeading
               id={privateHeadingId}
               data-fact-holder={factHolder(draft)}
@@ -593,7 +610,7 @@ function FactField({
               className="scroll-mt-24 text-base font-semibold focus-visible:outline-2 focus-visible:outline-ring"
             >
               {draft.result?.ok ? label : m.facts_private({}, o)}
-              {draft.source && (
+              {draft.source && (sourceIndex < 0 || selected.length > 1) && (
                 <>
                   {' '}
                   ·{' '}

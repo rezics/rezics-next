@@ -326,6 +326,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
                     draft={drafts.find((draft) => draft.property === property)}
                     onDiscard={discard}
                     onChange={change}
+                    reviewPath={(draft) => batchReview.fieldAction(draft, locale, busy || disabled || !ports || needsReconciliation)}
                     inspectionAvailability={inspection}
                     onReview={(address) => active() && setReviewing(address)}
                     onStage={(source) => {

@@ -437,7 +437,7 @@ test('the Edition date author repairs a rejected draft and explicitly reviews a 
     owner = true;
     await click(m.correction_title());
     expect(authorityReads).toBe(2);
-    expect(year()?.value).toBe('+1945');
+    expect(year()?.value).toBe('1945');
     expect(sourceInDraft()).toBe(true);
     expect(button(host, m.facts_submit()).disabled).toBe(true);
     await enter(year()!, '1946');
@@ -450,7 +450,7 @@ test('the Edition date author repairs a rejected draft and explicitly reviews a 
     await click(m.facts_submit());
     expect(commands).toEqual([]);
     expect(host.textContent).toContain(m.facts_review_stale());
-    expect(year()?.value).toBe('+1946');
+    expect(year()?.value).toBe('1946');
     expect(sourceInDraft()).toBe(true);
 
     await click(m.facts_review());

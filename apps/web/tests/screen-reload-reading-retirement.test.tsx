@@ -127,7 +127,7 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     expect(task.open).toBe(false);
     await act(async () => user.click(task.querySelector('summary')!));
     expect(year.isConnected).toBe(true);
-    expect(year.value).toBe('+2027');
+    expect(year.value).toBe('2027');
     expect(task.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
     await click(m.facts_review(), task);
     expect(task.querySelector('[data-fact-review]')).not.toBeNull();
@@ -161,7 +161,7 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     next = structuredClone(admitted);
     await click(m.candidate_reload());
     const recovered = task.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_year()}"]`)!;
-    expect(recovered.value).toBe('+2027');
+    expect(recovered.value).toBe('2027');
     expect(recovered.closest('fieldset[disabled]')).not.toBeNull();
     expect(fixture.facts.date.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
     await click(m.facts_submit(), task);

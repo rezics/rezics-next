@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 
@@ -31,20 +32,18 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
       {references.map((group, index) => {
         const address = identity?.(index);
         const heading = `${scope}-citation-${index}`;
+        const labels = group.parts.map((part) => label(part.property.id));
         return (
-          <li
-            key={address?.id ?? index}
-            data-reference-id={address?.id}
-            className="min-w-0 space-y-1 border-s-2 border-border ps-3 focus-within:border-primary"
-          >
-            <p id={heading} className="font-semibold">
-              {title} {index + 1}
+          <li key={address?.id ?? index} data-reference-id={address?.id} className="min-w-0 space-y-1">
+            <p id={heading} className="font-medium text-muted-foreground">
+              {title}
+              {references.length > 1 && ` ${index + 1}`}
             </p>
             {group.parts.length ? (
-              <ul aria-labelledby={heading} className="@container/citation min-w-0 divide-y divide-border">
+              <ul aria-labelledby={heading} className="min-w-0 divide-y divide-border">
                 {group.parts.map((part, partIndex) => {
                   const id = part.property.id;
-                  const display = label(id);
+                  const display = labels[partIndex]!;
                   const partId = address?.parts[partIndex];
                   const term = `${heading}-field-${partIndex}`;
                   const named = display.text && display.text !== id;
@@ -52,7 +51,7 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
                     <li
                       key={partId ?? partIndex}
                       data-part-id={partId}
-                      className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-1.5 @md/citation:grid @md/citation:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @md/citation:grid-rows-[auto_1fr] @md/citation:items-start @md/citation:gap-x-4"
+                      className="flex min-w-0 flex-wrap items-baseline gap-x-2 py-1"
                     >
                       {named ? (
                         <>
@@ -65,11 +64,6 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
                           >
                             {display.text}:{' '}
                           </span>
-                          {showPropertyIds && (
-                            <code dir="ltr" className="col-start-1 row-start-2 text-xs text-muted-foreground">
-                              {id}
-                            </code>
-                          )}
                         </>
                       ) : (
                         <code id={term} role="term" dir="ltr" className="font-medium">
@@ -79,7 +73,7 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
                       <div
                         role="definition"
                         aria-labelledby={`${heading} ${term}`}
-                        className="col-start-2 row-span-2 row-start-1 min-w-0 basis-full [&_a]:inline-block [&_a]:min-h-11 [&_a]:max-w-full [&_a]:py-2 [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring md:pointer-fine:[&_a]:min-h-7 md:pointer-fine:[&_a]:py-0.5"
+                        className="min-w-0 flex-1 [&_a]:inline-block [&_a]:min-h-11 [&_a]:max-w-full [&_a]:py-2 [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring md:pointer-fine:[&_a]:min-h-7 md:pointer-fine:[&_a]:py-0.5"
                       >
                         {value(part)}
                       </div>
@@ -89,6 +83,23 @@ export function StatementReferenceGroups<T extends { property: { id: string } }>
               </ul>
             ) : (
               <p className="text-muted-foreground">{emptyGroup ?? m.facts_reuse_empty({}, o)}</p>
+            )}
+            {showPropertyIds && labels.some(({ text }, i) => text && text !== group.parts[i]!.property.id) && (
+              <details className="text-xs text-muted-foreground">
+                <NativeDisclosureSummary className="min-h-9">
+                  {m.catalogue_creation_technical_details({}, o)}
+                </NativeDisclosureSummary>
+                {group.parts.map((part, i) => {
+                  const display = labels[i]!;
+                  if (!display.text || display.text === part.property.id) return null;
+                  return (
+                    <p key={i}>
+                      <span lang={display.lang ?? undefined}>{display.text}</span>{' '}
+                      <code dir="ltr">{part.property.id}</code>
+                    </p>
+                  );
+                })}
+              </details>
             )}
           </li>
         );

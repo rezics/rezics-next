@@ -1,6 +1,6 @@
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { pageText } from '../pages/data';
 import { StatementSummary } from './statement-summary';
@@ -23,6 +23,12 @@ const batchAction = 'ui-control';
 /** A fresh batch needs review of its exact operands and reading. Sealed-only replay keeps its original custody. */
 export function useFactBatchReview(drafts: FactDraft[], read: FactsCurrent | undefined) {
   const [review, setReview] = useState<{ read: FactsCurrent; fingerprint: string }>();
+  const comparison = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!review) return;
+    comparison.current?.focus({ preventScroll: true });
+    comparison.current?.scrollIntoView?.({ block: 'start' });
+  }, [review]);
   const changed = includedChanges(drafts);
   const fingerprint = changedSetFingerprint(drafts);
   const current = !!review && review.read === read && review.fingerprint === fingerprint;
@@ -30,14 +36,22 @@ export function useFactBatchReview(drafts: FactDraft[], read: FactsCurrent | und
   const render = {};
   const latest = useRef(render);
   latest.current = render;
+  function open() {
+    if (latest.current === render && read && changed.length) setReview({ read, fingerprint });
+  }
   return {
+    comparison,
     changed: changed.length,
     status: review ? (current ? 'current' : 'stale') : 'closed',
     canSubmit,
     canSend: () => latest.current === render && canSubmit,
-    open: () => {
-      if (latest.current === render && read && changed.length) setReview({ read, fingerprint });
-    },
+    open,
+    fieldAction: (draft: FactDraft, locale: string, disabled: boolean) =>
+      changed.includes(draft) && (
+        <Button type="button" variant="outline" className={batchAction} disabled={disabled} onClick={open}>
+          {m.facts_review_title({}, { locale: locale as never })}
+        </Button>
+      ),
     close: () => setReview(undefined),
   } as const;
 }
@@ -66,25 +80,38 @@ export function FactBatchReviewControls({
   actions?: ReactNode;
 }) {
   const o = { locale: locale as never };
+  function openField(holder: string) {
+    const target = [...(surface.current?.querySelectorAll<HTMLElement>('[data-fact-holder]') ?? [])].find(
+      (element) => element.dataset.factHolder === holder,
+    );
+    if (!target || target.closest('[hidden]')) return;
+    review.close();
+    target.focus({ preventScroll: true });
+    target.scrollIntoView?.({ block: 'start' });
+  }
   return (
     <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-card p-4 sm:p-5">
       {review.status !== 'closed' && (
         <FactsChangedReview
+          comparison={review.comparison}
           items={projectChangedSet(drafts)}
           read={read}
           locale={locale}
           stale={review.status === 'stale'}
-          onJump={(holder) => {
-            const target = [...(surface.current?.querySelectorAll<HTMLElement>('[data-fact-holder]') ?? [])].find(
-              (element) => element.dataset.factHolder === holder,
-            );
-            if (!target) return;
-            review.close();
-            target.focus();
-          }}
+          onJump={openField}
         />
       )}
-      <FactsResultBoard drafts={drafts} read={read} locale={locale} />
+      <FactsResultBoard
+        drafts={drafts}
+        read={read}
+        locale={locale}
+        busy={busy}
+        onJump={disabled ? undefined : (draft) => openField(factHolder(draft))}
+      />
+      {!disabled &&
+        drafts.some((draft) => draft.included && draft.result?.ok === false && draft.result.reason === 'uncertain') && (
+          <p className="text-sm">{m.facts_uncertain({}, o)}</p>
+        )}
       <ContentItemHeading level={2} className="text-lg font-semibold">
         {m.facts_selection({ count: review.changed, limit: factLimit }, o)}
       </ContentItemHeading>
@@ -114,6 +141,7 @@ export function FactBatchReviewControls({
 }
 
 export function FactsChangedReview({
+  comparison,
   items,
   read,
   locale,
@@ -121,6 +149,7 @@ export function FactsChangedReview({
   onJump,
   returnTargets = false,
 }: {
+  comparison?: RefObject<HTMLElement | null>;
   items: ChangedFactView[];
   read: FactsCurrent;
   locale: string;
@@ -131,6 +160,7 @@ export function FactsChangedReview({
   const o = { locale: locale as never };
   return (
     <section
+      ref={comparison}
       data-fact-review
       tabIndex={-1}
       className="min-w-0 scroll-mt-24 space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
@@ -175,6 +205,7 @@ export function FactsChangedReview({
                           <p className="text-sm font-medium">{m.facts_selected_value({ number: index + 1 }, o)}</p>
                         )}
                         <StatementSummary
+                          labelled
                           statement={{ ...statementInput(value), rank: value.rank }}
                           read={read}
                           locale={locale}
@@ -187,15 +218,18 @@ export function FactsChangedReview({
                       </p>
                     )}
                   </section>
-                  <section
-                    className="min-w-0 space-y-2 border-s-2 border-primary ps-4"
-                    aria-label={proposed}
-                  >
+                  <section className="min-w-0 space-y-2 border-s-2 border-primary ps-4" aria-label={proposed}>
                     <h4 className="text-sm font-semibold">{proposed}</h4>
-                    <StatementSummary statement={item.statement} read={read} locale={locale} />
+                    <StatementSummary labelled statement={item.statement} read={read} locale={locale} />
                   </section>
                 </div>
-                <Button type="button" variant="outline" size="sm" className="ui-control-sm" onClick={() => onJump(item.holder)}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="ui-control-sm"
+                  onClick={() => onJump(item.holder)}
+                >
                   {m.facts_review_open_field({}, o)}
                 </Button>
               </ContentItemFrame>
@@ -251,23 +285,11 @@ export function FactReviewPath({
   );
   return (
     <div className="flex min-w-0 flex-wrap gap-2">
-      <Button
-        type="button"
-        variant="outline"
-        className={batchAction}
-        disabled={busy}
-        onClick={() => onReturn(draft)}
-      >
+      <Button type="button" variant="outline" className={batchAction} disabled={busy} onClick={() => onReturn(draft)}>
         {comparing ? m.facts_compare({}, o) : m.rwfactboard_return({}, o)}
       </Button>
       {next && (
-        <Button
-          type="button"
-          variant="outline"
-          className={batchAction}
-          disabled={busy}
-          onClick={() => onJump(next)}
-        >
+        <Button type="button" variant="outline" className={batchAction} disabled={busy} onClick={() => onJump(next)}>
           {m.rwfactboard_next({ field: draftLabel(next, read, locale) }, o)}
         </Button>
       )}
@@ -308,33 +330,36 @@ export function FactsResultBoard({
       <ContentItemHeading level={2} className="text-lg font-semibold">
         {m.facts_result_board({}, o)}
       </ContentItemHeading>
-      {(Object.keys(groups) as FactOutcomeKind[]).map((kind) => groups[kind].length > 0 && (
-        <div key={kind} className="min-w-0 space-y-1">
-          <h3 className="text-sm font-semibold">{outcomeMessage[kind](locale)}</h3>
-          <ul className="list-disc space-y-1 ps-5 text-sm">
-            {groups[kind].map((draft) => (
-              <li key={`${kind}:${factHolder(draft)}`} className="wrap-anywhere">
-                {onJump && !(kind === 'editable' && draft.result) ? (
-                  <Button
-                    type="button"
-                    variant="link"
-                    size="sm"
-                    className="ui-control-sm justify-start px-0 text-start underline underline-offset-4"
-                    disabled={busy}
-                    onClick={() => onJump(draft)}
-                  >
-                    {draft.result?.ok
-                      ? m.facts_open_result({ field: draftLabel(draft, read, locale) }, o)
-                      : m.rwfactboard_open({ field: draftLabel(draft, read, locale) }, o)}
-                  </Button>
-                ) : (
-                  pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      {(Object.keys(groups) as FactOutcomeKind[]).map(
+        (kind) =>
+          groups[kind].length > 0 && (
+            <div key={kind} className="min-w-0 space-y-1">
+              <h3 className="text-sm font-semibold">{outcomeMessage[kind](locale)}</h3>
+              <ul className="list-disc space-y-1 ps-5 text-sm">
+                {groups[kind].map((draft) => (
+                  <li key={`${kind}:${factHolder(draft)}`} className="wrap-anywhere">
+                    {onJump && !(kind === 'editable' && draft.result) ? (
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="ui-control-sm justify-start px-0 text-start underline underline-offset-4"
+                        disabled={busy}
+                        onClick={() => onJump(draft)}
+                      >
+                        {draft.result?.ok
+                          ? m.facts_open_result({ field: draftLabel(draft, read, locale) }, o)
+                          : m.rwfactboard_open({ field: draftLabel(draft, read, locale) }, o)}
+                      </Button>
+                    ) : (
+                      pageText(read.release.properties[draft.property]?.labels, locale).text || draft.property
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ),
+      )}
     </section>
   );
 }

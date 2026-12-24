@@ -379,11 +379,12 @@ export const Proposed: Story = {
     await userEvent.click(menu);
     await userEvent.click(sections.getByRole('button', { name: m.album_facts() }));
     await expect(canvas.getByRole('heading', { name: m.album_facts() })).toHaveFocus();
-    await expect(year).toHaveValue('+2025');
+    await expect(year).toHaveValue('2025');
     const submit = canvas.getByRole('button', { name: m.facts_submit() });
     const review = canvas.getByRole('button', { name: m.facts_review() });
     await expect(submit).toBeDisabled();
-    await userEvent.click(review);
+    await userEvent.click(field.getByRole('button', { name: m.facts_review_title() }));
+    await expect(canvas.getByRole('region', { name: m.facts_review_title() })).toHaveFocus();
     const comparison = within(canvas.getByRole('region', { name: m.facts_review_title() }));
     await userEvent.click(comparison.getByRole('button', { name: m.facts_review_open_field() }));
     await expect(field.getByText(m.facts_private(), { exact: false, selector: '[data-fact-holder]' })).toHaveFocus();
@@ -429,7 +430,7 @@ async function correctionFailure(canvasElement: HTMLElement, message: string) {
   await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
   await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
   await expect(await field.findByText(message)).toBeVisible();
-  await expect(year).toHaveValue('+2025');
+  await expect(year).toHaveValue('2025');
 }
 export const CorrectionDenied: Story = {
   args: { correction: true, scenario: 'denied' },

@@ -63,16 +63,16 @@ export function WorkIdentity({
             {type.text || m.guide_missing({}, o)}
           </span>
           <SubjectTermsEntry id={subject.id} label={title.text} locale={locale} className={workLink} />
-          {actions}
         </div>
       </section>
-      <div className="flex flex-wrap items-center gap-x-5">
+      <div className="flex flex-wrap items-center gap-x-3">
         <nav
           aria-label={m.facts_other_editors({}, o)}
           className="flex min-w-0 flex-wrap items-center gap-x-5 text-sm [&_a]:h-auto [&_a]:min-h-11 md:pointer-fine:[&_a]:min-h-8 [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere"
         >
           {children}
         </nav>
+        {actions}
         <NativeDisclosure label={m.rw_works_scope({}, o)} className="open:w-full">
           <div className="max-w-prose space-y-2 text-muted-foreground">{help}</div>
         </NativeDisclosure>

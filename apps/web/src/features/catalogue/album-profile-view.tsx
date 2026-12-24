@@ -142,7 +142,7 @@ function AlbumProfileLive({
   return (
     <article
       ref={article}
-      className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-8 sm:px-6 [overflow-wrap:anywhere]"
+      className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-4 sm:px-6 [overflow-wrap:anywhere]"
     >
       {!(id && admitted && read?.public && editors) && (
         <header className="space-y-3">
@@ -506,21 +506,21 @@ function AlbumCorrectionWorkspaceLive({
             help={
               <>
                 <p>{m.album_grain({}, o)}</p>
+                <DefinitionGuideLink locale={locale} address={{ type: subject.type, returnTo: `${href}/album` }} />
                 <p>{m.album_scope({}, o)}</p>
                 <p>{m.facts_intro({}, o)}</p>
                 <p>{m.facts_separate_results({}, o)}</p>
               </>
             }
           >
-            <DefinitionGuideLink locale={locale} address={{ type: subject.type, returnTo: `${href}/album` }} />
+            <WorkSections
+              compact
+              locale={locale}
+              title={title || m.subject_value_unlabelled({}, o)}
+              sections={sections}
+            />
           </WorkIdentity>
           <p className="text-sm text-muted-foreground">{m.correction_global({}, o)}</p>
-          <WorkSections
-            compact
-            locale={locale}
-            title={title || m.subject_value_unlabelled({}, o)}
-            sections={sections}
-          />
         </div>
       )}
       <form ref={surface} className="space-y-5" onSubmit={(event) => event.preventDefault()}>
@@ -529,7 +529,7 @@ function AlbumCorrectionWorkspaceLive({
             {m.album_facts({}, o)}
           </h2>
         )}
-        <fieldset disabled={!enabled || !visible} className="space-y-4">
+        <fieldset disabled={!enabled || !visible} className="min-w-0">
           {[...new Set([...orderedFields, ...drafts.map((draft) => draft.property)])].map((property) => {
             const draft = drafts.find((item) => item.property === property);
             return (
@@ -543,6 +543,7 @@ function AlbumCorrectionWorkspaceLive({
                     busy={busy}
                     canStage={drafts.length < factLimit}
                     draft={draft}
+                    reviewPath={(draft) => batchReview.fieldAction(draft, locale, busy || !enabled || staleDraft)}
                     inspectionAvailability={correctionInspectionAvailability(current.actions)}
                     onReview={(address) => {
                       if (lifetime.active()) setReviewing(address);
