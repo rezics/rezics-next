@@ -43,6 +43,8 @@ export function ResultKindNavigation({
   }
   if (!choices.size) return null;
 
+  // A subject type includes its subtypes. A matching result-kind shortcut narrows it to the exact type.
+  const subtypeChoice = state.type && choices.size === 1 && choices.get(state.type)?.lang === locale;
   const ids = [...new Set([...shortcuts.filter((id) => choices.has(id)), ...choices.keys()])];
   // Reserve space for exact selections without moving links already in the first group.
   const direct = [...new Set([...selected, ...ids])].slice(0, 3);
@@ -52,13 +54,18 @@ export function ResultKindNavigation({
 
   function renderLinks(values: (string | undefined)[]) {
     return (
-      <ul role="list" className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 @xl:grid-cols-4">
+      <ul role="list" className="flex min-w-0 flex-wrap gap-1">
         {values.map((id) => {
           const current = id === undefined ? !selected.length : selected.length === 1 && selected[0] === id;
           const label =
             id === undefined
               ? { text: m.search_kind_navigation_all({}, messageLocale), lang: locale }
               : choices.get(id)!;
+          const text = subtypeChoice
+            ? id === undefined
+              ? m.search_kind_navigation_with_subtypes({}, messageLocale)
+              : m.search_kind_navigation_only({ type: label.text }, messageLocale)
+            : label.text;
           const next = { ...state, kinds: id === undefined ? undefined : [id], cursor: undefined };
           const href = hrefForState?.(next) ?? discoverySearchHref(locale, next);
           return (
@@ -68,9 +75,8 @@ export function ResultKindNavigation({
                 aria-current={current ? 'page' : undefined}
                 aria-disabled={disabled || undefined}
                 className={cn(
-                  buttonVariants({ variant: 'ghost' }),
-                  'ui-touch-target h-auto min-h-9 w-full justify-between rounded-xl px-2 py-1.5 text-start whitespace-normal aria-disabled:opacity-50',
-                  current ? 'bg-muted font-semibold' : 'text-primary',
+                  buttonVariants({ variant: current ? 'default' : 'ghost' }),
+                  'ui-touch-target h-auto min-h-9 max-w-full px-2 py-1.5 sm:px-3 text-start whitespace-normal aria-disabled:opacity-50',
                 )}
                 onClick={(event) => {
                   if (
@@ -90,10 +96,10 @@ export function ResultKindNavigation({
                   }
                 }}
               >
-                <span lang={label.lang} className="min-w-0 wrap-anywhere">
-                  {label.text || id}
+                <span lang={subtypeChoice ? locale : label.lang} className="min-w-0 wrap-anywhere">
+                  {text || id}
                 </span>
-                {current && <Check aria-hidden="true" className="size-4 shrink-0 text-primary" />}
+                {current && <Check aria-hidden="true" className="size-4 shrink-0" />}
               </a>
             </li>
           );
@@ -106,13 +112,13 @@ export function ResultKindNavigation({
     <nav
       aria-labelledby={uid}
       aria-describedby={[selectedId, moreId].filter(Boolean).join(' ') || undefined}
-      className="@container min-w-0 space-y-1 border-y py-2 text-sm"
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm"
     >
       <p id={uid} className="sr-only">
         {m.search_result_kinds({}, messageLocale)}
       </p>
       {selectedId && (
-        <p id={selectedId} className="wrap-anywhere">
+        <p id={selectedId} className="w-full wrap-anywhere">
           {m.search_kind_navigation_selected(
             { kinds: selected.map((id) => choices.get(id)?.text || id).join(', ') },
             messageLocale,
@@ -133,7 +139,7 @@ export function ResultKindNavigation({
         </NativeDisclosure>
       )}
       {moreId && (
-        <p id={moreId} className="text-muted-foreground wrap-anywhere">
+        <p id={moreId} className="sr-only">
           {m.search_kind_navigation_more({}, messageLocale)}
         </p>
       )}

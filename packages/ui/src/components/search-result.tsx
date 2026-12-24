@@ -33,6 +33,19 @@ export function SearchResultRow({
   trailing,
   forceOverlay = false,
 }: SearchResultRowProps) {
+  // Keep short prefixes on the first line of titles containing a long, unbroken identifier.
+  const readableTitle =
+    typeof title === 'string' && /\S{24}/u.test(title)
+      ? title.split(/(\S{24,})/u).map((part, index) =>
+          index % 2 ? (
+            <span key={index} className="break-all">
+              {part}
+            </span>
+          ) : (
+            part
+          ),
+        )
+      : title;
   return (
     <ListRow as={as} forceOverlay={forceOverlay} className="flex min-w-0 items-start gap-3 py-3 sm:gap-4 sm:py-4">
       {visual == null ? null : (
@@ -59,20 +72,20 @@ export function SearchResultRow({
               data-slot="list-row-link"
               className="block after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-ring"
             >
-              <span className="line-clamp-2 wrap-anywhere">{title}</span>
+              <span className="block text-balance wrap-anywhere">{readableTitle}</span>
             </ContentItemTitleLink>
           </ContentItemHeading>
           {matchEvidence}
           {metadata == null ? null : (
             <ListRowControl
               data-content-item-slot="metadata"
-              className="mt-2 flex min-w-0 flex-col gap-1 text-sm text-muted-foreground"
+              className="mt-1 flex min-w-0 flex-col gap-1 text-sm text-muted-foreground"
             >
               {metadata}
             </ListRowControl>
           )}
           {preview == null ? null : (
-            <div data-content-item-slot="preview" className="mt-2 min-w-0 text-sm leading-relaxed">
+            <div data-content-item-slot="preview" className="mt-1.5 min-w-0 text-sm leading-relaxed">
               {preview}
             </div>
           )}

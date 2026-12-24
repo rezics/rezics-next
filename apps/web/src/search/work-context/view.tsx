@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { ResourceDetails } from '../../resource-details';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
@@ -20,12 +21,15 @@ function workValue(value: WorkValue, locale: string, subjectHrefFor?: SubjectLin
       const subject = { id: value.id, label: label.text };
       return (
         <a
-          className="text-primary underline underline-offset-4 [overflow-wrap:anywhere]"
+          className="ui-touch-target inline-flex max-w-full items-center gap-1 py-1.5 font-medium text-primary underline-offset-4 wrap-anywhere"
           href={subjectHrefFor?.(subject) ?? subjectHref(subject, locale).href}
           lang={label.lang}
           dir="auto"
         >
-          {label.text || m.subject_value_unlabelled({}, { locale: locales.find((v) => v === locale) ?? 'en' })}
+          <span>
+            {label.text || m.subject_value_unlabelled({}, { locale: locales.find((v) => v === locale) ?? 'en' })}
+          </span>
+          <ChevronRight aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground rtl:rotate-180" />
         </a>
       );
     }
@@ -60,32 +64,38 @@ export function WorkContextView({
     const label = localizedLabel(property.labels, locale);
     const content = workValue(value, locale, subjectHrefFor);
     if (!label.text || !content) return null;
-    return (
-      <>
-        <bdi lang={label.lang}>{label.text}</bdi>
-        {' · '}
-        {content}
-      </>
-    );
+    return { label, content };
   }
   const statements = [context.creators, context.relations, context.dates].flatMap((section) => {
     if (section.state !== 'current') return [];
     return section.items.flatMap((statement) => {
-      const content = fact(statement);
-      if (!content) return [];
+      const entry = fact(statement);
+      if (!entry) return [];
       const qualifiers =
-        statement.qualifiers.state === 'current' ? statement.qualifiers.items.map(fact).filter(Boolean) : [];
+        statement.qualifiers.state === 'current'
+          ? statement.qualifiers.items.map(fact).filter((qualifier) => qualifier !== null)
+          : [];
       return (
-        <li key={statement.statementId} data-work-context-statement={statement.statementId}>
-          {content}
-          {qualifiers.length ? (
-            <ul className="ms-4 space-y-1 text-muted-foreground">
-              {qualifiers.map((qualifier, index) => (
-                <li key={index}>{qualifier}</li>
-              ))}
-            </ul>
-          ) : null}
-        </li>
+        <div
+          key={statement.statementId}
+          data-work-context-statement={statement.statementId}
+          className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-3 py-2"
+        >
+          <dt className="text-muted-foreground">
+            <bdi lang={entry.label.lang}>{entry.label.text}</bdi>
+          </dt>
+          <dd>
+            {entry.content}
+            {qualifiers.map(({ label, content }, index) => (
+              <dl key={index} className="mt-1 flex flex-wrap items-baseline gap-x-2 text-sm">
+                <dt className="text-muted-foreground">
+                  <bdi lang={label.lang}>{label.text}</bdi>
+                </dt>
+                <dd>{content}</dd>
+              </dl>
+            ))}
+          </dd>
+        </div>
       );
     });
   });
@@ -99,9 +109,9 @@ export function WorkContextView({
         : m.discovery_work_context_kind_recording({}, options);
   return (
     <ResourceDetails label={`${m.subject_details({}, options)} · ${kind}`} locale={locale}>
-      <ul data-slot="discovery-work-context" data-state="current" data-kind={context.kind} className="space-y-1">
+      <dl data-slot="discovery-work-context" data-state="current" data-kind={context.kind} className="divide-y text-sm">
         {statements}
-      </ul>
+      </dl>
     </ResourceDetails>
   );
 }

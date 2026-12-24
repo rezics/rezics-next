@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { AppShell } from '../../../shell/shell';
 import { discoveryExample } from '../../../kernel/fake/search-discovery';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { SearchPage } from '../../../search/search';
 import { searchUnavailablePage } from '../../../search/search-recovery';
@@ -49,7 +50,7 @@ export const CollectionMembershipWithGlobalRating: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     await expect(await within(canvasElement).findByText('Mira Reading Room')).toBeVisible();
-    const more = within(canvasElement).queryByRole('link', { name: /More results/ });
+    const more = within(canvasElement).queryByRole('link', { name: m.search_window_next() });
     if (more)
       await expect(new URL(more.getAttribute('href')!, 'https://example.test').searchParams.get('filter')).toBe(
         collectionFilter,

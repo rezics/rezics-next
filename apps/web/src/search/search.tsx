@@ -40,7 +40,7 @@ import { getRequest } from '@tanstack/react-start/server';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { BottomSheet } from '@rezics/ui/bottom-sheet';
 
-import { SlidersHorizontalIcon, XIcon } from 'lucide-react';
+import { PencilIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
@@ -749,10 +749,12 @@ export function SearchPage({
     const description = pickText(bundledTypeDescriptions(kind) ?? {}, locale);
     add(
       `kind:${kind}`,
-      `${m.home_kind_label({}, options)}: ${label(
-        choice?.labels,
-        m.search_constraint_identity_kind_unavailable({}, options),
-      )}`,
+      kind === type && committedState.kinds?.length === 1 && kindLabel?.lang === locale && kindLabel.text.trim()
+        ? m.search_kind_navigation_only({ type: kindLabel.text }, options)
+        : `${m.search_result_kind({}, options)}: ${label(
+            choice?.labels,
+            m.search_constraint_identity_kind_unavailable({}, options),
+          )}`,
       { ...committedState, kinds: committedState.kinds?.filter((value) => value !== kind) },
       { kind },
       kindLabel?.lang,
@@ -851,7 +853,9 @@ export function SearchPage({
   if (standalone && !fixedResourceScope && currentScope)
     add(
       'scope',
-      currentScope.kind === 'realm' ? m.realm_resource_label({}, options) : m.library_following_kind_collection({}, options),
+      currentScope.kind === 'realm'
+        ? m.realm_resource_label({}, options)
+        : m.library_following_kind_collection({}, options),
       searchStateWithoutScope(committedState),
       currentScope,
     );
@@ -869,15 +873,9 @@ export function SearchPage({
     activeFilterCount > 0
       ? `${m.search_filters({}, options)} (${number.format(activeFilterCount)})`
       : m.search_filters({}, options);
-  // Only explicit openings should turn into a mobile sheet when the viewport narrows.
-  const automaticSidebar = useRef(standalone && !filtersOnly);
-  useLayoutEffect(() => {
-    setHydrated(true);
-    if (standalone && !filtersOnly && window.matchMedia('(min-width: 1024px)').matches) setFilterSurface('desktop');
-  }, [standalone, filtersOnly]);
+  useLayoutEffect(() => setHydrated(true), []);
   const desktopPanel = useRef<HTMLDivElement>(null);
   const openFilters = useCallback(() => {
-    automaticSidebar.current = false;
     const owner = latestStateKey.current;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const desktop = window.matchMedia('(min-width: 1024px)').matches;
@@ -894,7 +892,6 @@ export function SearchPage({
     if (desktop) filterFocus.schedule(id, owner);
   }, [filterFocus]);
   const closeFilters = useCallback(() => {
-    automaticSidebar.current = false;
     const owner = latestStateKey.current;
     const surfaceRoot = desktopPanel.current ?? document.querySelector<HTMLElement>('[role="dialog"]');
     const id = filterFocus.begin({
@@ -908,10 +905,10 @@ export function SearchPage({
   }, [filterFocus]);
   useEffect(() => {
     if (filterSurface === 'desktop') filterFocus.restoreOpen(latestStateKey.current, 'desktop');
-    if (!filterSurface && !automaticSidebar.current) return;
+    if (!filterSurface) return;
     const media = window.matchMedia('(min-width: 1024px)');
     const resize = () => {
-      const next = media.matches ? 'desktop' : automaticSidebar.current ? undefined : 'mobile';
+      const next = media.matches ? 'desktop' : 'mobile';
       if (next === filterSurface) return;
       filterFocus.retire();
       setFilterSurface(next);
@@ -1197,10 +1194,7 @@ export function SearchPage({
         aria-describedby={description ? `${constraintId}-${index}` : undefined}
         aria-label={m.refinement_remove(
           {
-            value: m.search_constraint_identity_filter(
-              { number: number.format(index + 1), label: text },
-              options,
-            ),
+            value: m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options),
           },
           options,
         )}
@@ -1220,13 +1214,26 @@ export function SearchPage({
       )}
     </li>
   ));
+  const resultHeading = standalone && heading == null && !filtersOnly && (
+    <PageHeading className="text-xl sm:text-2xl">
+      {query ? (
+        <>
+          <span className="sr-only">{m.search_page_title({}, options)} </span>
+          <bdi>{query}</bdi>
+        </>
+      ) : (
+        m.search_page_title({}, options)
+      )}
+    </PageHeading>
+  );
   const filterEntrance = (
     <div className="min-w-0 space-y-2" onClick={follow}>
       {(!editor || standalone) && (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          {(query || showScope) && (
+        <div className={cn('flex min-w-0 items-center justify-between gap-2', !standalone && 'flex-wrap')}>
+          {resultHeading}
+          {((!resultHeading && query) || showScope) && (
             <div className="min-w-0 space-y-1">
-              {query && <bdi className="block text-lg font-semibold wrap-anywhere">{query}</bdi>}
+              {!resultHeading && query && <bdi className="block text-lg font-semibold wrap-anywhere">{query}</bdi>}
               {showScope && (
                 <p className="text-sm text-muted-foreground wrap-anywhere">
                   {showScope.kind === 'realm'
@@ -1236,16 +1243,18 @@ export function SearchPage({
               )}
             </div>
           )}
-          <div className="flex min-w-0 flex-wrap gap-2">
+          <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-1', standalone && 'max-w-[65%]')}>
             {standalone && composer && (
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 aria-haspopup="dialog"
-                className="ui-touch-target h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere"
+                className="ui-touch-target size-9 p-0 sm:h-auto sm:w-auto sm:px-3"
+                title={m.search_edit_criteria({}, options)}
                 onClick={() => composer.current?.editFilters()}
               >
-                {m.search_edit_criteria({}, options)}
+                <PencilIcon aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">{m.search_edit_criteria({}, options)}</span>
               </Button>
             )}
             <Button
@@ -1254,7 +1263,7 @@ export function SearchPage({
               variant="outline"
               className="ui-touch-target h-auto min-h-9 max-w-full self-start whitespace-normal wrap-anywhere"
               aria-controls="search-filters"
-              aria-expanded={!hydrated || filterSurface !== undefined}
+              aria-expanded={(!standalone && !hydrated) || filterSurface !== undefined}
               onClick={filterSurface ? closeFilters : openFilters}
             >
               <SlidersHorizontalIcon aria-hidden="true" />
@@ -1280,11 +1289,7 @@ export function SearchPage({
       )}
       {constraints.length > 0 && (
         <div className="flex min-w-0 items-start gap-1">
-          <ul
-            aria-label={filterCopy.current}
-            data-search-constraints
-            className="flex min-w-0 flex-wrap gap-1.5"
-          >
+          <ul aria-label={filterCopy.current} data-search-constraints className="flex min-w-0 flex-wrap gap-1.5">
             {filterChips.slice(0, 2)}
             {filterChips.length > 2 && (
               <li className="min-w-0 max-w-full">
@@ -1304,7 +1309,10 @@ export function SearchPage({
                   details !== undefined ? (
                     <div key={key} className="min-w-0 space-y-1">
                       <dt className="font-medium wrap-anywhere">
-                        {m.search_constraint_identity_filter({ number: number.format(index + 1), label: text }, options)}
+                        {m.search_constraint_identity_filter(
+                          { number: number.format(index + 1), label: text },
+                          options,
+                        )}
                       </dt>
                       {description && <dd lang={descriptionLang}>{description}</dd>}
                       <dd className="min-w-0">
@@ -1406,8 +1414,8 @@ export function SearchPage({
     });
 
   const filterContents = (surface: 'desktop' | 'mobile') => (
-    <div className="min-w-0 space-y-5 pt-4">
-      <p id={`${applyDescriptionId}-${surface}`} className="text-sm text-muted-foreground">
+    <div className="min-w-0 space-y-4 pt-2">
+      <p id={`${applyDescriptionId}-${surface}`} className="sr-only">
         {filterCopy.help}
       </p>
       <input type="hidden" name="q" value={editor?.query ?? query} />
@@ -1588,7 +1596,6 @@ export function SearchPage({
       )}
       {!initialOptionsPending && data?.refinement && filterRefinementProperties.length > 0 && (
         <section aria-label={m.refinement_property({}, options)} className="min-w-0 border-t border-border/60 pt-5">
-          <h2 className="mb-3 text-sm font-medium">{m.refinement_property({}, options)}</h2>
           <Refinement
             key={`${surface}-${data.refinement.key}`}
             rangeDraftKey={stateKey}
@@ -1776,7 +1783,7 @@ export function SearchPage({
         role="group"
         aria-label={editor ? m.search_submit({}, options) : filterCopy.apply}
         className={cn(
-          'sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-border/60 bg-background/95 py-3 backdrop-blur',
+          'sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-border/60 bg-background py-3',
           !standalone && !editor && 'lg:static',
         )}
       >
@@ -1846,7 +1853,11 @@ export function SearchPage({
           role="region"
           aria-label={m.search_filters({}, options)}
           tabIndex={-1}
-          className="min-w-0 border-t border-border pt-4"
+          className={cn(
+            'min-w-0 border-t border-border pt-2',
+            standalone &&
+              'sticky top-[calc(var(--shell-header-height,4rem)+0.75rem)] max-h-[max(12rem,calc(100dvh-var(--shell-header-height,4rem)-9rem))] scroll-py-20 overflow-y-auto px-2',
+          )}
           onKeyDown={(event) => {
             if (event.defaultPrevented || composition.isComposing(event)) return;
             if (event.key === 'Escape') {
@@ -1857,9 +1868,17 @@ export function SearchPage({
           onClick={follow}
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-medium">{m.search_filters({}, options)}</h2>
-            <Button type="button" variant="ghost" className="ui-touch-target" hidden={!hydrated} onClick={closeFilters}>
-              {m.search_close_filters({}, options)}
+            <h2 className="font-semibold">{m.search_filters({}, options)}</h2>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="ui-touch-target"
+              hidden={!hydrated}
+              onClick={closeFilters}
+            >
+              <XIcon aria-hidden="true" />
+              <span className="sr-only">{m.search_close_filters({}, options)}</span>
             </Button>
           </div>
           <form
@@ -1954,20 +1973,20 @@ export function SearchPage({
 
   return (
     <section
-      className="mx-auto min-w-0 max-w-7xl space-y-3"
+      className={cn(
+        'mx-auto min-w-0 space-y-2',
+        standalone && 'px-1',
+        standalone && filterSurface !== 'desktop' ? 'max-w-[60rem]' : 'max-w-7xl',
+      )}
       data-search-page-settled={standalone && data?.recovery?.status !== 'loading' ? '' : undefined}
     >
-      {heading ?? (
-        <PageHeading className={standalone ? 'text-xl sm:text-2xl' : undefined}>
-          {standalone ? m.search_page_title({}, options) : m.search_heading({}, options)}
-        </PageHeading>
-      )}
+      {heading ?? (!standalone && <PageHeading>{m.search_heading({}, options)}</PageHeading>)}
+      {hasFilterPanel ? filterEntrance : resultHeading}
       {committedState.syntax && usesQueryTextOperators(committedState.query) && (
         <SearchTextMeaning query={committedState.query} locale={locale} />
       )}
       {hasFilterPanel ? (
         <>
-          {filterEntrance}
           {mountedPanel && createPortal(panelForm, mountedPanel.target)}
           <div
             className={cn(

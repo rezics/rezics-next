@@ -148,7 +148,7 @@ async function emptyResults(context: { canvasElement: HTMLElement }) {
   await expect(searchStoryField(context.canvasElement)).toHaveValue(emptySearch.query);
   const results = within(view.getByRole('region', { name: m.search_results() }));
   await expect(within(results.getByRole('status')).getByRole('heading', { name: m.search_no_results() })).toBeVisible();
-  await expect(view.queryByRole('link', { name: m.search_more() })).toBeNull();
+  await expect(view.queryByRole('link', { name: m.search_window_next() })).toBeNull();
   return { results };
 }
 
@@ -227,7 +227,8 @@ export const MixedCards: Story = {
     await within(results).findByRole('heading', { name: 'Mira Reading Room', level: 2 });
     await expect(results.querySelectorAll('[data-slot="discovery-results"] > li')).toHaveLength(4);
     await mixedResultKindNavigation(context);
-    await expect(await within(results).findByRole('link', { name: 'Mira’s Atlas' })).toBeVisible();
+    const restored = await searchStoryResults(context.canvasElement);
+    await expect(await within(restored).findByRole('link', { name: 'Mira’s Atlas' })).toBeVisible();
   },
 };
 export const MixedUnavailable: Story = {
@@ -276,7 +277,7 @@ export const ContinuedResults: Story = {
     const main = await searchStoryResults(context.canvasElement);
     await within(main).findByText('Mira Reading Room');
     await expect(main.querySelectorAll('[data-slot="discovery-results"] > li')).toHaveLength(3);
-    await expect(within(main).queryByRole('link', { name: m.search_more() })).toBeNull();
+    await expect(within(main).queryByRole('link', { name: m.search_window_next() })).toBeNull();
   },
 };
 
@@ -344,13 +345,13 @@ export const ResultFilters: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(await searchStoryResults(context.canvasElement));
-    await expect(await canvas.findByRole('heading', { level: 1, name: m.search_page_title() })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1 })).toHaveTextContent(typedSearch.query);
     await expect(await canvas.findByRole('region', { name: m.search_results() })).toBeVisible();
     const body = within(await openStoryFilters(context.canvasElement));
     const type = await body.findByRole('combobox', { name: m.search_subject_type() });
     await expectSelectValue(type, 'schema:Book');
-    await expect(type).toHaveTextContent(pickText(definitions.release.types['schema:Book'].labels, getLocale()).text);
-    await expect(body.getByText(m.search_all_kinds(), { exact: true })).toBeVisible();
+    const book = pickText(definitions.release.types['schema:Book'].labels, getLocale()).text;
+    await expect(type.textContent?.toLocaleLowerCase(getLocale())).toContain(book.toLocaleLowerCase(getLocale()));
     await userEvent.click(body.getByText(m.search_choose_kinds(), { exact: true }));
     const kinds = body.getByRole('region', { name: m.search_result_kinds() });
     const choice = within(kinds).getByRole('checkbox');

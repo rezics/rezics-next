@@ -558,6 +558,7 @@ test('result kinds stay in the filter draft until Apply and retain the independe
   const params = new URLSearchParams({ q: 'reading', type: 'schema:Book', language: 'ja', cursor: 'signed+/=' });
   const { router } = await mount(searchPageHref('en', params));
   await showKinds();
+  await act(async () => user.click(host.querySelector<HTMLButtonElement>('#search-filter-entry')!));
   const panel = host.querySelector<HTMLFormElement>('#desktop-filter-form')!;
   const typeLabel = [...panel.querySelectorAll('label')].find(
     (label) => label.textContent === m.search_subject_type(),

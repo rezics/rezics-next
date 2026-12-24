@@ -60,6 +60,12 @@ const firstWindow: NonNullable<Story['play']> = async ({ args, canvasElement }) 
   const region = await searchStoryResults(canvasElement);
   const small = args.dataset === 'sample';
   await expectWindow(args, region, 0, small ? 4 : 10, small ? null : 10);
+  if (small) {
+    const title = within(region)
+      .getByRole('link', { name: fixtureWindowTitle(3) })
+      .querySelector('span')!;
+    expect(title.scrollHeight).toBeLessThanOrEqual(title.clientHeight);
+  }
 };
 
 export const Sample: Story = { play: firstWindow };
@@ -73,7 +79,7 @@ export const PartialFinalWindow: Story = {
     const canvas = within(region);
     await canvas.findByRole('link', { name: fixtureWindowTitle(2426) });
     await expectWindow(args, region, searchWindowFinal, 7, null);
-    await expect(canvas.queryByRole('link', { name: m.search_more() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.search_window_next() })).toBeNull();
   },
 };
 
@@ -85,7 +91,7 @@ export const TemporarilyEmptyWindow: Story = {
     const region = await searchStoryResults(canvasElement);
     await expect(within(region).findByText(m.search_recovery_sparse())).resolves.toBeVisible();
     await expectWindow(args, region, searchWindowGap, 0, 2 * searchWindowGap);
-    await expect(within(region).queryByRole('link', { name: m.search_more() })).toBeNull();
+    await expect(within(region).queryByRole('link', { name: m.search_window_next() })).toBeNull();
   },
 };
 
@@ -119,7 +125,7 @@ export const WindowNavigation: Story = {
     const title = { exact: true, selector: '[data-content-item-slot="title"] span' };
     await expectWindow(args, region, 0, 10, 10);
     for (const start of [10, 20]) {
-      const more = canvas.getByRole('link', { name: m.search_more() });
+      const more = canvas.getByRole('link', { name: m.search_window_next() });
       more.focus();
       await expect(more).toHaveFocus();
       const release = holdSearchResultWindow(fixtureCursor(searchWindowKey(args.dataset), start));
@@ -133,6 +139,9 @@ export const WindowNavigation: Story = {
         release();
       }
       await expectWindow(args, region, start, 10, start + 10);
+      const first = canvas.queryByRole('link', { name: m.search_window_first() });
+      if (start === 10) await expect(first).toBeNull();
+      else await expect(first).toBeVisible();
       await expect(page.queryByRole('progressbar', progress)).toBeNull();
       await expect(canvas.queryByRole('link', { name: fixtureWindowTitle(start - 10) })).toBeNull();
     }

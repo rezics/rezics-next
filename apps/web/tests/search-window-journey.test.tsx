@@ -471,7 +471,7 @@ test('Back to a refreshed filtered Book page restores the row, its viewport posi
   await click('next');
   expect(reads[1]!.params).toMatchObject({ ...search, cursor: 'native-next' });
   await finish(200, '2026-11-07T00:00:00Z');
-  expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Window 2');
+  expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Page 2');
   expect(document.activeElement).toBe(host.querySelector('[data-search-results]'));
   const book = discoveryExample.hits.find(({ key }) => key.kind === 'schema:Book')!;
   const primary = () => host.querySelector<HTMLAnchorElement>(`a[data-slot="list-row-link"][href*="${book.key.id}"]`)!;
@@ -496,12 +496,12 @@ test('Back to a refreshed filtered Book page restores the row, its viewport posi
   } finally {
     window.scrollBy = previous;
   }
-  expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Window 2');
+  expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Page 2');
   await click('previous');
   expect(reads[3]!.params).toMatchObject(search);
   expect(reads[3]!.params.cursor).toBeUndefined();
   await finish(200, '2026-11-07T00:00:02Z');
-  expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Window 1');
+  expect(host.querySelector('[data-search-window-current]')?.textContent).toContain('Page 1');
   expect(reads).toHaveLength(4);
 });
 
@@ -523,19 +523,19 @@ test.each([undefined, crypto.randomUUID()])(
     expect(reads).toHaveLength(1);
     expect(reads[0]!.params).toMatchObject(expectedCriteria);
     expect(reads[0]!.params.ratingPopulation).toBe(ratingPopulation);
-    expect(host.textContent).toContain('Window 1');
+    expect(host.textContent).toContain('Page 1');
     await click('next');
     expect(reads).toHaveLength(2);
     expect(reads[1]!.params).toMatchObject(expectedCriteria);
     await finish();
-    expect(host.textContent).toContain('Window 2');
+    expect(host.textContent).toContain('Page 2');
     expect(document.activeElement).toBe(host.querySelector('[data-search-results]'));
     await click('previous');
     await finish();
     expect(reads).toHaveLength(3);
     expect(reads.at(-1)!.params.cursor).toBeUndefined();
     expect(reads.at(-1)!.params).toMatchObject(expectedCriteria);
-    expect(host.textContent).toContain('Window 1');
+    expect(host.textContent).toContain('Page 1');
     expect(host.querySelector('[data-search-window-current]')!.textContent).toContain('Mira');
     const subject = host.querySelector<HTMLAnchorElement>('a[data-slot="list-row-link"][href*="/subjects/"]')!;
     subject.focus();
@@ -553,7 +553,7 @@ test.each([undefined, crypto.randomUUID()])(
     await finish();
     expect(document.activeElement).toBe(host);
     expect(host.textContent).toContain('Mira Reading Room');
-    expect(host.textContent).toContain('Window 1');
+    expect(host.textContent).toContain('Page 1');
   },
 );
 
@@ -713,6 +713,7 @@ test('checked Book results can page while options load and only current authorit
   await act(async () => facetReads[1]!.finish({ status: 'restart', httpStatus: 409, code: 'search_restart_required' }));
   expect(link('previous')).not.toBeNull();
   expect(host.querySelector('[data-search-results]')?.textContent).toContain('Mira Reading Room');
+  await act(async () => host.querySelector<HTMLButtonElement>('#search-filter-entry')!.click());
   const retry = Array.from(host.querySelectorAll<HTMLButtonElement>('#desktop-filter-form button')).find(
     (button) => button.textContent?.trim() === 'Try again',
   );

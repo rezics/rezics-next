@@ -56,7 +56,9 @@ export function PropertyPicker({
         </p>
       )}
       <Field>
-        <FieldLabel htmlFor={`${id}-property`}>{m.refinement_property({}, options)}</FieldLabel>
+        <FieldLabel className="sr-only" htmlFor={`${id}-property`}>
+          {m.refinement_property({}, options)}
+        </FieldLabel>
         <Select<string, false>
           value={null}
           onValueChange={(nextSelectValue) => {
