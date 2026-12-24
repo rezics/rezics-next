@@ -67,8 +67,14 @@ const creation = v.strictObject({
 }) satisfies v.GenericSchema<Omit<Extract<SetupCommand, { step: 'realm' }>, 'step' | 'key'>>;
 
 /** Only Storybook's kernel receives these illustrative reads and the local creation receipt. */
-function prepareSetup(withCatalogue = true, orphaned = false) {
+const translation = {
+  ...classification,
+  id: '01a1a000-0000-7000-8000-000000000017',
+  labels: { en: 'Travel writing in translation' },
+};
+function prepareSetup(withCatalogue = true, orphaned = false, settings = false) {
   let lookups = 0;
+  let saved = recording.realm;
   const previous = globalThis.fetch;
   async function fetcher(input: RequestInfo | URL, init?: RequestInit) {
     const url = new URL(typeof input === 'object' && 'url' in input ? input.url : String(input), window.location.href);
@@ -78,7 +84,7 @@ function prepareSetup(withCatalogue = true, orphaned = false) {
     if (request.method === 'GET' && url.pathname === `/v1/realms/${recording.realm.realmId}`)
       return Response.json({
         realm: {
-          ...recording.realm,
+          ...saved,
           ownershipState: orphaned ? 'orphaned' : 'owned',
           governanceReadOnly: orphaned,
         },
@@ -93,16 +99,28 @@ function prepareSetup(withCatalogue = true, orphaned = false) {
               viewerActions: [
                 {
                   action: 'realm:manage',
-                  operations: orphaned ? ['realm_address.change', 'realm.update'] : ['realm_address.change'],
+                  operations: settings
+                    ? ['realm.update']
+                    : orphaned
+                      ? ['realm_address.change', 'realm.update']
+                      : ['realm_address.change'],
                 },
               ],
             },
           ],
         });
     }
+    if (settings && request.method === 'PATCH' && url.pathname === `/v1/realms/${saved.realmId}`) {
+      const draft = v.safeParse(v.strictObject({ contextId: v.literal(translation.id) }), await request.json());
+      if (!draft.success || !request.headers.has('idempotency-key')) return new Response(null, { status: 400 });
+      saved = { ...saved, contextId: translation.id, headRevisionId: '01a1a000-0000-7000-8000-000000000018' };
+      return Response.json({ realm: { ...saved, ownershipState: 'owned', governanceReadOnly: false } });
+    }
+    if (settings && request.method === 'GET' && url.pathname === `/v1/contexts/${translation.id}`)
+      return Response.json({ context: translation });
     if (url.pathname.startsWith('/v1/contexts')) lookups++;
     if (request.method === 'GET' && url.pathname === '/v1/contexts')
-      return Response.json({ contexts: [classification], next: null });
+      return Response.json({ contexts: settings ? [classification, translation] : [classification], next: null });
     if (request.method === 'GET' && url.pathname === `/v1/contexts/${classification.id}`)
       return Response.json({ context: classification });
     if (request.method === 'POST' && url.pathname === '/v1/realms') {
@@ -257,5 +275,27 @@ export const OrphanedBookmark: Story = {
     await userEvent.click(refresh);
     await waitFor(() => expect(refresh).toBeEnabled());
     await readOnly();
+  },
+};
+
+export const ChangeCatalogue: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={`/realms/new?realmId=${recording.realm.realmId}`}
+      prepareFixture={() => prepareSetup(true, false, true)}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    await userEvent.click(await view.findByText(m.setup_context_configured()));
+    await userEvent.type(await view.findByRole('searchbox', { name: m.realm_setup_context_label() }), 'Travel');
+    await userEvent.click(await view.findByRole('button', { name: /Travel writing in translation/u }));
+    await view.findByText(m.setup_context_changed());
+    await expect(await view.findByText(translation.labels.en)).toBeVisible();
+    await expect(await view.findByText(classification.labels.en)).toBeVisible();
+    await expect(view.getByRole('button', { name: m.realm_setup_save_settings() })).toBeEnabled();
   },
 };

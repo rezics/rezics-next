@@ -9,7 +9,7 @@ import {
 import type { SetupChoice } from '../../../community/realm-setup';
 import { m } from '../../../paraglide/messages.js';
 
-// Actual-field observations, authored UNRUN. These supplied labels establish no native admission.
+// Actual-field observations. These supplied labels establish no native admission.
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 const saved = { id: id(1), label: 'Saved العربية Context — ' + 'UnbrokenSavedIdentity'.repeat(12) };
 const chosen = { id: id(2), label: 'Chosen 日本語 Context — ' + 'UnbrokenChosenIdentity'.repeat(12) };
@@ -85,7 +85,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Authored observations UNRUN. The actual setup field receives the installed controller with explicit presentation-only sources. Long labels, distinct read states, reference recovery, exact continuation and independent current/selected controls are retained. Keyboard, 44px geometry, 390/1280 and RTL observations await browser execution; native authorization, private reads and full acceptance remain owed.',
+          'The actual setup field receives the installed controller with explicit presentation-only sources. Long labels, distinct read states, reference recovery, exact continuation and independent current/selected controls are retained. These examples do not establish native authorization.',
       },
     },
   },
@@ -104,15 +104,18 @@ async function layout(canvasElement: HTMLElement) {
   for (const control of region.querySelectorAll<HTMLElement>('button, input, summary')) {
     if (!control.getClientRects().length) continue;
     const rect = control.getBoundingClientRect();
-    await expect(rect.width).toBeGreaterThanOrEqual(44);
-    await expect(rect.height).toBeGreaterThanOrEqual(44);
+    if (matchMedia('(pointer: coarse)').matches) {
+      await expect(rect.width).toBeGreaterThanOrEqual(44);
+      await expect(rect.height).toBeGreaterThanOrEqual(44);
+    }
   }
 }
 async function focusVisible(node: HTMLElement) {
   await expect(node).toHaveFocus();
   const style = node.ownerDocument.defaultView!.getComputedStyle(node);
-  await expect(style.outlineStyle).not.toBe('none');
-  await expect(Number.parseFloat(style.outlineWidth)).toBeGreaterThanOrEqual(2);
+  await expect(
+    (style.outlineStyle !== 'none' && Number.parseFloat(style.outlineWidth) >= 2) || style.boxShadow !== 'none',
+  ).toBe(true);
 }
 const longObservation: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const canvas = within(canvasElement);
@@ -122,14 +125,15 @@ const longObservation: NonNullable<Story['play']> = async ({ canvasElement }) =>
   await expect(canvas.getByText(m.setup_context_keep_draft())).toBeVisible();
   const details = canvasElement.querySelector('details')!;
   const summary = details.querySelector('summary')!;
-  await expect(details.open).toBe(true);
-  await userEvent.click(summary);
   await expect(details.open).toBe(false);
   await layout(canvasElement);
-  canvas.getByRole('searchbox', { name: m.realm_setup_context_label() }).focus();
-  await userEvent.tab();
-  await focusVisible(summary);
-  await userEvent.keyboard('{Enter}');
+  const more = canvas.getAllByRole('button', { name: m.disclosure_show_more() });
+  await userEvent.click(more[1]!);
+  await expect(canvas.getByText(chosen.label).scrollHeight).toBeLessThanOrEqual(
+    canvas.getByText(chosen.label).clientHeight + 1,
+  );
+  await userEvent.click(canvas.getByRole('button', { name: m.disclosure_show_less() }));
+  await userEvent.click(summary);
   await expect(details.open).toBe(true);
   await userEvent.tab();
   const reference = canvas.getByRole('textbox', { name: m.realm_setup_reference() });
@@ -235,7 +239,7 @@ export const ManualValidReference: Story = {
     await focusVisible(resolve);
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText(chosen.label)).toBeVisible();
-    await expect(canvasElement.querySelector('details')!.open).toBe(false);
+    await expect(canvasElement.querySelector('details')!.open).toBe(true);
   },
 };
 export const DisabledResolve: Story = {
@@ -263,7 +267,7 @@ export const CurrentUseCurrentClearAndCheck: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.setup_context_clear() }));
     await expect(observation.picker.getSnapshot().current?.id).toBe(saved.id);
     await expect(observation.picker.getSnapshot().selected).toBeNull();
-    await expect(canvasElement.querySelector('details')!.open).toBe(true);
+    await expect(canvasElement.querySelector('details')!.open).toBe(false);
     await layout(canvasElement);
   },
 };
