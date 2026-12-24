@@ -9,7 +9,7 @@ import { chooseLabel } from './language.ts';
 import { withReadTransaction } from './read.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { readSubject } from './subject.ts';
-import readKeys from './subject-community-quotation-keys.sql';
+import { pg } from '../database/pg-fragment.ts';
 
 export type CommunityQuotationKey = Readonly<{ publishedAt: string; id: string }>;
 export type CommunityQuotation = CommunityQuotationKey & Readonly<{ kind: 'quotation'; label: string | null }>;
@@ -20,24 +20,55 @@ export async function readSubjectCommunityQuotationKeys(
   pool: Pool,
   subjectId: string,
   deadline: number,
-  after: CommunityQuotationKey | null,
+  after: (CommunityQuotationKey & { source: 'thread' | 'quotation' }) | null,
   limit: number,
+  sort: 'newest' | 'oldest' = 'newest',
 ): Promise<readonly CommunityQuotationKey[]> {
   const route = routeOf(subjectId);
   if (route === null) throw new SubjectNotFoundError();
   if (!Number.isInteger(limit) || limit < 1 || limit > 81) throw new RangeError('Invalid quotation candidate window');
+  const oldest = sort === 'oldest';
+  const direction = oldest ? pg`ASC` : pg`DESC`;
+  // Include an equal quotation only on the first seek after an ascending thread.
+  const inclusive = oldest && after?.source === 'thread';
+  const seek = oldest ? pg`>` : pg`<`;
+  const owner = pg`${route}`;
+  const subject = pg`${subjectId}`;
+  // Keep every recursive seek strict so duplicate statements are skipped by the index.
+  const candidate = (boundary: ReturnType<typeof pg>) => pg`
+    SELECT COALESCE(link.source_published_at, uuid_extract_timestamp(link.source_subject_id), 'epoch'::timestamptz)
+      AS published_at, link.source_subject_id AS id
+    FROM semantic.inbound_link AS link
+    WHERE link.route = ${owner}::integer AND link.subject_id = ${subject}::uuid
+      AND link.present AND NOT link.suppressed AND link.source_type = 'schema:Quotation'
+      AND link.context_id = '00000000-0000-8000-8000-000000000000'
+      AND link.filter_value = '00000000-0000-0000-0000-000000000000'
+      AND link.property IN ('schema:about', 'schema:spokenByCharacter')
+      AND (COALESCE(link.source_published_at, uuid_extract_timestamp(link.source_subject_id), 'epoch'::timestamptz),
+           link.source_subject_id) ${boundary}
+    ORDER BY published_at ${direction}, id ${direction}
+    LIMIT 1`;
+  const first = candidate(pg`${inclusive ? pg`>=` : seek}
+    (${after?.publishedAt ?? (oldest ? '-infinity' : 'infinity')}::timestamptz,
+     ${after?.id ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff'}::uuid)`);
+  const following = candidate(pg`${seek} (keys.published_at, keys.id)`);
+  const statement = pg`
+WITH RECURSIVE keys(n, published_at, id) AS (
+  SELECT 1, candidate.published_at, candidate.id FROM (${first}) AS candidate
+  UNION ALL
+  SELECT keys.n + 1, candidate.published_at, candidate.id
+  FROM keys CROSS JOIN LATERAL (${following}) AS candidate
+  WHERE keys.n < ${limit}::integer
+)
+SELECT keys.id, to_char(keys.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at
+FROM keys
+ORDER BY keys.n`.compile();
   return withReadTransaction(
     pool,
-    async (client) =>
-      (
-        await readKeys.run(client, {
-          route,
-          subject_id: subjectId,
-          after_at: after?.publishedAt ?? 'infinity',
-          after_id: after?.id ?? 'ffffffff-ffff-ffff-ffff-ffffffffffff',
-          limit,
-        })
-      ).map((row) => ({ publishedAt: row.published_at!, id: row.id! })),
+    async (client) => {
+      const result = await client.query<{ id: string; published_at: string }>(statement.text, statement.values);
+      return result.rows.map((row) => ({ publishedAt: row.published_at, id: row.id }));
+    },
     deadline,
   );
 }

@@ -219,6 +219,25 @@ export function communityCurrentEntry(
   };
 }
 
+export function communityWindow<T extends { publishedAt: string } & ({ thread: { id: string } } | { id: string })>(
+  params: URLSearchParams,
+  id: string,
+  kind: string,
+  limit: number,
+  entries: T[],
+) {
+  const oldest = params.get('sort') === 'oldest';
+  const key = (item: T) => ('thread' in item ? item.thread.id : item.id);
+  entries.sort(
+    (a, b) =>
+      (oldest ? -1 : 1) *
+      (b.publishedAt.localeCompare(a.publishedAt) ||
+        key(b).localeCompare(key(a)) ||
+        Number('thread' in a) - Number('thread' in b)),
+  );
+  return { entries, prefix: `${id}:${kind}:${limit}:${oldest ? 'oldest' : 'newest'}:` };
+}
+
 export function communityFeedRecording(
   request: Request,
   subject: { id: string; label: string },
@@ -227,9 +246,6 @@ export function communityFeedRecording(
   const search = new URL(request.url).searchParams;
   const kind = search.get('kind') ?? 'all';
   const limit = Math.max(1, Math.min(20, Number(search.get('limit')) || 20));
-  const scope = `${subject.id}:${kind}:`;
-  const cursor = search.get('cursor');
-  const start = cursor?.startsWith(scope) ? Number(cursor.slice(scope.length)) : cursor ? NaN : 0;
   const matching = threads
     .filter((thread) => kind === 'all' || thread.kind === kind)
     .map((thread) => ({
@@ -238,6 +254,9 @@ export function communityFeedRecording(
       context: communityThreadPage(thread.kind, subject, [], null).context,
       publishedAt: thread.createdAt,
     }));
+  const { prefix: scope } = communityWindow(search, subject.id, kind, limit, matching);
+  const cursor = search.get('cursor');
+  const start = cursor?.startsWith(scope) ? Number(cursor.slice(scope.length)) : cursor ? NaN : 0;
   if (!Number.isSafeInteger(start) || start < 0 || start > matching.length)
     return { status: 400, code: 'invalid_cursor' };
   return {

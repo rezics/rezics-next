@@ -59,7 +59,7 @@ export function ThreadSubjects({
         titled.length === 1
           ? review
             ? 'w-full min-w-0'
-            : 'min-w-0 max-w-full'
+            : 'min-w-0 max-w-full grow basis-56'
           : 'grid w-full min-w-0 gap-x-4 sm:grid-cols-2'
       }
     >

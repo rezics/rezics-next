@@ -1797,6 +1797,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               { actor, deadline: job.deadline },
               {
                 kind: query.kind ?? 'all',
+                sort: query.sort ?? 'newest',
                 limit: query.limit === undefined ? 20 : Number(query.limit),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
               },

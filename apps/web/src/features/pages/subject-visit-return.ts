@@ -1106,6 +1106,7 @@ function subjectDiscussionReturn(value: unknown, locale?: string): string | unde
   if (
     new Set(keys).size !== keys.length ||
     keys.some((key) => {
+      if (key === 'sort') return !['newest', 'oldest'].includes(url.searchParams.get(key) ?? '');
       if (key === 'placeReturn')
         return (
           match[2] !== 'questions' ||

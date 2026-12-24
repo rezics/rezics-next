@@ -18,6 +18,7 @@ export type SubjectDiscussionVisit = {
   id: string;
   locale: string;
   view: SubjectDiscussionView;
+  sort?: 'newest' | 'oldest' | undefined;
   realm?: string | undefined;
   communityCursor?: string | undefined;
   realmsCursor?: string | undefined;
@@ -69,7 +70,7 @@ function validNext(next: unknown): next is string | null {
 
 export async function readSubjectDiscussion(
   client: KernelClient,
-  { id, view, realm, communityCursor, realmsCursor }: SubjectDiscussionVisit,
+  { id, view, realm, sort, communityCursor, realmsCursor }: SubjectDiscussionVisit,
   authorization?: string,
   signal?: AbortSignal,
 ): Promise<SubjectDiscussionRead> {
@@ -85,6 +86,7 @@ export async function readSubjectDiscussion(
         query: {
           kind: view === 'questions' ? 'question' : 'all',
           limit: String(COMMUNITY_PAGE_LIMIT),
+          ...(sort ? { sort } : {}),
           ...(communityCursor ? { cursor: communityCursor } : {}),
         },
       });

@@ -11,7 +11,15 @@ import { atView } from './book-showcase-story';
 
 export const frontPageClassic = 'dream-of-the-red-chamber';
 
-export function ClassicBookStory({ member = true, view = 'overview' }: { member?: boolean; view?: View }) {
+export function ClassicBookStory({
+  member = true,
+  view = 'overview',
+  query = '',
+}: {
+  member?: boolean;
+  view?: View;
+  query?: string;
+}) {
   const locale = getLocale();
   const id = classicBook(frontPageClassic).id;
   const summary = classicSummary(id, locale);
@@ -22,7 +30,7 @@ export function ClassicBookStory({ member = true, view = 'overview' }: { member?
       visitor={member ? 'Signed In' : 'Signed Out'}
       accountId={member ? accounts.accounts[0]!.id : undefined}
       credentialMode={member ? 'session' : 'anonymous'}
-      path={subjectViewHref({ id, label: summary.label.value }, locale, view)}
+      path={subjectViewHref({ id, label: summary.label.value }, locale, view, query)}
       audienceFixture="classic"
       ratingsFixture="subject-ratings-global"
     />
