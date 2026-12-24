@@ -46,23 +46,41 @@ function TransferExample({ scenario }: { scenario: Scenario }) {
         state: 'ready',
         page:
           request.kind === 'owned'
-            ? { kind: 'owned', notebooks: [notebook], next: null }
+            ? {
+                kind: 'owned',
+                notebooks:
+                  scenario === 'OwnExport'
+                    ? [
+                        {
+                          ...notebook,
+                          notebookId: id(30),
+                          structureRevisionId: id(31),
+                          createdAt: '2025-08-12T00:00:00Z',
+                        },
+                        notebook,
+                      ]
+                    : [notebook],
+                next: null,
+              }
             : {
                 kind: 'outline',
-                notebookId: id(10),
-                structureRevisionId: id(20),
+                notebookId: request.notebookId,
+                structureRevisionId: request.notebookId === id(30) ? id(31) : id(20),
                 parentPlacementId: request.parentPlacementId,
                 placements: [],
                 next: null,
               },
       }),
-      copy: async () => (scenario === 'StructureChanged' ? { state: 'conflict' } : { state: 'acknowledged', receipt }),
-      readback: async () => ({
+      copy: async (intent) =>
+        scenario === 'StructureChanged'
+          ? { state: 'conflict' }
+          : { state: 'acknowledged', receipt: { ...receipt, notebookId: intent.notebookId } },
+      readback: async (acknowledged) => ({
         state: 'ready',
         head: {
           ...knowledgeReadyDocument,
           accountId: id(99),
-          notebookId: id(10),
+          notebookId: acknowledged.notebookId,
           documentId: id(11),
           revisionId: id(12),
           publicationId: null,
@@ -137,7 +155,27 @@ export const PublicExport: Story = {
     await expect(await canvas.findByRole('button', { name: m.knowledge_transfer_save_again() })).toBeVisible();
   },
 };
-export const OwnExport: Story = { ...PublicExport, args: { scenario: 'OwnExport' } };
+export const OwnExport: Story = {
+  args: { scenario: 'OwnExport' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_transfer_export() }));
+    await canvas.findByRole('button', { name: m.knowledge_transfer_save_again() });
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_transfer_copy() }));
+    const created = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(
+      new Date(notebook.createdAt),
+    );
+    await userEvent.click(
+      await canvas.findByRole('button', { name: (name) => name.includes(notebook.title) && name.includes(created) }),
+    );
+    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_transfer_review() }));
+    await userEvent.click(canvas.getByText(m.knowledge_workspace_notebook_details()));
+    await expect(canvas.getByText(notebook.notebookId)).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_transfer_cancel() }));
+    await expect(await canvas.findByRole('button', { name: m.knowledge_transfer_save_again() })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.knowledge_transfer_confirm() })).toBeNull();
+  },
+};
 export const CopyReview: Story = {
   args: { scenario: 'CopyReview' },
   play: async ({ canvasElement }) => {
