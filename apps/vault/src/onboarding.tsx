@@ -166,6 +166,7 @@ export function SaveCode(props: SaveCodeProps) {
 
 type Route = 'assist' | 'trusted' | 'takeover' | 'connect' | 'restore' | 'refresh' | 'recover' | 'import';
 type GateProps = {
+  pendingLogin?: boolean;
   profileId?: string;
   refreshServer?: string;
   assistServer?: string;
@@ -174,7 +175,7 @@ type GateProps = {
   onCode: (code: string) => void;
 };
 
-export function Gate({ profileId, refreshServer, assistServer, trusted, approved, onCode }: GateProps) {
+export function Gate({ profileId, refreshServer, assistServer, trusted, approved, onCode, pendingLogin }: GateProps) {
   // Approval installs a locked profile. Preserve only the chosen route across that transition.
   const [route, setRoute] = useState<Route | undefined>(
     (syncEntry || hostedSync) && !profileId ? 'connect' : undefined,
@@ -217,6 +218,7 @@ export function Gate({ profileId, refreshServer, assistServer, trusted, approved
       trusted={trusted}
       previous={previous}
       onCode={onCode}
+      pendingLogin={pendingLogin}
       go={go}
     />
   );
@@ -268,6 +270,7 @@ function Credentials({
   assistServer,
   trusted,
   onCode,
+  pendingLogin,
   go,
 }: Omit<GateProps, 'profileId'> & {
   previous?: Route;
@@ -304,7 +307,9 @@ function Credentials({
   const help = {
     create: setupAccount
       ? 'No Vault is synced with this account yet. Create one and save your recovery code outside Vault.'
-      : text.welcomeDetail,
+      : pendingLogin
+        ? 'Set up Vault offline to save a website login. If the request expires, open Vault again from the login page.'
+        : text.welcomeDetail,
     unlock: needsApproval ? text.noPassword : approved ? text.approved : undefined,
     import: text.importHelp,
     recover: approved ? text.recoverApproved : text.recoverLocal,

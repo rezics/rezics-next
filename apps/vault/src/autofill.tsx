@@ -10,12 +10,14 @@ import { Prompt, useClient } from './ui';
 
 type Target = { tabId: number; documentId: string; entry: string; origin: string; expires: number };
 type Request = Target | string | undefined;
-const changed = 'The page changed or the request expired. Open Vault again from the login page.';
+export const expiredSiteRequest =
+  'The page changed or the request expired. Return to the login page and choose Vault in the toolbar to try again.';
 const unsupported =
   'Vault cannot access this page. Check that the HTTPS page has loaded and that extensions are allowed on this site, then open Vault again.';
 const noForm = 'Vault could not find a single supported login form. Check the page and enter your login manually.';
 
 let request: Request;
+let generation = 0;
 let expiry: ReturnType<typeof setTimeout> | undefined;
 const listeners = new Set<() => void>();
 function subscribe(notify: () => void) {
@@ -25,9 +27,11 @@ function subscribe(notify: () => void) {
   };
 }
 function publish(next?: Request) {
+  generation++;
   clearTimeout(expiry);
   request = next;
-  if (typeof next === 'object') expiry = setTimeout(() => publish(changed), Math.max(0, next.expires - Date.now()));
+  if (typeof next === 'object')
+    expiry = setTimeout(() => publish(expiredSiteRequest), Math.max(0, next.expires - Date.now()));
   for (const notify of listeners) notify();
 }
 
@@ -35,20 +39,25 @@ function publish(next?: Request) {
 if (import.meta.env.MODE === 'extension' && location.protocol === 'chrome-extension:') {
   async function claim() {
     if (document.hidden) return;
-    const target = await chrome.runtime.sendMessage<unknown, Target | { unavailable: true } | null>(
-      'claim-vault-target',
-    );
-    if (target) publish('unavailable' in target ? unsupported : target);
+    const started = generation;
+    try {
+      const target = await chrome.runtime.sendMessage<unknown, Target | { unavailable: true } | null>(
+        'claim-vault-target',
+      );
+      if (target && started === generation) publish('unavailable' in target ? unsupported : target);
+    } catch {
+      if (started === generation) publish(expiredSiteRequest);
+    }
   }
   function revoke(tabId: number) {
-    if (typeof request === 'object' && request.tabId === tabId) publish(changed);
+    if (typeof request === 'object' && request.tabId === tabId) publish(expiredSiteRequest);
   }
   chrome.tabs.onUpdated.addListener((id, change) => {
     if (change.status === 'loading' || change.url !== undefined || change.discarded) revoke(id);
   });
   chrome.tabs.onRemoved.addListener(revoke);
   chrome.tabs.onReplaced.addListener((_, removed) => revoke(removed));
-  const refresh = () => void claim().catch(() => publish(changed));
+  const refresh = () => void claim();
   chrome.runtime.onMessage.addListener((message, sender) => {
     if (message === 'vault-target-ready' && sender.id === chrome.runtime.id && !sender.tab) refresh();
   });
@@ -278,10 +287,15 @@ function Choose({
           {denied ? 'Logins blocked for' : 'Logins for'} <bdi>{site}</bdi>
         </p>
         {state.siteExceptions === null && <p role="alert">{exceptionsUnavailable}</p>}
-        {!denied && !matches.length && (
+        {!denied && !matches.length && (!create || state.vaults.some((vault) => vault.heads.length > 0)) && (
           <p className="text-muted-foreground">
-            No matching login.{' '}
-            {create ? 'Add one or check for conflicting versions.' : 'Select a writable vault to add one.'}
+            {state.vaults.length === 0
+              ? state.signedIn && !state.lastSync
+                ? 'Sync Vault to check for saved logins.'
+                : 'Create a vault to save a login for this site.'
+              : create
+                ? 'No matching login. Add one or check for conflicting versions.'
+                : 'Select a writable vault to add one.'}
           </p>
         )}
       </div>
@@ -373,10 +387,15 @@ function editable(state: State, login: Login) {
   );
 }
 
-export function Autofill({ state, view }: { state: State; view?: View }) {
+export type SiteRequest = Omit<SiteActions, 'state' | 'site'> & {
+  site?: string;
+  requestKey?: string;
+  message?: string;
+};
+
+export function useSiteRequest(): SiteRequest {
   const client = useClient();
   const target = useSyncExternalStore(subscribe, () => request);
-  useEffect(() => () => publish(), []);
   async function confirm(selected: Login) {
     if (typeof target !== 'object' || request !== target || document.hidden) return;
     try {
@@ -397,7 +416,7 @@ export function Autofill({ state, view }: { state: State; view?: View }) {
         origin(tab.url) !== target.origin ||
         Date.now() >= target.expires
       ) {
-        publish(changed);
+        publish(expiredSiteRequest);
         return;
       }
       const [frame] = await chrome.scripting.executeScript({
@@ -414,27 +433,23 @@ export function Autofill({ state, view }: { state: State; view?: View }) {
       publish();
       await chrome.tabs.update(target.tabId, { active: true }).catch(() => {});
     } catch {
-      if (request === target) publish(changed);
+      if (request === target) publish(expiredSiteRequest);
     }
   }
 
-  return (
-    <SiteLogins
-      state={state}
-      view={view}
-      site={typeof target === 'object' ? target.origin : undefined}
-      active={() => {
-        if (typeof target !== 'object' || request !== target) return false;
-        if (Date.now() < target.expires) return true;
-        publish(changed);
-        return false;
-      }}
-      requestKey={typeof target === 'object' ? target.documentId + target.expires : undefined}
-      message={typeof target === 'string' ? target : undefined}
-      dismiss={() => publish()}
-      confirm={confirm}
-    />
-  );
+  return {
+    site: typeof target === 'object' ? target.origin : undefined,
+    active() {
+      if (typeof target !== 'object' || request !== target) return false;
+      if (Date.now() < target.expires) return true;
+      publish(expiredSiteRequest);
+      return false;
+    },
+    requestKey: typeof target === 'object' ? target.documentId + target.expires : undefined,
+    message: typeof target === 'string' ? target : undefined,
+    dismiss: () => publish(),
+    confirm,
+  };
 }
 
 export function SiteLogins({
@@ -446,12 +461,7 @@ export function SiteLogins({
   message,
   dismiss,
   confirm,
-}: Omit<SiteActions, 'site'> & {
-  site?: string;
-  view?: View;
-  requestKey?: string;
-  message?: string;
-}) {
+}: SiteRequest & { state: State; view?: View }) {
   const key = requestKey ?? site;
   const [editor, setEditor] = useState<{ key?: string; draft?: Draft; saved?: string }>();
   const draft = editor?.draft;
