@@ -34,12 +34,9 @@ export function profileSources(scenario: ProfileReleaseScenario) {
     game.importSources = [{ id: 'fixture-import', mappingVersion: 'v1', recordKinds: ['observation'] }];
   const recipe = libraryProfile('fixture.recipe', 'minute');
   const record = libraryProfile('fixture.record', 'minute');
-  record.progress = {
-    allowed: [
-      { mode: 'completed_units', units: [unitData('track', 'completed_units')] },
-      ...legacyProfile().progress.allowed,
-    ],
-  };
+  record.progress = legacyProfile().progress;
+  const completed = record.progress.allowed.find((group: { mode: string }) => group.mode === 'completed_units');
+  completed.units.unshift(unitData('track', 'completed_units'));
   const child =
     scenario === 'profile-inheritance-nearest'
       ? libraryProfile('fixture.nearest')
@@ -50,12 +47,15 @@ export function profileSources(scenario: ProfileReleaseScenario) {
   const schema = JSON.parse(input.schemas['fixture.yaml']!);
 
   schema.version = scenario;
-  schema.classes.Recipe = { class_uri: 'ex:Recipe', annotations: { library: recipe } };
+  // Keep fixture CURIEs distinct from bundled classes with the same LinkML names.
+  schema.classes.FixturePerson = schema.classes.Person;
+  delete schema.classes.Person;
+  schema.classes.FixtureRecipe = { class_uri: 'ex:Recipe', annotations: { library: recipe } };
   schema.classes.Record = { class_uri: 'ex:Record', annotations: { library: record } };
-  schema.classes.Concept = { class_uri: 'ex:Concept' };
+  schema.classes.FixtureConcept = { class_uri: 'ex:Concept' };
   const absentProfiles = ['fixture.root', game.id, recipe.id, record.id];
   if (scenario === 'profile-absent') {
-    for (const name of ['Root', 'Parent', 'Recipe', 'Record']) delete schema.classes[name].annotations.library;
+    for (const name of ['Root', 'Parent', 'FixtureRecipe', 'Record']) delete schema.classes[name].annotations.library;
   }
   for (const locale of LIBRARY_LOCALES) {
     const labels = JSON.parse(input.presentation[`fixture/${locale}`]!);

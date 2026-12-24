@@ -375,7 +375,7 @@ test('entry-only changes order the shelf by last activity newest first', async (
 });
 
 test('every progress transition advances last activity without touching the entry', async () => {
-  const [a, b] = await driver.provisionSubjects(2);
+  const [a, b] = await driver.provisionSubjects(2, { type: driver.types.game });
   await atMinute(1);
   await entry(a!.id);
   await atMinute(2);
@@ -574,7 +574,8 @@ test('a reread is a new session and never borrows a completed session', async ()
 });
 
 test('all three progress modes embed the exact session strings nulls and sparse completed unit counts', async () => {
-  const [scalar, cursor, units] = await driver.provisionSubjects(3);
+  const [scalar] = await driver.provisionSubjects(1);
+  const [cursor, units] = await driver.provisionSubjects(2, { type: driver.types.game });
   for (const subject of [scalar!, cursor!, units!]) {
     await atMinute(1);
     await entry(subject.id, 'in_progress');
@@ -614,18 +615,25 @@ test('all three progress modes embed the exact session strings nulls and sparse 
   });
   expect(byId[cursor!.id]).toMatchObject({
     mode: 'cursor_position',
+    presentation: { meaning: 'known', unitLabel: 'chapter' },
     locator: 'epubcfi(/6/14[ch7]!/4/2)',
     position: expect.any(String),
     amount: null,
   });
-  expect(byId[units!.id]).toMatchObject({ mode: 'completed_units', completedUnitCount: 3, amount: null, total: null });
+  expect(byId[units!.id]).toMatchObject({
+    mode: 'completed_units',
+    presentation: { meaning: 'known', unitLabel: 'episode' },
+    completedUnitCount: 3,
+    amount: null,
+    total: null,
+  });
   expect(JSON.stringify(items)).not.toContain('completedUnits');
   expect(JSON.stringify(items)).not.toContain('transactionId');
   expect(JSON.stringify(items)).not.toContain(driver.accounts.owner.id);
 });
 
 test('accepted records without a net effect count as activity and idempotent replays do not', async () => {
-  const [scalar, units] = await driver.provisionSubjects(2);
+  const [scalar, units] = await driver.provisionSubjects(2, { type: driver.types.game });
   await atMinute(1);
   await entry(scalar!.id);
   await entry(units!.id);
@@ -1161,7 +1169,7 @@ test('the type filter returns every matching entry with shown and total counts a
   await entry(animes[1]!.id, 'planned');
   await entry(g!.id, 'dropped');
   await atMinute(3);
-  await start(animes[1]!.id);
+  await start(animes[1]!.id, 'scalar_amount', 'episode');
 
   const tabs = await summary(anime);
   expect(tabs.all).toEqual({ total: 6, shown: 2 });
@@ -1182,7 +1190,10 @@ test('the type filter returns every matching entry with shown and total counts a
   expect(ids(await walk({ type: book, orderBy: 'createdAt' }, 1)).sort()).toEqual(
     books.map((subject) => subject.id).sort(),
   );
-  expect(items[0]!.activeProgressSession).toMatchObject({ subjectId: animes[1]!.id });
+  expect(items[0]!.activeProgressSession).toMatchObject({
+    subjectId: animes[1]!.id,
+    presentation: { meaning: 'known', unitLabel: 'episode' },
+  });
 
   const expected = [
     { type: book, count: 3 },
@@ -1293,7 +1304,7 @@ test('shelf order and active progress have a bounded same-account contract', asy
     await atMinute(1 + index);
     await entry(subject.id, STATES[index % 5]!);
     if (index % 2 === 0) {
-      const session = await start(subject.id, index % 3 === 0 ? 'completed_units' : 'scalar_amount', 'page');
+      const session = await start(subject.id, 'scalar_amount', 'page');
       if (index % 4 === 0) await transition(session, 'complete');
     }
   }
