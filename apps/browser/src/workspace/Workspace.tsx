@@ -13,6 +13,7 @@ import {
   Check,
   ChevronsUpDown,
   CircleUserRound,
+  Clock3,
   FilePlus2,
   FileText,
   Folder,
@@ -273,14 +274,23 @@ export function Workspace({
   const addServer: Command = { title: 'Add server', icon: ServerCog, action: () => edit({ kind: 'server' }) };
   const fileCommands = typeof showDirectoryPicker === 'function' ? [addFile, addFolder] : [addFile];
   const shortcuts = [addSite, ...fileCommands, addServer];
-  const vault: Command[] = [
+  const vault: (Command & { label?: string; hideOnNarrow?: boolean })[] = [
     {
       title: 'Vault passwords',
+      label: 'Passwords',
       detail: 'Password manager · Saved passwords',
       icon: VaultIcon,
-      action: () => run(() => openVault()),
+      action: () => run(() => openVault('passwords')),
     },
-    { title: 'REZICS Account', icon: CircleUserRound, action: () => run(() => openVault(true)) },
+    {
+      title: 'Authenticator',
+      label: 'Authenticator',
+      hideOnNarrow: true,
+      detail: 'Vault · Verification codes (TOTP)',
+      icon: Clock3,
+      action: () => run(() => openVault('authenticator')),
+    },
+    { title: 'REZICS Account', icon: CircleUserRound, action: () => run(() => openVault('account')) },
   ];
   const commands: Command[] = [
     ...shortcuts,
@@ -370,12 +380,14 @@ export function Workspace({
                   key={item.title}
                   onClick={item.action}
                   size="icon"
-                  className="ui-touch-target lg:w-auto lg:gap-2 lg:px-3"
+                  className={
+                    'ui-touch-target lg:w-auto lg:gap-1 lg:px-1.5' + (item.hideOnNarrow ? ' max-[380px]:hidden' : '')
+                  }
                   title={item.title}
                   aria-label={item.title}
                 >
                   <item.icon />
-                  <span className="hidden lg:inline">{item.title}</span>
+                  {item.label && <span className="hidden lg:inline">{item.label}</span>}
                 </Button>
               ))}
             </>

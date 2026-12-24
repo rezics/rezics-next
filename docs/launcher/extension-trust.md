@@ -91,3 +91,14 @@ must be reviewed and installed explicitly before watching it. Each reload compar
 with the last accepted manifest and the current installation. Removing access and adding it back
 requires another review. Changes within the approved scope, including script edits, can reload without
 a prompt. Use a disposable profile for development.
+
+## Offline recovery observation
+
+On Linux, separate [headless host](../../apps/launcher/README.md#headless-launcher-host) processes
+opened the same new profile for every command. A local text-only extension added a note to a Minecraft
+1.21.1 instance's Version page. The host reported the contribution in `extension-context` until
+`disable`. Changing the file from 2.0.0 to 2.1.0 after preview invalidated approval and left 1.0.0
+disabled. A new preview and install preserved that preference. Repeating the install reported identical
+bytes and retained the 1.0.0 rollback. With the source file deleted, rollback restored the disabled
+1.0.0 record. Only an explicit enable brought the note back. This exercised local storage and contribution
+resolution. The packaged Windows app, game launch and remote releases remain separate checks.

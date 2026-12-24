@@ -38,7 +38,7 @@ test('a new watcher cannot silently replace an installed copy with a collection 
           return {
             value: {
               manifest,
-              replaces: previous.version,
+              replaces: { version: previous.version, enabled: true, identical: false },
               revision: 'reviewed',
               source: { kind: 'file', sha256: 'a'.repeat(64) },
               permissions: reviewExtensionPermissions(manifest, previous),
