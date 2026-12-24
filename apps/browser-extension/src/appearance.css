@@ -243,6 +243,57 @@
   .entry small {
     margin-top: 4px;
   }
+  .record-actions {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    background: var(--surface);
+    padding-block: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .record-actions > [role='status'] {
+    flex-basis: 68px;
+  }
+  .record-actions > .row {
+    gap: 3px;
+    margin-inline-start: auto;
+  }
+  .record-row :is(.entry, input) {
+    scroll-margin-block: 110px;
+  }
+  .record-row .entry:focus,
+  .record-row[data-selected='true'] {
+    background: var(--wash);
+  }
+  .record-row .entry:focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: -2px;
+  }
+  @container (min-width: 640px) {
+    .record-management {
+      display: grid;
+      grid-template-columns: 1fr auto;
+    }
+    .record-management > :not(.record-changes) {
+      grid-column: 1 / -1;
+    }
+    .record-management .record-changes {
+      grid-column: 2;
+      grid-row: 2;
+      align-self: start;
+    }
+    .record-management > .record-export {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .record-row .entry > span {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr minmax(255px, 42%);
+      gap: 20px;
+      align-items: baseline;
+    }
+  }
   .transcript {
     max-height: 55vh;
     overflow: auto;

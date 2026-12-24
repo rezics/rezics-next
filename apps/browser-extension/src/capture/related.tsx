@@ -2,7 +2,7 @@ import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useConversations } from '../conversation-services';
-import type { Summary } from '../library-store';
+import { recordDetails, type Summary } from '../library-store';
 import type { Entry, SavedClip } from './saved';
 import { ClipSummary } from './list';
 import { useCapture } from './services';
@@ -45,7 +45,7 @@ export function Related({ term }: { term: string }) {
           </p>
           {rows.chats.map((item) => (
             <a key={item.id} href={'./index.html?workspace#saved=' + item.id} target="_blank" rel="noreferrer">
-              {item.title} · {item.source} ↗
+              <strong dir="auto">{item.title}</strong> ↗<small>{recordDetails(item)}</small>
             </a>
           ))}
           {rows.clips.map((item) => (

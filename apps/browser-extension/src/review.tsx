@@ -25,7 +25,7 @@ import { useConversations } from './conversation-services';
 import { Compare, Context, KnowledgeCopy, speaker } from './research';
 import { plan, project, selection, scopes, type Plan } from './projection';
 
-type Props = { initial: ConversationImport; back: () => void; save: (item: ConversationImport) => Promise<void> };
+type Props = { initial: ConversationImport; back: () => void; save: (item: ConversationImport) => Promise<() => void> };
 
 type PreviewStart = { panel?: 'studio' | 'context'; error?: string };
 
@@ -422,6 +422,7 @@ function Preview({
     [error, fail] = useState(initialError ?? '');
   const [pending, wait] = useState(false);
   const [compare, show] = useState(false);
+  const [showSaved, locateSaved] = useState<() => void>();
   const json = useMemo(() => JSON.stringify(c, null, 2), [c]);
   const markdown = useMemo(() => new TextDecoder().decode(writeConversation(c, 'md')), [c]);
   const [offset, move] = useState(0);
@@ -520,7 +521,7 @@ function Preview({
             <NativeDisclosure label={'Original media · ' + initial.media.length}>
               {initial.media.map((m, i) => (
                 <p key={i}>
-                  {m.messageId} · {m.name} · {m.file.size} bytes
+                  #{ordinals.get(m.messageId)} · {m.name} · {m.file.size} bytes
                 </p>
               ))}
               <Button
@@ -546,10 +547,25 @@ function Preview({
           {createDocument && <GoogleDocs record={c} create={createDocument} />}
           <KnowledgeCopy text={markdown} />
           <div className="row">
-            <Button variant="outline" onClick={() => void action(() => save(initial), 'This copy is saved locally.')}>
-              <HardDrive />
-              Keep copy locally
-            </Button>
+            {showSaved ? (
+              <Button variant="outline" onClick={showSaved}>
+                <HardDrive />
+                Show in Conversations
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void action(async () => {
+                    const locate = await save(initial);
+                    locateSaved(() => locate);
+                  }, 'This copy is saved locally.')
+                }
+              >
+                <HardDrive />
+                Keep copy locally
+              </Button>
+            )}
             <Button
               ref={studio}
               variant="outline"

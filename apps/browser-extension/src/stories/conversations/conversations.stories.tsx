@@ -1,5 +1,5 @@
 import { useMemo, type ComponentProps } from 'react';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { Library } from '../../library';
 import { studioAccessDeclined } from '../../studio';
@@ -121,6 +121,35 @@ export const LargeLibrary: Story = { args: { screen: 'large' } };
 
 /** Choose files for three temporary conversations and a damaged file. Choose them again to inspect duplicates. */
 export const FirstImport: Story = { args: { screen: 'import', workspace: false } };
+
+/** The side panel and workspace import the same file. Discarding a temporary copy must leave the saved one. */
+export const SharedDevice: Story = {
+  args: { screen: 'import', workspace: false },
+  play: async ({ canvas, userEvent }) => {
+    const click = async (name: string) => userEvent.click(await canvas.findByRole('button', { name }));
+    const chooseLedger = async () => {
+      await userEvent.click(
+        await canvas.findByRole('checkbox', { name: /^Select Reading the ferry dispatch ledger.*Temporary/ }),
+      );
+      await click('Manage');
+    };
+    await click('Choose files');
+    await chooseLedger();
+    await click('Open saved conversations in a new tab');
+    await click('Choose files');
+    await chooseLedger();
+    await click('Keep 1 locally');
+    await canvas.findByRole('button', { name: /Reading the ferry dispatch ledger.*Saved/ });
+    await click('Back to side panel');
+    await click('Remove');
+    await click('Discard temporary');
+    await waitFor(() =>
+      expect(canvas.queryByRole('button', { name: /Reading the ferry dispatch ledger/ })).not.toBeInTheDocument(),
+    );
+    await click('Refresh locally saved items');
+    await expect(await canvas.findByRole('button', { name: /Reading the ferry dispatch ledger.*Saved/ })).toBeVisible();
+  },
+};
 
 /** The last two answers share a parent. Only the clock drift branch has an original image to bundle. */
 export const ChatGptBranches: Story = { name: 'ChatGPT branches', args: { screen: 'branches' } };
