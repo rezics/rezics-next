@@ -102,6 +102,10 @@ await fixture(async (ctx) => {
   await version(b, alpha).waitFor();
   assert.equal(heads(), '3,4');
 
+  const merge = button(version(a, alpha), 'Review and merge');
+  await merge.press('Enter');
+  await click(dialog(a), 'Cancel');
+  await merge.and(a.locator(':focus')).waitFor();
   await edit(a, final, alpha);
   await edit(b, partial, blue);
   await c.context().setOffline(false);

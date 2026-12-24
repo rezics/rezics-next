@@ -1,6 +1,7 @@
+import { useRef } from 'react';
 import { CertificateDetails } from './certificates';
 import { AuthenticatorCode } from './authenticator-code';
-import { ArrowUpRight, Download, Pencil, Trash2, Undo2 } from 'lucide-react';
+import { ArrowDown, ArrowUpRight, Download, Pencil, Trash2, Undo2 } from 'lucide-react';
 import type { Entry, View } from '@rezics/vault';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -193,26 +194,72 @@ export function Details({
 }) {
   const client = useClient();
   const { pending, error, run } = useTask();
+  const sections = useRef(new Map<string, HTMLElement>());
   const conflict = rows.length > 1;
   const first = rows[0]!;
   const occupied =
     rows.some((e) => e.value.kind === 'folder') && view.heads.some((e) => e.value.folder === first.item && !e.deleted);
   return (
     <div className="grid min-w-0 gap-6">
-      {conflict && <p className="rounded-xl bg-muted p-4">{items.mergeHelp}</p>}
+      {conflict && (
+        <div className="grid gap-2">
+          <h2 className="text-lg font-bold">{items.currentVersions}</h2>
+          {writable && <p className="text-sm text-muted-foreground">{items.mergeHelp}</p>}
+          <div className="divide-y border-y">
+            {rows.map((row, index) => (
+              <Button
+                key={row.id}
+                variant="ghost"
+                className="h-auto w-full justify-start gap-3 rounded-none px-1 py-3 text-left whitespace-normal"
+                onClick={() => {
+                  const section = sections.current.get(row.id);
+                  section?.focus({ preventScroll: true });
+                  section?.scrollIntoView({ block: 'start' });
+                }}
+              >
+                <span className="shrink-0 text-xs text-muted-foreground">{items.version(index + 1)}</span>
+                <span className="min-w-0 flex-1 wrap-anywhere">
+                  <bdi>{row.value.title}</bdi>
+                  {row.deleted && ' · ' + items.deleted}
+                  {row.moment && (
+                    <span className="block text-xs text-muted-foreground">{date(row.moment.recorded)}</span>
+                  )}
+                </span>
+                <ArrowDown />
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       {rows.map((row, index) => {
         const m = row.moment;
         return (
-          <section key={row.id} className="grid gap-5 border-b pb-5">
-            <header>
-              {conflict && <p className="text-xs text-muted-foreground">{items.version(index + 1)}</p>}
-              <h2 className="text-xl font-bold tracking-tight">{row.value.title}</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {kinds[row.value.kind]}
-                {row.deleted && ' · ' + items.deleted}
-                {m && ' · ' + date(m.recorded)}
-              </p>
-            </header>
+          <section
+            key={row.id}
+            tabIndex={conflict ? -1 : undefined}
+            ref={(node) => {
+              if (node) sections.current.set(row.id, node);
+              else sections.current.delete(row.id);
+            }}
+            className="grid min-w-0 scroll-mt-4 gap-5 border-b pb-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <header>
+                {conflict && <p className="text-xs text-muted-foreground">{items.version(index + 1)}</p>}
+                <h2 className="text-xl font-bold tracking-tight">{row.value.title}</h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {kinds[row.value.kind]}
+                  {row.deleted && ' · ' + items.deleted}
+                  {m && ' · ' + date(m.recorded)}
+                </p>
+              </header>
+              {writable && !row.redacted && (!row.deleted || conflict) && (
+                <Button className="ui-control" onClick={() => edit(row)}>
+                  <Pencil />
+                  {conflict ? items.merge : items.edit}
+                </Button>
+              )}
+            </div>
             <Fields
               view={view}
               row={row}
@@ -225,35 +272,27 @@ export function Details({
               <Value label={items.revision} value={row.id} />
               {m && <Value label={text.profile} value={m.actor} />}
             </NativeDisclosure>
-            {writable && !row.redacted && (
+            {writable && !row.redacted && (!conflict || row.deleted) && (
               <div className="flex flex-wrap gap-2">
-                {(!row.deleted || conflict) && (
-                  <Button onClick={() => edit(row)}>
-                    <Pencil />
-                    {conflict ? items.merge : items.edit}
-                  </Button>
-                )}
-                {(!conflict || row.deleted) && (
-                  <Button
-                    variant="outline"
-                    disabled={pending || (occupied && (conflict || !row.deleted))}
-                    onClick={() =>
-                      run(() =>
-                        client.save(view.directory.id, [
-                          {
-                            item: row.item,
-                            parents: rows.map((e) => e.id),
-                            value: row.value,
-                            deleted: conflict || !row.deleted,
-                          },
-                        ]),
-                      )
-                    }
-                  >
-                    {row.deleted && !conflict ? <Undo2 /> : <Trash2 />}
-                    {conflict ? items.deleteBoth : row.deleted ? items.restore : items.delete}
-                  </Button>
-                )}
+                <Button
+                  variant="outline"
+                  disabled={pending || (occupied && (conflict || !row.deleted))}
+                  onClick={() =>
+                    run(() =>
+                      client.save(view.directory.id, [
+                        {
+                          item: row.item,
+                          parents: rows.map((e) => e.id),
+                          value: row.value,
+                          deleted: conflict || !row.deleted,
+                        },
+                      ]),
+                    )
+                  }
+                >
+                  {row.deleted && !conflict ? <Undo2 /> : <Trash2 />}
+                  {conflict ? items.deleteBoth : row.deleted ? items.restore : items.delete}
+                </Button>
               </div>
             )}
           </section>

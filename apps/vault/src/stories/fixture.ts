@@ -16,6 +16,7 @@ export type Scenario =
   | 'takeover'
   | 'emergency'
   | 'studio'
+  | 'similar'
   | 'offline'
   | 'downloading'
   | 'interrupted'
@@ -96,6 +97,22 @@ function studio(scenario: Scenario): View {
     revision(9, mail, { ...mailbox, secret: 'fictional-new-password', links: [otp] }, 3),
     { ...revision(10, old, retired, 5), deleted: true },
   ];
+  if (scenario === 'similar') {
+    edits.push(
+      revision(12, id(18), {
+        kind: 'login',
+        title: mailbox.title,
+        username: mailbox.username,
+        url: 'https://archive.example.invalid',
+      }),
+      revision(13, id(19), {
+        kind: 'login',
+        title: mailbox.title,
+        username: 'client-deliveries-and-production@studio.example.invalid',
+      }),
+      revision(14, id(20), { kind: 'login', title: mailbox.title, url: 'https://accounts.example.invalid' }),
+    );
+  }
   if (scenario === 'conflict')
     edits.push(revision(11, mail, { ...mailbox, title: 'Studio mail on phone', secret: 'fictional-mobile-edit' }, 3));
   const restricted = scenario === 'reader';

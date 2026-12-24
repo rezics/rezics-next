@@ -105,6 +105,7 @@ export function Browse({
   const list = useItemList(50);
   const [selected, setSelected] = useState('');
   const [draft, setDraft] = useState<Draft>();
+  const origin = useRef<HTMLButtonElement>(null);
   const detail = useRef<HTMLElement>(null);
   const groups = useMemo(() => group(view.heads), [view.heads]);
   const words = useMemo(() => searchIndex(groups), [groups]);
@@ -133,6 +134,16 @@ export function Browse({
         a.item.localeCompare(b.item),
     );
   }, [groups, filter, folder, list.query, words]);
+
+  const repeated = useMemo(() => {
+    const seen = new Set<string>();
+    const duplicates = new Set<string>();
+    for (const { value } of results) {
+      if (seen.has(value.title)) duplicates.add(value.title);
+      seen.add(value.title);
+    }
+    return duplicates;
+  }, [results]);
 
   function create(kind: Kind) {
     setDraft({ item: crypto.randomUUID(), parents: [], value: { kind, title: '', folder } });
@@ -232,18 +243,24 @@ export function Browse({
                 const conflict = versions.length > 1;
                 const directory = row.value.kind === 'folder' && !row.deleted && filter !== 'conflicts';
                 const Icon = icon(row.value.kind, conflict);
-                const path = index
-                  ? folderPath(groups, row.value.folder)
-                      .map((e) => e.value.title)
-                      .join(' / ')
-                  : '';
+                const similar = repeated.has(row.value.title);
+                const path =
+                  index || similar
+                    ? folderPath(groups, row.value.folder)
+                        .map((e) => e.value.title)
+                        .join(' / ')
+                    : '';
                 return (
                   <ListRow key={row.item} forceOverlay={row.item === selected} className="min-w-0">
                     <Button
                       variant="ghost"
                       className="list-row-overlay h-auto w-full min-w-0 justify-start gap-3 rounded-lg p-3 text-left"
                       aria-current={row.item === selected}
-                      onClick={() => (directory ? openFolder(row.item) : setSelected(row.item))}
+                      onClick={(event) => {
+                        if (directory) return openFolder(row.item);
+                        origin.current = event.currentTarget;
+                        setSelected(row.item);
+                      }}
                     >
                       <span
                         className={cn(
@@ -253,14 +270,21 @@ export function Browse({
                       >
                         <Icon className="size-4" />
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <bdi className="block truncate font-semibold">{row.value.title}</bdi>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {conflict
-                            ? items.conflicts
-                            : directory
-                              ? [items.count(counts.get(row.item) ?? 0), path].filter(Boolean).join(' · ')
-                              : row.value.username || row.value.url || kinds[row.value.kind]}
+                      <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal">
+                        <bdi className="block font-semibold">{row.value.title}</bdi>
+                        <span className="block text-xs text-muted-foreground">
+                          {conflict && <strong>{items.conflicts} · </strong>}
+                          {directory ? (
+                            [items.count(counts.get(row.item) ?? 0), path].filter(Boolean).join(' · ')
+                          ) : (
+                            <>
+                              <bdi>{row.value.username || row.value.url || kinds[row.value.kind]}</bdi>
+                              {similar && row.value.username && row.value.url && (
+                                <bdi className="block">{row.value.url}</bdi>
+                              )}
+                              {path && <bdi className="block">{path}</bdi>}
+                            </>
+                          )}
                         </span>
                       </span>
                       {directory && <ChevronRight className="text-muted-foreground" />}
@@ -307,7 +331,12 @@ export function Browse({
                 className="ui-control mb-5 lg:hidden"
                 onClick={() => {
                   setSelected('');
-                  requestAnimationFrame(() => list.search.current?.focus());
+                  requestAnimationFrame(() => {
+                    if (origin.current?.isConnected) {
+                      origin.current.focus({ preventScroll: true });
+                      origin.current.scrollIntoView({ block: 'center' });
+                    } else list.search.current?.focus();
+                  });
                 }}
               >
                 <ArrowLeft />
@@ -382,7 +411,13 @@ export function Browse({
           done={(id) => {
             setDraft(undefined);
             if (!draft.parents.length && draft.value.kind === 'folder') openFolder(id);
-            else setSelected(id);
+            else if (id === selected) {
+              requestAnimationFrame(() => {
+                detail.current?.scrollTo(0, 0);
+                detail.current?.focus();
+                detail.current?.scrollIntoView({ block: 'nearest' });
+              });
+            } else setSelected(id);
           }}
         />
       )}

@@ -12,7 +12,7 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Plus, X } from 'lucide-react';
-import { Field, Failure, Prompt, kinds, useClient, useReveal, useTask } from './ui';
+import { CancelPrompt, Field, Failure, Prompt, kinds, useClient, useReveal, useTask } from './ui';
 import { ReadStatus, useEntries } from './entries';
 import { folderChoices } from './folders';
 import { Fields } from './details';
@@ -23,6 +23,7 @@ export type Draft = {
   item: string;
   value: Content;
   parents: string[];
+  startVersion?: number;
   site?: { origin: string; vault: string; epoch: number };
 };
 
@@ -103,10 +104,9 @@ function SaveOptions({
   view,
   groups,
   draft,
-  close,
   disabled,
   review,
-}: Omit<EditorProps, 'done'> & { disabled: boolean; review?: Entry[] }) {
+}: Omit<EditorProps, 'done' | 'close'> & { disabled: boolean; review?: Entry[] }) {
   const [choice, setChoice] = useState('');
   return (
     <>
@@ -150,9 +150,7 @@ function SaveOptions({
         <Button type="submit" disabled={disabled || (!!review && !choice)}>
           {review ? items.saveDraft : draft.parents.length > 1 ? items.resolve : text.save}
         </Button>
-        <Button variant="ghost" type="button" onClick={close}>
-          {text.cancel}
-        </Button>
+        <CancelPrompt />
       </FormActions>
     </>
   );
@@ -216,7 +214,9 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
         site
           ? 'Saving a login does not fill or submit a form.'
           : merging
-            ? items.mergeHelp
+            ? changed
+              ? items.changed
+              : items.mergeDraft(draft.startVersion, draft.parents.length)
             : kind === 'folder'
               ? items.folderHelp
               : items.warning
@@ -547,7 +547,6 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
           view={view}
           groups={groups}
           draft={draft}
-          close={close}
           disabled={pending || importing || incomplete}
           review={changed && !incomplete ? current.map((row) => rows?.get(row.id) ?? row) : undefined}
         />

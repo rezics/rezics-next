@@ -1,3 +1,4 @@
+import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { isTauri } from '@tauri-apps/api/core';
@@ -297,7 +298,7 @@ function Manager({ state, initialPage = 'all', backups, routing }: SessionOption
               <Button
                 size="icon"
                 variant="ghost"
-                className="ui-touch-target lg:hidden"
+                className={cn('ui-touch-target lg:hidden', active !== 'totp' && 'max-[370px]:hidden')}
                 aria-label={active === 'totp' ? items.all : items.otp}
                 title={active === 'totp' ? items.all : items.otp}
                 onClick={() => setPage(active === 'totp' ? 'all' : 'totp')}

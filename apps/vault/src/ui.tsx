@@ -79,6 +79,17 @@ export function useTask() {
   return { pending, error, run };
 }
 
+const DismissPrompt = createContext<(() => void) | undefined>(undefined);
+
+export function CancelPrompt() {
+  const dismiss = useContext(DismissPrompt);
+  return (
+    <Button variant="ghost" type="button" onClick={dismiss}>
+      {text.cancel}
+    </Button>
+  );
+}
+
 export function Prompt({
   title,
   description,
@@ -105,7 +116,7 @@ export function Prompt({
       closeLabel={text.close}
       finalFocus={() => (trigger instanceof HTMLElement && trigger.isConnected ? trigger : false)}
     >
-      {children}
+      <DismissPrompt value={() => setOpen(false)}>{children}</DismissPrompt>
     </ResponsiveDialog>
   );
 }

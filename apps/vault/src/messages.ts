@@ -388,7 +388,12 @@ export const items = {
   resolve: 'Save merged version',
   deleteBoth: 'Keep in trash',
   mergeHelp:
-    'These versions changed independently. Review each, then use one as a starting point. A merge keeps the originals in history.',
+    'Compare the versions, then choose one to edit. Saving replaces all versions and keeps the originals in history.',
+  mergeDraft: (start: number | undefined, count: number) =>
+    (start ? 'Starting from version ' + start.toLocaleString() + '. ' : '') +
+    'Saving replaces ' +
+    (count === 2 ? 'both' : 'all ' + count.toLocaleString()) +
+    ' versions. The originals stay in history.',
   version: (n: number) => 'Version ' + n.toLocaleString(),
   changed: 'This item changed while you were editing. Review the current versions before saving your draft.',
   currentVersions: 'Current versions',
