@@ -14,7 +14,11 @@ null-CSRF support; the native read is a private bearer request. The deliberate w
 `$suspend.post` or `$reinstate.post` colon method, exact reason, credential and original idempotency header.
 
 The target and confirmation lead with the current display name and handle, or a localized name-unavailable label.
-The exact account ID is selectable in optional account details beside the identity. Review captures a display-only
+The exact account ID stays selectable beside the identity, including when the name is missing.
+Show the signed-in subject separately when available. A single available action names the form directly.
+Only a choice between actions needs a selector. The final button names the frozen action. Focus the outcome
+before the retained request or editable draft. Both intervention routes return to the exact ID in staff
+search with a current accounts duty, otherwise to that account’s management page. Review captures a display-only
 name/handle snapshot beside the immutable intent; later availability reads cannot relabel that confirmation or
 supply authority. Confirmation shows the actual action, exact private reason and sign-in consequences. Technical
 help and request details retain protocol, floor/fence, original-key and receipt information without leading the

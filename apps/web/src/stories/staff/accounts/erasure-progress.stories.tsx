@@ -86,7 +86,18 @@ const ready = (value: ErasureStatus): Page => ({
 export const Pending: Story = { args: { page: ready(value) } };
 export const ReviewPending: Story = {
   args: {
-    page: ready({ ...value, pendingParticipants: ['access', 'auth', 'library', 'content', 'community'] }),
+    page: ready({
+      ...value,
+      pendingParticipants: [
+        'access',
+        'auth',
+        'library',
+        'content',
+        'community',
+        'regional-archive',
+        'delivery-records-' + 'a'.repeat(47),
+      ],
+    }),
     reload: fn(),
   },
   play: async ({ canvasElement, args, userEvent }) => {
@@ -106,7 +117,7 @@ export const ReviewPending: Story = {
   },
 };
 export const MissingParticipantProof: Story = {
-  args: { page: ready({ ...value, pendingParticipants: [], lateItems: false, effectsFrontier: false }) },
+  args: { page: ready({ ...value, pendingParticipants: [], lateItems: false, effectsFrontier: false }), reload: fn() },
 };
 export const RetentionOutstanding: Story = {
   args: {

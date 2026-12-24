@@ -3,7 +3,7 @@ import { changeAccountLifecycle, readAccountLifecycle } from '../../accounts/lif
 import { reviewRequest } from '../../accounts/lifecycle-controls/request';
 import { AccountLifecyclePage } from '../../accounts/lifecycle-controls/page';
 import { m } from '../../paraglide/messages.js';
-import { PlatformReturn } from '../../platform/return-link';
+import { InterventionReturn } from '../../accounts/intervention-return';
 import { requireSignedIn } from '../../session/guard';
 import { useSession } from '../../session/query';
 import { pageHead } from '../../shell/head';
@@ -31,12 +31,13 @@ function AccountRoute() {
 function LifecycleRoute() {
   const initial = Route.useLoaderData();
   const { accountId } = Route.useParams();
-  const { csrfToken } = useSession();
+  const { csrfToken, subject } = useSession();
   return (
     <div className="mx-auto w-full min-w-0 max-w-2xl space-y-3">
-      <PlatformReturn to="accounts" />
+      <InterventionReturn accountId={accountId} />
       <AccountLifecyclePage
         key={accountId}
+        viewerId={subject ?? null}
         initial={initial ?? { status: 'unavailable' }}
         io={{
           read: (signal) => readAccountLifecycle({ data: { accountId }, signal }),
