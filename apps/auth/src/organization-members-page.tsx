@@ -805,6 +805,14 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
     page?.kind === 'ready' && page.members.state === 'ready'
       ? page.members.holders.find((holder) => holder.accountId === command?.operation.memberAccountId)
       : undefined;
+  const action =
+    command?.operation.role === null
+      ? command.operation.memberAccountId === command.accountId
+        ? m.auth_members_leave_organization()
+        : m.auth_members_remove()
+      : command?.operation.role === 'owner'
+        ? m.auth_members_make_owner()
+        : m.auth_members_make_member();
   const effect =
     command?.operation.role === null
       ? m.auth_members_remove_effect()
@@ -974,8 +982,18 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
             </h2>
             <div className="space-y-2 rounded-lg bg-muted p-3 sm:p-4">
               <MemberName account={selected?.account} />
-              <code className="block break-all text-xs">{command.operation.memberAccountId}</code>
-              <p className="font-medium">{effect}</p>
+              <code className="block wrap-anywhere text-sm">{command.operation.memberAccountId}</code>
+              <p className="font-semibold">
+                {selected && command.operation.role && command.operation.role !== selected.role ? (
+                  <>
+                    {selected.role === 'owner' ? m.auth_members_owner() : m.auth_members_member()} →{' '}
+                    {command.operation.role === 'owner' ? m.auth_members_owner() : m.auth_members_member()}
+                  </>
+                ) : (
+                  action
+                )}
+              </p>
+              <p>{effect}</p>
             </div>
             <dl className="grid gap-2 text-sm">
               <div>
@@ -1006,7 +1024,7 @@ function MembershipReview({ organizationId }: { organizationId: string }) {
                     {m.auth_members_confirm_check()}
                   </label>
                   <Button type="submit" aria-busy={busy} disabled={busy || !confirmed || observed || acknowledged}>
-                    {command.unresolved ? m.auth_members_retry_exact() : m.auth_members_submit()}
+                    {command.unresolved ? m.auth_members_retry_exact() : action}
                   </Button>
                 </>
               ) : null}

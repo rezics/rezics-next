@@ -722,7 +722,8 @@ restriction; it never authorizes a write, and the membership command repeats its
 Missing public identity uses a presentation fallback, while an unavailable roster remains distinct from an empty one.
 Show the full account ID before selection when no handle is disclosed. Otherwise keep it available beside
 the handle. Review repeats the exact target ID and change consequences with any matching current public
-identity. Cancel returns to the initiating control when it is still available.
+identity. Name the requested action even when the roster lacks the target. Only show a role transition
+when the current row supplies a distinct source role. Cancel returns to the initiating control when available.
 Page cursors bind the current viewer and organization. The exact selected-member read remains the reservation/version
 source for a command; roster rows and advice never replace it. Owner leave retains command locking and
 pool-preflight restrictions. Unsupported leave remains unavailable.

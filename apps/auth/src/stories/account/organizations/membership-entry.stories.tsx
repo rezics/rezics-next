@@ -53,7 +53,7 @@ const similarMembers = [
   member(nextMember, 'morgan-international-editorial-board-and-community-coordination'),
 ];
 
-function installRoster(role: 'owner' | 'member', observation: Observation, similar: boolean) {
+function installRoster(role: 'owner' | 'member', observation: Observation, similar: boolean, coOwner: boolean) {
   const profile = membershipProfile();
   if (!profile) throw new Error('The organization management client must be installed.');
   const origin = window.location.origin;
@@ -87,7 +87,7 @@ function installRoster(role: 'owner' | 'member', observation: Observation, simil
       const action = role === 'owner' ? 'allowed' : 'unavailable';
       return Response.json({
         organizationId,
-        viewer: { accountId: viewerId, role, leave: role === 'owner' ? 'last-owner' : 'allowed' },
+        viewer: { accountId: viewerId, role, leave: role === 'owner' && !coOwner ? 'last-owner' : 'allowed' },
         members: {
           state: 'ready',
           items: similar
@@ -96,7 +96,7 @@ function installRoster(role: 'owner' | 'member', observation: Observation, simil
                 {
                   accountId: id,
                   account: { id, kind: 'actor', displayName: next ? nextName : firstName, handle: null },
-                  role: 'member',
+                  role: coOwner ? 'owner' : 'member',
                   actions: { changeRole: action, remove: action },
                 },
               ],
@@ -113,7 +113,11 @@ function installRoster(role: 'owner' | 'member', observation: Observation, simil
       )
         return new Response(null, { status: 404 });
       observation.reviews.push(target);
-      return Response.json({ organizationId, memberAccountId: target, membership: { role: 'member', reservationId } });
+      return Response.json({
+        organizationId,
+        memberAccountId: target,
+        membership: { role: coOwner ? 'owner' : 'member', reservationId },
+      });
     }
     return new Response(null, { status: 403 });
   };
@@ -127,7 +131,15 @@ function installRoster(role: 'owner' | 'member', observation: Observation, simil
   };
 }
 
-function RosterEntry({ role, similar = false }: { similar?: boolean; role: 'owner' | 'member' }) {
+function RosterEntry({
+  role,
+  similar = false,
+  coOwner = false,
+}: {
+  similar?: boolean;
+  coOwner?: boolean;
+  role: 'owner' | 'member';
+}) {
   const frame = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const [router] = useState(() => {
@@ -152,14 +164,14 @@ function RosterEntry({ role, similar = false }: { similar?: boolean; role: 'owne
   useLayoutEffect(() => {
     const element = frame.current!;
     const observation: Observation = { addresses: [], reviews: [], writes: 0 };
-    const release = installRoster(role, observation, similar);
+    const release = installRoster(role, observation, similar, coOwner);
     observations.set(element, observation);
     setMounted(true);
     return () => {
       release();
       observations.delete(element);
     };
-  }, [role, similar]);
+  }, [role, similar, coOwner]);
   return (
     <div ref={frame} data-organization-roster-fixture>
       {mounted ? <RouterProvider router={router} /> : null}
@@ -211,7 +223,7 @@ export const ReviewSelectedMember = {
     const change = await waitFor(() => button(canvasElement, m.auth_members_change_role()));
     change.click();
     const confirmation = await waitFor(() => canvasElement.querySelector('#membership-confirmation'));
-    const submit = await waitFor(() => button(canvasElement, m.auth_members_submit()));
+    const submit = await waitFor(() => button(canvasElement, m.auth_members_make_owner()));
     const observation = observed(canvasElement);
     if (
       confirmation.textContent !== m.auth_members_confirm_heading() ||
@@ -232,3 +244,5 @@ export const ReviewSelectedMember = {
 };
 
 export const SimilarMembers = { render: () => <RosterEntry role="owner" similar /> };
+
+export const AnotherOwner = { render: () => <RosterEntry role="owner" coOwner /> };

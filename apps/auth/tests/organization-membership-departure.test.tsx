@@ -177,7 +177,7 @@ test('deliberate Leave retires late execute callbacks and restores only the unre
       release = resolve;
     });
   await flush(() => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   const saved = membership.readMembershipCommand() as membership.MembershipCommand;
   expect(saved.unresolved).toBe(true);
   await navigate('/away');
@@ -208,7 +208,7 @@ test('authority loss leaves an open unknown-outcome departure choice honest and 
   execute = async () => Response.json({}, { status: 503 });
   await click(m.auth_members_change_role());
   await flush(() => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   const saved = membership.readMembershipCommand() as membership.MembershipCommand;
   expect(saved.unresolved).toBe(true);
   await click(m.auth_inventory_reload());
@@ -245,7 +245,7 @@ test('paging Leave rereads current advice before restoring an unresolved review'
   execute = async () => Response.json({}, { status: 503 });
   await click(m.auth_members_change_role());
   await flush(() => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   const saved = membership.readMembershipCommand() as membership.MembershipCommand;
 
   await click(m.auth_inventory_next());
@@ -320,7 +320,7 @@ test('native acknowledgement survives failed observation and restoration; histor
     return normal(input, init);
   }) as typeof fetch;
   await flush(() => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   expect(host.textContent).toContain(m.auth_members_acknowledged());
   expect(host.textContent).not.toContain(m.auth_members_unknown());
   expect(host.textContent).not.toContain(member);
@@ -343,7 +343,7 @@ test('unknown history survives exact later acknowledgement and matching state wi
   await click(m.auth_members_change_role());
   execute = async () => Response.json({}, { status: 503 });
   await flush(() => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   const saved = membership.readMembershipCommand();
   expect(saved && saved !== 'invalid' && saved.unresolved).toBe(true);
   execute = async () => Response.json({ accountId: member });
@@ -406,7 +406,7 @@ test('lost continuation closes exact recovery while generic history and presenta
   await click(m.auth_members_change_role());
   execute = async () => Response.json({}, { status: 503 });
   await flush(() => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   await flush(() => transition('pagehide'));
   window.sessionStorage.clear();
   const reads = list.mock.calls.length,
@@ -433,7 +433,7 @@ test('pagehide synchronously clears prepared authentication inputs and stale sig
       ? Response.json({ error: 'step_up_required', effect_status: 'not_applied' }, { status: 401 })
       : normal(input, init)) as typeof fetch;
   await flush(() => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   await flush(() => {
     for (const [id, value] of [
       ['membership-email', 'private@example.test'],
@@ -468,7 +468,7 @@ test.each([403, 503])('a refused exact retry (%s) keeps first unknown and latest
   execute = async () => Response.json({}, { status: 503 });
   await click(m.auth_members_change_role());
   await flush(() => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   const saved = membership.readMembershipCommand();
   execute = async () => Response.json({ error: 'account_operation_denied', effect_status: 'not_applied' }, { status });
   await flush(() => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
@@ -490,7 +490,7 @@ test('an original execution returning after private retirement keeps generic res
     });
   await click(m.auth_members_change_role());
   await flush(() => host.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   const original = membership.readMembershipCommand() as membership.MembershipCommand;
   const replacement = membership.newMembershipCommand(account, { ...original.operation, role: 'member' });
   membership.saveMembershipCommand(replacement);

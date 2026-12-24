@@ -48,6 +48,9 @@ function StoryPage({ page }: { page: typeof ownerPage | typeof memberPage }) {
   return (
     <AuthShell>
       <AuthPage heading={m.auth_members_heading()}>
+        <a href="/security" className="auth-members-back underline underline-offset-4">
+          {m.auth_members_back()}
+        </a>
         <OrganizationMembershipRoster
           page={page}
           busy={false}

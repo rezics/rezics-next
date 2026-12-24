@@ -100,9 +100,7 @@ export function OrganizationMembershipRoster({
               const { changeRole, remove } = holder.actions;
               const subject = handle ? `@${handle}` : holder.accountId;
               const restricted = changeRole !== 'allowed' && remove !== 'allowed';
-              const address = (
-                <code className="block w-full break-all text-xs text-muted-foreground">{holder.accountId}</code>
-              );
+              const address = <code className="block w-full wrap-anywhere text-sm">{holder.accountId}</code>;
               return (
                 <li
                   key={holder.accountId}
@@ -247,9 +245,15 @@ export function RosterPageControls({
             ) : null}
           </>
         )}
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onNavigate('first')}>
-          {m.auth_members_first_page()}
-        </Button>
+        {!failed && navigation?.cursor === undefined ? (
+          <span aria-current="page" className="text-sm text-muted-foreground">
+            {m.auth_members_first_page()}
+          </span>
+        ) : (
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onNavigate('first')}>
+            {m.auth_members_first_page()}
+          </Button>
+        )}
       </div>
       {navigation && !navigation.previous.length && navigation.truncated ? (
         <p role="status">{m.auth_members_previous_boundary()}</p>
