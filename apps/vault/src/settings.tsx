@@ -1,5 +1,6 @@
 import { useCallback, useState, type ReactNode } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
+import { SiteExceptions } from './site-exceptions';
 import { UpdateCheck } from '@rezics/updater/react';
 import { vaultUpdates } from './updates';
 import { Download, RefreshCw } from 'lucide-react';
@@ -196,7 +197,10 @@ export function Settings({
   const backup = useTask();
   return (
     <article className="mx-auto grid max-w-2xl gap-8 px-5 py-6 sm:p-8">
-      <h1 className="text-2xl font-bold tracking-tight">{text.backupAndSync}</h1>
+      <h1 className="text-2xl font-bold tracking-tight">
+        {import.meta.env.MODE === 'extension' ? text.settings : text.backupAndSync}
+      </h1>
+      {import.meta.env.MODE === 'extension' && !state.delegation && <SiteExceptions state={state} />}
       <FormSection title={browserClient ? text.browserAccount : text.syncSettings} description={text.syncCodes}>
         {hostedSync && (
           <a href="/auth/account" className="w-fit text-sm font-semibold text-primary">

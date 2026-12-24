@@ -18,6 +18,7 @@ import { folderChoices } from './folders';
 import { Fields } from './details';
 import { group, itemAudience, password, writable, type Groups } from './model';
 import { access, codes, items, text } from './messages';
+import { blocked } from './site-exceptions';
 import { ItemAudience } from './item-audience';
 
 export type Draft = {
@@ -286,6 +287,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
             }
             if (site) {
               if (
+                blocked(state, site.origin) ||
                 state.delegation ||
                 latest.directory.id !== site.vault ||
                 latest.directory.epoch !== site.epoch ||

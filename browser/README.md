@@ -22,6 +22,7 @@ preference says otherwise. Unpin either through Extensions to keep it in the men
 Select Workspace to open the [reader](docs/agents.md#ask-about-open-pages) alongside
 the current page on desktop or in another tab on Android. On a loaded
 HTTPS page, select Vault to [add, edit or fill a login](../apps/vault/AUTOFILL.md).
+Use [Blocked sites](../apps/vault/AUTOFILL.md#block-logins-for-a-site) in Vault settings to manage local login exceptions.
 Vault is the only bundled client that requests temporary access to the active page.
 The profile menu opens REZICS Account and REZICS Vault separately. Use Passwords and
 autofill for the remaining browser settings, including payment methods and addresses.

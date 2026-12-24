@@ -52,7 +52,8 @@ share omits its parent or concurrent moves create a cycle. Browse the folder lib
 folder to see its immediate children. A folder’s code count also includes its descendants.
 
 Open Authenticator directly with `#authenticator`. The address carries no item, account or folder
-identifiers. Show current standalone TOTP records and codes attached to other items across every
+identifiers. When setup requires a first vault, return to Authenticator after the destruction code
+is acknowledged. Use the new vault as the default destination for the first code. Show current standalone TOTP records and codes attached to other items across every
 readable vault. Exclude trash, erased values and unverified revisions. Distinguish conflicts,
 same-name accounts and same-name folders by version and path. Search and filter offline. Keep a
 code with its source item when moving, editing or sharing it. Only the visible page needs setup
