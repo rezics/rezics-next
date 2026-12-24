@@ -1046,7 +1046,9 @@ reader lifetime or source identity changes.
 Source ids, selection, focus bookmarks and copy feedback are local to one mounted reader and its viewer/route
 lifetime. Replacing the account, document, revision or admitted snapshot retires them even when the text is equal.
 The whole-body disclosure owner stays in front of the reading body, and the original spoiler controls remain the
-only authority for inline disclosure. Plain reading and ordinary links still render without JavaScript or if the
+only authority for inline disclosure. Revealing a formatted phrase admits its references together. Return to
+reference focuses the exact link in the revealed passage. Escape there or the trailing hide button removes
+the passage from reading tools and returns focus to its reveal button. Plain reading and ordinary links still render without JavaScript or if the
 optional References visit cannot hydrate.
 
 ## Composed current thread page

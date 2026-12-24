@@ -283,7 +283,7 @@
   padding-inline-end: 0.25em;
 }
 
-.post-reading-document .document-spoiler-revealed:focus {
+.post-reading-document .document-spoiler-revealed:focus-visible {
   border-radius: 0.125rem;
   outline: 2px solid var(--ring);
   outline-offset: 3px;

@@ -130,8 +130,7 @@ The button disappears and Tab reaches the links and actions. Selecting text and 
 content visible. Disclosure belongs to this reading only. Reloading the page starts again with the reader's
 normal spoiler threshold. Never save local reveals in the account, URL or browser storage.
 
-Both block and inline spoilers support `allowRehide` for explicitly reversible interactions. This places a
-compact crossed-out eye next to the revealed content. Ordinary reading leaves this option off.
+Block rows default to one-way disclosure. Set `allowRehide` for a compact crossed-out eye next to the revealed row.
 
 Keep headings and controls that disclose the spoiler inside the wrapper. Key the wrapper by content and
 occurrence. Changing `ReadingDisclosureScope` or `resetKey` clears a previous reveal. Keep the same wrapper
@@ -144,12 +143,11 @@ focus effects or evidence that should mount only on request, use `defer`. Supply
 and can change height on reveal. Re-hiding unmounts deferred children. `canReveal` checks a retained interaction
 at activation time. Use `onOpenChange` to retire any related panel mounted outside the wrapper.
 
-Use `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur` inside a paragraph. Provide a plain `preview`
-for rich phrases. The inline trigger wraps with the sentence and contains only blurred, inert text.
-Editable documents can apply the same `inlineSpoilerMaskClass` to a text decoration so their editor
-retains control of selection, input and undo. Revealing a passage in the reader mounts rich content,
-moves focus to the passage and leaves the rest of the sentence in flow. With `allowRehide`, the trailing
-button hides the passage and restores focus to the reveal button.
+Use `InlineSpoilerBlur` from `@rezics/ui/inline-spoiler-blur` inside a paragraph. Its localized button is
+the entire concealed presentation, including before styles load. Mount the passage and move focus to it
+on activation so Tab can reach its links. Web readers enable `allowRehide` for a visible trailing hide button.
+That button and Escape within the passage or its controls restore focus to the same reveal button, including
+after scrolling to the end of a long passage. Editable draft decorations belong to the editor.
 
 ## Identifiers
 

@@ -1,4 +1,4 @@
-import { DocumentBody } from '@rezics/editor/reader';
+import { DocumentBody } from '../document-body';
 import { hasDocumentContent } from '@rezics/document';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';

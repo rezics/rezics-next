@@ -1,5 +1,5 @@
 import type { KernelClient } from '@rezics/client';
-import { documentText, serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import { documentTextWithoutSpoilers, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import type { Media } from '../media/kernel';
 import { dependencyUnavailable, MediaProblem } from '../media/kernel';
 import { boardCommunitySource } from '../threads/board-community-source';
@@ -77,7 +77,7 @@ const sameBinding = (before: Realm, final: Realm) =>
 const concealed = (status: number) => [401, 403, 404].includes(status);
 
 function rulesSummary(value: { postId: string; revisionId: string; body: DocumentSnapshot }): RealmRulesSummary {
-  const text = documentText(value.body);
+  const text = documentTextWithoutSpoilers(value.body);
   const [first = '', ...rest] = text.split('\n');
   return {
     postId: value.postId,

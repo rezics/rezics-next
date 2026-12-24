@@ -1,20 +1,15 @@
-import { EyeOffIcon } from 'lucide-react';
-import { useContext, useId, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { EyeIcon, EyeOffIcon } from 'lucide-react';
+import { useContext, useId, useLayoutEffect, useRef, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { ReadingDisclosureScope, useIncarnationState } from '../components/cover.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { cn } from '../utils.ts';
-
-/** Only the visual mask is shared with the editable mark. The editor owns text selection. */
-export const inlineSpoilerMaskClass = 'opacity-70 blur-[0.38em]';
 
 export type InlineSpoilerBlurProps = {
   label: string;
   hideLabel: string;
   children: ReactNode;
-  /** Admitted plain text only. Rich children and their resources stay unmounted while concealed. */
-  preview?: string;
   initialRevealed?: boolean;
-  /** Add a compact hide button after the revealed passage. By default it stays open for this reading. */
+  /** Add a hide button and support Escape inside the revealed passage. */
   allowRehide?: boolean;
   onRevealedChange?: (revealed: boolean) => void;
   /** Restore a reader's active passage if its renderer replaces the inline tree. */
@@ -23,12 +18,14 @@ export type InlineSpoilerBlurProps = {
   revealedClassName?: string;
 };
 
-/** An inline disclosure keeps links and other rich phrasing content out of the reveal button. */
+const action =
+  'ui-action-pill ui-control-sm mx-0.5 scroll-mt-24 scroll-mb-28 cursor-pointer gap-1.5 px-2.5 align-middle text-sm leading-tight text-foreground hover:underline underline-offset-4';
+
+/** Mount the passage only on disclosure. Never put the answer, links or a text preview inside the button. */
 export function InlineSpoilerBlur({
   children,
   label,
   hideLabel,
-  preview,
   initialRevealed = false,
   allowRehide = false,
   onRevealedChange,
@@ -40,7 +37,7 @@ export function InlineSpoilerBlur({
   const { value: revealed, setValue } = useIncarnationState(scope, () => initialRevealed);
   const id = useId();
   const passage = useRef<HTMLSpanElement>(null);
-  const trigger = useRef<HTMLSpanElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
   const moveFocus = useRef(restoreFocus);
   useLayoutEffect(() => {
     if (!moveFocus.current) return;
@@ -48,41 +45,43 @@ export function InlineSpoilerBlur({
     const destination = revealed ? passage.current : trigger.current;
     if (!destination) return;
     const active = destination.ownerDocument.activeElement;
-    if (!active?.isConnected || active === destination.ownerDocument.body) destination.focus({ preventScroll: true });
+    if (active?.isConnected && active !== destination.ownerDocument.body) return;
+    destination.focus({ preventScroll: true });
+    // Collapsing a long passage can leave the replacement button above the viewport.
+    if (!revealed) destination.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
   }, [revealed]);
 
-  const toggle = (event: MouseEvent<HTMLElement>) => {
+  const toggle = (event: MouseEvent<HTMLElement> | KeyboardEvent<HTMLElement>) => {
     event.preventDefault();
     event.stopPropagation();
     if (!event.currentTarget.isConnected) return;
+    // A pointer activation need not focus a button. Retire the old focus with this control.
     event.currentTarget.focus({ preventScroll: true });
     moveFocus.current = true;
     setValue(!revealed);
     onRevealedChange?.(!revealed);
   };
+  const escape = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key === 'Escape' && !event.defaultPrevented && !event.nativeEvent.isComposing && !event.repeat)
+      toggle(event);
+  };
 
-  // A native button forms a single line box even when styled inline. A span can wrap with the sentence.
   if (!revealed) {
     return (
       <Button
+        ref={trigger}
+        type="button"
         data-slot="inline-spoiler-blur"
         data-state="concealed"
-        nativeButton={false}
-        render={<span ref={trigger} />}
         variant={null}
         size={null}
-        title={label}
         aria-label={label}
         aria-expanded={false}
         onClick={toggle}
-        className={cn(
-          'inline cursor-pointer rounded-sm border-0 bg-muted/50 p-0 align-baseline [font:inherit] tracking-[inherit] whitespace-normal wrap-anywhere text-inherit box-decoration-clone transition-none hover:bg-muted active:not-aria-[haspopup]:translate-y-0',
-          concealedClassName,
-        )}
+        className={cn(action, concealedClassName)}
       >
-        <span aria-hidden="true" inert className={cn('pointer-events-none select-none', inlineSpoilerMaskClass)}>
-          {preview || (typeof children === 'string' && children) || '••••'}
-        </span>
+        <EyeIcon aria-hidden />
+        <span>{label}</span>
       </Button>
     );
   }
@@ -95,6 +94,7 @@ export function InlineSpoilerBlur({
         data-slot="inline-spoiler-blur"
         data-state="revealed"
         tabIndex={-1}
+        onKeyDown={allowRehide ? escape : undefined}
         className={cn('rounded-sm focus-visible:outline-2 focus-visible:outline-ring', revealedClassName)}
       >
         {children}
@@ -103,16 +103,17 @@ export function InlineSpoilerBlur({
         <Button
           data-slot="inline-spoiler-blur-hide"
           type="button"
-          variant="link"
-          size="icon-xs"
-          title={hideLabel}
-          aria-label={hideLabel}
+          variant={null}
+          size={null}
           aria-expanded={true}
           aria-controls={id}
-          className="ms-0.5 cursor-pointer align-middle text-muted-foreground hover:bg-muted hover:text-foreground"
+          aria-keyshortcuts="Escape"
+          className={action}
           onClick={toggle}
+          onKeyDown={escape}
         >
-          <EyeOffIcon aria-hidden className="pointer-events-none size-3.5" />
+          <EyeOffIcon aria-hidden />
+          <span>{hideLabel}</span>
         </Button>
       )}
     </>

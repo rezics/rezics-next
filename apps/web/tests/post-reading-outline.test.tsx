@@ -236,7 +236,7 @@ test('mounted published reader jumps, dismisses, returns and retires current/rev
     expect(window.document.activeElement === button(m.post_sections_title())).toBe(true);
     expect(projection.mock.calls.length).toBe(projected);
     // The live renderer, rather than opening Sections, supplies disclosure changes.
-    const headingSpoiler = () => reading().querySelector<HTMLElement>('h2 .document-spoiler[role="button"]')!;
+    const headingSpoiler = () => reading().querySelector<HTMLElement>('h2 button.document-spoiler')!;
     await click(headingSpoiler());
     await click(button(m.post_sections_title()));
     expect(sections().textContent).toContain('Public private title');

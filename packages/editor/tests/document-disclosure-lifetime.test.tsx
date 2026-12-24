@@ -6,7 +6,7 @@ import { parseDocument, serializeDocument, withDocumentIds, type DocumentSnapsho
 import { DocumentBody } from '../src/components/document-body.tsx';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 
-test('independently serialized document snapshots keep concealed passages and their localized labels during SSR', () => {
+test('SSR renders the localized reveal button without the concealed passage', () => {
   const document: DocumentSnapshot = {
     version: 'rezics-document-v1',
     profile: 'text',
@@ -31,8 +31,8 @@ test('independently serialized document snapshots keep concealed passages and th
 
   expect(second).toBe(first);
   expect(first).toContain('aria-label="Show secret"');
-  expect(first).toContain('aria-hidden="true"');
-  expect(first).toContain('Server rendered secret');
+  expect(first).toContain('aria-expanded="false"');
+  expect(first).not.toContain('Server rendered secret');
 });
 
 test('renderer-supported extension snapshots need no producer fallback to render', () => {

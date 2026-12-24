@@ -9,7 +9,7 @@ import {
   type DocumentNode,
   type DocumentSnapshot,
 } from '@rezics/document';
-import { DocumentBody } from '@rezics/editor/reader';
+import { DocumentBody } from '../document-body';
 import type {
   EditorEditPositionRestorer,
   ReplyEditorMode,
@@ -182,14 +182,7 @@ function WritingRequestRecovery({
               locale={getLocale()}
               className="mx-0! w-full [overflow-wrap:anywhere]"
               labels={{
-                revealSpoiler: m.thread_reveal_spoiler(),
-                hideSpoiler: m.subject_spoiler_hide(),
-                taskStatus: m.document_task_status(),
-                embeddedComponent: m.document_embedded_component(),
                 imageUnavailable: m.thread_inspection_image_unavailable(),
-                goToFootnote: m.document_go_to_footnote(),
-                footnote: m.document_footnote(),
-                footnotes: m.document_footnotes(),
               }}
             />
           </div>

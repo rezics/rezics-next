@@ -1,4 +1,3 @@
-import { inlineSpoilerMaskClass } from '@rezics/ui/inline-spoiler-blur';
 import { Extension } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
@@ -10,7 +9,7 @@ const selector = '[data-slot="editor-spoiler-mask"]';
 function mask(from: number, to: number, label: string, readOnly = false) {
   return Decoration.inline(from, to, {
     nodeName: 'span',
-    class: inlineSpoilerMaskClass,
+    class: 'opacity-70 blur-[0.38em]',
     'data-slot': 'editor-spoiler-mask',
     title: label,
     ...(readOnly ? { role: 'button', tabindex: '0', 'aria-label': label } : {}),

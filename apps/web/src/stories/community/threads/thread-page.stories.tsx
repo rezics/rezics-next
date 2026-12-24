@@ -10,6 +10,7 @@ import {
   conversationDiscussionReplies,
   conversationFailure,
   conversationLong,
+  conversationSpoilers,
   conversationPageSize,
   conversationReview,
   conversationThreadCursor,
@@ -50,6 +51,48 @@ type Story = StoryObj<typeof meta>;
 
 const participant = { accountId: discussionReaderId, prepareSessionOnEntry: true };
 export const PopulatedDiscussion: Story = { args: participant };
+export const ReadingSpoilers: Story = {
+  args: { visitor: 'Signed Out', credentialMode: 'anonymous', path: threadHref(conversationSpoilers) },
+};
+export const SpoilerReferenceReturn: Story = {
+  ...ReadingSpoilers,
+  tags: ['interaction'],
+  async play({ canvasElement }) {
+    const view = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const controls = () => view.getAllByRole('button', { name: m.thread_reveal_spoiler() });
+    const references = await view.findByRole('button', { name: m.post_references_title() });
+    const inspect = async () => {
+      await userEvent.click(references);
+      return within(await page.findByRole('navigation', { name: m.post_references_title() }));
+    };
+    await expect(controls()).toHaveLength(2);
+    await expect(canvasElement).not.toHaveTextContent('harbour log');
+    controls()[0]!.focus();
+    await userEvent.keyboard(' ');
+    const source = await view.findByRole('link', { name: 'harbour log' });
+    await expect(controls()).toHaveLength(1);
+    await expect(source.closest('.document-spoiler-revealed')).toHaveFocus();
+    await userEvent.tab();
+    await expect(source).toHaveFocus();
+    const choose = m.post_references_entry({ number: 2, label: 'harbour log' });
+    await userEvent.click((await inspect()).getByRole('button', { name: choose }));
+    const detail = within(await page.findByRole('dialog'));
+    await expect(detail.getByRole('link', { name: m.post_references_follow() })).toHaveAttribute(
+      'href',
+      source.getAttribute('href'),
+    );
+    await userEvent.click(detail.getByRole('button', { name: m.post_references_return() }));
+    await waitFor(() => expect(source).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(controls()[0]).toHaveFocus());
+    await expect(source).not.toBeInTheDocument();
+    await expect(canvasElement).not.toHaveTextContent('harbour log');
+    await expect((await inspect()).queryByRole('button', { name: choose })).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(references).toHaveFocus());
+  },
+};
 // The opening and discussion share a title but have independent Like receipts.
 export const SavePost: Story = {
   parameters: {

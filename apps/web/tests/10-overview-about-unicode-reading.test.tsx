@@ -202,7 +202,7 @@ test('mounted About keeps complete Unicode characters and the full admitted docu
     expect(documentBody().querySelector('a')?.getAttribute('href')).toBe('https://example.test/notes');
     const expand = host.querySelector('summary')!;
     await act(async () => user.click(expand));
-    const inline = documentBody().querySelector<HTMLElement>('[data-slot="inline-spoiler-blur"][role="button"]')!;
+    const inline = documentBody().querySelector<HTMLElement>('button[data-slot="inline-spoiler-blur"]')!;
     await act(async () => user.click(inline));
     expect(documentBody().textContent).toContain('secret ending');
     expect(requests).toEqual([]);
