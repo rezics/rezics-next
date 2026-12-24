@@ -7,7 +7,7 @@ import { locales } from '../paraglide/runtime.js';
 import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
 import { displayRating } from '../ratings/question-contract';
 import { PersonalRating, readerStateText } from '../shell/reader-facts';
-import { MatchEvidenceView, ResultRow, localizedLabel } from './results';
+import { MatchEvidenceView, ResultRow, localizedLabel, repeatedResultTitles } from './results';
 import {
   discoveryKey,
   isAccountHit,
@@ -208,6 +208,13 @@ export function DiscoveryResults({
     );
   }
   const kinds = Object.fromEntries(state.page.kinds.values.map((kind) => [kind.id, kind.labels]));
+  const repeatedTitles = repeatedResultTitles(
+    state.page.hits.flatMap((hit) =>
+      isAccountHit(hit) || isPublicDiscoveryHit(hit)
+        ? []
+        : [hit.labels ? localizedLabel(hit.labels, locale).text : (hit.summary.value.label?.value ?? '')],
+    ),
+  );
   const viewer = state.page.viewerFacts;
   const viewerRows = new Map(viewer?.state === 'current' ? viewer.rows.map((row) => [row.rowKey, row]) : []);
   const viewerQuestion = viewer?.state === 'current' ? viewer.question : null;
@@ -295,6 +302,7 @@ export function DiscoveryResults({
             <li key={discoveryKey(hit)} className="min-w-0">
               <ResultRow
                 as="div"
+                repeatedTitles={repeatedTitles}
                 librarySignedIn={librarySignedIn}
                 entry={facts?.subjectId === hit.key.id ? facts.entry.state : undefined}
                 hit={{

@@ -3,6 +3,7 @@ import { isGeneralSearchPath } from '../search-address';
 
 const resultLink = [
   'a[data-slot="list-row-link"][href]',
+  'a[data-result-subject][href]',
   '[data-discovery-collection] [data-collection-member-id] a[href]',
   'a[data-author-result][href]',
 ].join(', ');
@@ -46,7 +47,11 @@ function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
   }
   // The localized Subject and ID identify the link even if its display label changes the slug.
   const match = /^\/[^/]+\/subjects\/[^/]+(?=\/[^/]+$)/u.exec(url.pathname);
-  return match ? `${url.origin}${match[0]}` : undefined;
+  if (!match) return;
+  const subject = anchor.dataset.resultSubject;
+  const property = anchor.closest<HTMLElement>('[data-property]')?.dataset.property;
+  if (subject && property) return JSON.stringify(['subject-fact', subject, property, match[0]]);
+  return `${url.origin}${match[0]}`;
 }
 
 export function retireSearchResultReturn(router: AnyRouter) {

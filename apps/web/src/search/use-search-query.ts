@@ -117,9 +117,11 @@ export function useSearchQuery(
   useEffect(() => {
     if (!enabled || !current.refresh || !matches) return;
     current.refresh = false;
-    // Reader replacement retires the enrolled request before starting one current read.
-    void query.refetch({ cancelRefetch: true });
-  }, [owner, key, matches, enabled]);
+    // Refetch joins an in-flight first read when there is no cached data. Retire that
+    // exact request first so the replacement reader never joins an aborted search.
+    void client.cancelQueries({ queryKey, exact: true });
+    void query.refetch();
+  }, [client, owner, key, matches, enabled]);
   useEffect(() => {
     if (!router) return;
     return router.subscribe('onBeforeNavigate', ({ toLocation }) => {
