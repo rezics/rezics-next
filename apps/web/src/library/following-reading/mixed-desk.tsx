@@ -274,7 +274,8 @@ function Picker({
         <Button
           ref={loadButton}
           type="button"
-          className={control}
+          variant={pages.size ? 'outline' : 'default'}
+          className="ui-control aria-disabled:opacity-50"
           disabled={!ids.length || busy}
           focusableWhenDisabled
           onClick={() => void read(selection.window)}

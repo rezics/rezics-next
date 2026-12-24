@@ -4,6 +4,15 @@ The Realm tab at `/library/following?kind=realm` offers an optional reading pane
 four current Realm follows and page through their discussions together. Opening the panel, changing a choice
 and applying a named selection never load discussions. Changing the selection clears results and page history.
 
+Show readable discussions first. Keep per-Realm destinations and paging details together after
+the feed. If a source fails, its cursor expires or there is nothing to read, put the source panel
+first so the reader can recover. Sorting and filtering act on this window.
+
+[Read across two followed Realms](https://storybook.rezics.com/?path=/story/pages-library-following--across-realms)
+uses the Following route and synthetic service records. One Realm has no discussions. The other
+has a populated board. The [overlapping pages example](https://storybook.rezics.com/?path=/story/pages-library-following-reading--overlapping-pages)
+isolates independent continuation and retry when one source fails.
+
 ## Authority and lifetime
 
 The panel belongs to one private Following visit. Its choices come from active FULL rows with a disclosed Realm

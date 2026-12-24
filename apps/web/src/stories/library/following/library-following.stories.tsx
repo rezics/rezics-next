@@ -1,3 +1,4 @@
+import { interfaceRealmTitle, interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -78,7 +79,26 @@ async function followMenu(canvasElement: HTMLElement, title: string, name = m.li
 
 export const SignedIn: Story = {
   name: 'Following across kinds',
-  render: () => FollowingStory(),
+  render: () => FollowingStory('realm-sources'),
+};
+
+export const AcrossRealms: Story = {
+  name: 'Read discussions across two followed Realms',
+  render: () => FollowingStory('realm-sources', '/library/following?kind=realm'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.gapmix_title() }));
+    for (const name of [followsRecording.follows[0]!.target.label, interfaceRealmTitle])
+      await userEvent.click(await canvas.findByRole('checkbox', { name }));
+    const discussions = { name: m.gapmix_title() };
+    await expect(canvas.queryByRole('list', discussions)).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.gapmix_load({ count: '2' }) }));
+    const list = await canvas.findByRole('list', discussions);
+    const link = within(list).getByText(interfaceThreadTitle).closest('a');
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(canvas.getByText(m.gapmix_empty())).toBeVisible();
+    await expect(canvas.queryByText(m.gapmixpages_unavailable())).toBeNull();
+  },
 };
 
 export const InspectSubject: Story = {

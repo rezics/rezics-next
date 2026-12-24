@@ -23,7 +23,7 @@ type ResultsProps = {
 };
 
 const external = { target: '_blank', rel: 'noopener noreferrer' } as const;
-const link = 'ui-control inline-flex min-w-0 items-center py-1 underline underline-offset-4';
+const link = 'ui-control inline-flex min-w-0 items-center py-1 hover:text-foreground';
 
 function compareIds(a: string, b: string) {
   return a === b ? 0 : a < b ? -1 : 1;
@@ -59,14 +59,10 @@ export function MixedResults({
     }
   }
   const hint = <span className="sr-only"> {m.catalogue_context_new_tab()}</span>;
-  return (
-    <div
-      className="min-w-0 space-y-3 wrap-anywhere"
-      onClickCapture={guard}
-      onAuxClickCapture={guard}
-      onContextMenuCapture={guard}
-      onDragStartCapture={guard}
-    >
+  const showSourceStatus =
+    !rows.length || sources.some(({ page }) => page.state === 'expired' || page.state === 'unavailable');
+  const sourcesPanel = (
+    <div className="space-y-2">
       <p className="max-w-prose text-muted-foreground">{m.gapmixpages_order()}</p>
       <ul className="divide-y rounded-md border px-3">
         {sources.map(({ page, number }) => {
@@ -128,7 +124,18 @@ export function MixedResults({
           );
         })}
       </ul>
-      {!busy && (
+    </div>
+  );
+  return (
+    <div
+      className="min-w-0 space-y-3 wrap-anywhere"
+      onClickCapture={guard}
+      onAuxClickCapture={guard}
+      onContextMenuCapture={guard}
+      onDragStartCapture={guard}
+    >
+      {showSourceStatus && sourcesPanel}
+      {!busy && allRows.length > 0 && (
         <MixedFilterPanel
           value={filters}
           sources={sources.flatMap(({ page }) => (page.state === 'ready' || page.state === 'end' ? [page] : []))}
@@ -181,6 +188,7 @@ export function MixedResults({
           })}
         </ol>
       )}
+      {!showSourceStatus && sourcesPanel}
     </div>
   );
 }

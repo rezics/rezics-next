@@ -1,3 +1,4 @@
+import { interfaceRealmAddress, interfaceRealmId, interfaceRealmTitle } from './realm-home-interface';
 import { storyFollowPoint } from './follow-point';
 import type { FakeRoute } from '../fake-modules.ts';
 import type { FollowEdge } from '../../library/follow-transport';
@@ -7,6 +8,7 @@ import subjectRecording from '../recorded/subject.json';
 
 export type LibraryFollowingStoryMode =
   | 'recorded'
+  | 'realm-sources'
   | 'account-attribution'
   | 'none'
   | 'inactive-page'
@@ -109,6 +111,13 @@ function nativeRows(): FollowEdge[] {
         : { id: source.target.id, type: source.target.type, label: source.target.label },
   }));
   if (mode === 'native-zone') rows.unshift(zoneRow());
+  if (mode === 'realm-sources') {
+    rows.push({
+      ...rows[0]!,
+      targetId: interfaceRealmId,
+      target: { id: interfaceRealmId, type: 'realm', label: interfaceRealmTitle },
+    });
+  }
   if (mode === 'realm-categories') {
     const base = {
       targetType: 'realm_category',
@@ -167,7 +176,11 @@ function fullFollowingProjection(follow: FollowEdge) {
     return { ...follow, destination: { kind: 'unavailable' }, actions: { status: 'unavailable' } } satisfies FollowEdge;
   return {
     ...follow,
-    destination: { kind: 'realm', realmId: follow.targetId, address: realmRecording.realm.address },
+    destination: {
+      kind: 'realm',
+      realmId: follow.targetId,
+      address: follow.targetId === interfaceRealmId ? interfaceRealmAddress : realmRecording.realm.address,
+    },
     actions: {
       status: 'available',
       resourceType: 'community.realm',
@@ -321,7 +334,9 @@ export const routes: FakeRoute[] = [
       return storyFollowPoint(
         removed,
         request,
-        follow,
+        request.method === 'GET' && new URL(request.url).searchParams.get('view') === 'FULL'
+          ? fullFollowingProjection(found)
+          : follow,
         publicFollow ? 'public' : 'private',
         mode === 'many' && publicFollow,
       );
@@ -343,6 +358,22 @@ export const routes: FakeRoute[] = [
           title: selectedTitle,
           ...(mode === 'reading-no-destination' ? { address: null } : {}),
         },
+      };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/publication-places/${followingStorySpaceId}/threads`,
+    story: ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      if (query.get('kind') !== 'discussion' || query.has('cursor')) return;
+      return {
+        status: 200,
+        placeId: followingStorySpaceId,
+        threads: [],
+        pinnedThreads: [],
+        next: null,
+        rankRefreshedAt: null,
       };
     },
   },
