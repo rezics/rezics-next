@@ -28,6 +28,7 @@ const host = await Bun.build({
       ? { executablePath: process.execPath }
       : { target: 'bun-windows-x64' as const }),
     outfile: resolve(resources, hostCommand),
+    windows: { icon: resolve('.temp/app/launcher.ico') },
     autoloadDotenv: false,
     autoloadBunfig: false,
   },

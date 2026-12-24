@@ -3,7 +3,15 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ShieldCheck } from 'lucide-react';
+
+function VaultBrand() {
+  return (
+    <div className="flex items-center gap-2 font-semibold">
+      <img src="/auth/vault.svg" width={24} height={24} alt="" />
+      REZICS Vault
+    </div>
+  );
+}
 
 type Approval = {
   account: string;
@@ -22,15 +30,13 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <title>{title + ' · REZICS Vault'}</title>
+        <link rel="icon" type="image/svg+xml" href="/auth/vault.svg" />
         <link rel="stylesheet" href="/auth/style.css" />
       </head>
       <body>
         <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-6 px-6 py-12">
           <header className="grid gap-2">
-            <div className="flex items-center gap-2 font-semibold">
-              <ShieldCheck aria-hidden="true" />
-              REZICS Vault
-            </div>
+            <VaultBrand />
             <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
           </header>
           {approved ? (
@@ -92,7 +98,7 @@ export function pairingPage({ account, csrf, origin, outcome }: Approval) {
       'Referrer-Policy': approved ? 'no-referrer' : 'same-origin',
       'X-Robots-Tag': 'noindex, nofollow',
       'Content-Security-Policy':
-        "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
+        "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
     },
   });
 }
@@ -173,14 +179,12 @@ function notice(status: number, title: string, children: ReactNode, issuer = '')
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1" />
         <title>{title + ' · REZICS Vault'}</title>
+        <link rel="icon" type="image/svg+xml" href="/auth/vault.svg" />
         <link rel="stylesheet" href="/auth/style.css" />
       </head>
       <body>
         <main className="mx-auto flex min-h-svh max-w-md flex-col justify-center gap-5 px-6">
-          <div className="flex items-center gap-2 font-semibold">
-            <ShieldCheck aria-hidden="true" />
-            REZICS Vault
-          </div>
+          <VaultBrand />
           <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
           {children}
         </main>
@@ -194,7 +198,7 @@ function notice(status: number, title: string, children: ReactNode, issuer = '')
       'Cache-Control': 'private, no-store',
       'Referrer-Policy': 'same-origin',
       'Content-Security-Policy':
-        "default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self' " +
+        "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; frame-ancestors 'none'; form-action 'self' " +
         issuer +
         "; base-uri 'none'",
     },

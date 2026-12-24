@@ -25,7 +25,24 @@ fn android_transfer_rules() {
     }
 }
 
+// Tauri embeds icons during compilation, including direct Cargo builds.
+fn desktop_icons() {
+    for input in [
+        "../scripts/native-icons.mjs",
+        "../../../packages/brand-tools/index.mjs",
+        "../../../packages/ui/brand/vault.svg",
+    ] {
+        println!("cargo:rerun-if-changed={input}");
+    }
+    let status = std::process::Command::new("node")
+        .args(["../scripts/native-icons.mjs", "desktop"])
+        .status()
+        .expect("run the Vault icon renderer with Node");
+    assert!(status.success(), "failed to render Vault icons");
+}
+
 fn main() {
+    desktop_icons();
     match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
         Ok("macos") => {
             println!("cargo:rerun-if-changed=src/device/keychain.m");
