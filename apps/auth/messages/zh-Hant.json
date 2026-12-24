@@ -465,6 +465,7 @@
   "auth_login_add_account": "新增帳號",
   "auth_login_add_help": "此瀏覽器將維持目前帳號的登入狀態。請僅在可信任的裝置上使用此功能。",
   "auth_login_switch_account": "使用其他帳戶",
+  "auth_login_switch_saved": "切換",
   "auth_login_switching": "你正在使用其他帳戶登入。",
   "auth_login_uncertain": "無法確認登入結果。登入可能已經完成。繼續前請先查看目前登入的是誰。帳戶相符並不能確認這次嘗試。",
   "auth_login_viewer_changed": "已登入的帳戶已變更。請先查看此帳戶，再選擇是否繼續。",

@@ -465,6 +465,7 @@
   "auth_login_add_account": "Add an account",
   "auth_login_add_help": "Keep this account signed in on this browser. Only do this on a device you trust.",
   "auth_login_switch_account": "Use a different account",
+  "auth_login_switch_saved": "Switch",
   "auth_login_switching": "You are signing in with a different account.",
   "auth_login_uncertain": "Sign-in could not be confirmed. It may have completed. Check who is signed in before you continue. A matching account does not confirm this attempt.",
   "auth_login_viewer_changed": "The signed-in account has changed. Review this account before continuing.",

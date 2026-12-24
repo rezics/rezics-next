@@ -465,6 +465,7 @@
   "auth_login_add_account": "Ajouter un compte",
   "auth_login_add_help": "Ce compte restera connecté dans ce navigateur. Utilisez uniquement un appareil de confiance.",
   "auth_login_switch_account": "Utiliser un autre compte",
+  "auth_login_switch_saved": "Changer",
   "auth_login_switching": "Vous vous connectez avec un autre compte.",
   "auth_login_uncertain": "La connexion n’a pas pu être confirmée. Elle a peut-être abouti. Vérifiez qui est connecté avant de continuer. Un compte correspondant ne confirme pas cette tentative.",
   "auth_login_viewer_changed": "Le compte connecté a changé. Examinez ce compte avant de continuer.",

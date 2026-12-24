@@ -1,6 +1,6 @@
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
-import { shortenIdentifier, ShortIdentifier } from '@rezics/ui/short-identifier';
+import { ShortIdentifier } from '@rezics/ui/short-identifier';
 import { UserRound } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from './paraglide/messages.js';
@@ -51,15 +51,10 @@ export function PrivateAccount({
 }
 
 export function AccountIdentifier({ accountId, peers }: { accountId: string; peers?: readonly string[] | undefined }) {
-  if (peers)
-    return (
-      <bdi className="text-sm font-normal text-muted-foreground">
-        {m.auth_account_identity_account_id({ accountId: shortenIdentifier(accountId, peers) })}
-      </bdi>
-    );
   return (
     <ShortIdentifier
       value={accountId}
+      {...(peers ? { peers } : {})}
       labels={{
         copy: m.auth_owned_copy(),
         copied: m.auth_owned_copied(),

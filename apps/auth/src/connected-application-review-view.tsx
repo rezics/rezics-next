@@ -286,6 +286,7 @@ export function ConnectedApplicationReviewView({
           <AppMark id={row.client_id} />
           <ApplicationIdentity row={row} {...(!selection.confirming ? { peers } : {})} />
         </div>
+        {!selection.confirming && account ? <PermissionAccount account={account} /> : null}
         {disconnect && !selection.confirming ? (
           <div className="text-sm">
             <p>{sharingMessages().connection}</p>
@@ -429,7 +430,7 @@ export function ConnectedApplicationReviewView({
         {preflight ? m.auth_inventory_consents_heading() : m.auth_security_connections()}
       </h2>
       {!selection && !preflight ? (
-        <div className="-my-2 flex flex-wrap items-center justify-between gap-x-4 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-sm">
           {account && page?.kind === 'ready' && page.rows.length ? <PermissionAccount account={account} /> : null}
           {sharing}
         </div>

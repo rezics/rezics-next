@@ -318,13 +318,7 @@ function Grant({
                 ))}
               </div>
             ) : null}
-            {account ? (
-              <PermissionAccount account={account} />
-            ) : (
-              <p>
-                {m.auth_account_identity_heading()} <code dir="ltr">{review.account_id}</code>
-              </p>
-            )}
+            <PermissionAccount account={account ?? { accountId: review.account_id, email: null }} />
             <p>{t.limits}</p>
             <AuthActions>
               <AuthButton onClick={confirm} aria-describedby={title + ' ' + title + '-client ' + title + '-change'}>

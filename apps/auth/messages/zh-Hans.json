@@ -465,6 +465,7 @@
   "auth_login_add_account": "添加账号",
   "auth_login_add_help": "此浏览器将保持当前账号的登录状态。请仅在可信设备上使用此功能。",
   "auth_login_switch_account": "使用其他账户",
+  "auth_login_switch_saved": "切换",
   "auth_login_switching": "你正在使用其他账户登录。",
   "auth_login_uncertain": "无法确认登录。它可能已经完成。继续之前，请先查看当前登录的是谁。账户相符并不能确认这次尝试。",
   "auth_login_viewer_changed": "已登录的账户已改变。请先查看此账户，再继续。",
