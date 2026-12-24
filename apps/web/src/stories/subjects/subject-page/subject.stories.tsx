@@ -265,8 +265,11 @@ export const FindCollection: Story = {
   play: async (context) => {
     const sheet = await openCollectionMenu(context);
     await within(sheet).findByRole('searchbox', { name: m.library_collections_search() });
-    const link = await within(sheet).findByRole('link', { name: /Adaptations/ });
-    await expect(link).toHaveTextContent(m.library_subject_multiplicity({ count: 2 }));
+    await waitFor(() => {
+      const included = sheet.querySelector('[data-collection-rows] a');
+      expect(included).toHaveTextContent(m.library_subject_multiplicity({ count: 2 }));
+      expect(included).toHaveTextContent('Adaptations');
+    });
   },
 };
 
