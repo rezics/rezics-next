@@ -912,6 +912,7 @@ function ReleaseVersions({ browser, packageId }: { browser: CatalogBrowserProps;
                       done={() => {
                         closeReview();
                         browser.onInstall();
+                        if (browser.kind === 'overlay-panel') document.getElementById('installed-packages')?.focus();
                       }}
                     />
                   ))}

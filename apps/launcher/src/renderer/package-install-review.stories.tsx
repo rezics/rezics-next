@@ -30,7 +30,7 @@ function fixtureApi(outcome: Outcome): ReviewApi {
             ...dependency,
             title: outcome === 'failed' ? 'Reading tools for translated books and signed journals' : 'Reading tools',
             version: '2.0.0',
-            ...(outcome !== 'failed' && { installedVersion: '1.8.0' }),
+            ...(outcome !== 'failed' && { installedVersion: '1.8.0', enables: true as const }),
             action: 'replace',
             size: 8192,
             sha256: '29fc'.repeat(16),
@@ -42,7 +42,6 @@ function fixtureApi(outcome: Outcome): ReviewApi {
             title: 'Reading companion',
             version: '1.4.0',
             action: 'install',
-            enables: true,
             size: 4096,
             sha256,
             sourceOrigins: ['https://downloads.example.org'],
@@ -128,7 +127,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Launcher package browser mounts this review before installing an extension. An in-memory DesktopApi fixture supplies a release plan, a failed catalogue read, a failed mod verification or a cancellable download. It makes no network or filesystem calls.',
+          'The Launcher package browser mounts this review before installing an Overlay panel. An in-memory DesktopApi fixture supplies a release plan, a failed catalogue read, a failed mod verification or a cancellable download. It makes no network or filesystem calls.',
       },
     },
   },
@@ -143,7 +142,9 @@ export const ChangesReady: Story = {
     const canvas = within(canvasElement);
     const changes = await canvas.findByRole('list', { name: 'Package changes' });
     await expect(within(changes).getAllByRole('listitem')).toHaveLength(2);
-    await expect(changes).toHaveTextContent('1.8.0 → 2.0.0');
+    const required = within(changes).getByText('Required panel').closest('li');
+    await expect(required).toHaveTextContent('Reading tools');
+    await expect(required).toHaveTextContent('Replace 1.8.0 with 2.0.0 and enable it');
     await expect(canvas.getByRole('button', { name: 'Confirm install' })).toBeEnabled();
   },
 };

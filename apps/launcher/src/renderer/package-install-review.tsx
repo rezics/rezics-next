@@ -70,7 +70,7 @@ export function CatalogInstallReview({
     <PackageInstallReview
       {...controls}
       target={instanceId ? instanceTarget(instanceId, controls.target) : undefined}
-      title={instanceId ? 'Review mod installation' : 'Review extension installation'}
+      title={instanceId ? 'Review mod installation' : 'Review Overlay panel installation'}
       provider="REZICS"
       root={packageId}
       load={load}
@@ -203,6 +203,54 @@ function InstallProgress({ progress }: { progress: PackageInstallProgress | unde
   );
 }
 
+function PackageDetails({ change }: { change: PackageReviewChange }) {
+  return (
+    <div className="grid w-full gap-1 text-xs text-muted-foreground wrap-anywhere">
+      <div>
+        <code className="select-text">
+          {change.key} · {change.releaseId}
+        </code>
+        {change.size !== undefined && <> · {number.format(change.size)} bytes</>}
+      </div>
+      {!!change.requires?.length && (
+        <p>
+          Requires {change.requires.map((dependency) => dependency.packageId + ' · ' + dependency.releaseId).join(', ')}
+        </p>
+      )}
+      {!!change.sourceOrigins?.length && <DownloadOrigins origins={change.sourceOrigins} />}
+      {change.sha256 && (
+        <NativeDisclosure label="SHA-256">
+          <code className="select-text text-xs">{change.sha256}</code>
+        </NativeDisclosure>
+      )}
+    </div>
+  );
+}
+
+function PanelChange({ change, required }: { change: PackageReviewChange; required: boolean }) {
+  const { action, installedVersion, version, releaseId, enables } = change;
+  const next = version === installedVersion && action === 'replace' ? `release ${releaseId}` : version;
+  const effect = {
+    install: `Install ${next}`,
+    replace: `Replace ${installedVersion ?? 'the installed copy'} with ${next}${enables ? ' and enable it' : ''}`,
+    enable: `Enable installed version ${next}`,
+    keep: `Keep installed version ${next}`,
+    reinstall: `Reinstall ${next}`,
+  };
+  return (
+    <li className="grid min-w-0 gap-1 py-3 wrap-anywhere">
+      <div className="flex flex-wrap items-center gap-2">
+        <strong>
+          <bdi>{change.title}</bdi>
+        </strong>
+        {required && <Badge variant="outline">Required panel</Badge>}
+      </div>
+      <p>{effect[action]}</p>
+      <PackageDetails change={change} />
+    </li>
+  );
+}
+
 function PackageInstallReview({
   title,
   provider,
@@ -245,7 +293,7 @@ function PackageInstallReview({
           <p>Check the exact releases before installing. Mods run code when you play.</p>
         </div>
       ) : (
-        <p className="text-sm">{provider} · Launcher extensions on this device</p>
+        <p className="text-sm">{provider} · Changes on this device</p>
       )}
       {preview.pending && <Pending>Checking required packages…</Pending>}
       <Failure error={preview.error} retry={refresh} />
@@ -254,6 +302,7 @@ function PackageInstallReview({
           {reviewed.changes
             .toSorted((a, b) => Number(b.key === root) - Number(a.key === root))
             .map((change) => {
+              if (!target) return <PanelChange key={change.key} change={change} required={change.key !== root} />;
               const version =
                 change.action === 'replace' && change.installedVersion
                   ? change.installedVersion === change.version
@@ -269,34 +318,9 @@ function PackageInstallReview({
                   </strong>
                   {version && <span className="text-muted-foreground wrap-anywhere">{version}</span>}
                   <Badge variant="secondary">{packageInstallAction[change.action]}</Badge>
-                  {change.key !== root && (
-                    <span className="text-muted-foreground">{target ? 'Required mod' : 'Required extension'}</span>
-                  )}
+                  {change.key !== root && <span className="text-muted-foreground">Required mod</span>}
                   {change.enables && <span className="text-muted-foreground">Enables this package</span>}
-                  {(target || change.sha256) && (
-                    <div className="grid w-full gap-1 text-xs text-muted-foreground wrap-anywhere">
-                      <div>
-                        <code className="select-text">
-                          {change.key} · {change.releaseId}
-                        </code>
-                        {change.size !== undefined && <> · {number.format(change.size)} bytes</>}
-                      </div>
-                      {!!change.requires?.length && (
-                        <p>
-                          Requires{' '}
-                          {change.requires
-                            .map((dependency) => dependency.packageId + ' · ' + dependency.releaseId)
-                            .join(', ')}
-                        </p>
-                      )}
-                      {!!change.sourceOrigins?.length && <DownloadOrigins origins={change.sourceOrigins} />}
-                      {change.sha256 && (
-                        <NativeDisclosure label="SHA-256">
-                          <code className="select-text text-xs">{change.sha256}</code>
-                        </NativeDisclosure>
-                      )}
-                    </div>
-                  )}
+                  <PackageDetails change={change} />
                 </li>
               );
             })}

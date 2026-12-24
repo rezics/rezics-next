@@ -6,6 +6,7 @@ import {
 } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
+import { expect } from 'storybook/test';
 import { WorkbenchExtensions } from './workbench-extensions';
 
 const views = [{ id: 'recent', title: 'Recently opened', location: 'library' as const, text: 'Recent games' }];
@@ -67,7 +68,9 @@ function localHost(failOnce: boolean): ComponentProps<typeof WorkbenchExtensions
         ...state,
         extensions: [
           {
-            ...review,
+            manifest: review.manifest,
+            revision: review.revision,
+            source: review.source,
             enabled: installed?.enabled ?? true,
             settings: {},
             ...(installed && installed.source.sha256 !== review.source.sha256
@@ -108,6 +111,7 @@ function LocalExtension({ failOnce }: { failOnce: boolean }) {
   const [api] = useState(() => localHost(failOnce));
   return (
     <main className="content">
+      <h1>Extensions</h1>
       <WorkbenchExtensions api={api} offline />
     </main>
   );
@@ -129,4 +133,22 @@ const meta = {
   },
 } satisfies Meta<typeof LocalExtension>;
 export default meta;
-export const UpdateAndRollback: StoryObj<typeof meta> = {};
+type Story = StoryObj<typeof meta>;
+const openUpdate: NonNullable<Story['play']> = async ({ canvas, userEvent }) => {
+  const open = await canvas.findByRole('button', { name: 'Open .rezext file' });
+  await expect(open).toBeEnabled();
+  await userEvent.click(open);
+  await expect(await canvas.findByRole('heading', { name: /Review Library tools/ })).toHaveFocus();
+};
+export const UpdateAndRollback: Story = { play: openUpdate };
+
+export const ChangedAfterReview: Story = {
+  args: { failOnce: true },
+  play: async (context) => {
+    await openUpdate(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(canvas.getByRole('button', { name: 'Replace extension' }));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent('The file changed after review.');
+    await expect(canvas.queryByRole('button', { name: 'Replace extension' })).toBeNull();
+  },
+};
