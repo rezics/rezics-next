@@ -565,7 +565,7 @@ async function selectRecording(
       const published = publishedSubject(id, recordings);
       if (published) return published;
       if (id === resourceId(recordings['subject-uncovered'], 'subject')) return recordings['subject-uncovered'];
-      return recordings[id === missingSubjectId ? 'missing-subject' : 'subject'];
+      return recordings[id === resourceId(recordings.subject, 'subject') ? 'subject' : 'missing-subject'];
     }
     const subjectLinks = /^\/v1\/subjects\/([^/]+)\/links$/.exec(pathname);
     if (subjectLinks?.[1] && decodeURIComponent(subjectLinks[1]) === resourceId(recordings.subject, 'subject'))

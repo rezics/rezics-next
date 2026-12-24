@@ -925,7 +925,11 @@ export function HeaderSearchView({
                                       />
                                     )}
                                     <span className="flex min-w-0 flex-col gap-1">
-                                      <span className="truncate text-sm font-medium" lang={label.lang}>
+                                      <span
+                                        className="text-sm font-medium whitespace-normal wrap-anywhere"
+                                        lang={label.lang}
+                                        dir="auto"
+                                      >
                                         {label.text}
                                       </span>
                                       {workContext && (

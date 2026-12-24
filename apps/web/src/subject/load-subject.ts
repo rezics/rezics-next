@@ -86,6 +86,7 @@ export async function loadSubject(
   signal?.throwIfAborted();
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)) return { kind: 'missing' };
 
+  let expected = id;
   let result = await client.subjects({ id }).get({
     fetch: { redirect: 'manual', ...(signal ? { signal } : {}) },
   });
@@ -102,7 +103,8 @@ export async function loadSubject(
     )
       throw new Error('Subject redirect was invalid');
     signal?.throwIfAborted();
-    result = await client.subjects({ id: redirect.to }).get({
+    expected = redirect.to;
+    result = await client.subjects({ id: expected }).get({
       fetch: { redirect: 'manual', ...(signal ? { signal } : {}) },
     });
     signal?.throwIfAborted();
@@ -111,6 +113,8 @@ export async function loadSubject(
   if (result.status !== 200 || result.error || !result.data?.subject) throw new Error('Subject read failed');
 
   const subject = result.data.subject as Subject;
+  if (subject.id !== expected || (result.data.summary && result.data.summary.id !== expected))
+    throw new Error('Subject identity mismatch');
   const original = originalLanguage(subject);
   const address = subjectAddressPaths(
     { id: subject.id, labels: subject.labels, ...(original && { originalLanguage: original }) },

@@ -4,9 +4,16 @@ Use [the link generator](https://rezics.com/en/save) to add a save action to a b
 Readers choose a status and who can see it, then confirm in their Library on REZICS. Your site needs no script,
 client registration, access token or permission.
 
-1. Find the public [Subject](https://rezics.com/en/search) for your book. Check the edition and publication date.
-2. Paste its REZICS page URL or UUID into the generator. Choose the reader’s language.
-3. Open the preview in a new tab and check the title and ID. Close the tab to return. Copy the HTML beside the matching book on your site.
+1. In the generator, search by title in the header and select a result. You can also paste a public
+   REZICS Subject URL or UUID and check the destination.
+2. Choose the reader’s language. Check the title, format, publication date and ISBN where available.
+   The language changes the link label and destination language. It never selects a different edition.
+3. Open the preview in a new tab. You can return to the original tab to copy the HTML for your site or
+   the link for an existing button.
+
+The generator reads the public record without the publisher’s credentials. A merged record points to its
+survivor and shows the change before copying. Missing and unverified records produce no link. If clipboard
+access is denied, copy the selected text directly.
 
 ## Link format
 
