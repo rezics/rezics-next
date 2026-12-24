@@ -1,3 +1,4 @@
+import { catalogues, previewMarker, previewSource } from './storybook-publication.ts';
 import { rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { restoreStorybookArchive, writeStorybookArchive } from './storybook-archive.ts';
@@ -109,7 +110,7 @@ async function verifyLiveCommit(
   waitForRetry = () => Bun.sleep(2000),
 ): Promise<void> {
   let observation = 'no commit returned';
-  for (let attempt = 0; attempt < 15; attempt++) {
+  for (let attempt = 0; attempt < 30; attempt++) {
     if (attempt > 0) await waitForRetry();
     try {
       const { commit } = await readLiveBuild();
@@ -119,7 +120,7 @@ async function verifyLiveCommit(
       observation = `last read failed: ${error instanceof Error ? error.message : String(error)}`;
     }
   }
-  throw new Error(`Live build does not name the deployed commit ${expectedCommit} (${observation}).`);
+  throw new Error(`Live Storybook is not ready for commit ${expectedCommit} (${observation}).`);
 }
 
 type StatusOptions = {
@@ -162,14 +163,47 @@ function getCurrentCommit(): string {
   return commit;
 }
 
-async function fetchLiveBuild(): Promise<{ commit?: string }> {
-  const response = await fetch('https://storybook.rezics.com/build.json', {
-    cache: 'no-store',
-    signal: AbortSignal.timeout(5000),
-    headers: { 'User-Agent': 'rezics-storybook-publication/1.0' },
-  });
-  if (!response.ok) throw new Error(`Could not verify the live Storybook build (${response.status}).`);
-  return (await response.json()) as { commit?: string };
+/** A commit marker can arrive before the corresponding preview HTML or immutable assets. */
+export async function fetchLiveBuild(
+  request: (url: URL, options: RequestInit) => Promise<Response> = fetch,
+): Promise<{ commit?: string }> {
+  const origin = 'https://storybook.rezics.com';
+  async function read(url: URL) {
+    const response = await request(url, {
+      cache: 'no-store',
+      redirect: 'error',
+      signal: AbortSignal.timeout(5000),
+      headers: { 'User-Agent': 'rezics-storybook-publication/1.0' },
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status} for ${url.pathname}`);
+    return response;
+  }
+  const metadata = await read(new URL('/build.json', origin));
+  const { commit, artifactIdentity } = (await metadata.json()) as { commit?: string; artifactIdentity?: string };
+  if (!commit || !artifactIdentity) throw new Error('Incomplete Storybook build metadata.');
+  await Promise.all(
+    catalogues.map(async (id) => {
+      const address = new URL(id ? `/${id}/iframe` : '/iframe', origin);
+      const html = await (await read(address)).text();
+      if (!html.includes(previewMarker(artifactIdentity))) throw new Error(`Stale preview at ${address.pathname}`);
+      // The entry can be just a one-line import of the actual preview runtime.
+      const modules = new Set([previewSource(html)]);
+      for (const link of html.matchAll(/<link rel="modulepreload"[^>]* href="(\.\/assets\/iframe-[\w-]+\.js)"/g)) {
+        modules.add(link[1]!);
+      }
+      for (const source of modules) {
+        const script = new URL(source, address);
+        const response = await read(script);
+        if (
+          !/javascript/i.test(response.headers.get('content-type') ?? '') ||
+          !(await response.arrayBuffer()).byteLength
+        ) {
+          throw new Error(`Invalid preview module at ${script.pathname}`);
+        }
+      }
+    }),
+  );
+  return { commit };
 }
 
 async function wrangler(args: string[]): Promise<string> {
