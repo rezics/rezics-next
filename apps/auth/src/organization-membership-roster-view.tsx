@@ -2,10 +2,20 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef } from 'react';
 import { AuthButton as Button } from './button';
 import { m } from './paraglide/messages.js';
-import type { MembershipPage } from './organization-membership';
+import type { MembershipPage, MembershipIdentity } from './organization-membership';
 import type { RosterNavigationState, RosterDirection } from './organization-membership-roster';
 
 type ReadyMembershipPage = Extract<MembershipPage, { kind: 'ready' }>;
+export function MemberName({ account }: { account?: MembershipIdentity | null }) {
+  const name = account?.displayName?.trim();
+  const handle = account?.handle?.trim();
+  return (
+    <span className="wrap-anywhere">
+      <bdi className="font-semibold">{name || (handle ? `@${handle}` : m.auth_members_identity_unavailable())}</bdi>
+      {name && handle ? <bdi className="block text-sm text-muted-foreground">@{handle}</bdi> : null}
+    </span>
+  );
+}
 export function OrganizationMembershipRoster({
   page,
   busy,
@@ -19,7 +29,7 @@ export function OrganizationMembershipRoster({
   page: ReadyMembershipPage;
   busy: boolean;
   pending: boolean;
-  onSelect: (accountId: string, role: 'owner' | 'member' | null) => void;
+  onSelect: (accountId: string, role: 'owner' | 'member' | null, trigger: HTMLButtonElement) => void;
   onReload: (cursor?: string) => void;
   navigation?: RosterNavigationState | undefined;
   onNavigate?: (direction: RosterDirection, cursor?: string) => void;
@@ -41,11 +51,19 @@ export function OrganizationMembershipRoster({
   return (
     <section aria-labelledby="organization-members-heading" className="mt-5 grid min-w-0 gap-5">
       <div>
-        <h2 ref={heading} tabIndex={-1} id="organization-members-heading" className="text-lg font-semibold">
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          id="organization-members-heading"
+          className={focusHeading ? 'mb-2 text-lg font-semibold' : 'sr-only'}
+        >
           {m.auth_members_holders()}
         </h2>
-        <p className="mt-1 break-all font-mono text-xs text-muted-foreground">{page.organizationId}</p>
+        <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
+          {m.auth_members_organization_id()} <code className="break-all text-xs">{page.organizationId}</code>
+        </p>
         <p className="mt-2 text-sm font-medium">
+          {m.auth_members_your_role()} ·{' '}
           {page.viewer.role === 'owner' ? m.auth_members_owner() : m.auth_members_member()}
         </p>
       </div>
@@ -55,7 +73,7 @@ export function OrganizationMembershipRoster({
             type="button"
             variant="outline"
             disabled={busy || pending}
-            onClick={() => onSelect(page.viewer.accountId, null)}
+            onClick={(event) => onSelect(page.viewer.accountId, null, event.currentTarget)}
           >
             {m.auth_members_leave_organization()}
           </Button>
@@ -76,116 +94,76 @@ export function OrganizationMembershipRoster({
               {members.next ? m.auth_members_more_offered() : m.auth_members_no_more_offered()}
             </p>
           </div>
-          <ul ref={rows} className="divide-y" aria-label={m.auth_members_holders()}>
+          <ul ref={rows} className="-mt-5 divide-y" aria-label={m.auth_members_holders()}>
             {members.holders.map((holder) => {
-              const displayName = holder.account?.displayName?.trim();
               const handle = holder.account?.handle?.trim();
-              const change = holder.actions.changeRole;
-              const remove = holder.actions.remove;
+              const { changeRole, remove } = holder.actions;
+              const subject = handle ? `@${handle}` : holder.accountId;
+              const restricted = changeRole !== 'allowed' && remove !== 'allowed';
+              const address = <code className="block w-full wrap-anywhere text-sm">{holder.accountId}</code>;
               return (
                 <li
                   key={holder.accountId}
-                  className="grid min-w-0 items-start gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+                  className="grid min-w-0 items-start gap-2 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] sm:gap-4"
                 >
-                  <div>
-                    <p className="text-base font-semibold">
-                      {displayName || (handle ? `@${handle}` : m.auth_members_identity_unavailable())}
-                    </p>
-                    {displayName && handle ? <p className="text-sm text-muted-foreground">@{handle}</p> : null}
-                    <p className="mt-2 inline-flex rounded-md bg-muted px-2 py-0.5 text-xs font-semibold">
-                      {holder.role === 'owner' ? m.auth_members_owner() : m.auth_members_member()}
-                    </p>
-                    <details
-                      className="mt-2 text-sm"
-                      onToggle={(event) => {
-                        const details = event.currentTarget;
-                        if (!details.open && details.contains(document.activeElement) && details.isConnected)
-                          details.querySelector('summary')?.focus();
-                      }}
-                    >
-                      <NativeDisclosureSummary className="auth-disclosure">
-                        {m.auth_members_account_address()}
-                      </NativeDisclosureSummary>
-                      <code className="break-all">{holder.accountId}</code>
-                    </details>
+                  <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3 gap-y-1 sm:block">
+                    <div className="flex flex-wrap items-start gap-x-2 gap-y-1">
+                      <MemberName account={holder.account} />
+                      <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-semibold">
+                        {holder.role === 'owner' ? m.auth_members_owner() : m.auth_members_member()}
+                      </span>
+                    </div>
+                    {handle ? (
+                      <details className="min-w-0 text-sm">
+                        <NativeDisclosureSummary
+                          className="auth-disclosure"
+                          aria-label={`${m.auth_members_account_address()} ${subject}`}
+                        >
+                          {m.auth_members_account_address()}
+                        </NativeDisclosureSummary>
+                        {address}
+                      </details>
+                    ) : (
+                      address
+                    )}
                   </div>
                   {page.viewer.role === 'owner' ? (
-                    <div className="space-y-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {change === 'allowed' ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={busy || pending}
-                            onClick={() => onSelect(holder.accountId, holder.role === 'owner' ? 'member' : 'owner')}
-                          >
-                            {m.auth_members_change_role()}
-                          </Button>
-                        ) : change === 'last-owner' ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled
-                            aria-describedby={`member-last-owner-${holder.accountId}`}
-                          >
-                            {m.auth_members_change_role()}
-                          </Button>
-                        ) : (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled
-                            title={m.auth_members_actions_unavailable()}
-                          >
-                            {m.auth_members_change_role()}
-                          </Button>
+                    <div className="flex flex-wrap items-center gap-2 text-sm">
+                      {!restricted &&
+                        (
+                          [
+                            ['changeRole', m.auth_members_change_role()],
+                            ['remove', m.auth_members_remove()],
+                          ] as const
+                        ).map(([action, label]) =>
+                          holder.actions[action] === 'unavailable' ? (
+                            <p key={action} className="text-muted-foreground">
+                              {label} · {m.auth_members_action_unavailable()}
+                            </p>
+                          ) : (
+                            <Button
+                              key={action}
+                              size="sm"
+                              variant={action === 'remove' ? 'ghost' : 'outline'}
+                              aria-label={`${label} ${subject}`}
+                              disabled={busy || pending || holder.actions[action] !== 'allowed'}
+                              onClick={(event) =>
+                                onSelect(
+                                  holder.accountId,
+                                  action === 'remove' ? null : holder.role === 'owner' ? 'member' : 'owner',
+                                  event.currentTarget,
+                                )
+                              }
+                            >
+                              {label}
+                            </Button>
+                          ),
                         )}
-                        {remove === 'allowed' ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={busy || pending}
-                            onClick={() => onSelect(holder.accountId, null)}
-                          >
-                            {m.auth_members_remove()}
-                          </Button>
-                        ) : remove === 'last-owner' ? (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled
-                            aria-describedby={`member-last-owner-${holder.accountId}`}
-                          >
-                            {m.auth_members_remove()}
-                          </Button>
-                        ) : (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled
-                            title={m.auth_members_actions_unavailable()}
-                          >
-                            {m.auth_members_remove()}
-                          </Button>
-                        )}
-                      </div>
-                      {change === 'last-owner' || remove === 'last-owner' ? (
-                        <p
-                          id={`member-last-owner-${holder.accountId}`}
-                          role="status"
-                          className="text-sm leading-relaxed text-muted-foreground"
-                        >
-                          {m.auth_members_last_owner()}
-                        </p>
+                      {changeRole === 'last-owner' || remove === 'last-owner' ? (
+                        <p>{m.auth_members_last_owner()}</p>
                       ) : null}
-                      {change === 'unavailable' || remove === 'unavailable' ? (
-                        <p role="status">{m.auth_members_actions_unavailable()}</p>
+                      {restricted && changeRole === 'unavailable' && remove === 'unavailable' ? (
+                        <p>{m.auth_members_actions_unavailable()}</p>
                       ) : null}
                     </div>
                   ) : null}
@@ -267,9 +245,15 @@ export function RosterPageControls({
             ) : null}
           </>
         )}
-        <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onNavigate('first')}>
-          {m.auth_members_first_page()}
-        </Button>
+        {!failed && navigation?.cursor === undefined ? (
+          <span aria-current="page" className="text-sm text-muted-foreground">
+            {m.auth_members_first_page()}
+          </span>
+        ) : (
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => onNavigate('first')}>
+            {m.auth_members_first_page()}
+          </Button>
+        )}
       </div>
       {navigation && !navigation.previous.length && navigation.truncated ? (
         <p role="status">{m.auth_members_previous_boundary()}</p>

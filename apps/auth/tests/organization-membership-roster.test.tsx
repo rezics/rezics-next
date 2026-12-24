@@ -50,7 +50,7 @@ const page = (cursor?: string, organizationId = org): membership.MembershipPage 
     holders: [
       {
         accountId: member,
-        account: null,
+        account: { id: member, kind: 'actor', handle: 'reader', displayName: null },
         role: 'member',
         actions: { changeRole: 'allowed', remove: 'allowed' },
       },
@@ -111,6 +111,7 @@ afterAll(async () => {
 
 test('mounted first/next/previous/reload/first preserves exact targets and one prepared source call per activation', async () => {
   await mount();
+  expect(host.querySelector('nav [aria-current="page"]')?.textContent).toBe(m.auth_members_first_page());
   expect(button(m.auth_members_previous_page()).disabled).toBe(true);
   await click(m.auth_inventory_next());
   await click(m.auth_inventory_reload());

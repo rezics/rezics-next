@@ -216,7 +216,7 @@ for (const stage of ['list', 'selection', 'signin', 'session', 'reservation', 'a
               ? session()
               : selected();
         await confirm();
-        await click(m.auth_members_submit());
+        await click(m.auth_members_make_owner());
         await flush(() => {
           input('membership-email', 'owner@example.test');
           input('membership-password', 'secret-password');
@@ -244,7 +244,7 @@ for (const stage of ['list', 'selection', 'signin', 'session', 'reservation', 'a
                   ? approval()
                   : Response.json({ accountId: memberAccountId });
         await confirm();
-        await click(m.auth_members_submit());
+        await click(m.auth_members_make_owner());
         reply = normalReply;
       }
     }
@@ -291,7 +291,7 @@ test('determinate refusals preserve review; reauthentication requires confirmati
       ? Response.json({ error: 'step_up_required', effect_status: 'not_applied' }, { status: 401 })
       : normal(path);
   await confirm();
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   expect(host.querySelector('#membership-confirmation')).not.toBeNull();
   expect(membership.readMembershipCommand()).toEqual(command);
   await flush(() => {
@@ -317,11 +317,11 @@ test('determinate refusals preserve review; reauthentication requires confirmati
   expect(list.mock.calls).toHaveLength(pagesBeforeAuthentication + 1);
   expect(list.mock.calls.at(-1)).toEqual([organizationId, accountId, undefined, expect.any(AbortSignal)]);
   expect(membership.readMembershipCommand()).toEqual(command);
-  expect(button(m.auth_members_submit()).disabled).toBe(true);
+  expect(button(m.auth_members_make_owner()).disabled).toBe(true);
   expect(calls.some(({ path }) => path.endsWith('/execute'))).toBe(false);
   reply = (path) => (path.endsWith('/execute') ? Response.json({}, { status: 503 }) : normal(path));
   await confirm();
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   const unresolved = membership.readMembershipCommand() as membership.MembershipCommand;
   expect(unresolved.operationKey).toBe(command.operationKey);
   expect(unresolved.operation).toEqual(command.operation);
@@ -360,7 +360,7 @@ test.each(['signed-out', 'actor', 'profile', 'roster', 'reservation'])(
           ? Response.json({ organizationId, memberAccountId, membership: { role: 'member', reservationId: other } })
           : normal(path);
     await confirm();
-    await click(m.auth_members_submit());
+    await click(m.auth_members_make_owner());
     if (boundary !== 'reservation') {
       await flush(() => {
         input('membership-email', 'owner@example.test');
@@ -396,7 +396,7 @@ test('a lost acknowledgement stays generic after page return and native refusal'
   const normal = reply;
   reply = (path) => (path.endsWith('/execute') ? Response.json({}, { status: 503 }) : normal(path));
   await confirm();
-  await click(m.auth_members_submit());
+  await click(m.auth_members_make_owner());
   const saved = membership.readMembershipCommand() as membership.MembershipCommand;
   expect(saved.operationKey).toBe(original.operationKey);
   expect(saved.unresolved).toBe(true);
