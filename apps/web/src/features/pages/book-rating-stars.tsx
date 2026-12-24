@@ -1,6 +1,6 @@
 import { useContext, useState } from 'react';
 import { ReadingDomainContext } from './reading-overview';
-import { CircleX } from 'lucide-react';
+import { CircleX, Star } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -33,10 +33,12 @@ export function BookRatingAverage({
   mean,
   locale,
   compact = false,
+  single = false,
 }: {
   mean: number;
   locale: string;
   compact?: boolean;
+  single?: boolean;
 }) {
   const score = formatBookRating(mean, locale);
   return (
@@ -46,16 +48,25 @@ export function BookRatingAverage({
         { mean: score, maximum: new Intl.NumberFormat(locale).format(stars.length) },
         { locale: locale as never },
       )}
-      className={cn('inline-flex items-center tabular-nums', compact ? 'gap-2' : 'gap-3 sm:gap-[1.125rem]')}
+      className={cn(
+        'inline-flex items-center tabular-nums',
+        single ? 'gap-1 sm:gap-2' : compact ? 'gap-2' : 'gap-3 sm:gap-[1.125rem]',
+      )}
     >
-      <BookRatingMarks
-        value={bookStars(mean)}
-        className={compact ? 'text-base' : 'gap-1.5 text-xl sm:gap-3 sm:text-[1.625rem]'}
-      />
+      {single ? (
+        <Star aria-hidden="true" className="size-5 shrink-0 fill-current text-brand sm:size-7" />
+      ) : (
+        <BookRatingMarks
+          value={bookStars(mean)}
+          className={compact ? 'text-base' : 'gap-1.5 text-xl sm:gap-3 sm:text-[1.625rem]'}
+        />
+      )}
       <strong
         className={cn(
           'font-semibold',
-          !compact && 'font-work-title text-2xl sm:text-[1.875rem] sm:leading-[2.4375rem]',
+          single
+            ? 'text-3xl leading-none tracking-tight whitespace-nowrap sm:text-5xl'
+            : !compact && 'font-work-title text-2xl sm:text-[1.875rem] sm:leading-[2.4375rem]',
         )}
       >
         {score}

@@ -445,13 +445,6 @@ export const RatingSources: Story = {
   tags: ['!dev', 'interaction'],
   render: Series.render,
   async play({ canvasElement }) {
-    const toggle = await waitFor(() => {
-      const rating = canvasElement.querySelector('[data-slot="work-ratings"]');
-      const summary = rating?.closest('details')?.querySelector<HTMLElement>('summary');
-      expect(summary).toBeVisible();
-      return summary!;
-    });
-    await toggleSubjectDisclosure(toggle, true);
     const section = await within(canvasElement).findByRole('region', { name: m.subject_ratings() });
     const ratings = within(section);
     const press = ratings.getByRole('tab', { name: new RegExp(m.work_rating_media()) });
@@ -470,11 +463,15 @@ export const RatingSources: Story = {
     await waitFor(() => expect(ratings.getByText(m.work_rating_count({ count: '36' }))).toBeVisible());
     await userEvent.click(ratings.getByRole('tab', { name: new RegExp(m.work_rating_audience()) }));
     const panel = within(ratings.getByRole('tabpanel'));
-    const score = await panel.findByText(new Intl.NumberFormat(getLocale()).format(8.4), {}, { timeout: 15000 });
+    const score = await panel.findByText(
+      new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 2 }).format(4.2),
+      {},
+      { timeout: 15000 },
+    );
     await expect(score).toBeVisible();
     const distribution = await panel.findByRole('figure');
-    await expect(distribution.getBoundingClientRect().top).toBeGreaterThanOrEqual(score.getBoundingClientRect().bottom);
-    await expect(ratings.getByRole('link', { name: m.subject_ratings_reviews() })).toHaveAttribute(
+    await expect(distribution).toBeVisible();
+    await expect(ratings.getByRole('link', { name: m.subject_ratings() })).toHaveAttribute(
       'href',
       expect.stringContaining('/reviews'),
     );

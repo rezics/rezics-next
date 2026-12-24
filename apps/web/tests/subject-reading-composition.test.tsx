@@ -156,7 +156,11 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     if (domain === 'game') expect(heroRating).toBeNull();
     else expect(heroRating?.getAttribute('href')).toBe(signIn);
     const expectedScore = '4.20';
-    const publicScore = '[data-slot="review-list"] #work-ratings';
+    const publicScore =
+      domain === 'book'
+        ? '[data-slot="review-list"] #work-ratings'
+        : '#work-ratings [data-slot="public-rating-figure"]';
+    if (domain !== 'book') expect(reviews.querySelector('[data-slot="work-ratings"]')).toBeNull();
     expect(read.querySelector(publicScore)?.textContent).toContain(expectedScore);
 
     for (const kind of ['failed', 'unavailable'] as const) {

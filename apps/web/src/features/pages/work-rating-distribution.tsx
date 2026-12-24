@@ -56,7 +56,7 @@ export function workRatingBands(
     group.count += votes;
     groups[band] = group;
   });
-  return groups.filter(Boolean).reverse();
+  return groups.filter(Boolean);
 }
 
 export function bookReviewBandLabel(stars: BookReviewStarBand, locale: string) {
@@ -95,50 +95,57 @@ export function WorkRatingDistribution({
   const percent = new Intl.NumberFormat(locale, { style: 'percent' });
   const options = { locale: locale as never };
   const label = m.subject_ratings_distribution({}, options);
-  const grid =
-    display === 'stars'
-      ? 'grid grid-cols-subgrid col-span-full items-center text-sm tabular-nums'
-      : 'grid grid-cols-[4rem_minmax(0,1fr)_minmax(2rem,auto)] items-center gap-2 text-xs tabular-nums sm:gap-4';
+  const peak = Math.max(...bands.map(({ count }) => count));
   return (
     <figure
       key={population}
       data-slot="work-rating-distribution"
-      className="m-0 min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200"
+      className="@container/chart m-0 min-w-0 flex-[1_1_11rem]"
     >
-      <figcaption className={display === 'stars' ? 'sr-only' : 'mb-2 text-sm font-medium'}>{label}</figcaption>
+      <figcaption className="sr-only">{label}</figcaption>
       <ol
-        className={
-          display === 'stars'
-            ? 'grid grid-cols-[max-content_minmax(0,1fr)_max-content] gap-x-3 gap-y-1 sm:gap-x-5'
-            : 'grid gap-1.5'
-        }
+        className="grid grid-flow-col auto-cols-fr gap-1 text-center text-xs tabular-nums @md/chart:gap-3 @md/chart:text-sm"
         aria-label={label}
       >
         {bands.map((band, index) => {
-          const stars = display === 'stars' ? BOOK_REVIEW_STAR_BANDS[index] : undefined;
+          const stars = display === 'stars' ? BOOK_REVIEW_STAR_BANDS[bands.length - 1 - index] : undefined;
           const active = stars !== undefined && starFilter?.selected === stars;
-          const row = (
+          const content = (
             <>
-              <span className="font-medium group-hover:underline group-hover:underline-offset-4">
-                {stars === undefined
-                  ? `${number.format(band.min)}${band.max !== band.min ? `–${number.format(band.max)}` : ''}`
-                  : bookReviewBandLabel(stars, locale)}
+              <span className="row-start-2 font-medium group-hover:underline">
+                {stars === undefined ? (
+                  `${number.format(band.min)}${band.max !== band.min ? `–${number.format(band.max)}` : ''}`
+                ) : (
+                  <>
+                    <span className="sr-only @xs/chart:not-sr-only">{bookReviewBandLabel(stars, locale)}</span>
+                    <span aria-hidden="true" className="@xs/chart:hidden">
+                      {number.format(stars)}★
+                    </span>
+                  </>
+                )}
               </span>
-              <span aria-hidden="true" className="h-2.5 overflow-hidden rounded-full bg-muted">
+              <span className="row-start-1 flex flex-col items-center justify-end gap-1 border-b border-border text-muted-foreground">
+                <span>
+                  <span className="sr-only">{m.subject_ratings_bucket_count({}, options)} </span>
+                  {number.format(band.count)}
+                  {stars !== undefined && (
+                    <span className="sr-only @md/chart:not-sr-only">
+                      {' '}
+                      ({percent.format(band.count / figure.count)})
+                    </span>
+                  )}
+                </span>
                 <span
-                  className="block h-full rounded-full bg-brand motion-safe:transition-[width] motion-safe:duration-200"
-                  style={{ width: `${(100 * band.count) / figure.count}%` }}
+                  aria-hidden="true"
+                  className="w-3/4 max-w-12 rounded-t-sm bg-brand"
+                  style={{ height: `${(3.5 * band.count) / peak}rem` }}
                 />
-              </span>
-              <span className="text-end text-muted-foreground">
-                <span className="sr-only">{m.subject_ratings_bucket_count({}, options)} </span>
-                {number.format(band.count)}
-                {stars !== undefined && ` (${percent.format(band.count / figure.count)})`}
               </span>
             </>
           );
+          const grid = 'row-span-2 grid grid-rows-subgrid gap-1 wrap-anywhere';
           return (
-            <li key={band.min} className={display === 'stars' ? 'col-span-full grid grid-cols-subgrid' : undefined}>
+            <li key={band.min} className="row-span-2 grid min-w-0 grid-rows-subgrid">
               {stars !== undefined && starFilter ? (
                 <a
                   href={starFilter.href(stars)}
@@ -147,14 +154,14 @@ export function WorkRatingDistribution({
                   data-star-band={stars}
                   className={cn(
                     grid,
-                    'group min-h-10 rounded-md px-2 underline-offset-4 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring',
-                    active && 'bg-muted',
+                    'group rounded-md py-1 underline-offset-4 hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring',
+                    active && 'bg-muted underline',
                   )}
                 >
-                  {row}
+                  {content}
                 </a>
               ) : (
-                <div className={grid}>{row}</div>
+                <div className={grid}>{content}</div>
               )}
             </li>
           );
