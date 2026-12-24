@@ -1,7 +1,17 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createRealmEntryCommands, type RealmEntryCommands } from './realm-entry/commands';
 import { RealmEntryControls } from './realm-entry/controls';
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  Fragment,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useQuery, QueryClient, QueryClientContext } from '@tanstack/react-query';
 import { AnonymousSessionContext, sessionQuery } from '../session/query';
 import { personalRead } from '../kernel/query';
@@ -39,6 +49,22 @@ import {
 } from './discovery-personal-state';
 
 const previewClient = new QueryClient();
+// Closing discards both unsaved drafts. The page keeps its command receipts and pending locks.
+function PersonalDisclosure({ label, children }: { label: string; children: ReactNode }) {
+  const [edit, setEdit] = useState(0);
+  return (
+    <details
+      className="space-y-3"
+      onToggle={(event) => {
+        if (!event.currentTarget.open) setEdit((previous) => previous + 1);
+      }}
+    >
+      <NativeDisclosureSummary className="w-fit text-sm text-muted-foreground">{label}</NativeDisclosureSummary>
+      <Fragment key={edit}>{children}</Fragment>
+    </details>
+  );
+}
+
 const registries = new WeakMap<
   QueryClient,
   { id: string; commands: ReturnType<typeof createDiscoveryCommandRegistry> }
@@ -600,10 +626,9 @@ export function useDiscoveryPersonalResults(input: {
     const canRate = vote.state === 'ready' && target.vote.state !== 'unavailable';
     if (!canEditEntry && !canRate) return null;
     return (
-      <details className="space-y-3">
-        <NativeDisclosureSummary className="w-fit text-sm text-muted-foreground">
-          {canEditEntry ? m.collection_viewer_heading({}, options) : m.subject_rating_control_label({}, options)}
-        </NativeDisclosureSummary>
+      <PersonalDisclosure
+        label={canEditEntry ? m.collection_viewer_heading({}, options) : m.subject_rating_control_label({}, options)}
+      >
         <DiscoveryPersonalControls
           key={`entry:${value.observation.scope.page}:${target.rowKey}`}
           page={value.page}
@@ -650,7 +675,7 @@ export function useDiscoveryPersonalResults(input: {
             );
           }}
         />
-      </details>
+      </PersonalDisclosure>
     );
   };
   const currentRecovery = recovery?.owner === episode && episode.active ? recovery : undefined;

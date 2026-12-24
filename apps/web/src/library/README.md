@@ -22,6 +22,10 @@ title, saved status and available update time. Selecting a new status here creat
 commits it against the displayed revision and incarnation. A changed account, Subject or access retires old
 controls. An uncertain write can retry only its original request.
 
+The shelf row menu can change a confirmed private status immediately. For a public or unknown audience,
+open the row's status management page to read the record and review the audience before saving. Shelf
+selection review shows the audience beside each known status. Bulk status changes preserve each audience.
+
 [Status history](../../../../docs/library-entry-state-history.md#web-receiving) and other actions belong here.
 Removal requires confirmation for the displayed status. Offer Undo only for an admitted receipt. Progress,
 copies and notes have their own controls and remain unchanged by status edits.

@@ -142,12 +142,12 @@ bunTest.serial(
     ]);
     expect(await page([original])).toMatchObject({ state: 'current', rows: [{ entry: { entryState: 'planned' } }] });
     await fixture.database.admin.query(
-      "UPDATE library.entry SET state='paused',revision=2 WHERE account_id=$1 AND subject_id=$2",
+      "UPDATE library.entry SET state='paused',audience='public',revision=2 WHERE account_id=$1 AND subject_id=$2",
       [owner.accountId, survivor],
     );
     expect(await page([survivor])).toMatchObject({
       state: 'current',
-      rows: [{ entry: { state: 'present', entryState: 'paused', revision: 2 } }],
+      rows: [{ entry: { state: 'present', entryState: 'paused', audience: 'public', revision: 2 } }],
     });
     await vote(survivor, 0);
     expect(await page([original, survivor])).toMatchObject({

@@ -14,6 +14,7 @@ export type ViewerEntryFact =
       state: 'present';
       incarnationId: string | null;
       entryState: string | null;
+      audience: 'public' | 'private';
       revision: number;
       bookCompleted?: true;
     }>

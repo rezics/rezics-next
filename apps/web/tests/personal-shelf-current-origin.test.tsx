@@ -54,6 +54,7 @@ function deferred<T>() {
 function response(subject: string): PersonalLibraryCurrentRead {
   const entry = (n: number): PersonalLibraryEntry => ({
     subjectId: id(n),
+    audience: 'private' as const,
     state: n === 3 ? 'completed' : 'planned',
     revision: 7,
     incarnationId: id(90 + n),

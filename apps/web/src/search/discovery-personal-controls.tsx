@@ -1,4 +1,5 @@
-import { useEffect, useId, useState, useSyncExternalStore } from 'react';
+import { useId, useState, useSyncExternalStore } from 'react';
+import { RecordAudienceField, useRecordDefault, type RecordAudience } from '../library/record-audience';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import type { SubjectLibraryMutation, SubjectLibraryMutationResponse } from '../library/subject-slot';
@@ -48,16 +49,25 @@ export function DiscoveryPersonalControls({
   const hydrated = useSyncExternalStore(subscribeBrowser, browserSnapshot, serverSnapshot);
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const id = useId();
-  const currentState = target.entry.state === 'present' ? target.entry.entryState : null;
+  const preference = useRecordDefault('state');
+  const existing = target.entry.state === 'present' ? target.entry : null;
   const choices = capability.state === 'ready' ? capability.states : [];
-  const initial = choices.some((choice) => choice.id === currentState) ? currentState! : (choices[0]?.id ?? '');
-  const [draft, setDraft] = useState(initial);
-  const draftOwner = JSON.stringify([target.rowKey, target.subjectId, target.entry, locale, choices]);
-  useEffect(() => setDraft(initial), [page, draftOwner, initial]);
+  const initial = choices.find((choice) => choice.id === existing?.entryState)?.id ?? '';
+  const owner = JSON.stringify([target.rowKey, target.subjectId, target.entry, locale, choices]);
+  const [draft, setDraft] = useState<{
+    page: DiscoveryPersonalPage;
+    owner: string;
+    state: string;
+    audience: RecordAudience;
+  } | null>(null);
+  if (draft && (draft.page !== page || draft.owner !== owner)) setDraft(null);
+  const selected = draft?.state ?? initial;
+  const audience = draft?.audience ?? existing?.audience ?? preference;
+  const changed = !!selected && (existing?.entryState !== selected || existing?.audience !== audience);
   const accepts = locale === page.locale && page.accepts(target);
   const state = accepts ? page.state(target.rowKey, 'entry') : 'retired';
   const current = page.current() && accepts;
-  const active = hydrated && current && state !== 'pending';
+  const active = hydrated && !suppressed && current && state !== 'pending';
 
   const notice = (() => {
     switch (state) {
@@ -86,8 +96,14 @@ export function DiscoveryPersonalControls({
     );
   if (capability.state !== 'ready' || target.entry.state === 'unavailable') return null;
   const save = () => {
-    if (!active || !capability.save || !choices.some((choice) => choice.id === draft)) return;
-    void changeDiscoveryEntry({ page, rowKey: target.rowKey, capability, action: { state: draft }, write });
+    if (!active || !changed || !capability.save || !choices.some((choice) => choice.id === selected)) return;
+    void changeDiscoveryEntry({
+      page,
+      rowKey: target.rowKey,
+      capability,
+      action: { state: selected, audience },
+      write,
+    });
   };
   return (
     <form
@@ -108,20 +124,30 @@ export function DiscoveryPersonalControls({
           <div className="flex flex-wrap gap-2">
             <Select
               disabled={!hydrated}
-              value={(suppressed ? '' : draft) === '' ? null : suppressed ? '' : draft}
-              onValueChange={(nextSelectValue) => {
-                if (active) setDraft(nextSelectValue ?? '');
+              items={choices.map((choice) => ({ value: choice.id, label: choice.label.text }))}
+              value={suppressed || !selected ? null : selected}
+              onValueChange={(next, details) => {
+                if (active && next && details.reason === 'item-press') setDraft({ page, owner, state: next, audience });
               }}
             >
               <SelectTrigger
                 id={id}
-                className="min-w-0 w-auto flex-1"
+                data-discovery-entry-state=""
+                className="min-w-0 w-auto flex-[1_1_8rem]"
                 aria-disabled={!active}
                 onKeyDown={(event) => {
                   if (!active && event.key !== 'Tab' && event.key !== 'Escape') event.preventDefault();
                 }}
               >
-                <SelectValue />
+                <SelectValue
+                  placeholder={
+                    suppressed
+                      ? undefined
+                      : existing
+                        ? m.library_other({}, options)
+                        : m.library_subject_add({}, options)
+                  }
+                />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -134,8 +160,20 @@ export function DiscoveryPersonalControls({
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <Button type="submit" variant="outline" disabled={!hydrated} aria-disabled={!active}>
-              {m.library_subject_save({}, options)}
+            {!suppressed && (
+              <RecordAudienceField
+                label={m.library_subject_entry_visibility({}, options)}
+                value={audience}
+                disabled={!active}
+                onChange={(next) => {
+                  if (active) setDraft({ page, owner, state: selected, audience: next });
+                }}
+              />
+            )}
+            <Button type="submit" variant="outline" disabled={!hydrated} aria-disabled={!active || !changed}>
+              {audience === 'public' && !suppressed
+                ? m.library_subject_entry_save_public({}, options)
+                : m.library_subject_save({}, options)}
             </Button>
           </div>
         </>
@@ -189,7 +227,7 @@ export function DiscoveryScoreControls({
   const hydrated = useSyncExternalStore(subscribeBrowser, browserSnapshot, serverSnapshot);
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const state = page.accepts(target) && locale === page.locale ? page.state(target.rowKey, 'vote') : 'retired';
-  const current = hydrated && page.current() && page.accepts(target) && locale === page.locale;
+  const current = hydrated && !suppressed && page.current() && page.accepts(target) && locale === page.locale;
   const notice =
     state === 'pending'
       ? m.discovery_personal_pending({}, options)

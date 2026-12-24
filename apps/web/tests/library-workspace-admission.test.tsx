@@ -420,6 +420,7 @@ function shelfResponse(subject: string): PersonalLibraryCurrentRead {
       entries: [
         {
           subjectId: id(1),
+          audience: 'private' as const,
           state: 'planned',
           revision: 7,
           incarnationId: id(90),

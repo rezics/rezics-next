@@ -276,7 +276,13 @@ function fixture(registry = createDiscoveryCommandRegistry()) {
         rowKey: 'row',
         originalSubjectId: 'original',
         subjectId: 'resolved',
-        entry: { state: 'present', entryState: 'planned', revision: 7, incarnationId: 'incarnation' },
+        entry: {
+          state: 'present',
+          audience: 'private' as const,
+          entryState: 'planned',
+          revision: 7,
+          incarnationId: 'incarnation',
+        },
         vote: {
           state: 'present',
           questionId: 'question',
@@ -325,19 +331,31 @@ test('native entry inputs preserve incarnation/revision, absent entries and inde
     incarnationId: 'incarnation',
     idempotencyKey: 'key',
   });
+  expect(discoveryEntryInput(target, capability, { state: 'planned', audience: 'private' }, 'key')).toBeUndefined();
+  expect(discoveryEntryInput(target, capability, { state: 'planned', audience: 'public' }, 'key')).toMatchObject({
+    state: 'planned',
+    audience: 'public',
+    revision: 7,
+    incarnationId: 'incarnation',
+  });
   target.entry = { state: 'absent' };
-  expect(discoveryEntryInput(target, capability, { state: 'completed' }, 'key')).toEqual({
+  expect(discoveryEntryInput(target, capability, { state: 'completed', audience: 'private' }, 'key')).toEqual({
     intent: 'entry',
     subjectId: 'resolved',
     action: 'save',
     state: 'completed',
+    audience: 'private',
     idempotencyKey: 'key',
   });
   expect(discoveryEntryInput(target, capability, { remove: true }, 'key')).toBeUndefined();
-  expect(discoveryEntryInput(target, capability, { state: 'foreign-profile' }, 'key')).toBeUndefined();
+  expect(
+    discoveryEntryInput(target, capability, { state: 'foreign-profile', audience: 'private' }, 'key'),
+  ).toBeUndefined();
   for (const state of ['unknown', 'signed-out', 'unsupported', 'concealed', 'unavailable'] as const)
-    expect(discoveryEntryInput(target, { state }, { state: 'planned' }, 'key')).toBeUndefined();
-  expect(discoveryEntryInput(target, { ...capability, save: false }, { state: 'planned' }, 'key')).toBeUndefined();
+    expect(discoveryEntryInput(target, { state }, { state: 'planned', audience: 'private' }, 'key')).toBeUndefined();
+  expect(
+    discoveryEntryInput(target, { ...capability, save: false }, { state: 'planned', audience: 'private' }, 'key'),
+  ).toBeUndefined();
 });
 
 test('known rejection preserves facts; uncertainty retires them once and never resends', async () => {
@@ -348,7 +366,7 @@ test('known rejection preserves facts; uncertainty retires them once and never r
       page: f.page,
       rowKey: 'row',
       capability,
-      action: { state: 'completed' },
+      action: { state: 'completed', audience: 'private' },
       write: async () => ({ result }),
     });
   expect(await run('conflict')).toBe('rejected');
@@ -585,7 +603,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
         rowKey: discoveryKey(hit),
         subjectId: hit.key.id,
         resolvedSubjectId: hit.key.id,
-        entry: { state: 'present', entryState: 'planned', revision: 7, incarnationId },
+        entry: { state: 'present', audience: 'private' as const, entryState: 'planned', revision: 7, incarnationId },
         vote: {
           state: 'present',
           questionId: QUESTION,
@@ -666,16 +684,23 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
           </QueryClientProvider>,
         ),
       );
-      expect(host.querySelectorAll('[role=combobox]')).toHaveLength(2);
+      expect(host.querySelectorAll('[data-discovery-entry-state]')).toHaveLength(2);
       await openEditor();
       expect(host.querySelector('[data-slot=rating-control-value]')?.textContent).toContain('0');
       const select = host.querySelector<HTMLButtonElement>('[role=combobox]')!;
       expect(select.getAttribute('aria-disabled')).toBe('false');
       const submit = host.querySelector<HTMLButtonElement>('button[type=submit]')!;
+      await act(async () => host.querySelector('form')!.requestSubmit());
+      expect(entrySender).not.toHaveBeenCalled();
+      await chooseSelect(
+        host.querySelectorAll('[data-slot=discovery-personal-controls] [role=combobox]')[1]!,
+        'Public',
+      );
+      expect(submit.textContent).toContain('public');
       submit.focus();
       window.scrollTo(0, 210);
       await act(async () => host.querySelector('form')!.requestSubmit());
-      expect(host.querySelectorAll('[role=combobox]')[1]!.getAttribute('aria-disabled')).toBe('true');
+      expect(host.querySelectorAll('[data-discovery-entry-state]')[1]!.getAttribute('aria-disabled')).toBe('true');
       const tab = new window.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
       select.dispatchEvent(tab);
       expect(tab.defaultPrevented).toBe(false);
@@ -685,7 +710,13 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
       await act(async () => clear.click());
       expect([entrySender.mock.calls[0]?.[0], voteSender.mock.calls[0]?.[0]]).toMatchObject([
         {
-          data: { expectedReader: reader, expectedCredential: credential, state: 'planned', revision: 7 },
+          data: {
+            expectedReader: reader,
+            expectedCredential: credential,
+            state: 'planned',
+            audience: 'public',
+            revision: 7,
+          },
           headers: { 'X-CSRF-Token': credential },
         },
         {
@@ -701,7 +732,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
       expect(readSender.mock.calls[0]?.[0]?.headers).toEqual({ 'X-CSRF-Token': credential });
       await act(async () => entry.resolve({ result: 'saved' }));
       expect(reads).toBe(1);
-      expect(host.querySelectorAll('[role=combobox]')).toHaveLength(0);
+      expect(host.querySelectorAll('[data-discovery-entry-state]')).toHaveLength(0);
       expect(host.querySelector('[data-slot=rating-control-value]')).toBeNull();
       await act(async () => vote.resolve('rejected'));
       expect(reads).toBe(2);
@@ -710,7 +741,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
           if (outcome === 'throw') refresh.reject(new TypeError('aggregate response lost'));
           else refresh.resolve({ state: { status: 'unavailable' }, capabilities: null });
         });
-        expect(host.querySelectorAll('[role=combobox]')).toHaveLength(0);
+        expect(host.querySelectorAll('[data-discovery-entry-state]')).toHaveLength(0);
         expect(host.textContent).not.toContain('Planned');
         expect(host.querySelectorAll('[data-discovery-personal-row]')).toHaveLength(2);
         const retry = host.querySelector<HTMLButtonElement>('[data-discovery-read-retry]')!;
@@ -727,7 +758,13 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
       const fresh = structuredClone(page);
       if (fresh.viewerFacts?.state === 'current')
         for (const row of fresh.viewerFacts.rows)
-          row.entry = { state: 'present', entryState: 'completed', revision: 8, incarnationId };
+          row.entry = {
+            state: 'present',
+            audience: 'private' as const,
+            entryState: 'completed',
+            revision: 8,
+            incarnationId,
+          };
       const settlement: DiscoveryBoundPage =
         outcome === 'ready'
           ? { state: { status: 'ready', page: fresh }, capabilities: bound.capabilities }
@@ -747,7 +784,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
       }
       expect(window.scrollY).toBe(210);
       expect(window.location.pathname + window.location.search + window.location.hash).toBe(returnTo);
-      expect(host.querySelectorAll('[role=combobox]')).toHaveLength(outcome === 'ready' ? 2 : 0);
+      expect(host.querySelectorAll('[data-discovery-entry-state]')).toHaveLength(outcome === 'ready' ? 2 : 0);
       refresh = deferred<DiscoveryBoundPage>();
       await act(async () =>
         root.render(
@@ -778,11 +815,11 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
           ),
         );
         expect(signals[beforeCancel]!.aborted).toBe(true);
-        expect(host.querySelectorAll('[role=combobox]')).toHaveLength(0);
+        expect(host.querySelectorAll('[data-discovery-entry-state]')).toHaveLength(0);
         await act(async () => retiredRead.resolve(bound));
-        expect(host.querySelectorAll('[role=combobox]')).toHaveLength(0);
+        expect(host.querySelectorAll('[data-discovery-entry-state]')).toHaveLength(0);
         await act(async () => refresh.resolve(replacement));
-        expect(host.querySelectorAll('[role=combobox]')).toHaveLength(2);
+        expect(host.querySelectorAll('[data-discovery-entry-state]')).toHaveLength(2);
       } else {
         await act(async () =>
           client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null }),
@@ -792,7 +829,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
           if (outcome === 'throw') refresh.reject(new TypeError('retired aggregate failure'));
           else refresh.resolve(bound);
         });
-        expect(host.querySelectorAll('[role=combobox]')).toHaveLength(0);
+        expect(host.querySelectorAll('[data-discovery-entry-state]')).toHaveLength(0);
         expect(window.document.activeElement).not.toBe(cancelling);
         expect(window.scrollY).toBe(210);
         expect(host.textContent).not.toContain('Planned');

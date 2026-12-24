@@ -168,6 +168,7 @@ function entryFingerprint(prepared: PreparedViewerFacts, rows: readonly EntryRow
         selected?.subjectId ?? null,
         selected?.incarnationId ?? null,
         selected?.state ?? null,
+        selected?.audience ?? null,
         selected ? Number(selected.revision) : null,
         selected?.profilePin ?? null,
       ];
@@ -289,6 +290,8 @@ export async function readViewerFacts(
   const canonicalIds = targets as string[];
   const entryIds = [...new Set([...prepared.rows.map((row) => row.subjectId), ...canonicalIds])];
   const entryRows = prepared.canReadEntries ? await readEntries(client, prepared, entryIds) : [];
+  if (entryRows.some((entry) => entry.audience !== 'private' && entry.audience !== 'public'))
+    return unavailable('currentness');
   const entries = new Map(entryRows.map((row) => [row.subjectId, row]));
 
   const native = nativeStages.get(prepared);
@@ -325,6 +328,7 @@ export async function readViewerFacts(
               state: 'present',
               incarnationId: row.incarnationId,
               entryState: row.state,
+              audience: row.audience === 'public' ? 'public' : 'private',
               revision: Number(row.revision),
             } as const;
           })()

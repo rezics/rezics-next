@@ -553,6 +553,11 @@ controls for correction before a new result traversal.
 
 ## Personal entry and score recovery
 
+The Library disclosure edits status and rating separately. Use each current private fact's own audience.
+Only an absent record starts from the corresponding preference. Selecting a state or score holds that
+choice for review. Name public saves explicitly. Saving an unchanged fact issues no command. Closing the
+disclosure discards unsaved choices and keeps pending commands with their original page.
+
 Entry and score settlement retires private facts immediately after successful or uncertain delivery, then waits for
 already-dispatched independent command families before one complete aggregate read. Failed or unavailable reads
 retain only still-lawful public summaries and expose a deliberate read retry under the same executed request. Retry

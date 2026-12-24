@@ -79,7 +79,7 @@ function targetKey(target: DiscoveryPersonalTarget): string {
     target.originalSubjectId,
     target.subjectId,
     entry.state,
-    entry.state === 'present' ? [entry.incarnationId, entry.entryState, entry.revision] : null,
+    entry.state === 'present' ? [entry.incarnationId, entry.entryState, entry.audience, entry.revision] : null,
     vote.state,
     vote.state !== 'unavailable' ? [vote.questionId, vote.questionRevision] : vote.reason,
     vote.state === 'present' ? [vote.units, vote.revision, vote.audience] : null,

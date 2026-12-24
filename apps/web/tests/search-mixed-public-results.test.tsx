@@ -124,7 +124,13 @@ function mixedPage(): DiscoveryPage {
       subjectId: hit.key.id,
       entry:
         index === 0
-          ? { state: 'present' as const, incarnationId: hit.key.id, entryState: 'in_progress', revision: 1 }
+          ? {
+              state: 'present' as const,
+              incarnationId: hit.key.id,
+              audience: 'private' as const,
+              entryState: 'in_progress',
+              revision: 1,
+            }
           : { state: 'absent' as const },
       vote:
         index === 0
