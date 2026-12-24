@@ -14,12 +14,21 @@ async function load<T>(path: string): Promise<T> {
   if (!response.ok) throw new Error(path + ' ' + response.status);
   return (await response.json()) as T;
 }
-type Story = { id: string; name: string; title: string; type: string; importPath: string; tags?: string[] };
+type Story = {
+  id: string;
+  name: string;
+  title: string;
+  type: string;
+  importPath: string;
+  componentPath?: string;
+  tags?: string[];
+};
 type Picked = Pick<Story, 'id' | 'name' | 'title'> & {
   catalogue: string;
   journey: string;
   url: string;
   source: string;
+  component?: string;
   callers?: string[];
 };
 type RouteLead = { source: string; route: string; owner: string };
@@ -29,7 +38,7 @@ const inventory = process.argv[3];
 if (inventory) {
   const [header, ...rows] = readFileSync(inventory, 'utf8').trimEnd().split('\n');
   const fields = header!.split('\t');
-  for (const name of ['source', 'route', 'owner', 'kind', 'example leads', 'other caller samples']) {
+  for (const name of ['source', 'route', 'owner', 'kind', 'callers', 'example leads', 'other caller samples']) {
     if (!fields.includes(name)) throw new Error('Expected a design-inventory TSV with ' + name);
   }
   for (const row of rows) {
@@ -38,6 +47,12 @@ if (inventory) {
     const source = field('source');
     if (field('kind') === 'story' && field('other caller samples'))
       callers.set(source, field('other caller samples').split(' '));
+    if (source.endsWith('.tsx') && field('kind') !== 'story') {
+      const uses = field('callers')
+        .split(' ')
+        .filter((path) => path && !path.includes('/stories/') && !path.endsWith('.stories.tsx'));
+      callers.set(source, uses.slice(0, 6));
+    }
     if (field('kind') === 'component' && field('route') && !field('example leads'))
       routes.push({ source, route: field('route'), owner: field('owner') });
   }
@@ -54,12 +69,15 @@ await Promise.all(
       (s) => s.type === 'story' && !s.tags?.includes('interaction') && (!s.tags || s.tags.includes('dev')),
     );
     if (!stories.length) throw new Error('Empty catalogue ' + catalogue);
-    for (const { id, title, name, importPath } of stories) {
+    for (const { id, title, name, importPath, componentPath } of stories) {
       const journey = catalogue + '/' + title.split('/').slice(0, 2).join('/');
       const source = join(workspace, importPath);
+      // Other imports of the story (icons, headings) may have entirely unrelated callers.
+      const component = componentPath && join(workspace, componentPath);
       candidates.push({
         source,
-        callers: callers.get(source),
+        component,
+        callers: callers.get(component || source),
         catalogue,
         journey,
         id,

@@ -43,7 +43,9 @@ out of the draw.
 
 To include callers and entry points in the same batch, pass the TSV from [the source inventory](#trace-routes-and-callers)
 as the second argument after the draw size. The draw lists caller leads for each story and separately samples
-a route without a detected example. Verify these leads against current source. A story helper or a dynamic path
+a route without a detected example. When Storybook identifies a component, the caller list follows that
+component. An empty list invites a check for an unused demonstration or indirect use through a wrapper.
+Verify these leads against current source. A story helper or a dynamic path
 can hide an existing example. A route stays with its product owner alongside their other findings.
 
 Treat the grouping as a lead. A rename can create a fresh ticket, a broad section can hide multiple
