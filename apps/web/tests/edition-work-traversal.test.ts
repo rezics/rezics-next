@@ -98,9 +98,10 @@ test('edition-to-work and work-to-editions use the current released template, ca
     for (const view of ['overview', 'relations'] as const) {
       const document = resolveView(profile, target, view)!.document;
       const plan = planReads(platformRegistry, document, { subject: traversalSubjects.edition.id });
-      expect(
-        Object.values(plan.reads).some((read) => read.kind === 'relations' && read.property === 'schema:exampleOfWork'),
-      ).toBe(true);
+      const source = plan.reads[plan.nodes['edition-work']!];
+      expect(source).toMatchObject(
+        view === 'overview' ? { kind: 'subject' } : { kind: 'relations', property: 'schema:exampleOfWork' },
+      );
       expect(Object.values(plan.reads).length).toBeLessThanOrEqual(16);
       expect(Object.values(plan.reads).reduce((sum, read) => sum + readCost(read), 0)).toBeLessThanOrEqual(128);
     }
@@ -201,8 +202,8 @@ test('actual full-view loading keeps sibling groups unrequested and uses only se
 test('hidden targets have no successful raw-ID link; missing sources and current refusals stay unavailable', async () => {
   const html = render(traversalPage('hidden', 'relations'), 'hidden', 'relations');
   expect(html).not.toContain(`/subjects/${traversalSubjects.work.id}`);
-  const unavailable = render(traversalPage('unavailable'), 'unavailable');
-  expect(unavailable).toContain('data-state="failed"');
+  const unavailable = render(traversalPage('unavailable', 'relations'), 'unavailable', 'relations');
+  expect(unavailable).toContain('This section could not be loaded.');
   expect(unavailable).not.toContain(`/subjects/${traversalSubjects.work.id}`);
   for (const status of [403, 404, 409, 503]) {
     const page = traversalPage('creator', 'works', {
@@ -419,25 +420,25 @@ test('the remaining edition story transports retain ready, hidden-target and gen
   const client = createKernelClient('http://kernel.local', { fetch: createStoryRecordedKernelFetch() });
   for (const scenario of ['edition', 'hidden', 'unavailable'] as const) {
     expect((await loadSubject(client, traversalSubjects[scenario].id, 'en')).kind).toBe('subject');
-    const loaded = await loadSubjectPage(client, traversalSubjects[scenario].id, undefined, 'en', {
+    const view = scenario === 'unavailable' ? 'relations' : undefined;
+    const loaded = await loadSubjectPage(client, traversalSubjects[scenario].id, view, 'en', {
       realm: traversalRealm,
     });
     if (loaded.kind !== 'page') throw new Error('Expected the actual edition story page');
-    const html = render(loaded.page, scenario);
+    const html = render(loaded.page, scenario, view);
     const relation = group(loaded.page, 'edition-work').result;
     expect(relation.status).toBe(scenario === 'unavailable' ? 503 : 200);
     if (scenario === 'edition') {
       expect(html).toContain(`/subjects/${traversalSubjects.work.id}/the-harbour?realm=${traversalRealm}`);
     } else {
       expect(html).not.toContain(`/subjects/${traversalSubjects.work.id}`);
-      const section = html.match(/<section\b[^>]*aria-labelledby="edition-work-title"[^>]*>/)?.[0];
-      expect(section).toBeDefined();
-      expect(section?.includes('data-state="failed"')).toBe(scenario === 'unavailable');
+      if (scenario === 'hidden') expect(html).toContain('Work context is hidden.');
+      else expect(html).toContain('data-node="edition-work"');
     }
   }
 });
 
-test('all seven current edition stories retain their own canonical subject and requested view before page loading', async () => {
+test('edition stories retain their own canonical subject and requested view before page loading', async () => {
   const { createStoryRecordedKernelFetch } = await import('../src/kernel/fake');
   const { loadSubject } = await import('../src/subject/load-subject');
   const { canonicalRedirect, subjectUrlForView } = await import('../src/subject/subject-href');
@@ -448,7 +449,7 @@ test('all seven current edition stories retain their own canonical subject and r
     ['work', 'the-harbour', 'editions'],
     ['creator', 'ada-harbour', 'works'],
     ['hidden', 'an-edition-with-an-unresolved-work', undefined],
-    ['unavailable', 'an-edition-awaiting-its-source', undefined],
+    ['unavailable', 'an-edition-awaiting-its-source', 'relations'],
     ['conflict', 'ada-harbour', 'works'],
   ] as const) {
     const subject = traversalSubjects[scenario];

@@ -142,6 +142,7 @@ async function rateSubjectWithoutScript() {
       publicQuestionReads.map(({ authorization, responseStatus }) => [Boolean(authorization), responseStatus]),
     ).toEqual([[false, 200]]);
     expect(documentRequests.some(({ url }) => url === votePath)).toBe(false);
+    await noScriptPage.locator('#book-ratings-and-reviews summary').first().click();
     const rating = bookRating(noScriptPage);
     const noScriptForm = rating.locator('noscript form');
     expect(await noScriptForm.count(), (await rating.innerText()).slice(0, 300)).toBe(1);
@@ -172,11 +173,13 @@ async function rateSubject() {
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await page.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
+  const disclosure = page.locator('#book-ratings-and-reviews summary').first();
+  await disclosure.press('Enter');
   const rating = bookRating(page);
   const star = rating.getByRole('button', { name: 'Rate 4 out of 5 stars', exact: true });
   const cover = page.locator('[data-slot="book-cover-rail"] [data-slot="rating-control-reserved"]');
   const coverStar = cover.getByRole('button', { name: 'Rate 4 out of 5 stars', exact: true });
-  const score = 'Your rating: 8 out of 10';
+  const score = 'Your rating: 4.00';
   await browserExpect(star).toHaveAttribute('aria-pressed', 'false');
   const saveOffset = (await stack.sampleKernelRequests()).length;
   await coverStar.press('Enter');
@@ -191,6 +194,7 @@ async function rateSubject() {
   expect((await stack.kernel(votePath, undefined, 'bob')).status).toBe(404);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  await disclosure.press('Enter');
   await browserExpect(star).toHaveAttribute('aria-pressed', 'true');
   await browserExpect(cover).toContainText(score);
   await browserExpect(coverStar).toHaveAttribute('aria-pressed', 'true');

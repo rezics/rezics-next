@@ -1,3 +1,4 @@
+import { relationTargetHref } from './edition-work';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChevronRight } from 'lucide-react';
 import { sourceFact } from '../catalogue/source-fields';
@@ -468,6 +469,7 @@ function LinkSection(
   forward: boolean,
   propertyView?: string,
 ) {
+  const literary = useContext(ReadingDomainContext) === 'book';
   const state = useOverview(props.id);
   if (!state?.value.subject) return null;
   const { value, section } = state;
@@ -550,6 +552,38 @@ function LinkSection(
       >
         <p role="status">{m.library_copy_reading_context_withheld({}, { locale: value.locale as never })}</p>
       </Preview>
+    );
+  }
+  // Only a complete, unqualified parent can trade its card for a single bibliographic link.
+  const parent = found.items[0];
+  if (
+    literary &&
+    forward &&
+    props.property === 'schema:exampleOfWork' &&
+    found.count?.relation === 'exact' &&
+    found.count.value === 1 &&
+    found.items.length === 1 &&
+    parent?.label.text &&
+    !parent.gated &&
+    !parent.qualified?.length
+  ) {
+    return (
+      <section data-slot={slot} aria-labelledby={id + '-title'} className="flex min-w-0 items-baseline gap-3">
+        <h2 id={id + '-title'} className="text-sm font-medium text-muted-foreground" lang={text.lang}>
+          {text.text || title}
+        </h2>
+        <div data-statement={parent.statement} className="min-w-0 wrap-anywhere">
+          <value.link
+            className="ui-touch-target font-medium focus-visible:outline-2 focus-visible:outline-ring"
+            href={relationTargetHref({ id: parent.id, label: parent.label.text }, value.locale, value.context)}
+          >
+            <bdi className="underline underline-offset-4" lang={parent.label.lang}>
+              {parent.label.text}
+            </bdi>
+            <ChevronRight aria-hidden="true" className="ms-1 inline size-4 text-muted-foreground rtl:rotate-180" />
+          </value.link>
+        </div>
+      </section>
     );
   }
   const listed = { ...found, items: datedItems(found.items, value.locale) };

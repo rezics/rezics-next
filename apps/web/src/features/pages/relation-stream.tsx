@@ -846,6 +846,7 @@ function StreamState({
         visiblePage.read.kind === 'links' &&
         visiblePage.read.property === editionProperty ? (
         <EditionList
+          openExactEditions
           key={sectionIncarnation(visiblePage)}
           work={value.subject}
           body={visiblePage.body}
@@ -858,6 +859,12 @@ function StreamState({
         />
       ) : items.length ? (
         <CoverList
+          openExactEditions={
+            view === 'editions' &&
+            visiblePage?.ok === true &&
+            visiblePage.read.kind === 'links' &&
+            visiblePage.read.property === editionProperty
+          }
           items={items}
           value={value}
           label={title}

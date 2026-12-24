@@ -582,6 +582,11 @@ function subjectHeader(
         menu={options.bookLead.menu}
         identity={
           <>
+            {options.bookLead.edition && (
+              <p className="text-sm font-medium text-muted-foreground">
+                {m.bd_list_edition({}, { locale: options.locale as never })}
+              </p>
+            )}
             <h1
               lang={label.lang}
               className={cn(

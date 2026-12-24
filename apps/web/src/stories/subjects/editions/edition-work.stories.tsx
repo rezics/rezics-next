@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { traversalRealm, traversalSubjects, type TraversalScenario } from '../../../kernel/fake/edition-work';
 import { subjectViewHref } from '../../../subject/subject-href';
+import { openResourceDetails } from '../../support/resource-details';
 import { PageStory, pageReady } from '../../page';
 import { m } from '../../../paraglide/messages.js';
 
@@ -19,8 +20,26 @@ function Journey({ scenario, view = 'overview' }: { scenario: TraversalScenario;
   );
   return <PageStory visitor="Signed Out" path={path} />;
 }
+function identifyWork(scenario: 'edition' | 'namesake'): NonNullable<Story['play']> {
+  return async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const work = traversalSubjects[scenario === 'edition' ? 'work' : 'original'];
+    await expect(
+      await canvas.findByRole('heading', { level: 1, name: traversalSubjects[scenario].label }),
+    ).toBeVisible();
+    const parent = await canvas.findByRole('link', { name: work.label });
+    await expect(parent).toHaveAttribute('href', expect.stringContaining('/subjects/' + work.id + '/'));
+    await expect(parent).toHaveAttribute('href', expect.stringContaining('realm=' + traversalRealm));
+  };
+}
+export const SameTitle: Story = {
+  name: 'Distinguish a long edition title from the identically named work',
+  render: () => <Journey scenario="namesake" />,
+  play: identifyWork('namesake'),
+};
 export const Edition: Story = {
-  play: pageReady,
+  play: identifyWork('edition'),
   render: () => <Journey scenario="edition" />,
 };
 export const Work: Story = {
@@ -28,7 +47,9 @@ export const Work: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: traversalSubjects.work.label })).toBeVisible();
-    const lastEdition = await canvas.findByRole('link', { name: 'Edition 12' });
+    const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
+    const details = await openResourceDetails(menu, m.subject_details());
+    const lastEdition = await details.findByRole('link', { name: 'Edition 12' });
     await expect(lastEdition).toBeVisible();
     const preview = lastEdition.closest('section') as HTMLElement;
     await expect(within(preview).getAllByRole('article')).toHaveLength(12);
@@ -37,6 +58,7 @@ export const Work: Story = {
       'href',
       expect.stringContaining(`/subjects/${traversalSubjects.work.id}/the-harbour/editions?realm=${traversalRealm}`),
     );
+    await userEvent.keyboard('{Escape}');
   },
   render: () => <Journey scenario="work" />,
 };
@@ -44,17 +66,21 @@ export const EditionsOverTwelve: Story = {
   render: () => <Journey scenario="work" view="editions" />,
   play: async (context) => {
     await pageReady(context);
-    await within(context.canvasElement).findByText('Edition 12');
+    await within(context.canvasElement).findByRole('link', { name: 'Edition 12' });
     const stream = context.canvasElement.querySelector('[data-node="editions"]') as HTMLElement;
+    const first = within(stream).getByRole('link', { name: traversalSubjects.edition.label });
+    await expect(first).toHaveAttribute('target', '_blank');
+    const address = new URL(first.getAttribute('href')!, window.location.origin);
+    await expect(address.searchParams.get('via')).toContain('/editions?realm=' + traversalRealm);
     const moreEditions = m.subject_section_more({ label: 'Editions' });
-    await expect(within(stream).queryByText('Edition 15')).toBeNull();
+    await expect(within(stream).queryByRole('link', { name: 'Edition 15' })).toBeNull();
     await expect(within(stream).getByRole('link', { name: moreEditions })).toHaveAttribute(
       'href',
       expect.stringContaining(`node=editions&cursor=fixture-editions-next&realm=${traversalRealm}`),
     );
     await userEvent.click(within(stream).getByRole('link', { name: moreEditions }));
-    await expect(await within(stream).findByText('Edition 15')).toBeVisible();
-    await expect(within(stream).getByText('Edition 12')).toBeVisible();
+    await expect(await within(stream).findByRole('link', { name: 'Edition 15' })).toBeVisible();
+    await expect(within(stream).getByRole('link', { name: 'Edition 12' })).toBeVisible();
     await expect(stream.querySelector('[data-slot="continue-group"]')).toBeNull();
   },
 };
@@ -85,8 +111,13 @@ export const HiddenTarget: Story = {
   render: () => <Journey scenario="hidden" />,
 };
 export const SourceUnavailable: Story = {
-  play: pageReady,
-  render: () => <Journey scenario="unavailable" />,
+  play: async (context) => {
+    await pageReady(context);
+    const work = await within(context.canvasElement).findByRole('region', { name: m.subject_work() });
+    await expect(within(work).getByText(m.subject_section_failed())).toBeVisible();
+    work.scrollIntoView({ block: 'center', behavior: 'instant' });
+  },
+  render: () => <Journey scenario="unavailable" view="relations" />,
 };
 export const RoleConflict: Story = {
   render: () => <Journey scenario="conflict" view="works" />,

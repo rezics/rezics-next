@@ -125,9 +125,9 @@ test('signed-in voters rate a work and read the same current score in Library, L
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
-  const rating = page.locator('#book-ratings-and-reviews [data-slot="rating-control-reserved"]');
+  const rating = page.locator('[data-slot="subject-primary-actions"] [data-slot="rating-control-reserved"]');
   const star = rating.getByRole('button', { name: 'Rate 4 out of 5 stars', exact: true });
-  await browserExpect(rating).toContainText('Your rating: 0 out of 10');
+  await browserExpect(rating).toContainText('Your rating: 0.00');
   const zeroVote = await vote(stack, subject.id, 'alice');
   expect(zeroVote.status, await zeroVote.clone().text()).toBe(200);
   expect(await zeroVote.json()).toMatchObject({ units: 0 });
@@ -142,7 +142,7 @@ test('signed-in voters rate a work and read the same current score in Library, L
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
-  await browserExpect(rating).toContainText('Your rating: 0 out of 10');
+  await browserExpect(rating).toContainText('Your rating: 0.00');
   const refreshedZero = await vote(stack, subject.id, 'alice');
   expect(refreshedZero.status, await refreshedZero.clone().text()).toBe(200);
   expect(await refreshedZero.json()).toMatchObject({ units: 0 });
@@ -182,13 +182,13 @@ test('signed-in voters rate a work and read the same current score in Library, L
   const cover = page.locator('[data-slot="book-cover-rail"]');
   const retrySave = cover.getByRole('button', { name: 'Retry original save', exact: true });
   await browserExpect(retrySave).toBeEnabled();
-  await browserExpect(cover).not.toContainText('Your rating: 8');
+  await browserExpect(cover).not.toContainText('Your rating: 4.00');
   await browserExpect(star).toBeDisabled();
   await capture(page, 'alice-subject-uncertain');
   await retrySave.click();
   await browserExpect(retrySave).toHaveCount(0);
   await browserExpect(star).toHaveAttribute('aria-pressed', 'true');
-  await browserExpect(rating).toContainText('Your rating: 8 out of 10');
+  await browserExpect(rating).toContainText('Your rating: 4.00');
   const changedVote = await vote(stack, subject.id, 'alice');
   expect(changedVote.status, await changedVote.clone().text()).toBe(200);
   expect(await changedVote.json()).toMatchObject({ units: 16 });
@@ -258,9 +258,9 @@ test('signed-in voters rate a work and read the same current score in Library, L
   const bobAuth = await auth.signIn('bob', { returnTo: new URL(pageUrl).pathname });
   const bobPage = bobAuth.context.pages().at(-1)!;
   await bobPage.goto(pageUrl, { waitUntil: 'domcontentloaded' });
-  const bobRating = bobPage.locator('#book-ratings-and-reviews [data-slot="rating-control-reserved"]');
-  await browserExpect(bobRating).toContainText('Your rating: 7.5 out of 10');
-  await browserExpect(bobPage.getByText('Your rating: 0 out of 10', { exact: true })).toHaveCount(0);
+  const bobRating = bobPage.locator('[data-slot="subject-primary-actions"] [data-slot="rating-control-reserved"]');
+  await browserExpect(bobRating).toContainText('Your rating: 3.75');
+  await browserExpect(bobPage.getByText('Your rating: 0.00', { exact: true })).toHaveCount(0);
   await capture(bobPage, 'bob-subject-own-score');
 
   const anonymous = await stack.request(pageUrl);
