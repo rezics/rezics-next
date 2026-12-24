@@ -76,6 +76,7 @@ import {
   type CollectionOperation,
 } from './collection-current-admission';
 import { subjectHref } from '../subject/subject-href';
+import { collectionFindTarget } from '../subject/collection-return';
 import { pageText } from '../features/pages/shared';
 import { libraryTitleValue } from './title';
 import {
@@ -302,6 +303,7 @@ function CollectionPageLifetime({
   const article = useRef<HTMLElement>(null);
   const returnToMember = useRef<string | null>(null);
   const currentHref = useLocation({ select: (location) => location.publicHref });
+  const hash = useLocation({ select: (location) => location.hash });
   const viewerId = session.state === 'signed-in' ? (session.subject ?? null) : null;
   const viewerProjection = collectionViewerProjection(
     page.viewerFacts,
@@ -1616,10 +1618,11 @@ function CollectionPageLifetime({
     </>
   );
   // Only navigation within this reading carries the directory return admitted by the route.
+  const find = hydrated ? collectionFindTarget(`#${hash}`) : undefined;
   function readingAddress(nextLayout: 'grid' | 'list', nextCursor: string | undefined, clearFilters = false) {
     const href = collectionViewAddress(page.id, nextLayout, nextCursor, clearFilters ? undefined : search);
-    if (!returnTo) return href;
-    return href + (href.includes('?') ? '&' : '?') + new URLSearchParams({ returnTo }).toString();
+    const origin = returnTo ? (href.includes('?') ? '&' : '?') + new URLSearchParams({ returnTo }).toString() : '';
+    return href + origin + (find?.hash ?? '');
   }
 
   function openPage(event: MouseEvent<HTMLAnchorElement>) {
@@ -1669,8 +1672,11 @@ function CollectionPageLifetime({
               memberCount={page.memberCount}
               kindLabel={
                 page.presentationKindSource === 'owner'
-                  ? page.presentationTypes?.find((type) => type.id === page.presentationKind)?.label
-                  : undefined
+                  ? (page.presentationLabel ??
+                    page.presentationTypes?.find((type) => type.id === page.presentationKind)?.label)
+                  : page.presentationKindSource === 'mixed'
+                    ? m.library_collection_mixed_label()
+                    : undefined
               }
               visibility={visibleVisibility}
               updatedAt={page.updatedAt}
@@ -1683,6 +1689,52 @@ function CollectionPageLifetime({
                     </a>
                   </p>
                 ) : null
+              }
+              more={
+                <ResourceMoreActions
+                  target={{ kind: 'collection', id: page.id }}
+                  labels={{ moreActions: m.library_collection_actions(), report: m.report_action() }}
+                  canonicalHref={collectionHref(page.id)}
+                  shareTitle={
+                    visibleVisibility === 'public' || visibleVisibility === 'unlisted' ? page.title : undefined
+                  }
+                  sourceIsCurrent={() => mounted.current && admission.observed()}
+                  extraEntries={[
+                    ...(followCountsHref
+                      ? [{ type: 'link' as const, label: m.rwcountshelf_followers(), href: followCountsHref }]
+                      : []),
+                    ...pinActions.entries,
+                    {
+                      type: 'submenu',
+                      label: m.library_nav_selector(),
+                      entries: libraryNavigationMenuEntries(
+                        { collectionId: page.id },
+                        pins,
+                        navigationCollections,
+                        getLocale(),
+                        progressAvailable,
+                      ),
+                    },
+                    ...(deleteAdmitted
+                      ? [
+                          {
+                            type: 'destructive' as const,
+                            label: m.library_collection_delete(),
+                            disabled: !hydrated || pending || adding,
+                            onSelect: () => {
+                              if (!isCurrent('collection.delete')) return;
+                              setDeleteFailure('');
+                              setDeletion({
+                                collectionId: page.id,
+                                revision: page.revision,
+                                idempotencyKey: crypto.randomUUID(),
+                              });
+                            },
+                          },
+                        ]
+                      : []),
+                  ]}
+                />
               }
               actions={
                 <>
@@ -1715,64 +1767,7 @@ function CollectionPageLifetime({
                     <FollowTargetControl targetId={page.id} panelTarget={page.title} following={page.following} />
                   ) : null}
                   <ResourceAccessLink resourceId={page.id} />
-                  <ResourceMoreActions
-                    target={{ kind: 'collection', id: page.id }}
-                    labels={{ moreActions: m.library_collection_actions(), report: m.report_action() }}
-                    canonicalHref={collectionHref(page.id)}
-                    shareTitle={visibleVisibility === 'public' || visibleVisibility === 'unlisted' ? page.title : undefined}
-                    sourceIsCurrent={() => mounted.current && admission.observed()}
-                    extraEntries={[
-                      ...(followCountsHref
-                        ? [{ type: 'link' as const, label: m.rwcountshelf_followers(), href: followCountsHref }]
-                        : []),
-                      ...pinActions.entries,
-                      {
-                        type: 'submenu',
-                        label: m.library_nav_selector(),
-                        entries: libraryNavigationMenuEntries(
-                          { collectionId: page.id },
-                          pins,
-                          navigationCollections,
-                          getLocale(),
-                          progressAvailable,
-                        ),
-                      },
-                      ...(deleteAdmitted
-                        ? [
-                            {
-                              type: 'destructive' as const,
-                              label: m.library_collection_delete(),
-                              disabled: !hydrated || pending || adding,
-                              onSelect: () => {
-                                if (!isCurrent('collection.delete')) return;
-                                setDeleteFailure('');
-                                setDeletion({
-                                  collectionId: page.id,
-                                  revision: page.revision,
-                                  idempotencyKey: crypto.randomUUID(),
-                                });
-                              },
-                            },
-                          ]
-                        : []),
-                    ]}
-                  />
                   <PinControlNotice notice={pinActions.notice} />
-                  {showPageJump ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="ui-control ms-auto"
-                      aria-controls={pageLinksId}
-                      onClick={() => {
-                        pageLinks.current?.focus({ preventScroll: true });
-                        pageLinks.current?.scrollIntoView?.({ block: 'center' });
-                      }}
-                    >
-                      {m.rwshelfspot_page_links()}
-                      <ArrowDownIcon aria-hidden="true" />
-                    </Button>
-                  ) : null}
                 </>
               }
             />
@@ -1961,6 +1956,22 @@ function CollectionPageLifetime({
                 {...(page.filterReleaseKey ? { filterReleaseKey: page.filterReleaseKey } : {})}
                 viewerKey={session.state === 'signed-in' ? (session.subject ?? 'signed-in') : 'anonymous'}
               />
+            ) : null}
+            {showPageJump ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="ui-control max-sm:size-11 max-sm:p-0"
+                title={m.rwshelfspot_page_links()}
+                aria-controls={pageLinksId}
+                onClick={() => {
+                  pageLinks.current?.focus({ preventScroll: true });
+                  pageLinks.current?.scrollIntoView?.({ block: 'center' });
+                }}
+              >
+                <span className="max-sm:sr-only">{m.rwshelfspot_page_links()}</span>
+                <ArrowDownIcon aria-hidden="true" />
+              </Button>
             ) : null}
           </CollectionReadingToolbar>
         ) : null}
@@ -2300,6 +2311,16 @@ function CollectionPageLifetime({
               {!editing ? (
                 <CollectionReadMembers<CollectionReadMember>
                   members={readMembers}
+                  find={
+                    mayContinueMembers && find
+                      ? {
+                          ...find,
+                          next: page.next ? readingAddress(layout, page.next) : null,
+                          navigate: openPage,
+                        }
+                      : undefined
+                  }
+                  presentationLabel={page.presentationLabel}
                   order={order}
                   layout={layout}
                   pageReady={readPageReady}

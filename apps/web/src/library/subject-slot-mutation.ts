@@ -93,7 +93,11 @@ export async function applySubjectLibraryMutation(
         return { result: 'dynamic' };
       return { result: 'unavailable' };
     }
-    return { result: 'added' };
+    const member = added.data?.member;
+    return {
+      result: 'added',
+      ...(member?.id && member.subjectId === input.subjectId ? { addedMemberId: member.id } : {}),
+    };
   } catch (error) {
     return { result: isPlatformClosedError(error) ? 'closed' : 'unavailable' };
   }

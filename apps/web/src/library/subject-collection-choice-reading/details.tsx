@@ -1,5 +1,5 @@
 import { collectionItemCount } from '../../shell/collection-item-count';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useEffect, useId, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { ChooserCollectionRow } from '../subject-collection-journey/model';
@@ -9,11 +9,13 @@ const buttonClass = 'ui-control min-w-0';
 /** Read the supplied destination without hydrating or deriving any additional facts. */
 export function ReceivedCollectionDetails({
   row,
+  href,
   canChoose,
   onChoose,
   onClose,
 }: {
   row: ChooserCollectionRow;
+  href: string;
   canChoose: boolean;
   onChoose: () => void;
   onClose: () => void;
@@ -65,6 +67,16 @@ export function ReceivedCollectionDetails({
           {m.library_destination_close()}
         </Button>
       </div>
+      {row.description && <p className="whitespace-pre-line">{row.description}</p>}
+      <a
+        href={href}
+        className={buttonVariants({
+          variant: 'link',
+          className: 'ui-control h-auto max-w-full px-0 whitespace-normal',
+        })}
+      >
+        {m.library_subject_chooser_find()}
+      </a>
       <dl className="min-w-0 space-y-3">
         <div>
           <dt className="text-muted-foreground">{m.library_destination_curator()}</dt>

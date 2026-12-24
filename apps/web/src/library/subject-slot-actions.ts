@@ -10,6 +10,7 @@ import {
   type SubjectLibraryMutationResponse,
 } from './subject-slot';
 import { collectionCursor } from './subject-collection-journey';
+import { admitMineCollectionsAddress } from './mine-collections-address';
 import { libraryEntryStateWrite } from './entries-read';
 import { applySubjectLibraryMutation } from './subject-slot-mutation';
 import { restorePersonalLibraryEntry, validateLibraryRestoreInput } from './entries-read';
@@ -179,11 +180,17 @@ export function validateSubjectLabelMutation(input: unknown): SubjectLabelMutati
   throw new Error('Invalid subject label action');
 }
 
-export const readSubjectLibraryCollections = createServerFn({ method: 'GET' })
-  .validator(validateCollectionsInput)
+// Send private title searches in the request body. The Kernel operation remains an owner-only read.
+export const readSubjectLibraryCollections = createServerFn({ method: 'POST' })
+  .validator((input: unknown) => {
+    const base = validateCollectionsInput(input);
+    const address = admitMineCollectionsAddress(input);
+    if (address.addressError) throw new Error('Invalid collection search');
+    return { ...base, ...(address.title ? { title: address.title } : {}) };
+  })
   .handler(async ({ data }): Promise<Awaited<ReturnType<typeof loadSubjectLibraryCollections>>> => {
     setResponseHeader('cache-control', 'private, no-store');
-    return loadSubjectLibraryCollections(kernelClient(), getRequest(), env as Partial<SessionEnv>, data.cursor);
+    return loadSubjectLibraryCollections(kernelClient(), getRequest(), env as Partial<SessionEnv>, data.cursor, data);
   });
 
 export const readSubjectPublicCollections = createServerFn({ method: 'GET' })

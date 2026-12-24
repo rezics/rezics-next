@@ -3,6 +3,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
 import { AccountRef } from '../account-ref';
+import { collectionFindHref } from '../../subject/collection-return';
 import { m } from '../../paraglide/messages.js';
 import {
   collectionReadFailure,
@@ -28,6 +29,7 @@ export type PublicCollectionsRead = {
 
 export function PublicCollectionsPanel({
   inline = false,
+  subjectId,
   locale,
   collections,
   next,
@@ -36,6 +38,7 @@ export function PublicCollectionsPanel({
   readPage,
 }: {
   inline?: boolean;
+  subjectId?: string;
   locale: string;
   collections: PublicCollectionRow[] | null;
   next: string | null;
@@ -167,7 +170,7 @@ export function PublicCollectionsPanel({
                   key={collection.id}
                   title={collection.title}
                   headingLevel={3}
-                  href={`/${encodeURIComponent(locale)}/collections/${encodeURIComponent(collection.id)}`}
+                  href={collectionFindHref(locale, collection.id, subjectId ?? '')}
                   metadata={
                     <>
                       {collection.curator?.handle ? (

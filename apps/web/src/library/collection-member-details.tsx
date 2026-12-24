@@ -47,11 +47,13 @@ export function collectionPositionScopeMessage(scope: CollectionPositionScope): 
 /** A short, supplied summary. Reference destinations and complete evidence live in the opened detail. */
 export function CollectionMemberSummary({
   member,
+  showType = true,
   listPresentations,
   comparisonDefinitions,
   showNote = true,
 }: {
   member: CollectionReadMember;
+  showType?: boolean;
   listPresentations?: CollectionListPresentations | undefined;
   comparisonDefinitions?: CollectionComparisonDefinitions | undefined;
   showNote?: boolean;
@@ -59,13 +61,14 @@ export function CollectionMemberSummary({
   if (!member.subject) return null;
   const facts = collectionComparisonFacts(member, listPresentations, comparisonDefinitions, getLocale());
   const note = showNote && member.note?.trim() ? member.note : null;
-  if (!member.subject.typeLabel && !facts.length && !note) return null;
+  const type = showType && member.subject.typeLabel;
+  if (!type && !facts.length && !note) return null;
   return (
     <div className="min-w-0 space-y-1.5 text-sm leading-relaxed text-muted-foreground">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-        {member.subject.typeLabel ? (
+        {type ? (
           <p data-collection-type-state="available" className="font-medium not-last:border-e not-last:pe-2">
-            {member.subject.typeLabel}
+            {type}
           </p>
         ) : null}
         {facts.length ? (

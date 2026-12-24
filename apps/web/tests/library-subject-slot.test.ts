@@ -527,7 +527,7 @@ test(
         (call) => call.method === 'POST' && call.path.endsWith(`/collections/${shelfId}/members`),
       )!;
       expect(write.key).toMatch(/^"[0-9a-f-]{36}"$/i);
-      expect(write.body).toEqual({ subjectId });
+      expect(write.body).toEqual({ subjectId, expectedVisibility: 'private' });
       await menu.getByRole('button', { name: /^Inspect full shelf$/i }).click();
       await menu.getByRole('button', { name: 'Choose this collection', exact: true }).click();
       await menu.getByRole('button', { name: 'Add to this collection', exact: true }).click();
