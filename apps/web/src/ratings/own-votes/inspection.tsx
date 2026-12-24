@@ -43,9 +43,9 @@ export function OwnVotesInspection({
             data-own-vote-target={entry.targetId}
             data-own-vote-question={entry.questionId}
             data-selected={selected || undefined}
-            className="min-w-0 space-y-4 py-5 [overflow-wrap:anywhere]"
+            className="min-w-0 space-y-4 py-4 [overflow-wrap:anywhere]"
           >
-            <div className="grid min-w-0 gap-3 @min-[34rem]/ratings:grid-cols-[minmax(0,1fr)_minmax(8rem,25%)] @min-[34rem]/ratings:gap-x-6">
+            <div className="grid min-w-0 gap-3 @min-[34rem]/ratings:grid-cols-[minmax(0,1fr)_minmax(0,auto)] @min-[34rem]/ratings:gap-x-6">
               <div className="min-w-0 space-y-1.5">
                 <h2
                   id={editorId + '-title'}
@@ -64,24 +64,34 @@ export function OwnVotesInspection({
                 <p id={editorId + '-question'} className="leading-relaxed wrap-anywhere">
                   {entry.question.label}
                 </p>
-                {!selected ? <p className="text-sm text-muted-foreground">{ownVoteScale(entry, locale)}</p> : null}
-                <p className="text-sm font-medium">
-                  {entry.own.audience === 'public' ? m.library_visibility_public() : m.library_visibility_private()}
-                </p>
-                {changedAt ? (
-                  <p className="text-xs text-muted-foreground sm:text-sm">
-                    {m.library_my_ratings_changed()} <time dateTime={entry.own.at}>{changedAt}</time>
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <p
+                    id={editorId + '-value'}
+                    className="min-w-0 text-xl leading-tight font-semibold tabular-nums tracking-tight"
+                  >
+                    <span className="sr-only">{m.library_my_ratings_value()}: </span>
+                    {ownVoteValue(entry, locale)}
                   </p>
-                ) : null}
+
+                  {!selected ? <p className="text-sm text-muted-foreground">{ownVoteScale(entry, locale)}</p> : null}
+                  {entry.actions.state === 'retired' ? (
+                    <span className="text-sm font-medium">{m.library_my_ratings_retired_label()}</span>
+                  ) : entry.actions.state === 'unavailable' && entry.actions.reason === 'read_only' ? (
+                    <span className="text-sm font-medium">{m.library_my_ratings_read_only_label()}</span>
+                  ) : null}
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                  <span>
+                    {entry.own.audience === 'public' ? m.library_visibility_public() : m.library_visibility_private()}
+                  </span>
+                  {changedAt ? (
+                    <span className="text-muted-foreground">
+                      {m.library_my_ratings_changed()} <time dateTime={entry.own.at}>{changedAt}</time>
+                    </span>
+                  ) : null}
+                </div>
               </div>
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 @min-[34rem]/ratings:flex-col @min-[34rem]/ratings:items-end @min-[34rem]/ratings:justify-start">
-                <p
-                  id={editorId + '-value'}
-                  className="min-w-0 text-end text-2xl leading-tight font-semibold tabular-nums tracking-tight"
-                >
-                  <span className="sr-only">{m.library_my_ratings_value()}: </span>
-                  {ownVoteValue(entry, locale)}
-                </p>
+              <div className="flex items-center @min-[34rem]/ratings:justify-end">
                 <Button
                   className="ui-control"
                   aria-describedby={editorId + '-title ' + editorId + '-question ' + editorId + '-value'}

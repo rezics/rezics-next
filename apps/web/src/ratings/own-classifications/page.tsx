@@ -100,6 +100,15 @@ export function OwnClassificationsWorkspace({
     protection.current.protected;
   useLayoutEffect(() => cancelFocus, [generation]);
   const heading = useRef<HTMLHeadingElement>(null);
+  const reload = useRef<{ address: string; locale: string; pair: string } | null>(null);
+  const reloadedOpener = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const target = reload.current;
+    if (!target || state === 'preparing') return;
+    reload.current = null;
+    if (target.address === address && target.locale === locale && current() && document.activeElement === document.body)
+      (selectedKey === target.pair && selected ? opener.current : (reloadedOpener.current ?? heading.current))?.focus();
+  }, [generation]);
   useLayoutEffect(() => {
     if (focusHeading && current() && document.activeElement === document.body) heading.current?.focus();
   }, [focusHeading]);
@@ -162,7 +171,7 @@ export function OwnClassificationsWorkspace({
     return m.own_classifications_unavailable({}, options);
   };
   return (
-    <article className="mx-auto min-w-0 max-w-4xl space-y-4 pt-1 text-foreground wrap-anywhere">
+    <article className="mx-auto min-w-0 max-w-4xl space-y-4 px-4 py-6 text-foreground wrap-anywhere">
       <PageHeading ref={heading} tabIndex={-1}>
         {m.own_classifications_title({}, options)}
       </PageHeading>
@@ -237,6 +246,9 @@ export function OwnClassificationsWorkspace({
                           ))
                         : m.own_classifications_withheld({}, options)}
                     </h2>
+                    {expanded ? (
+                      <p className="text-xs text-muted-foreground">{m.own_classifications_snapshot({}, options)}</p>
+                    ) : null}
                     <OwnState row={row} locale={locale} />
                     <div className="text-sm text-muted-foreground empty:hidden">
                       <ClassificationAvailability row={row} locale={locale} />
@@ -247,7 +259,7 @@ export function OwnClassificationsWorkspace({
                       className={`${control} justify-self-start`}
                       variant={expanded ? 'secondary' : 'outline'}
                       aria-describedby={titleId}
-                      ref={expanded ? opener : undefined}
+                      ref={expanded ? opener : reload.current?.pair === pair ? reloadedOpener : undefined}
                       aria-expanded={expanded}
                       aria-controls={expanded ? detailId : undefined}
                       onKeyDown={(event) => {
@@ -273,7 +285,10 @@ export function OwnClassificationsWorkspace({
                       commands={commands}
                       locale={locale}
                       isCurrent={selectionCurrent}
-                      refresh={() => onRetry(frontier)}
+                      refresh={() => {
+                        reload.current = { address, locale, pair };
+                        return onRetry(frontier);
+                      }}
                       onClose={() => void changeSelection(null)}
                       onProtection={(value) => {
                         if (selectionCurrent()) protection.current = { generation, key: selectedKey, protected: value };

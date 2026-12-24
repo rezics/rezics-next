@@ -47,6 +47,19 @@ export function ClassificationEditor({
   const [review, setReview] = useState<ClassificationReview | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const resultStatus = useRef<HTMLParagraphElement>(null);
+  const withdraw = useRef<HTMLButtonElement>(null);
+  const restoreWithdrawal = useRef(false);
+  useEffect(() => {
+    if (restoreWithdrawal.current && !confirm) {
+      restoreWithdrawal.current = false;
+      withdraw.current?.focus();
+    }
+  }, [confirm]);
+  useEffect(() => {
+    const status = resultStatus.current;
+    if (status && status.ownerDocument.activeElement === status.ownerDocument.body) status.focus();
+  }, [feedback]);
   const original = useRef<ClassificationIntent | null>(null);
   const pending = useRef(false);
   const mounted = useRef(false);
@@ -95,6 +108,7 @@ export function ClassificationEditor({
       original.current = intent;
     }
     if (!intent || intent.csrfToken !== csrf) return;
+    setReview(null);
     pending.current = true;
     setBusy(true);
     setConfirm(false);
@@ -114,6 +128,7 @@ export function ClassificationEditor({
     const intent = original.current;
     if (!current() || pending.current || !intent || !intent.readback || commands.csrfToken() !== intent.csrfToken)
       return;
+    setReview(null);
     pending.current = true;
     setBusy(true);
     let result: ClassificationReview;
@@ -135,7 +150,7 @@ export function ClassificationEditor({
         abort.current.abort();
         commands.retire?.();
       })}
-      {setAllowed ? (
+      {setAllowed && !confirm && !feedback ? (
         <fieldset disabled={locked || !isCurrent()} className="min-w-0 max-w-xl space-y-3">
           <legend id={fieldId} className="pb-2 font-medium">
             {m.subject_classification_assessment_select({}, options)}
@@ -177,6 +192,11 @@ export function ClassificationEditor({
             />
             {m.subject_classification_assessment_lie({}, options)}
           </label>
+          {dirty ? (
+            <p role="status" className="text-sm font-medium">
+              {m.library_my_ratings_unsaved({}, options)}
+            </p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             <Button className="ui-control" disabled={!dirty} onClick={() => void send('PUT')}>
               {m.subject_classification_assessment_change({}, options)}
@@ -198,27 +218,38 @@ export function ClassificationEditor({
           </div>
         </fieldset>
       ) : null}
-      {clearAllowed && !locked ? (
-        <Button className="ui-control" variant="outline" onClick={() => current() && setConfirm(true)}>
+      {clearAllowed && !locked && !dirty && !confirm ? (
+        <Button className="ui-control" ref={withdraw} variant="outline" onClick={() => current() && setConfirm(true)}>
           {m.subject_classification_assessment_withdraw({}, options)}
         </Button>
       ) : null}
-      {confirm && current() ? (
+      {confirm && clearAllowed && !dirty && current() ? (
         <div
           role="group"
           aria-label={m.subject_classification_assessment_withdraw({}, options)}
           className="flex flex-wrap items-center gap-2"
         >
+          <p className="w-full">{m.own_classifications_confirm_withdraw({}, options)}</p>
           <Button className="ui-control" variant="destructive" onClick={() => void send('DELETE')}>
             {m.library_my_ratings_confirm_clear({}, options)}
           </Button>
-          <Button className="ui-control" variant="outline" onClick={() => current() && setConfirm(false)}>
-            {m.library_my_ratings_cancel({}, options)}
+          <Button
+            autoFocus
+            className="ui-control"
+            variant="outline"
+            onClick={() => {
+              if (current()) {
+                restoreWithdrawal.current = true;
+                setConfirm(false);
+              }
+            }}
+          >
+            {m.action_cancel({}, options)}
           </Button>
         </div>
       ) : null}
       {feedback ? (
-        <p role="status">
+        <p ref={resultStatus} tabIndex={-1} role="status">
           {feedback === 'uncertain'
             ? m.subject_classification_assessment_uncertain({}, options)
             : feedback === 'acknowledged'
@@ -243,8 +274,9 @@ export function ClassificationEditor({
         </div>
       ) : null}
       {review ? (
-        <div role="status">
-          <p>{m.own_classifications_readback_separate({}, options)}</p>
+        <div role="status" className="space-y-1 border-s-2 border-primary ps-3">
+          <h3 className="font-medium">{m.own_classifications_latest({}, options)}</h3>
+          <p className="text-sm text-muted-foreground">{m.own_classifications_readback_separate({}, options)}</p>
           <p>
             {review.kind === 'unavailable'
               ? m.subject_classification_assessment_unavailable({}, options)
@@ -254,10 +286,15 @@ export function ClassificationEditor({
                   ? m.subject_classification_assessment_own_support({}, options)
                   : m.subject_classification_assessment_own_oppose({}, options)}
           </p>
+          {review.kind === 'current' && review.own.hasBallot && review.own.falsePositive ? (
+            <p>{m.subject_classification_assessment_own_lie({}, options)}</p>
+          ) : null}
         </div>
       ) : null}
       {feedback && feedback !== 'uncertain' ? (
-        <Button className="ui-control" onClick={() => current() && void refresh()}>{m.own_classifications_refresh({}, options)}</Button>
+        <Button className="ui-control" onClick={() => current() && void refresh()}>
+          {m.own_classifications_refresh({}, options)}
+        </Button>
       ) : null}
       {!setAllowed && !clearAllowed && row.actions.state === 'editable' ? (
         <p>{m.own_classifications_read_only({}, options)}</p>

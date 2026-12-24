@@ -60,7 +60,9 @@ body, precondition and idempotency key until explicit retry or visit retirement.
 The shared command-intent owner supplies command keys. Explicit retry replays the same frozen intent; separate
 current readback cannot acknowledge that intent, including an absent or opposite current ballot. Malformed readback
 stays unavailable. Acknowledged, stale or denied commands require fresh exact page inspection before another edit.
-Unknown commands keep new edits locked. Changing the selected record or private visit destroys drafts and intent.
+With a draft open, save or cancel it before withdrawing the saved assessment. Confirmation replaces the
+editable choices until cancelled. After dispatch, distinguish the loaded assessment from a later check and
+retire the form on response. A new check or retry clears the previous check. Unknown commands keep new edits locked. Changing the selected record or private visit destroys drafts and intent.
 
 Decision: inspection and its one existing editor follow the exact supplied occurrence in normal list flow; opening
 keeps focus and viewport on Inspect. The row heading pairs supplied Subject and Concept names with their
