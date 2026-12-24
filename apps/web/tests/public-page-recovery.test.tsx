@@ -168,6 +168,7 @@ test('an indeterminate session never starts private work and its sign-in return 
     expect(href).not.toContain('private');
     expect(href).not.toContain('retired');
   }
+  expect(sessionRecoverySignInHref('/en/..//external.test/settings')).toBe('/auth/sign-in');
   expect(sessionRecoverySignInHref('//external.test/settings')).toBe('/auth/sign-in');
 });
 

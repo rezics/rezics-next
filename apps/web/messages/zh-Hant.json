@@ -13575,6 +13575,7 @@
   "settings_account_delete_text": "你將在安全的帳號設定中確認刪除，屆時可能需要再次登入。刪除後無法復原：確認後即無法再使用帳號，私人資料則會在後續逐步清除。",
   "settings_account_heading": "帳戶",
   "settings_account_reference_details": "帳戶技術資訊",
+  "session_check_unavailable": "無法確認登入狀態。此頁面需要登入才能查看。",
   "settings_account_rename_continue": "前往變更使用者名稱",
   "settings_account_rename_denied": "此登入身分無法開啟使用者名稱變更。請重新載入以檢查你的存取權限。",
   "settings_account_rename_failed": "無法載入使用者名稱變更。請重新載入以再次檢查。",

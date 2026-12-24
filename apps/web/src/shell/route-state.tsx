@@ -62,7 +62,15 @@ export function RouteState({
   const search = `${home}/search`;
   const previous = returnHref !== home && returnHref !== search ? returnHref : undefined;
   const hasRetry = Boolean(retryHref || onRetry);
-  const primary = hasRetry ? 'retry' : signInHref ? 'sign-in' : previous ? 'return' : kind === 'missing' ? 'search' : 'home';
+  const primary = hasRetry
+    ? 'retry'
+    : signInHref
+      ? 'sign-in'
+      : previous
+        ? 'return'
+        : kind === 'missing'
+          ? 'search'
+          : 'home';
   const action = (name: 'sign-in' | 'return' | 'home' | 'search') =>
     cn(buttonVariants({ variant: primary === name ? 'default' : 'outline' }), routeStateControl);
   const retry = useRef<HTMLButtonElement>(null);
@@ -100,7 +108,12 @@ export function RouteState({
           >
             {retrying ? m.status_retrying({}, { locale }) : retryFailed ? m.route_retry_failed({}, { locale }) : ''}
           </p>
-          <div className="mt-2 flex w-full flex-wrap justify-center gap-2">
+          <div
+            className={cn(
+              'mt-2 flex w-full flex-wrap justify-center gap-2',
+              signInHref && hasRetry && !previous && 'max-sm:grid max-sm:grid-cols-2',
+            )}
+          >
             {retryHref ? (
               <a
                 data-slot="button"

@@ -13575,6 +13575,7 @@
   "settings_account_delete_text": "You will confirm deletion in the secure account settings and may need to sign in again. Deletion is final: access ends when confirmed, while private data cleanup continues afterward.",
   "settings_account_heading": "Account",
   "settings_account_reference_details": "Technical account details",
+  "session_check_unavailable": "We couldn’t check whether you’re signed in. This page needs a confirmed account.",
   "settings_account_rename_continue": "Continue to handle rename",
   "settings_account_rename_denied": "This sign-in cannot open handle rename. Reload to check your access.",
   "settings_account_rename_failed": "Could not load handle rename. Reload to check again.",

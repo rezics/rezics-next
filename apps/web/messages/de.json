@@ -13575,6 +13575,7 @@
   "settings_account_delete_text": "Du bestätigst die Löschung in den sicheren Kontoeinstellungen. Möglicherweise musst du dich erneut anmelden. Die Löschung ist endgültig: Der Kontozugriff endet mit der Bestätigung, die Bereinigung privater Daten läuft danach weiter.",
   "settings_account_heading": "Konto",
   "settings_account_reference_details": "Technische Kontodetails",
+  "session_check_unavailable": "Wir konnten deine Anmeldung nicht prüfen. Für diese Seite musst du angemeldet sein.",
   "settings_account_rename_continue": "Weiter zur Änderung des Benutzernamens",
   "settings_account_rename_denied": "Mit dieser Anmeldung lässt sich die Änderung des Benutzernamens nicht öffnen. Lade neu, um deinen Zugriff zu prüfen.",
   "settings_account_rename_failed": "Die Änderung des Benutzernamens konnte nicht geladen werden. Lade neu, um es erneut zu prüfen.",

@@ -13575,6 +13575,7 @@
   "settings_account_delete_text": "Vous confirmerez la suppression dans les paramètres sécurisés du compte. Une nouvelle connexion peut être nécessaire. La suppression est définitive : l’accès au compte prend fin dès la confirmation, tandis que le nettoyage des données privées se poursuit ensuite.",
   "settings_account_heading": "Compte",
   "settings_account_reference_details": "Détails techniques du compte",
+  "session_check_unavailable": "Impossible de vérifier votre connexion. Vous devez être connecté pour accéder à cette page.",
   "settings_account_rename_continue": "Continuer vers le changement d’identifiant",
   "settings_account_rename_denied": "Cette connexion ne peut pas ouvrir le changement d’identifiant. Rechargez pour vérifier votre accès.",
   "settings_account_rename_failed": "Impossible de charger le changement d’identifiant. Rechargez pour réessayer.",

@@ -175,7 +175,9 @@ describe('Recover Settings after an initial session read failure without weakeni
                 retrying,
                 onRetry() {},
               });
-              expect(parsed(html).querySelector('[role="status"][aria-busy]')?.textContent).toBe(unavailable);
+              expect(parsed(html).querySelector('[role="status"][aria-busy]')?.textContent).toBe(
+                retrying ? m.status_retrying({}, { locale }) : unavailable,
+              );
               expect(parsed(html).textContent).toContain(m.settings_display_heading());
               const buttons = retryButtons(html);
               expect(buttons).toHaveLength(1);
@@ -548,7 +550,9 @@ test('the Settings header identifies only its current viewer and keeps the exact
     const identity = personal.querySelector('header [data-slot="settings-viewer"]')!;
     expect(personal.querySelector('h1')?.textContent).toBe(m.settings_heading());
     expect(identity.querySelector('bdi')?.textContent).toBe('@avery');
-    expect(identity.querySelector('[data-details-label]')?.getAttribute('data-details-label')).toBe(m.lifecycle_account_id());
+    expect(identity.querySelector('[data-details-label]')?.getAttribute('data-details-label')).toBe(
+      m.lifecycle_account_id(),
+    );
     expect(identity.textContent).not.toContain(accountId);
     expect(identity.querySelector('a')).toBeNull();
     expect(identity.textContent).not.toContain(target);

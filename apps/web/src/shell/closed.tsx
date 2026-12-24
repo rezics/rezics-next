@@ -157,7 +157,7 @@ function errorContent(
     return (
       <RouteState kind="error" heading={m.public_read_denied()} message={m.public_read_denied()} {...retryProps} />
     );
-  if (isSessionUnavailableError(error)) return <SessionUnavailablePrompt {...retryProps} />;
+  if (isSessionUnavailableError(error)) return <SessionUnavailablePrompt retryPolicy={retryProps} />;
   if (isPreparingReadError(error))
     return (
       <RouteState

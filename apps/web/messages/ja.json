@@ -13575,6 +13575,7 @@
   "settings_account_delete_text": "安全なアカウント設定画面で削除を確認します。再ログインを求められる場合があります。削除は取り消せません。確認後はすぐにアカウントを利用できなくなり、個人データの消去はその後も続きます。",
   "settings_account_heading": "アカウント",
   "settings_account_reference_details": "アカウントの技術情報",
+  "session_check_unavailable": "ログイン状態を確認できませんでした。このページを表示するにはログインが必要です。",
   "settings_account_rename_continue": "ハンドル名の変更へ進む",
   "settings_account_rename_denied": "このログインでは、ハンドル名の変更を開けません。再読み込みして、アクセス権を確認してください。",
   "settings_account_rename_failed": "ハンドル名の変更を読み込めませんでした。再読み込みして、もう一度確認してください。",
