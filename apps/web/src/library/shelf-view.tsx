@@ -9,6 +9,7 @@ import { CoverCard, CoverGrid, type CoverDensity } from '@rezics/ui/cover-card';
 import { ProgressRow } from '@rezics/ui/progress-row';
 import { Tombstone } from '@rezics/ui/tombstone';
 import { ItemMenu, ItemMenuTriggerSlot, type ItemMenuEntry } from '@rezics/ui/item-menu';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { RelativeTime } from '@rezics/ui/relative-time';
 import { ShelfList, ShelfListRow, type ShelfSelectionProps } from '@rezics/ui/shelf-list';
@@ -864,6 +865,7 @@ function ResponsiveTableView({ controls, state }: { controls: Controls; state?: 
 }
 type ShelfEntriesProps = {
   filters?: ReactNode;
+  compactSort?: ReactNode;
   displayControls?: ReactNode;
   mutationLease?: ShelfMutationLease;
   isCurrent?: () => boolean;
@@ -956,6 +958,7 @@ export function ShelfEntries(props: ShelfEntriesProps) {
 function ShelfEntriesPage({
   entries,
   filters,
+  compactSort,
   displayControls,
   managementAdmitted,
   locale,
@@ -1057,19 +1060,23 @@ function ShelfEntriesPage({
         {empty}
       </>
     );
+  const tools = (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      {compactSort}
+      {filters}
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {displayControls}
+        <ShelfSelectionBar
+          controls={controls}
+          bulkRemoval={bulkRemoval}
+          selectionLimitReached={selectionLimitReached}
+        />
+      </div>
+    </div>
+  );
   return (
     <>
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        {filters}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          {displayControls}
-          <ShelfSelectionBar
-            controls={controls}
-            bulkRemoval={bulkRemoval}
-            selectionLimitReached={selectionLimitReached}
-          />
-        </div>
-      </div>
+      {compactSort ? <NativeDisclosure label={m.library_shelf_tools()}>{tools}</NativeDisclosure> : tools}
       {shelfRows.bulkStatusReviewChanged ? (
         <p role="status" className="text-sm">
           {m.library_bulk_status_review_required()}
