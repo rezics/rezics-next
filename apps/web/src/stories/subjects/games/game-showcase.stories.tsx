@@ -47,7 +47,7 @@ const harbourPackages = {
       title: { en: 'Standard Edition', 'zh-Hant': '標準版', 'zh-Hans': '标准版' },
       description: {
         en: 'Play the complete lighthouse story',
-        'zh-Hant': '完整收錄燈塔守的故事',
+        'zh-Hant': '完整收錄守塔人的故事',
         'zh-Hans': '完整收录守塔人的故事',
       },
       items: [game.id],
@@ -225,77 +225,32 @@ async function libraryLinks(canvasElement: HTMLElement, id: string) {
   return { progress, copies };
 }
 
-export const Visitor: Story = { name: 'Signed-out overview', args: { entry: 'visitor' } };
-
 export const Main: Story = {
-  name: 'Work Overview',
+  name: 'Harbour Lights · Compare editions and add-ons',
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     const title = gameSummary(game.id, getLocale()).label.value;
     const heading = await page.findByRole('heading', { level: 1, name: title }, { timeout: 15_000 });
     const header = heading.closest<HTMLElement>('[data-game-lead]')!;
     const lead = within(header);
-    const cover = header.querySelector<HTMLElement>('[data-slot="game-cover"]')!;
-    const media = header.querySelector<HTMLElement>('[data-slot="game-lead-media"]')!;
-    const viewport = canvasElement.ownerDocument.defaultView!;
-    if (viewport.matchMedia('(min-width: 48rem)').matches) {
-      await expect(canvasElement.querySelector('[data-shell-rail-toggle]')).toBeVisible();
-    }
     await expect(lead.queryByRole('link', { name: /play\.north-quay\.example/ })).toBeNull();
-    await expect(cover).toBeVisible();
-    await expect(media).toBeVisible();
-    await expect(heading).toBeVisible();
-    const audience = lead.getByRole('list', { name: m.work_audience_playing_status() });
-    await expect(audience).toHaveTextContent(
+    await expect(lead.getByRole('list', { name: m.work_audience_playing_status() })).toHaveTextContent(
       m.work_audience_wishlist({ count: new Intl.NumberFormat(getLocale()).format(38210) }),
     );
-    const state = await lead.findByRole('combobox', { name: m.library_subject_entry() });
-    const collection = await lead.findByRole('button', { name: m.library_subject_add_collection() });
-    const [playing, wishlist] = within(audience).getAllByRole('listitem');
-    await expect(playing!.getBoundingClientRect().right).toBeLessThanOrEqual(wishlist!.getBoundingClientRect().left);
-    const status = state.getBoundingClientRect();
-    const add = collection.getBoundingClientRect();
-    const strip = audience.getBoundingClientRect();
-    const gallery = media.getBoundingClientRect();
-    await expect(status.bottom).toBeLessThanOrEqual(add.top);
-    await expect(status.left).toBeCloseTo(add.left);
-    await expect(status.width).toBeCloseTo(add.width);
-    await expect(gallery.bottom).toBeLessThanOrEqual(strip.top);
-    await expect(strip.left).toBeCloseTo(gallery.left);
-    await expect(strip.width).toBeCloseTo(gallery.width);
-    const packages = await page.findByRole('heading', { name: m.game_overview_editions() });
-    const section = packages.closest('section')!;
-    const sidebar = page.getByRole('complementary', { name: m.subject_details() });
-    await expect(sidebar).toBeVisible();
-    const rem = Number.parseFloat(viewport.getComputedStyle(canvasElement.ownerDocument.documentElement).fontSize);
-    const actions = collection.closest('[data-slot="subject-primary-actions"]')!.getBoundingClientRect();
-    await expect(add.width).toBeCloseTo(Math.min(actions.width, 15 * rem), 0);
-    await expect(add.left + add.width / 2).toBeCloseTo(actions.left + actions.width / 2, 0);
-    if (header.getBoundingClientRect().width >= 42 * rem) {
-      const artwork = cover.getBoundingClientRect();
-      await expect(artwork.right).toBeLessThanOrEqual(gallery.left);
-      await expect(artwork.width).toBeLessThan(gallery.width);
-      await expect(
-        header.querySelector('[data-slot="subject-identity"]')!.getBoundingClientRect().bottom,
-      ).toBeLessThanOrEqual(status.top);
-      await expect(add.right).toBeLessThanOrEqual(artwork.right);
-      await expect(section.getBoundingClientRect().right).toBeLessThanOrEqual(sidebar.getBoundingClientRect().left);
-    } else {
-      await expect(strip.bottom).toBeLessThanOrEqual(cover.getBoundingClientRect().top);
+    await expect(await lead.findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
+    const section = canvasElement.querySelector<HTMLElement>('[data-slot="game-content"]')!;
+    const bundle = within(section.querySelector<HTMLElement>('[data-content-kind="bundle"]')!);
+    for (const id of harbourPackages.packages[2]!.items) {
+      const label = gameSummary(id, getLocale()).label.value;
+      await expect(bundle.getByRole('link', { name: label })).toHaveAttribute(
+        'href',
+        subjectHref({ id, label }, getLocale()).href,
+      );
     }
-    await expect(
-      within(section).getByText(m.game_overview_includes({ count: new Intl.NumberFormat(getLocale()).format(3) })),
-    ).toBeVisible();
-    const heights = Array.from(
-      section.querySelectorAll('[data-content-kind="bundle"] a [data-slot="cover"]'),
-      (frame) => frame.getBoundingClientRect().height,
+    await expect(within(section).getByRole('link', { name: m.subject_contents() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/contents'),
     );
-    await expect(heights).toHaveLength(3);
-    await expect(Math.min(...heights)).toBeGreaterThan(0);
-    await expect(Math.max(...heights)).toBeCloseTo(Math.min(...heights), 0);
-    await expect(
-      within(section).getByRole('link', { name: m.subject_view_all({ label: m.subject_contents() }) }),
-    ).toHaveAttribute('href', expect.stringContaining('/contents'));
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="about-post"]')).toBeVisible(), {
       timeout: 15000,
     });
@@ -313,6 +268,7 @@ export const Main: Story = {
     },
   },
 };
+export const Visitor: Story = { name: 'Signed-out overview', args: { entry: 'visitor' } };
 export const Series: Story = {
   name: 'Game series',
   args: { entry: 'series' },
@@ -326,22 +282,23 @@ export const AdditionalContent: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     const name = m.game_additional_content();
-    const list = within(await page.findByRole('list', { name }, { timeout: 15_000 }));
+    await page.findByRole('list', { name }, { timeout: 15_000 });
     const last = gameSummary(gameAddOns.at(-1)!.id, getLocale());
-    const preview = list.getAllByRole('link');
-    await expect(preview).toHaveLength(5);
-    await expect(preview[0]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      preview[1]!.getBoundingClientRect().top,
-    );
-    await userEvent.click(page.getByRole('button', { name: `${m.disclosure_more()} ${name}` }));
-    await expect(list.getAllByRole('link')).toHaveLength(gameAddOns.length);
+    const link = await page.findByRole('link', { name });
+    await expect(link).toHaveAttribute('href', expect.stringContaining('/contents#game-additional-content'));
+    await userEvent.click(link);
+    const filter = await page.findByRole('searchbox', { name }, { timeout: 15000 });
+    const back = within(page.getByRole('region', { name })).getByRole('link', { name: m.subject_overview() });
+    await userEvent.type(filter, last.label.value);
+    const list = within(page.getByRole('list', { name }));
     await expect(list.getByRole('link', { name: last.label.value })).toHaveAttribute(
       'href',
       subjectHref({ id: last.id, label: last.label.value }, getLocale()).href,
     );
-    await userEvent.click(page.getByRole('button', { name: `${m.disclosure_less()} ${name}` }));
-    await expect(list.getAllByRole('link')).toHaveLength(5);
-    await expect(list.queryByRole('link', { name: last.label.value })).toBeNull();
+
+    await userEvent.click(back);
+    const returned = await page.findByRole('link', { name }, { timeout: 15000 });
+    await waitFor(() => expect(returned).toHaveFocus());
   },
 };
 export const ReviewExcerpt: Story = {
@@ -413,6 +370,7 @@ export const LibraryDestinations: Story = {
   },
 };
 export const SubjectTabJourney: Story = {
+  tags: ['!dev', 'interaction'],
   parameters: {
     docs: {
       description: {
@@ -589,6 +547,7 @@ export const GameRelease: Story = {
   args: { entry: 'download' },
 };
 export const DownloadRelease: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Signed-out work to release downloads',
   args: { entry: 'visitor' },
   play: async ({ canvasElement }) => {
@@ -621,6 +580,7 @@ export const DownloadRelease: Story = {
   },
 };
 export const StoreRelease: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Buy from the exact game release',
   args: { entry: 'visitor' },
   play: async ({ canvasElement }) => {

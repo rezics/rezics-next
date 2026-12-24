@@ -157,6 +157,8 @@ const concepts = [
   subject(38, 'skos:Concept', 'Dialogue adaptation'),
   subject(39, 'skos:Concept', 'Level design'),
 ];
+concepts.find(({ id }) => id === gameId(27))!.labels['zh-Hant'] = '敘事冒險';
+concepts.find(({ id }) => id === gameId(28))!.labels['zh-Hant'] = '海濱生活';
 const people = [
   subject(
     3,
@@ -220,30 +222,95 @@ export const gameAddon = subject(
   ],
   'A separate add-on story following Tariq on the winter ferry route. Requires the base game.',
 );
-const locations = ['Jetty', 'Boathouse', 'Cliff', 'Old Quarry', 'Market', 'Workshop', 'Salt Marsh', 'Signal Station'];
-export const gameAddOns = [
+const locations = [
+  ['Jetty', '棧橋', '栈桥'],
+  ['Boathouse', '船屋', '船屋'],
+  ['Cliff', '海崖', '海崖'],
+  ['Old Quarry', '舊採石場', '旧采石场'],
+  ['Market', '魚市場', '鱼市场'],
+  ['Workshop', '修船廠', '修船厂'],
+  ['Salt Marsh', '鹽沼', '盐沼'],
+  ['Signal Station', '信號站', '信号站'],
+] as const;
+const supplements = [
+  [
+    'Field Notes',
+    '手記',
+    '手记',
+    'Read the keeper’s sketches and annotations alongside the original route.',
+    '沿著巡燈路線，對照守塔人的草圖和筆記。',
+  ],
+  [
+    'Map Set',
+    '潮汐地圖集',
+    '潮汐地图集',
+    'Compare the walking routes at high and low tide.',
+    '比較漲潮與退潮時能走的路線。',
+  ],
+  [
+    'Soundwalk',
+    '環境錄音',
+    '环境录音',
+    'Listen to a day of harbour sounds, from the first crossing to the foghorn at dusk.',
+    '從清晨第一班船到傍晚的霧笛，聽見港灣一整天的聲音。',
+  ],
+  [
+    'Lighting Study',
+    '光影畫集',
+    '光影画集',
+    'Explore the colour scripts for dawn, rain and winter nights.',
+    '翻閱黎明、雨天和冬夜的配色草稿。',
+  ],
+  [
+    'Logbook',
+    '航海日誌',
+    '航海日志',
+    'Follow the harbour pilot’s first season through her logbook.',
+    '從航海日誌讀領港員第一季的工作記錄。',
+  ],
+  [
+    'Ferry Story',
+    '渡輪番外篇',
+    '渡轮番外篇',
+    'Play a short crossing from the deckhand’s point of view.',
+    '從甲板水手的視角，體驗一趟短程渡輪之旅。',
+  ],
+  [
+    'Island Sketches',
+    '場景草圖',
+    '场景草图',
+    'Compare the earliest pencil studies with the finished backgrounds.',
+    '對照最初的鉛筆草圖與遊戲中的場景。',
+  ],
+  [
+    'Puzzle Set',
+    '燈號解謎集',
+    '灯号解谜集',
+    'Use the signal lamp to guide three boats through the fog.',
+    '用信號燈指引三艘船穿過濃霧。',
+  ],
+] as const;
+const expansions = [
   gameAddon,
   ...Array.from({ length: 57 }, (_, index) => {
     const location = locations[index % locations.length]!;
-    const activity = [
-      'Field Notes',
-      'Map Set',
-      'Soundwalk',
-      'Lighting Study',
-      'Logbook',
-      'Ferry Story',
-      'Island Sketches',
-      'Puzzle Set',
-    ][Math.floor(index / locations.length)]!;
-    return subject(
+    const supplement = supplements[Math.floor(index / locations.length)]!;
+    const item = subject(
       300 + index,
       'wd:Q209163',
-      `Harbour Lights · ${location} ${activity}`,
+      `Harbour Lights · ${location[0]} ${supplement[0]}`,
       [gameStatement('wdt:P8646', game.id)],
-      `A ${activity.toLowerCase()} from the ${location.toLowerCase()} in North Quay.`,
+      supplement[3],
     );
+    item.descriptions['zh-Hant'] = supplement[4];
+    item.labels['zh-Hant'] = location[1] + supplement[1];
+    item.labels['zh-Hans'] = location[2] + supplement[2];
+    return item;
   }),
 ];
+// Lead the overview with one sample of each collection. Keep every expansion's exact identity.
+const featured = [gameAddon, ...[1, 10, 19, 28, 37, 46, 55, 57].map((index) => expansions[index]!)];
+export const gameAddOns = [...featured, ...expansions.filter((item) => !featured.includes(item))];
 primary.statements['rezics:expansionCounterpart'] = gameAddOns.map(({ id }) =>
   gameStatement('rezics:expansionCounterpart', id),
 );
@@ -413,8 +480,8 @@ for (const [index, traditional, simplified] of [
 }
 gameAddon.labels['zh-Hant'] = '末班渡輪';
 gameAddon.labels['zh-Hans'] = '末班渡轮';
-gameAddOns[1]!.labels['zh-Hant'] = '棧橋手記';
-gameAddOns[1]!.labels['zh-Hans'] = '栈桥手记';
+gameAddon.descriptions['zh-Hant'] = '跟著塔里克登上冬季航線的末班渡輪。遊玩此篇章需要《港灣燈火》本篇。';
+gameAddOns[1]!.descriptions['zh-Hant'] = '沿著棧橋重走巡燈路線，對照守塔人的手繪草圖與潮位筆記。';
 gameReleases[0]!.statements['schema:softwareVersion'] = [gameStatement('schema:softwareVersion', '1.0')];
 gameReleases[0]!.statements['schema:downloadUrl'] = [
   gameStatement('schema:downloadUrl', 'https://files.north-quay.example/harbour/pc/1.0'),
@@ -767,7 +834,7 @@ export function gameSummary(id: string, locale = 'en'): Summary {
     label: { value: label.text, language: label.lang ?? 'en' },
     creativeWork,
     cover:
-      creativeWork && id !== gameSparse.id && (!gameAssets.includes(item) || assetCover)
+      creativeWork && id !== gameSparse.id && ((!gameAssets.includes(item) && item.type !== 'wd:Q209163') || assetCover)
         ? {
             media,
             width: promo || assetCover ? 960 : 640,
@@ -797,10 +864,9 @@ export function gameSummary(id: string, locale = 'en'): Summary {
   };
 }
 export const gameIntroduction = Object.fromEntries(
-  ['zh-Hant', 'zh-Hans', 'en'].map((language, index) => [
-    language,
-    { postId: gameId(2120 + index), revisionId: gameId(2140 + index) },
-  ] as const),
+  ['zh-Hant', 'zh-Hans', 'en'].map(
+    (language, index) => [language, { postId: gameId(2120 + index), revisionId: gameId(2140 + index) }] as const,
+  ),
 );
 primary.statements['rezics:aboutPost'] = Object.entries(gameIntroduction).map(([language, target]) =>
   gameStatement('rezics:aboutPost', { language, text: `/posts/${target.postId}/revisions/${target.revisionId}` }),

@@ -396,10 +396,11 @@ identified items. A software release identifies a particular distribution, such 
 Its version string describes that release. Preserve these distinct identities even when the names coincide.
 The Releases directory (`/editions`) and release comparison retain the distribution records.
 
-On the overview and in Contents, give edition and bundle covers a common height and let their widths vary.
-List add-ons by title in one column. Show the first five on the overview and start expanded in Contents.
-For longer lists, More and Less reveal and collapse the other disclosed rows in place. View all content
-still opens Contents with the full set of options and authored parts.
+Use the Contents heading to open the work’s play, purchase and download choices. Show each included title
+beside its cover so readers can compare packages without hovering. Give covers a common height within the row.
+The Additional content heading opens the full list at `/contents#game-additional-content`. Keep the preview
+in a bounded, scrollable column. In Contents, let readers search long lists by title and return to the same
+overview heading. Show package names only for explicitly included add-ons.
 
 Only the current disclosed, bounded inverse work-link window offers actual software-release destinations. Its exact
 holder, assertion, work target and summary must agree; no per-target hydration occurs. Qualifiers, references,
