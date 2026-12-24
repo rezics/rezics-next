@@ -8,15 +8,17 @@ import { parseRealmAuthor, type RealmAuthorResult } from './realm-author';
 
 export const readRealmAuthor = createServerFn({ method: 'GET' })
   .validator(
-    v.strictObject({
-      locale: v.pipe(v.string(), v.minLength(1), v.maxLength(35)),
-      owner: v.pipe(v.string(), v.maxLength(256)),
-      realm: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
-      author: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
-      kind: v.picklist(['reply', 'review', 'discussion']),
-      order: v.exactOptional(v.literal('oldest')),
-      cursor: v.exactOptional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
-    }),
+    v.parser(
+      v.strictObject({
+        locale: v.pipe(v.string(), v.minLength(1), v.maxLength(35)),
+        owner: v.pipe(v.string(), v.maxLength(256)),
+        realm: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+        author: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+        kind: v.picklist(['reply', 'review', 'discussion']),
+        order: v.exactOptional(v.literal('oldest')),
+        cursor: v.exactOptional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
+      }),
+    ),
   )
   .handler(async ({ data }): Promise<RealmAuthorResult> => {
     setResponseHeader('Cache-Control', 'private, no-store');
