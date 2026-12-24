@@ -4,31 +4,37 @@ import { expect, userEvent, within } from 'storybook/test';
 import { CatalogInstallReview } from './package-install-review';
 
 type ReviewApi = ComponentProps<typeof CatalogInstallReview>['api'];
-type Outcome = 'ready' | 'unavailable' | 'downloading';
+type Outcome = 'ready' | 'unavailable' | 'downloading' | 'failed';
 
 const release = { packageId: 'reading-companion', releaseId: '1.4.0' };
 const dependency = { packageId: 'reading-tools', releaseId: '2.0.0' };
 const revision = '1'.repeat(64);
-const sha256 = '0'.repeat(64);
+const sha256 = '36ae'.repeat(16);
 
 function fixtureApi(outcome: Outcome): ReviewApi {
+  let first = true;
   let publish: Parameters<ReviewApi['onPackageInstallProgress']>[0] | undefined;
   let installation: { id: string; settle: (installed: boolean) => void } | undefined;
   return {
-    async previewCatalogInstall() {
-      if (outcome === 'unavailable') throw new Error('The package catalogue could not be reached.');
+    async previewCatalogInstall(_, instanceId) {
+      if (outcome === 'unavailable' && first) {
+        first = false;
+        throw new Error('The package catalogue could not be reached.');
+      }
       return {
         ...release,
+        ...(instanceId && { instanceId }),
         revision,
         changes: [
           {
             ...dependency,
-            title: 'Reading tools',
+            title: outcome === 'failed' ? 'Reading tools for translated books and signed journals' : 'Reading tools',
             version: '2.0.0',
-            installedVersion: '1.8.0',
+            ...(outcome !== 'failed' && { installedVersion: '1.8.0' }),
             action: 'replace',
             size: 8192,
-            sha256,
+            sha256: '29fc'.repeat(16),
+            sourceOrigins: ['https://downloads.example.org'],
             requires: [],
           },
           {
@@ -39,6 +45,7 @@ function fixtureApi(outcome: Outcome): ReviewApi {
             enables: true,
             size: 4096,
             sha256,
+            sourceOrigins: ['https://downloads.example.org'],
             requires: [dependency],
           },
         ],
@@ -47,6 +54,10 @@ function fixtureApi(outcome: Outcome): ReviewApi {
     async installReviewedCatalogPackage(ref, reviewedRevision, id) {
       if (ref.packageId !== release.packageId || ref.releaseId !== release.releaseId || reviewedRevision !== revision) {
         throw new Error('Review the current release before installing.');
+      }
+      if (outcome === 'failed' && first) {
+        first = false;
+        throw new Error('The download did not match the reviewed SHA-256. Review the releases again.');
       }
       if (outcome !== 'downloading') return true;
       return new Promise<boolean>((settle) => {
@@ -79,20 +90,22 @@ function fixtureApi(outcome: Outcome): ReviewApi {
 function InstallReviewFixture({ outcome }: { outcome: Outcome }) {
   const [api] = useState(() => fixtureApi(outcome));
   const [result, setResult] = useState<'installed' | 'closed'>();
+  const mod = outcome === 'failed';
   return (
     <main className="content">
-      <h1>Extensions</h1>
+      <h1>{mod ? 'Minecraft mods' : 'Extensions'}</h1>
       <section className="section">
         <h2>Reading companion</h2>
         <div className="version-list">
           <h3>Release 1.4.0</h3>
           {result ? (
-            <p role="status">{result === 'installed' ? 'Extension installed.' : 'Install review closed.'}</p>
+            <p role="status">{result === 'installed' ? 'Package installed.' : 'Install review closed.'}</p>
           ) : (
             <CatalogInstallReview
               {...release}
               api={api}
-              instanceId={undefined}
+              instanceId={mod ? 'mc-forest-02' : undefined}
+              target={mod ? 'Forest · Minecraft 1.21.1 · Fabric' : undefined}
               locked={false}
               cancel={() => setResult('closed')}
               done={() => setResult('installed')}
@@ -115,7 +128,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Launcher package browser mounts this review before installing an extension. An in-memory DesktopApi fixture supplies a release plan, a failed catalogue read or a cancellable download. It makes no network or filesystem calls.',
+          'The Launcher package browser mounts this review before installing an extension. An in-memory DesktopApi fixture supplies a release plan, a failed catalogue read, a failed mod verification or a cancellable download. It makes no network or filesystem calls.',
       },
     },
   },
@@ -144,6 +157,11 @@ export const CatalogueUnavailable: Story = {
     await expect(canvas.getByRole('button', { name: 'Retry' })).toBeEnabled();
     await expect(canvas.getByRole('button', { name: 'Confirm install' })).toBeDisabled();
   },
+};
+
+export const FailedModInstall: Story = {
+  name: 'Review the instance after a failed mod download',
+  args: { outcome: 'failed' },
 };
 
 export const CancelDownloadWithKeyboard: Story = {

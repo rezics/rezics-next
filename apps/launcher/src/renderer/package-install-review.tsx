@@ -33,6 +33,11 @@ const packageInstallAction: Record<PackageReviewChange['action'], string> = {
   reinstall: 'Reinstall',
 };
 
+function instanceTarget(id: string, label?: string) {
+  if (!label || label === id) return id;
+  return label.endsWith(' · ' + id) ? label : label + ' · ' + id;
+}
+
 export function CatalogInstallReview({
   api,
   instanceId,
@@ -48,11 +53,10 @@ export function CatalogInstallReview({
   const load = useCallback(async (): Promise<PackageReview> => {
     const plan = await api.previewCatalogInstall({ packageId, releaseId }, instanceId);
     if (
-      instanceId &&
-      (plan.instanceId !== instanceId ||
-        plan.packageId !== packageId ||
-        plan.releaseId !== releaseId ||
-        !plan.changes.some((change) => change.packageId === packageId && change.releaseId === releaseId))
+      plan.instanceId !== instanceId ||
+      plan.packageId !== packageId ||
+      plan.releaseId !== releaseId ||
+      !plan.changes.some((change) => change.packageId === packageId && change.releaseId === releaseId)
     ) {
       throw new Error('The review does not match this instance and release. Choose the version again.');
     }
@@ -65,6 +69,7 @@ export function CatalogInstallReview({
   return (
     <PackageInstallReview
       {...controls}
+      target={instanceId ? instanceTarget(instanceId, controls.target) : undefined}
       title={instanceId ? 'Review mod installation' : 'Review extension installation'}
       provider="REZICS"
       root={packageId}
@@ -115,6 +120,7 @@ export function ModrinthInstallReview({
   return (
     <PackageInstallReview
       {...controls}
+      target={instanceTarget(instanceId, controls.target)}
       title="Review mod installation"
       provider="Modrinth"
       root={projectId}
@@ -220,65 +226,80 @@ function PackageInstallReview({
 }) {
   const heading = useId();
   const preview = useRemote(load);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  function refresh() {
+    reviewHeading.current?.focus();
+    preview.reload();
+  }
   const reviewed = preview.pending || preview.error ? undefined : preview.data;
   return (
     <section className="grid min-w-0 gap-3 border-t border-border pt-3" aria-labelledby={heading}>
-      <h4 className="text-sm font-semibold" id={heading}>
+      <h4 ref={reviewHeading} tabIndex={-1} className="text-sm font-semibold" id={heading}>
         {title}
       </h4>
-      {target && (
+      {target ? (
         <div className="grid gap-1 rounded-md bg-muted/60 p-3 text-sm wrap-anywhere">
           <strong>
             {provider} → <bdi>{target}</bdi>
           </strong>
           <p>Check the exact releases before installing. Mods run code when you play.</p>
         </div>
+      ) : (
+        <p className="text-sm">{provider} · Launcher extensions on this device</p>
       )}
       {preview.pending && <Pending>Checking required packages…</Pending>}
-      <Failure error={preview.error} retry={preview.reload} />
+      <Failure error={preview.error} retry={refresh} />
       {reviewed && (
         <ul className="divide-y divide-border text-sm" aria-label="Package changes">
-          {reviewed.changes.map((change) => {
-            const version =
-              change.action === 'replace'
-                ? change.installedVersion === change.version
-                  ? `${change.version} · ${change.releaseId}`
-                  : `${change.installedVersion} → ${change.version}`
-                : change.title.endsWith(change.version)
-                  ? null
-                  : change.version;
-            return (
-              <li key={change.key} className="flex flex-wrap items-baseline gap-x-2 py-1.5">
-                <Badge variant="secondary">{packageInstallAction[change.action]}</Badge>
-                {target && <Badge variant="outline">{change.key === root ? 'Selected mod' : 'Required mod'}</Badge>}
-                <span className="wrap-anywhere">{change.title}</span>
-                {version && <span className="text-muted-foreground wrap-anywhere">{version}</span>}
-                {change.enables && <span className="text-muted-foreground">Enables this package</span>}
-                {(target || change.sha256) && (
-                  <div className="w-full text-xs text-muted-foreground wrap-anywhere">
-                    <code className="select-text">
-                      {change.key} · {change.releaseId}
-                    </code>
-                    {change.size !== undefined && <> · {number.format(change.size)} bytes</>}
-                    {!!change.requires?.length && (
-                      <p>
-                        Requires{' '}
-                        {change.requires
-                          .map((dependency) => dependency.packageId + ' · ' + dependency.releaseId)
-                          .join(', ')}
-                      </p>
-                    )}
-                    {!!change.sourceOrigins?.length && <DownloadOrigins origins={change.sourceOrigins} />}
-                    {change.sha256 && (
-                      <NativeDisclosure label="SHA-256">
-                        <code className="select-text text-xs">{change.sha256}</code>
-                      </NativeDisclosure>
-                    )}
-                  </div>
-                )}
-              </li>
-            );
-          })}
+          {reviewed.changes
+            .toSorted((a, b) => Number(b.key === root) - Number(a.key === root))
+            .map((change) => {
+              const version =
+                change.action === 'replace' && change.installedVersion
+                  ? change.installedVersion === change.version
+                    ? `${change.version} · ${change.releaseId}`
+                    : `${change.installedVersion} → ${change.version}`
+                  : change.title.endsWith(change.version)
+                    ? null
+                    : change.version;
+              return (
+                <li key={change.key} className="flex flex-wrap items-baseline gap-x-2 gap-y-1 py-3">
+                  <strong className="wrap-anywhere">
+                    <bdi>{change.title}</bdi>
+                  </strong>
+                  {version && <span className="text-muted-foreground wrap-anywhere">{version}</span>}
+                  <Badge variant="secondary">{packageInstallAction[change.action]}</Badge>
+                  {change.key !== root && (
+                    <span className="text-muted-foreground">{target ? 'Required mod' : 'Required extension'}</span>
+                  )}
+                  {change.enables && <span className="text-muted-foreground">Enables this package</span>}
+                  {(target || change.sha256) && (
+                    <div className="grid w-full gap-1 text-xs text-muted-foreground wrap-anywhere">
+                      <div>
+                        <code className="select-text">
+                          {change.key} · {change.releaseId}
+                        </code>
+                        {change.size !== undefined && <> · {number.format(change.size)} bytes</>}
+                      </div>
+                      {!!change.requires?.length && (
+                        <p>
+                          Requires{' '}
+                          {change.requires
+                            .map((dependency) => dependency.packageId + ' · ' + dependency.releaseId)
+                            .join(', ')}
+                        </p>
+                      )}
+                      {!!change.sourceOrigins?.length && <DownloadOrigins origins={change.sourceOrigins} />}
+                      {change.sha256 && (
+                        <NativeDisclosure label="SHA-256">
+                          <code className="select-text text-xs">{change.sha256}</code>
+                        </NativeDisclosure>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
         </ul>
       )}
       <PackageInstallControls
@@ -288,7 +309,7 @@ function PackageInstallReview({
         stopInstall={stopInstall}
         onProgress={onProgress}
         locked={locked}
-        retryReview={preview.reload}
+        retryReview={refresh}
         cancel={cancel}
         done={done}
       />
@@ -324,6 +345,10 @@ export function PackageInstallControls<T>({
   const active = useRef(false);
   const confirm = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
+  const failure = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (action.error) failure.current?.focus();
+  }, [action.error]);
   const [status, setStatus] = useState<'cancelling' | 'finishing' | 'cancelled'>();
   const [progress, setProgress] = useState<PackageInstallProgress>();
   const finishing = status === 'finishing' || progress?.phase === 'publishing';
@@ -372,7 +397,11 @@ export function PackageInstallControls<T>({
           Installation cancelled. You can retry from this review.
         </p>
       )}
-      <Failure error={action.error} retry={() => void action.run(async () => retryReview())} />
+      {action.error && (
+        <div tabIndex={-1} ref={failure}>
+          <Failure error={action.error} retry={() => void action.run(async () => retryReview())} />
+        </div>
+      )}
       {action.pending && <Failure error={stop.error} />}
       <div className="actions">
         <Button
