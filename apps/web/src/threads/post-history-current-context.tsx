@@ -1,6 +1,7 @@
 import type { PageAuthors } from '../identity/read';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { voteDisplayNumber } from '../ratings/question-contract';
 import { Byline } from './byline';
 import { ConversationContextBreadcrumb } from './conversation-context-breadcrumb';
 import type { HistoryContext } from './post-history-context';
@@ -95,44 +96,47 @@ export function HistoryNativeProvenance({ native, review }: { native: HistoryRev
           <p>{m.post_history_score_failed()}</p>
         ) : score?.state === 'available' ? (
           <div className="space-y-4">
-            {(score.citations ?? [score]).map((score) => (
-              <dl key={score.citation.questionId} className="space-y-2">
-                <div>
-                  <dt>{m.thread_provenance_rating()}</dt>
-                  <dd>{format(score.citation.units)}</dd>
-                </div>
-                <div>
-                  <dt>{m.post_history_question()}</dt>
-                  <dd>{score.question.label}</dd>
-                </div>
-                <div>
-                  <dt>{m.post_history_scale()}</dt>
-                  <dd>
-                    {m.post_history_scale_value({
-                      min: format(score.question.scale.min),
-                      max: format(score.question.scale.max),
-                      step: format(score.question.scale.displayStep),
-                    })}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{m.post_history_citation_identity()}</dt>
-                  <dd dir="ltr">
-                    {score.citation.questionId} / {format(score.citation.revision)}
-                  </dd>
-                </div>
-                <div>
-                  <dt>{m.post_history_question_presentation()}</dt>
-                  <dd>{format(score.question.revision)}</dd>
-                </div>
-                {score.question.lifecycle?.state === 'retired' ? (
+            {(score.citations ?? [score]).map((score) => {
+              const display = voteDisplayNumber(locale, score.question);
+              return (
+                <dl key={score.citation.questionId} className="space-y-2">
                   <div>
-                    <dt>{m.post_history_question_retired()}</dt>
-                    <dd>{format(score.question.lifecycle.revision)}</dd>
+                    <dt>{m.thread_provenance_rating()}</dt>
+                    <dd>{display.value(score.citation.units)}</dd>
                   </div>
-                ) : null}
-              </dl>
-            ))}
+                  <div>
+                    <dt>{m.post_history_question()}</dt>
+                    <dd>{score.question.label}</dd>
+                  </div>
+                  <div>
+                    <dt>{m.post_history_scale()}</dt>
+                    <dd>
+                      {m.post_history_scale_value({
+                        min: display.min,
+                        max: display.max,
+                        step: display.step,
+                      })}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{m.post_history_citation_identity()}</dt>
+                    <dd dir="ltr">
+                      {score.citation.questionId} / {format(score.citation.revision)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{m.post_history_question_presentation()}</dt>
+                    <dd>{format(score.question.revision)}</dd>
+                  </div>
+                  {score.question.lifecycle?.state === 'retired' ? (
+                    <div>
+                      <dt>{m.post_history_question_retired()}</dt>
+                      <dd>{format(score.question.lifecycle.revision)}</dd>
+                    </div>
+                  ) : null}
+                </dl>
+              );
+            })}
           </div>
         ) : (
           <p>{m.post_history_score_concealed()}</p>
