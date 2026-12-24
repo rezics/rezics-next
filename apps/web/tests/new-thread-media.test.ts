@@ -331,7 +331,7 @@ afterAll(async () => {
 });
 
 const editor = (page: Page) => page.locator('main .ProseMirror[contenteditable="true"]');
-const send = (page: Page) => page.locator('main').getByRole('button', { name: 'Send', exact: true });
+const send = (page: Page) => page.locator('main').getByRole('button', { name: 'Publish', exact: true });
 async function readyEditor(page: Page) {
   await editor(page).waitFor({ state: 'visible', timeout: 30_000 });
 }

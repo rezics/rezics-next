@@ -5,7 +5,6 @@ import { prepareWriting } from '../src/threads/local-writing-draft';
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, localizeHref } from '../src/paraglide/runtime.js';
 import { subjectHref } from '../src/subject/subject-href';
-import { threadHref } from '../src/threads/thread-href';
 import {
   readSelectedOwnDraft,
   type OwnDraftReader,
@@ -221,12 +220,9 @@ test('browser writing stays separate until the person names it as the editor sou
         },
       },
     });
-    const expectedThreadHref = localizeHref(threadHref({ id: entry.threadId, title: entry.title }), { locale });
     const expectedBoardHref = localizeHref('/discussions', { locale });
     const inventoryLinks = [...fixture.host.querySelectorAll('a')];
-    expect(inventoryLinks.find((link) => link.textContent === entry.title)?.getAttribute('href')).toBe(
-      expectedThreadHref,
-    );
+    expect(inventoryLinks.some((link) => link.href.includes('/threads/'))).toBe(false);
     expect(inventoryLinks.find((link) => link.textContent === entry.board.title)?.getAttribute('href')).toBe(
       expectedBoardHref,
     );

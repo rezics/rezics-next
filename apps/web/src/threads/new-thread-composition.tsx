@@ -12,6 +12,8 @@ import { notFound, useRouter } from '@tanstack/react-router';
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
+import { subjectHref } from '../subject/subject-href';
 import { startThread } from './actions';
 import { threadLocation } from './thread-href';
 import { draftFetch, PostComposer } from './composer';
@@ -264,23 +266,36 @@ function NewThreadEditor({
     />
   ) : null;
   const subjectTitle = origin.presetSubjectTitle ?? m.subject_value_unlabelled();
+  const subject =
+    bound && origin.subjectRoot ? subjectHref({ id: origin.subjectRoot, label: subjectTitle }, getLocale()) : null;
+  const subjectReturn =
+    subject && origin.subjectRoot
+      ? subjectPublicationReturn(origin.returnTo, [origin.subjectRoot], getLocale())
+      : undefined;
+  const realmReturn = realm && origin.returnTo === `/${getLocale()}/realms/${realm.realmId}` ? realm : null;
+  const delivery = accountDraft
+    ? m.thread_new_private_save()
+    : review
+      ? m.thread_review_publish()
+      : m.own_drafts_publish();
   const admitted = current && canSubmitThread(origin.purpose, subjectId);
-  const draftChoice = bound && admitted && !review && origin.publication.kind === 'discussion' && pollDraft === null ? (
-    <Field orientation="horizontal" className="me-auto min-h-10 w-auto min-w-0 gap-2" inert={!editable}>
-      <Checkbox
-        id={draftOptionId}
-        checked={accountDraft}
-        disabled={!editable}
-        onCheckedChange={(checked) => {
-          if (!lifetime.isEditable(ticket)) return;
-          setMode((previous) => (previous && previous !== 'draft' ? previous : checked ? 'draft' : null));
-        }}
-      />
-      <FieldLabel htmlFor={draftOptionId} className="min-h-10 min-w-0 cursor-pointer items-center whitespace-normal">
-        {m.thread_new_private_option()}
-      </FieldLabel>
-    </Field>
-  ) : null;
+  const draftChoice =
+    bound && admitted && !review && origin.publication.kind === 'discussion' && pollDraft === null ? (
+      <Field orientation="horizontal" className="min-h-10 min-w-0 flex-1 gap-2" inert={!editable}>
+        <Checkbox
+          id={draftOptionId}
+          checked={accountDraft}
+          disabled={!editable}
+          onCheckedChange={(checked) => {
+            if (!lifetime.isEditable(ticket)) return;
+            setMode((previous) => (previous && previous !== 'draft' ? previous : checked ? 'draft' : null));
+          }}
+        />
+        <FieldLabel htmlFor={draftOptionId} className="min-h-10 min-w-0 cursor-pointer items-center whitespace-normal">
+          {m.thread_new_private_option()}
+        </FieldLabel>
+      </Field>
+    ) : null;
   const options = bound && (
     <div className="min-w-0 space-y-4" inert={!editable}>
       {review ? (
@@ -333,7 +348,13 @@ function NewThreadEditor({
           <header className="min-w-0 space-y-2">
             {bound && (
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 empty:hidden">
-                {origin.returnTo ? <CompositionReturn href={origin.returnTo} meeting={!!meeting} /> : null}
+                {origin.returnTo ? (
+                  <CompositionReturn
+                    href={origin.returnTo}
+                    meeting={!!meeting}
+                    label={subjectReturn ? subjectTitle : realmReturn?.name}
+                  />
+                ) : null}
                 {!review && admitted ? (
                   <ShellPathLink
                     path="/drafts"
@@ -346,21 +367,23 @@ function NewThreadEditor({
               </div>
             )}
             <PageHeading className={review ? 'font-serif' : ''}>{heading}</PageHeading>
-            {review && bound && origin.subjectRoot && (
-              <p
-                data-slot="review-selected-subject"
-                className="text-xl font-medium text-balance wrap-anywhere"
+            {subject && !subjectReturn && (
+              <ShellPathLink
+                path={`/subjects/${subject.params.id}/${subject.params.slug}`}
+                href={subject.href}
+                title={m.thread_discussion_subject()}
+                className="inline-block max-w-full text-lg font-semibold underline-offset-4 hover:underline"
                 dir="auto"
               >
-                {m.thread_review_details_selected_subject({ title: subjectTitle })}
-              </p>
+                {subjectTitle}
+              </ShellPathLink>
             )}
             {!bound || !lifetime.csrfToken ? <p role="status">{m.rw_drafts_read_only()}</p> : null}
             <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-1 text-sm">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 <dt className="text-muted-foreground">{m.composition_destination_heading()}</dt>
-                <dd className="flex min-w-0 flex-wrap items-baseline gap-x-2 font-medium">
-                  {realm?.name === place ? realmLink : place}
+                <dd className="flex min-w-0 flex-wrap items-center gap-x-2 font-medium">
+                  {realm?.name === place && !realmReturn ? realmLink : place}
                   {review && editable && bound && origin.subjectRoot && (
                     <ReviewDestination
                       subjectId={origin.subjectRoot}
@@ -376,12 +399,6 @@ function NewThreadEditor({
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                   <dt className="text-muted-foreground">{m.composition_destination_community_label()}</dt>
                   <dd className="min-w-0 font-medium">{realmLink}</dd>
-                </div>
-              ) : null}
-              {!review && bound && origin.subjectRoot ? (
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2" data-slot="discussion-root-subject">
-                  <dt className="text-muted-foreground">{m.thread_discussion_subject()}</dt>
-                  <dd className="min-w-0 font-medium">{subjectTitle}</dd>
                 </div>
               ) : null}
             </dl>
@@ -424,10 +441,12 @@ function NewThreadEditor({
                     review,
                     options,
                     draftChoice,
+                    delivery,
                     retainedDraft: !bound,
                     context: !bound
                       ? heading
                       : [
+                          delivery,
                           heading,
                           place,
                           origin.subjectRoot ? subjectTitle : null,
@@ -541,12 +560,12 @@ function NewThreadEditor({
   );
 }
 
-function CompositionReturn({ href, meeting }: { href: string; meeting: boolean }) {
+function CompositionReturn({ href, meeting, label }: { href: string; meeting: boolean; label: string | undefined }) {
   const router = useRouter({ warn: false });
   return (
     <a
       data-slot="thread-create-return"
-      className="inline-flex min-h-10 items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      className="inline-flex min-h-10 min-w-0 max-w-full items-center gap-2 text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       href={href}
       onClick={(event) => {
         if (
@@ -564,13 +583,17 @@ function CompositionReturn({ href, meeting }: { href: string; meeting: boolean }
       }}
     >
       <span aria-hidden="true">←</span>
-      {meeting
-        ? m.gapmeeting_return()
-        : realmReadingReturn(href)
-          ? m.realm_reading_return()
-          : admittedPublicationReturn(href)
-            ? m.board_directory_discussion()
-            : m.library_subject_return_reader()}
+      {label ? (
+        <bdi className="min-w-0 wrap-anywhere">{label}</bdi>
+      ) : meeting ? (
+        m.gapmeeting_return()
+      ) : realmReadingReturn(href) ? (
+        m.realm_reading_return()
+      ) : admittedPublicationReturn(href) ? (
+        m.board_directory_discussion()
+      ) : (
+        m.library_subject_return_reader()
+      )}
     </a>
   );
 }

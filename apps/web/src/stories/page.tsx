@@ -463,7 +463,7 @@ export async function newThreadReady(context: { canvasElement: HTMLElement }) {
   const view = viewOf(context);
   await view.findByRole('heading', { level: 1, name: m.thread_new_heading() });
   await view.findByRole('textbox', { name: m.thread_title_label() });
-  await expect(await view.findByRole('button', { name: m.thread_write_send() })).toBeDisabled();
+  await expect(await view.findByRole('button', { name: m.own_drafts_publish() })).toBeDisabled();
 }
 
 /** A reply is typed under the thread; sending becomes possible once there is something to send. */

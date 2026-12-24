@@ -282,14 +282,14 @@ export const NewThreadLong: Story = {
     };
     await attach('first.png');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: m.editor_insert_image() })).toBeNull());
-    await waitFor(() => expect(view.getByRole('button', { name: m.thread_write_send() })).toBeEnabled());
+    await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_publish() })).toBeEnabled());
     await attach('second.png');
     await expect(await view.findByRole('button', { name: m.editor_retry_upload() })).toBeEnabled();
     await expect(view.getByText(m.thread_attachment_reservation_unknown())).toBeVisible();
     await attach('rejected.png');
     await expect(await view.findByText(m.editor_upload_rejected())).toBeVisible();
     await expect(view.getByRole('button', { name: m.thread_attachment_replace() })).toBeEnabled();
-    await expect(view.getByRole('button', { name: m.thread_write_send() })).toBeDisabled();
+    await expect(view.getByRole('button', { name: m.own_drafts_publish() })).toBeDisabled();
   },
 };
 export const NewThreadDeparture: Story = {
@@ -376,7 +376,7 @@ export const NewThreadSubjects: Story = {
     for (const remove of region.getAllByRole('button')) await userEvent.click(remove);
     await expect(region.queryByRole('listitem')).toBeNull();
     await userEvent.type(canvas.getByRole('textbox', { name: m.thread_title_label() }), 'No references required');
-    await expect(canvas.getByRole('button', { name: m.thread_write_send() })).toBeEnabled();
+    await expect(canvas.getByRole('button', { name: m.own_drafts_publish() })).toBeEnabled();
   },
 };
 export const ReplyPastedImageUploading: Story = {

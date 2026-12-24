@@ -741,6 +741,7 @@ type PostComposerProps<T, Context> = {
     review?: boolean;
     options: ReactNode;
     draftChoice?: ReactNode;
+    delivery: string;
     context: string;
     recovery: WritingScope | null;
     hasPollDraft: boolean;
@@ -1513,15 +1514,11 @@ function PostComposerContent<T, Context = undefined>({
     <Button
       type="submit"
       form={formId}
-      className={`${authoringActionClassName} ${isReply ? 'min-w-20 px-5' : 'min-w-24 flex-1 sm:flex-none'}`}
+      className={`${authoringActionClassName} ${isReply ? 'min-w-20 px-5' : opening?.draftChoice ? 'min-w-24 max-w-[46%] shrink-0' : 'min-w-24 flex-1 sm:flex-none'}`}
       disabled={!ready || submitting || pendingUploads > 0 || storageChanged}
     >
       {submitting ? <Spinner aria-hidden="true" role="presentation" /> : null}
-      {opening?.accountDraft
-        ? m.thread_new_private_save()
-        : opening?.review
-          ? m.thread_review_publish()
-          : m.thread_write_send()}
+      {opening?.delivery ?? m.thread_write_send()}
     </Button>
   );
   return (
@@ -1637,7 +1634,9 @@ function PostComposerContent<T, Context = undefined>({
             className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 mt-5 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3 md:bottom-0"
           >
             {opening.draftChoice}
-            {inspection ? <WritingInspectionToolbar inspection={inspection} /> : null}
+            {inspection ? (
+              <WritingInspectionToolbar inspection={inspection} compact={opening.draftChoice ? 'narrow' : false} />
+            ) : null}
             {send}
           </div>
         </>

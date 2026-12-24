@@ -12833,6 +12833,7 @@
   "rwdraftfind_clear": "초안 검색어 지우기",
   "rwdraftfind_label": "제목 또는 게시 위치",
   "rwdraftfind_no_match": "이 페이지에 일치하는 초안이 없습니다. 다른 제목이나 게시 위치를 입력해 보세요.",
+  "rwdraftfind_order": "최근 작성 순",
   "rwdraftfind_scope": "이 브라우저에서 현재 페이지의 초안만 검색합니다.",
   "rwearned_all": "전체",
   "rwearned_back": "검색으로 돌아가기",

@@ -150,7 +150,7 @@ export async function openQuestionFromRealm({
     );
   });
   void threadDocument.catch(() => {});
-  await activate(page.getByRole('button', { name: 'Send', exact: true }));
+  await activate(page.getByRole('button', { name: 'Publish', exact: true }));
   const { id: threadId, postId: openingPostId, revisionId: openingRevisionId } = await readCreation();
   const document = await threadDocument;
   const matchesThread = (url: URL) =>

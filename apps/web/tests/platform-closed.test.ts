@@ -180,7 +180,8 @@ afterAll(async () => {
 
 const editor = (page: Page) => page.locator('main').getByRole('textbox', { name: /^(thread body|reply)$/i });
 const title = (page: Page) => page.getByRole('textbox', { name: 'Title', exact: true });
-const send = (page: Page) => page.locator('main').getByRole('button', { name: 'Send', exact: true });
+const send = (page: Page, startThread = false) =>
+  page.locator('main').getByRole('button', { name: startThread ? 'Publish' : 'Send', exact: true });
 const closedText = {
   en: { heading: 'Not open yet', message: 'This part of REZICS is not open yet.' },
   ja: { heading: 'まだ公開されていません', message: 'REZICSのこの部分は、まだ公開されていません。' },
@@ -258,8 +259,11 @@ test(
         if (startThread) await title(page).fill('Keep this title');
         await editor(page).fill('Keep this argument');
         const key = await page.locator('input[name="idempotency_key"]').inputValue();
-        await send(page).click();
-        const alert = page.locator('main').getByRole('alert').filter({ hasText: /not open yet/i });
+        await send(page, startThread).click();
+        const alert = page
+          .locator('main')
+          .getByRole('alert')
+          .filter({ hasText: /not open yet/i });
         await alert.waitFor();
         expect(await alert.innerText()).toMatch(/not open yet/i);
         expect(await editor(page).innerText()).toBe('Keep this argument');

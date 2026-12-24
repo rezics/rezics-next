@@ -144,8 +144,8 @@ async function insertImage(page: Page, name: string, alt: string, buffer: Buffer
   await dialog.getByRole('button', { name: 'Insert image', exact: true }).click();
 }
 
-async function send(page: Page) {
-  const button = page.getByRole('button', { name: 'Send', exact: true });
+async function send(page: Page, name: 'Send' | 'Publish') {
+  const button = page.getByRole('button', { name, exact: true });
   await expectVisible(button);
   const deadline = Date.now() + 30_000;
   while (Date.now() < deadline) {
@@ -249,7 +249,7 @@ async function publishAttachmentAndReply(signal: AbortSignal) {
   await expectVisible(authorPage.getByRole('img', { name: 'Opening chart' }));
   sequence.push(`author-media:${mediaId}`);
 
-  await send(authorPage);
+  await send(authorPage, 'Publish');
   const destination = new URL(threadLocation('en', { id: threadId, title }), stack.web);
   await authorPage.waitForURL((url) => url.origin === destination.origin && url.pathname === destination.pathname, {
     timeout: 30_000,
@@ -410,7 +410,7 @@ async function publishAttachmentAndReply(signal: AbortSignal) {
   const priorReplyWrites = replyWrites().length;
   let replyStatuses: (number | undefined)[] = [];
   try {
-    await send(replyPage);
+    await send(replyPage, 'Send');
     await expectVisible(
       replyPage.locator('[data-slot="post-reading-frame"]').getByRole('img', { name: 'Reply chart' }),
     );

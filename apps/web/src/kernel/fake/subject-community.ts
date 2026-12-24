@@ -8,6 +8,7 @@ import {
   type SubjectThreadSort,
 } from '@rezics/composition';
 import demoFixtures from '../fixtures.json';
+import myRealms from '../recorded/my-realms.json';
 import type { SubjectPageData } from '../../features/pages/subject';
 import type { Fixtures, KernelRecording } from '../fake';
 import { fromPlainText } from '@rezics/document';
@@ -275,6 +276,25 @@ function communityContinuation(sort?: SubjectThreadSort) {
 const subjectThreads: FakeRoute['story'] = ({ request, match }) => {
   const query = new URL(request.url).searchParams;
   const subject = [communitySubject, communityCharacter].find(({ id }) => id === match?.[1]);
+  // The signed-in review chooser reads this membership. Its entry can be admitted even
+  // when the secondary community presentation is missing.
+  const realm = myRealms.items.find((item) => item.realmId === query.get('place'));
+  if (
+    realm &&
+    subject === communitySubject &&
+    query.get('kind') === 'review' &&
+    query.get('limit') === '1' &&
+    !query.has('cursor') &&
+    request.headers.has('authorization')
+  ) {
+    const entry = communityCurrentEntry('review', subject, realm.realmId);
+    const page = communityThreadPage('review', subject, [], null, realm.realmId, entry);
+    return {
+      status: 200,
+      ...page,
+      context: { ...page.context, place: { ...page.context.place, title: realm.name } },
+    };
+  }
   if (!subject || query.get('place') !== GLOBAL) return;
   const kind = query.get('kind');
   if (kind !== 'review' && kind !== 'discussion') return;

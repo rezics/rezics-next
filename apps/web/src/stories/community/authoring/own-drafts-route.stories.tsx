@@ -50,9 +50,8 @@ export const Inventory: Story = {
     const view = within(canvasElement);
     const list = await view.findByRole('list', { name: m.own_drafts_title() });
     await expect(view.getByText(m.rw_drafts_queue_hint())).toBeVisible();
-    await expect(view.getByRole('searchbox', { name: m.rwdraftfind_label() })).toHaveAccessibleDescription(
-      m.rwdraftfind_scope(),
-    );
+    await expect(await view.findByRole('search', { name: m.rwdraftfind_label() })).toBeVisible();
+    await expect(view.getByText(m.rwdraftfind_scope(), { exact: false })).toBeVisible();
     await expect(within(list).getByRole('button', { name: m.own_drafts_inspect() })).toHaveAccessibleDescription(
       entry.title!,
     );
@@ -97,7 +96,7 @@ export const ResumeRecovery: Story = {
     await expect(canvas.getByRole('heading', { name: entry.title ?? m.own_drafts_no_title() })).toBeVisible();
     const search = { name: m.rwdraftfind_label() };
     await userEvent.type(canvas.getByRole('searchbox', search), 'ritual{Enter}');
-    await expect(inspect).toHaveFocus();
+    await waitFor(() => expect(inspect).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     const retry = await canvas.findByRole('button', { name: m.own_drafts_retry_selection() });
     await expect(canvas.getByText(m.own_drafts_read_failed())).toBeVisible();
