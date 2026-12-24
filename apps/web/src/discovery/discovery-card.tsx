@@ -1,10 +1,10 @@
-import { ContentItem, ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { ListRow, ListRowControl } from '@rezics/ui/list-row';
+import { ContentItemTitleLink, ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { MediaImage, type MediaImageProps } from '@rezics/ui/media-image';
 import { ResourcePreview } from '@rezics/ui/resource-preview';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ArrowRight } from 'lucide-react';
-import { useId, type ReactElement, type ReactNode } from 'react';
+import { cloneElement, useId, type ReactElement, type ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
 
 type DiscoveryText = Readonly<{ text: string; lang?: string }>;
@@ -28,7 +28,7 @@ export type DiscoveryCardProps = Readonly<{
     | Readonly<{ layout: 'row'; href: string; visual?: ReactNode; className?: string }>
     | Readonly<{
         layout: 'tile';
-        open: Readonly<{ label: string; link: ReactElement }>;
+        titleLink: ReactElement;
         sections?: Readonly<{
           label: string;
           links: readonly Readonly<{ text: string; href: string; lang?: string }>[];
@@ -79,40 +79,51 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
     descriptionLang: introduction?.lang,
     visual: portrait,
   };
-  const summary = description && description !== title.text.trim() ? (
-    <div lang={introduction?.lang} data-slot={layout === 'tile' ? 'card-description' : undefined}>
-      <p
-        className={
-          layout === 'row'
-            ? 'line-clamp-1 text-xs text-muted-foreground'
-            : 'line-clamp-3 wrap-anywhere text-sm/6 text-muted-foreground'
-        }
-      >
-        {description}
-      </p>
-    </div>
-  ) : undefined;
+  const summary =
+    description && description !== title.text.trim() ? (
+      <div lang={introduction?.lang} data-slot={layout === 'tile' ? 'card-description' : undefined}>
+        <p
+          className={
+            layout === 'row'
+              ? 'line-clamp-1 text-xs text-muted-foreground'
+              : 'line-clamp-3 wrap-anywhere text-sm/6 text-muted-foreground'
+          }
+        >
+          {description}
+        </p>
+      </div>
+    ) : undefined;
 
   if (layout === 'row')
     return (
-      <ContentItem
+      <ListRow
         data-discovery-card="row"
-        title={title.text}
-        {...(title.lang ? { titleLang: title.lang } : {})}
-        {...(titleDataSlot ? { titleDataSlot } : {})}
-        headingLevel={3}
-        href={props.href}
-        className={cn('items-center', props.className)}
-        linkPreview={linkPreview}
-        visual={props.visual ?? portrait}
-        preview={summary}
-        {...(actions ? { trailing: actions, railPlacement: 'beside' } : {})}
-      />
+        className={cn('flex min-w-0 items-center gap-3 py-3 sm:gap-4', props.className)}
+      >
+        {props.visual ?? portrait}
+        <div className="min-w-0 flex-1 wrap-anywhere">
+          <ContentItemHeading
+            level={3}
+            lang={title.lang}
+            data-slot={titleDataSlot}
+            className="text-[17px] leading-snug font-semibold sm:text-lg md:text-xl"
+          >
+            <ContentItemTitleLink href={props.href} linkPreview={linkPreview} data-slot="list-row-link">
+              {title.text}
+            </ContentItemTitleLink>
+          </ContentItemHeading>
+          {summary && (
+            <div data-content-item-slot="preview" className="mt-2">
+              {summary}
+            </div>
+          )}
+        </div>
+        {actions && <ListRowControl>{actions}</ListRowControl>}
+      </ListRow>
     );
 
   const titleId = `${id}-title`;
-  const actionId = `${id}-open`;
-  const { open, sections } = props;
+  const { titleLink, sections } = props;
   return (
     <ContentItemFrame
       role="article"
@@ -126,24 +137,10 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
           id={titleId}
           lang={title.lang}
           data-slot={titleDataSlot}
-          className="min-w-0 flex-1 wrap-anywhere text-lg/6 font-semibold"
+          className="min-w-0 flex-1 wrap-anywhere text-lg/6 font-semibold [&_a]:underline-offset-4 [&_a:hover]:underline [&_a:focus-visible]:underline"
         >
-          {title.text}
+          <ResourcePreview {...linkPreview}>{cloneElement(titleLink, {}, title.text)}</ResourcePreview>
         </ContentItemHeading>
-        <ResourcePreview {...linkPreview}>
-          <Button
-            className="ui-control-lg"
-            variant="secondary"
-            size="lg"
-            nativeButton={false}
-            role="link"
-            render={open.link}
-            aria-labelledby={`${actionId} ${titleId}`}
-          >
-            <span id={actionId}>{open.label}</span>
-            <ArrowRight data-icon="inline-end" aria-hidden="true" className="rtl:rotate-180" />
-          </Button>
-        </ResourcePreview>
         {actions}
       </div>
       {summary}

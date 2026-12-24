@@ -414,22 +414,38 @@ function response(
 
 export const directoryPageSize = 12;
 const sampleEditions = Object.values(editions);
-export const largeDirectoryEditions: Edition[] = Array.from({ length: 2 * directoryPageSize + 1 }, (_, index) => {
-  const sample = sampleEditions[index % sampleEditions.length]!;
-  const number = index + 1;
-  return {
-    ...sample,
-    id: `0193c901-0000-7000-8000-${String(number).padStart(12, '0')}`,
-    name: {
-      en:
-        index === 1
-          ? 'Second Playthrough — An Archive of Branching Stories and Alternate Endings'
-          : `${sample.name.en} — ${number}`,
-      'zh-Hant': `${sample.name['zh-Hant']} · ${number}`,
-      'zh-Hans': `${sample.name['zh-Hans']} · ${number}`,
-    },
-  };
-});
+// Each catalogue entry opens the same named edition in the static reader.
+const directoryNames = [
+  editions.book.name,
+  t(
+    'Second Playthrough — An Archive of Branching Stories and Alternate Endings',
+    '再次遊玩：分歧故事與多重結局檔案',
+    '再次游玩：分支故事与多重结局档案',
+  ),
+  ...sampleEditions.slice(2).map(({ name }) => name),
+  t('Notes in Pencil', '鉛筆札記', '铅笔札记'),
+  editions.series.name,
+  t('Branch Lines', '故事支線', '故事支线'),
+  t('The Jump Lab', '跳躍實驗室', '跳跃实验室'),
+  t('Still in Motion', '動中的靜', '动中的静'),
+  t('Reading the Gutter', '讀懂格間留白', '读懂格间留白'),
+  t('Voices off Stage', '幕後之聲', '幕后之声'),
+  t('The Recipe Box', '食譜盒', '食谱盒'),
+  t('A Second Reading', '再讀一遍', '再读一遍'),
+  t('Across Volumes', '跨卷追蹤', '跨卷追踪'),
+  t('The Unchosen Path', '未選之路', '未选之路'),
+  t('A Feel for Games', '遊戲手感', '游戏手感'),
+  t('The Animation Desk', '動畫工作臺', '动画工作台'),
+  t('Panel by Panel', '逐格閱讀', '逐格阅读'),
+  t('Character Studies', '角色研究', '角色研究'),
+  t('Kitchen Notebook', '廚房筆記', '厨房笔记'),
+  t('The Close Reading Club', '細讀俱樂部', '细读俱乐部'),
+];
+export const largeDirectoryEditions: Edition[] = directoryNames.map((name, index) => ({
+  ...sampleEditions[index % sampleEditions.length]!,
+  id: `0193c901-0000-7000-8000-${String(index + 1).padStart(12, '0')}`,
+  name,
+}));
 const editionsById = new Map([...sampleEditions, ...largeDirectoryEditions].map((edition) => [edition.id, edition]));
 
 // Undefined means an unrelated fixture. Null means this known Zone has no such route.

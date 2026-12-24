@@ -308,19 +308,31 @@ const samples = [
     'Bring a first draft or an annotated map of a journey that stayed with you.',
   ],
   ['Les lecteurs du soir', 'Un rendez-vous après le travail pour partager nos dernières lectures.'],
-  ['東海岸沿線の街と暮らしを歩いて記録する読書会'.repeat(4), '読んだ本の感想や旅の記録を持ち寄りましょう。'],
+  ['東海岸沿線の街と暮らしを歩いて記録する読書会', '読んだ本の感想や旅の記録を持ち寄りましょう。'],
+  ['Night trains', 'Share sleeper routes and station sketches from recent trips.'],
+  ['Paper theatres', 'Build small sets for our monthly puppet shows.'],
+  ['Second Playthrough', 'Compare alternate endings and the choices that unlocked them.'],
+  ['Cartas desde el puerto', 'Historias de los barrios junto al mar.'],
+  ['Field recordings', 'Trade tips on recording birdsong in busy cities.'],
+  ['Sunday serials', 'Follow a new chapter together each weekend.'],
+  ['After the credits', ''],
+  ['City orchards', 'Find public fruit trees and arrange a harvest day.'],
+  ['Le cercle du polar', 'Un roman policier et une enquête collective chaque mois.'],
+  ['Museum sketchbooks', 'Meet in a different gallery every Saturday.'],
+  ['Letterpress workshop', ''],
+  ['Quiet games', 'Short games to play together on a lunch break.'],
+  ['冬の星空', '街から見える星座を探しましょう。'],
+  ['Evening editions', 'Compare local newspaper archives and identify people in old photos.'],
+  ['Tidal atlas', 'Collect tide charts, ferry timetables and memories from island crossings.'],
 ] as const;
 const directoryId = (index: number) => `01a1a801-0000-7000-8000-${String(index).padStart(12, '0')}`;
-const longDirectory = Array.from({ length: directoryPageSize + 1 }, (_, index) => {
-  const [name, description] = samples[index % samples.length]!;
-  return {
-    realmId: directoryId(index + 1),
-    address: null,
-    name: `${name} · ${index + 1}`,
-    description: index % 4 === 0 ? '' : description,
-    avatar: null,
-  };
-});
+const longDirectory = samples.map(([name, description], index) => ({
+  realmId: directoryId(index + 1),
+  address: null,
+  name,
+  description,
+  avatar: null,
+}));
 const lastPage = 'realm-directory-archive/+page=2';
 const prepareLarge = prepareDirectDirectory(
   (query) => {

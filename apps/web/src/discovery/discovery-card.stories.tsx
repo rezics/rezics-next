@@ -10,7 +10,7 @@ const meta = {
   title: 'Discover/Components/Discovery Card',
   id: 'discovery-directories-discovery-card',
   component: DiscoveryCard,
-  argTypes: { layout: { control: false }, open: { control: false } },
+  argTypes: { layout: { control: false }, titleLink: { control: false } },
   render: (args) =>
     args.layout === 'row' ? (
       <ul className="w-full max-w-xl">
@@ -77,7 +77,6 @@ export const RealmWithoutAvatar: Story = {
 
 const book = editions.book;
 const bookHref = zoneRouteHref('en', book.id);
-const openLabel = 'Open Zone';
 const sectionLabel = 'Sections';
 const sectionLinks = staticEditionSections(book).map(({ route, title }) => ({
   text: title.en,
@@ -90,17 +89,14 @@ export const Zone: Story = {
     layout: 'tile',
     title: { text: book.name.en, lang: 'en' },
     introduction: { text: book.deck.en, lang: 'en' },
-    open: { label: openLabel, link: <a href={bookHref} /> },
+    titleLink: <a href={bookHref} />,
     sections: { label: sectionLabel, links: sectionLinks },
   },
   play: async ({ canvasElement }) => {
     const frame = within(canvasElement).getByRole('article', { name: book.name.en });
-    const style = getComputedStyle(frame);
-    await expect(style.boxShadow).toBe('none');
-    await expect(style.borderWidth).toBe('0px');
     const tile = within(frame);
     await expect(tile.getByRole('heading', { name: book.name.en, level: 2 })).toHaveAttribute('lang', 'en');
-    await expect(tile.getByRole('link', { name: `${openLabel} ${book.name.en}` })).toHaveAttribute('href', bookHref);
+    await expect(tile.getByRole('link', { name: book.name.en })).toHaveAttribute('href', bookHref);
     await expect(tile.getByText(book.deck.en)).toBeVisible();
     const links = within(tile.getByRole('list', { name: sectionLabel }));
     for (const { text, href } of sectionLinks) {
@@ -113,12 +109,12 @@ export const ZoneWithoutIntroduction: Story = {
   args: {
     layout: 'tile',
     title: { text: editions.visualNovel.name.en, lang: 'en' },
-    open: { label: openLabel, link: <a href={zoneRouteHref('en', editions.visualNovel.id)} /> },
+    titleLink: <a href={zoneRouteHref('en', editions.visualNovel.id)} />,
   },
   play: async ({ canvasElement }) => {
     const name = editions.visualNovel.name.en;
     const tile = within(within(canvasElement).getByRole('article', { name }));
-    await expect(tile.getByRole('link', { name: `${openLabel} ${name}` })).toBeVisible();
+    await expect(tile.getByRole('link', { name })).toBeVisible();
     await expect(tile.queryByRole('list', { name: sectionLabel })).toBeNull();
   },
 };

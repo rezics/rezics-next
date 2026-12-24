@@ -12,7 +12,7 @@ The direct and configured routes share the [discovery home and full catalogue](.
 Popular and Trending open the selected ranking. All Realms returns to the unranked catalogue.
 Keep the selected order alongside the results,
 show the UTC period for ranked orders and disclose qualification through the help control. Keep the compact
-heading and ranking help in embedded Search. Both use the same primary identity link and independent
+heading and ranking help in embedded Search. Both use the same linked heading and independent
 resource actions. Image credits belong on [About](../realm-page-lifetime.md#public-page-composition).
 Sort changes belong to a new Search reader. Continue and Retry keep a successful window visible while
 waiting. A sparse page can continue. Closure removes every row.

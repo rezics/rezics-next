@@ -74,7 +74,7 @@ export function RealmDiscoverySection({
               kindLabel={m.library_following_kind_realm({}, options)}
               {...(directory && {
                 className:
-                  'items-start py-4 sm:py-5 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=preview]_p]:line-clamp-3 [&_[data-content-item-slot=preview]_p]:text-sm/6 [&_[data-content-item-slot=title]]:line-clamp-3',
+                  'items-start py-4 sm:py-5 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=preview]_p]:line-clamp-3 [&_[data-content-item-slot=preview]_p]:text-sm/6',
               })}
               title={{ text: realm.name }}
               titleDataSlot="realm-discovery-title"

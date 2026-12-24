@@ -49,18 +49,15 @@ export function ZoneDirectoryCard({
         kindLabel={m.library_following_kind_zone({}, messages)}
         title={{ ...name, text: name.text || m.zone_home({}, messages) }}
         {...(introduction ? { introduction } : {})}
-        open={{
-          label: m.zone_directory_open({}, messages),
-          link: (
-            <Link
-              to="/zones/$id"
-              params={{ id: zone.id }}
-              preload={false}
-              data-history-return-key={zone.id}
-              onClick={(event) => rememberHistoryReturnFocus(router, 'zone-directory', event)}
-            />
-          ),
-        }}
+        titleLink={
+          <Link
+            to="/zones/$id"
+            params={{ id: zone.id }}
+            preload={false}
+            data-history-return-key={zone.id}
+            onClick={(event) => rememberHistoryReturnFocus(router, 'zone-directory', event)}
+          />
+        }
         actions={
           <>
             {primaryLanguage && (
