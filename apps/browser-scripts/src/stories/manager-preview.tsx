@@ -23,10 +23,17 @@ const community = readRelease(
     .replace('@namespace local', '@namespace coast.example\n// @author Mira Lee\n// @license MIT')
     .replace('https://example.org', 'https://tides.example.org'),
 );
+const longRelease = readRelease(
+  starter
+    .replace('My reading tool', 'Cross-reference selected passages in the historical newspaper collection')
+    .replace('example.org', 'archive.historical-newspapers-and-periodicals-digital-collection.example.org')
+    .replace(/^\/\/ @description .*\n/m, ''),
+);
 const publicId = '6c524b78-97e7-4000-830d-000000001200';
 
 const paths = {
   catalogue: '#catalogue',
+  long: href('catalogue', longRelease),
   release: href('catalogue', transcript),
   installed: href('installed', reading),
   upgrade: href('catalogue', upgrade),
@@ -44,6 +51,7 @@ type Visit = keyof typeof paths;
 
 function catalogue(visit: Visit) {
   let book: Catalogue = { releases: examples, revision: 'initial', installed: [] };
+  if (visit === 'long') return editCatalogue(book, { type: 'save', source: longRelease.source });
   if (visit === 'empty') return book;
   book = editCatalogue(book, { type: 'save', source: lookup.source });
   for (const release of [reading, books, notebook, lookup]) {

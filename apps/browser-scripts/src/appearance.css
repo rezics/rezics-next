@@ -110,7 +110,7 @@
     letter-spacing: -0.035em;
     font-weight: 760;
   }
-  .review h2 {
+  .review header h2 {
     font-size: 26px;
   }
   h2,
@@ -243,6 +243,30 @@
   .empty {
     margin-block: 48px;
   }
+  .back {
+    display: none;
+  }
+  .review header {
+    scroll-margin-top: 12px;
+  }
+  .review header h2:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+
+  .review header h2 + label {
+    width: auto;
+    min-height: 40px;
+    background: transparent;
+  }
+  .notice,
+  .success {
+    overflow-wrap: anywhere;
+  }
+  .review h2 {
+    font-size: 20px;
+  }
+
   @media (max-width: 880px) {
     .mast .frame {
       justify-content: space-between;
@@ -264,16 +288,38 @@
     aside {
       position: static;
     }
-    aside ul {
-      max-height: 190px;
-    }
-    .review {
-      border-top: 1px solid var(--border);
-      padding-block-start: 20px;
-    }
+
     nav a,
     .site-list [data-slot='field'] {
       min-height: 44px;
+    }
+    .browser[data-detail='true'] aside,
+    .browser[data-detail='false'] .review {
+      display: none;
+    }
+    .back {
+      display: flex;
+      min-height: 40px;
+    }
+    .review :is(button, .tools a, .cancel) {
+      min-height: 40px;
+    }
+    aside ul {
+      max-height: none;
+    }
+    nav {
+      font-size: 13px;
+      gap: 4px 10px;
+      justify-content: space-between;
+    }
+    .mast .frame {
+      gap: 6px;
+    }
+    .brand {
+      font-size: 15px;
+    }
+    main {
+      padding-top: 14px;
     }
   }
 }

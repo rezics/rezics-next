@@ -41,7 +41,9 @@ Reopen the manager after changing the toggle. Reload the extension if Chrome sti
 
 1. Open **Reading time** in Catalogue. Select version 1.0.0 and read the source. Choose
    en.wikipedia.org, install it and open an article. Reload an existing article to see the estimate.
+   On narrow screens, use **Back to Catalogue** to return to the filtered results.
 2. Follow **Review update**. Compare the lines, the additional site and the storage and menu permissions.
+   **Cancel** returns to the installed version without applying your choices.
    Choose the sites for 1.1.0 explicitly. Changing version clears the previous release's values.
 3. **Installed** opens the pinned release. Disable the script, revoke some or all sites, or uninstall.
    Reload previously open pages to stop existing code and remove any UI it added.
