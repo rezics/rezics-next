@@ -3,6 +3,7 @@ import type { ShelfPreferencePatch, ShelfPreferences } from '../../settings/pref
 export function mergeStoryShelf(current: ShelfPreferences, patch: ShelfPreferencePatch | null): ShelfPreferences {
   if (patch === null) return {};
   const next: ShelfPreferences = { ...current };
+  if (patch.recordAudiences) next.recordAudiences = { ...current.recordAudiences, ...patch.recordAudiences };
   if (patch.layouts === null) delete next.layouts;
   else if (patch.layouts) {
     const layouts = { ...current.layouts };

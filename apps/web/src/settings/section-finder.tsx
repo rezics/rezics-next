@@ -45,7 +45,9 @@ function topics(id: Section, scope: Scope): string[] {
       ];
     case 'privacy':
       return [
-        ...(scope.shelf ? [m.library_record_defaults()] : []),
+        ...(scope.shelf
+          ? [m.library_record_defaults(), m.favorites_heading(), m.favorites_save(), m.library_collection_new()]
+          : []),
         m.library_collections_heading(),
         m.settings_privacy_visibility_label(),
         m.settings_privacy_text(),

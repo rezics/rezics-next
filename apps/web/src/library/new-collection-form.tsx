@@ -5,6 +5,7 @@ import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import type { createCollection } from './collection-edit';
+import { useInitialRecordDefault } from './record-audience';
 import { VisibilityField, visibilityLabel } from './collection-visibility-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -39,7 +40,9 @@ export function NewCollectionForm({
 }) {
   // The loader UUID is public, not a viewer lifetime. Every admitted mount gets a fresh command key.
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-  const [visibility, setVisibility] = useState<CollectionVisibility | ''>('');
+  const preferred = useInitialRecordDefault('collection');
+  const [choice, setVisibility] = useState<CollectionVisibility>();
+  const visibility = choice ?? preferred ?? '';
   const [pending, setPending] = useState(false);
   const [uncertain, setUncertain] = useState(false);
   const [retired, setRetired] = useState(false);
@@ -68,7 +71,7 @@ export function NewCollectionForm({
     setRetired(true);
   }
   const draftNavigation = useCollectionDraftNavigation({
-    dirty: !retired && (Boolean(title.trim() || description.trim()) || visibility !== '' || kind !== null),
+    dirty: !retired && (Boolean(title.trim() || description.trim()) || choice !== undefined || kind !== null),
     locked: !retired && (pending || uncertain),
     isCurrent: () => lifetime.current.active,
     creation: { commandMayHaveApplied: pending || uncertain, discard: retire },

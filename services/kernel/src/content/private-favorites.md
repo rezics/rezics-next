@@ -44,8 +44,9 @@ Verify the unavailable row has no source link and retains only the owner's permi
 
 ## Sharing individual links
 
-Choose Private or Public when saving. A new link starts private unless the reader chooses a public
-default or changes the selection. Repeating a save preserves its existing audience. In Favorites, open
+Choose Private or Public when saving. Settings → Privacy → Save link applies to every destination,
+including a link to a Collection itself. Choosing another audience in the dialog affects only this save.
+Repeating a save preserves its existing audience. In Favorites, open
 Manage visibility to filter across destinations and change individual links. Sharing a link never shares
 the destination Collection, its members, notes, rank, dates or save ID. Saving the same target in two
 places creates independent records. Each must be made private to remove both links from the public view.

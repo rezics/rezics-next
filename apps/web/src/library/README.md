@@ -8,6 +8,13 @@ profile view. The owner can change one record or visit the same kind under All, 
 action shares. The reader observation scopes private data and drafts. `RecordDefaultsProvider` loads starting
 choices on demand for a matching account. Failed or absent defaults fall back to private.
 
+**Save link** and **New collection** use the first settled suggestion for the current draft. Keep the
+choice visible and let the reader override it for this save. A late read or refresh cannot change a
+choice already made. On the new Collection form, the reader may select a visibility before the default
+loads. An untouched suggestion alone never triggers a departure warning. Unlisted stays available as
+an explicit choice. The Collection editor reads its actual visibility. Private copies and saved rules
+always start private.
+
 ## Manage one Subject’s status
 
 The last item in a Subject’s status menu and the matching action on a Library row open

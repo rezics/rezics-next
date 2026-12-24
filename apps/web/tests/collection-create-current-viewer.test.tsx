@@ -311,14 +311,14 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
           await page.router.navigate({ href: '/en/collections/new' });
         });
         await act(async () => {
-          page.host.querySelector<HTMLElement>('#collection-visibility-private')!.click();
+          page.host.querySelector<HTMLElement>('#collection-visibility-public')!.click();
         });
-        expect(page.unload()).toBe(true); // An explicit visibility choice alone is meaningful.
+        expect(page.unload()).toBe(true); // Changing the suggested visibility alone is meaningful.
         await act(async () => {
           page.router.history.back();
         });
         await page.choose(false);
-        expect(page.host.querySelector('#collection-visibility-private')!.getAttribute('aria-checked')).toBe('true');
+        expect(page.host.querySelector<HTMLInputElement>('#collection-visibility-public')!.checked).toBe(true);
         await page.fill('Keep this exact title', 'unlisted', 'game');
         const key = page.key();
         await page.depart();
@@ -387,7 +387,7 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
         expect(page.title().value).toBe('');
         expect(page.description().value).toBe('');
         expect(selectValue(page.kind())).toBe('');
-        expect(page.host.querySelector('[role="radio"][aria-checked="true"]')).toBeNull();
+        expect(page.host.querySelector<HTMLInputElement>('#collection-visibility-private')!.checked).toBe(true);
         expect(page.key()).not.toBe(oldKey);
         await page.fill('Replacement title');
         await page.submit(true);
@@ -545,9 +545,10 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
       expect(page.hydrationErrors).toEqual([]);
       expect(page.title().required).toBe(true);
       expect(page.title().hasAttribute('maxlength')).toBe(false);
-      expect(page.action().disabled).toBe(true);
+      expect(page.host.querySelector<HTMLInputElement>('#collection-visibility-private')!.checked).toBe(true);
+      expect(page.unload()).toBe(false);
       await page.submit();
-      expect(page.calls).toHaveLength(0); // No default visibility is invented.
+      expect(page.calls).toHaveLength(0); // A default still needs a title.
       await page.fill('Private unknown');
       await page.submit();
       await page.settle(0, new Error('Unknown outcome'));

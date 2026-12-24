@@ -647,8 +647,8 @@ export const CreateInvalid: Story = {
   play: async (context) => {
     const { view, title } = await creationReady(context);
     const submit = view.getByRole('button', { name: m.library_collection_create() });
-    await expect(submit).toBeDisabled();
-    await userEvent.click(view.getByRole('radio', { name: new RegExp(m.library_visibility_public()) }));
+    const privacy = view.getByRole('radio', { name: new RegExp(m.library_visibility_private()) });
+    await waitFor(() => expect(privacy).toBeChecked());
     await userEvent.click(submit);
     await expect(title).toBeInvalid();
     await expect(title).toHaveFocus();
