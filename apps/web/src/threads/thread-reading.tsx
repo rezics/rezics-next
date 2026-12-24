@@ -1028,6 +1028,15 @@ export function ThreadReading({
                       subjects={provenanceSubjects}
                       currentVote={currentPersonal?.reviewVotes[post.id]}
                       review={firstPost && thread.kind === 'review'}
+                      reviewScope={
+                        firstPost &&
+                        pageCurrent &&
+                        thread.kind === 'discussion' &&
+                        !thread.question &&
+                        thread.subjectIds?.length === 1
+                          ? { subjectId: thread.subjectIds[0]!, placeId: thread.placeId }
+                          : undefined
+                      }
                       discussionTitle={
                         firstPost && thread.kind === 'discussion' && thread.visibility === 'published'
                           ? (thread.title ?? undefined)

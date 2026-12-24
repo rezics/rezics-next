@@ -1,3 +1,4 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -152,6 +153,11 @@ export function OwnDraftEditor({
         {source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source()}
       </h2>
       <InlinePostEditor
+        reviewScope={
+          entry.documentKind === 'opening' && entry.kind === 'discussion' && entry.subjectIds.length === 1
+            ? { subjectId: entry.subjectIds[0]!, placeId: entry.board.realmId ?? PAGE_GLOBAL_CONTEXT }
+            : undefined
+        }
         initialBody={body}
         initialTitle={initialTitle}
         initialMediaIds={mediaIds}
