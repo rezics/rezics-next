@@ -55,8 +55,18 @@ Geography keeps a selected pin and its evidence together. The map and current pa
 phone the map leaves room for the list, and keyboard users can skip straight to results. A pin focuses its row.
 Choosing a row frames its admitted geometry. Device coordinates never drive that camera.
 
-Keep search and layer selection beside the map. During an ordinary filter or page change, retain the last page
-and pins with the applied query until the new page resolves. Retire them on a change of Subject, area, Zone,
+The admitted map registers its text search with the [page header](../../search/README.md#page-presets).
+Use the inline field only until that composer mounts. The list and pins share a single query. Camera moves
+and pin selections preserve an unfinished draft. Changes to the search, window or reader retire that draft.
+Clearing the text keeps the layer and location filters. Choosing a layer suggestion applies it together
+with the typed text. Keep the layer selector beside the map for browsing without typing. A fixed Subject
+search only checks the disclosed label of that Subject. Leave the scoped search with a blank site draft.
+
+On entry from Search, show the source query with its results and keep the complete imported criteria
+unchanged. Clearing those filters leaves this visit and opens ordinary map search at the current camera.
+
+During an ordinary filter or page change, retain the last page and pins with the applied query until the new
+page resolves. Retire them on a change of Subject, area, Zone,
 committed Search, locale or viewer. Nearby results stay inside their visit. A fixed Zone Subject offers no
 operation that would widen its query to an area. Source disclosure and retry belong to the selected row.
 

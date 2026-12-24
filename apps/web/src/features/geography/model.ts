@@ -15,6 +15,7 @@ export type GeoPoint = Position;
 export type GeoBox = BoundingBox;
 
 export const geographySearchCursorLimit = 4864;
+export const geoQueryLimit = 120;
 
 export type GeoSearch = {
   searchVisit?: string;
@@ -94,7 +95,7 @@ export function parseGeoBox(value: unknown): GeoBox | undefined {
 
 export function geoSearch(raw: Record<string, unknown>): GeoSearch {
   const search: GeoSearch = {};
-  const q = typeof raw.q === 'string' ? raw.q.trim().slice(0, 120) : '';
+  const q = typeof raw.q === 'string' ? raw.q.trim().slice(0, geoQueryLimit) : '';
   if (q) search.q = q;
   if (typeof raw.searchVisit === 'string' && raw.searchVisit) search.searchVisit = raw.searchVisit;
   const cursorLimit = search.searchVisit ? geographySearchCursorLimit : 4096;
