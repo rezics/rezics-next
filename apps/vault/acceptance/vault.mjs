@@ -244,6 +244,7 @@ await fixture(async (ctx) => {
   const instant = sql(
     `SELECT to_char(recorded AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS') FROM vault_commits WHERE seq=2`,
   );
+  await click(a, 'Filter commits');
   await field(a, 'At or before local time').fill(instant);
   assert.equal(await selector.inputValue(), ancient);
   await click(a, 'Compare versions');

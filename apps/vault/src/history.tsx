@@ -63,9 +63,10 @@ function Versions({
 function difference(before: Entry[] | undefined, after: Entry[] | undefined) {
   if (!before) return timeline.later;
   if (!after) return timeline.earlier;
-  return before.length === after.length && before.every((row) => after.some((e) => e.id === row.id))
-    ? timeline.same
-    : timeline.change;
+  if (before.length === after.length && before.every((row) => after.some((e) => e.id === row.id))) return timeline.same;
+  if (before.length === 1 && after.length === 1 && before[0]!.deleted !== after[0]!.deleted)
+    return after[0]!.deleted ? timeline.trashed : timeline.untrashed;
+  return timeline.change;
 }
 
 function changedFields(groups: Groups, current: Groups, id: string) {
@@ -178,13 +179,66 @@ function Comparison({
   if (focus) rows.sort((a, b) => Number(b.id === focus) - Number(a.id === focus));
   const changes = rows.filter((row) => row.actionable);
   const picked = changes.filter(({ id }) => selected.includes(id) && writable(view, profile, id)).map(({ id }) => id);
+  const differences = rows.filter((row) => row.change !== timeline.same);
+  const unchanged = rows.filter((row) => row.change === timeline.same);
+  function list(entries: typeof rows) {
+    return (
+      <ul className="divide-y">
+        {entries.map(({ id, first, change, actionable }) => (
+          <li key={id} className="grid gap-4 py-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <Label className="min-h-10 leading-snug">
+                  {actionable && writable(view, profile, id) && (
+                    <Checkbox
+                      checked={picked.includes(id)}
+                      aria-label={timeline.select + ' ' + first.value.title}
+                      onCheckedChange={(checked) =>
+                        setSelected(checked ? [...selected, id] : selected.filter((i) => i !== id))
+                      }
+                    />
+                  )}
+                  <span className="min-w-0 [overflow-wrap:anywhere]">
+                    {first.value.title}
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {kinds[first.value.kind]} · {change}
+                      {first.deleted && change !== timeline.untrashed && ' · ' + items.deleted}
+                    </span>
+                  </span>
+                </Label>
+              </div>
+              <Button
+                size="sm"
+                variant="outline"
+                className="ui-control-sm"
+                aria-expanded={expanded === id}
+                onClick={() => setExpanded(expanded === id ? '' : id)}
+              >
+                {expanded === id ? timeline.hide : timeline.compare}
+              </Button>
+            </div>
+            {expanded === id && (
+              <VersionsPanel
+                view={view}
+                id={id}
+                past={past}
+                current={current}
+                owner={owner}
+                changed={change !== timeline.same && change !== timeline.unavailable && past.has(id) && current.has(id)}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+    );
+  }
   function review(ids?: string[]) {
     setRestored(false);
     setPreview({ items: ids, expected: view.heads.map((row) => row.id) });
   }
   return (
     <>
-      <NativeDisclosure label={stamp(moment)}>
+      <NativeDisclosure label={timeline.details}>
         <p>
           {timeline.id} · {moment.id}
         </p>
@@ -208,67 +262,33 @@ function Comparison({
           ))}
       </NativeDisclosure>
       {restored && <p role="status">{timeline.success}</p>}
-      {changes.length ? (
-        <div className="flex flex-wrap gap-2">
-          <Button disabled={!picked.length} onClick={() => review(picked)}>
-            {timeline.restore} ({picked.length})
-          </Button>
-          {writable(view, profile) && (
-            <Button variant="outline" onClick={() => review()}>
-              {timeline.all}
+      <section>
+        <h2 className="text-lg font-semibold">{timeline.differences}</h2>
+        {differences.length ? list(differences) : <p className="mt-2 text-muted-foreground">{timeline.noChange}</p>}
+      </section>
+      {changes.length > 0 && (
+        <footer className="grid gap-3 border-t pt-4">
+          <p className="text-muted-foreground">{timeline.description}</p>
+          <div className="flex flex-wrap gap-2">
+            <Button className="ui-control-sm" disabled={!picked.length} onClick={() => review(picked)}>
+              {timeline.restore} ({picked.length})
             </Button>
-          )}
-        </div>
-      ) : (
-        <p className="text-muted-foreground">{timeline.noChange}</p>
-      )}
-      <ul className="divide-y">
-        {rows.map(({ id, first, change, actionable }) => (
-          <li key={id} className="grid gap-4 py-4">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="min-w-0 flex-1">
-                <Label className="min-h-10 leading-snug">
-                  {actionable && writable(view, profile, id) && (
-                    <Checkbox
-                      checked={picked.includes(id)}
-                      aria-label={timeline.select + ' ' + first.value.title}
-                      onCheckedChange={(checked) =>
-                        setSelected(checked ? [...selected, id] : selected.filter((i) => i !== id))
-                      }
-                    />
-                  )}
-                  <span>
-                    {first.value.title}
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                      {change}
-                      {first.deleted && ' · ' + items.deleted}
-                    </span>
-                  </span>
-                </Label>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                className="ui-control-sm"
-                aria-expanded={expanded === id}
-                onClick={() => setExpanded(expanded === id ? '' : id)}
-              >
-                {expanded === id ? timeline.hide : timeline.compare}
+            {writable(view, profile) && (
+              <Button className="ui-control-sm" variant="outline" onClick={() => review()}>
+                {timeline.all}
               </Button>
-            </div>
-            {expanded === id && (
-              <VersionsPanel
-                view={view}
-                id={id}
-                past={past}
-                current={current}
-                owner={owner}
-                changed={change === timeline.change}
-              />
             )}
-          </li>
-        ))}
-      </ul>
+          </div>
+        </footer>
+      )}
+      {unchanged.length > 0 && (
+        <NativeDisclosure
+          label={timeline.same + ' · ' + unchanged.length}
+          open={unchanged.some((row) => row.id === focus)}
+        >
+          {list(unchanged)}
+        </NativeDisclosure>
+      )}
       {preview && (
         <Prompt
           title={preview.items ? timeline.restore : timeline.all}
@@ -311,6 +331,7 @@ function Comparison({
 
 export function History({ view, profile, devices }: { view: View; profile: string; devices: KnownDevice[] }) {
   const [id, setId] = useState<string>();
+  const [showFilters, setShowFilters] = useState(false);
   const [filters, setFilters] = useState({ item: '', device: '', actor: '' });
   const [time, setTime] = useState('');
   const client = useClient();
@@ -357,6 +378,7 @@ export function History({ view, profile, devices }: { view: View; profile: strin
   const moments = result?.page.moments ?? [];
   const moment = result?.page.selected ?? moments[0];
   const options = moment && !moments.some((m) => m.id === moment.id) ? [moment, ...moments] : moments;
+  const activeFilters = [...Object.values(filters), time].filter(Boolean).length;
   const next = result?.page.next;
   function turn(stack: number[]) {
     setPages(stack);
@@ -364,12 +386,17 @@ export function History({ view, profile, devices }: { view: View; profile: strin
   }
   return (
     <article className="mx-auto grid max-w-4xl gap-5 px-5 py-6 sm:p-8">
-      <header className="grid gap-2">
+      <header className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold tracking-tight">{timeline.history}</h1>
-        <p className="text-muted-foreground">{timeline.description}</p>
+        {!!view.total && (
+          <Button variant="outline" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+            {timeline.filters}
+            {activeFilters > 0 && ' · ' + activeFilters}
+          </Button>
+        )}
       </header>
-      {!!view.total && (
-        <FormFields className="sm:grid-cols-3">
+      {!!view.total && showFilters && (
+        <FormFields className="sm:grid-cols-2">
           {(['item', 'actor', 'device'] as const).map((field) => (
             <Label key={field} className="grid min-w-0 gap-2">
               {timeline[field]}
@@ -392,6 +419,16 @@ export function History({ view, profile, devices }: { view: View; profile: strin
               </NativeSelect>
             </Label>
           ))}
+          <Field
+            label={timeline.time}
+            type="datetime-local"
+            step="0.001"
+            value={time}
+            onChange={(event) => {
+              setTime(event.target.value);
+              turn([]);
+            }}
+          />
         </FormFields>
       )}
       {(!!pages.length || next !== undefined) && (
@@ -411,18 +448,6 @@ export function History({ view, profile, devices }: { view: View; profile: strin
           </Button>
         </div>
       )}
-      {view.total ? (
-        <Field
-          label={timeline.time}
-          type="datetime-local"
-          step="0.001"
-          value={time}
-          onChange={(event) => {
-            setTime(event.target.value);
-            turn([]);
-          }}
-        />
-      ) : null}
       {!result ? (
         <ReadStatus
           retry={
@@ -437,7 +462,7 @@ export function History({ view, profile, devices }: { view: View; profile: strin
       ) : options.length ? (
         <>
           <FormFields>
-            <Label className="grid gap-2">
+            <Label className="grid min-w-0 gap-2">
               {timeline.commit}
               <NativeSelect
                 className="w-full"

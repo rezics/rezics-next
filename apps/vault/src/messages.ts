@@ -418,6 +418,9 @@ export const items = {
 };
 
 export const timeline = {
+  filters: 'Filter commits',
+  details: 'Commit details',
+  differences: 'Changes since this commit',
   item: 'Changes to item',
   actor: 'Author',
   any: 'All',
@@ -426,11 +429,12 @@ export const timeline = {
   commit: 'Commit',
   local: 'Local',
   time: 'At or before local time',
-  description:
-    'Choose a commit to compare the whole vault with its current state. Restoring adds a new commit and preserves later versions.',
+  description: 'Restoring creates a new commit and keeps later versions.',
   selected: 'At this commit',
   current: 'Now',
   change: 'Changed',
+  trashed: 'In trash now',
+  untrashed: 'In trash at this commit',
   same: 'Unchanged',
   earlier: 'Only at this commit',
   unavailable: 'History unavailable · excluded from restore',
