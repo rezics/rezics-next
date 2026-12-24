@@ -327,7 +327,17 @@ function OrderLifetime({
         </Exposure>
       }
       sources={<CoverSources cover={order.subject.cover} locale={locale} />}
-      supporting={paid && order.benefit && <BenefitDetails benefit={order.benefit} creatorName={order.creatorName} />}
+      supporting={
+        paid && (
+          <>
+            {order.benefit && <BenefitDetails benefit={order.benefit} creatorName={order.creatorName} />}
+            <div className="flex flex-wrap gap-x-5">
+              <BuyerLink href={`/${locale}/library`}>{m.order_open_library()}</BuyerLink>
+              <BuyerLink href={offerHref}>{m.order_back()}</BuyerLink>
+            </div>
+          </>
+        )
+      }
       history={<ReceiptAmounts order={order} locale={locale} />}
     >
       <div className="flex min-w-0 items-start gap-4">
@@ -417,22 +427,12 @@ function OrderLifetime({
           </div>
         ) : null}
 
-        {(order.entitlementId || paid) && (
-          <div className="flex flex-wrap gap-x-5">
-            {order.entitlementId && (
-              <BuyerLink
-                href={purchaseHistoryHref(locale, `entitlements/${encodeURIComponent(order.entitlementId)}`, history)}
-              >
-                {m.entitlements_detail_heading()}
-              </BuyerLink>
-            )}
-            {paid && (
-              <>
-                <BuyerLink href={`/${locale}/library`}>{m.order_open_library()}</BuyerLink>
-                <BuyerLink href={offerHref}>{m.order_back()}</BuyerLink>
-              </>
-            )}
-          </div>
+        {order.entitlementId && (
+          <BuyerLink
+            href={purchaseHistoryHref(locale, `entitlements/${encodeURIComponent(order.entitlementId)}`, history)}
+          >
+            {m.entitlements_detail_heading()}
+          </BuyerLink>
         )}
       </section>
       {initial.canReconcile && signedIn && canReadOrder && (

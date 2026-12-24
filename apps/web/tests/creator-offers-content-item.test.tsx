@@ -97,7 +97,7 @@ test('Creator Offer shared items preserve admitted destinations independent cont
         expect(links[0]!.getAttribute('href')).toBe(`/en/offers/${offer.id}`);
         expect(links[0]!.getAttribute('aria-labelledby')).toBe(heading.id);
       }
-      expect(row.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
+      expect(row.querySelector('[data-content-item-slot="context"] [data-slot="badge"]')?.textContent).toBe(
         offer.state === 'active' ? m.creator_offers_active() : m.creator_offers_delisted(),
       );
       const facts = [...row.querySelectorAll('[data-content-item-slot="metadata"] p')].map((node) =>
@@ -116,7 +116,7 @@ test('Creator Offer shared items preserve admitted destinations independent cont
       const actions = row.querySelector('[data-content-item-slot="actions"] [role="group"]')!;
       expect(actions.getAttribute('aria-label')).toBe(offer.title);
       expect(document.getElementById(actions.getAttribute('aria-describedby')!)?.textContent).toBe(
-        m.creator_inspect_row_basis({ revision: offer.revision }),
+        m.offer_terms_revision({ revision: String(offer.revision) }),
       );
     }
     expect(originalRows[1]!.querySelector('[data-content-item-slot="trailing"] details')).toBeNull();

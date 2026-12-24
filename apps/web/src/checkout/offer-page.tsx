@@ -57,6 +57,26 @@ function OfferPurchase({
   const [fullTitlesOpen, setFullTitlesOpen] = useState(false);
   const separateTitle = offer.title !== offer.subject.subject.title;
   const longTitles = offer.title.length > 40 || offer.subject.subject.title.length > 40;
+  const titles = useRef<HTMLDivElement>(null);
+  const [clipped, setClipped] = useState(true);
+  useLayoutEffect(() => {
+    const group = titles.current;
+    if (!group || !longTitles || fullTitlesOpen) return;
+    const measure = () => {
+      if (!group.clientWidth) return;
+      // Glyphs can extend a few pixels beyond the line box even when the whole title fits.
+      setClipped(
+        Array.from(group.children).some(
+          (title) => title.scrollHeight - title.clientHeight > parseFloat(getComputedStyle(title).lineHeight) / 2,
+        ),
+      );
+    };
+    measure();
+    if (typeof ResizeObserver !== 'function') return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(group);
+    return () => observer.disconnect();
+  }, [offer.title, offer.subject.subject.title, longTitles, fullTitlesOpen]);
   const focusResult = useRef(false);
   const decision = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -172,7 +192,7 @@ function OfferPurchase({
       productIdentity={
         <header className="flex min-w-0 items-start gap-4 sm:gap-6">
           <SubjectCover data={offer.subject} />
-          <div className="min-w-0 space-y-2">
+          <div ref={titles} className="min-w-0 space-y-2">
             <PageHeading className={longTitles ? 'line-clamp-3 break-words' : 'break-words'}>
               {offer.subject.subject.title}
             </PageHeading>
@@ -278,7 +298,8 @@ function OfferPurchase({
         ) : null
       }
       supportingDetails={
-        longTitles && (
+        longTitles &&
+        clipped && (
           <div className="space-y-4 text-sm leading-relaxed wrap-anywhere">
             <p className="break-words">{offer.subject.subject.title}</p>
             {separateTitle && (

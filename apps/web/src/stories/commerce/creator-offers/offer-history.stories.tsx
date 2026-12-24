@@ -95,7 +95,7 @@ export const History: Story = {
     await expect(inspect).toHaveFocus();
     const actions = within(activeRow).getByRole('group', { name: creatorOfferFixture.title });
     await expect(actions).toHaveAccessibleDescription(
-      m.creator_inspect_row_basis({ revision: creatorOfferFixture.revision }),
+      m.offer_terms_revision({ revision: String(creatorOfferFixture.revision) }),
     );
     const review = within(actions).getByRole('button', {
       name: m.creator_inspect_trigger_label({

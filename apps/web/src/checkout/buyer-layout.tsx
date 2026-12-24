@@ -11,8 +11,7 @@ export function BuyerLink({ href, back, children }: { href: string; back?: boole
       href={href}
       className={buttonVariants({
         variant: 'link',
-        className:
-          'ui-control justify-start gap-2 px-0 text-start',
+        className: 'ui-control justify-start gap-2 px-0! text-start',
       })}
     >
       {back && <ArrowLeft aria-hidden="true" />}
@@ -80,13 +79,15 @@ export function BuyerRecord({
         </PageHeading>
       </header>
       <div className="grid min-w-0 items-start gap-6 pt-5 @min-[48rem]/buyer:grid-cols-[minmax(0,1.35fr)_minmax(19rem,1fr)] @min-[48rem]/buyer:gap-x-10 @min-[48rem]/buyer:pt-7">
-        <div className="min-w-0 space-y-5">{children}</div>
+        <div className="min-w-0 space-y-5">
+          {children}
+          {supporting}
+        </div>
         {history && (
-          <div className="min-w-0 space-y-4 border-t pt-5 @min-[48rem]/buyer:col-start-2 @min-[48rem]/buyer:row-start-1 @min-[48rem]/buyer:row-span-2 @min-[48rem]/buyer:border-s @min-[48rem]/buyer:border-t-0 @min-[48rem]/buyer:ps-8 @min-[48rem]/buyer:pt-0">
+          <div className="min-w-0 space-y-4 border-t pt-5 @min-[48rem]/buyer:col-start-2 @min-[48rem]/buyer:row-start-1 @min-[48rem]/buyer:border-s @min-[48rem]/buyer:border-t-0 @min-[48rem]/buyer:ps-8 @min-[48rem]/buyer:pt-0">
             {history}
           </div>
         )}
-        {supporting}
       </div>
       {sources}
     </article>

@@ -2856,7 +2856,6 @@
   "creator_inspect_return_heading": "返回此报价",
   "creator_inspect_review_command_notice": "草稿或待处理的更改会保留原条款。",
   "creator_inspect_revision_reference": "已记录的内容修订 ID",
-  "creator_inspect_row_basis": "随报价修订 {revision} 提供的条款",
   "creator_inspect_row_current_notice": "此摘要不会替换原始条款，也不会显示更改是否成功。",
   "creator_inspect_row_current_summary": "显示当前行摘要",
   "creator_inspect_row_missing": "此报价已不在页面上。此行因其原来的草稿或更改而保留。",

@@ -447,7 +447,7 @@ export const orderPaidReady = async (context: { canvasElement: HTMLElement }) =>
   const view = viewOf(context);
   await view.findByRole('heading', { level: 2, name: m.order_receipt() });
   await view.findByRole('link', {
-    name: subjectRecording.subject.labels[getLocale()] ?? subjectRecording.subject.labels.en,
+    name: m.order_open_subject(),
   });
   await view.findByRole('link', { name: m.order_open_library() });
 };

@@ -2856,7 +2856,6 @@
   "creator_inspect_return_heading": "Zu diesem Angebot zurückkehren",
   "creator_inspect_review_command_notice": "Für deinen Entwurf oder deine ausstehende Änderung gelten weiterhin die ursprünglichen Bedingungen.",
   "creator_inspect_revision_reference": "ID der erfassten Inhaltsrevision",
-  "creator_inspect_row_basis": "Bedingungen aus Angebotsrevision {revision}",
   "creator_inspect_row_current_notice": "Diese Zusammenfassung ersetzt die ursprünglichen Bedingungen nicht und zeigt nicht, ob die Änderung gelungen ist.",
   "creator_inspect_row_current_summary": "Zusammenfassung der aktuellen Zeile anzeigen",
   "creator_inspect_row_missing": "Dieses Angebot ist nicht mehr auf der Seite. Diese Zeile bleibt für ihren ursprünglichen Entwurf oder ihre ursprüngliche Änderung bestehen.",

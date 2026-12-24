@@ -63,7 +63,12 @@ export const LongCjkTitle: Story = {
   name: 'Long CJK Title',
   play: async (context) => {
     const view = await reviewOffer(context, offerCjkReady);
-    const opener = view.getByRole('button', { name: m.offer_full_titles() });
+    const opener = view.queryByRole('button', { name: m.offer_full_titles() });
+    if (!opener) {
+      const title = view.getByText(longOffer.offer.title, { exact: false });
+      await expect(title.scrollHeight).toBeLessThanOrEqual(title.clientHeight + 1);
+      return;
+    }
     opener.focus();
     await userEvent.keyboard('{Enter}');
     const titles = await view.findByRole('dialog', { name: m.offer_full_titles() });

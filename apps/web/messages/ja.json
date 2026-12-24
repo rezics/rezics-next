@@ -2856,7 +2856,6 @@
   "creator_inspect_return_heading": "このオファーに戻る",
   "creator_inspect_review_command_notice": "下書きや処理待ちの変更には元の条件が適用されます。",
   "creator_inspect_revision_reference": "記録されたコンテンツ改訂 ID",
-  "creator_inspect_row_basis": "オファー改訂 {revision} とともに提供された条件",
   "creator_inspect_row_current_notice": "この概要は、元の条件を置き換えず、変更が成功したかどうかも示しません。",
   "creator_inspect_row_current_summary": "現在の行の概要を表示",
   "creator_inspect_row_missing": "このオファーは、ページにもうありません。この行は、元の下書きまたは変更のために残しています。",
