@@ -5,6 +5,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
+import { BookRatingAverage, formatBookRating } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
 import { useWorkRatingSources, type WorkRatingSource, type WorkRatingVisit } from './work-rating-sources';
@@ -117,6 +118,8 @@ export function WorkRatings({
   const figure = chosen?.figure ?? publicAggregate;
   const count = chosen ? chosen.figure.count : (headline?.count ?? publicAggregate?.count);
   const mean = active.mean;
+  const overviewStars = domain !== 'asset' && domain !== 'book';
+  const stars = overviewStars && (!chosen || chosen.question.id === QUESTION);
   const updating = chosen
     ? figure?.freshness?.updating
     : headline?.state === 'updating' || (!headline && figure?.freshness?.updating);
@@ -136,17 +139,8 @@ export function WorkRatings({
       headingId="work-ratings-title"
       title={m.subject_ratings({}, options)}
       headingClassName="leading-tight sm:text-3xl"
-      className="@container/ratings flex scroll-mt-24 flex-col gap-3 space-y-0 border-t border-border pt-5"
-      action={
-        reviewsHref && (
-          <a
-            href={reviewsHref}
-            className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm text-start')}
-          >
-            {m.subject_ratings_reviews({}, options)}
-          </a>
-        )
-      }
+      className="@container/ratings flex scroll-mt-24 flex-col gap-2 space-y-0 border-t border-border pt-3"
+      href={reviewsHref}
     >
       <Tabs
         value={active.key}
@@ -167,11 +161,13 @@ export function WorkRatings({
                 value={key}
                 className="h-auto! min-h-11 w-full min-w-0 max-w-full flex-none justify-start gap-1.5 px-2 py-2 text-start whitespace-normal @2xl/ratings:w-auto @2xl/ratings:px-3"
               >
-                <Icon aria-hidden="true" />
+                <Icon aria-hidden="true" className="hidden @sm/ratings:block" />
                 <span className="min-w-0 wrap-anywhere">{label}</span>
                 {choiceMean !== undefined && (
                   <span className="shrink-0 font-semibold tabular-nums">
-                    {number.format(choiceMean)}
+                    {overviewStars && (!choice || choice.question.id === QUESTION)
+                      ? formatBookRating(choiceMean, locale)
+                      : number.format(choiceMean)}
                     {choice && choice.question.id !== QUESTION ? `/${number.format(choice.question.scale.max)}` : ''}
                   </span>
                 )}
@@ -181,12 +177,14 @@ export function WorkRatings({
         )}
         <TabsContent
           value={active.key}
-          {...(sourcesShown.length === 1 ? { role: 'group', 'aria-labelledby': 'work-ratings-title' } : {})}
+          {...(sourcesShown.length === 1
+            ? { role: 'group', tabIndex: -1, 'aria-labelledby': 'work-ratings-title' }
+            : {})}
           data-slot="work-rating-panel"
           data-source={active.key}
           className="flex min-w-0 flex-col gap-3"
         >
-          <div className="flex w-full max-w-3xl min-w-0 flex-wrap items-center gap-x-8 gap-y-2">
+          <div className="flex w-full max-w-3xl min-w-0 flex-wrap items-center gap-x-3 gap-y-2 @xl/ratings:gap-x-8">
             <div
               key={active.key}
               className="flex min-w-0 max-w-full flex-col items-start gap-1 wrap-anywhere @xl/ratings:max-w-60 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
@@ -203,31 +201,36 @@ export function WorkRatings({
                   <ArrowUpRight className="size-4" aria-hidden="true" />
                 </a>
               ) : (
-                <h3 className="text-sm font-semibold">{caption}</h3>
+                <h3 className={stars && !chosen ? 'sr-only' : 'text-sm font-semibold'}>{caption}</h3>
               )}
               {(mean !== undefined || count !== undefined) && (
                 <div className="flex max-w-full flex-col gap-1">
-                  {mean !== undefined && (
-                    <div
-                      data-slot={chosen ? 'source-rating-figure' : 'public-rating-figure'}
-                      aria-label={m.rating_public_mean(
-                        { mean: number.format(mean), maximum: number.format(maximum) },
-                        options,
-                      )}
-                      className="flex items-baseline gap-2"
-                    >
-                      <Star
-                        aria-hidden="true"
-                        className="size-7 shrink-0 self-center fill-current text-brand sm:size-8"
-                      />
-                      <strong className="text-4xl leading-none font-semibold tracking-tight tabular-nums sm:text-5xl">
-                        {number.format(mean)}
-                      </strong>
-                      <span className="text-lg text-muted-foreground">/ {number.format(maximum)}</span>
-                    </div>
-                  )}
+                  {mean !== undefined &&
+                    (stars ? (
+                      <div data-slot={chosen ? 'source-rating-figure' : 'public-rating-figure'}>
+                        <BookRatingAverage single mean={mean} locale={locale} />
+                      </div>
+                    ) : (
+                      <div
+                        data-slot={chosen ? 'source-rating-figure' : 'public-rating-figure'}
+                        aria-label={m.rating_public_mean(
+                          { mean: number.format(mean), maximum: number.format(maximum) },
+                          options,
+                        )}
+                        className="flex items-baseline gap-2"
+                      >
+                        <Star
+                          aria-hidden="true"
+                          className="size-7 shrink-0 self-center fill-current text-brand sm:size-8"
+                        />
+                        <strong className="text-4xl leading-none font-semibold tracking-tight tabular-nums sm:text-5xl">
+                          {number.format(mean)}
+                        </strong>
+                        <span className="text-lg text-muted-foreground">/ {number.format(maximum)}</span>
+                      </div>
+                    ))}
                   {count !== undefined && (
-                    <p className="text-sm text-muted-foreground tabular-nums">
+                    <p className="text-xs text-muted-foreground tabular-nums sm:text-sm">
                       {count === 0
                         ? m.subject_ratings_empty({}, options)
                         : m.work_rating_count({ count: number.format(count) }, options)}
@@ -263,6 +266,7 @@ export function WorkRatings({
             </div>
             {activeQuestion && figure && (
               <WorkRatingDistribution
+                display={stars ? 'stars' : 'points'}
                 figure={figure}
                 question={activeQuestion}
                 population={chosen?.id ?? GLOBAL}
@@ -342,7 +346,7 @@ export function WorkRatings({
           onToggle={(event) => {
             if (event.currentTarget.open) setExplored(true);
           }}
-          className="min-w-0 border-t border-border/60 pt-2"
+          className="min-w-0"
         >
           <DisclosureSummary className="min-h-10 w-fit max-w-full cursor-pointer content-center py-2 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
             {m.work_rating_explore({}, options)}

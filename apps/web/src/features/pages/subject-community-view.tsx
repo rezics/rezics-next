@@ -259,7 +259,9 @@ function ReviewRatings({
   retryPage,
   overviewHref,
 }: ReviewRatingSourcesProps) {
+  const domain = useContext(ReadingDomainContext);
   const retryOverview = useContext(RatingsRecoveryContext);
+  if (overviewHref && domain && domain !== 'book') return null;
   const retry = retryPage ?? retryOverview;
   if (!sources) return null;
 
@@ -320,15 +322,17 @@ function ReviewRatings({
       id="work-ratings"
       data-slot="work-ratings"
       data-presentation="book-community"
-      className="max-w-3xl space-y-4 scroll-mt-24"
+      className="flex max-w-3xl scroll-mt-24 flex-wrap items-center gap-3 sm:gap-8 [&>[data-source=global]]:min-w-0 [&>[data-source=global]]:flex-[1_1_11rem]"
     >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        <BookRatingAverage mean={headline.mean} locale={locale} />
-        <p className="text-sm text-muted-foreground tabular-nums">
+      <div className="flex max-w-24 flex-col items-start gap-1 sm:max-w-56">
+        <BookRatingAverage single mean={headline.mean} locale={locale} />
+        <p className="text-xs wrap-anywhere text-muted-foreground tabular-nums sm:text-sm">
           {m.work_rating_count({ count: number.format(headline.count) }, options)}
-          {reviewTotal === undefined
-            ? null
-            : ` · ${m.subject_review_profile_reviews({ count: number.format(reviewTotal) }, options)}`}
+          {reviewTotal !== undefined && (
+            <span className="block">
+              {m.subject_review_profile_reviews({ count: number.format(reviewTotal) }, options)}
+            </span>
+          )}
         </p>
       </div>
       {question && status('global', distribution)}

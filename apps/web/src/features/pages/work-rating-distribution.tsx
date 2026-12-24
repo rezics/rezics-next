@@ -1,5 +1,4 @@
 import { BOOK_REVIEW_STAR_BANDS, bookReviewStarBand, type BookReviewStarBand } from '@rezics/composition';
-import './work-rating-distribution.css';
 import type { MouseEventHandler } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
@@ -101,7 +100,7 @@ export function WorkRatingDistribution({
     <figure
       key={population}
       data-slot="work-rating-distribution"
-      className="@container/chart m-0 min-w-0 flex-[1_1_18rem]"
+      className="@container/chart m-0 min-w-0 flex-[1_1_11rem]"
     >
       <figcaption className="sr-only">{label}</figcaption>
       <ol
@@ -114,9 +113,16 @@ export function WorkRatingDistribution({
           const content = (
             <>
               <span className="row-start-2 font-medium group-hover:underline">
-                {stars === undefined
-                  ? `${number.format(band.min)}${band.max !== band.min ? `–${number.format(band.max)}` : ''}`
-                  : bookReviewBandLabel(stars, locale)}
+                {stars === undefined ? (
+                  `${number.format(band.min)}${band.max !== band.min ? `–${number.format(band.max)}` : ''}`
+                ) : (
+                  <>
+                    <span className="sr-only @xs/chart:not-sr-only">{bookReviewBandLabel(stars, locale)}</span>
+                    <span aria-hidden="true" className="@xs/chart:hidden">
+                      {number.format(stars)}★
+                    </span>
+                  </>
+                )}
               </span>
               <span className="row-start-1 flex flex-col items-center justify-end gap-1 border-b border-border text-muted-foreground">
                 <span>

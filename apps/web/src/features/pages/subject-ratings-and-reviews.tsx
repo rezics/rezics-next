@@ -127,7 +127,6 @@ export function SubjectRatingsAndReviews({
         <WorkRatingSourcesProvider subjectId={subjectId} locale={locale} domain={domain} realm={realm}>
           <RatingControlContext value={null}>
             <WorkRatings
-              anchor="work-rating-sources"
               key={JSON.stringify([subjectId, realm, locale])}
               subjectId={subjectId}
               domain={domain}
