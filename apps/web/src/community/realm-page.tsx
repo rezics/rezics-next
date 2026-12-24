@@ -898,7 +898,7 @@ function RealmHome({
       {navigation && navigation.view !== 'home' ? <RealmViewNavigation navigation={navigation} /> : null}
       <div data-slot="community-public-discovery" className="min-w-0 space-y-6">
         {unconfiguredView ? <p role="status">{m.realm_catalogue_not_configured()}</p> : null}
-        {hasCatalogue ? (
+        {hasCatalogue && currentView !== 'tags' ? (
           <RealmCatalogueCurrent
             page={page}
             headingId={catalogueId}

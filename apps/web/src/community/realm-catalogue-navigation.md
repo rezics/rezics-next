@@ -12,7 +12,7 @@ address mounts scoped Search, its header preset, the reading preview, Publicatio
 A direct catalogue link explains the missing configuration. Managers can open Settings with the
 same public return address. An empty shelf alone says nothing about configuration.
 
-Complete catalogue has one Browse all works link to Search. The shared top bar
+Complete catalogue has one Browse all works link to Search. On Catalogue the shared top bar
 opens the current Realm search with its readable name and Avatar. Both public addresses use
 [contextual links](realm-page-lifetime.md#public-page-composition) to open Catalogue, Categories and
 Publications. The embedded page retains in-page section links and independent shelf positions.
@@ -101,12 +101,26 @@ window and clears on discussion paging. Back restores both on the exact entry un
 A separate link opens the Concept itself. Signed-out visitors can sign in and return to the same view.
 A reader without the grant sees neither a tag label nor any matching discussions.
 
-Filtering names is immediate and local to this directory window. **Find more concepts** explicitly
-asks for one bounded page of global suggestions and keeps only Concepts. Choosing one requests the
-exact Concept in this Realm. Only a current tag selection supplies a name, follow action, Concept
-destination and Copy link in the discussion pane. A suggested Concept can have no visible opening here.
-Search text stays in the local input. A copied address contains only the localized Realm path, Tags view
-and selected Concept. It confers no access and starts from the first page.
+The shared header searches one admitted page at a time. In the directory submit a tag name.
+With an active tag submit a discussion title. The remaining tag links stay available beside the
+results. **Back to tags** returns the field to tag names. Removing **This page** starts an empty
+global search. Returning to the page scope restores its committed text. **Reading → Catalogue**
+opens the distinct Realm catalogue search when configured. A hidden catalogue never registers
+its own search over the Tags view.
+
+The result count and any empty message apply to the loaded rows. Paging fetches the chosen
+window and clears that list's filter. The private history entry keeps the submitted directory
+phrase so that returning from a local tag can restore both the matching row and the phrase.
+A global suggestion can fall outside this directory, so its return link opens the unfiltered
+directory page. History never replays a suggestion request.
+
+A reader can choose **Find Concepts across REZICS** after searching the directory. Only that
+action sends the submitted phrase to the bounded suggestion service. Keep only Concepts and
+omit matching rows already on screen. Choosing a suggestion requests the exact Concept in this
+Realm. Only a current tag selection supplies a name, follow action, Concept destination and Copy
+link in the discussion pane. A suggested Concept can have no visible opening here. A copied
+address contains only the localized Realm path, Tags view and selected Concept. It confers no
+access and starts from the first page.
 
 Choosing another `tag` preserves `tagCursor` and starts its discussions from the beginning. Directory paging
 keeps the selection and `threadCursor`, even when the selected Concept leaves the visible directory.
