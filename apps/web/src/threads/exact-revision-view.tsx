@@ -8,7 +8,8 @@ import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { PostInspection } from './post-inspection';
 import { ArrowLeft, History } from 'lucide-react';
-import { useId, useState, type ReactNode } from 'react';
+import type { RenderReadingTools } from './reading-body';
+import { useId, useState } from 'react';
 import { realmHomePath, realmRulesAnchor } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -201,7 +202,7 @@ export function RevisionArticle({
   language,
   translate = false,
   onCitation,
-  summaryHeading,
+  renderTools,
 }: {
   page: Extract<ExactRevisionState, { state: 'ready' }>;
   identity: ExactRevisionIdentity;
@@ -210,12 +211,12 @@ export function RevisionArticle({
   language?: string;
   translate?: boolean;
   onCitation?: (href: string) => void;
-  summaryHeading?: ReactNode;
+  renderTools?: RenderReadingTools;
 }) {
   const locale = getLocale();
   return (
     <>
-      {!summaryHeading && (
+      {!renderTools && (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-y py-3">
           <Byline
             author={page.authors?.[page.revision.authorId]}
@@ -235,14 +236,13 @@ export function RevisionArticle({
         admitted={page}
         locale={locale}
         exact={!translate}
-        toolsHeading={summaryHeading}
+        renderTools={renderTools}
         isCurrent={isReadingCurrent}
       >
         <PreviewScope identity={readingIdentity ?? page.revision}>
           <PreviewImages.Provider value={(id) => revisionDocumentImage(page.documentMedia, page.revision, id)}>
             <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
               <PostReadingBody
-                toolsHeading={summaryHeading}
                 renderExtension={(occurrence) => renderSubjectExtension(occurrence, { ...identity, immutable: true })}
                 key={`${page.revision.id}:${page.revision.revisionId}`}
                 readerIdentity={readingIdentity ?? page.revision}

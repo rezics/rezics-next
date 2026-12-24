@@ -438,7 +438,9 @@ before the review controls. Skip boards, searches, filtered windows and continua
 no bearing on ratings, counts, search or ordering. Themes and the summary are independent. Render each
 only when it has content, with its own heading and spacing. Without a selection, skip the Post read.
 
-Show the text immediately with its revision date and references. Keep the licence visible.
+Show the complete Post and its inline links at the full width of the summary column. Place one question-mark
+button beside the heading. It reveals the revision date, licence, **Post and credits**, history and available
+reading tools together in place. Escape closes the innermost panel and returns focus to its opener.
 **Post and credits** opens the exact revision with attribution and provenance. Revision history opens in
 place and can show a newer version without changing the selection. Keep social bylines on the individual
 reviews. Back from the Post or a cited review returns to the Reviews region. If the selection or read is
