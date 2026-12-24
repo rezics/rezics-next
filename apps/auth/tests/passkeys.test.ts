@@ -678,19 +678,12 @@ test(
           await inventory.getByRole('heading', { name: 'Passkeys', exact: true }).waitFor();
           await inventory.getByText(en.auth_security_passkeys_empty, { exact: true }).waitFor();
         }
-        expect(await page.getByRole('button', { name: /passkey/i }).count(), path).toBe(0);
-        if (path === '/login') {
-          const method = page.getByRole('region', { name: 'Sign in with a passkey', exact: true });
-          await method.getByRole('heading', { name: 'Sign in with a passkey', exact: true }).waitFor();
-          await method
-            .getByRole('status')
-            .filter({ hasText: /^Passkey sign-in is not supported by this browser\. Use your password instead\.$/ })
-            .waitFor();
-        }
         if (path !== '/security') {
+          await page.getByRole('status').filter({ hasText: en.auth_login_passkey_browser_unsupported }).waitFor();
           expect(await page.locator('input[type=email]').getAttribute('autocomplete')).toBe('username');
           expect(await page.getByRole('button', { name: /^(Sign in|Verify your identity)$/ }).count()).toBe(1);
         }
+        expect(await page.getByRole('button', { name: /passkey/i }).count(), path).toBe(0);
         expect(calls.filter((call) => call.url.includes('passkey'))).toHaveLength(0);
       } finally {
         await page.context().close();

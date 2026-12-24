@@ -277,7 +277,7 @@ test('step-up removes old account advice during refresh and rejects late viewer 
     await flush(() => window.dispatchEvent(new dom.Event('focus') as unknown as Event));
     expect(page.host.textContent).not.toContain('replacement@example.test');
     expect(page.host.textContent).toContain('unavailable');
-    expect(page.host.querySelector<HTMLButtonElement>('[type=submit]')!.disabled).toBe(true);
+    expect(page.host.querySelector('input[name=password], button[type=submit]')).toBeNull();
   } finally {
     request.mockRestore();
   }
