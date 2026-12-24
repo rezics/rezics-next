@@ -10,7 +10,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { ManuscriptAppeals } from './manuscript-appeals';
-import { accountHref } from '../subject/subject-href';
+import { accountHref, subjectHref } from '../subject/subject-href';
 import {
   actOnCatalogueReport,
   type CatalogueReportActionInput,
@@ -444,6 +444,7 @@ function CatalogueReview({
                     ) : null}
                   </div>
                 </header>
+                <CatalogueTarget page={page} selected={selected} onRetrySubject={onRetrySubject} />
                 {selected.evidence ? (
                   <section className="space-y-2">
                     <h3 className="text-sm font-semibold">{m.moderation_submitted_evidence_label()}</h3>
@@ -471,7 +472,6 @@ function CatalogueReview({
                     isCurrent={isCurrent}
                   />
                 ) : null}
-                <CatalogueTarget page={page} selected={selected} onRetrySubject={onRetrySubject} />
                 {manuscript && readerOrigin && !locked ? (
                   <ManuscriptAppeals
                     key={selected.id}
@@ -614,19 +614,27 @@ function CatalogueTarget({
     <>
       {subjectSelected ? (
         <section className="min-w-0 space-y-2 border-t pt-5" aria-label={m.catalogue_reports_current_subject()}>
-          <h3 className="font-semibold">{m.catalogue_reports_current_subject()}</h3>
+          <h3 className="space-y-1">
+            <span className="block text-sm font-medium text-muted-foreground">
+              {m.catalogue_reports_current_subject()}
+            </span>
+            {page.subject.state === 'loaded' ? (
+              <a
+                className="block w-fit text-lg font-semibold underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current"
+                href={subjectHref(page.subject.subject, getLocale()).href}
+              >
+                {page.subject.subject.label || m.subject_value_unlabelled()}
+              </a>
+            ) : null}
+          </h3>
           {page.subject.state === 'loading' || page.subject.state === 'idle' ? (
             <p role="status" className="mt-2 text-sm text-muted-foreground">
               {m.moderation_queue_loading()}
             </p>
           ) : page.subject.state === 'loaded' ? (
-            <div className="mt-2 break-words text-sm">
-              <p className="font-medium">{page.subject.subject.label}</p>
-              {page.subject.subject.description ? (
-                <p className="mt-1 whitespace-pre-wrap">{page.subject.subject.description}</p>
-              ) : null}
-              <p className="text-muted-foreground">{page.subject.subject.type}</p>
-            </div>
+            page.subject.subject.description ? (
+              <p className="text-sm whitespace-pre-wrap wrap-anywhere">{page.subject.subject.description}</p>
+            ) : null
           ) : page.subject.state === 'error' ? (
             <div className="mt-2">
               <p role="alert" className="text-sm text-muted-foreground">
@@ -665,10 +673,7 @@ function CatalogueTarget({
               <dl className="mt-3 text-sm">
                 <dt className="font-semibold">{m.moderation_current_target_label()}</dt>
                 <dd className="mt-1 break-all">
-                  <a
-                    className={moderationLink}
-                    href={accountHref(getLocale(), page.account.profile.handle)}
-                  >
+                  <a className={moderationLink} href={accountHref(getLocale(), page.account.profile.handle)}>
                     {page.account.profile.displayName && `${page.account.profile.displayName} · `}@
                     {page.account.profile.handle}
                   </a>
@@ -707,9 +712,14 @@ function CatalogueReceipt({
       className="min-w-0 space-y-3 border-s-2 border-foreground ps-4"
       aria-label={page.command ? actionLabel(page.command.input.action) : m.decision_current_outcome()}
     >
+      {page.command ? <h2 className="text-lg font-semibold">{actionLabel(page.command.input.action)}</h2> : null}
+      {page.action.state === 'uncertain' ? (
+        <p role="alert" className="text-sm text-destructive">
+          {m.moderation_queue_uncertain()}
+        </p>
+      ) : null}
       {page.command ? (
         <>
-          <h2 className="text-lg font-semibold">{actionLabel(page.command.input.action)}</h2>
           <dl className="mt-4 grid gap-3 text-sm">
             <div>
               <dt className="font-medium">{m.moderation_queue_details_report_id()}</dt>
@@ -759,9 +769,6 @@ function CatalogueReceipt({
       {page.action.state === 'sending' ? <p role="status">{m.moderation_queue_pending()}</p> : null}
       {page.action.state === 'uncertain' ? (
         <>
-          <p role="alert" className="text-sm text-destructive">
-            {m.moderation_queue_uncertain()}
-          </p>
           <p className="text-sm text-muted-foreground">{m.moderation_queue_retry_hint()}</p>
           <Button type="button" className={control} onClick={onRetryAction}>
             {m.moderation_queue_retry_action()}
