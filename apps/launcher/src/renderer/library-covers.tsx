@@ -200,7 +200,7 @@ type GameArtProps = { game: Instance; compact?: boolean };
 function PaintedGame({ game, compact = false }: GameArtProps) {
   const image = useCover(game.id);
   if (image) return <LocalCover image={image} compact={compact} />;
-  return <LibraryArt seed={game.name + '|' + game.kind} kind={game.kind} compact={compact} />;
+  return <LibraryArt seed={game.id + '|' + game.kind} kind={game.kind} compact={compact} />;
 }
 
 // Keep names and controls in the accessibility tree. Only nearby covers need a bitmap or SVG.

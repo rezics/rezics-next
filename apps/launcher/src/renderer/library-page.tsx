@@ -148,10 +148,10 @@ function AddToCollection({
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
-          <Button className="add-to-collection" aria-label={'Add to ' + group.title} title={'Add to ' + group.title} />
+          <Button variant="outline" size="sm" aria-label={'Add to ' + group.title} title={'Add to ' + group.title} />
         }
       >
-        <Plus aria-hidden="true" />
+        <Plus aria-hidden="true" /> Add
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" side="top" sideOffset={10} className="w-64">
         <DropdownMenuItem disabled={library.locked} onClick={() => library.setDialog({ type: 'add', id: group.id })}>
@@ -220,6 +220,7 @@ export function LocalLibrary({
                     {label}
                   </Button>
                 ))}
+              {current.mode !== 'dynamic' && <AddToCollection library={library} group={current} create={create} />}
               <CollectionMenu group={current} library={library} />
             </>
           ) : (
@@ -308,7 +309,6 @@ export function LocalLibrary({
           ) : null
         }
       </WorkbenchLibrary>
-      {current && current.mode !== 'dynamic' && <AddToCollection library={library} group={current} create={create} />}
     </>
   );
 }

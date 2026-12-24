@@ -23,6 +23,7 @@ import {
   ArrowLeft,
   ExternalLink,
   LibraryBig,
+  PanelLeft,
   Play,
   Puzzle,
   Wrench,
@@ -87,6 +88,7 @@ function Launcher({ account }: { account: ReactNode }) {
   const offline = useOfflineMode();
   const accountId = useDeviceAccount();
   const [view, setView] = useState<View>({ type: 'installed' });
+  const [railOpen, setRailOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   if (offline && (view.type === 'library' || view.type === 'open-source')) setView({ type: 'installed' });
   const handoff = useContext(InstallHandoff);
@@ -100,6 +102,7 @@ function Launcher({ account }: { account: ReactNode }) {
     if (lastView.current === view) return;
     lastView.current = view;
     if (document.activeElement?.id === 'library-search') return;
+    setRailOpen(false);
     if (view.type === 'installed' && view.returnId) {
       const previous = document.getElementById(`installed-${view.returnId}`);
       if (previous) {
@@ -127,7 +130,8 @@ function Launcher({ account }: { account: ReactNode }) {
         !document.querySelector('[role="dialog"]')
       ) {
         event.preventDefault();
-        document.getElementById('library-search')?.focus();
+        if (window.matchMedia('(width < 680px)').matches) setRailOpen(true);
+        requestAnimationFrame(() => document.getElementById('library-search')?.focus());
       }
     };
     document.addEventListener('keydown', search);
@@ -242,8 +246,18 @@ function Launcher({ account }: { account: ReactNode }) {
     setView({ type: 'create', kind, ...(destination && { destination }) });
   };
   return (
-    <div className="desktop">
+    <div className="desktop" data-rail-open={railOpen}>
       <header className="launcher-top">
+        <Button
+          className="rail-toggle"
+          variant="ghost"
+          aria-label="Library sidebar"
+          aria-controls="library-rail"
+          aria-expanded={railOpen}
+          onClick={() => setRailOpen(!railOpen)}
+        >
+          <PanelLeft />
+        </Button>
         <div className="brand">
           <img src={logo} alt="" width="28" height="28" />
           <strong>REZICS</strong>
@@ -316,7 +330,7 @@ function Launcher({ account }: { account: ReactNode }) {
           </Button>
         </div>
       </header>
-      <aside className="rail">
+      <aside className="rail" id="library-rail">
         <GameSidebar
           index={library.index}
           matched={library.matched}
@@ -737,7 +751,9 @@ function Game({
             <Heart fill={library.index.favorites.has(instance.id) ? 'currentColor' : 'none'} />
           </Button>
           {openCloud && (
-            <Button variant="outline" size="sm" onClick={openCloud}>Profile and sync</Button>
+            <Button variant="outline" size="sm" onClick={openCloud}>
+              Profile and sync
+            </Button>
           )}
           <Button variant="outline" size="sm" onClick={() => library.setDialog({ type: 'manage', game: instance })}>
             <FolderKanban />
@@ -751,6 +767,7 @@ function Game({
         </span>
         <div className="game-title">
           <h1>{instance.name}</h1>
+          {library.index.duplicateNames.has(instance.name) && <small className="installation-id">{instance.id}</small>}
           <div className="game-subtitle">
             <GameIcon instance={instance} />
             <MetaLine className="muted" items={instanceMetadata(instance)} />
@@ -849,17 +866,15 @@ function Game({
             </Button>
           )}
           {activeSession && !activeSession.lifetime && <StopGame sessionId={activeSession.sessionId} />}
-          {activeSession && !activeSession.pid && (
-            <span className="muted">Check Active game to finish tracking.</span>
-          )}
+          {activeSession && !activeSession.pid && <span className="muted">Check Active game to finish tracking.</span>}
         </div>
       </header>
       {!session && tracking !== 'direct' && (
         <p className="muted">
           {tracking === 'handoff'
             ? 'Windows follows this program and its child processes. For a game opened by another client, choose Confirm manually.'
-            : 'Close the game and its starting program, then confirm in Active game to finish tracking and back up saves.'}
-          {' '}Force stop is unavailable. If tracking fails, confirm closure in Active game.
+            : 'Close the game and its starting program, then confirm in Active game to finish tracking and back up saves.'}{' '}
+          Force stop is unavailable. If tracking fails, confirm closure in Active game.
         </p>
       )}
       <Failure error={subjectAction.error} />

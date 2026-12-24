@@ -21,6 +21,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const ReturningPlayer: Story = { beforeEach: withDesktop('returning') };
+export const SameTitle: Story = { beforeEach: withDesktop('copies') };
 export const FirstVisit: Story = { beforeEach: withDesktop('welcome') };
 export const EmptyLibrary: Story = { beforeEach: withDesktop('empty') };
 export const FirstNovel: Story = { beforeEach: withDesktop('single') };
@@ -31,6 +32,9 @@ export const FindAndFavorite: Story = {
   tags: ['!dev', 'interaction'],
   beforeEach: withDesktop('returning'),
   play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('navigation', { name: 'Launcher' });
+    const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
+    if (sidebar) await userEvent.click(sidebar);
     const search = await canvas.findByRole('searchbox', { name: 'Search installed games' });
     await userEvent.type(search, 'Orchard');
     await userEvent.hover(await canvas.findByRole('button', { name: /^Apricot Orchard Local game/ }));
@@ -59,6 +63,9 @@ export const RecoverOverlay: Story = {
   tags: ['!dev', 'interaction'],
   beforeEach: withDesktop('playing'),
   play: async ({ canvas, userEvent }) => {
+    await canvas.findByRole('navigation', { name: 'Launcher' });
+    const sidebar = canvas.queryByRole('button', { name: 'Library sidebar' });
+    if (sidebar) await userEvent.click(sidebar);
     await userEvent.click(await canvas.findByRole('button', { name: 'Retry Overlay' }));
     await expect(await canvas.findByRole('button', { name: 'Restart Overlay' })).toBeEnabled();
     await expect(canvas.getByRole('region', { name: 'Active game' })).toHaveTextContent('Harbor Pilot');

@@ -1,6 +1,6 @@
 # Minecraft maturity
 
-Open **Minecraft** in the [local library](library.md). Use the lower-right **+** to attach a registered
+Open **Minecraft** in the [local library](library.md). Use **Add** in the collection header to attach a registered
 installation, create one, [import a recognized folder](minecraft-folder.md) or bring in a Modrinth pack.
 Choose **Accounts** for [Microsoft and offline players](minecraft-accounts.md) or **Browse mods** to
 select a destination by instance and loader. Two installations on the same version remain independent.

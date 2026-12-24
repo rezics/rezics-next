@@ -153,6 +153,12 @@ export function predicate(
 
 export function indexLibrary(data: GameLibrary, journals?: ReadingIndex) {
   const all = data.instances.toSorted(byName);
+  const names = new Set<string>();
+  const duplicateNames = new Set<string>();
+  for (const game of all) {
+    if (names.has(game.name)) duplicateNames.add(game.name);
+    names.add(game.name);
+  }
   const byId = new Map(all.map((game) => [game.id, game]));
   const favorites = new Set(data.favorites);
   const groups: LibraryGroup[] = [];
@@ -196,7 +202,7 @@ export function indexLibrary(data: GameLibrary, journals?: ReadingIndex) {
         { filter: entry.filter },
       );
   }
-  return { all, groups, favorites, byId, lastPlayed: data.lastPlayed, journals };
+  return { all, duplicateNames, groups, favorites, byId, lastPlayed: data.lastPlayed, journals };
 }
 
 export type LibraryIndex = ReturnType<typeof indexLibrary>;

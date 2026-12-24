@@ -51,11 +51,12 @@ const installed: Instance[] = [
   },
 ];
 
-export type Profile = 'welcome' | 'empty' | 'single' | 'returning' | 'large' | 'playing';
+export type Profile = 'welcome' | 'empty' | 'single' | 'returning' | 'large' | 'copies' | 'playing';
 
 export function libraryFor(profile: Profile): GameLibrary {
   const instances =
     profile === 'empty' || profile === 'welcome' ? [] : profile === 'single' ? [nightTrain] : [...installed];
+  if (profile === 'copies') instances.push({ ...nightTrain, id: 'game-night-train-archive' });
   if (profile === 'large') {
     const places = ['Coast', 'Canyon', 'Caverns', 'Lake', 'Desert', 'Rainforest', 'Glacier'];
     for (const place of places) {
