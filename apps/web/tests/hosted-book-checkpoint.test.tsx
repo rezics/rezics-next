@@ -135,10 +135,12 @@ async function click(element: HTMLElement) {
 }
 async function clearControl() {
   const { within } = await import('@testing-library/dom');
-  await click(button(m.book_reader_checkpoint_details()));
-  const panel = await within(host.ownerDocument.body).findByRole('dialog', { name: m.book_reader_checkpoint_details() });
+  await click(within(host).getByRole('button', { name: m.book_reader_checkpoint_details() }));
+  const panel = await within(host.ownerDocument.body).findByRole('dialog', {
+    name: m.book_reader_checkpoint_details(),
+  });
   expect(panel.textContent).toContain(m.book_reader_checkpoint_clear_scope());
-  const clear = [...panel.querySelectorAll('button')].find((control) => control.textContent === m.book_reader_checkpoint_clear())!;
+  const clear = within(panel).getByRole<HTMLButtonElement>('button', { name: m.book_reader_checkpoint_clear() });
   return { clear, panel };
 }
 async function clearCheckpoint() {

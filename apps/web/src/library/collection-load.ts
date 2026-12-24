@@ -257,6 +257,7 @@ export type EditableCollectionPage = Omit<CollectionPageData, 'memberCount'> &
     provenance?: CollectionReadProvenance;
     coverMediaId?: string | null;
     presentationTypes?: CollectionTypeOption[] | null;
+    presentationLabel?: string;
     listPresentations?: CollectionListPresentations;
     comparisonDefinitions?: CollectionComparisonDefinitions;
     viewerActions?: CollectionViewerActions;

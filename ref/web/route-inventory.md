@@ -1,5 +1,6 @@
 # Web journeys and entry routes
 
+Use the [main-site product map](product-map.md) to follow a task across areas.
 Find a task here, then follow its heading to a [route](../../apps/web/src/routes) and from there to
 the renderer. Each entry gives a path through the interface to review. Use the
 [placement rule](../../docs/development/feature-design.md#information-placement) when deciding where a

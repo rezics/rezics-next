@@ -1,4 +1,5 @@
 import { storyFollowPoint } from './follow-point';
+import { createSubjectCollectionFixture } from './collection-subject-choice';
 import { documentText, fromPlainText } from '@rezics/document';
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules.ts';
@@ -386,7 +387,9 @@ export const routes: FakeRoute[] = [
   {
     method: 'POST',
     path: '/v1/collections',
-    story: async () => {
+    story: async ({ request }) => {
+      const created = await createSubjectCollectionFixture(request);
+      if (created) return created;
       if (mode === 'pending-create')
         await new Promise<void>((resolve) => {
           finishPendingCreate = resolve;

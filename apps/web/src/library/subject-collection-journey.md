@@ -66,14 +66,24 @@ Zero qualifies. Missing, malformed or negative counts stay unknown in both the l
 They cannot establish eligibility. Ignore unrecognized membership markers. Titles never establish
 eligibility and occurrence IDs are never synthesized.
 
-Show existing occurrences only for a matching public row with a supplied multiplicity or a confirmed
-add on this visit. The owner list alone establishes no membership. An unchecked box would imply absence
-and a toggle would obscure the ability to add twice. Selecting a row captures its id, title and visibility
-for review. Show the new occurrence consequence before confirmation. Cancel returns to the initiating row.
+The owner request uses FULL, owner management and an ordered three-member preview. Only a ready preview
+with the exact matching disclosed Subject is positive evidence. It supplies no occurrence count. Show an
+exact multiplicity only from the matching public row. Neither a missing match nor a pending preview proves
+absence. A confirmed add is also positive evidence for this visit.
+
+Lead with existing placements, then a destination with the present Subject’s Type. Keep mixed and
+unclassified Collections in reach alongside further matches. Any curated destination can accept another
+Type. Only the current window participates. Expand the short list to reach every choice. A private title
+prefix starts a new native window, with its own continuation. The browser sends the search to Web in the
+request body. Omit it from the address, public destinations and shared search.
+
+Where titles coincide, distinguish the Collections by their descriptions or by distinct identifiers.
+Selecting a row captures its id, title, distinction and visibility for review. Show the new occurrence consequence before confirmation. Cancel returns to the initiating row.
 Send the reviewed visibility as `expectedVisibility` on the member command. Verify the reader and credential
 against the current session. Kernel binds the visibility to the idempotency key and checks it under the
 Collection lock before placement. A conflict requires reopening Collections and choosing again. After success,
-show the receipt and destination link. Keyboard confirmation focuses the receipt so Tab reaches Open.
+show the receipt and destination link. The link requests the accepted member ID when supplied.
+Keyboard confirmation focuses the receipt so Tab reaches Open.
 Keep that focus through the list refresh. Cancel the transfer if the reader moves away while the write
 is pending. Pointer confirmation keeps native focus. A second add needs a new selection and confirmation.
 Paging, refresh or a later page response
@@ -81,11 +91,19 @@ cannot change that captured target or mint a replacement command key. Previous s
 one; Next consumes the opaque frontier. Closing the chooser returns focus to its trigger. Next and Restart expose the
 list heading and do not move focus into an add action.
 
+## Creation from a Subject
+
+When creation and adding are both admitted, New collection opens the same form as the standalone
+route. Keep the current Subject visible in the introduction. Preserve the separate audience choice,
+draft departure warning and exact uncertain creation retry. Creation returns an empty Collection.
+Only a subsequent confirmed add may place this Subject in it. Cancelling the add leaves that Collection
+intact. The receipt supplies its identity even when the first owner window omits it.
+
 ## Received destination inspection
 
 Decision: Inspect opens one exact curated row from the current admitted chooser page in a compact detail region;
 Choose this Collection hands its supplied id/title to the existing selection review. Inspection uses only supplied
-title, curator projection, visibility and reported member count. Missing curator or visibility stays unavailable
+title, description, curator projection, visibility and reported member count. Missing curator or visibility stays unavailable
 or unknown. The count describes reported members of that Collection, not capacity or this Subject's membership.
 Visibility describes the Collection; adding creates an independent occurrence and publishes no private notes or ratings.
 
@@ -114,7 +132,11 @@ frontier that is no longer accepted offers explicit restart.
 
 ## Cost
 
-Each public or chooser page uses one native list request. The Like row separately uses one targeted
+Each public or chooser page uses one native list request. A typed chooser page uses the shared
+display definitions cache to name all its Types together. The owner preview compares at most three
+disclosed IDs per row. Pass only an exact positive match into the Subject interface. A non-Subject
+caller such as Favorites does not request previews or Type labels. Only an explicit New collection opens the separate creation form and reads
+its presentation options. The Like row separately uses one targeted
 Content read per opening, with one readback after a confirmed write. Reopening starts a fresh chooser visit.
 A confirmed add uses the existing one member command plus
 at most one explicit bounded current-page refresh. There is no per-row hydration, total scan, automatic refill,

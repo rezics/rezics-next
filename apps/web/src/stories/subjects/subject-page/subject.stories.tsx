@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { game } from '../../../kernel/fixtures/game-showcase';
+import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
 import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
 import { likeVisit } from '../../support/like-visit';
 import { openReadingStatus } from '../../support/book-showcase-story';
@@ -238,8 +240,8 @@ function preparePublishingVisit() {
   return prepareCollectionVisit(true);
 }
 
-async function openCollectionMenu(context: { canvasElement: HTMLElement }) {
-  await subjectReady(context);
+async function openCollectionMenu(context: { canvasElement: HTMLElement }, ready = subjectReady) {
+  await ready(context);
   const trigger = await within(context.canvasElement).findByRole('button', {
     name: m.library_subject_add_collection(),
     exact: true,
@@ -253,6 +255,71 @@ async function openCollectionMenu(context: { canvasElement: HTMLElement }) {
 
 const countsVisit = () => prepareCollectionVisit(false, 'counts');
 const deniedVisit = () => prepareCollectionVisit(false, 'denied');
+const libraryVisit = () => prepareCollectionVisit(false, 'library');
+
+export const FindCollection: Story = {
+  name: 'Choose among book, game and mixed collections',
+  render: () => (
+    <PageStory visitor="Signed In" {...currentLike} prepareFixture={libraryVisit} path={pagePaths.subject} />
+  ),
+  play: async (context) => {
+    const sheet = await openCollectionMenu(context);
+    await within(sheet).findByRole('searchbox', { name: m.library_collections_search() });
+    const link = await within(sheet).findByRole('link', { name: /Adaptations/ });
+    await expect(link).toHaveTextContent(m.library_subject_multiplicity({ count: 2 }));
+  },
+};
+
+function firstCollectionVisit() {
+  const releaseLike = member.prepareFixture();
+  const releaseCollections = prepareSubjectCollections(false, 'first');
+  return () => {
+    releaseCollections();
+    releaseLike();
+  };
+}
+export const FirstCollection: Story = {
+  name: 'Create a first collection without losing the subject',
+  render: () => (
+    <PageStory visitor="Signed In" {...member} prepareFixture={firstCollectionVisit} path={pagePaths.subject} />
+  ),
+  play: async (context) => {
+    const sheet = await openCollectionMenu(context);
+    const choices = within(sheet);
+    await choices.findByText(m.library_subject_no_curated_collections());
+    await expect(choices.getByRole('link', { name: m.library_collection_new() })).toBeVisible();
+  },
+};
+
+function gameCollectionVisit() {
+  const releaseGame = prepareGameShowcase('rich', 'show');
+  const releaseCollections = prepareCollectionVisit(false, 'game');
+  return () => {
+    releaseCollections();
+    releaseGame();
+  };
+}
+
+export const FindGameCollection: Story = {
+  name: 'Choose from the same collections for a game',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      {...currentLike}
+      prepareFixture={gameCollectionVisit}
+      path={subjectHref(game, getLocale()).href}
+    />
+  ),
+  play: async (context) => {
+    const sheet = await openCollectionMenu(context, pageReady);
+    const choices = within(sheet);
+    await choices.findByRole('searchbox', { name: m.library_collections_search() });
+    await waitFor(() =>
+      expect(sheet.querySelector('[data-collection-rows] li')).toHaveTextContent('Play together on Sundays.'),
+    );
+    await expect(choices.getByText('For a rainy day')).toBeVisible();
+  },
+};
 
 export const CollectionCounts: Story = {
   render: () => (
@@ -280,16 +347,20 @@ export const ConfirmCollectionByKeyboard: Story = {
     empty.focus();
     await userEvent.keyboard('{Enter}');
     const confirm = await choices.findByRole('button', { name: m.library_subject_add_confirm() });
-    confirm.focus();
+    await userEvent.tab();
+    await userEvent.tab();
+    await expect(confirm).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     const result = within(await choices.findByRole('navigation', { name: m.library_subject_heading() }));
     // The refreshed list replaces the original controls after the receipt appears.
     await waitFor(() => expect(choices.getByRole('button', destination)).toHaveTextContent(collectionItemCount(1)));
     await expect(result.getByRole('status')).toHaveFocus();
     await userEvent.tab();
-    await expect(
-      result.getByRole('link', { name: m.library_subject_collection_open({ title: 'To read this winter' }) }),
-    ).toHaveFocus();
+    const link = result.getByRole('link', {
+      name: m.library_subject_collection_open({ title: 'To read this winter' }),
+    });
+    await expect(link).toHaveFocus();
+    await expect(link).toHaveAttribute('href', expect.stringMatching(/#find-member-[0-9a-f-]{36}$/));
   },
 };
 

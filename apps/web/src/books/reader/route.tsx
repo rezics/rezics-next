@@ -583,8 +583,15 @@ export function HostedBookVisitView({
       <span className={exitLabel}>{m.book_reader_catalogues_return({}, options)}</span>
     </a>
   ) : null;
-  const workReturnLink = workReturn ? (
-    <a className={linkClass} href={workReturn}>
+  // Library links carry a Subject, but no browsing history or slug. The Subject route
+  // checks access and resolves today's canonical overview independently.
+  const workHref =
+    workReturn ??
+    (!catalogueReturn && visit.state === 'ready' && visit.subjectId
+      ? `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(visit.subjectId)}`
+      : undefined);
+  const workReturnLink = workHref ? (
+    <a className={linkClass} href={workHref}>
       <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
       <span className={exitLabel}>{m.publication_back({}, options)}</span>
     </a>

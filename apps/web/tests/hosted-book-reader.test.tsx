@@ -1200,6 +1200,23 @@ test('native host uses the admitted current title with frozen exact targets and 
   expect(metadata.mock.calls.map((call) => [call[1], call[2]])).toEqual([
     [ids.first, { kind: 'publication', revisionId: ids.release }],
   ]);
+  // Library supplies no previous contents window. This chapter moved in the newer release.
+  for (const cursor of [undefined, illustrativeBookCursor]) {
+    const resumed = await observeHostedBookVisit(
+      native,
+      {
+        catalogueId: ids.catalogue,
+        locale: 'en',
+        search: { release: ids.release, occurrence: ids.first, ...(cursor ? { returnCursor: cursor } : {}) },
+      },
+      visit.admission.viewer,
+      m.book_reader_title(),
+    );
+    expect(resumed.state === 'ready' && resumed.contentsReturn).toEqual({
+      ...book.contents(cursor ? null : ids.nested, cursor ?? null),
+      selection: (await book.chapter()).selection,
+    });
+  }
   await mount(
     {
       ...book.source,
@@ -2284,8 +2301,8 @@ test('checkpoint save and restore use the authored anchor in a code-only chapter
     expect(host.textContent).toContain(m.book_reader_checkpoint_saved());
     expect(host.textContent).toContain(m.book_reader_checkpoint_withheld());
     expect(host.querySelector('[data-slot="checkpoint-resume"]')).toBeNull();
-    await click(button(m.book_reader_checkpoint_details()));
     const { within } = await import('@testing-library/dom');
+    await click(within(host).getByRole('button', { name: m.book_reader_checkpoint_details() }));
     const dialog = await within(document.body).findByRole('dialog', { name: m.book_reader_checkpoint_details() });
     await click(within(dialog).getByRole('button', { name: m.book_reader_checkpoint_clear() }));
     expect(host.textContent).toContain(m.book_reader_changed());
