@@ -5,6 +5,7 @@ import { withDesktop } from './stories/desktop';
 
 const meta = {
   title: 'Library/Installed Games',
+  tags: ['api-owner'],
   component: LauncherApp,
   args: { development: false },
   parameters: {
