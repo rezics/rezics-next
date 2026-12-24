@@ -143,10 +143,6 @@
   margin-inline: auto;
 }
 
-.book-reading-display [data-slot='post-reading-controls'] {
-  margin-inline: auto;
-}
-
 /* Reduce the indent for long paths without changing the branch controls on Subject pages. */
 [data-slot='book-outline'] [data-branch]:not([data-branch='']) [data-occurrence] > div[id] {
   margin-inline-start: 0.25rem;
@@ -179,5 +175,75 @@
   [data-slot='reading-content'] > .book-reading-display ~ [data-book-reader-tools] {
     position: static;
     max-block-size: none;
+  }
+}
+
+/* Expanded panels use the bar itself so anchor geometry includes the visible controls. */
+[data-slot='reading-position']:has(> details[open]) > :not(details[open]) {
+  display: none;
+}
+
+@media (height > 28rem) {
+  [data-slot='reading-position']:has(> [data-slot='chapter-outline'][open])[data-pinned='true'] {
+    max-height: 65dvh;
+  }
+}
+
+.book-reading-display [data-slot='post-reading-controls'] {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-inline: auto;
+  margin-block-end: 1rem;
+  padding: 0;
+  color: var(--muted-foreground);
+}
+
+.book-reading-display [data-slot='post-reading-controls']:not(:has(button)) {
+  display: none;
+}
+
+.book-reading-display [data-slot='post-reading-controls']::before,
+.book-reading-display [data-slot='post-reading-controls']::after {
+  content: '';
+  inline-size: min(4rem, 10vw);
+  block-size: 1px;
+  background: var(--border);
+}
+
+.book-reading-display [data-slot='post-reading-controls'] button:not(:hover, :focus-visible) {
+  border-color: transparent;
+  background: transparent;
+}
+
+.book-reading-display .post-reading-document :is(h1, h2, h3, h4, h5, h6) {
+  text-wrap: balance;
+  font-weight: 600;
+}
+
+/* A scrolling list must pass behind the whole close row, including its unpainted side. */
+[data-slot='reading-position'] > details[open] > summary {
+  width: 100%;
+  justify-content: flex-start;
+  text-decoration: none;
+}
+
+[data-slot='reading-position'] > [data-slot='chapter-tools'][open] > summary {
+  justify-content: flex-end;
+}
+
+[data-slot='reading-position'] {
+  scroll-padding-block-start: 3rem;
+}
+
+@media (height > 28rem) {
+  [data-reading-mode='pinned'] [data-slot='chapter-footer']::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    inset-block-end: 100%;
+    height: 1rem;
+    pointer-events: none;
+    background: linear-gradient(transparent, var(--background));
   }
 }

@@ -25,6 +25,11 @@ Production Website configuration and account credentials stay with their hosts.
 
 ## Reader links and Back
 
+The hosted WebView uses the [Book reader](../web/src/books/reader/README.md#presentation) without site
+tabs, search or a global header in chapters and openings. Keep the Android system controls available.
+The reader arrow returns to the work, publication chooser or Books. Contents restores the browsing shell.
+Online chapters expose Downloaded chapters in Tools. The packaged reader opens its local list directly.
+
 Use a localized Web Book address with its explicit published release, and an occurrence and body pin for an exact
 chapter. Android forwards the path and search to the existing Web router. A warm link enters WebView history. Android
 Back returns to the prior Web history entry, or backgrounds the app when no earlier entry exists.

@@ -3,7 +3,19 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, CircleAlert, Ellipsis, List, Pin, PinOff, SlidersHorizontal, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  ChevronRight,
+  CircleAlert,
+  Ellipsis,
+  List,
+  Pin,
+  PinOff,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
 import {
   Component,
   useCallback,
@@ -21,7 +33,6 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale, isLocale } from '../../paraglide/runtime.js';
 import { readerSessionSource, useReaderVisit } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
-import { ShellContextNavigation } from '../../shell/contextual-navigation';
 import { AtlasDisclosureProvider } from '../../atlas/disclosure';
 import { hostedChapterNumber } from './chapter-number';
 import { BookOutlineView } from './outline';
@@ -72,6 +83,8 @@ export type HostedBookReaderProps = {
   /** Establish a route-owned scope at mount; return the generation only when it was replaced. */
   prepareContentsScope?: () => number | undefined;
   focusOnRead?: { focus: BookReaderFocus; owner: Element | null };
+  /** The route supplies the admitted work, chooser or Books destination. */
+  exit?: ReactNode;
   /** Publication-level destinations supplied by the route, including the server render. */
   publicationActions?: ReactNode | ((leave: (href: string) => void) => ReactNode);
   /** Independent route to current contents, outside the frozen reader's selection and cursor history. */
@@ -223,6 +236,7 @@ type ViewProps = Pick<
   HostedBookReaderProps,
   | 'hrefForAddress'
   | 'contentsReturn'
+  | 'exit'
   | 'publicationActions'
   | 'currentPublicationLink'
   | 'renderCurrentChapter'
@@ -248,6 +262,7 @@ function BookReaderView({
   restart,
   hrefForAddress,
   contentsReturn,
+  exit,
   publicationActions,
   currentPublicationLink,
   renderCurrentChapter,
@@ -363,8 +378,7 @@ function BookReaderView({
     const nav = body.parentElement?.querySelector<HTMLElement>(':scope > [data-slot="chapter-footer"]');
     const first = body.querySelector('[data-block-id]');
     if (!nav || !first) return;
-    // Sticky chapter navigation sits immediately above the shell's measured phone bar.
-    // Its current top can be clamped by a tall chapter header until we start to scroll.
+    // A tall chapter header can clamp the footer position until we start to scroll.
     const style = window.getComputedStyle(nav);
     const inset =
       style.position === 'sticky'
@@ -584,17 +598,18 @@ function BookReaderView({
       : null;
   const checkpoint =
     page && renderCheckpoint ? (
-      <ProgressRegion
-        key={JSON.stringify(page.address)}
-        unavailable={m.book_reader_progress_unavailable({}, options)}
-      >
-        <CheckpointOwner
-          render={renderCheckpoint}
-          page={page}
-          current={isPageCurrent}
-          position={checkpointPosition}
-        />
+      <ProgressRegion key={JSON.stringify(page.address)} unavailable={m.book_reader_progress_unavailable({}, options)}>
+        <CheckpointOwner render={renderCheckpoint} page={page} current={isPageCurrent} position={checkpointPosition} />
       </ProgressRegion>
+    ) : null;
+  const trail =
+    page && rootContents && !rootPage && !offline ? (
+      <ChapterTrail
+        page={page}
+        label={m.book_reader_context({}, options)}
+        rootLink={destination(rootContents, m.book_reader_root({}, options), { appearance: 'breadcrumb' })}
+        destination={destination}
+      />
     ) : null;
   const outline = (
     <BookOutlineView
@@ -611,10 +626,10 @@ function BookReaderView({
   );
   return (
     <>
-      {page?.kind === 'chapter' && !offline ? (
-        <ShellContextNavigation label={labels.contents}>{outline}</ShellContextNavigation>
-      ) : null}
+      {page?.kind !== 'chapter' && exit && <div className="mx-auto w-full max-w-3xl">{exit}</div>}
       <ReaderWorkspace
+        chapter={page?.kind === 'chapter'}
+        exit={exit}
         rootRef={root}
         headingId={headingId}
         headingRef={heading}
@@ -636,8 +651,15 @@ function BookReaderView({
         }
         identity={
           page && !rootPage && page.publicationTitle !== title ? (
-            <p className="flex min-w-0 flex-wrap items-start gap-x-2 text-sm font-medium leading-relaxed">
-              <BookOpen aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <p
+              className={cn(
+                'flex min-w-0 flex-wrap items-start gap-x-2 text-sm font-medium leading-relaxed',
+                page.kind === 'chapter' && 'justify-center text-muted-foreground tracking-wide',
+              )}
+            >
+              {page.kind !== 'chapter' && (
+                <BookOpen aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+              )}
               <bdi>{page.publicationTitle}</bdi>
               {page.kind === 'chapter' && page.language && (
                 <bdi className="text-muted-foreground">
@@ -647,26 +669,37 @@ function BookReaderView({
             </p>
           ) : null
         }
-        contents={
-          page && rootContents && !rootPage && !offline ? (
-            <ChapterTrail
-              page={page}
-              label={m.book_reader_context({}, options)}
-              rootLink={destination(rootContents, m.book_reader_root({}, options), { appearance: 'breadcrumb' })}
-              destination={destination}
-            />
-          ) : null
-        }
+        contents={page?.kind === 'contents' && trail}
         controls={page?.kind !== 'chapter' ? offers : null}
         readingPosition={
           page?.kind === 'chapter' ? (
             <>
-              {checkpoint}
-              {!checkpoint && contentsLink}
+              {!offline && (
+                <details
+                  key={JSON.stringify(page.address)}
+                  data-slot="chapter-outline"
+                  name={headingId}
+                  className="group/outline min-w-0 open:basis-full"
+                >
+                  <NativeDisclosureSummary className="ui-control-sm flex w-fit min-w-11 items-center justify-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-muted group-open/outline:sticky group-open/outline:top-0 group-open/outline:z-10 bg-background">
+                    <BookOpen aria-hidden="true" className="size-[1.125rem] group-open/outline:hidden" />
+                    <X aria-hidden="true" className="hidden size-4 group-open/outline:block" />
+                    <span className="sr-only sm:not-sr-only group-open/outline:not-sr-only">
+                      {m.book_reader_outline({}, options)}
+                    </span>
+                  </NativeDisclosureSummary>
+                  <div className="mx-auto max-w-2xl border-t py-2 text-foreground">
+                    {trail}
+                    {outline}
+                  </div>
+                </details>
+              )}
+              <div className="ms-auto min-w-0">{checkpoint}</div>
               <details
                 key={`tools-${JSON.stringify(page.address)}`}
                 data-slot="chapter-tools"
-                className="group/tools ms-auto min-w-0 open:basis-full"
+                name={headingId}
+                className="group/tools min-w-0 open:basis-full"
                 onToggle={(event) => {
                   const tools = event.currentTarget;
                   if (event.target !== tools || tools.open) return;
@@ -678,12 +711,12 @@ function BookReaderView({
                 <NativeDisclosureSummary className="ui-control-sm ms-auto flex w-fit min-w-11 justify-center items-center gap-2 rounded-md bg-background px-2 text-sm font-medium hover:bg-muted group-open/tools:sticky group-open/tools:top-0 group-open/tools:z-10">
                   <SlidersHorizontal aria-hidden="true" className="size-4 shrink-0 group-open/tools:hidden" />
                   <X aria-hidden="true" className="hidden size-4 shrink-0 group-open/tools:block" />
-                  <span className={checkpoint ? 'sr-only sm:not-sr-only group-open/tools:not-sr-only' : undefined}>
+                  <span className="sr-only sm:not-sr-only group-open/tools:not-sr-only">
                     {m.book_reader_tools({}, options)}
                   </span>
                 </NativeDisclosureSummary>
-                <div className="flex min-w-0 flex-wrap items-center gap-1 border-t py-1">
-                  {checkpoint && contentsLink}
+                <div className="mx-auto flex min-w-0 max-w-3xl flex-wrap items-center gap-1 border-t py-1 text-foreground">
+                  {contentsLink}
                   <BookDisplaySettings {...display} locale={locale} />
                   {!offline && languageSource && (
                     <BookLanguageControls
@@ -733,7 +766,9 @@ function BookReaderView({
                 </div>
               </details>
             </>
-          ) : checkpoint
+          ) : (
+            checkpoint
+          )
         }
         busy={state.state === 'loading'}
         locale={locale}
@@ -756,12 +791,14 @@ function BookReaderView({
               lang={page.language ?? ''}
               dir={page.direction}
               tabIndex={-1}
-              className={`book-reading-display min-w-0 py-2 sm:py-4 ${focusable}`}
+              className={`book-reading-display min-w-0 pb-2 sm:pb-4 ${focusable}`}
             >
               <AtlasDisclosureProvider value={{ chapter: hostedChapterNumber(page) }}>
                 <PostReadingBody
                   {...page.body}
-                  {...(online && !offline && state.state === 'ready' ? { renderExtension: online.renderBookAtlas } : {})}
+                  {...(online && !offline && state.state === 'ready'
+                    ? { renderExtension: online.renderBookAtlas }
+                    : {})}
                   documentLanguage={page.language}
                   documentDirection={page.direction}
                   pinDocumentTools={!pinTools}
@@ -811,7 +848,7 @@ function BookReaderView({
                 data-book-reader-tools
                 data-slot="chapter-footer"
                 aria-label={m.book_reader_navigation({}, options)}
-                className={`${pinNavigation ? 'sticky bottom-[var(--bottom-nav-height,0px)] z-10' : ''} mx-auto grid w-full min-w-0 max-w-3xl grid-cols-[minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)] items-stretch gap-1 bg-background pb-[env(safe-area-inset-bottom)] [overflow-wrap:anywhere]`}
+                className={`${pinNavigation ? 'sticky bottom-0 z-10' : ''} mx-auto grid w-full min-w-0 max-w-3xl grid-cols-[minmax(0,1fr)_minmax(0,max-content)_minmax(0,1fr)] items-stretch gap-1 bg-background pb-[env(safe-area-inset-bottom)] [overflow-wrap:anywhere]`}
               >
                 {progress}
                 {pinNavigation && (page.previous.state === 'unavailable' || page.next.state === 'unavailable') ? (
@@ -839,7 +876,7 @@ function BookReaderView({
                 data-slot="chapter-footer"
                 className={cn(
                   'mx-auto w-full max-w-3xl bg-background pb-[env(safe-area-inset-bottom)]',
-                  pinNavigation && 'sticky bottom-[var(--bottom-nav-height,0px)] z-10',
+                  pinNavigation && 'sticky bottom-0 z-10',
                 )}
               >
                 {progress}

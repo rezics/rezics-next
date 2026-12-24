@@ -1,6 +1,6 @@
 import { ResourceDetailsDialog } from '../../resource-details';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
-import { Info, MapPin } from 'lucide-react';
+import { Info, MapPin, BookMarked, CircleAlert } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -53,7 +53,7 @@ export function HostedBookCheckpointControls({
   recoverCurrent,
 }: HostedBookCheckpointControlsProps) {
   const options = { locale };
-  const quiet = chapter && message === m.book_reader_checkpoint_none({}, options);
+  const quiet = chapter && (message === m.book_reader_checkpoint_none({}, options) || Boolean(retry));
   const resultId = useId();
   const [inspecting, setInspecting] = useState(false);
   const details = useRef<HTMLButtonElement>(null);
@@ -106,13 +106,21 @@ export function HostedBookCheckpointControls({
         {save ? (
           <Button
             size="sm"
-            variant="outline"
-            className={`${control} gap-1 px-2`}
+            variant={chapter ? 'ghost' : 'outline'}
+            title={m.book_reader_checkpoint_save({}, options)}
+            className={`${control} min-w-11 gap-1 px-2`}
             disabled={blocked}
             onClick={activate(save)}
           >
-            <MapPin aria-hidden="true" className="hidden size-4 shrink-0 sm:block" />
-            {m.book_reader_checkpoint_save({}, options)}
+            <MapPin
+              aria-hidden="true"
+              className={
+                chapter ? 'size-[1.125rem] shrink-0 min-[360px]:hidden md:block' : 'hidden size-4 shrink-0 sm:block'
+              }
+            />
+            <span className={chapter ? 'sr-only min-[360px]:not-sr-only' : undefined}>
+              {m.book_reader_checkpoint_save({}, options)}
+            </span>
           </Button>
         ) : null}
         {resume ? (
@@ -124,9 +132,7 @@ export function HostedBookCheckpointControls({
             className={buttonVariants({
               size: 'sm',
               variant: chapter ? 'ghost' : 'outline',
-              className: chapter
-                ? `${control} flex-col items-start gap-0 px-2 leading-tight sm:flex-row sm:items-center sm:gap-2`
-                : control,
+              className: chapter ? `${control} min-w-11 gap-2 px-2` : control,
             })}
             onClick={(event) => {
               if (!isCurrent()) return event.preventDefault();
@@ -142,9 +148,14 @@ export function HostedBookCheckpointControls({
                 event.preventDefault();
             }}
           >
-            {m.book_reader_checkpoint_resume({}, options)}
+            {chapter && <BookMarked aria-hidden="true" className="size-[1.125rem] shrink-0" />}
+            <span className={chapter ? 'sr-only md:not-sr-only' : undefined}>
+              {m.book_reader_checkpoint_resume({}, options)}
+            </span>
             {chapter && (
-              <bdi aria-hidden="true" className="max-w-[7rem] truncate text-xs text-muted-foreground sm:max-w-[16rem]">{resume.title}</bdi>
+              <bdi aria-hidden="true" className="hidden max-w-[10rem] truncate text-xs text-muted-foreground xl:block">
+                {resume.title}
+              </bdi>
             )}
           </a>
         ) : null}
@@ -228,12 +239,15 @@ export function HostedBookCheckpointControls({
         {retry ? (
           <Button
             size="sm"
-            variant="outline"
-            className={control}
+            variant={chapter ? 'ghost' : 'outline'}
+            className={`${control} min-w-11 gap-1 px-2`}
+            title={message ?? undefined}
+            aria-describedby={resultId}
             disabled={busy}
             data-slot="checkpoint-read-retry"
             onClick={activate(retry)}
           >
+            {chapter && <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />}
             {m.book_reader_checkpoint_retry_read({}, options)}
           </Button>
         ) : null}

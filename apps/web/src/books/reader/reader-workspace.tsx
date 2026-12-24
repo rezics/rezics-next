@@ -1,6 +1,8 @@
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
 
 type ReaderWorkspaceProps = {
+  chapter: boolean;
+  exit?: ReactNode;
   rootRef: Ref<HTMLElement>;
   headingId: string;
   headingRef: Ref<HTMLHeadingElement>;
@@ -32,6 +34,8 @@ export function dismissReadingDisclosure(event: KeyboardEvent<HTMLElement>) {
 
 /** Wide media can use the full canvas while the controls keep a single measure. */
 export function ReaderWorkspace({
+  chapter,
+  exit,
   rootRef,
   headingId,
   headingRef,
@@ -51,18 +55,44 @@ export function ReaderWorkspace({
   mobileToolsHidden,
 }: ReaderWorkspaceProps) {
   const titleNoteId = titleNote ? `${headingId}-note` : undefined;
+  const position = readingPosition ? (
+    <div
+      data-slot="reading-position"
+      data-pinned={pinReadingPosition}
+      onKeyDown={dismissReadingDisclosure}
+      className={`mx-auto flex w-full min-w-0 flex-wrap items-center sm:gap-x-1 bg-background py-0.5 wrap-anywhere scroll-mt-[var(--shell-header-height,0px)] ${
+        chapter
+          ? 'min-h-12 border-b border-border/60 text-muted-foreground max-sm:-mx-3 max-sm:w-[calc(100%+1.5rem)]'
+          : 'max-w-3xl border-y'
+      } ${
+        pinReadingPosition
+          ? 'sticky top-[var(--shell-header-height,0px)] z-20 max-h-[42dvh] self-start overflow-y-auto overscroll-contain'
+          : ''
+      }`}
+    >
+      {chapter && exit ? (
+        <div className="flex min-w-11 justify-center lg:me-3 [&_a]:min-h-11 [&_a]:min-w-11 [&_a]:justify-center">
+          {exit}
+        </div>
+      ) : null}
+      {readingPosition}
+    </div>
+  ) : null;
   return (
     <section
       ref={rootRef}
       aria-labelledby={headingId}
       aria-busy={busy}
-      className="mx-auto grid w-full min-w-0 max-w-[68rem] grid-cols-1 gap-2 pb-[max(2rem,env(safe-area-inset-bottom))] pt-3 sm:gap-3 sm:px-5 sm:pt-5"
+      className={`mx-auto grid w-full min-w-0 max-w-[68rem] grid-cols-1 gap-2 pb-[max(2rem,env(safe-area-inset-bottom))] sm:gap-3 sm:px-5 ${chapter ? 'px-5 pt-[env(safe-area-inset-top)] [--bottom-nav-height:0px] [--shell-header-height:0px]' : 'pt-3 sm:pt-5'}`}
       lang={locale}
       data-slot="hosted-book-reader"
       data-reading-mode={readingMode}
       data-mobile-tools={mobileToolsHidden ? 'hidden' : 'visible'}
     >
-      <header className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-1 wrap-anywhere">
+      {chapter && position}
+      <header
+        className={`mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-1 wrap-anywhere ${chapter ? 'justify-items-center pt-5 text-center sm:pt-12' : ''}`}
+      >
         {identity || contents ? (
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
             {identity}
@@ -76,7 +106,7 @@ export function ReaderWorkspace({
             id={headingId}
             aria-describedby={titleNoteId}
             tabIndex={-1}
-            className="min-w-0 max-w-[34ch] scroll-mt-[var(--shell-header-height,0px)] rounded-sm font-work-title text-[1.625rem] text-balance font-semibold leading-tight tracking-tight wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:text-4xl"
+            className={`${chapter ? 'mx-auto text-[1.85rem] sm:text-[2.625rem]' : 'text-[1.625rem] sm:text-4xl'} min-w-0 max-w-[34ch] scroll-mt-[var(--shell-header-height,0px)] rounded-sm font-work-title text-balance font-semibold leading-tight tracking-tight wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring`}
           >
             {title}
           </h1>
@@ -91,20 +121,7 @@ export function ReaderWorkspace({
         </div>
       </header>
       {controls}
-      {readingPosition ? (
-        <div
-          data-slot="reading-position"
-          data-pinned={pinReadingPosition}
-          onKeyDown={dismissReadingDisclosure}
-          className={`mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center sm:gap-x-1 border-y bg-background py-0.5 wrap-anywhere scroll-mt-[var(--shell-header-height,0px)] ${
-            pinReadingPosition
-              ? 'sticky top-[var(--shell-header-height,0px)] z-20 max-h-[42dvh] self-start overflow-y-auto overscroll-contain'
-              : ''
-          }`}
-        >
-          {readingPosition}
-        </div>
-      ) : null}
+      {!chapter && position}
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6" data-slot="reading-content">
         {children}
       </div>

@@ -703,7 +703,32 @@ function ShellContent({
   };
   // The previous outlet can stay mounted while the next location loads.
   const matchedPath = useRouterState({ select: (state) => state.matches.at(-1)?.pathname });
-  const staff = staffRoute(navigationPathname({ locale: visit.locale, pathname: matchedPath ?? visit.pathname }));
+  const path = navigationPathname({ locale: visit.locale, pathname: matchedPath ?? visit.pathname });
+  const reading = useRouterState({
+    select: (state) => {
+      const search = state.matches.at(-1)?.search as Record<string, unknown> | undefined;
+      return (
+        search?.view === 'chapter' ||
+        search?.view === 'opening' ||
+        (search?.view === undefined && Boolean(search?.occurrence))
+      );
+    },
+  });
+  // Use the displayed match for both parts. The next address can arrive before its outlet.
+  if (reading && /^\/books\/[^/]+\/read\/?$/.test(path)) {
+    return (
+      <ShellStyleNonceProvider nonce={router.options.ssr?.nonce}>
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="min-h-dvh min-w-0 outline-none [--bottom-nav-height:0px] [--shell-header-height:0px]"
+        >
+          {children}
+        </main>
+      </ShellStyleNonceProvider>
+    );
+  }
+  const staff = staffRoute(path);
   const layout = (
     <ShellStyleNonceProvider nonce={router.options.ssr?.nonce}>
       <PhoneNavigationClearance>

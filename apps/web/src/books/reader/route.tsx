@@ -8,9 +8,11 @@ import {
   useState,
   useSyncExternalStore,
   type MouseEvent,
+  type ReactNode,
 } from 'react';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
+import { websiteSignInHref } from '../../session/return-target';
 import { readerSessionSource, type ReaderSessionSource } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { createBookContentsNavigation } from './contents-navigation';
@@ -227,6 +229,7 @@ export function hostedBookNavigationForRouter(
 export type HostedBookVisitViewProps = {
   visit: HostedBookVisit;
   responseVersion?: number;
+  chapterDownloads?: ReactNode;
   locale: Locale;
   navigate: (href: string) => void;
   reload: () => void;
@@ -298,6 +301,7 @@ function useAdmittedVisit(
 /** One production visit, using the retained native source and document reader. No body cache in the router. */
 export function HostedBookVisitView({
   visit: prepared,
+  chapterDownloads,
   responseVersion,
   locale,
   navigate,
@@ -559,9 +563,11 @@ export function HostedBookVisitView({
       </section>
     );
   }
-  const catalogueReturnHref = catalogueReturn && !workReturn
-    ? hostedBookSubjectHref(catalogueReturn.subjectId, locale, catalogueReturn.cursor ?? undefined, workReturn)
-    : null;
+  const catalogueReturnHref =
+    catalogueReturn && !workReturn
+      ? hostedBookSubjectHref(catalogueReturn.subjectId, locale, catalogueReturn.cursor ?? undefined, workReturn)
+      : null;
+  const exitLabel = visit.state === 'ready' && visit.address.kind === 'chapter' ? 'sr-only lg:not-sr-only' : undefined;
   const catalogueReturnLink = catalogueReturnHref ? (
     <a
       className={linkClass}
@@ -574,13 +580,13 @@ export function HostedBookVisitView({
       }}
     >
       <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-      {m.book_reader_catalogues_return({}, options)}
+      <span className={exitLabel}>{m.book_reader_catalogues_return({}, options)}</span>
     </a>
   ) : null;
   const workReturnLink = workReturn ? (
     <a className={linkClass} href={workReturn}>
       <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-      {m.publication_back({}, options)}
+      <span className={exitLabel}>{m.publication_back({}, options)}</span>
     </a>
   ) : null;
   const search = location?.search ?? (visit.state === 'ready' ? hostedBookSearch(visit.address) : undefined);
@@ -745,6 +751,12 @@ export function HostedBookVisitView({
           {narrataPlayLabel(locale)}
         </a>
       ) : null}
+      {viewer.kind === 'anonymous' && visit.address.kind === 'chapter' && location && (
+        <a className={action} href={websiteSignInHref(hostedBookHref(bookId, locale, location.search))}>
+          {m.account_sign_in({}, options)}
+        </a>
+      )}
+      {chapterDownloads}
       {downloadHref && visit.address.kind === 'chapter' && offlineBookHref(visit.address, locale) === downloadHref ? (
         <NativeBookDownload key={downloadHref} href={downloadHref} locale={locale} />
       ) : null}
@@ -767,18 +779,23 @@ export function HostedBookVisitView({
   );
   return (
     <div className="min-w-0">
-      {workReturnLink || catalogueReturnLink ? (
-        <nav
-          className="mx-auto flex min-w-0 max-w-3xl flex-wrap gap-x-5 gap-y-1"
-          aria-label={
-            catalogueReturnLink ? m.book_reader_catalogues_heading({}, options) : m.publication_back({}, options)
-          }
-        >
-          {workReturnLink}
-          {catalogueReturnLink}
-        </nav>
-      ) : null}
       <NativeHostedBookReader
+        exit={
+          workReturnLink || catalogueReturnLink ? (
+            <nav
+              aria-label={
+                catalogueReturnLink ? m.book_reader_catalogues_heading({}, options) : m.publication_back({}, options)
+              }
+            >
+              {workReturnLink ?? catalogueReturnLink}
+            </nav>
+          ) : visit.address.kind === 'chapter' ? (
+            <a className={linkClass} href={localizeHref('/books', { locale })}>
+              <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+              <span className={exitLabel}>{m.books_catalogue_title({}, options)}</span>
+            </a>
+          ) : null
+        }
         address={visit.address}
         publicationActions={publicationActions}
         renderRecovery={renderRecovery}

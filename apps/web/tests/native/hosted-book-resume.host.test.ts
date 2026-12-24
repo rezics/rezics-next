@@ -541,6 +541,7 @@ nativeTest(
         let followMs: number | undefined;
         if (follow) {
           browser.active = browser.follow;
+          await resumed.locator('[data-slot="chapter-outline"] > summary').click();
           await resumed.evaluate(() => {
             document.addEventListener('click', () => performance.mark('j4-follow-activation'), { once: true, capture: true });
           });
