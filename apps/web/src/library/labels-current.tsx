@@ -30,6 +30,12 @@ import {
 } from './labels-window-navigation';
 import { LABELS_CURSOR_MAX_LENGTH, labelsCursorHref } from './labels-address';
 
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    labelDirectory?: { subject: string; label: string; query?: string; cursor?: string };
+  }
+}
+
 const subscribe = () => () => {};
 const closed: ManagementGuard = { isCurrent: () => false, headers: () => null };
 const labelOperations = [
@@ -397,6 +403,28 @@ function LabelsRead({
     router.history.push(href, state);
   }
 
+  const restored = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (
+      !hydrated ||
+      !page ||
+      !guard?.isCurrent('library_label.list') ||
+      !location.hash ||
+      restored.current === location.href
+    )
+      return;
+    const target = page.labels.find((label) => location.hash === `label-row-${label.id}`);
+    if (!target) return;
+    const frame = requestAnimationFrame(() => {
+      if (!guard.isCurrent('library_label.list')) return;
+      restored.current = location.href;
+      document.getElementById(location.hash)?.focus();
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [hydrated, page, location.href, location.hash, guard]);
+
   const retryCurrent = () => {
     if (origin.isCurrent() && !query.isFetching) void query.refetch();
   };
@@ -422,6 +450,22 @@ function LabelsRead({
       onWindowMove={moveWindow}
       retryCurrent={retryCurrent}
       headingRef={heading}
+      onOpenShelf={(label, event) => {
+        if (event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+        event.preventDefault();
+        if (!guard?.isCurrent('library_label.list')) return;
+        void router.navigate({
+          href: `/library?label=${encodeURIComponent(label)}`,
+          state: {
+            labelDirectory: {
+              subject,
+              label,
+              ...(address.query === null ? {} : { query: address.query }),
+              ...(address.cursor === null ? {} : { cursor: address.cursor }),
+            },
+          },
+        });
+      }}
       refresh={async () => {
         if (!guard?.isCurrent('library_label.list')) return null;
         const value = await readLabelsCurrent({

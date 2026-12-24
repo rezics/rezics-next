@@ -101,7 +101,7 @@ test('Labels protects local drafts, preserves focus and original retries, and by
   const alert = () => window.document.querySelector('[role="alertdialog"]');
   const click = async (text: string) => {
     await act(async () => {
-      const scope = alert() ?? window.document;
+      const scope = alert() ?? window.document.querySelector('[role="dialog"]') ?? window.document;
       [...scope.querySelectorAll('button')].find((button) => button.textContent === text)!.click();
     });
   };
@@ -132,6 +132,7 @@ test('Labels protects local drafts, preserves focus and original retries, and by
     });
     await settle(() => !!field('new-label'));
     expect(unload()).toBe(false);
+    await click(m.library_label_create());
     const invalidNames = [
       ['📚'.repeat(101), m.library_label_name_input_too_long()],
       [' \u2003 ', m.library_label_name_input_empty()],
@@ -236,6 +237,7 @@ test('Labels protects local drafts, preserves focus and original retries, and by
     });
     expect(field('new-label').value).toBe('');
     expect(unload()).toBe(false);
+    await click(m.library_label_create());
     await edit('new-label', 'Retiring');
     await act(async () => {
       void router.navigate({ href: '/away' });

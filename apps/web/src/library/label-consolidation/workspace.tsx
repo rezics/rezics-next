@@ -26,7 +26,7 @@ export type ConsolidationWorkspaceProps = {
   isCurrent(): boolean;
   transport(headers: Record<string, string>): ConsolidationTransport;
   refreshAssignments(sourceId: string, targetId: string): void;
-  children: ReactNode;
+  children: ReactNode | ((launcher: ReactNode) => ReactNode);
   catalogue?: typeof readSubjectLabelPage;
   canUndo(): boolean;
   csrfToken(): string;
@@ -87,7 +87,13 @@ export function ConsolidationWorkspace({
   const title = (entry: LabelShelfEntry) =>
     entry.subject ? displayLibraryTitle(entry.subject.label, locale).text : m.library_subject_unavailable();
   const select = (entry: LabelShelfEntry, checked: boolean) => {
-    if (entry.labelId !== page.label.id || !current() || !envelope.capture('review') || visitRef.current || locking.current)
+    if (
+      entry.labelId !== page.label.id ||
+      !current() ||
+      !envelope.capture('review') ||
+      visitRef.current ||
+      locking.current
+    )
       return;
     setPicked((values) =>
       checked
@@ -202,6 +208,34 @@ export function ConsolidationWorkspace({
         item.selected.subjectId === entry.subjectId,
     );
   const controls = current() && !!envelope.capture('review');
+  const move =
+    controls && (active || page.entries.some((entry) => entry.subject)) ? (
+      <section aria-label={m.library_consolidation_heading()} className="space-y-2">
+        <Button
+          className="ui-control h-auto max-w-full whitespace-normal"
+          ref={launcher}
+          variant="outline"
+          disabled={busy}
+          aria-pressed={picked.length || visit ? undefined : active}
+          onClick={() => {
+            if (!current()) return;
+            if (picked.length || visit) setOpen(true);
+            else setActive((value) => !value);
+          }}
+        >
+          {picked.length || visit
+            ? m.library_consolidation_open()
+            : active
+              ? m.action_cancel()
+              : m.library_consolidation_select()}
+        </Button>
+        {active ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.library_consolidation_hint()}
+          </p>
+        ) : null}
+      </section>
+    ) : null;
   return (
     <ConsolidationSelection.Provider
       value={
@@ -215,32 +249,29 @@ export function ConsolidationWorkspace({
       }
     >
       <div className={active ? 'space-y-4 pb-28' : 'space-y-4'}>
-        <section aria-label={m.library_consolidation_heading()} className="space-y-2">
-          <p className="text-sm text-muted-foreground">{m.library_consolidation_hint()}</p>
-          <Button
-            className="ui-control"
-            ref={launcher}
-            variant="outline"
-            disabled={!controls || busy}
-            onClick={() => {
-              if (!current()) return;
-              if (picked.length || visit) setOpen(true);
-              else setActive((value) => !value);
-            }}
-          >
-            {picked.length || visit ? m.library_consolidation_open() : m.library_consolidation_select()}
-          </Button>
-          {active ? <p role="status">{m.library_consolidation_limit()}</p> : null}
-        </section>
-        {children}
+        {typeof children === 'function' ? (
+          children(move)
+        ) : (
+          <>
+            {move}
+            {children}
+          </>
+        )}
       </div>
       {active && picked.length > 0 && !open && controls ? (
         <SelectionBar
           count={picked.length}
-          label={(count) => m.library_selection_count({ count })}
+          label={(count) => m.library_consolidation_limit({ count })}
           actions={null}
-          primaryAction={<Button className="ui-control" onClick={() => setOpen(true)}>{m.library_consolidation_open()}</Button>}
-          onCancel={reset}
+          primaryAction={
+            <Button className="ui-control" onClick={() => setOpen(true)}>
+              {m.library_consolidation_open()}
+            </Button>
+          }
+          onCancel={() => {
+            reset();
+            setActive(false);
+          }}
           cancelLabel={m.library_selection_review_close()}
           moreLabel={m.library_entry_actions({ title: page.label.name })}
           ariaLabel={m.library_consolidation_heading()}

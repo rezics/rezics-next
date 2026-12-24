@@ -411,7 +411,11 @@ supplies no member totals. Contextual rename/delete retain captured revisions an
 Assignment and removal show the exact Subject/Label together, separately from Library status and Progress.
 The [2026-12-12 LINUX DO tag directory](../ref/web/reference-structure.md#outside-references) illustrates
 why the name itself opens a shelf even when counts are absent. Keep the prefix control by the list and show
-creation only when admitted. Sign-in preserves the validated prefix and cursor. A broken cursor allows a
+creation only when admitted. In a populated directory, opening creation replaces the prefix form until
+cancel or save. Empty directories and unresolved creates keep the name visible. Opening a label in the same
+tab carries the validated directory prefix and cursor in the visit. Return focuses the matching label when
+still present. Direct visits return to the directory start. Identify the shelf before offering selection,
+and use the 16-assignment limit in the selection bar. Sign-in preserves the validated prefix and cursor. A broken cursor allows a
 first-page restart with the valid prefix or a complete reset.
 Use the shared UI primitives and tokens. Focused acceptance sources and actual route stories cover these states.
 Ordinary suites and browser checks run in the dev verifier.

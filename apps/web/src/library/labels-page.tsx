@@ -20,7 +20,7 @@ import { ListRow, ListRowControl } from '@rezics/ui/list-row';
 import { ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { ChevronRightIcon, EllipsisIcon, LockKeyholeIcon } from 'lucide-react';
+import { ChevronRightIcon, EllipsisIcon, LockKeyholeIcon, PlusIcon, LoaderCircleIcon } from 'lucide-react';
 import { undoToast as UndoToast } from '@rezics/ui/undo-toast';
 import { toast } from '@rezics/ui/toaster';
 import type { manageLabel } from './labels-actions';
@@ -32,12 +32,20 @@ import type { GatedOperation } from '../kernel/exposure';
 import { hasUnsentLabelName, useLabelDraftNavigation } from './label-draft-navigation';
 import { LabelNameReader } from './label-name-reader';
 import { LabelDirectoryWorkspace } from './label-directory-workspace';
-import { libraryLabelNameIssue, type LibraryLabelNameIssue } from './subject-label-name';
+import { normalizeLibraryLabelName, libraryLabelNameIssue, type LibraryLabelNameIssue } from './subject-label-name';
 import { LABELS_CURSOR_MAX_LENGTH } from './labels-address';
 import type { LabelsWindowDirection } from './labels-window-navigation';
 
 /** A catalogue label opens its complete personal shelf. */
-export function LabelShelfLink({ label, locale }: { label: LibraryLabelSummary; locale: string }) {
+export function LabelShelfLink({
+  label,
+  locale,
+  onOpen,
+}: {
+  label: LibraryLabelSummary;
+  locale: string;
+  onOpen?: MouseEventHandler<HTMLAnchorElement> | undefined;
+}) {
   return (
     <LabelNameReader
       key={label.name}
@@ -45,10 +53,12 @@ export function LabelShelfLink({ label, locale }: { label: LibraryLabelSummary; 
       locale={locale}
       renderName={(text) => (
         <ContentItemTitleLink
+          id={`label-row-${label.id}`}
+          onClick={onOpen}
           data-library-label-link
           lang={locale}
           href={shelfHref(locale, { label: label.id })}
-          className="before:inset-0"
+          className="scroll-mt-24 before:inset-0"
         >
           {text}
         </ContentItemTitleLink>
@@ -147,6 +157,7 @@ export function LabelsPageView({
   onWindowMove,
   retryCurrent,
   headingRef,
+  onOpenShelf,
   locale = getLocale(),
 }: {
   page: LabelsPage;
@@ -160,6 +171,7 @@ export function LabelsPageView({
   onWindowMove?: (direction: LabelsWindowDirection, restoreHeadingFocus: boolean) => void;
   retryCurrent?: () => void;
   headingRef?: Ref<HTMLHeadingElement>;
+  onOpenShelf?: (id: string, event: React.MouseEvent<HTMLAnchorElement>) => void;
   locale?: string;
 }) {
   const [page, setPage] = useState(initial);
@@ -175,7 +187,16 @@ export function LabelsPageView({
     id?: string;
     issue: LibraryLabelNameIssue;
   } | null>(null);
+  const [dismissed, setDismissed] = useState<LabelFeedback>();
+  const [creating, setCreating] = useState(initial.feedback?.operation === 'create' && !initial.feedback.ok);
   const createField = useRef<HTMLInputElement>(null);
+  const createTrigger = useRef<HTMLButtonElement>(null);
+  const createFocus = useRef<'field' | 'trigger' | null>(null);
+  useLayoutEffect(() => {
+    if (!createFocus.current || busy) return;
+    (createFocus.current === 'field' ? createField : createTrigger).current?.focus();
+    createFocus.current = null;
+  });
   const renameField = useRef<HTMLInputElement>(null);
   const locked = useRef<{ current: () => boolean; sending: boolean } | null>(null);
   const mounted = useRef(false);
@@ -388,7 +409,12 @@ export function LabelsPageView({
       }
       if (!admitted(input)) return;
       attempt.unresolved = !result.ok && result.reason === 'unavailable';
-      if (result.ok && input.operation === 'create') setCreateName((value) => (value === input.name ? '' : value));
+      if (!result.ok && input.operation === 'create') createFocus.current = 'field';
+      if (result.ok && input.operation === 'create' && createName === input.name) {
+        setCreateName('');
+        setCreating(false);
+        createFocus.current = 'trigger';
+      }
       if (result.ok && input.operation === 'rename')
         setAction((selected) =>
           !selected || selected.label.id !== input.id
@@ -548,7 +574,7 @@ export function LabelsPageView({
       ) : null}
     </>
   );
-  const feedback = page.feedback;
+  const feedback = page.feedback === dismissed ? undefined : page.feedback;
   const staleCursor =
     feedback?.reason === 'stale_cursor' && (!page.state || page.state === 'loaded' || page.state === 'unavailable');
   const invalidCursor = feedback?.reason === 'invalid_cursor' && page.state === 'unavailable';
@@ -566,7 +592,15 @@ export function LabelsPageView({
     !!fieldIssue(operation, id) || (feedback && !feedback.ok && feedback.operation === operation && feedback.id === id);
   const error = (id: string, issue?: LibraryLabelNameIssue) => (
     <p id={id} role="alert" className="break-words [overflow-wrap:anywhere] text-sm text-destructive">
-      {issue ? labelNameError(issue) : labelError(feedback!)}
+      {issue
+        ? labelNameError(issue)
+        : feedback?.reason === 'conflict' &&
+            feedback.operation === 'rename' &&
+            page.labels.some(
+              (label) => label.id !== feedback.id && label.name === normalizeLibraryLabelName(feedback.name ?? ''),
+            )
+          ? m.library_label_restore_occupied()
+          : labelError(feedback!)}
     </p>
   );
   function actionForm(selected: LabelAction, fallback = false) {
@@ -682,7 +716,7 @@ export function LabelsPageView({
       </form>
     );
   }
-  const undoForm = feedback?.undo ? (
+  const undoForm = page.feedback?.undo ? (
     <LabelExposure current={hydrated ? originating?.isCurrent : undefined} page={page} operation="delete">
       <form
         method="post"
@@ -691,10 +725,10 @@ export function LabelsPageView({
         className="flex flex-wrap items-center gap-3 rounded-md border p-3"
         role="status"
       >
-        {hidden('restore', feedback.undoKey ?? page.undoKey, feedback.undo.id, feedback.undo.revision)}
-        <input type="hidden" name="name" value={feedback.undo.name} />
+        {hidden('restore', page.feedback.undoKey ?? page.undoKey, page.feedback.undo.id, page.feedback.undo.revision)}
+        <input type="hidden" name="name" value={page.feedback.undo.name} />
         <span className="min-w-0 break-words [overflow-wrap:anywhere]">
-          {m.library_label_deleted({ name: feedback.undo.name })}
+          {m.library_label_deleted({ name: page.feedback.undo.name })}
         </span>
         <Button type="submit" variant="outline" className={actionClass} disabled={busy}>
           {m.library_label_undo()}
@@ -791,6 +825,11 @@ export function LabelsPageView({
       {m.library_labels_private()}
     </p>
   );
+  const canCreate =
+    page.operations.includes('library_label.create') &&
+    (!hydrated || !originating || originating.isCurrent('library_label.create'));
+  const retryCreate = !busy && originalName('create') !== undefined;
+  const showCreate = canCreate && (!hydrated || emptyDirectory || creating || !!createName || !!fieldIssue('create'));
   const directoryTools = (
     <form
       method="get"
@@ -800,7 +839,8 @@ export function LabelsPageView({
       onSubmit={(event) => {
         if (!alive()) event.preventDefault();
       }}
-      className="flex min-w-0 flex-wrap items-end gap-2"
+      hidden={showCreate && hydrated}
+      className="flex min-w-0 flex-wrap items-end gap-2 [&[hidden]]:hidden"
     >
       <Field className="min-w-0 flex-1 basis-36">
         <FieldLabel htmlFor="label-prefix">{m.library_labels_prefix()}</FieldLabel>
@@ -822,56 +862,76 @@ export function LabelsPageView({
       ) : null}
     </form>
   );
-  const createForm =
-    page.operations.includes('library_label.create') &&
-    (!hydrated || !originating || originating.isCurrent('library_label.create')) ? (
-      <form
-        key={page.createKey}
-        method="post"
-        action={mutationPath}
-        onSubmit={onSubmit}
-        noValidate
-        className="min-w-0 space-y-3"
-        aria-label={m.library_label_create()}
-        data-label-create
-      >
-        {hidden('create', page.createKey)}
-        <Field>
-          <FieldLabel htmlFor="new-label">{m.library_label_name()}</FieldLabel>
-          <div className="flex flex-wrap gap-2">
-            <Input
-              ref={createField}
-              id="new-label"
-              name="name"
-              required
-              maxLength={1000}
-              className={`${fieldClass} min-w-0 flex-1 basis-36`}
-              value={createName}
-              onChange={(event) => {
-                if (alive() && (!originating || originating.isCurrent('library_label.create'))) {
-                  setNameError((error) => (error?.operation === 'create' ? null : error));
-                  setCreateName(event.target.value);
-                }
+  const createForm = canCreate ? (
+    <form
+      key={page.createKey}
+      method="post"
+      action={mutationPath}
+      onSubmit={onSubmit}
+      noValidate
+      className="min-w-0 space-y-3"
+      aria-label={m.library_label_create()}
+      hidden={!showCreate}
+      aria-busy={busy}
+      data-label-create
+    >
+      {hidden('create', page.createKey)}
+      <Field>
+        <FieldLabel htmlFor="new-label">{m.library_label_name()}</FieldLabel>
+        <div className="flex flex-wrap gap-2">
+          <Input
+            ref={createField}
+            id="new-label"
+            name="name"
+            required
+            maxLength={1000}
+            className={`${fieldClass} min-w-0 flex-1 basis-full sm:basis-36`}
+            readOnly={busy || retryCreate}
+            value={createName}
+            onChange={(event) => {
+              if (alive() && (!originating || originating.isCurrent('library_label.create'))) {
+                setNameError((error) => (error?.operation === 'create' ? null : error));
+                if (feedback?.operation === 'create' && feedback.reason === 'conflict') setDismissed(feedback);
+                setCreateName(event.target.value);
+              }
+            }}
+            aria-invalid={fieldError('create') || undefined}
+            aria-describedby={`create-name-help${fieldError('create') ? ' create-error' : ''}`}
+          />
+          <Button type="submit" variant="default" className={actionClass} disabled={busy}>
+            {busy && <LoaderCircleIcon aria-hidden="true" className="motion-safe:animate-spin" />}
+            {retryCreate ? m.subject_view_retry() : m.library_label_create()}
+          </Button>
+          {hydrated && !emptyDirectory && !retryCreate && (
+            <Button
+              type="button"
+              variant="outline"
+              className={actionClass}
+              disabled={busy}
+              onClick={() => {
+                setCreateName('');
+                setCreating(false);
+                setNameError(null);
+                if (feedback?.operation === 'create' && !feedback.ok) setDismissed(feedback);
+                createFocus.current = 'trigger';
               }}
-              aria-invalid={fieldError('create') || undefined}
-              aria-describedby={`create-name-help${fieldError('create') ? ' create-error' : ''}`}
-            />
-            <Button type="submit" variant="default" className={actionClass} disabled={busy}>
-              {m.library_label_create()}
+            >
+              {m.action_cancel()}
             </Button>
-          </div>
-          <details className="text-sm text-muted-foreground">
-            <LibraryDisclosureSummary className={`${actionClass} w-fit cursor-pointer text-start`}>
-              {m.library_labels_name_guidance()}
-            </LibraryDisclosureSummary>
-            <p id="create-name-help" className="pt-2">
-              {m.library_label_name_input_help()}
-            </p>
-          </details>
-          {fieldError('create') ? error('create-error', fieldIssue('create')) : null}
-        </Field>
-      </form>
-    ) : null;
+          )}
+        </div>
+        <details className="text-sm text-muted-foreground">
+          <LibraryDisclosureSummary className={`${actionClass} w-fit cursor-pointer text-start`}>
+            {m.library_labels_name_guidance()}
+          </LibraryDisclosureSummary>
+          <p id="create-name-help" className="pt-2">
+            {m.library_label_name_input_help()}
+          </p>
+        </details>
+        {fieldError('create') ? error('create-error', fieldIssue('create')) : null}
+      </Field>
+    </form>
+  ) : null;
   const feedbackContent = (
     <>
       {feedback &&
@@ -928,7 +988,7 @@ export function LabelsPageView({
               <ListRow key={label.id} className="min-w-0 flex-wrap px-1 py-3 sm:px-2 sm:py-4">
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <div className="min-w-0 flex-1 self-center [overflow-wrap:anywhere]">
-                    <LabelShelfLink label={label} locale={locale} />
+                    <LabelShelfLink label={label} locale={locale} onOpen={(event) => onOpenShelf?.(label.id, event)} />
                   </div>
                   <ChevronRightIcon className="size-4 shrink-0 self-center text-muted-foreground" aria-hidden="true" />
                   {hydrated && entries.length ? (
@@ -1097,6 +1157,24 @@ export function LabelsPageView({
         ) : null
       }
       privacy={privacy}
+      createAction={
+        canCreate &&
+        !showCreate && (
+          <Button
+            type="button"
+            ref={createTrigger}
+            className={actionClass}
+            disabled={busy}
+            onClick={() => {
+              createFocus.current = 'field';
+              setCreating(true);
+            }}
+          >
+            <PlusIcon aria-hidden="true" />
+            {m.library_label_create()}
+          </Button>
+        )
+      }
       directoryTools={emptyDirectory ? null : directoryTools}
       createForm={createForm}
       feedback={feedbackContent}
@@ -1125,6 +1203,7 @@ function labelError(feedback: LabelFeedback): string {
   if (reason === 'library_label_restore_occupied') return m.library_label_restore_occupied();
   if (reason === 'library_label_restore_capacity') return m.library_subject_label_restore_capacity();
   if (reason === 'library_label_capacity') return m.library_subject_label_capacity();
+  if (reason === 'conflict' && feedback.operation === 'create') return m.library_label_restore_occupied();
   if (feedback.detail) return feedback.detail;
   if (reason === 'conflict') return m.library_label_stale();
   if (reason === 'stale_cursor') return m.library_labels_stale_cursor();

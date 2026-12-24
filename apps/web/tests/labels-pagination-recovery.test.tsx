@@ -189,6 +189,10 @@ test('A dirty later-cursor Previous waits for Leave; Stay preserves the exact ra
           />,
         ),
       );
+      const create = [...host.querySelectorAll('button')].find(
+        (button) => button.textContent === m.library_label_create(),
+      )!;
+      await act(async () => create.click());
       const input = host.querySelector('#new-label') as HTMLInputElement;
       await act(async () => {
         input.focus();
