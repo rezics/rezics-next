@@ -604,11 +604,9 @@ function ReviewSearch({
     'h-auto min-h-9 max-w-full py-1.5 whitespace-normal pointer-coarse:min-h-11',
   );
   const introduction = (
-    <div className="flex min-w-0 flex-wrap items-start gap-x-8 gap-y-3 [&:has(>div:only-child:empty)]:hidden [&>article]:flex-[3_1_30rem]">
-      <div className="flex min-w-0 flex-[2_1_21rem] flex-col gap-3 empty:hidden">
-        {ratings}
-        {themes}
-      </div>
+    <div data-slot="review-introduction" className="grid min-w-0 grid-cols-1 gap-4 empty:hidden">
+      {ratings}
+      {themes}
       {summary}
     </div>
   );
