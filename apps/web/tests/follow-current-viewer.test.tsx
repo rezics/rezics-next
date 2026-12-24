@@ -285,7 +285,9 @@ test('Rerenders, refreshed following, callbacks, supplied keys and nonempty CSRF
   expect(writes).toHaveLength(1);
   expect(button(m.library_follow_unfollow()).disabled).toBe(false);
   await act(async () => first.reject(new Error('Response lost')));
-  expect(host.querySelector('[role="alert"]')!.textContent).toBe(m.error_message());
+  expect(host.querySelector('[role="alert"]')!.textContent).toBe(
+    m.library_follow_unconfirmed({ action: m.library_follow_unfollow() }),
+  );
   await target({ ...refreshed, onRemoved: () => currentRemoved++ });
   await click(m.library_follow_unfollow());
   expect(writes[1]!.input).toBe(first.input);

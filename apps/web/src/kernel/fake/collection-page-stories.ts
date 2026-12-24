@@ -2,7 +2,7 @@ import { documentText, fromPlainText } from '@rezics/document';
 import type { KernelRecording } from '../fake';
 import type { FakeRoute } from '../fake-modules.ts';
 import collection from '../recorded/library-collection.json';
-import { collectionStoryMembers } from './collection-stories';
+import { collectionStoryMembers, collectionStoryPaths } from './collection-stories';
 import collections from '../recorded/library-collections.json';
 import subject from '../recorded/subject.json';
 import type { CollectionPresentationData } from '../../library/collection-presentation';
@@ -98,13 +98,13 @@ const removed = new Map<
   string,
   { member: (typeof members)[number]; index: number; deletionId: string; revision: number; deadline: number }
 >();
-let following = false;
-const followResponse = () => ({
+const following = new Set<string>();
+const followResponse = (targetId: string) => ({
   status: 200,
   follow: {
-    targetId: baseCollection.id,
+    targetId,
     targetType: 'collection',
-    state: following ? 'following' : 'unfollowed',
+    state: following.has(targetId) ? 'following' : 'unfollowed',
     reason: 'explicit',
     updatedAt: baseCollection.updatedAt,
   },
@@ -178,7 +178,7 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
     editedCollection.coverSource = 'owner';
   }
   removed.clear();
-  following = false;
+  following.clear();
   receipts.clear();
 }
 
@@ -359,27 +359,18 @@ export const routes: FakeRoute[] = [
         ? { status: 404, code: 'not_found' }
         : listResponse(request),
   },
-  {
-    method: 'GET',
-    path: new RegExp(`^/v1/follows/${baseCollection.id}$`),
-    story: followResponse,
-  },
-  {
-    method: 'PUT',
-    path: new RegExp(`^/v1/follows/${baseCollection.id}$`),
-    story: () => {
-      following = true;
-      return followResponse();
-    },
-  },
-  {
-    method: 'DELETE',
-    path: new RegExp(`^/v1/follows/${baseCollection.id}$`),
-    story: () => {
-      following = false;
-      return followResponse();
-    },
-  },
+  ...[baseCollection.id, collectionStoryPaths.readerPublicMany].flatMap((id) =>
+    ['GET', 'PUT', 'DELETE'].map((method): FakeRoute => ({
+      method,
+      path: `/v1/follows/${id}`,
+      story: ({ request }) => {
+        if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+        if (method === 'PUT') following.add(id);
+        if (method === 'DELETE') following.delete(id);
+        return followResponse(id);
+      },
+    })),
+  ),
   {
     method: 'POST',
     path: '/v1/collections',

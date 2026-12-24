@@ -21,11 +21,13 @@ export function RecordAudienceField({
   onChange,
   disabled = false,
   label,
+  descriptions,
 }: {
   value: RecordAudience;
   onChange: (value: RecordAudience) => void;
   disabled?: boolean;
   label?: string;
+  descriptions?: Record<RecordAudience, string>;
 }) {
   return (
     <Select
@@ -43,10 +45,20 @@ export function RecordAudienceField({
         )}
         <SelectValue>{audienceLabel(value)}</SelectValue>
       </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false}>
+      <SelectContent
+        alignItemWithTrigger={false}
+        className={descriptions ? 'w-72 max-w-[calc(100vw-2rem)]' : undefined}
+      >
         {(['private', 'public'] as const).map((option) => (
           <SelectItem key={option} value={option}>
-            {audienceLabel(option)}
+            {descriptions ? (
+              <span className="grid min-w-0 gap-1 whitespace-normal">
+                <span className="font-medium">{audienceLabel(option)}</span>
+                <span className="text-muted-foreground">{descriptions[option]}</span>
+              </span>
+            ) : (
+              audienceLabel(option)
+            )}
           </SelectItem>
         ))}
       </SelectContent>

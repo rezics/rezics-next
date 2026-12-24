@@ -672,7 +672,15 @@ function MineFollowingPageState({
     const targetId = frontier?.targetId ?? pending?.targetId;
     if (!targetId || page.cursorReset) return;
     const trigger = followingReturnTrigger(article.current, targetId);
-    if (trigger && document.activeElement === document.body) trigger.focus();
+    // The shell can focus the persistent main region before the returning list has loaded.
+    const active = document.activeElement;
+    if (trigger && (active === document.body || active === trigger.closest('main#main-content'))) {
+      trigger.focus({ preventScroll: true });
+      // Browser scroll restoration runs after popstate and can leave the control under the bottom bar.
+      window.requestAnimationFrame(() => {
+        if (document.activeElement === trigger) trigger.scrollIntoView?.({ block: 'center' });
+      });
+    }
   }, [page, admission, addressRejected, reading.suspended, status, returnFocus]);
   useEffect(() => {
     if (!reading.suspended && !returnFocus.current) return;

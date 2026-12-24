@@ -108,7 +108,9 @@ export const AmbiguousRetry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.library_follow_unfollow() }));
-    await expect(canvas.getByRole('alert')).toHaveTextContent(m.error_message());
+    await expect(canvas.getByRole('alert')).toHaveTextContent(
+      m.library_follow_unconfirmed({ action: m.library_follow_unfollow() }),
+    );
     await expect(canvas.getByText(m.library_following(), { exact: true })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_follow_unfollow() }));
     await expect(canvas.getByText(m.library_follow_removed())).toBeVisible();

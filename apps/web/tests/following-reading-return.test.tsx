@@ -167,6 +167,10 @@ test('a fresh translated page restores the returned target by identity rather th
   try {
     const frontier = followingReturnFrontier('ja', 'owner', null, 'all', spaceId)!;
     await h.settle(() => {
+      h.host.id = 'main-content';
+      h.host.tabIndex = -1;
+      h.host.focus();
+      expect(h.window.document.activeElement).toBe(h.host);
       h.setLocale('ja');
       h.window.history.replaceState(followingReturnLocationState(frontier), '', '/ja/library/following');
     });

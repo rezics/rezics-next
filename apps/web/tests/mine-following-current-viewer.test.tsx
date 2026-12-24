@@ -532,7 +532,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     await refetch(null);
     await settle(reads.at(-1)!, loaded('B', null, 'B current title'));
     expect(host.querySelector('[data-slot="follow-control"]')?.getAttribute('aria-busy')).toBe('false');
-    expect(host.textContent).toContain(m.error_message());
+    expect(host.textContent).toContain(m.library_follow_unconfirmed({ action: m.library_follow_unfollow() }));
     await settle(uncertain, { ok: false, reason: 'unavailable' });
     await remove();
     const retry = writes.at(-1)!;

@@ -361,7 +361,9 @@ export const UnfollowFailure: Story = {
     const row = await followRow(context.canvasElement, 'Kokoro');
     await expect(row).not.toHaveClass(/border|bg-card|shadow/);
     await userEvent.click(await followMenu(context.canvasElement, 'Kokoro'));
-    await expect(await within(row).findByRole('alert')).toHaveTextContent(m.error_message());
+    await expect(await within(row).findByRole('alert')).toHaveTextContent(
+      m.library_follow_unconfirmed({ action: m.library_follow_unfollow() }),
+    );
     await expect(canvas.getByRole('link', { name: 'Kokoro' })).toBeVisible();
   },
 };

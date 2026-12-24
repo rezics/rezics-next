@@ -1,3 +1,4 @@
+import { ButtonGroup } from '@rezics/ui/shadcn/button-group';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { RecordAudienceField, useRecordDefault, type RecordAudience } from './record-audience';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
@@ -350,9 +351,38 @@ function FollowControlState({
       ? m.library_follow_conflict({}, options)
       : failure === 'forbidden' || failure === 'unauthorized' || failure === 'closed'
         ? m.library_follow_forbidden({}, options)
-        : failure
-          ? m.error_message({}, options)
-          : '';
+        : failure === 'unavailable' && action && intent.current
+          ? m.library_follow_unconfirmed({ action: label }, options)
+          : failure
+            ? m.error_message({}, options)
+            : '';
+  const descriptions = {
+    private: m.library_follow_private_help({}, options),
+    public: m.library_follow_public_help({}, options),
+  };
+  const field = (
+    <RecordAudienceField
+      value={audience}
+      label={accessibleLabel(m.library_follow_visibility({}, options))}
+      descriptions={descriptions}
+      onChange={setSelected}
+      disabled={disabled || !!intent.current}
+    />
+  );
+  const directButton = (
+    <Button
+      className="ui-control"
+      type="button"
+      variant="outline"
+      disabled={disabled}
+      aria-label={accessibleLabel(label)}
+      focusableWhenDisabled={pending}
+      aria-description={action === 'follow' ? descriptions[audience] : undefined}
+      onClick={() => void submit()}
+    >
+      {label}
+    </Button>
+  );
   return (
     <div
       data-slot="follow-control"
@@ -362,20 +392,18 @@ function FollowControlState({
       {current.state === 'ready' && current.following && !menuTitle && !renderAction ? (
         <span className="text-sm text-muted-foreground">{m.library_following({}, options)}</span>
       ) : null}
-      {action === 'follow' &&
-        (renderAction || menuTitle ? (
-          <Dialog open={choosing} onOpenChange={setChoosing}>
-            <DialogContent className="max-w-sm">
-              <DialogTitle>{accessibleLabel(label)}</DialogTitle>
-              <RecordAudienceField value={audience} onChange={setSelected} disabled={disabled} />
-              <Button disabled={disabled} onClick={() => void submit()}>
-                {label}
-              </Button>
-            </DialogContent>
-          </Dialog>
-        ) : (
-          <RecordAudienceField value={audience} onChange={setSelected} disabled={disabled || !!intent.current} />
-        ))}
+      {action === 'follow' && (renderAction || menuTitle) && (
+        <Dialog open={choosing} onOpenChange={setChoosing}>
+          <DialogContent className="max-w-sm">
+            <DialogTitle>{accessibleLabel(label)}</DialogTitle>
+            {field}
+            <p className="text-sm text-muted-foreground">{descriptions[audience]}</p>
+            <Button disabled={disabled} onClick={() => void submit()}>
+              {label}
+            </Button>
+          </DialogContent>
+        </Dialog>
+      )}
       {renderAction ? (
         renderAction({
           following: current.state === 'ready' && current.following,
@@ -399,16 +427,13 @@ function FollowControlState({
             entries={[{ type: 'item', label, disabled, onSelect: choose }]}
           />
         ) : (
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            aria-label={accessibleLabel(label)}
-            onClick={() => void submit()}
+          <ButtonGroup
+            className="max-w-full"
+            aria-label={accessibleLabel(action === 'follow' ? m.library_follow_visibility({}, options) : label)}
           >
-            {label}
-          </Button>
+            {directButton}
+            {action === 'follow' && field}
+          </ButtonGroup>
         )
       ) : null}
       {pending ? (
