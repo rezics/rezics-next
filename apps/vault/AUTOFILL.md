@@ -38,9 +38,14 @@ Locking or switching away from the original profile also ends the request.
 
 ## Save a login from a site
 
-Open Vault from the website with the toolbar action or shortcut. Select a vault with permission
-to create items and choose **Add login for this site**. Check the displayed destination and who
-can read the vault. Vault takes only the exact HTTPS origin for the address and suggests the
+Open Vault from the website with the toolbar action or shortcut. Choose **Add login for this site**.
+You can do this from Authenticator even when the current vault is read-only. Choose a destination
+that allows new items, or choose **Create vault** for a separate one. If the current vault is the
+only writable one and has no other readers or emergency contacts, Vault opens the editor directly.
+
+Check the vault name and who can read the password before entering it. If two choices have the
+same name and audience counts, compare their vault IDs. Choosing a destination leaves your
+current vault unchanged. Vault takes only the exact HTTPS origin for the address and suggests the
 hostname as the title. Enter your username and password in Vault, or choose **Generate password**.
 Save only after reviewing the details. A generated password still needs to be set at the website.
 

@@ -19,6 +19,7 @@ export type Scenario =
   | 'studio'
   | 'similar'
   | 'siteAccounts'
+  | 'loginDestinations'
   | 'damagedSites'
   | 'changingShare'
   | 'offline'
@@ -376,6 +377,11 @@ function snapshot(state: State): Snapshot {
 }
 
 function initial(scenario: Scenario): State {
+  if (scenario === 'loginDestinations') {
+    const [shared, personal, readOnly] = codeVaults('codes');
+    shared!.name = personal!.name = 'North Quay';
+    return { ...initial('studio'), vaults: [readOnly!, shared!, personal!] };
+  }
   if (scenario === 'siteAccounts') return { ...initial('studio'), vaults: siteAccounts() };
   if (scenario === 'damagedSites') return { ...initial('similar'), siteExceptions: null };
   if (scenario === 'staged')

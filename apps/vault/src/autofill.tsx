@@ -1,7 +1,9 @@
 /// <reference types="chrome" />
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { Entry, State, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
+import { access } from './messages';
+import { AddSiteLogin, destinations } from './site-login-destination';
 import { SiteLoginPicker } from './site-login-picker';
 import { folderPath } from './folders';
 import { blocked, exceptionsUnavailable, SiteControl } from './site-exceptions';
@@ -243,14 +245,16 @@ function Choose({
   site,
   active,
   state,
-  create,
+  current,
+  createVault,
   confirm,
   dismiss,
   edit,
   restore,
 }: SiteActions & {
   restore: boolean;
-  create?: () => void;
+  current?: View;
+  createVault?: () => void;
   edit: (draft: Draft) => void;
 }) {
   const client = useClient();
@@ -265,6 +269,8 @@ function Choose({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string>();
   const denied = blocked(state, site);
+  const views = destinations(state);
+  const create = views.length > 0;
   const matches = useMemo(() => logins(state, site), [state, site]);
   useEffect(() => {
     if (!matches.length) setOpen(false);
@@ -321,7 +327,9 @@ function Choose({
                 : 'Create a vault to save a login for this site.'
               : create
                 ? 'No matching login. Add one or check for conflicting versions.'
-                : 'Select a writable vault to add one.'}
+                : state.delegation
+                  ? 'No matching login. Open your own profile to add one.'
+                  : 'No writable vaults. Create one to save a login.'}
           </p>
         )}
       </div>
@@ -338,10 +346,17 @@ function Choose({
           {matches.length === 1 ? 'Review login' : 'Choose a login (' + matches.length + ')'}
         </Button>
       )}
-      {!denied && create && (
-        <Button variant="outline" disabled={busy} onClick={create}>
-          Add login for this site
-        </Button>
+      {!denied && !state.delegation && (
+        <AddSiteLogin
+          views={views}
+          site={site}
+          state={state}
+          current={current}
+          edit={edit}
+          active={active}
+          createVault={createVault}
+          disabled={busy}
+        />
       )}
       {!state.delegation && state.siteExceptions !== null && (
         <SiteControl site={site} denied={denied} active={active} />
@@ -442,6 +457,7 @@ export function useSiteRequest(): SiteRequest {
 }
 
 export function SiteLogins({
+  createVault,
   state,
   view,
   site,
@@ -450,13 +466,12 @@ export function SiteLogins({
   message,
   dismiss,
   confirm,
-}: SiteRequest & { state: State; view?: View }) {
+}: SiteRequest & { state: State; view?: View; createVault?: () => void }) {
   const key = requestKey ?? site;
-  const [editor, setEditor] = useState<{ key?: string; draft?: Draft; saved?: string }>();
+  const [editor, setEditor] = useState<{ key?: string; draft?: Draft; saved?: ReactNode }>();
   const draft = editor?.draft;
   const edit = (draft: Draft) => setEditor({ key, draft });
   if (state.locked || !state.profileId) return null;
-  const destination = !state.delegation && view && writable(view, state.profileId) ? view : undefined;
   // A draft is a local edit. Keep it bound to its original vault and site even
   // if the user navigates away from the page or the separate fill grant expires.
   if (editor && draft?.site) {
@@ -485,7 +500,23 @@ export function SiteLogins({
         draft={draft}
         close={close}
         done={() => {
-          setEditor({ key: editor.key, saved: draft.parents.length ? 'Login updated' : 'Login saved' });
+          setEditor({
+            key: editor.key,
+            saved: draft.parents.length ? (
+              'Login updated'
+            ) : (
+              <>
+                Login saved in <bdi>{destination.name}</bdi> ·{' '}
+                {access.readers(itemAudience(destination, state.profileId!, draft.item).readers)}
+                {draft.site?.showVaultId && (
+                  <>
+                    {' '}
+                    · Vault ID <bdi>{destination.directory.id}</bdi>
+                  </>
+                )}
+              </>
+            ),
+          });
         }}
       />
     );
@@ -499,20 +530,14 @@ export function SiteLogins({
         </Button>
       </div>
     );
-  function create() {
-    if (!destination || !site || document.hidden || !active()) return;
-    const { id: vault, epoch } = destination.directory;
-    edit({
-      item: crypto.randomUUID(),
-      parents: [],
-      value: { kind: 'login', title: new URL(site).host, url: site },
-      site: { vault, epoch, origin: site },
-    });
-  }
   if (!site) return null;
   return (
     <>
-      {!blocked(state, site) && editor?.key === key && editor?.saved && <p role="status">{editor.saved}</p>}
+      {!blocked(state, site) && editor?.key === key && editor?.saved && (
+        <p role="status" className="wrap-anywhere">
+          {editor.saved}
+        </p>
+      )}
       <Choose
         restore={editor?.key === key}
         active={active}
@@ -522,7 +547,8 @@ export function SiteLogins({
         confirm={confirm}
         edit={edit}
         state={state}
-        create={destination ? create : undefined}
+        current={view}
+        createVault={createVault}
       />
     </>
   );

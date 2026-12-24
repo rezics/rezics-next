@@ -26,7 +26,7 @@ export type Draft = {
   value: Content;
   parents: string[];
   startVersion?: number;
-  site?: { origin: string; vault: string; epoch: number };
+  site?: { origin: string; vault: string; epoch: number; showVaultId?: boolean };
 };
 
 function ExtraFields({ compact, children }: { compact: boolean; children: ReactNode }) {
@@ -357,6 +357,11 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
         ) : (
           <p className="text-sm text-muted-foreground">
             {text.vault} · <bdi className="font-semibold text-foreground">{view.name}</bdi>
+            {site?.showVaultId && (
+              <span className="block wrap-anywhere">
+                Vault ID · <bdi>{view.directory.id}</bdi>
+              </span>
+            )}
             {!compact && !chooseKind && ' · ' + kinds[kind]}
           </p>
         )}

@@ -2,6 +2,7 @@ import { expect, within } from 'storybook/test';
 import { useState, useSyncExternalStore } from 'react';
 import { SiteLogins as Panel } from '../autofill';
 import { SiteExceptions } from '../site-exceptions';
+import { VaultSession } from '../session';
 import { ClientContext } from '../ui';
 import { previewClient } from './fixture';
 import type { Meta } from '@storybook/react-vite';
@@ -67,5 +68,37 @@ export const SharedSiteLogin: Story = {
     await expect(await panel.findByRole('button', { name: 'Fill login' })).toBeEnabled();
     await expect(panel.queryByRole('button', { name: 'Edit login' })).toBeNull();
     await expect(panel.getByText(/Read-only · You can fill/)).toBeVisible();
+  },
+};
+
+function LoginDestinations() {
+  const [client] = useState(() => previewClient('loginDestinations'));
+  const [site, setSite] = useState<string | undefined>('https://mail.example.invalid:8443');
+  return (
+    <ClientContext value={client}>
+      <VaultSession
+        initialPage="totp"
+        login={{
+          site,
+          active: () => !!site,
+          dismiss: () => setSite(undefined),
+          confirm: async () => setSite(undefined),
+        }}
+      />
+    </ClientContext>
+  );
+}
+
+export const SaveFromAuthenticator: Story = {
+  name: 'Save from a read-only vault',
+  render: () => <LoginDestinations />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add login for this site' }));
+    const chooser = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(chooser.getByText('https://mail.example.invalid:8443')).toBeVisible();
+    await expect(chooser.queryByRole('button', { name: /Book club/ })).toBeNull();
+    await expect(chooser.getByRole('button', { name: /North Quay.*Only this profile/ })).toBeEnabled();
+    await expect(chooser.getByRole('button', { name: /North Quay.*Shared with 1/ })).toBeEnabled();
+    await expect(chooser.queryByLabelText('Secret')).toBeNull();
   },
 };

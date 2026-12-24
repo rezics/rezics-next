@@ -249,7 +249,7 @@ function Manager({
           </p>
         )}
         <EmergencyNotice state={state} settings={() => setPage('settings')} />
-        <SiteLogins state={state} view={view} {...login} />
+        <SiteLogins state={state} view={view} createVault={() => setCreate('new')} {...login} />
       </header>
       <div className={cn('grid min-h-0 min-w-0', view && 'lg:grid-cols-[15.5rem_minmax(0,1fr)]')}>
         {view && (
