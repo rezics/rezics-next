@@ -20,9 +20,11 @@ its own deeper task navigation. Use the overview to switch duties. The applicati
   use its current exact permissions for lifecycle, verification and erasure. A duty template fills a grant draft.
   The editor checks the recipient, actions, resource and duration again at review and submission.
 
-Press Control+K or Command+K to focus search. Choose content, an account handle or ID, or an exact report ID.
-Only an explicit content search goes to public search. An unavailable selection never becomes a different
-search. A claim reviewer supplies an exact Realm ID. Local membership gives no platform approval rights.
+Press Control+K or Command+K to focus the selected search. Public search accepts names and titles.
+User accounts starts with exact lookup and My tasks starts with report ID. The header shortcut on User
+accounts selects the current lookup for editing. Switching scopes starts a blank header search. Never
+send a private selection to public search when a duty expires. Return to Staff tools to see current duties.
+A claim reviewer supplies an exact Realm ID. Local membership gives no platform approval rights.
 
 ## Composition and lifetime
 

@@ -190,17 +190,14 @@ export function StaffAuditPage({ targetId }: { targetId?: string | undefined }) 
 export function RecentStaffActivity() {
   return (
     <section className="min-w-0 space-y-2" aria-labelledby="staff-recent-heading">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="staff-recent-heading" className="text-base font-semibold">
-          {m.staff_audit_recent()}
-        </h2>
+      <h2 id="staff-recent-heading" className="text-base font-semibold">
         <StaffLink
-          href={'/platform/staff?view=audit'}
-          className="ui-control inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+          href="/platform/staff?view=audit"
+          className="ui-control inline-flex items-center gap-2 hover:underline"
         >
-          {m.staff_audit_title()} <ArrowRight className="size-4" aria-hidden />
+          {m.staff_audit_recent()} <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
         </StaffLink>
-      </div>
+      </h2>
       <BoundActivity compact targetId="" />
     </section>
   );

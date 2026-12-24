@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { ArrowUpRight, ChevronRight, RefreshCw } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronRight, RefreshCw } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { privateReaderSessionSource } from '../../moderation/private-reader-lifetime';
@@ -219,9 +219,19 @@ function TaskPage({
         />
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">{reportId ? m.moderation_queue_details_report_id() : m.staff_triage_mine()}</h2>
+        {reportId ? (
+          <h2 className="font-semibold">{m.moderation_queue_details_report_id()}</h2>
+        ) : (
+          !expanded && (
+            <h2 className="font-semibold">
+              <StaffLink className="ui-control inline-flex items-center gap-2 hover:underline" href={tasksHref}>
+                {m.staff_triage_mine()} <ArrowRight aria-hidden className="size-4 rtl:rotate-180" />
+              </StaffLink>
+            </h2>
+          )
+        )}
         <div className="flex flex-wrap items-center gap-3">
-          {(!expanded || reportId) && (
+          {reportId && (
             <StaffLink className="text-sm text-primary hover:underline" href={tasksHref}>
               {m.staff_triage_view()}
             </StaffLink>

@@ -3,6 +3,8 @@
 Open User accounts from Staff. Enter an exact handle, @handle or immutable account ID. The result URL
 keeps this selection for Back and refresh. A bare routed ID selects that ID. Prefix a UUID-shaped handle
 with @ to look it up as a handle. A current native former-handle forward opens the current account.
+Use Public search for a display name. Confirm the immutable ID before choosing an account action.
+The Public profile heading and its links lead to ordinary visitor views.
 
 The cookie-bound private read resolves one public identity. An ID can still select a pending or deleted
 account for the exact lifecycle reader. In parallel, check lifecycle, erasure and verification with their
@@ -18,4 +20,4 @@ evidence, progress record, session material or command enters the search address
 
 An edited query, replaced reader or expired result withdraws the prior details. The reader uses the shared
 ten-second deadlines for session preparation and each of two native stages, with a 35-second browser limit.
-Results expire 30 seconds from the first native read. Search again to refresh.
+Results expire 30 seconds from the first native read. Choose Refresh to repeat the exact read.

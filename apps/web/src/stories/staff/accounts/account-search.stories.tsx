@@ -4,22 +4,22 @@ import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
 import { prepareStaffFixture, staffViewer } from '../workspace/fixture';
-import { deletedId, employee } from './responses';
+import { archive, deletedId, employee } from './responses';
 
 const meta = {
   title: 'Staff/Accounts/Account Search',
   parameters: { layout: 'fullscreen' },
-  args: { query: `@${employee.handle}` },
-  render: ({ query }) => (
+  args: { query: `@${employee.handle}`, moderator: false },
+  render: ({ query, moderator }) => (
     <PageStory
       visitor="Signed In"
       accountId={staffViewer}
       credentialMode="session"
       path={`/platform/staff?view=accounts&q=${encodeURIComponent(query)}`}
-      prepareFixture={() => prepareStaffFixture()}
+      prepareFixture={() => prepareStaffFixture(moderator ? 'moderator' : 'operator')}
     />
   ),
-} satisfies Meta<{ query: string }>;
+} satisfies Meta<{ query: string; moderator: boolean }>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 
@@ -53,6 +53,10 @@ export const DeletedById: Story = {
       localizeHref(`/platform/accounts/${deletedId}/erasure`),
     );
     await expect(account.queryByRole('link', { name: m.lifecycle_title() })).toBeNull();
-    await expect(account.queryByRole('link', { name: m.rwprofileview_open() })).toBeNull();
+    await expect(account.queryByRole('link', { name: m.staff_accounts_public() })).toBeNull();
   },
 };
+
+export const PartialResult: Story = { args: { query: archive.handle } };
+
+export const ReturnWithoutAccountAccess: Story = { args: { moderator: true } };

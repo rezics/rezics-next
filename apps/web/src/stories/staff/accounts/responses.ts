@@ -28,6 +28,14 @@ const profile = {
   publicViews: { posts: true, reviews: false, collections: false, realms: true },
 };
 
+export const archive = {
+  ...profile,
+  id: '0192f3a0-6c1e-7b2a-9d4e-000000000415',
+  handle: 'river_atlas_community_archive_and_oral_history',
+  displayName: 'River Atlas Community Archive and Oral History Working Group',
+  kind: 'organization',
+} as const;
+
 function grant(id: string, action: string, valid = '(,)'): Grant {
   return {
     kind: 'direct',
@@ -72,10 +80,12 @@ export function createAccountResponses(staffViewer: string) {
       const id = url.searchParams.get('ids');
       const handle = url.searchParams.get('handle');
       const accounts = id
-        ? [employee, reviewer, editor, identity].filter((item) => item.id === id)
-        : [profile, editor, reviewer].filter((item) => item.handle === handle);
-      if (accounts.length) return Response.json({ accounts, next: null });
+        ? [employee, reviewer, editor, identity, archive].filter((item) => item.id === id)
+        : [profile, editor, reviewer, archive].filter((item) => item.handle === handle);
+      if (accounts.length || handle === 'unlisted_reader') return Response.json({ accounts, next: null });
     }
+    if (url.pathname.startsWith(`/v1/accounts/${archive.id}/`))
+      return Response.json({ code: 'unavailable' }, { status: 503 });
     if (url.pathname === `/v1/accounts/${employee.id}/lifecycleReview`)
       return Response.json({
         account: { id: employee.id, kind: employee.kind, displayName: employee.displayName, handle: employee.handle },

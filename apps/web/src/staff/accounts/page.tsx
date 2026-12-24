@@ -5,7 +5,7 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Search } from 'lucide-react';
+import { ArrowRight, RefreshCw, Search } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { verificationPageTimeout, withVerificationDeadline } from '../../account-verification/deadline';
 import { reviewHref, verificationHref } from '../../account-verification/links';
@@ -30,7 +30,7 @@ const views = {
   realms: m.public_account_realms,
 };
 const links =
-  'flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium [&_a]:ui-control [&_a]:inline-flex [&_a]:items-center [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4';
+  'flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 text-sm font-medium [&_a]:min-h-11 [&_a]:inline-flex [&_a]:items-center [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4';
 
 function AccountSummary({ account }: { account: AccountDetail }) {
   const audit = useStaffDuty('audit');
@@ -42,20 +42,22 @@ function AccountSummary({ account }: { account: AccountDetail }) {
     : account.displayName || (handle ? `@${handle}` : m.lifecycle_unnamed_account());
   const path = `/platform/accounts/${id}`;
   return (
-    <section aria-labelledby="staff-account-name" className="grid min-w-0 gap-3 border-t pt-5 wrap-anywhere">
+    <section aria-labelledby="staff-account-name" className="grid min-w-0 gap-5 border-t pt-5 wrap-anywhere">
       <header>
         <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
           <h2 id="staff-account-name" className="text-xl font-semibold">
             {name}
           </h2>
           {handle && account.displayName && <span className="text-muted-foreground">@{handle}</span>}
-          <Badge variant="secondary">
-            {account.kind === 'organization'
-              ? m.settings_verification_organization()
-              : account.automated
-                ? m.public_account_automated()
-                : m.settings_verification_person()}
-          </Badge>
+          {!account.deleted && (
+            <Badge variant="secondary">
+              {account.kind === 'organization'
+                ? m.settings_verification_organization()
+                : account.automated
+                  ? m.public_account_automated()
+                  : m.settings_verification_person()}
+            </Badge>
+          )}
         </div>
         {account.verifiedAs && <p className="text-sm">{m.public_account_verified({ name: account.verifiedAs })}</p>}
       </header>
@@ -71,35 +73,54 @@ function AccountSummary({ account }: { account: AccountDetail }) {
           </div>
         )}
       </dl>
-      <nav className={links} aria-label={m.staff_accounts_actions()}>
-        {account.currentState && <StaffLink href={path}>{m.lifecycle_title()}</StaffLink>}
-        {account.erasure && <StaffLink href={`${path}/erasure`}>{m.erasure_title()}</StaffLink>}
-        {account.verification ? (
-          <a href={verificationHref(id)}>{m.av_status_title()}</a>
-        ) : (
-          verification && <a href={reviewHref()}>{m.av_review_title()}</a>
-        )}
-        {permissions && (
-          <StaffLink href={staffHref({ view: 'permissions', q: id })}>{m.staff_permissions_manage()}</StaffLink>
-        )}
-        {audit && (
-          <StaffLink href={staffHref({ view: 'audit', targetId: id })}>{m.staff_accounts_view_audit()}</StaffLink>
-        )}
-      </nav>
-      {handle && (
-        <nav className={`${links} border-t pt-2`} aria-label={m.public_account_more()}>
-          <a href={accountHref(getLocale(), handle)}>{m.rwprofileview_open()}</a>
-          {account.views.map((view) => (
-            <a key={view} href={accountHref(getLocale(), handle, view)}>
-              {views[view]()}
-            </a>
-          ))}
-        </nav>
-      )}
       {account.incomplete && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.staff_accounts_incomplete()}
         </p>
+      )}
+      <div className="grid min-w-0 gap-4 md:grid-cols-2">
+        {(account.currentState || account.erasure || account.verification || permissions || audit) && (
+          <nav className="border-t pt-3" aria-label={m.staff_accounts_actions()}>
+            <h3 className="flex min-h-10 items-center font-semibold">{m.staff_accounts_actions()}</h3>
+            <div className={links}>
+              {account.currentState && <StaffLink href={path}>{m.lifecycle_title()}</StaffLink>}
+              {account.erasure && <StaffLink href={`${path}/erasure`}>{m.erasure_title()}</StaffLink>}
+              {account.verification && <a href={verificationHref(id)}>{m.av_status_title()}</a>}
+              {permissions && (
+                <StaffLink href={staffHref({ view: 'permissions', q: id })}>{m.staff_permissions_manage()}</StaffLink>
+              )}
+              {audit && (
+                <StaffLink href={staffHref({ view: 'audit', targetId: id })}>{m.staff_accounts_view_audit()}</StaffLink>
+              )}
+            </div>
+          </nav>
+        )}
+        {handle && (
+          <nav className="border-t pt-3" aria-label={m.staff_accounts_public()}>
+            <h3 className="font-semibold">
+              <a
+                className="ui-control inline-flex items-center gap-2 hover:underline"
+                href={accountHref(getLocale(), handle)}
+              >
+                {m.staff_accounts_public()} <ArrowRight className="size-4 rtl:rotate-180" aria-hidden />
+              </a>
+            </h3>
+            <div className={links}>
+              {account.views.map((view) => (
+                <a key={view} href={accountHref(getLocale(), handle, view)}>
+                  {views[view]()}
+                </a>
+              ))}
+            </div>
+          </nav>
+        )}
+      </div>
+      {!account.verification && verification && (
+        <div className={`${links} border-t pt-2`}>
+          <a href={reviewHref()}>
+            {m.av_review_title()} <ArrowRight aria-hidden className="ms-2 size-4 rtl:rotate-180" />
+          </a>
+        </div>
       )}
     </section>
   );
@@ -176,7 +197,7 @@ function AccountSearch({
   const invalid = !!input.trim() && !accountSelector(input);
   return (
     <div
-      className="grid min-w-0 gap-5"
+      className="grid min-w-0 max-w-4xl gap-5"
       onClickCapture={(event) => {
         if (!(event.target instanceof Element && event.target.closest('a'))) return;
         if (source.snapshot() !== revision || result?.status !== 'ready' || (result.validUntil ?? 0) <= Date.now()) {
@@ -210,6 +231,8 @@ function AccountSearch({
             <Input
               id="staff-account-query"
               className="min-w-36 flex-1"
+              spellCheck={false}
+              autoCapitalize="none"
               type="search"
               value={input}
               autoComplete="off"
@@ -221,13 +244,13 @@ function AccountSearch({
               }}
             />
             <Button className="ui-control" type="submit" disabled={!input.trim() || invalid || (searching && !result)}>
-              <Search aria-hidden="true" />
-              {searching && result ? m.lifecycle_read_current() : m.search_submit()}
+              {searching && result ? <RefreshCw aria-hidden /> : <Search aria-hidden />}
+              {searching && result ? m.staff_accounts_refresh() : m.search_submit()}
             </Button>
           </div>
           {invalid && (
             <p role="alert" className="text-sm text-destructive">
-              {m.staff_accounts_invalid()}
+              {m.staff_accounts_invalid()} {m.staff_accounts_name_hint()}
             </p>
           )}
         </Field>
@@ -242,7 +265,7 @@ function AccountSearch({
               : result.status === 'expired'
                 ? m.staff_accounts_expired()
                 : result.status === 'missing'
-                  ? m.staff_accounts_missing()
+                  ? `${m.staff_accounts_missing()} ${m.staff_accounts_name_hint()}`
                   : m.public_account_unavailable()}
           </p>
         ))}

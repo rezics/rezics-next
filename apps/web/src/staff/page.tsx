@@ -48,6 +48,7 @@ function StaffContent({ address }: { address: StaffAddress }) {
   if (!view || view === 'overview')
     return (
       <>
+        <StaffDirectory />
         {(tasks || permitted('audit')) && (
           <div
             className={cn(
@@ -67,7 +68,6 @@ function StaffContent({ address }: { address: StaffAddress }) {
             )}
           </div>
         )}
-        <StaffDirectory />
       </>
     );
   if (view === 'claims' && permitted(view)) return <RealmClaims />;

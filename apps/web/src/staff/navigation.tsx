@@ -197,15 +197,18 @@ export function StaffDirectory() {
   const visit = useVisit();
   const groups = useStaffGroups();
   return (
-    <section aria-label={m.staff_tools_title()} className="@container grid min-w-0 gap-5">
+    <section
+      aria-label={m.staff_tools_title()}
+      className="grid min-w-0 items-start gap-2 sm:gap-5 lg:grid-cols-[repeat(auto-fit,minmax(15rem,1fr))]"
+    >
       {groups.map(({ title, links }) => (
-        <div key={title()} className="border-t pt-4">
-          <h2 className="text-sm font-semibold text-muted-foreground">{title()}</h2>
-          <ul className="grid min-w-0 gap-x-8 @2xl:grid-cols-2">
+        <div key={title()} className="border-t pt-2 sm:pt-4">
+          <h2 className="mb-1 text-sm font-semibold text-muted-foreground">{title()}</h2>
+          <ul className="grid min-w-0">
             {links.map(({ key, admission, href, label, icon: Icon, description }) => (
-              <ListRow key={key} className="flex min-w-0 items-start gap-3 py-3.5">
+              <ListRow key={key} className="flex min-w-0 items-start gap-2 py-2.5">
                 <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-                <div className="min-w-0 flex-1 space-y-1">
+                <div className="min-w-0 flex-1 sm:space-y-1">
                   <h3 className="flex flex-wrap items-baseline gap-x-3 font-semibold">
                     {label()}
                     {admission.destination === 'verification' && (
@@ -215,7 +218,14 @@ export function StaffDirectory() {
                       </span>
                     )}
                   </h3>
-                  <p id={`staff-${key}`} className="text-sm leading-relaxed text-muted-foreground">
+                  <p
+                    id={`staff-${key}`}
+                    className={
+                      key === 'accounts'
+                        ? 'text-sm text-muted-foreground'
+                        : 'sr-only text-sm text-muted-foreground sm:not-sr-only'
+                    }
+                  >
                     {description()}
                   </p>
                 </div>

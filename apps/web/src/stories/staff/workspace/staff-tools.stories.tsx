@@ -47,7 +47,7 @@ export const FindAccount: Story = {
       localizeHref('/accounts'),
     );
     await expect(overview.queryByText(longGroup)).toBeNull();
-    await canvas.findByRole('option', { name: m.staff_nav_accounts() });
+    await canvas.findByRole('option', { name: m.staff_nav_account() });
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.staff_nav_scope() }), 'accounts');
     await userEvent.keyboard('{Control>}k{/Control}');
     const input = canvas.getByRole('searchbox', { name: m.staff_nav_search() });
