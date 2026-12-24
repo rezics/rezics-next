@@ -50,7 +50,15 @@ function filteredEntriesPath(title: string): string {
   return `${pagePaths['library-entries']}?state=${encodeURIComponent(row.state)}&layout=list`;
 }
 const ownerParameters = {
-  admitted: ['personal_library', 'reading_progress', 'collections', 'library_label.list', 'library_label.assign'],
+  admitted: [
+    'personal_library',
+    'reading_progress',
+    'collections',
+    'library_label.list',
+    'library_label.assign',
+    'library_operation.preview',
+    'library_operation.confirm',
+  ],
 };
 export const SignedIn: Story = {
   name: 'Owner',
@@ -112,7 +120,7 @@ export const ChapterRetry: Story = {
 
 function prepareMixedShelf() {
   const chapter = prepareLibraryChapter();
-  const progress = prepareIndependentSession();
+  const progress = prepareIndependentSession('measures');
   return () => {
     chapter();
     progress();

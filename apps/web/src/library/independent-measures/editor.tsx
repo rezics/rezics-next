@@ -68,7 +68,7 @@ function MeasureDetails({ measure }: { measure: IndependentMeasure }) {
           </div>
         ) : null}
       </dl>
-      {measure.meaning !== 'known' ? <p>{m.library_progress_measure_label_unavailable()}</p> : null}
+      {measure.meaning !== 'known' ? <p>{m.library_progress_unit_unspecified()}</p> : null}
     </ResourceDetails>
   );
 }
@@ -253,12 +253,7 @@ export function IndependentMeasuresEditor({
         <p className="text-sm text-muted-foreground">{m.library_progress_scalar_meaning()}</p>
         <div className="flex flex-wrap gap-2 max-md:gap-5 max-md:p-2.5 pointer-coarse:gap-5 pointer-coarse:p-2.5">
           <Exposure operation="progress_session.record">
-            <Button
-              type="button"
-              className="ui-control"
-              disabled={busy || !edits.length}
-              onClick={onReview}
-            >
+            <Button type="button" className="ui-control" disabled={busy || !edits.length} onClick={onReview}>
               {m.library_progress_measure_save()}
             </Button>
           </Exposure>

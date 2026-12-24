@@ -301,10 +301,10 @@ Place the two independent sources beside each other on wide screens and stack th
 keeps its own message and retry beside the affected source while the shelf remains usable. Keep summary counts
 with tracked entries, omit the redundant zero on first use and limit empty copy to its own source. Filtered
 and later pages lead with their requested shelf and keep active works below it. Layout and column changes
-retain the installed page, cursor and selection. Shared
-shelf primitives keep their existing interfaces. A shelf row omits absent progress, unknown type and missing
-personal scores. Keep a real zero on the same numeric scale as the Book page. A supplied progress session
-without a unit label keeps its exact amount, identifies unavailable unit meaning and omits the visual share.
+retain the installed page, cursor and selection. Shared shelf primitives keep their existing interfaces.
+A shelf row omits absent progress, unknown type and missing personal scores. Keep a real zero on the same
+numeric scale as the Book page. A supplied progress session without a unit label keeps its exact amount,
+identifies unavailable unit meaning and omits the visual share.
 Apply the same rule to the compact session preview and entry details. Details show the received state,
 progress and available Work and Progress actions before work context and dates. A long title scrolls with
 the record, leaving Close in reach. Closing or pressing Escape returns focus to the current opener.
@@ -312,6 +312,12 @@ Main review stories mount the actual `/library` route with a populated shelf, a 
 tracked entries, an independent active session, both sources together, first use and separate recovery
 for each source. Use a recorded account ID for authenticated checkpoint reads. Exercise unavailable
 checkpoints with a failed response and verify that retry leaves the shelf in selection mode.
+The mixed example uses one measured Progress record for both the session preview and its destination.
+Keep the primary measure's exact label on the preview. Only the record gives the other measures. A
+missing label never permits inferring the historical meaning from a current definition or the unit ID.
+In selection review a status change needs a current mutation credential, admission for preview and
+confirmation and a state shared by every selected entry. Keep review available to readers who can only
+assign labels, with an explanation for the disabled status control.
 
 Table mode mounts one row tree for the current 20-entry window. It serves the table in the initial HTML and uses
 the list below the `sm` breakpoint once interactive. The installed cursor, sort and selection belong to the shelf
