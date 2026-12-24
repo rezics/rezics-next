@@ -86,6 +86,7 @@ function ChangesUnavailable({ unknown = false }: { unknown?: boolean }) {
 }
 
 function ApplicationIdentity({
+  reviewing,
   row,
   showRestriction,
   showIdentifier,
@@ -93,6 +94,7 @@ function ApplicationIdentity({
   row: GrantedConsent;
   showRestriction: boolean;
   showIdentifier: boolean;
+  reviewing: boolean;
 }) {
   const name = row.display_name?.trim();
   const identifier = <ClientIdentifier id={row.client_id} />;
@@ -111,7 +113,9 @@ function ApplicationIdentity({
         </span>
       </div>
       {name && showIdentifier ? <p className="text-muted-foreground">{identifier}</p> : null}
-      {isDeveloperClientId(row.client_id) ? <p>{sharingMessages().connection}</p> : null}
+      {row.status === 'current' && !reviewing && isDeveloperClientId(row.client_id) ? (
+        <p>{sharingMessages().connection}</p>
+      ) : null}
       {showRestriction && row.status === 'current' && !row.pending_reduction && !row.reducible ? (
         <ChangesUnavailable />
       ) : null}
@@ -389,6 +393,7 @@ export function ConnectedApplicationReviewView({
                   <Item key={row.client_id} render={<li />} className="py-5">
                     <ItemContent className="min-w-0 gap-3 wrap-anywhere">
                       <ApplicationIdentity
+                        reviewing={selected}
                         row={row}
                         showRestriction={!pageRestricted}
                         showIdentifier={preflight || selected || name !== row.display_name?.trim()}

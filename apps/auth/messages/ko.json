@@ -374,7 +374,7 @@
   "auth_inventory_remove": "접근 해제",
   "auth_inventory_remove_confirm": "모든 접근 권한을 제거하면 모든 세션에서 로그아웃됩니다.",
   "auth_inventory_remove_named": "{name}의 모든 접근 해제",
-  "auth_inventory_remove_signin_confirm": "로그인 연결을 해제해도 기존 세션은 유지됩니다.",
+  "auth_inventory_remove_signin_confirm": "로그인 연결을 해제하면 이 앱과 진행 중인 선택적 데이터 공유도 중지됩니다. 앱이 이미 받은 사본은 회수할 수 없습니다. 기존 세션은 유지됩니다.",
   "auth_inventory_removed": "제거할 권한",
   "auth_inventory_restore_permission_exact": "{permission} ({scope}) 복원",
   "auth_inventory_retained": "유지할 권한",

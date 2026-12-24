@@ -930,7 +930,9 @@ action from part of a token. Deletion preflight keeps the same information witho
 and [permission review](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--review-unnamed-applications)
 share the same adverse data.
 
-Use one removal action for a single permission. Disconnecting developer sign-in keeps existing sessions.
+Use one removal action for a single permission. Disconnecting developer sign-in keeps existing sessions
+and stops any current optional sharing with that app. Copies already received cannot be recalled.
+Stopping optional sharing alone keeps sign-in connected.
 Other reductions end sessions. Put the admitted Security account, exact application, count and session
 effect by confirmation. Omit empty retained lists. Keep ordinary restricted features distinct from
 [hosted Vault](../../services/kernel/src/access/gates/README.md#hosted-vault), which requires a direct

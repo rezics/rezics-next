@@ -374,7 +374,7 @@
   "auth_inventory_remove": "移除存取權",
   "auth_inventory_remove_confirm": "移除所有存取權限後，你將登出所有工作階段。",
   "auth_inventory_remove_named": "移除所有存取權（{name}）",
-  "auth_inventory_remove_signin_confirm": "解除登入連結後，現有工作階段仍會保持登入狀態。",
+  "auth_inventory_remove_signin_confirm": "解除登入連結也會停止目前與此應用程式的選用資料分享。應用程式已收到的資料副本無法收回。現有工作階段仍會保持登入狀態。",
   "auth_inventory_removed": "將移除的權限",
   "auth_inventory_restore_permission_exact": "還原 {permission}（{scope}）",
   "auth_inventory_retained": "將保留的權限",

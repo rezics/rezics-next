@@ -374,7 +374,7 @@
   "auth_inventory_remove": "Retirar acceso",
   "auth_inventory_remove_confirm": "Al quitar todo el acceso se cerrarán todas tus sesiones.",
   "auth_inventory_remove_named": "Retirar todo el acceso a {name}",
-  "auth_inventory_remove_signin_confirm": "Al desvincular el inicio de sesión, tus sesiones actuales seguirán activas.",
+  "auth_inventory_remove_signin_confirm": "Al desvincular el inicio de sesión también se dejan de compartir los datos opcionales con esta aplicación. No se pueden retirar las copias que ya recibió. Tus sesiones actuales seguirán activas.",
   "auth_inventory_removed": "Permisos que se eliminarán",
   "auth_inventory_restore_permission_exact": "Restaurar {permission} ({scope})",
   "auth_inventory_retained": "Permisos que se conservarán",

@@ -374,7 +374,7 @@
   "auth_inventory_remove": "Zugriff entfernen",
   "auth_inventory_remove_confirm": "Wenn du den gesamten Zugriff entfernst, wirst du aus allen Sitzungen abgemeldet.",
   "auth_inventory_remove_named": "Zugriff ganz entfernen für {name}",
-  "auth_inventory_remove_signin_confirm": "Beim Trennen der Anmeldung bleiben bestehende Sitzungen aktiv.",
+  "auth_inventory_remove_signin_confirm": "Wenn du die Anmeldung trennst, enden auch alle aktuellen optionalen Datenfreigaben für diese App. Bereits übermittelte Kopien lassen sich nicht zurückholen. Deine bestehenden Sitzungen bleiben aktiv.",
   "auth_inventory_removed": "Zu entfernende Berechtigungen",
   "auth_inventory_restore_permission_exact": "Berechtigung {permission} ({scope}) wiederherstellen",
   "auth_inventory_retained": "Beizubehaltende Berechtigungen",

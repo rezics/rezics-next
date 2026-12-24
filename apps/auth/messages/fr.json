@@ -374,7 +374,7 @@
   "auth_inventory_remove": "Retirer l’accès",
   "auth_inventory_remove_confirm": "Le retrait de tous les accès ferme toutes vos sessions.",
   "auth_inventory_remove_named": "Retirer tous les accès à {name}",
-  "auth_inventory_remove_signin_confirm": "La dissociation de la connexion laisse vos sessions ouvertes.",
+  "auth_inventory_remove_signin_confirm": "Dissocier la connexion met aussi fin à tout partage facultatif de données en cours avec cette application. Les copies déjà reçues par l’application ne peuvent pas être récupérées. Vos sessions restent ouvertes.",
   "auth_inventory_removed": "Autorisations à retirer",
   "auth_inventory_restore_permission_exact": "Restaurer {permission} ({scope})",
   "auth_inventory_retained": "Autorisations à conserver",

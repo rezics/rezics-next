@@ -374,7 +374,7 @@
   "auth_inventory_remove": "Remove access",
   "auth_inventory_remove_confirm": "Removing all access signs you out of all sessions.",
   "auth_inventory_remove_named": "Remove all access for {name}",
-  "auth_inventory_remove_signin_confirm": "Disconnecting sign-in keeps your existing sessions active.",
+  "auth_inventory_remove_signin_confirm": "Disconnecting sign-in also stops any current optional data sharing with this app. Copies the app already received can’t be recalled. Your existing sessions stay active.",
   "auth_inventory_removed": "Permissions to remove",
   "auth_inventory_restore_permission_exact": "Restore {permission} ({scope})",
   "auth_inventory_retained": "Permissions to keep",

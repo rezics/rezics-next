@@ -374,7 +374,7 @@
   "auth_inventory_remove": "移除访问权",
   "auth_inventory_remove_confirm": "移除全部访问权限后，你将退出所有会话。",
   "auth_inventory_remove_named": "移除所有访问权（{name}）",
-  "auth_inventory_remove_signin_confirm": "断开登录关联后，现有会话将保持登录状态。",
+  "auth_inventory_remove_signin_confirm": "断开登录关联也会停止当前与此应用的可选数据共享。应用已经收到的数据副本无法撤回。现有会话将保持登录状态。",
   "auth_inventory_removed": "要移除的权限",
   "auth_inventory_restore_permission_exact": "恢复 {permission}（{scope}）",
   "auth_inventory_retained": "要保留的权限",

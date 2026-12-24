@@ -374,7 +374,7 @@
   "auth_inventory_remove": "アクセスを解除",
   "auth_inventory_remove_confirm": "すべてのアクセス権を削除すると、すべてのセッションからログアウトします。",
   "auth_inventory_remove_named": "{name} のすべてのアクセスを解除",
-  "auth_inventory_remove_signin_confirm": "ログイン連携を解除しても、現在のセッションは維持されます。",
+  "auth_inventory_remove_signin_confirm": "ログイン連携を解除すると、このアプリとの任意のデータ共有も停止します。アプリがすでに受け取ったコピーは回収できません。現在のセッションは維持されます。",
   "auth_inventory_removed": "削除する権限",
   "auth_inventory_restore_permission_exact": "権限「{permission}」（{scope}）を復元",
   "auth_inventory_retained": "維持する権限",
