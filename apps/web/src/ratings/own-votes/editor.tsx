@@ -129,7 +129,7 @@ export function OwnVoteEditor({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (validDraft && !locked && !busy) onSave();
+            if (dirty && validDraft && !locked && !busy) onSave();
           }}
         >
           {dirty && !locked ? (
@@ -154,9 +154,18 @@ export function OwnVoteEditor({
               onChange={(event) => onDraft(event.currentTarget.value)}
             />
           </label>
-          <RecordAudienceField value={audience} onChange={onAudience} disabled={locked || busy} />
+          <div className="grid gap-1 text-sm font-medium">
+            {m.rating_visibility()}
+            <RecordAudienceField
+              label={m.rating_visibility()}
+              value={audience}
+              onChange={onAudience}
+              disabled={locked || busy}
+            />
+          </div>
+          <p className="w-full text-sm text-muted-foreground">{m.library_records_help()}</p>
           <div className="flex flex-wrap gap-2">
-            <Button className="ui-control" disabled={locked || busy || !validDraft} type="submit">
+            <Button className="ui-control" disabled={locked || busy || !dirty || !validDraft} type="submit">
               {m.library_my_ratings_save()}
             </Button>
             <Button className="ui-control" variant="outline" disabled={locked || busy} type="button" onClick={onCancel}>

@@ -35,7 +35,7 @@ export const PublicProfile: StoryObj = {
   play: async ({ canvasElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
     await main.findByRole('link', { name: 'The Little Prince' });
-    await expect(main.queryByRole('combobox')).toBeNull();
+    await expect(main.queryByRole('button', { name: new RegExp(m.saved_manage_audience()) })).toBeNull();
     await expect(main.queryByText(m.library_collection_visibility())).toBeNull();
     await expect(main.getByRole('link', { name: m.library_nav_following() })).toHaveAttribute(
       'href',
@@ -44,4 +44,5 @@ export const PublicProfile: StoryObj = {
   },
 };
 export const Retry: StoryObj = { render: records('?audience=private', true) };
+export const FollowingRetry: StoryObj = { render: records('?kind=following', true) };
 export const Following: StoryObj = { render: records('?kind=following') };

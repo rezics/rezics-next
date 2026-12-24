@@ -3,7 +3,7 @@ import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useId, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Menu } from '@rezics/ui/menu';
-import { RecordAudienceLinks } from './record-links';
+import { ManageRecordVisibility } from './record-links';
 import { ChevronDownIcon, CompassIcon, LockKeyholeIcon } from 'lucide-react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -334,13 +334,10 @@ export function PersonalLibraryPage({
         {m.library_asset_library()}
       </a>
       {entriesAdmitted && !prefix && !page.readState && page.entries.length ? (
-        <div className="border-t pt-2">
-          <p className="px-3 text-xs font-medium text-muted-foreground">{m.library_records()}</p>
-          <RecordAudienceLinks
-            embedded
-            selection={{ kind: 'tracked', audience: 'all', ...(page.state ? { state: page.state } : {}) }}
-          />
-        </div>
+        <ManageRecordVisibility
+          menu
+          selection={{ kind: 'tracked', audience: 'all', ...(page.state ? { state: page.state } : {}) }}
+        />
       ) : null}
       {offerDiscovery ? null : <ShelfImportLinks locale={locale} menu />}
     </div>

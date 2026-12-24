@@ -297,6 +297,7 @@ afterAll(async () => {
 
 test('mounted journey keeps zero and original key, confirms exact readback, opens Subject and rereads on return', async () => {
   const original = row();
+  original.own.units = 2;
   const page: OwnVotesPage = { viewer: { accountId: viewer }, votes: [original, row(false, secondTarget)], next: null };
   const view = await setup(page, async ({ data }) => ({
     kind: 'acknowledged',
@@ -309,7 +310,7 @@ test('mounted journey keeps zero and original key, confirms exact readback, open
     },
   }));
   try {
-    expect(view.host.textContent).toContain('0 / 20');
+    expect(view.host.querySelector('[data-own-vote-pair]')!.textContent).toContain('2 / 20');
     expect(view.host.querySelectorAll('[data-own-vote-pair]')).toHaveLength(2);
     const inspect = [...view.host.querySelectorAll('button')].find(
       (button) => button.textContent === m.library_my_ratings_inspect(),
@@ -331,6 +332,8 @@ test('mounted journey keeps zero and original key, confirms exact readback, open
       act(async () => {
         field.form!.dispatchEvent(new view.window.Event('submit', { bubbles: true, cancelable: true }));
       });
+    await submit();
+    expect(view.calls).toHaveLength(0);
     await changeDraft(view, field, '3');
     expect(field.getAttribute('aria-invalid')).toBe('true');
     const errorId = field.getAttribute('aria-describedby')!.split(' ')[1]!;
@@ -347,6 +350,7 @@ test('mounted journey keeps zero and original key, confirms exact readback, open
       path: `/v1/subjects/${target}/ratings/${question}/vote`,
       body: { units: 0 },
     });
+    expect(rows[0]!.textContent).toContain('0 / 20');
     expect(view.host.textContent).toContain(m.library_my_ratings_saved());
     await click(
       view,
@@ -667,6 +671,7 @@ test('replacement advice retires drafts, delayed commands and delayed exact read
     try {
       await click(view, button(view, m.library_my_ratings_inspect()));
       await click(view, button(view, m.library_my_ratings_edit()));
+      await changeDraft(view, view.host.querySelector('input')!, '8');
       if (delayed !== 'draft') await click(view, button(view, m.library_my_ratings_save()));
       if (delayed === 'review') await click(view, button(view, m.library_my_ratings_review_original()));
       await view.replace(pageOf(readOnly()));
@@ -690,11 +695,12 @@ test('replacement advice retires drafts, delayed commands and delayed exact read
 test('a matching newer exact read leaves an uncertain original intent available for explicit identical replay', async () => {
   const page = { ...pageOf(row()), votes: [row(), row(false, secondTarget)] };
   const view = await setup(page, async () => ({ kind: 'uncertain' }), {
-    review: async () => ({ kind: 'current', audience: 'private', units: 0, revision: 9, at: row().own.at }),
+    review: async () => ({ kind: 'current', audience: 'private', units: 2, revision: 9, at: row().own.at }),
   });
   try {
     await click(view, button(view, m.library_my_ratings_inspect()));
     await click(view, button(view, m.library_my_ratings_edit()));
+    await changeDraft(view, view.host.querySelector('input')!, '2');
     await click(view, button(view, m.library_my_ratings_save()));
     await click(view, button(view, m.library_my_ratings_review_original()));
     expect(inspectAt(view, 1).disabled).toBe(true);

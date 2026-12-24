@@ -11,7 +11,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import type { OwnVoteEntry, OwnVotesPage } from '../../../ratings/own-votes/types';
 import type { OwnVotesReturnOutcome } from '../../../ratings/own-votes/return';
-import { locales, setLocale } from '../../../paraglide/runtime.js';
+import { getLocale, locales, setLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { OwnVotesWorkspace } from '../../../ratings/own-votes/page';
 import type { OwnVoteIntent } from '../../../ratings/own-votes/intent';
@@ -180,7 +180,7 @@ function StoryScreen() {
             kind: 'current' as const,
             audience: data.body?.audience ?? 'private',
             units: data.body?.units ?? 0,
-            revision: 5,
+            revision: (data.body?.expectedRevision ?? 4) + 1,
             at: '2026-11-01T10:00:00.000Z',
           },
         };
@@ -192,7 +192,7 @@ function StoryScreen() {
           kind: 'current',
           audience: data.intent.body?.audience ?? 'private',
           units: data.intent.body?.units ?? 0,
-          revision: 5,
+          revision: (data.intent.body?.expectedRevision ?? 4) + 1,
           at: '2026-11-01T10:00:00.000Z',
         };
   return (
@@ -243,7 +243,7 @@ function StoryScreen() {
   );
 }
 
-function Story({ mode, locale = 'en' }: { mode: Mode; locale?: (typeof locales)[number] }) {
+function Story({ mode, locale = getLocale() }: { mode: Mode; locale?: (typeof locales)[number] }) {
   setLocale(locale, { reload: false });
   const fixtureValue = useMemo(() => ({ mode, locale }), [mode, locale]);
   const router = useMemo(
@@ -318,7 +318,7 @@ export const NativeZero: StoryType = {
     await userEvent.click(canvas.getByRole('button', { name: m.library_my_ratings_edit() }));
     await expect(canvas.getByRole('spinbutton')).toHaveValue(0);
     const row = canvasElement.querySelector<HTMLElement>('[data-own-vote-pair]')!;
-    await expect(within(row).getByRole('button', { name: m.library_my_ratings_save() })).toBeEnabled();
+    await expect(within(row).getByRole('button', { name: m.library_my_ratings_save() })).toBeDisabled();
     await expect(row.querySelector('[data-slot="own-vote-editor"]')).not.toBeNull();
   },
 };
