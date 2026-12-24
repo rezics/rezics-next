@@ -13,3 +13,8 @@ export const EditLogin: Story = {
     await context.userEvent.click(await context.canvas.findByRole('button', { name: 'Edit' }));
   },
 };
+
+export const SimilarLogins: Story = {
+  name: 'Same name, different accounts',
+  args: { scenario: 'similar' },
+};

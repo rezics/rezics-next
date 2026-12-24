@@ -82,7 +82,14 @@ export function ItemDetails({
       writable={writable(view, profile, item)}
       owner={view.directory.owner === profile}
       follow={follow}
-      edit={(row) => edit({ item, value: row.value, parents: versions.map((version) => version.id) })}
+      edit={(row) =>
+        edit({
+          item,
+          value: row.value,
+          startVersion: versions.findIndex((version) => version.id === row.id) + 1,
+          parents: versions.map((version) => version.id),
+        })
+      }
     />
   );
 }
