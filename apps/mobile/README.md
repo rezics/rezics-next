@@ -28,6 +28,8 @@ Production Website configuration and account credentials stay with their hosts.
 Use a localized Web Book address with its explicit published release, and an occurrence and body pin for an exact
 chapter. Android forwards the path and search to the existing Web router. A warm link enters WebView history. Android
 Back returns to the prior Web history entry, or backgrounds the app when no earlier entry exists.
+Back skips internal sign-in and error pages. If a hosted load fails, Try again reopens the validated
+reader or shared address, or the Web home page when no supported address is available.
 
 An exact chapter pins its release and occurrence with either `bodyDocument` for an original chapter
 in the path catalogue or `bodyPost` for a reused Post. The pin includes `bodyRevision`, `bodySha256`

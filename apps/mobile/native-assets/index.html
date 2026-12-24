@@ -1,11 +1,60 @@
 <!doctype html>
 <html lang="en">
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>REZICS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Page unavailable · REZICS</title>
+  <style>
+    body {
+      box-sizing: border-box;
+      margin: 0;
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding: calc(24px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right))
+        calc(24px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));
+      display: flex;
+      flex-direction: column;
+      background: #faf9f7;
+      color: #242120;
+      font: 1rem/1.5 system-ui, sans-serif;
+      overflow-wrap: anywhere;
+    }
+
+    main { margin: auto; width: min(100%, 24rem); }
+    header { display: flex; align-items: center; gap: 8px; font-weight: 700; letter-spacing: .06em; }
+    svg { width: 2rem; fill: #df3d35; }
+    h1 { margin: 20px 0 8px; font-size: clamp(1.375rem, 8vw, 1.75rem); line-height: 1.2; text-wrap: balance; }
+    p { margin: 0 0 24px; color: #615b58; }
+    a {
+      display: grid;
+      place-items: center;
+      min-height: 48px;
+      box-sizing: border-box;
+      padding: .625rem 1rem;
+      border-radius: 12px;
+      background: #b52d28;
+      color: white;
+      font-weight: 600;
+      text-decoration: none;
+    }
+    a:active { opacity: .8; }
+    a:focus-visible { outline: 3px solid #2867c2; outline-offset: 4px; }
+
+    @media (prefers-color-scheme: dark) {
+      body { background: #191817; color: #faf9f7; }
+      p { color: #cbc5c2; }
+      a { background: #ff988d; color: #30110e; }
+      a:focus-visible { outline-color: #93c5fd; }
+    }
+  </style>
   <main>
-    <h1>REZICS is unavailable</h1>
-    <p>Check your connection.</p>
+    <header>
+      <svg aria-hidden="true" viewBox="0 0 1000 1000">
+        <path d="M0 571.429 642.857 142.857 571.429 428.571 1000 142.857V428.571L357.143 857.143 428.571 571.429 0 857.143Z"/>
+      </svg>
+      REZICS
+    </header>
+    <h1>Page couldn’t load</h1>
+    <p>Check your connection or try later.</p>
     <a href="?retry=1">Try again</a>
   </main>
 </html>

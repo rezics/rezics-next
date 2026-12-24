@@ -347,14 +347,14 @@ public final class MainActivity extends BridgeActivity {
     private void goBack(WebView view) {
         WebBackForwardList history = view.copyBackForwardList();
         int current = history.getCurrentIndex();
-        boolean skippedHandoff = false;
+        boolean skippedInternal = false;
         for (int index = current - 1; index >= 0; index--) {
             String href = history.getItemAtIndex(index).getUrl();
-            if (isHandoffDocument(href)) {
-                skippedHandoff = true;
+            if (isHandoffDocument(href) || isErrorPage(href)) {
+                skippedInternal = true;
                 continue;
             }
-            if (skippedHandoff && href.equals(view.getUrl())) continue;
+            if (skippedInternal && href.equals(view.getUrl())) continue;
             view.goBackOrForward(index - current);
             return;
         }
