@@ -26,6 +26,18 @@ and confirm separately. If the page changes or the fill request expires while yo
 still save the draft for its original site. Invoke Vault again to request a new fill.
 Locking clears unsaved drafts. A change of vault access cancels the editor.
 
+## Update a saved login
+
+After changing a password on the website, open Vault from that site and choose the matching
+account. Check the full origin, username and vault. Choose **Edit login** and enter the new
+password in Vault. **Save** updates the selected item in its original vault, preserving its saved
+website path. Use **Add login for this site** for a separate account.
+
+Editing requires write access to that item. Read-only and delegated sessions can still review
+matches. If the site request expires while editing, finish saving in Vault and reopen Vault from
+the site to fill. Each fill needs a fresh choice and confirmation. Vault never reads a password
+from a website or submits a form.
+
 ## Limits and cancellation
 
 Vault matches the exact HTTPS origin, including the effective port. A subdomain needs its own login.

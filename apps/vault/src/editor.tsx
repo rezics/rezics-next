@@ -229,7 +229,7 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
     );
   return (
     <Prompt
-      title={site ? 'Add login for this site' : title}
+      title={site ? (draft.parents.length ? 'Edit login for this site' : 'Add login for this site') : title}
       description={
         <span role="status" className="block pb-2 sm:pb-0">
           <ItemAudience audience={audience} />
@@ -289,14 +289,13 @@ export function Editor({ view, groups, draft, done, close, destinations }: Edito
                 state.delegation ||
                 latest.directory.id !== site.vault ||
                 latest.directory.epoch !== site.epoch ||
-                !writable(latest, state.profileId) ||
                 document.hidden ||
                 document.documentElement.hasAttribute('data-vault-covered')
               )
-                throw Error('Vault access changed. Open the site again to add a login.');
+                throw Error('Vault access changed. Open the site again to save a login.');
               if (
                 content.kind !== 'login' ||
-                content.url !== site.origin ||
+                content.url !== draft.value.url ||
                 !content.username?.trim() ||
                 !content.secret
               )
