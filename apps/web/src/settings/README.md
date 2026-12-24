@@ -3,8 +3,9 @@
 ## Personal settings navigation
 
 The guarded route binds one [shell workspace](../shell/README.md#current-workspace-navigation).
-The heading identifies the signed-in reader even when the selected target is an organization. Show a handle
-only when the route supplied it for that exact current reader. Otherwise show the end of the account ID.
+The heading identifies the signed-in reader even when the selected target is an organization. The personal
+Account panel places this identity at its own heading and uses its current profile read. Other panels use the
+route's current viewer. Only show a handle for that exact reader. Otherwise show the end of the account ID.
 The disclosure always makes the full ID selectable. Opening it never requests rename access.
 The desktop rail and phone Menu share grouped links and a return to Accounts. On phones the section button opens
 that same Menu. The navigation host can close or change size without owning an editor or issuing a personal read.
@@ -551,7 +552,25 @@ coordinates while hidden. Session, credential or client replacement retires that
 the originating admitted row or its feed heading when absent. A newer cross-feed observation retires older
 navigation admission while retaining each feed’s bounded rows and exact recovery coordinates.
 
-The Account card reads the current identity from the managed session and keeps rename advice in its separate native profile and viewer-actions read. Security, rename and deletion handoffs use only fixed Auth-owned paths from trusted issuer configuration; they do not grant a destructive command. An unavailable or denied read stays visible until deliberate reload, and native sign-out keeps ordinary POST/redirect behavior with explicit reload recovery and no automatic replay.
+## Personal Account handoff
+
+Use **Settings → Account** to compare the signed-in website account with the one shown by REZICS Account
+before confirming a change. The website identity appears again beside deletion because the heading may have
+scrolled away. Auth independently establishes the account and confirms the operation. The Security, handle and
+deletion links contain only fixed issuer paths. If the trusted issuer is unavailable, show the failure once
+and keep website sign-out independent.
+
+A first handle uses the same admitted destination as a change. The 30-day redirect applies only to a former
+handle. **Check handle again** refreshes the session and rereads the profile and viewer actions. While checking,
+clear the old handle and destination together. A refusal, failed read or wait leaves the other account actions
+available. Where the session cannot supply a sign-out token, use the single session recovery control before
+requesting handle access. Sign-out remains a website POST with ordinary browser redirect. Reload checks the session
+without repeating the POST.
+
+The [Account handoff story](../stories/account/settings/account-identity.interaction.tsx) uses the installed
+Settings route and fictional current-account responses. The preview shows the handoff destination and returns to
+the triggering control. The [sign-out recovery interaction](../stories/account/settings/installed-settings-recovery.stories.tsx)
+captures the prepared form separately to verify the explicit session check and absence of a second POST.
 
 **Decision:** A retired managed observation may leave its rendered card visible until React removes it, but every Account destination and recovery callback is synchronously fenced by that original observation; only a newly established session context restores actions.
 

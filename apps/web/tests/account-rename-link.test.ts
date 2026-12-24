@@ -88,17 +88,22 @@ test('Expose safe handle rename from the current Accounts settings journey prese
     const html = render(context);
     expect(html).toContain('href="https://auth.example.test/account/rename"');
     expect(html).toContain('referrerPolicy="no-referrer"');
-    expect(html).toContain(accountId);
+    expect(html).not.toContain(accountId);
+    expect(html).toContain('data-slot="resource-details"');
     expect(html).toContain(handle ? '@alice' : m.settings_account_rename_handleless());
     expect(html).toContain(m.rwsafetymenu_confirm());
-    expect(html).toContain(m.rwsafetymenu_forward());
+    if (handle) expect(html).toContain(m.rwsafetymenu_forward());
+    else {
+      expect(html).toContain(m.settings_account_first_handle_continue());
+      expect(html).not.toContain(m.rwsafetymenu_forward());
+    }
     expect(m.rwsafetymenu_forward({}, { locale: 'en' })).toContain('30 days');
     expect(html).toContain('href="https://auth.example.test/security"');
     expect(html).toContain('href="https://auth.example.test/account/delete"');
     expect(html.indexOf('/security"')).toBeLessThan(html.indexOf('/auth/sign-out"'));
     expect(html.indexOf('/auth/sign-out"')).toBeLessThan(html.indexOf('/account/rename"'));
-    expect(html.indexOf('/account/rename"')).toBeLessThan(html.indexOf('<details'));
-    expect(html.indexOf('<details')).toBeLessThan(html.indexOf('/account/delete"'));
+    expect(html.indexOf('data-slot="settings-viewer"')).toBeLessThan(html.indexOf('/security"'));
+    expect(html.indexOf('/account/rename"')).toBeLessThan(html.indexOf('/account/delete"'));
     expect(html).not.toContain('/@');
     expect(html).not.toContain('private-website-token');
     expect(html).not.toContain('account-operations/approve');

@@ -1,10 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
-import { settingsAccountExample, type AccountSafetyExample } from '../../../kernel/fake/settings-account';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { AccountExample as Example } from './account-example';
 import { m } from '../../../paraglide/messages.js';
 import { AccountSafetyCard } from '../../../settings/account-safety';
-import { settingsContent } from '../../../settings/adapters/presentation';
 
 const meta = {
   title: 'Account/Security/Account Safety',
@@ -14,28 +12,6 @@ const meta = {
 } satisfies Meta<typeof AccountSafetyCard>;
 export default meta;
 type Story = StoryObj<typeof Example>;
-
-function Example({ scenario = 'ready' }: { scenario?: AccountSafetyExample }) {
-  const [current, setCurrent] = useState(scenario);
-  const props = settingsAccountExample(current, () => setCurrent('ready'));
-  return props.state === 'signed-out' ? (
-    <AccountSafetyCard {...props} SignInPrompt={settingsContent.SignInPrompt} />
-  ) : (
-    <AccountSafetyCard
-      {...props}
-      {...(current === 'ready'
-        ? {
-            renameAccount: {
-              accountId: '019a0000-0000-7000-8000-000000000002',
-              handle: 'reading-club',
-              available: true,
-              href: 'https://auth.example.test/account/rename',
-            },
-          }
-        : {})}
-    />
-  );
-}
 
 export const Default: Story = {
   render: () => <Example />,
@@ -97,14 +73,21 @@ export const SignedOut: Story = {
   },
 };
 
+export const SignOutUnavailable: Story = { render: () => <Example scenario="missing-csrf" /> };
+
 export const MissingCsrf: Story = {
+  tags: ['interaction'],
   render: () => <Example scenario="missing-csrf" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: m.account_sign_out() })).toBeDisabled();
     await expect(canvas.getByRole('status')).toHaveTextContent(m.settings_account_csrf_unavailable());
-    await userEvent.click(canvas.getByRole('button', { name: m.settings_reload() }));
-    await expect(canvas.getByRole('button', { name: m.account_sign_out() })).toBeEnabled();
+    const reload = canvas.getByRole('button', { name: `${m.settings_reload()}: ${m.account_sign_out()}` });
+    await expect(canvas.queryByRole('link', { name: m.settings_account_rename_continue() })).toBeNull();
+    reload.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.account_sign_out() })).toHaveFocus());
+    await expect(canvas.getByRole('link', { name: m.settings_account_rename_continue() })).toBeVisible();
     await expect(canvas.queryByRole('status')).toBeNull();
   },
 };

@@ -24,12 +24,11 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { ArrowLeft, ChevronRightIcon, CircleUserRound, FileClock } from 'lucide-react';
+import { ArrowLeft, ChevronRightIcon, FileClock } from 'lucide-react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
-import { ResourceDetails } from '../resource-details';
+import { SettingsViewer } from './settings-viewer';
 import { Alert, AlertDescription, AlertTitle } from '@rezics/ui/shadcn/alert';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { cn } from '@rezics/ui/utils';
 import {
   ContentSection,
@@ -658,7 +657,6 @@ function SettingsSections({
     owner.readCurrent() && owner.subject === page.accountId && page.renameAccount?.accountId === page.accountId
       ? page.renameAccount.handle?.trim()
       : undefined;
-  const shortId = page.accountId.length > 12 ? `…${page.accountId.slice(-8)}` : page.accountId;
   const navigation = (
     <>
       <div className="mb-3 border-b border-border pb-2">{back}</div>
@@ -680,32 +678,9 @@ function SettingsSections({
           <PageHeading>{m.settings_heading()}</PageHeading>
           {hydrated && Workspace ? <Workspace current={current.label}>{navigation}</Workspace> : null}
         </div>
-        <div
-          data-slot="settings-viewer"
-          className="flex min-w-0 flex-wrap items-center gap-2 text-sm text-muted-foreground"
-        >
-          <span className="inline-flex min-w-0 max-w-full items-center gap-2">
-            <CircleUserRound aria-hidden="true" className="size-4 shrink-0" />
-            <span className="min-w-0 wrap-anywhere">
-              {m.managed_your_account()} ·{' '}
-              <bdi dir="ltr" className="font-medium text-foreground">
-                {viewerHandle ? `@${viewerHandle}` : shortId}
-              </bdi>
-            </span>
-          </span>
-          <ResourceDetails label={m.lifecycle_account_id()}>
-            <Textarea
-              dir="ltr"
-              readOnly
-              rows={2}
-              aria-label={m.rm_admit_my_account_id()}
-              value={page.accountId}
-              className="min-h-11 max-w-md font-mono wrap-anywhere"
-              onFocus={(event) => event.currentTarget.select()}
-              onClick={(event) => event.currentTarget.select()}
-            />
-          </ResourceDetails>
-        </div>
+        {(selected !== 'account' || managedTarget !== undefined || managedSelectionUnavailable) && (
+          <SettingsViewer accountId={page.accountId} handle={viewerHandle} />
+        )}
         {hydrated && Workspace && (
           <VisibilityNavigation sections={sections} selected={selected} onSelect={selectSection} />
         )}
