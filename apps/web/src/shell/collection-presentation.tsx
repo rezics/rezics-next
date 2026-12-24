@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import type { FeedItem } from '@rezics/client';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { accountHref, collectionMemberSubjectHref, subjectHref, type SubjectHrefInput } from '../subject/subject-href';
@@ -49,11 +50,13 @@ export function CollectionPreview({
   preview,
   locale,
   collectionHref,
+  directory = false,
   subjectHrefFor,
   memberKindLabel,
 }: {
   preview: DiscoveryCard['preview'];
   locale: string;
+  directory?: boolean;
   collectionHref?: string | undefined;
   subjectHrefFor?: ((subject: SubjectHrefInput) => string) | undefined;
   memberKindLabel?: ((type: string) => string) | undefined;
@@ -63,7 +66,11 @@ export function CollectionPreview({
   return (
     <ul
       aria-label={m.discovery_collection_preview({}, options)}
-      className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm"
+      className={
+        directory
+          ? 'min-w-0 text-sm max-sm:divide-y max-sm:divide-border/60 sm:flex sm:flex-wrap sm:gap-x-5'
+          : 'flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm'
+      }
     >
       {preview.members.map(({ id, subject }) => {
         const target = { id: subject.id, label: subject.label?.value ?? '' };
@@ -78,8 +85,19 @@ export function CollectionPreview({
             data-subject-type={subject.type}
             className="min-w-0 wrap-anywhere"
           >
-            <a href={href} lang={subject.label?.language} className="text-primary underline underline-offset-4">
+            <a
+              href={href}
+              lang={subject.label?.language}
+              className={
+                directory
+                  ? 'flex min-h-11 w-full items-center justify-between gap-2 py-1 font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9'
+                  : 'text-primary underline underline-offset-4'
+              }
+            >
               <bdi>{target.label || m.subject_value_unlabelled({}, options)}</bdi>
+              {directory && (
+                <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+              )}
             </a>
             {kind ? <span className="ms-2 text-muted-foreground">{kind}</span> : null}
           </li>

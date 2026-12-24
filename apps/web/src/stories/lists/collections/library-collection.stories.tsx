@@ -587,7 +587,9 @@ export const Error: Story = {
   render: () => <PageStory visitor="Signed Out" path={`/collections/${collectionReadStoryIds.error}`} />,
   play: async (context) => {
     await pageReady(context);
-    await expect(await within(context.canvasElement).findByText(m.error_message())).toBeVisible();
+    const canvas = within(context.canvasElement);
+    await expect(await canvas.findByRole('heading', { name: m.dependency_unavailable_heading() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.status_retry() })).toBeEnabled();
     await expect(within(context.canvasElement).queryByText(m.library_collection_empty())).toBeNull();
   },
 };

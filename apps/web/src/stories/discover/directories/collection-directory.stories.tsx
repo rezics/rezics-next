@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareCollectionDirectoryContinuation } from '../../../kernel/fake/a-collection-review';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, pageReady } from '../../page';
@@ -40,5 +40,22 @@ export const Continuation: Story = {
     await userEvent.click(canvas.getByRole('link', { name: m.collection_discovery_more() }));
     await expect(await canvas.findByRole('link', { name: 'The next coastal journey' })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.collection_discovery_more() })).toBeNull();
+  },
+};
+
+export const PreviewReturn: Story = {
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await Directory.play?.(context);
+    const canvas = within(context.canvasElement);
+    const preview = canvas.getByRole('link', { name: 'A Garden for the Rain' });
+    const occurrence = preview.closest<HTMLElement>('[data-collection-member-id]')!.dataset.collectionMemberId;
+    preview.focus();
+    await userEvent.keyboard('{Enter}');
+    const back = await canvas.findByRole<HTMLAnchorElement>('link', { name: m.recording_reader_return() });
+    await expect(back.hash).toBe(`#collection-member-${occurrence}`);
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(context.canvasElement.querySelector(`#collection-member-${occurrence}`)).toHaveFocus());
   },
 };
