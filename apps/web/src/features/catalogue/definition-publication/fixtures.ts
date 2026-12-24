@@ -17,6 +17,7 @@ export type PublicationScenario =
 
 const digest = `sha256:${'ab'.repeat(32)}`;
 const previous = `sha256:${'cd'.repeat(32)}`;
+const intervening = { digest: `sha256:${'ef'.repeat(32)}`, head: 5 };
 const operations = grantedPublicationOperations();
 
 function preview(kind: PublicationPreview['kind'] = 'release'): PublicationPreview {
@@ -116,7 +117,7 @@ export function definitionPublicationFixture(scenario: PublicationScenario = 're
   let createdType = '';
   const transport: PublicationTransport = {
     open: async () =>
-      scenario === 'reconciliation' && activations ? { ...ready, current: { digest: previous, head: 5 } } : initial,
+      scenario === 'reconciliation' && activations ? { ...ready, current: intervening } : initial,
     preview: async () => {
       if (scenario === 'invalid')
         return {
@@ -128,8 +129,16 @@ export function definitionPublicationFixture(scenario: PublicationScenario = 're
       if (scenario === 'reconciliation' && activations)
         return {
           ...review,
-          current: { digest: previous, head: 5 },
-          reconciliation: { intended: digest, current: { digest: previous, head: 5 }, stale: false },
+          current: intervening,
+          comparison: {
+            addedTypes: [],
+            changedTypes: ['ex:GameExpansion'],
+            removedTypes: ['ex:TabletopPrototype', 'ex:CooperativeGame'],
+            addedProperties: [],
+            changedProperties: ['ex:recommendedAgeForIndependentPlay'],
+            removedProperties: ['ex:minimumTeamSize'],
+          },
+          reconciliation: { intended: digest, current: intervening, stale: false },
         };
       return review;
     },
