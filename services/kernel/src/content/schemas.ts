@@ -15,6 +15,7 @@ import {
   checkMediaImportRequest,
   checkMediaImportStatus,
 } from '@rezics/definitions/media-import';
+import { translationLimit } from './post-languages.ts';
 import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
 import { DocumentSnapshotSchema, type DocumentSnapshot } from '@rezics/document';
 import { t } from 'elysia';
@@ -420,10 +421,32 @@ function item() {
   }));
 }
 
+const postLanguage = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
+const translationPin = { language: postLanguage, revisionId: ContentIdSchema, sourceRevisionId: ContentIdSchema };
+const translationTitle = t.Optional(t.String({ minLength: 1, maxLength: 1024 }));
+
 /** The erased variant cannot carry authored bytes, even to an authorized reader. */
 function itemVariants<P extends TProperties>(fields: P) {
   return t.Union([
-    t.Object({ ...fields, availability: t.Literal('available'), body: document() }, closed),
+    t.Object(
+      {
+        ...fields,
+        availability: t.Literal('available'),
+        body: document(),
+        translations: t.Optional(
+          t.Object(
+            {
+              sourceLanguage: postLanguage,
+              sourceRevisionId: ContentIdSchema,
+              choices: t.Array(t.Object(translationPin, closed), { maxItems: translationLimit }),
+            },
+            closed,
+          ),
+        ),
+        translation: t.Optional(t.Object({ ...translationPin, title: translationTitle, body: document() }, closed)),
+      },
+      closed,
+    ),
     t.Object(
       {
         ...fields,
@@ -591,6 +614,9 @@ export function RevisionInputSchema() {
     t.Object(
       {
         title: t.Optional(t.String({ minLength: 1, maxLength: 1024 })),
+        translation: t.Optional(
+          t.Object({ sourceLanguage: postLanguage, language: postLanguage, title: translationTitle }, closed),
+        ),
         visibility: t.Optional(t.Union([t.Literal('published'), t.Literal('draft')])),
         body: document(),
         licence: t.Optional(licence),

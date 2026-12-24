@@ -17,10 +17,11 @@ const nativeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
 /** Recognize only the canonical shared address. The exact reader still decides availability. */
 export function isExactRevisionCitation(href: string, origin: string): boolean {
   if (!href.startsWith(origin + '/')) return false;
-  const [, locale, , postId, , revisionId] = href.slice(origin.length).split('/', 6);
+  const base = href.endsWith('#translation') ? href.slice(0, -'#translation'.length) : href;
+  const [, locale, , postId, , revisionId] = base.slice(origin.length).split('/', 6);
   if (!locale || !locales.some((value) => value === locale)) return false;
   if (!postId || !revisionId || !nativeId.test(postId) || !nativeId.test(revisionId)) return false;
-  return href === origin + exactRevisionHref({ postId, revisionId }, locale);
+  return base === origin + exactRevisionHref({ postId, revisionId }, locale);
 }
 
 /** Same-tab route intent. Immutable copy and new-tab links continue to use exactRevisionHref without a receipt. */

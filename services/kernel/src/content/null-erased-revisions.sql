@@ -15,7 +15,7 @@ WITH input AS NOT MATERIALIZED (
   LIMIT 100
 ), cleared AS (
   UPDATE content.revision r
-  SET body = NULL, body_sha256 = NULL, search_text = NULL, availability = 'erased'
+  SET body = NULL, translations = NULL, translation_body = NULL, body_sha256 = NULL, search_text = NULL, availability = 'erased'
   FROM page p CROSS JOIN input i
   WHERE r.route = i.route AND r.post_id = i.post_id
     AND (r.recorded_at, r.revision_id) >= (

@@ -168,6 +168,8 @@ export type ViewerReactionKind = (typeof REACTION_KINDS)[number];
 
 /** Erased slots retain identity without disclosing bytes or a digest of erased text. */
 type AvailablePayload = Readonly<{
+  translations?: import('./post-languages.ts').PostLanguages;
+  translation?: import('./post-languages.ts').PostTranslation;
   availability: 'available';
   body: NonNullable<StoredItemView['body']>;
   sha256: string;
@@ -280,6 +282,8 @@ type Row = {
   board_purpose: 'discussion' | 'reviews' | null;
   pin_revision?: (typeof readBoardBatch)['~reylo']['element']['pin_revision'];
   vote_citation: StoredReviewCitations;
+  translations?: AvailablePayload['translations'] | null;
+  translation_body?: Buffer | null;
   review_tag_ids?: string[];
   platform_review_tag_ids?: string[];
   title: string | null;
@@ -627,8 +631,15 @@ async function point(
   threadId = id,
   bytes = false,
   nativeEligibility = false,
+  translated = false,
 ): Promise<Row | null> {
-  const parameters = { route: route(id), id, kind, thread_id: threadId, include_body: bytes };
+  const parameters = {
+    route: route(id),
+    id,
+    kind: translated ? 'translated_revision' : kind,
+    thread_id: threadId,
+    include_body: bytes,
+  };
   const values = read.params.map((name) => parameters[name as keyof typeof parameters]);
   const dispatch = () => readChainRows(client, values);
   // Access's native eligibility producer already accounts its own verification.
@@ -2270,7 +2281,15 @@ async function disclose(
     const revision =
       erased || withheld || document?.body
         ? current.revision
-        : await point(client, 'revision', current.revision.id, threadId, true);
+        : await point(
+            client,
+            'revision',
+            current.revision.id,
+            threadId,
+            true,
+            false,
+            context.translationRevisionId === current.revision.id,
+          );
     if (!revision || revision.parent_id !== current.posts[0].id) return null;
     let item: PostEntry | null =
       erasedProof && !erasedProof.explicit && !replayAuthorizes
@@ -2564,7 +2583,14 @@ function itemView(
     document?.body ?? (canonicalBody ? recentCanonicalDocument(text!) : undefined) ?? JSON.parse(text!);
   if (document && !document.body && document.documents.size < publishedPageLimit)
     document.documents.set(document.key, body);
-  return { ...metadata, body, sha256, availability: 'available' };
+  return {
+    ...metadata,
+    body,
+    sha256,
+    availability: 'available',
+    ...(revision.translations ? { translations: revision.translations } : {}),
+    ...(revision.translation_body ? { translation: JSON.parse(revision.translation_body.toString('utf8')) } : {}),
+  };
 }
 
 function isPlaceholder(target: { readonly id: string }): target is ErasedPlaceholder {

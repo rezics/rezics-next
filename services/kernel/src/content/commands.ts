@@ -64,6 +64,7 @@ import readBoard from './read-board.sql';
 import readPublicationPolicyRow from './read-publication-policy.sql';
 import { publicationPolicyParameters, readPublicationPolicy } from './publication-policy.ts';
 import readThread from './read-thread.sql';
+import { publishTranslation, reviseOriginal, type PostLanguages, type PostTranslation } from './post-languages.ts';
 import readPost from './read-post.sql';
 import readRevision from './read-revision.sql';
 import insertThread from './create-thread.sql';
@@ -688,6 +689,8 @@ async function appendRevision(
   time: AuthoritativeTime,
   voteCitation: StoredReviewCitations = null,
   reviewTagIds: string[] = [],
+  translations: PostLanguages | null = null,
+  translation?: PostTranslation,
 ) {
   await insertRevision.run(tx, {
     route: route(value.threadId),
@@ -703,6 +706,8 @@ async function appendRevision(
     media_ids: [...mediaIds],
     vote_citation: voteCitation,
     review_tag_ids: reviewTagIds,
+    translations,
+    translation_body: translation ? Buffer.from(JSON.stringify(translation)) : null,
     transaction_id: transactionId,
     at: authoritativeTimeValue(time),
   });
@@ -1439,20 +1444,63 @@ async function writePostRevision(
       }
       const revisedBody =
         'block' in body ? await reapplySelectedBlock(tx, body, previous.head_revision_id, mediaIds) : body.body;
+      let validated = document(
+        revisedBody,
+        revision.licence === undefined ? previous.licence : revision.licence,
+        revisedSubjectIdsInput,
+      );
+      const priorLanguages = previous.translations as PostLanguages | null;
+      let translations = reviseOriginal(priorLanguages, value.revisionId, validated.snapshot);
+      let translation: PostTranslation | undefined;
+      if (revision.translation !== undefined) {
+        if (!expectedRevisionId) throw new RevisionPreconditionError();
+        if (
+          previous.visibility !== 'published' ||
+          container.current.thread.visibility !== 'published' ||
+          revision.title !== undefined ||
+          revision.visibility !== undefined ||
+          revision.licence !== undefined ||
+          revision.subjectIds !== undefined ||
+          revision.boardId !== undefined ||
+          revision.mediaIds !== undefined ||
+          revision.reviewTagIds !== undefined ||
+          revision.voteCitation !== undefined ||
+          revision.voteCitations !== undefined
+        )
+          throw new InvalidDocumentError('Translate a published Post separately from editing the original');
+        const [row] = await readRevision.run(tx, {
+          route: r,
+          thread_id: value.threadId,
+          post_id: value.itemId,
+          revision_id: expectedRevisionId,
+        });
+        if (row?.availability !== 'available' || !row.body || row.revision_restriction !== null)
+          throw new ContentNotFoundError();
+        const original = parseStoredDocument(Buffer.from(row.body).toString('utf8'));
+        if (!original) throw new ContentNotFoundError();
+        ({ translations, translation } = publishTranslation(
+          priorLanguages,
+          expectedRevisionId,
+          value.revisionId,
+          original,
+          revision.translation,
+          validated.snapshot,
+          isFirstPost,
+        ));
+        validated = document(original, previous.licence, revisedSubjectIdsInput);
+      }
       const revisedSubjectIds = await appendRevision(
         tx,
         value,
-        document(
-          revisedBody,
-          revision.licence === undefined ? previous.licence : revision.licence,
-          revisedSubjectIdsInput,
-        ),
+        validated,
         revision.boardId === undefined ? previous.board_id : revision.boardId,
         mediaIds,
         command.transactionId,
         command.time,
         currentCitation,
         revision.reviewTagIds ?? storedSubjectIds(previous.review_tag_ids),
+        translations,
+        translation,
       );
       if (
         revision.subjectIds !== undefined &&

@@ -1,3 +1,4 @@
+import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { REVIEW_TAG_LIMIT } from '@rezics/composition';
 import { checkDocument, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
@@ -348,16 +349,42 @@ function validateEdit(input: unknown): RevisePostInput {
     title = input.title;
   }
   const visibility = validateRevisionVisibility(input);
+  let translation: RevisePostInput['translation'];
+  if ('translation' in input) {
+    const choice = input.translation;
+    if (
+      !choice ||
+      typeof choice !== 'object' ||
+      !('language' in choice) ||
+      !('sourceLanguage' in choice) ||
+      typeof choice.language !== 'string' ||
+      canonicalLanguageKey(choice.language) !== choice.language ||
+      typeof choice.sourceLanguage !== 'string' ||
+      canonicalLanguageKey(choice.sourceLanguage) !== choice.sourceLanguage ||
+      choice.sourceLanguage === choice.language ||
+      ('title' in choice &&
+        (typeof choice.title !== 'string' || !choice.title.trim() || [...choice.title].length > 1024))
+    )
+      throw new Error('Invalid translation');
+    translation = {
+      language: choice.language,
+      sourceLanguage: choice.sourceLanguage,
+      ...('title' in choice && typeof choice.title === 'string' ? { title: choice.title } : {}),
+    };
+  }
   const readCurrentDiscussionTitle = 'readCurrentDiscussionTitle' in input && input.readCurrentDiscussionTitle === true;
   // The revision writer verifies the original Text bytes for a draft Subject update.
   const draft = validateDraft(input, {
     allowText:
-      visibility === 'published' || (visibility === 'draft' && subjectIds !== undefined && title === undefined),
+      !!translation ||
+      visibility === 'published' ||
+      (visibility === 'draft' && subjectIds !== undefined && title === undefined),
   });
   return {
     ...draft,
     postId,
     revisionId: input.revisionId,
+    ...(translation ? { translation } : {}),
     ...reviewCitationSelection(input),
     ...(licence === undefined ? {} : { licence }),
     ...(subjectIds === undefined ? {} : { subjectIds }),

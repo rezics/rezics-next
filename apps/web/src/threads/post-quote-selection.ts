@@ -126,7 +126,7 @@ function readQuote(frame: HTMLElement, postId: string, range: Range): string | n
     !body ||
     end.parentElement?.closest(bodySelector) !== body ||
     body.closest(frameSelector) !== frame ||
-    !body.matches('[data-slot="post-reading-frame"] > article > [data-slot="post-reading-body"] > .post-reading-body > *')
+    !body.matches('[data-slot="post-reading-frame"] > article > [data-slot="post-reading-body"].post-reading-body > *')
   )
     return null;
 

@@ -23,6 +23,8 @@ import './post-reading.css';
 type ReadingProps = Omit<ComponentProps<typeof DocumentBody>, 'footnoteNavigation'> & {
   /** A native document language/direction, independent of the interface locale. */
   documentLanguage?: string | null;
+  translationRevisionId?: string;
+  onFollowReference?: () => void;
   documentDirection?: 'ltr' | 'rtl' | 'auto';
   /** A host with its own pinned reading-position controls can keep document tools in flow. */
   pinDocumentTools?: boolean;
@@ -86,6 +88,8 @@ function ReadingVisit({
   wideVisitKey,
   tableContextLabel,
   documentLanguage,
+  translationRevisionId,
+  onFollowReference,
   documentDirection,
   pinDocumentTools = true,
   toolsHeading,
@@ -206,6 +210,14 @@ function ReadingVisit({
     <div
       ref={setRoot}
       data-slot="post-reading-body"
+      data-translation-revision={translationRevisionId}
+      onClickCapture={
+        onFollowReference
+          ? (event) => {
+              if (event.target instanceof Element && event.target.closest('a[href]')) onFollowReference();
+            }
+          : undefined
+      }
       className="post-reading-body min-w-0"
       lang={documentLanguage ?? ''}
       dir={documentDirection ?? 'auto'}

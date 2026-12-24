@@ -1453,7 +1453,12 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               session.record(sessionComponent(result.anchor));
               return result.value;
             }
-            const post = await exactPost(await containingThread(id, context), id, context, revisionId);
+            const post = await exactPost(
+              await containingThread(id, context),
+              id,
+              { ...context, translationRevisionId: revisionId },
+              revisionId,
+            );
             session.record(sessionComponent(post.anchor));
             return { post: post.value };
           }),

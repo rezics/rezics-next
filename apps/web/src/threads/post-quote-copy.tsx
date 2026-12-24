@@ -58,6 +58,13 @@ function QuoteAction({ postId, revisionId, frame, isCurrent, onQuoteReply }: Pro
     };
   }, [frame, postId, revisionId]);
 
+  function sourceHref(quote: PostQuote) {
+    const pin =
+      quote.range.startContainer.parentElement?.closest<HTMLElement>('[data-translation-revision]')?.dataset
+        .translationRevision;
+    return exactRevisionHref({ postId, revisionId: pin ?? revisionId }, getLocale()) + (pin ? '#translation' : '');
+  }
+
   function capture() {
     const element = frame.current;
     if (state === 'pending') return;
@@ -67,7 +74,7 @@ function QuoteAction({ postId, revisionId, frame, isCurrent, onQuoteReply }: Pro
     }
     const quote = capturePostQuote(element, postId);
     const origin = element.ownerDocument.location.origin;
-    const href = origin + exactRevisionHref({ postId, revisionId }, getLocale());
+    const href = quote ? origin + sourceHref(quote) : '';
     if (!quote || !isExactRevisionCitation(href, origin)) {
       setState('hidden');
       return;
@@ -109,7 +116,7 @@ function QuoteAction({ postId, revisionId, frame, isCurrent, onQuoteReply }: Pro
       manual &&
       element &&
       current.current() &&
-      manual.href === element.ownerDocument.location.origin + exactRevisionHref({ postId, revisionId }, getLocale()) &&
+      manual.href === element.ownerDocument.location.origin + sourceHref(manual.quote) &&
       quoteIsCurrent(element, postId, manual.quote, requireSelection)
     );
   }

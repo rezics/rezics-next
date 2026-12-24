@@ -429,6 +429,31 @@ contract work. Existing shared reading-card, feed and exact-reader contracts do 
   growth measurements across authored items, history, Semantic facts, labels, media and Access remain
   controller acceptance, including both complete observations, every pool/runner and examined rows/blocks.
 
+## Author translations of ordinary Posts
+
+The author can publish a translation of a published opening or reply through
+`POST /v1/posts/{id}/revisions`. Use the observed head in `If-Match`, the ordinary idempotency key,
+a Text document in `body` and `translation` containing canonical `sourceLanguage` and `language` tags.
+An opening can include a translated `translation.title`. The original document language, when declared,
+must agree with the source. Original edits, including licence and media changes, are separate commands.
+
+The revision command checks current author, container and Post access, requires a readable unrestricted
+head and takes the original from that head. The Post, licence, media, reply tree and reactions stay together.
+The original supplies the canonical body, digest and search text. The Text translation has its own links
+and marks. It cannot introduce images. Each publication stores its translated document and title just once
+on the new revision. Both erasure paths clear them with the original.
+
+An available Post's optional `translations` index holds the source language, original revision ID and
+one publishing revision and original revision per language, up to 32. Publishing another language preserves
+those anchors. Any ordinary revision advances the original, including a metadata edit. A different declared
+root language starts a new set. Republishing after review can use unchanged text.
+
+A language entry can outlive permission to read that revision. Only the ordinary exact
+`GET /v1/posts/{id}/revisions/{revisionId}` discloses the optional `translation` of that publication,
+under its own current access checks. An older translation keeps its original licence. A source edit
+never copies an older translation's title or text into the new head. Hosted chapter selections stay
+independent. See [Web reading and citation](../../../../apps/web/src/threads/README.md#post-languages).
+
 ## Native post history selection
 
 Decision: ordinary Post read access belongs to the Post and its current container/account admission, so every

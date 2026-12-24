@@ -101,7 +101,7 @@ export async function loadExactRevision(
     const opening = thread.firstPost;
     const [authors, mentions, documentMedia, rulesRealm] = await Promise.all([
       readPageAuthors(client, [revision.authorId]),
-      readDocumentMentions(client, [revision.body]),
+      readDocumentMentions(client, revision.translation ? [revision.body, revision.translation.body] : [revision.body]),
       loadRevisionDocumentMedia(client, revisionDocumentImageIds([revision]), authorization),
       readRulesRealm(client, thread.placeId, revision, authorization),
     ]);

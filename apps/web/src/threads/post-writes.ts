@@ -128,6 +128,7 @@ export async function startThreadRequest(
 }
 
 export type RevisePostInput = {
+  translation?: { language: string; sourceLanguage: string; title?: string };
   voteCitations?: VoteCitation[];
   voteCitation?: VoteCitation;
   postId: string;
@@ -191,7 +192,7 @@ export async function revisePostRequest(
         body: input.body,
         ...(input.voteCitations ? { voteCitations: input.voteCitations } : {}),
         ...(input.voteCitation ? { voteCitation: input.voteCitation } : {}),
-        mediaIds: input.mediaIds ?? [],
+        ...(input.translation ? { translation: input.translation } : { mediaIds: input.mediaIds ?? [] }),
         ...(input.licence === undefined ? {} : { licence: input.licence }),
         ...(input.subjectIds === undefined ? {} : { subjectIds: input.subjectIds }),
         ...(input.boardId === undefined ? {} : { boardId: input.boardId }),
