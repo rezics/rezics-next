@@ -738,6 +738,7 @@
   "atlas_studio_share": "Usa el mismo ID para agrupar las visitas y notas privadas de cada lector para el mismo lugar. Déjalo vacío para llevar un registro independiente.",
   "atlas_studio_sheet": "Hoja",
   "atlas_studio_sheet_events": "Eventos de esta hoja",
+  "atlas_studio_sheet_settings": "Ajustes de la hoja",
   "atlas_studio_sheet_title": "Título de la hoja",
   "atlas_studio_sheets": "Hojas",
   "atlas_studio_show_spoilers": "Mostrar marcadores de capas con spoilers",

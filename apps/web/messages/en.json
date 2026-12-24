@@ -738,6 +738,7 @@
   "atlas_studio_share": "Use the same ID on repeated locations to group each reader’s visits and private notes. Leave blank for independent progress.",
   "atlas_studio_sheet": "Sheet",
   "atlas_studio_sheet_events": "Events on this sheet",
+  "atlas_studio_sheet_settings": "Sheet settings",
   "atlas_studio_sheet_title": "Sheet title",
   "atlas_studio_sheets": "Sheets",
   "atlas_studio_show_spoilers": "Show markers on spoiler layers",

@@ -738,6 +738,7 @@
   "atlas_studio_share": "同じ場所に同じ ID を付けると読者ごとに訪問状況と非公開メモをまとめられます。個別に記録する場合は空欄にします。",
   "atlas_studio_sheet": "地図ページ",
   "atlas_studio_sheet_events": "このページのイベント",
+  "atlas_studio_sheet_settings": "ページ設定",
   "atlas_studio_sheet_title": "ページのタイトル",
   "atlas_studio_sheets": "地図一覧",
   "atlas_studio_show_spoilers": "ネタバレを含むレイヤーのマーカーを表示",

@@ -70,7 +70,15 @@ function problemText({ reason }: StudioIssue) {
   return errors[reason]();
 }
 
-function StudioEditor({ initial, reader }: { initial: StudioOrigin; reader: string }) {
+export function StudioEditor({
+  initial,
+  reader,
+  write,
+}: {
+  initial: StudioOrigin;
+  reader: string;
+  write: ReturnType<typeof useAtlasCommand>;
+}) {
   // Retain the selected revision and the head version seen on entry, even after a background refresh.
   const [origin] = useState(initial);
   const { atlas, copy } = origin;
@@ -82,7 +90,6 @@ function StudioEditor({ initial, reader }: { initial: StudioOrigin; reader: stri
   const [problem, report] = useState<StudioIssue | null>(null);
   const fields = useRef<HTMLFieldSetElement>(null);
   const failure = useRef<HTMLDivElement>(null);
-  const write = useAtlasCommand();
   useEffect(() => {
     if (write.error) failure.current?.focus();
   }, [write.error]);
@@ -165,7 +172,7 @@ function StudioEditor({ initial, reader }: { initial: StudioOrigin; reader: stri
   }
 
   return (
-    <div className="grid min-w-0 gap-4">
+    <div className="grid min-w-0 gap-3">
       {atlas ? (
         <a
           className="inline-flex w-fit max-w-full items-center gap-1 text-sm underline underline-offset-4"
@@ -191,6 +198,37 @@ function StudioEditor({ initial, reader }: { initial: StudioOrigin; reader: stri
             onChange={(e) => edit({ ...draft, title: e.currentTarget.value })}
           />
         </label>
+        <FormSection data-studio="empty" className="gap-3 sm:gap-3" aria-label={m.atlas_studio_sheets()}>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">
+              {m.atlas_studio_sheets()} · {sheets.length}/{sheetLimit}
+            </h2>
+            <PickSheets
+              sheets={sheets}
+              choose={(source) => {
+                const next = newSheet(source);
+                update({ ...definition, sheets: [...sheets, next] });
+                select({ sheet: next.key });
+              }}
+            />
+          </div>
+          {sheet ? (
+            <SheetEditor sheet={sheet} active={active} select={select} definition={definition} update={update} />
+          ) : (
+            <div className="grid min-w-0 gap-3 rounded-xl bg-muted/60 p-4 text-sm">
+              <p>{m.atlas_studio_start_help()}</p>
+              <a
+                className="inline-flex w-fit max-w-full items-center gap-2 underline underline-offset-4"
+                href={'/' + getLocale() + '/discussions/new/' + encodeURIComponent(realmId ?? PAGE_GLOBAL_CONTEXT)}
+                target="_blank"
+                rel="noopener"
+              >
+                {m.thread_new_heading()}
+                <ExternalLink aria-hidden className="size-4 shrink-0" />
+              </a>
+            </div>
+          )}
+        </FormSection>
         <div className="min-w-0 divide-y border-b">
           <NativeDisclosure
             label={
@@ -225,37 +263,6 @@ function StudioEditor({ initial, reader }: { initial: StudioOrigin; reader: stri
           </NativeDisclosure>
           <CalendarFields definition={definition} update={update} />
         </div>
-        <FormSection data-studio="empty" className="gap-3 sm:gap-3" aria-label={m.atlas_studio_sheets()}>
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-semibold">
-              {m.atlas_studio_sheets()} · {sheets.length}/{sheetLimit}
-            </h2>
-            <PickSheets
-              sheets={sheets}
-              choose={(source) => {
-                const next = newSheet(source);
-                update({ ...definition, sheets: [...sheets, next] });
-                select({ sheet: next.key });
-              }}
-            />
-          </div>
-          {sheet ? (
-            <SheetEditor sheet={sheet} active={active} select={select} definition={definition} update={update} />
-          ) : (
-            <div className="grid min-w-0 gap-3 rounded-xl bg-muted/60 p-4 text-sm">
-              <p>{m.atlas_studio_start_help()}</p>
-              <a
-                className="inline-flex w-fit max-w-full items-center gap-2 underline underline-offset-4"
-                href={'/' + getLocale() + '/discussions/new/' + encodeURIComponent(realmId ?? PAGE_GLOBAL_CONTEXT)}
-                target="_blank"
-                rel="noopener"
-              >
-                {m.thread_new_heading()}
-                <ExternalLink aria-hidden className="size-4 shrink-0" />
-              </a>
-            </div>
-          )}
-        </FormSection>
       </fieldset>
       <p className="text-sm text-muted-foreground">
         {realmId ? m.atlas_studio_realm_draft() : m.atlas_studio_personal_draft()}
@@ -285,7 +292,7 @@ function StudioEditor({ initial, reader }: { initial: StudioOrigin; reader: stri
       ) : null}
       <FormActions className="sticky bottom-0 z-10 justify-end gap-2 bg-background py-3">
         {problem ? (
-          <p className="me-auto min-w-0 flex-1 basis-52 text-sm text-destructive" role="alert">
+          <p className="me-auto min-w-0 flex-1 basis-full text-sm text-destructive sm:basis-52" role="alert">
             {problemText(problem)}
           </p>
         ) : null}
@@ -323,6 +330,11 @@ function StudioEditor({ initial, reader }: { initial: StudioOrigin; reader: stri
   );
 }
 
+function ConnectedEditor(props: { initial: StudioOrigin; reader: string }) {
+  const write = useAtlasCommand();
+  return <StudioEditor {...props} write={write} />;
+}
+
 function StudioVisit({ id, revision, copy = false, source, realmId, reader }: Props & { reader: string }) {
   const detail = useAtlasDetail(id ? { id, ...(revision !== undefined ? { revision } : {}) } : null);
   const home = useAtlasList(!id && realmId ? { scope: 'realm', realmId } : null);
@@ -354,7 +366,7 @@ function StudioVisit({ id, revision, copy = false, source, realmId, reader }: Pr
   return (
     <AuthoringDepartureBoundary>
       <PreviewScope>
-        <StudioEditor initial={{ atlas, copy, source, realmId }} reader={reader} />
+        <ConnectedEditor initial={{ atlas, copy, source, realmId }} reader={reader} />
       </PreviewScope>
     </AuthoringDepartureBoundary>
   );
@@ -366,25 +378,8 @@ export function AtlasStudio(props: Props) {
   const address = id
     ? atlasHref({ id, ...(revision !== undefined ? { revision } : {}) }, copy ? 'copy' : 'edit')
     : atlasNewHref(source, realmId);
-  const heading = copy
-    ? m.atlas_studio_copy()
-    : id
-      ? m.atlas_studio_edit()
-      : realmId
-        ? m.atlas_gallery_new_realm()
-        : m.atlas_gallery_new();
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 px-3 py-6 sm:px-6">
-      <header className="grid min-w-0 gap-2">
-        <a
-          className="inline-flex w-fit items-center gap-1 text-sm"
-          href={atlasListHref(realmId ? { realmId, scope: 'realm' } : {})}
-        >
-          <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />
-          {realmId ? m.atlas_gallery_realm() : m.atlas_gallery_title()}
-        </a>
-        <h1 className="text-2xl font-semibold">{heading}</h1>
-      </header>
+    <StudioFrame {...props}>
       {!visit.ready ? (
         <AtlasPending />
       ) : !visit.reader ? (
@@ -394,6 +389,30 @@ export function AtlasStudio(props: Props) {
       ) : (
         <StudioVisit key={JSON.stringify([visit.identity, getLocale(), address])} {...props} reader={visit.reader} />
       )}
+    </StudioFrame>
+  );
+}
+export function StudioFrame({ copy, id, realmId, children }: Props & { children: React.ReactNode }) {
+  const heading = copy
+    ? m.atlas_studio_copy()
+    : id
+      ? m.atlas_studio_edit()
+      : realmId
+        ? m.atlas_gallery_new_realm()
+        : m.atlas_gallery_new();
+  return (
+    <div className="mx-auto grid w-full min-w-0 max-w-5xl gap-4 px-3 py-6 sm:px-6">
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-semibold">{heading}</h1>
+        <a
+          className="inline-flex w-fit items-center gap-1 text-sm"
+          href={atlasListHref(realmId ? { realmId, scope: 'realm' } : {})}
+        >
+          <ChevronLeft className="size-4 rtl:rotate-180" aria-hidden />
+          {realmId ? m.atlas_gallery_realm() : m.atlas_gallery_title()}
+        </a>
+      </header>
+      {children}
     </div>
   );
 }

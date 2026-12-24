@@ -738,6 +738,7 @@
   "atlas_studio_share": "同一地点多次出现时，使用相同 ID 即可合并每位读者的到访记录和私人笔记。留空则分别记录进度。",
   "atlas_studio_sheet": "图页",
   "atlas_studio_sheet_events": "此图页的事件",
+  "atlas_studio_sheet_settings": "图页设置",
   "atlas_studio_sheet_title": "图页标题",
   "atlas_studio_sheets": "图页",
   "atlas_studio_show_spoilers": "显示剧透图层的标记",
