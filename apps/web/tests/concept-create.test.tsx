@@ -291,7 +291,10 @@ async function conceptCreateSession(options?: { token?: string; prepare?: (stora
   };
 }
 
-async function chooseType(page: Awaited<ReturnType<typeof conceptCreateSession>>, type: typeof concept | typeof scheme) {
+async function chooseType(
+  page: Awaited<ReturnType<typeof conceptCreateSession>>,
+  type: typeof concept | typeof scheme,
+) {
   const trigger = page.canvas.getByRole('combobox', { name: page.m.catalogue_create_type() });
   await chooseSelect(trigger, bundledRelease.types[type]!.labels!.en!);
   expect(selectValue(trigger)).toBe(type);
@@ -572,7 +575,7 @@ test('a remounted detour restores its acknowledged UUID, rereads it, and returns
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.identity_intake_authority_allowed()));
     await chooseTypeAndName(page, 'Recovered concept');
     await confirmIdentity(page);
-    await act(async () => page.user.click(submitButton(page)));
+    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.rw_catalogue_review() })));
     await page.waitFor(() => expect(page.host.querySelector('[data-concept-create-review]')).not.toBeNull());
     await act(async () => page.user.click(submitButton(page)));
     await page.waitFor(() => expect(page.host.textContent).toContain(createdId));
@@ -734,7 +737,7 @@ test('classification return records the admitted identity; expired handoff keeps
     await page.waitFor(() => expect(page.host.textContent).toContain(page.m.classification_create_source()));
     await chooseTypeAndName(page, 'Night');
     await confirmIdentity(page);
-    await act(async () => page.user.click(submitButton(page)));
+    await act(async () => page.user.click(page.canvas.getByRole('button', { name: page.m.rw_catalogue_review() })));
     await page.waitFor(() => expect(page.host.querySelector('[data-concept-create-review]')).not.toBeNull());
     await act(async () => page.user.click(submitButton(page)));
     await page.waitFor(() => expect(page.host.textContent).toContain(createdId));
@@ -768,7 +771,9 @@ test('classification return records the admitted identity; expired handoff keeps
     );
     await chooseTypeAndName(expiredPage, 'Kept identity');
     await confirmIdentity(expiredPage);
-    await act(async () => expiredPage.user.click(submitButton(expiredPage)));
+    await act(async () =>
+      expiredPage.user.click(expiredPage.canvas.getByRole('button', { name: expiredPage.m.rw_catalogue_review() })),
+    );
     await expiredPage.waitFor(() =>
       expect(expiredPage.host.querySelector('[data-concept-create-review]')).not.toBeNull(),
     );

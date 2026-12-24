@@ -2,7 +2,10 @@ import type { EditCreateTerm } from './create-terms-review';
 import { useCreationHost } from './creation-host/use-creation-host';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
-import { Button } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { ClassificationId } from './classification-identity';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -424,12 +427,66 @@ function ConceptCreateSessionLive({
     viewerState: state as Session,
   };
 
+  const ready =
+    currentHandoff?.phase === 'ready' &&
+    disclosedIdentity &&
+    currentHandoff.createdId === disclosedIdentity.id &&
+    currentHandoff.identity?.id === disclosedIdentity.id;
+  const returnAction = (
+    <Button className="ui-control" type="button" disabled={returnPending} onClick={() => void returnWithIdentity()}>
+      {m.classification_create_return_to_draft({}, o)}
+      <ArrowRight aria-hidden className="rtl:rotate-180" />
+    </Button>
+  );
   const createForm = (
     <CreateSubjectForm
       key={`${token ?? 'direct'}:${work.reader}`}
       locale={locale}
       session={state}
       transport={transport}
+      {...(ready && disclosedIdentity
+        ? {
+            readyReceipt: {
+              id: disclosedIdentity.id,
+              content: (href: string) => (
+                <>
+                  <p className="text-sm font-medium text-indigo-700 dark:text-indigo-300">
+                    {m.catalogue_create_created({}, o)}
+                  </p>
+                  <PageHeading>
+                    <bdi>{disclosedIdentity.label}</bdi>
+                  </PageHeading>
+                  <div className="flex flex-wrap items-center gap-x-3">
+                    {pickText(release?.types[disclosedIdentity.type]?.labels ?? {}, locale).text}
+                    <ClassificationId id={disclosedIdentity.id} peers={[]} locale={locale} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {returnAction}
+                    <a href={href} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
+                      {m.catalogue_create_open({}, o)}
+                    </a>
+                  </div>
+                  <NativeDisclosure className="border-t pt-3 text-sm" label={m.concept_create_reader_disclosure({}, o)}>
+                    <dl className="grid gap-2 py-3">
+                      <div>
+                        <dt>{m.concept_create_reader_type({}, o)}</dt>
+                        <dd>
+                          <code>{disclosedIdentity.type}</code>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>{m.concept_create_reader_bases({}, o)}</dt>
+                        <dd>
+                          <code>{disclosedIdentity.bases.join(', ') || m.concept_create_no_bases({}, o)}</code>
+                        </dd>
+                      </div>
+                    </dl>
+                  </NativeDisclosure>
+                </>
+              ),
+            },
+          }
+        : {})}
       onCreated={(result) => recordCreated(result, visitKey)}
       onNavigate={currentHandoff ? () => {} : (href) => window.location.assign(href)}
       identityIntake={identityIntake}
@@ -507,14 +564,15 @@ function ConceptCreateSessionLive({
           <h2 id={titleId} className="sr-only">
             {m.classification_create_source({}, o)}
           </h2>
-          <p className="min-w-0 flex-1 basis-64">
+          <p className="min-w-0 font-medium">
             {m.classification_create_context(
               { relation: currentHandoff.propertyLabel, source: currentHandoff.sourceLabel },
               o,
             )}
           </p>
           {currentHandoff.phase === 'creating' && !currentHandoff.createdId && !restoredAcknowledgementId && (
-            <Button className="ui-control" type="button" variant="link" onClick={() => setConfirmLeave(true)}>
+            <Button className="ui-control" type="button" variant="ghost" onClick={() => setConfirmLeave(true)}>
+              <ArrowLeft aria-hidden className="rtl:rotate-180" />
               {m.classification_create_cancel({}, o)}
             </Button>
           )}
@@ -532,7 +590,7 @@ function ConceptCreateSessionLive({
       ) : (
         createForm
       )}
-      {disclosedIdentity && (
+      {!ready && disclosedIdentity && (
         <section className="mx-auto max-w-3xl space-y-3 rounded-xl bg-muted/30 p-4">
           <h2 className="text-lg font-semibold">{m.concept_create_reader_disclosure({}, o)}</h2>
           <dl className="space-y-2">
@@ -566,24 +624,7 @@ function ConceptCreateSessionLive({
           </p>
         </div>
       )}
-      {currentHandoff &&
-        (returnReadFailure ||
-          (disclosedIdentity &&
-            currentHandoff.phase === 'ready' &&
-            currentHandoff.createdId === disclosedIdentity.id &&
-            currentHandoff.identity?.id === disclosedIdentity.id)) && (
-          <div className="mx-auto max-w-3xl px-4">
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={returnPending}
-              onClick={() => void returnWithIdentity()}
-            >
-              {m.classification_create_return_to_draft({}, o)}
-            </Button>
-          </div>
-        )}
+      {currentHandoff && returnReadFailure && <div className="mx-auto max-w-3xl">{returnAction}</div>}
       {returnPending && (
         <p role="status" className="mx-auto max-w-3xl px-4">
           {m.catalogue_create_loading({}, o)}

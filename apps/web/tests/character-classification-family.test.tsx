@@ -301,7 +301,7 @@ test('empty, one and multiple current choices keep exact names, source baselines
       );
       const fields = [...host.querySelectorAll<HTMLElement>('[data-classification-property]')];
       expect(fields).toHaveLength(2);
-      if (count) {
+      if (count > 1) {
         const first = selectTrigger(fields[0]!);
         const second = selectTrigger(fields[1]!);
         expect(first.id).not.toBe(second.id);
@@ -318,13 +318,14 @@ test('empty, one and multiple current choices keep exact names, source baselines
         }
         await chooseSelect(second, m.facts_selected_value({ number: count }));
         const statements = setup.read.public.subject.statements[property]!;
-        expect(selectValue(first)).toBe(count === 1 ? statements[0]!.id : '');
+        expect(selectValue(first)).toBe('');
+        expect(second.textContent).not.toContain(statements[count - 1]!.id);
         expect(selectValue(second)).toBe(statements[count - 1]!.id);
       } else expect(host.querySelector('[role="combobox"]')).toBeNull();
       await act(async () => button(fields[1]!, m.facts_edit_field()).click());
       expect(fields[0]!.querySelector('fieldset')).toBeNull();
       const title = fields[1]!.querySelector('h3')!;
-      const holder = fields[1]!.querySelector('h4')!;
+      const holder = fields[1]!.querySelector('[data-fact-holder]')!;
       expect(holder.textContent).toBe(m.facts_private());
       expect(holder.getAttribute('aria-describedby')).toBe(title.id);
       expect(button(fields[1]!, m.correction_submit()).disabled).toBe(count > 0);

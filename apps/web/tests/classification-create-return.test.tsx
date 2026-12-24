@@ -132,15 +132,15 @@ test('a missing classification concept returns to the exact unsent holder and re
     expect(claimClassificationReturn(crypto.randomUUID(), characterProfileId, 'reader-classification')).toBeUndefined();
     await render(editor(token!));
     expect(host.textContent).toContain(identity.id);
-    expect(host.textContent).toContain(
-      m.classification_create_created_identity({ label: identity.label, type: identity.type }),
-    );
+    expect(host.textContent).toContain(identity.label);
+    expect(host.textContent).not.toContain(identity.type);
     const target = () => host.querySelector<HTMLInputElement>('input[role="combobox"]')!;
-    expect(target().value).toBe('');
+    expect(target()).toBeNull();
     expect(button(host, m.facts_review()).disabled).toBe(true);
     expect(host.querySelector('[data-classification-review]')).toBeNull();
     await act(async () => button(host, m.classification_create_choose()).click());
     expect(target().value).toBe(identity.label);
+    expect(host.ownerDocument.activeElement).toBe(target());
     expect(button(host, m.facts_review()).disabled).toBe(false);
     expect(host.querySelector('[data-classification-review]')?.textContent).toContain(identity.label);
     expect(
@@ -228,6 +228,7 @@ test('independent classification callers keep create-missing off and a cancelled
       ),
     );
     expect(button(host, m.classification_create_missing()).disabled).toBe(false);
+    expect(host.ownerDocument.activeElement).toBe(host.querySelector('input[role="combobox"]'));
     expect(host.textContent).not.toContain(m.classification_create_choose());
     expect(readClassificationCreateHandoff(token)?.phase).toBe('returned');
   });

@@ -696,7 +696,9 @@ function AddPart({
   label,
   onAdd,
   allowItems,
+  compact = false,
 }: {
+  compact?: boolean;
   allowItems?: boolean;
   ids: readonly string[] | (() => readonly string[]);
   read: StatementFieldsRead;
@@ -724,8 +726,8 @@ function AddPart({
   if (!lazy && !choices.length) return null;
   return (
     <div data-add-part className="flex min-w-0 flex-wrap items-end gap-3">
-      <Field className="min-w-0 flex-1 basis-full sm:basis-48">
-        <FieldLabel className={labelClassName} htmlFor={selectId}>
+      <Field className={compact ? 'min-w-0 flex-1 basis-44' : 'min-w-0 flex-1 basis-full sm:basis-48'}>
+        <FieldLabel className={compact ? 'sr-only' : labelClassName} htmlFor={selectId}>
           {label}
         </FieldLabel>
         <Select
@@ -735,7 +737,9 @@ function AddPart({
           onValueChange={(nextSelectValue) => setProperty(nextSelectValue ?? '')}
         >
           <SelectTrigger className={selectClassName} id={selectId} aria-label={label}>
-            <SelectValue>{selected?.name ?? m.correction_choose({}, { locale: locale as never })}</SelectValue>
+            <SelectValue>
+              {selected?.name ?? (compact ? label : m.correction_choose({}, { locale: locale as never }))}
+            </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -754,6 +758,7 @@ function AddPart({
         type="button"
         variant="outline"
         disabled={!selected}
+        hidden={compact && !selected}
         onClick={(event) => {
           if (!selected) return;
           onAdd(selected.id, event);
@@ -775,6 +780,8 @@ export function StatementFields({
   guideReturn,
   heading: Heading = 'h2',
   valueControl,
+  classification = false,
+  pendingChoice = false,
   partControl,
   feedback,
   localDraft = false,
@@ -794,6 +801,9 @@ export function StatementFields({
   guideReturn?: string | undefined;
   partControl?: (part: SnakInput, change: (value: SnakInput['value']) => void) => ReactNode;
   valueControl?: ReactNode;
+  /** Classification supplies its own property heading, guidance and value. */
+  classification?: boolean;
+  pendingChoice?: boolean;
   heading?: 'h2' | 'h4';
   /** Make the current unsent controls removable, including the URL-first citation placeholder. */
   localDraft?: boolean;
@@ -1107,87 +1117,95 @@ export function StatementFields({
       {!referencesOnly && (
         <>
           <section {...section('fact')} className={sectionClassName}>
-            <ContentItemFrame as="div" className="min-w-0 space-y-3">
-              <ContentItemHeading level={Heading === 'h4' ? 4 : 2} className={headingClassName}>
-                {creation ? m.correction_value({}, o) : m.correction_replacement({}, o)}
-              </ContentItemHeading>
-              <p className="min-w-0 font-medium">
-                {pageText(definition?.labels, locale).text || m.subject_value_unlabelled({}, o)}
-              </p>
-              <DefinitionGuideLink
-                locale={locale}
-                field
-                address={{
-                  type: current.public.subject.type,
-                  property: draft.property.id,
-                  release: current.source?.rezics.release,
-                  returnTo: guideReturn,
-                }}
-              />
-              <p className="text-sm text-muted-foreground">
-                <DefinitionMeaning values={definition?.descriptions} locale={locale} />
-              </p>
-              {introduction ? (
-                <AboutPostFields draft={draft} locale={locale} change={change} feedback={scalarFeedback('fact')} />
-              ) : artworkSubject ? (
-                <SubjectArtworkEditor
-                  subject={artworkSubject}
-                  current={current}
-                  draft={draft}
-                  locale={locale}
-                  change={change}
-                />
-              ) : (
-                (valueControl ?? (
-                  <ScalarControl
-                    part={draft}
-                    feedback={scalarFeedback('fact')}
-                    definition={definition}
-                    read={current}
-                    locale={locale}
-                    unitLabel={unitLabel}
-                    onChange={(value) => change({ ...draft, value })}
-                  />
-                ))
-              )}
-              {draft.property.id === 'schema:contentUrl' && definition?.datatype === 'url' && (
-                <FileSourceFields
-                  locale={locale}
-                  draft={draft}
-                  allowDigest={
-                    definition.qualifiers.includes('schema:sha256') &&
-                    definition.qualifiers.includes('wdt:P3575') &&
-                    current.release.properties['schema:sha256']?.datatype === 'string' &&
-                    current.release.properties['wdt:P3575']?.units?.includes('http://www.wikidata.org/entity/Q8799') ===
-                      true
-                  }
-                  useUrl={(url) => {
-                    if (lifetime.active()) change({ ...draft, value: { type: 'value', content: url } });
-                  }}
-                  append={(parts) => {
-                    if (!lifetime.active()) return;
-                    for (const part of parts) identity(part, true);
-                    change({ ...draft, qualifiers: [...(draft.qualifiers ?? []), ...parts] });
-                  }}
-                />
-              )}
-              {!introduction && (
-                <p className="text-sm text-muted-foreground">
-                  {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
+            {classification ? (
+              valueControl
+            ) : (
+              <ContentItemFrame as="div" className="min-w-0 space-y-3">
+                <ContentItemHeading level={Heading === 'h4' ? 4 : 2} className={headingClassName}>
+                  {creation ? m.correction_value({}, o) : m.correction_replacement({}, o)}
+                </ContentItemHeading>
+                <p className="min-w-0 font-medium">
+                  {pageText(definition?.labels, locale).text || m.subject_value_unlabelled({}, o)}
                 </p>
-              )}
-            </ContentItemFrame>
+                <DefinitionGuideLink
+                  locale={locale}
+                  field
+                  address={{
+                    type: current.public.subject.type,
+                    property: draft.property.id,
+                    release: current.source?.rezics.release,
+                    returnTo: guideReturn,
+                  }}
+                />
+                <p className="text-sm text-muted-foreground">
+                  <DefinitionMeaning values={definition?.descriptions} locale={locale} />
+                </p>
+                {introduction ? (
+                  <AboutPostFields draft={draft} locale={locale} change={change} feedback={scalarFeedback('fact')} />
+                ) : artworkSubject ? (
+                  <SubjectArtworkEditor
+                    subject={artworkSubject}
+                    current={current}
+                    draft={draft}
+                    locale={locale}
+                    change={change}
+                  />
+                ) : (
+                  (valueControl ?? (
+                    <ScalarControl
+                      part={draft}
+                      feedback={scalarFeedback('fact')}
+                      definition={definition}
+                      read={current}
+                      locale={locale}
+                      unitLabel={unitLabel}
+                      onChange={(value) => change({ ...draft, value })}
+                    />
+                  ))
+                )}
+                {draft.property.id === 'schema:contentUrl' && definition?.datatype === 'url' && (
+                  <FileSourceFields
+                    locale={locale}
+                    draft={draft}
+                    allowDigest={
+                      definition.qualifiers.includes('schema:sha256') &&
+                      definition.qualifiers.includes('wdt:P3575') &&
+                      current.release.properties['schema:sha256']?.datatype === 'string' &&
+                      current.release.properties['wdt:P3575']?.units?.includes(
+                        'http://www.wikidata.org/entity/Q8799',
+                      ) === true
+                    }
+                    useUrl={(url) => {
+                      if (lifetime.active()) change({ ...draft, value: { type: 'value', content: url } });
+                    }}
+                    append={(parts) => {
+                      if (!lifetime.active()) return;
+                      for (const part of parts) identity(part, true);
+                      change({ ...draft, qualifiers: [...(draft.qualifiers ?? []), ...parts] });
+                    }}
+                  />
+                )}
+                {!introduction && (
+                  <p className="text-sm text-muted-foreground">
+                    {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
+                  </p>
+                )}
+              </ContentItemFrame>
+            )}
           </section>
           <section
             {...section('qualifiers')}
             className={sectionClassName}
             hidden={
-              ((introduction || !definition?.qualifiers.length) && !draft.qualifiers?.length) ||
+              ((pendingChoice || introduction || !definition?.qualifiers.length) && !draft.qualifiers?.length) ||
               (!!imageSubject &&
                 !(draft.qualifiers ?? []).some((part) => !artworkQualifiers.includes(part.property.id)))
             }
           >
-            <ContentItemHeading level={Heading === 'h4' ? 4 : 2} className={headingClassName}>
+            <ContentItemHeading
+              level={Heading === 'h4' ? 4 : 2}
+              className={classification && !draft.qualifiers?.length ? 'sr-only' : headingClassName}
+            >
               {m.correction_qualifiers({}, o)}
             </ContentItemHeading>
             {(draft.qualifiers ?? []).map((part, index) =>
@@ -1232,6 +1250,7 @@ export function StatementFields({
               ids={definition?.qualifiers.filter((id) => !imageSubject || !artworkQualifiers.includes(id)) ?? []}
               read={current}
               locale={locale}
+              compact={classification}
               label={m.correction_add_qualifier({}, o)}
               onAdd={(id, event) =>
                 change({
@@ -1246,11 +1265,20 @@ export function StatementFields({
           </section>
         </>
       )}
-      <section {...section('references')} className={`${sectionClassName} space-y-4`}>
-        <ContentItemHeading level={Heading === 'h4' ? 4 : 2} className={headingClassName}>
+      <section
+        hidden={pendingChoice && !draft.references.length}
+        {...section('references')}
+        className={`${sectionClassName} space-y-4`}
+      >
+        <ContentItemHeading
+          level={Heading === 'h4' ? 4 : 2}
+          className={classification && !draft.references.length ? 'sr-only' : headingClassName}
+        >
           {m.correction_references({}, o)}
         </ContentItemHeading>
-        <p className="text-sm text-muted-foreground">{m.correction_citation_hint({}, o)}</p>
+        {(!classification || !!draft.references.length) && (
+          <p className="text-sm text-muted-foreground">{m.correction_citation_hint({}, o)}</p>
+        )}
         {draft.references.map((reference, index) => (
           <fieldset
             key={identity(reference).key}

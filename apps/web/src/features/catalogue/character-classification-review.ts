@@ -4,7 +4,7 @@ import { relationHasTargetSlot, validRelationSlot } from '../../subject/relation
 import { pageText } from '../pages/shared';
 import { previewReuse, type ReusePreview, type ReuseRefusal } from './reference-reuse';
 import type { StatementInput } from './statement-editor';
-import { classificationStatementInput } from './classification-create-return';
+import { classificationStatementInput, classificationTargetUnchosen } from './classification-create-return';
 import {
   factChanged,
   factHolder,
@@ -211,6 +211,7 @@ export function classificationConfirmable(input: {
   if (!changed.length) return false;
   const fresh = changed.filter((draft) => !draft.command);
   if (input.readFailed && fresh.length) return false;
+  if (fresh.some((draft) => classificationTargetUnchosen(draft.statement))) return false;
   if (fresh.some((draft) => !input.admitted.has(draft.property))) return false;
   if (fresh.length && !input.reviewCurrent) return false;
   return true;

@@ -204,7 +204,9 @@ suite.test('an acknowledged detour resumes by UUID and returns a fresh suggestio
     status: 503,
     body: '{"title":"Reader temporarily unavailable"}',
   });
-  await reviewAndCreate(page, m.concept_create_review_title());
+  await page.getByRole('button', { name: m.rw_catalogue_review(), exact: true }).click();
+  await page.getByRole('region', { name: m.concept_create_review_title(), exact: true }).waitFor();
+  await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).click();
   const result = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
   await result.getByText(m.catalogue_create_reader_unavailable()).waitFor();
   const createdId = (await result.locator('code').innerText()).trim();
@@ -216,7 +218,7 @@ suite.test('an acknowledged detour resumes by UUID and returns a fresh suggestio
   await page.getByText(createdId, { exact: true }).waitFor({ state: 'visible' });
   expect(await creationPosts(stack, label)).toHaveLength(1);
   await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
-  await page.getByText(m.concept_create_reader_disclosure(), { exact: true }).waitFor({ state: 'visible' });
+  await page.getByText(m.concept_create_reader_disclosure(), { exact: true }).click();
   await page.getByText(label, { exact: true }).waitFor({ state: 'visible' });
   await page.getByText('skos:Concept', { exact: true }).waitFor({ state: 'visible' });
   await page.getByText('schema:Thing', { exact: true }).waitFor({ state: 'visible' });

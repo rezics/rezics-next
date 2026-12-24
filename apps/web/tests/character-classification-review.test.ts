@@ -138,6 +138,19 @@ test('confirm waits for a current review, blocks unread or withdrawn new intent,
       readFailed: false,
     }),
   ).toBe(false);
+  const missing = structuredClone(keywords);
+  missing.statement.value = { type: 'value', content: '' };
+  missing.statement.references = [
+    { parts: [{ property: { id: 'schema:url' }, value: { type: 'value', content: 'https://example.org/night' } }] },
+  ];
+  expect(
+    classificationConfirmable({
+      drafts: [missing],
+      reviewCurrent: true,
+      admitted: new Set(['schema:keywords']),
+      readFailed: false,
+    }),
+  ).toBe(false);
   const sealed = {
     ...keywords,
     command: { id: read.public.subject.id, key: 'same-key', statement: keywords.statement },

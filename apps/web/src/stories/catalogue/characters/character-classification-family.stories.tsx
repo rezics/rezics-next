@@ -185,18 +185,25 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof Example>;
 
+function picker(canvasElement: HTMLElement) {
+  return canvasElement.querySelector<HTMLInputElement>('[data-slot="entity-picker"] input[role="combobox"]')!;
+}
+
 async function edit(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: m.facts_edit_field() }));
   await expect(canvas.getByText(m.facts_private())).toBeVisible();
-  await expect(canvas.getByRole('heading', { level: 4, name: m.correction_replacement() })).toBeVisible();
   return canvas;
 }
 async function change(canvasElement: HTMLElement) {
   const canvas = await edit(canvasElement);
-  const input = canvas.getByRole('textbox', { name: m.correction_value() });
+  const input = picker(canvasElement);
   await userEvent.clear(input);
-  await userEvent.type(input, otherConcept);
+  await userEvent.type(input, 'Another');
+  const option = await within(canvasElement.ownerDocument.body).findByRole('option', {
+    name: /Another classification/,
+  });
+  await userEvent.click(option);
   await userEvent.click(canvas.getByRole('button', { name: m.correction_submit() }));
   return canvas;
 }
@@ -319,7 +326,7 @@ export const AddValue: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.facts_add_value() }));
-    await expect(canvas.getByRole('textbox', { name: m.correction_value() })).toHaveValue('');
+    await expect(picker(canvasElement)).toHaveValue('');
   },
 };
 export const ExactReview: Story = {
@@ -337,7 +344,7 @@ export const UncertainRetry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await change(canvasElement);
     const retry = await canvas.findByRole('button', { name: m.correction_retry() });
-    await expect(canvas.getByRole('textbox', { name: m.correction_value() })).toBeDisabled();
+    await expect(picker(canvasElement)).toBeDisabled();
     await readable(canvasElement, 390);
     await userEvent.click(retry);
     await expect(await canvas.findByText(m.correction_proposed())).toBeVisible();
@@ -352,7 +359,7 @@ export const IndependentInstances: Story = {
     await expect(choices[0]!.id).not.toBe(choices[1]!.id);
     await chooseSelectValue(choices[1]!, '00000000-0000-4000-8000-000000000801');
     await userEvent.click(canvas.getAllByRole('button', { name: m.facts_edit_field() })[1]!);
-    await expect(canvas.getByRole('textbox', { name: m.correction_value() })).toHaveValue(otherConcept);
+    await expect(picker(canvasElement)).toHaveValue('Another classification');
     await expectSelectValue(canvas.getByRole('combobox', { name: m.facts_choose_value() }), '');
   },
 };
@@ -360,13 +367,13 @@ export const ValidTargetFiltering: Story = {
   args: { count: 0, long: true },
   play: async ({ canvasElement }) => {
     await edit(canvasElement);
-    const input = canvasElement.querySelector<HTMLInputElement>('[data-slot="entity-picker"] input')!;
+    const input = picker(canvasElement);
     await userEvent.type(input, 'classification');
     const document = within(canvasElement.ownerDocument.body);
     await document.findByRole('option');
     await expect(document.queryByRole('option', { name: /An ineligible work/ })).toBeNull();
     await userEvent.keyboard('{ArrowDown}{Enter}');
-    await expect(within(canvasElement).getByRole('textbox', { name: m.correction_value() })).toHaveValue(otherConcept);
+    await expect(input).toHaveValue('Complete supplied classification name — '.repeat(12));
   },
 };
 export const LongNamesAndEvidence: Story = {

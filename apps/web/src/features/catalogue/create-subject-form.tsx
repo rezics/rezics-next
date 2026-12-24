@@ -192,6 +192,7 @@ function CreateSubjectFormLive({
   transport,
   onNavigate,
   profile,
+  readyReceipt,
   onAcknowledged,
   onCreated,
   navigation,
@@ -200,6 +201,7 @@ function CreateSubjectFormLive({
   restoredAcknowledgementId,
   recoveryOnly = false,
 }: {
+  readyReceipt?: { id: string; content: (href: string) => ReactNode };
   profile?: {
     title: string;
     scope: string;
@@ -483,7 +485,8 @@ function CreateSubjectFormLive({
   const identityKey = identityIntentKey(identityInput, identityRevision, identityIntake?.viewerKey ?? '');
   const identityConfirmed = !directIdentityIntake || (!!identityKey && identityConfirmation?.key === identityKey);
   const draftDisabled = directIdentityIntake ? locked : disabled;
-  const showDraft = !directDirectory || (!!directoryType && !specializedCreatePath);
+  const boundConcept = !!typeAdmission && profile?.scope === 'concept-create';
+  const showDraft = directDirectory ? !!directoryType && !specializedCreatePath : !boundConcept || !!type;
   const needsReview = (directoryMode || !!profile?.review) && (!itemReview || itemReview.stale);
   // Retrying an uncertain command needs its original identity, even while definitions are unavailable.
   const definitionsFailed =
@@ -658,7 +661,7 @@ function CreateSubjectFormLive({
     const intent =
       activation?.owner === lifetime
         ? beginOutcomeIntent(activation.opener)
-        : directDirectory && needsReview && submitter instanceof HTMLElement
+        : (directDirectory || boundConcept) && needsReview && submitter instanceof HTMLElement
           ? beginOutcomeIntent(submitter)
           : null;
     running.current = true;
@@ -846,13 +849,17 @@ function CreateSubjectFormLive({
     confirmed: !!created,
     isActive: () => lifetime.active() && !confirmed.current,
   };
+  const receipt =
+    created && createdReader?.state === 'ready' && readyReceipt?.id === created.id
+      ? readyReceipt.content(createdReader.href)
+      : null;
   return (
     <article
       ref={article}
       className="mx-auto min-w-0 w-full max-w-3xl space-y-5 text-foreground [overflow-wrap:anywhere] sm:space-y-6"
     >
       {navigation ? navigation(departure) : <CreateSubjectLifetime {...departure} />}
-      {!profile?.hideHeading && !recoveryOnly && (
+      {!profile?.hideHeading && !recoveryOnly && !receipt && (
         <header className="space-y-2">
           <PageHeading>{profile?.title ?? m.catalogue_create_title({}, options)}</PageHeading>
           {!created && (!directDirectory || !directoryType) && (
@@ -879,43 +886,51 @@ function CreateSubjectFormLive({
           ref={outcome}
           tabIndex={-1}
           role="status"
-          className="space-y-4 rounded-xl bg-muted/30 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6"
+          className={
+            receipt
+              ? 'space-y-4 focus-visible:outline-2 focus-visible:outline-ring'
+              : 'space-y-4 rounded-xl bg-muted/30 p-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-6'
+          }
         >
-          <p className="font-medium">{m.catalogue_create_created({}, options)}</p>
-          <p className="min-w-0 break-all">
-            {m.people_profile_created_id({}, options)} <code className="select-all">{created.id}</code>
-          </p>
-          {!createdReader ? (
-            <Button className="ui-control" type="button" disabled aria-busy="true">
-              <LoaderCircle aria-hidden className="motion-safe:animate-spin" />
-              {m.catalogue_create_open({}, options)}
-            </Button>
-          ) : createdReader.state === 'ready' ? (
-            <a href={createdReader.href} className={buttonVariants({ className: 'ui-control' })}>
-              {m.catalogue_create_open({}, options)}
-            </a>
-          ) : (
+          {receipt ?? (
             <>
-              <p>
-                {createdReader.state === 'concealed'
-                  ? m.catalogue_create_concealed({}, options)
-                  : createdReader.state === 'stale'
-                    ? m.catalogue_create_reader_stale({}, options)
-                    : createdReader.state === 'denied'
-                      ? m.catalogue_create_reader_denied({}, options)
-                      : m.catalogue_create_reader_unavailable({}, options)}
+              <p className="font-medium">{m.catalogue_create_created({}, options)}</p>
+              <p className="min-w-0 break-all">
+                {m.people_profile_created_id({}, options)} <code className="select-all">{created.id}</code>
               </p>
-              <Button
-                className="ui-control"
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={(event) =>
-                  void openCreated(event.detail === 0 && event.nativeEvent.isTrusted, event.currentTarget)
-                }
-              >
-                {m.catalogue_retry_loading_result({}, options)}
-              </Button>
+              {!createdReader ? (
+                <Button className="ui-control" type="button" disabled aria-busy="true">
+                  <LoaderCircle aria-hidden className="motion-safe:animate-spin" />
+                  {m.catalogue_create_open({}, options)}
+                </Button>
+              ) : createdReader.state === 'ready' ? (
+                <a href={createdReader.href} className={buttonVariants({ className: 'ui-control' })}>
+                  {m.catalogue_create_open({}, options)}
+                </a>
+              ) : (
+                <>
+                  <p>
+                    {createdReader.state === 'concealed'
+                      ? m.catalogue_create_concealed({}, options)
+                      : createdReader.state === 'stale'
+                        ? m.catalogue_create_reader_stale({}, options)
+                        : createdReader.state === 'denied'
+                          ? m.catalogue_create_reader_denied({}, options)
+                          : m.catalogue_create_reader_unavailable({}, options)}
+                  </p>
+                  <Button
+                    className="ui-control"
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={(event) =>
+                      void openCreated(event.detail === 0 && event.nativeEvent.isTrusted, event.currentTarget)
+                    }
+                  >
+                    {m.catalogue_retry_loading_result({}, options)}
+                  </Button>
+                </>
+              )}
             </>
           )}
         </section>
@@ -986,7 +1001,9 @@ function CreateSubjectFormLive({
                 ) {
                   event.preventDefault();
                   keyboardActivation.current = null;
-                  const matches = event.currentTarget.querySelector<HTMLButtonElement>('#create-label-0-matches button');
+                  const matches = event.currentTarget.querySelector<HTMLButtonElement>(
+                    '#create-label-0-matches button',
+                  );
                   if (matches && !matches.disabled) {
                     matches.focus();
                     matches.click();
@@ -1162,7 +1179,7 @@ function CreateSubjectFormLive({
                     </Select>
                   </>
                 )}
-                <FieldDescription id="create-type-help" className="empty:hidden">
+                <FieldDescription id="create-type-help" className={boundConcept ? 'sr-only' : 'empty:hidden'}>
                   {type && (
                     <DefinitionMeaning
                       text={selectedType?.description}
@@ -1174,6 +1191,13 @@ function CreateSubjectFormLive({
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                   {type ? (
                     <ResourceDetails label={m.catalogue_creation_technical_details({}, options)} locale={locale}>
+                      {boundConcept && (
+                        <DefinitionMeaning
+                          text={selectedType?.description}
+                          language={profile?.descriptionLanguage?.(type) ?? selectedType?.descriptionLanguage}
+                          locale={locale}
+                        />
+                      )}
                       <dl className="flex min-w-0 flex-col gap-1 py-2">
                         <dt>{m.catalogue_creation_type_id({}, options)}</dt>
                         <dd>
@@ -1391,7 +1415,13 @@ function CreateSubjectFormLive({
                       item={itemReview.item}
                       descriptor={itemReview.descriptor}
                       facts={itemReview.facts ?? genericFacts}
-                      editableTargets={new Set(draftDisabled ? [] : ['create-type', ...genericFacts.map((fact) => `generic-fact-${fact.holder}`)])}
+                      editableTargets={
+                        new Set(
+                          draftDisabled
+                            ? []
+                            : ['create-type', ...genericFacts.map((fact) => `generic-fact-${fact.holder}`)],
+                        )
+                      }
                       factTargets={itemReview.factTargets ?? {}}
                       locale={locale}
                       stale={itemReview.stale}
@@ -1492,7 +1522,10 @@ function CreateSubjectFormLive({
                   name={itemReview && !itemReview.stale ? undefined : rows[0]?.label}
                   detail={
                     directIdentityIntake && !identityConfirmed ? (
-                      <a href="#create-label-0-matches" className="inline-flex min-h-11 items-center text-primary underline">
+                      <a
+                        href="#create-label-0-matches"
+                        className="inline-flex min-h-11 items-center text-primary underline"
+                      >
                         {m.identity_intake_heading({}, options)}
                       </a>
                     ) : needsReview && !uncertain ? (
@@ -1524,7 +1557,7 @@ function CreateSubjectFormLive({
                         : m.catalogue_create_saving({}, options)
                       : uncertain
                         ? m.catalogue_create_retry({}, options)
-                        : directDirectory && needsReview
+                        : (directDirectory || boundConcept) && needsReview
                           ? m.rw_catalogue_review({}, options)
                           : m.catalogue_create_submit({}, options)}
                     {!busy && !uncertain && needsReview && <ArrowRight aria-hidden className="rtl:rotate-180" />}

@@ -527,24 +527,31 @@ recovery. Target creation, relationship proposal, acceptance, and Context select
 
 ## Browser flow: missing classification concept
 
-An editable, unsealed classification holder on Character, Screen, Add-on, or StoryArc changed-set review can search
-an existing Concept first. When the field admits a released Concept Type and the target is still unchosen, **Create a
-missing classification concept** opens the shared Concept creator. Album and Manga classification remain on their
-owners. Decision: correction drafts project the admitted selected rank losslessly through a local classification
-statement copy; global statement-input creation stays normal-rank.
+Character, Screen, Add-on and StoryArc share a classification editor. Album and Manga keep their own workflows.
+Show each field once. An existing selection leads with its name and a compact ID. One selected source needs
+no second selector. With several sources the user chooses which statement to edit or proposes another value.
+An edited statement keeps its original rank. A new statement starts at normal rank.
 
-The visit is a private in-memory handoff bound to the source subject, property, stable holder, original statement,
-private draft (rank, qualifiers, grouped references, inclusion), current release digest, current reader, and unchosen
-target. The URL carries only a local token. Cross-reader, expired, altered-property, reused, and arbitrary UUID tokens
-cannot authorize a return or a write. Context names the work or character and field; it copies no labels, facts,
-provider aliases, or evidence.
+An editable, unsealed draft can search for a subject by name. When the field admits a released Concept Type
+and the target is empty, **Create a concept** opens the Concept creator. Name the source and field together.
+Carry only the local token in the URL. The private handoff binds the reader, source, property, stable holder,
+original statement, release digest and unchosen target to the draft, including rank, qualifiers, grouped
+references and inclusion. It copies no labels, facts, aliases or evidence into the new Concept.
+A different reader, expired or reused token, changed property or arbitrary UUID cannot authorize a return or write.
 
-Return shows the created readable UUID, label, and Type and requires **Choose this concept** before filling the
-unchosen target. A target edited meanwhile, a sealed, succeeded, or uncertain holder, withdrawn metadata, or an
-unadmitted created Type blocks a fresh write without discarding entered evidence and without creating another concept.
-Cancellation restores the original private draft and sends no classification command. After a deliberate choice, the
-existing changed-set review and independent native candidate writer remain in force. Creating or reading a Concept is
-not proposal, acceptance, adoption, or work publication.
+After creation, lead with the readable name and return action. Keep the exact Type and bases available for
+inspection. On return, place the new Concept in the empty field’s position with **Use in draft** and **Skip**.
+Keep authored evidence visible. When names coincide, show the current selection alongside the offer. Supply
+the other disclosed IDs to the shared identifier control so matching ends remain distinguishable. Inspection
+and copy always use the complete ID. Choosing fills only the private draft. Skipping or cancelling restores
+the picker without proposing anything. An edited target, sealed, succeeded or uncertain draft, withdrawn
+metadata or newly inadmissible Type blocks a fresh write and preserves entered evidence.
+
+Compare current and proposed values side by side where both fit. Keep qualifiers, citations and exceptional
+ranks with their value. Evidence alone keeps a draft in the comparison, with submission blocked until the
+contributor supplies the missing value. Returning to the field requires another review. Each proposal has its own result.
+Selection and publication remain separate actions. Revisit **Missing keyword draft** and **Same name keyword**
+in the Concept creation catalogue with the name Night.
 
 ## Browser flow: add-ons and expansions
 
