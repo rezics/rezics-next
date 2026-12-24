@@ -221,7 +221,7 @@ test('The complete author erasure caller retires private admission command callb
     await ui.click(ui.m.author_erasure_check_again());
     await ui.flush();
     expect(admissionReads).toBe(2);
-    expect(ui.button(ui.m.author_erasure_confirm()).disabled).toBe(true);
+    expect(ui.host.textContent).not.toContain(ui.m.author_erasure_confirm());
     currentAdmission.resolve({ kind: 'current', authorId: authorA, mayErase: true });
     await ui.flush();
     await ui.confirm();
@@ -349,8 +349,8 @@ for (const replacement of ['equal', 'invalidate', 'fetch'] as const) {
       await replace();
       admission.resolve({ kind: 'current', authorId: authorA, mayErase: true });
       await ui.flush();
-      await ui.confirm();
-      expect(ui.button(ui.m.author_erasure_confirm()).disabled).toBe(true);
+      expect(ui.host.textContent).toContain(ui.m.author_erasure_admission_unavailable());
+      expect(ui.host.textContent).not.toContain(ui.m.author_erasure_confirm());
       await ui.click(ui.m.author_erasure_check_again());
       await ui.confirm();
       await ui.click(ui.m.author_erasure_confirm());

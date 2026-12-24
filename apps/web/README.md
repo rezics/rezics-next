@@ -3090,23 +3090,18 @@ does not spend the refresh budget. Each manual check reads the same ID once; no 
 total, percentage, automatic enqueue retry or client workflow restoration is involved. Native Content alone restores
 the initiating account and checks each cleanup step. Rendering is constant in the three supplied counters.
 
-Review the integrated source through these story pairs, using the ordinary `phone390`/`desktop1280` viewport and
-light/dark globals. Pages wrap the same delivered regions in `AppShell`, which supplies the sole page main:
+Review the mounted journey in Community / Authoring / Author Erasure Page. Open More actions after the reply
+composer. Current Admission Available and Enqueue Lost Response lead to the receipt. The latter keeps a draft
+through an exact retry. Current Admission Denied and Current Admission Unavailable separate refusal from an
+unknown permission. Running Counters reaches manual refresh. Compare Terminal Permission Denial with Completed
+and Unavailable Read. A readable receipt links to the source by ID because the opening title may have been erased.
+An inaccessible read shows no source link or counters.
 
-- `pages-community-author-erasure--current-admission-available` / `patterns-community-author-erasure--current-admission-available`
-- `pages-community-author-erasure--current-admission-denied` / `patterns-community-author-erasure--current-admission-denied`
-- `pages-community-author-erasure--current-admission-unavailable` / `patterns-community-author-erasure--current-admission-unavailable`
-- `pages-community-author-erasure--enqueue-lost-response` / `patterns-community-author-erasure--enqueue-lost-response`
-- `pages-community-author-erasure--running-counters` / `patterns-community-author-erasure--running-counters`
-- `pages-community-author-erasure--terminal-permission-denial` / `patterns-community-author-erasure--terminal-permission-denial`
-- `pages-community-author-erasure--completed` / `patterns-community-author-erasure--completed`
-
-The stories use isolated wire illustrations for admission, lost response, counters and terminal outcomes; they do not
-establish native authority or physical cleanup. The lost-response play retains the actual thread composer, retries
-the same intent and opens the queued operation. The running play reaches the bounded manual check without a total.
-`tests/author-erasure.test.ts` adds focused generated-client, session/CSRF, denial, current-source, counter validation,
-refresh-bound and presentation cases. Native, acceptance, browser and visual proof remain deferred under the current
-minimal verification contract. No screenshots are produced by this slice.
+The stories simulate admission, acknowledgement and status reads. After completion, Back to thread mounts
+the same discussion with erased placeholders and no original title or bodies. Only a native read can establish
+the actual result and current thread visibility. The fixtures cannot establish authorization or physical cleanup.
+The author-erasure tests cover generated-client calls, session and CSRF checks, refusal, counters, refresh
+bounds and recovery of the original intent.
 
 ### Realm appearance and rules
 

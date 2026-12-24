@@ -1,4 +1,3 @@
-import { ResourceDetails } from '../resource-details';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { QueryClientContext } from '@tanstack/react-query';
@@ -379,16 +378,17 @@ export function AuthorErasureOperationPage({
   const counters = operation?.done && operation.response ? operation.response : operation?.metadata;
   const manual = !automatic || remaining === 0 || !operation;
   return (
-    <article className="mx-auto w-full min-w-0 max-w-3xl space-y-6" data-slot="author-erasure-operation">
+    <article
+      className="mx-auto w-full min-w-0 max-w-2xl space-y-5 [overflow-wrap:anywhere]"
+      data-slot="author-erasure-operation"
+    >
       <header className="space-y-2">
-        <p className="break-words text-sm font-medium text-muted-foreground">{m.author_erasure_operation_label()}</p>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{m.author_erasure_operation_title()}</h1>
-        <p className="max-w-prose break-words text-muted-foreground">{m.author_erasure_scope()}</p>
       </header>
       <section className="min-w-0" aria-labelledby="erasure-status">
-        <ContentItemFrame as="div" data-slot="content-item-frame" className="min-w-0 space-y-5 p-5 sm:p-7">
+        <ContentItemFrame as="div" data-slot="content-item-frame" className="min-w-0 space-y-4 border-t pt-5">
           <div className="flex min-w-0 items-center gap-3" role="status" aria-live="polite">
-            <Icon aria-hidden="true" className="size-6 shrink-0 text-muted-foreground" />
+            <Icon aria-hidden="true" className="size-6 shrink-0" />
             <ContentItemHeading id="erasure-status" level={2} className="min-w-0 break-words text-xl font-semibold">
               {title}
             </ContentItemHeading>
@@ -410,61 +410,64 @@ export function AuthorErasureOperationPage({
             </p>
           ) : null}
           {counters && operation ? (
-            <dl className="grid min-w-0 grid-cols-1 gap-5 border-y border-border py-5 sm:grid-cols-3">
+            <dl className="grid min-w-0 gap-2 border-y border-border py-4 sm:grid-cols-3 sm:gap-4">
               {[
                 [m.author_erasure_processed(), counters.processedPosts],
                 [m.author_erasure_revisions(), counters.erasedRevisions],
                 [m.author_erasure_steps(), operation.metadata.steps],
               ].map(([label, value]) => (
-                <div key={label} className="space-y-1">
+                <div key={label} className="flex min-w-0 items-baseline justify-between gap-3 sm:block">
                   <dt className="text-sm text-muted-foreground">{label}</dt>
-                  <dd className="text-2xl font-semibold tabular-nums">{value}</dd>
+                  <dd className="min-w-0 text-lg font-semibold tabular-nums sm:text-xl">{value}</dd>
                 </div>
               ))}
             </dl>
           ) : null}
-          {counters && operation ? (
-            <ResourceDetails label={m.author_erasure_interface_count_details()} className="text-sm leading-relaxed">
-              <p className="mt-2 max-w-prose break-words text-muted-foreground">
-                {m.author_erasure_interface_count_details_copy()}
-              </p>
-            </ResourceDetails>
+          {counters && stage !== 'completed' ? (
+            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+              {m.author_erasure_interface_count_details_copy()}
+            </p>
           ) : null}
           {operation && !operation.done ? (
             <p className="max-w-prose break-words text-sm leading-relaxed text-muted-foreground">
               {manual ? m.author_erasure_manual() : m.author_erasure_bounded_refresh()}
             </p>
           ) : null}
-          {manual && !operation?.done ? (
-            <Button
-              variant="outline"
-              className="ui-control text-left"
-              disabled={pending || checking || !canManuallyRead}
-              onClick={() => {
-                visit.stopAutomatic();
-                void visit.refresh('manual');
-              }}
-            >
-              {pending ? m.author_erasure_checking() : m.author_erasure_check_again()}
-            </Button>
-          ) : null}
-          {operation ? (
-            <a
-              className={buttonVariants({
-                variant: 'ghost',
-                className: 'ui-control text-left',
-              })}
-              href={threadLocation(getLocale(), { id: operation.metadata.threadId, title: null })}
-            >
-              <ArrowLeft aria-hidden="true" />
-              {m.author_erasure_back_thread()}
-            </a>
-          ) : null}
+          <div className="flex flex-wrap items-center gap-2">
+            {manual && !operation?.done ? (
+              <Button
+                variant="outline"
+                className="ui-control text-left"
+                disabled={pending || checking || !canManuallyRead}
+                onClick={() => {
+                  visit.stopAutomatic();
+                  void visit.refresh('manual');
+                }}
+              >
+                {pending ? m.author_erasure_checking() : m.author_erasure_check_again()}
+              </Button>
+            ) : null}
+            {operation ? (
+              <a
+                className={buttonVariants({
+                  variant: 'outline',
+                  className: 'ui-control text-left',
+                })}
+                href={threadLocation(getLocale(), { id: operation.metadata.threadId })}
+              >
+                <ArrowLeft aria-hidden="true" />
+                {m.author_erasure_back_thread()}
+              </a>
+            ) : null}
+          </div>
         </ContentItemFrame>
       </section>
-      <p className="max-w-prose break-words text-sm leading-relaxed text-muted-foreground">
-        {m.author_erasure_irreversible()}
-      </p>
+      {operation ? (
+        <footer className="space-y-2 border-t pt-4 text-sm leading-relaxed text-muted-foreground">
+          <p>{m.author_erasure_scope()}</p>
+          {!operation.done ? <p>{m.author_erasure_irreversible()}</p> : null}
+        </footer>
+      ) : null}
     </article>
   );
 }
