@@ -23,7 +23,11 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 ## Parallel ownership
 
-Give one owner the user's goal, the real constraints and a starting point. Distinguish requirements from
+For ongoing product work, keep a named owner for each active product area across batches. Give them the
+user's goal, product decisions, the real constraints and a starting point. They choose priorities, direct
+independent work in their area, fix shared causes and follow through on every affected journey. Send
+cross-area decisions, ready revisions and publication needs to the integrating manager. Reuse the same
+owner for the next issue in the area. Distinguish requirements from
 suggestions. The owner can replace the proposed design, remove steps or supply a missing capability when
 the user's path calls for it. They own affected callers, fixtures, stories and guidance through integration.
 
@@ -49,7 +53,8 @@ the combined behavior and handles shared translations. Send [questions](#worker-
 
 ## Visible dispatch and continuity
 
-Keep the current conversation responsible for the whole experience. Use subagents for independent journeys
+Keep product direction, cross-area conflicts, integration and publication with the manager.
+Keep priorities, design and acceptance with the product owner. Use subagents for independent journeys
 that can proceed with the context in the brief. Include relevant user decisions, examples and affected paths.
 Open a separate native chat when the maintainer needs to follow that work independently or the assignment
 requires a dedicated desktop session. Reuse the owner and conversation for follow-ups.
@@ -60,7 +65,8 @@ check evidence.
 [Routed profiles](efficiency.md#operating-discipline)
 
 Before releasing a worker with unfinished work, [hand off the next step](ownership.md#continuation-after-a-checkpoint).
-Close the lane on verified acceptance or a maintainer scope change.
+Close completed worktrees independently of the product assignment. Keep the current priorities, decisions
+and next open issue with the product owner across worktrees.
 
 ## Worker questions
 

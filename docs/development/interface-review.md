@@ -1,6 +1,6 @@
 # Interface review
 
-Assign one [complete journey](delivery.md#parallel-ownership) at a time. Start with the
+Keep [complete journeys](delivery.md#parallel-ownership) with the product area owner across batches. Start with the
 [frontend design skill](../../.agents/skills/rezics-frontend-design/SKILL.md). Use the
 [product scope](../scope.md), owner document and current source. Follow a problem across the host,
 shared controls, data contract and examples as far as its cause. Preserve current access boundaries.
@@ -38,7 +38,13 @@ title per group. A batch can be short at a group boundary. New titles join the e
 The first visit favors a settled example over a loading screen. When a draw still lands on a transient
 state or an isolated control, open its populated caller alongside it. On later visits, try another state
 while any remain.
-Shared UI examples belong with their callers. Interaction-only checks stay out of the draw.
+Shared UI participates in the rotation. Inspect a real caller with each component. Interaction-only checks stay
+out of the draw.
+
+To include callers and entry points in the same batch, pass the TSV from [the source inventory](#trace-routes-and-callers)
+as the second argument after the draw size. The draw lists caller leads for each story and separately samples
+a route without a detected example. Verify these leads against current source. A story helper or a dynamic path
+can hide an existing example. A route stays with its product owner alongside their other findings.
 
 Treat the grouping as a lead. A rename can create a fresh ticket, a broad section can hide multiple
 decisions and two sections can share a destination. Follow each pick to the mounted entry, action and

@@ -14,40 +14,70 @@ async function load<T>(path: string): Promise<T> {
   if (!response.ok) throw new Error(path + ' ' + response.status);
   return (await response.json()) as T;
 }
-type Story = { id: string; name: string; title: string; type: string; tags?: string[] };
-type Picked = { catalogue: string; journey: string; id: string; title: string; name: string; url: string };
+type Story = { id: string; name: string; title: string; type: string; importPath: string; tags?: string[] };
+type Picked = Pick<Story, 'id' | 'name' | 'title'> & {
+  catalogue: string;
+  journey: string;
+  url: string;
+  source: string;
+  callers?: string[];
+};
+type RouteLead = { source: string; route: string; owner: string };
+const callers = new Map<string, string[]>();
+const routes: RouteLead[] = [];
+const inventory = process.argv[3];
+if (inventory) {
+  const [header, ...rows] = readFileSync(inventory, 'utf8').trimEnd().split('\n');
+  const fields = header!.split('\t');
+  for (const name of ['source', 'route', 'owner', 'kind', 'example leads', 'other caller samples']) {
+    if (!fields.includes(name)) throw new Error('Expected a design-inventory TSV with ' + name);
+  }
+  for (const row of rows) {
+    const columns = row.split('\t');
+    const field = (name: string) => columns[fields.indexOf(name)] ?? '';
+    const source = field('source');
+    if (field('kind') === 'story' && field('other caller samples'))
+      callers.set(source, field('other caller samples').split(' '));
+    if (field('kind') === 'component' && field('route') && !field('example leads'))
+      routes.push({ source, route: field('route'), owner: field('owner') });
+  }
+}
 const readBuild = () => load<{ commit: string }>('build.json');
 const build = await readBuild();
 if (!build.commit) throw new Error('Missing Storybook revision');
 const candidates: Picked[] = [];
 await Promise.all(
-  catalogueSources
-    .filter((c) => c.id !== 'ui')
-    .map(async ({ id: catalogue }) => {
-      const base = catalogue === 'web' ? '' : catalogue + '/';
-      const index = await load<{ entries: Record<string, Story> }>(base + 'index.json');
-      const stories = Object.values(index.entries).filter(
-        (s) => s.type === 'story' && !s.tags?.includes('interaction') && (!s.tags || s.tags.includes('dev')),
-      );
-      if (!stories.length) throw new Error('Empty catalogue ' + catalogue);
-      for (const { id, title, name } of stories) {
-        const journey = catalogue + '/' + title.split('/').slice(0, 2).join('/');
-        candidates.push({
-          catalogue,
-          journey,
-          id,
-          title,
-          name,
-          url: origin + base + 'iframe.html?viewMode=story&id=' + id,
-        });
-      }
-    }),
+  catalogueSources.map(async ({ id: catalogue, workspace }) => {
+    const base = catalogue === 'web' ? '' : catalogue + '/';
+    const index = await load<{ entries: Record<string, Story> }>(base + 'index.json');
+    const stories = Object.values(index.entries).filter(
+      (s) => s.type === 'story' && !s.tags?.includes('interaction') && (!s.tags || s.tags.includes('dev')),
+    );
+    if (!stories.length) throw new Error('Empty catalogue ' + catalogue);
+    for (const { id, title, name, importPath } of stories) {
+      const journey = catalogue + '/' + title.split('/').slice(0, 2).join('/');
+      const source = join(workspace, importPath);
+      candidates.push({
+        source,
+        callers: callers.get(source),
+        catalogue,
+        journey,
+        id,
+        title,
+        name,
+        url: origin + base + 'iframe.html?viewMode=story&id=' + id,
+      });
+    }
+  }),
 );
 if ((await readBuild()).commit !== build.commit) throw new Error('Deployment changed. Retry.');
 
 // New groups of stories join the least-drawn set automatically.
 const files = readdirSync(dir).filter((f) => /^draw-\d+\.json$/.test(f));
-const history: Picked[] = files.flatMap((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')).draw);
+const batches: { draw: Picked[]; routeLead?: RouteLead }[] = files.map((f) =>
+  JSON.parse(readFileSync(join(dir, f), 'utf8')),
+);
+const history = batches.flatMap((batch) => batch.draw);
 // First cover distinct page titles. A new state of one page should not displace an unseen page.
 const page = (item: Picked) => item.catalogue + '/' + item.title;
 const visits = Map.groupBy(history, page);
@@ -62,6 +92,10 @@ const minimum = Math.min(...Array.from(eligible.keys(), previousCount));
 const pool = Array.from(eligible.keys()).filter((key) => previousCount(key) === minimum);
 
 const choose = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)]!;
+const routeVisits = Map.groupBy(batches, (batch) => batch.routeLead?.source);
+const routeCount = (route: RouteLead) => routeVisits.get(route.source)?.length ?? 0;
+const leastVisited = Math.min(...routes.map(routeCount));
+const routeLead = routes.length ? choose(routes.filter((route) => routeCount(route) === leastVisited)) : undefined;
 const group = (key: string) => (key.startsWith('web/') ? key.split('/')[1]! : key.split('/')[0]!);
 const draw: Picked[] = [];
 const used = new Set<string>();
@@ -98,7 +132,7 @@ const path = join(dir, 'draw-' + (Math.max(0, ...files.map((file) => Number(file
 writeFileSync(
   path,
   JSON.stringify(
-    { build, pass: pass + 1, titles: pages.size, remainingTitles: unseen.length - draw.length, draw },
+    { build, pass: pass + 1, titles: pages.size, remainingTitles: unseen.length - draw.length, routeLead, draw },
     null,
     2,
   ) + '\n',
