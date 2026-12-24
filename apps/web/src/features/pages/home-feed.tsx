@@ -527,7 +527,7 @@ export function HomeFeed({
               </a>
               {stream === 'following' && onSelect ? (
                 <Button className="ui-control" variant="outline" disabled={busy} onClick={() => onSelect('home')}>
-                  {m.home_feed_discovery({}, options)}
+                  {m.home_switch_to_home({}, options)}
                 </Button>
               ) : null}
             </>

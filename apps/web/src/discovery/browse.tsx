@@ -137,16 +137,16 @@ export function BrowseByType({ occupations, heading }: { occupations: Occupation
           heading={m.literary_reader_explore()}
           items={[
             {
-              title: m.following_kind_zone(),
+              title: m.discover_zones(),
               icon: Compass,
               href: root + '/zones',
-              all: { label: m.zone_directory_heading(), href: root + '/zones?view=all' },
+              all: { label: m.discover_zone_directory(), href: root + '/zones?view=all' },
             },
             {
-              title: m.following_kind_realm(),
+              title: m.discover_realms(),
               icon: Boxes,
               href: root + '/realms/directory',
-              all: { label: m.realm_directory_heading(), href: root + '/realms/directory?view=all' },
+              all: { label: m.discover_realm_directory(), href: root + '/realms/directory?view=all' },
             },
             { title: m.board_directory_discussion(), icon: MessagesSquare, href: root + '/discussions' },
             { title: m.following_kind_collection(), icon: Folders, href: root + '/collections' },
