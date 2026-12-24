@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
 import recorded from '../../../kernel/recorded/definitions-release.json';
 import { relationDefinitions } from '../../../subject/relations';
@@ -236,8 +236,13 @@ function FamiliesJourney({ entry = 'series' }: { entry?: 'series' | 'adaptation'
 }
 
 async function destination(canvas: HTMLElement, target: string, name: string) {
-  const region = canvas.querySelector<HTMLElement>(`[data-work-action="browse"]:has(a[href*="/subjects/${target}/"])`)!;
-  const link = within(region).getByRole('link', { name: (text) => text.startsWith(name + ' · ') });
+  const link = await waitFor(() => {
+    const region = canvas.querySelector<HTMLElement>(
+      `[data-work-action="browse"]:has(a[href*="/subjects/${target}/"])`,
+    );
+    if (!region) throw new Error(`Missing related work ${name} (${target})`);
+    return within(region).getByRole('link', { name: (text) => text.startsWith(name + ' · ') });
+  });
   await expect(link).toBeVisible();
   return link;
 }
