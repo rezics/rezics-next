@@ -95,7 +95,7 @@ export function homeFeedItemPresentation(
     railPlacement: 'below',
     className: cn(
       'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-3 wrap-anywhere sm:py-4 [&_[data-content-item-slot=title]]:text-pretty [&_[data-content-item-slot=title]]:font-bold',
-      '@max-[22rem]/content-item:[&_[data-slot=feed-action-bar]]:gap-x-1 [&_[data-slot=vote-control]]:bg-transparent',
+      '@max-[22rem]/content-item:[&_[data-slot=feed-action-bar]]:gap-x-1',
       visual &&
         '@min-[32rem]/content-item:[&_[data-content-item-slot=visual]]:row-span-2 @min-[32rem]/content-item:[&_:has(>[data-content-item-slot=actions])]:col-auto',
       leadWork

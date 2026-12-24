@@ -393,7 +393,7 @@ function ActionVisit({
       data-slot="feed-action-bar"
       className={cn(
         'relative z-10 flex w-full min-w-0 flex-wrap items-center',
-        comment ? 'gap-x-1 gap-y-0.5 [&_[data-slot=vote-control]]:bg-transparent' : 'gap-x-3 gap-y-2',
+        comment ? 'gap-x-1 gap-y-0.5' : 'gap-x-3 gap-y-2',
       )}
     >
       {reaction || unavailableReaction ? (

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, screen, userEvent, within } from 'storybook/test';
@@ -9,11 +9,16 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 
 import { conversationDiscussion, conversationDiscussionReplies } from '../../kernel/fake/board-conversation';
+import { prepareFavoriteChoices } from '../../kernel/fake/favorite-defaults';
+import { likeVisit } from '../../stories/support/like-visit';
+import { setStoryRequestContext, storySessionCsrfToken } from '../../../.storybook/react-start';
 import { threadLocation, threadCommentsHref } from '../../threads/thread-href';
 import { documentText } from '@rezics/document';
 
 const post = conversationDiscussionReplies[0]!;
 const postHref = () => threadLocation(getLocale(), conversationDiscussion, undefined, post.id);
+const discussionHref = () => threadCommentsHref(threadLocation(getLocale(), conversationDiscussion));
+const reader = likeVisit(false);
 
 function PreparedCard({
   signedIn = true,
@@ -36,24 +41,39 @@ function PreparedCard({
     postId: post.id,
     title: conversationDiscussion.title ?? m.threads_untitled(),
     href: postHref(),
-    reader: signedIn ? 'prepared-reader' : null,
+    reader: signedIn ? reader.accountId : null,
     origin: { key: 'prepared', isCurrent: () => true },
   };
-  const client = useMemo(() => {
-    const value = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    value.setQueryData(
+  const client = useMemo(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }), []);
+  useLayoutEffect(() => {
+    setStoryRequestContext({
+      visitor: signedIn ? 'Signed In' : 'Signed Out',
+      accountId: signedIn ? reader.accountId : undefined,
+      url: card.href,
+    });
+    const releaseReader = signedIn ? reader.prepareFixture() : undefined;
+    const releaseFavorites = signedIn ? prepareFavoriteChoices(conversationDiscussion.id) : undefined;
+    client.setQueryData(
       ['session'],
       signedIn
-        ? { state: 'signed-in', subject: 'prepared-reader', csrfToken: 'prepared-csrf' }
+        ? { state: 'signed-in', subject: reader.accountId, csrfToken: storySessionCsrfToken() }
         : { state: 'signed-out', subject: null, csrfToken: null },
     );
-    return value;
-  }, [signedIn]);
+    return () => {
+      releaseFavorites?.();
+      releaseReader?.();
+      client.clear();
+    };
+  }, [card.href, client, signedIn]);
   const reaction = useMemo<FeedReaction>(() => {
     let value: 'upvote' | 'downvote' | null = voted ? 'upvote' : null;
+    const counts = () => ({
+      upvote: (countInspection ? 1234567890123 : 8) + Number(value === 'upvote'),
+      downvote: (countInspection ? 1234567890130 : 2) + Number(value === 'downvote'),
+    });
     return {
       target: { kind: 'post', id: post.id },
-      counts: countInspection ? { upvote: 1234567890123, downvote: 1234567890130 } : { upvote: 8, downvote: 2 },
+      counts: counts(),
       value,
       preparedTransport: {
         change: async ({ data }) => {
@@ -63,7 +83,7 @@ function PreparedCard({
         },
         read: async () => ({
           ok: true as const,
-          counts: { upvote: value === 'upvote' ? 9 : 8, downvote: value === 'downvote' ? 3 : 2 },
+          counts: counts(),
           value,
         }),
       },
@@ -87,11 +107,8 @@ function PreparedCard({
             href={card.href}
             signedIn={signedIn}
             reaction={unavailable ? undefined : reaction}
-            {...(countInspection ? { replyCount: 987654321012 } : {})}
-            reply={{
-              href: countInspection ? threadCommentsHref(threadLocation(locale, conversationDiscussion)) : card.href,
-              public: true,
-            }}
+            replyCount={countInspection ? 987654321012 : conversationDiscussionReplies.length}
+            reply={{ href: discussionHref(), public: true }}
             layout="engagement"
           >
             <ThreadCardSave {...card} />
@@ -110,7 +127,8 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: 'Cast a vote, open the original reply or copy its address. Vote results are local to this example.',
+        component:
+          'Vote on a post, read the discussion or save the post to a collection. Changes stay in this example.',
       },
     },
   },
@@ -129,7 +147,13 @@ export const VoteAndReplyInteraction: Story = {
       'aria-pressed',
       'true',
     );
-    await expect(canvas.getByRole('link', { name: m.thread_posts_heading() })).toHaveAttribute('href', postHref());
+    const count = new Intl.NumberFormat(getLocale(), { notation: 'compact' }).format(
+      conversationDiscussionReplies.length,
+    );
+    await expect(canvas.getByRole('link', { name: m.board_thread_replies({ count }) })).toHaveAttribute(
+      'href',
+      discussionHref(),
+    );
     await expect(canvas.getByRole('button', { name: m.favorites_save() })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.report_more() }));
     await expect(await screen.findByText(m.thread_reading_share())).toBeVisible();

@@ -179,6 +179,7 @@
 
   --color-brand: var(--brand);
   --color-rating: var(--rating);
+  --color-vote-up: var(--vote-up);
   --color-vote-down: var(--vote-down);
 
   --color-border: var(--border);
@@ -408,7 +409,8 @@
 
   /* Names custom components already use, pointed at official tokens. */
   --rating: var(--foreground);
-  --vote-down: var(--muted-foreground);
+  --vote-up: color-mix(in oklab, var(--brand) 92%, var(--foreground));
+  --vote-down: var(--destination);
   --success: var(--foreground);
   --success-foreground: var(--background);
   --info: var(--muted-foreground);
@@ -564,6 +566,27 @@
   @apply aria-invalid:border-destructive aria-invalid:ring-[3px] aria-invalid:ring-destructive/20;
   @apply dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40;
   @apply [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4;
+}
+
+/* Keep a 32px action surface inside the reserved 44px touch target. */
+@utility ui-action-pill {
+  @apply relative isolate rounded-full;
+
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background-color: var(--action-fill, var(--muted));
+    pointer-events: none;
+  }
+
+  @media (width < 48rem), (pointer: coarse) {
+    &::before {
+      inset-block: 6px;
+    }
+  }
 }
 
 /* Use the same minimum sizes as Maia buttons. These roles also fit translated labels

@@ -23,6 +23,22 @@ export type ReactionKind = (typeof reactionKinds)[number];
 export const voteKinds = ['upvote', 'downvote'] as const;
 const isVoteArrow = (kind: ReactionKind) => voteKinds.some((arrow) => arrow === kind);
 
+function VoteArrow({ down, pressed }: { down: boolean; pressed: boolean }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 16 16"
+      className={cn('size-4', down && 'rotate-180')}
+      fill={pressed ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinejoin="round"
+    >
+      <path d="M8 1.25 1.25 8h3.6v6.5h6.3V8h3.6L8 1.25Z" />
+    </svg>
+  );
+}
+
 export interface ReactionLabels {
   upvote: string;
   downvote: string;
@@ -426,22 +442,25 @@ export const Reactions = (props: ReactionsProps) => {
   const downvotes = countFor('downvote');
   const score = upvotes === undefined || downvotes === undefined ? undefined : upvotes - downvotes;
   const voteArrow = (kind: (typeof voteKinds)[number]) => {
-    const Icon = reactionIcons[kind];
     const pressed = shown.value === kind;
+    const icon = <VoteArrow down={kind === 'downvote'} pressed={pressed} />;
     const count = countFor(kind);
     const name = count === undefined ? labels[kind] : `${labels[kind]} ${formatExactCount(props.locale, count)}`;
-    const className = cn(
-      buttonVariants({ variant: pressed ? 'secondary' : 'ghost', size: 'icon-sm' }),
-      !readOnly && 'ui-touch-target',
-      pressed && pressedClass,
+    const variant = pressed && !pill ? 'secondary' : 'ghost';
+    const arrowClass = cn(
+      (!readOnly || pill) && 'ui-touch-target',
+      pill
+        ? 'rounded-full hover:bg-foreground/10 hover:text-inherit focus-visible:border-transparent focus-visible:ring-0 focus-visible:-outline-offset-4 focus-visible:outline-2 focus-visible:outline-current dark:hover:bg-foreground/10'
+        : pressed && pressedClass,
     );
+    const className = cn(buttonVariants({ variant, size: 'icon-sm' }), arrowClass);
     return readOnly ? (
       <span role="img" aria-label={name} className={className} data-slot="reaction-vote-button">
-        <Icon aria-hidden className={cn(pill && 'size-4', pressed && 'fill-current')} />
+        {icon}
       </span>
     ) : signedOut ? (
       <a href={signInHref} aria-label={name} className={className} data-slot="reaction-vote-button">
-        <Icon aria-hidden className={cn(pill && 'size-4', pressed && 'fill-current')} />
+        {icon}
       </a>
     ) : (
       <Button
@@ -449,13 +468,13 @@ export const Reactions = (props: ReactionsProps) => {
         aria-label={name}
         aria-pressed={pressed}
         data-slot="reaction-vote-button"
-        className={cn('ui-touch-target', pressed && pressedClass)}
+        className={arrowClass}
         disabled={selectionDisabled || !admittedKinds(props.allowedKinds).includes(kind)}
         onClick={() => select(kind)}
         size="icon-sm"
-        variant={pressed ? 'secondary' : 'ghost'}
+        variant={variant}
       >
-        <Icon aria-hidden className={cn(pill && 'size-4', pressed && 'fill-current')} />
+        {icon}
       </Button>
     );
   };
@@ -471,13 +490,18 @@ export const Reactions = (props: ReactionsProps) => {
       {votes ? (
         <div
           data-slot="vote-control"
-          className={cn('inline-flex items-center', pill && 'rounded-full bg-muted text-foreground')}
+          className={cn(
+            'inline-flex items-center',
+            pill && 'ui-action-pill text-foreground',
+            pill && shown.value === 'upvote' && '[--action-fill:var(--vote-up)] text-background',
+            pill && shown.value === 'downvote' && '[--action-fill:var(--vote-down)] text-background',
+          )}
         >
           {voteArrow('upvote')}
           <output
             aria-label={score === undefined ? labels.votesUnavailable : formatAccessibleCount(props.locale, score)}
             aria-live="polite"
-            className={cn('text-center font-semibold tabular-nums', pill ? 'text-xs' : 'min-w-8 px-1 text-sm')}
+            className={cn('text-center font-semibold tabular-nums', pill ? 'min-w-3 text-xs' : 'min-w-8 px-1 text-sm')}
           >
             {score === undefined ? '—' : formatCount(props.locale, score)}
           </output>
@@ -579,10 +603,7 @@ export const Reactions = (props: ReactionsProps) => {
                   <Button
                     aria-label={name}
                     aria-pressed={pressed}
-                    className={cn(
-                      'ui-control-sm w-full justify-start py-1 text-start',
-                      pressed && pressedClass,
-                    )}
+                    className={cn('ui-control-sm w-full justify-start py-1 text-start', pressed && pressedClass)}
                     disabled={selectionDisabled || !admittedKinds(props.allowedKinds).includes(kind)}
                     key={kind}
                     onClick={() => select(kind)}

@@ -17,7 +17,7 @@ Add interactions to the relevant story and extend the selection when a new file 
 
 Tests run in a private network namespace that holds only loopback, so changes to the host's network interfaces cannot interrupt browser requests. Run one test file with `bun run test <file>` to use the same isolation. Run `bun run test:stories:slow-frames` after changing a story or an editor or overlay component: it delays every animation frame by 400 ms, which reproduces the failures a loaded host causes.
 
-The logo red (`--brand`) marks identity and never colors text or controls. Use Neutral `--primary` for primary actions. Reserve `text-destination` for navigational cues alongside weight, an underline or an icon. Source Serif 4 sets the cover placeholder's title and Work titles marked inside documents; titles in rows, cards and page headings use Manrope. Fonts are self-hosted, with locale CJK fallbacks, and theme selection belongs on `<html>` without a script: `.dark` or `.light` is explicit, and no class follows the system preference. Mark the logo with `fill-brand` or `stroke-brand`, never `text-brand`.
+The logo red (`--brand`) marks identity and highlights rating graphics. Use Neutral `--primary` for primary actions. Reserve `text-destination` for navigational cues alongside weight, an underline or an icon. Source Serif 4 sets the cover placeholder's title and Work titles marked inside documents; titles in rows, cards and page headings use Manrope. Fonts are self-hosted, with locale CJK fallbacks, and theme selection belongs on `<html>` without a script: `.dark` or `.light` is explicit, and no class follows the system preference. Mark the logo with `fill-brand` or `stroke-brand`.
 
 ## shadcn components
 
@@ -311,8 +311,11 @@ UI supplies their generic primitives and does not import or re-export the editor
 
 ## Content feedback
 
-Decision: vote presentations keep every admitted reaction in a compact smile-plus picker with the caller's accessible
-React label and the compact control size; chip presentations retain the text trigger and all pressed states use the official primary.
+The vote pill presents two directions and a single net score. The reader’s current choice fills its arrow
+and colors the group with `--vote-up` (derived from brand red) or `--vote-down` (destination blue).
+The score can have either sign in either state. Unselected groups use the same neutral surface as adjacent
+actions. The visible surface stays compact while each touch target has its own reserved space.
+Other admitted reactions use the labelled smile-plus picker. Chips retain the text trigger and primary selection.
 
 `Reactions`, `ContentActions`, `ReportDialog` and the rating components use the shared `Menu` for choices and overflow actions, with shadcn primitives for buttons, confirmations, dialogs, fields, textareas, sliders and badges.
 
