@@ -113,8 +113,8 @@ test('the public header names the curator and only reports supplied totals', asy
   expect(hero.querySelector('h1')?.textContent).toBe(recording.collection.title);
   expect(hero.textContent).toContain(recording.collection.curator.displayName);
   expect(hero.textContent).toContain(m.library_visibility_public());
-  expect(hero.textContent).not.toContain(m.library_member_count({ count: 0 }));
-  expect(hero.textContent).not.toContain(m.library_member_count({ count: page.members.length }));
+  expect(hero.textContent).not.toContain(m.library_collection_item_count({ count: 0 }));
+  expect(hero.textContent).not.toContain(m.library_collection_item_count({ count: page.members.length }));
   const buttons = Array.from(
     hero.querySelectorAll('button'),
     (button) => button.getAttribute('aria-label') ?? button.textContent,
@@ -125,7 +125,7 @@ test('the public header names the curator and only reports supplied totals', asy
   const known = renderedDocument(await render({ ...page, title, memberCount: 4 }));
   expect(known.querySelector('h1')?.textContent).toBe(title);
   expect(known.querySelector('[data-slot=collection-hero]')?.textContent).toContain(
-    m.library_member_count({ count: 4 }),
+    m.library_collection_item_count({ count: 4 }),
   );
 });
 

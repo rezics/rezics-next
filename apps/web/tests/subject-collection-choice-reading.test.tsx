@@ -118,7 +118,7 @@ test('received destination: exact supplied facts, missing projections and delibe
   const first = await inspect();
   expect(details().textContent).toContain(m.library_destination_curator_unavailable());
   expect(details().textContent).toContain(m.library_destination_visibility_unknown());
-  expect(details().textContent).toContain(m.library_destination_member_count({ count: 0 }));
+  expect(details().textContent).toContain(m.library_collection_item_count({ count: 0 }));
   expect(details().textContent).not.toContain('owner');
   expect(window.document.activeElement?.textContent).toBe('Same name');
   await click(button(m.library_destination_close(), details()));
@@ -228,7 +228,7 @@ test('presentation/outcome: explicit GET without scripts, localized compact read
       });
       const trigger = await inspect();
       expect(details().querySelector('h4')?.textContent).toBe(title);
-      expect(details().textContent).toContain(m.library_destination_member_count({ count: 17 }));
+      expect(details().textContent).toContain(m.library_collection_item_count({ count: 17 }));
       expect(details().textContent).toContain(m.library_destination_public());
       expect(details().textContent).toContain(m.library_destination_choose());
       expect(window.document.activeElement).toBe(details().querySelector('h4'));

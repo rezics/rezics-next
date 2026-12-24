@@ -269,7 +269,7 @@ test('collection header presents the linked curator identity and readable count 
   const owner = hero.querySelector('a[href="/en/@ada"]');
   expect(owner?.textContent).toContain('Ada Lovelace');
   expect(owner?.textContent).toContain('@ada');
-  expect(hero.textContent).toContain(m.library_member_count({ count: 2 }));
+  expect(hero.textContent).toContain(m.library_collection_item_count({ count: 2 }));
   expect(hero.textContent).toContain(m.library_collection_updated());
   expect(hero.querySelector('time')?.dateTime).toBe(stamp);
   expect(hero.textContent).not.toContain(m.library_collection_add_items());

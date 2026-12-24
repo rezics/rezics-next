@@ -1,3 +1,4 @@
+import { collectionItemCount } from '../../../shell/collection-item-count';
 import { defaultReader } from '../../../subject/reader';
 import type { ProfileReading } from '../../../accounts/public-profile/reader-presentation/adapter';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -456,7 +457,7 @@ export const RecordedContributions: Story = {
       await titleDestination(row, collection.title, `${prefix}/collections/${encodeURIComponent(collection.id)}`);
       await expect(within(row).getAllByRole('link')).toHaveLength(1);
       await expect(row.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(
-        m.agent_collection_items({ count: collection.memberCount }),
+        collectionItemCount(collection.memberCount),
       );
       if (collection.description)
         await expect(row.querySelector('[data-content-item-slot="preview"]')).toHaveTextContent(collection.description);
@@ -492,7 +493,7 @@ export const TitleFallbacksAndWithheldCollections: Story = {
       await expect(view.queryByRole('link')).toBeNull();
       await expect(row.querySelector('a, [role="link"], [aria-hidden="true"]')).toBeNull();
       await expect(row.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(
-        m.agent_collection_items({ count: collection.memberCount }),
+        collectionItemCount(collection.memberCount),
       );
       if (collection.description)
         await expect(row.querySelector('[data-content-item-slot="preview"]')).toHaveTextContent(collection.description);
