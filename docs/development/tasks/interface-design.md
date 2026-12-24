@@ -48,6 +48,7 @@ to the remaining inventory. Retain a reproducible reference and an adverse examp
 
 Each owner keeps a local task record outside disposable worktrees with the source, entry, decision, destination,
 return, visual observations, next change, evidence and unresolved gaps. Inspect the actual images before
-and after each change. Repeat when the candidate still has a concrete issue. Walk the interaction and have a
-second reader critique the result without the author's explanation. Distinguish fixture evidence from native
+and after each change. Repeat when the candidate still has a concrete issue. The journey owner walks the interaction and
+owns acceptance. Ask an independent reader to challenge consequential or unsettled decisions. The manager
+checks interactions between owners and follows up on contradictory evidence. Distinguish fixture evidence from native
 state, persistence and release qualification. Reopen unresolved findings with the same owner.

@@ -25,6 +25,10 @@ to keep the journey, evidence and next observation available to the next session
 - Walk through the choice on the mounted interface. Check keyboard focus, narrow touch layout, cancellation,
   failure recovery and return as relevant. Reopen candidate images beside the same baseline. Record a specific
   observation, its consequence and the next decision. Fix remaining problems at the owner and repeat.
-- Hand the task and unlabeled candidate images to an independent reader for major changes. Ask them to
+- Own the decision, visual acceptance and limitations of your journey. Choose a representative example
+  that exposes its important choices. Populate long lists through a real page boundary. Use the shared
+  Storybook view with simulated host capabilities when it answers the question. Check the native host
+  when the uncertainty concerns a host boundary such as clipboard permission or window focus.
+- For consequential or disputed decisions, give an independent reader the task and unlabeled images. Ask them to
   identify the object and next action before reading your reasoning. Resolve discrepancies with a new
   observation. Keep open issues, unmounted paths and missing native evidence explicit.

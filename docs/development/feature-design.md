@@ -39,8 +39,11 @@ on cards, detail pages and replies.
 
 Use the [shared disclosure controls](../../packages/ui/README.md#form-fields) for content that opens in place.
 Place **More** after the last visible item in a short list. Expand in place and keep **Less** after the final
-item. Omit the control when the list fits. When people need a separate view for grouping, qualifiers or
-pagination, link **More** directly to that view. A trailing chevron can mark a destination.
+item. Omit the control when the list fits. When the section has its own destination, link its heading
+directly, with a visible directional cue and its count when useful. Avoid repeating the destination in a
+second “View all” link. Keep independent actions like writing a review separate. If a long preview would
+push the rest of the page away, let readers scroll inside the preview, reach every item by keyboard or
+touch and open the full page from the heading. A short preview needs no extra scroll container.
 
 ### Resource link previews
 
@@ -74,6 +77,25 @@ Match the reference viewport when comparing control order and geometry.
    replacement. Show a real use under the component's product name in Storybook.
 4. **Review across pages.** Name the component and callers. Exercise the motivating states through two real
    entry points and check that both receive the change while retaining their own data and navigation.
+
+## Search and order
+
+On a page with one main searchable list, the [header search](../../apps/web/src/search/README.md#page-presets)
+starts on that list. Name the scope before typing, including in the compact trigger. On a book’s Reviews page
+search the reviews for that book. On its overview a search has several plausible targets. Use the wider
+scope there, and reserve local inputs for distinct jobs such as choosing one exact work to add to a list.
+Keep one composer for each job. Make leaving the scope for a site search deliberate. Keep private queries,
+suggestions and history within their admitted context.
+
+Search the complete matching set. Retain compatible filters and order, restart pagination on change and
+restore the committed search on return. Retire stale requests when the list, identity or permission changes.
+An in-page find over loaded items must say what it covers.
+
+Show the current order and its control where readers start scanning a feed. Offer orders that answer a
+real reading question, such as finding newly published reviews versus returning to an active discussion.
+Apply order before pagination, with a stable tie-breaker. Keep the order on return. A short preview may
+open the full feed with the selected order. Preserve a fixed sequence when reordering would change its
+meaning, such as a reply chain or a curated reading order.
 
 ## Keep loaded content visible during updates
 

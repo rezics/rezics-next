@@ -83,9 +83,11 @@ rendering, review or integration is behind. Resolve shared issues once at their 
    context. Check overlay focus and return, consequential states and long or unavailable data where relevant.
 3. **Refine.** Reopen the revised screen and walk the decision. Keep a short history of findings, rejected
    attempts and the observation that resolved each one. Update the next action after every discovery.
-4. **Challenge.** For substantial work, give another reader the task, starting state and images before the
-   rationale. Hide round labels when comparing. Can they identify the target, predict the effect and recover?
-   Send specific discrepancies to the same owner. Review the correction and the integrated journey.
+4. **Challenge.** The owner decides if the evidence supports the change. Use independent readers for a
+   disputed hierarchy, consequential choice or shared contract. Give them the task, starting state and
+   images before the rationale. Can they identify the target, predict the effect and recover? Send
+   discrepancies to the same owner. At integration, exercise the handoff or interaction between changes
+   that the individual owners could not observe.
 5. **Hand off.** Record the revision, story IDs, context, images, interactions actually performed, open limits
    and next owner. Keep Storybook, mounted native evidence and [release qualification](release.md) distinct.
    Put lasting decisions and representative states at their product owners. Leave temporary evidence local.
