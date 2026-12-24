@@ -133,6 +133,7 @@
       <select id="size" aria-label="Viewport"></select>
       <select id="first" aria-label="First round"></select
       ><select id="second" aria-label="Compare with"></select>
+      <label id="view-choice"><input type="checkbox" id="view-only" checked /> Visible screen</label>
       <label><input type="checkbox" id="hide-rounds" /> Blind comparison</label>
     </section>
   </header>
@@ -152,7 +153,8 @@
       main = document.querySelector('main');
     $('heading').textContent = ' / ' + journey;
     $('warnings').hidden = !issues.length;
-    document.querySelector('summary').textContent = issues.length + ' capture notices';
+    document.querySelector('summary').textContent =
+      issues.length + (issues.length === 1 ? ' capture notice' : ' capture notices');
     for (const issue of issues) {
       const li = document.createElement('li');
       li.textContent = issue;
@@ -180,16 +182,24 @@
       const rounds = scenes.get(scene.value);
       main.replaceChildren();
       const pair = flipped && second.value ? [second, first] : [first, second];
-      for (const [index, select] of pair.entries()) {
-        const f = rounds.find((r) => r.round === select.value);
-        if (!f) continue;
+      const matching = pair.map((select) => rounds.find((r) => r.round === select.value)).filter(Boolean);
+      const available = matching.every((frame) => frame.screen);
+      $('view-choice').hidden = !available;
+      const useScreen = available && $('view-only').checked;
+      for (const [index, frame] of matching.entries()) {
+        const f = useScreen ? frame.screen : frame;
         const figure = document.createElement('figure'),
           caption = document.createElement('figcaption'),
           link = document.createElement('a'),
           img = new Image();
         figure.style.maxWidth = f.width + 'px';
-        caption.textContent = ($('hide-rounds').checked ? ['A', 'B'][index] : f.round) + ' · ' + f.width + ' × ' + f.height;
-        img.alt = f.label + ' · open at original size';
+        caption.textContent =
+          ($('hide-rounds').checked ? ['A', 'B'][index] : frame.round) +
+          (useScreen ? ' · Visible screen · ' : ' · Full page · ') +
+          f.width +
+          ' × ' +
+          f.height;
+        img.alt = frame.label + ' · open at original size';
         img.src = f.src;
         link.href = f.src;
         link.target = '_blank';
@@ -226,6 +236,7 @@
         if (first.value === second.value) second.value = '';
         display();
       };
+    $('view-only').onchange = display;
     scene.onchange = change;
     $('hide-rounds').onchange = () => {
       const blind = $('hide-rounds').checked;

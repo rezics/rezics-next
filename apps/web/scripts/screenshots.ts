@@ -1,6 +1,6 @@
 import { createServer } from 'node:net';
 import { once } from 'node:events';
-import { mkdir, stat } from 'node:fs/promises';
+import { mkdir, stat, writeFile } from 'node:fs/promises';
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { privacyContactRoute, staticPrivacyContact } from '../.storybook/privacy-contact-preview.ts';
@@ -57,6 +57,7 @@ type CaptureEvidence = {
   actualViewport?: ReturnType<typeof measureStoryViewport>;
   outcome?: StoryOutcome;
   image?: { file: string; width: number; height: number };
+  screen?: { file: string; width: number; height: number };
   pageErrors: string[];
   consoleErrors: string[];
 };
@@ -948,6 +949,12 @@ async function captureOne(
         throw new Error(`Page story ${job.id} did not render its main content.${firstErrors} ${String(error)}`);
       }
     }
+    const file = join(out, screenshotFilename(job));
+    // Retain the actual scroll position and fixed layers before preparing a full document image.
+    const screen =
+      record && live
+        ? await wait(page.screenshot({ type: 'png', fullPage: false, animations: 'disabled', scale: 'css' }))
+        : undefined;
     await wait(prepareFullPageCapture(page));
     const latest = await wait(page.evaluate(() => (globalThis as StoryPreview).__REZICS_STORY_OUTCOME__?.read()));
     if (
@@ -960,7 +967,6 @@ async function captureOne(
       throw new Error(`Story ${job.id} render outcome changed before capture. ${latest?.errors.join(' | ') ?? ''}`);
     }
     if (live && errors().length) throw new Error(`Story ${job.id} reported browser errors: ${errors().join(' | ')}`);
-    const file = join(out, screenshotFilename(job));
     if (job.viewport || record) {
       const actual = await wait(page.evaluate(measureStoryViewport));
       evidence.actualViewport = actual;
@@ -975,6 +981,15 @@ async function captureOne(
     const image = await wait(
       page.screenshot({ path: file, type: 'png', fullPage: true, animations: 'disabled', scale: 'css' }),
     );
+    if (screen) {
+      const width = screen.readUInt32BE(16);
+      const height = screen.readUInt32BE(20);
+      if (width !== evidence.requestedViewport.width || height !== evidence.requestedViewport.height)
+        throw new Error(`Visible capture was ${width}×${height} instead of the requested viewport.`);
+      const path = file.replace(/\.png$/, '.screen.png');
+      await wait(writeFile(path, screen));
+      evidence.screen = { file: basename(path), width, height };
+    }
     if (record)
       evidence.image = { file: basename(file), width: image.readUInt32BE(16), height: image.readUInt32BE(20) };
     return file;

@@ -261,7 +261,10 @@ Use a browser to verify the actual rendered state. Prefer `apps/web/scripts/scre
 A published catalogue may serve read-only documentation through `@storybook/mcp`.
 
 For a focused local capture, pass the running Web Storybook origin and an indexed story ID. The receipt records
-the observed viewport, PNG dimensions and render outcome for each capture.
+the observed viewport, PNG dimensions and render outcome for each capture. With `--origin` and `--receipt`,
+each successful visit retains both the visible screen after interaction (`*.screen.png`) and the full page.
+The visible screen preserves scroll position, fixed navigation and overlays before full-page preparation.
+Use [interface review](interface-review.md) to compare matching views.
 
 ```sh
 bun run --cwd apps/web screenshots --operator --origin http://127.0.0.1:16497 \

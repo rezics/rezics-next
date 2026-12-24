@@ -70,6 +70,7 @@ type Capture = {
   requestedViewport: { width: number; height: number };
   actualViewport?: { width: number; height: number };
   image?: { file: string; width: number; height: number };
+  screen?: { file: string; width: number; height: number };
   outcome?: { phase?: string; status?: string; storyId: string };
   pageErrors: string[];
   consoleErrors: string[];
@@ -87,6 +88,7 @@ const frames: {
   label: string;
   src: string;
   viewport: number;
+  screen?: { src: string; width: number; height: number };
   width: number;
   height: number;
 }[] = [];
@@ -136,7 +138,25 @@ for (const round of readdirSync(directory, { withFileTypes: true })) {
     if (capture.pageErrors.length || capture.consoleErrors.length)
       issues.push(`${prefix} · inspect errors in capture.json`);
     if (image.width > width) issues.push(`${prefix} · image wider than viewport (${image.width}px)`);
+    let visible;
+    const view = capture.screen;
+    if (view) {
+      const path = join(folder, view.file);
+      if (
+        basename(view.file) !== view.file ||
+        !view.file.endsWith('.screen.png') ||
+        view.width !== width ||
+        view.height !== height ||
+        !existsSync(path) ||
+        !lstatSync(path).isFile()
+      ) {
+        issues.push(`${prefix} · missing or mismatched visible screen`);
+      } else {
+        visible = { src: [round.name, view.file].map(encodeURIComponent).join('/'), width, height };
+      }
+    }
     frames.push({
+      ...(visible ? { screen: visible } : {}),
       round: round.name,
       key,
       label,
@@ -154,4 +174,10 @@ writeFileSync(
   report,
   template.replace('<!-- REVIEW_DATA -->', () => data),
 );
-console.log([journal, report, `${frames.length} frames · ${issues.length} capture notices`].join('\n'));
+console.log(
+  [
+    journal,
+    report,
+    `${frames.length} frames · ${issues.length} capture ${issues.length === 1 ? 'notice' : 'notices'}`,
+  ].join('\n'),
+);

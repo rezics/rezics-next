@@ -59,8 +59,12 @@ task design-review -- connected-apps
 
 Open `review.html` locally. Switch viewports and rounds, then open images at full size.
 Send a second reader the local `review.html#blind` link. The viewer hides round names and may reverse
-the pair. It keeps that order across widths. Reveal the names after recording the observation. Capture notices
-include failures, missing files and overflow leads. Inspect diagnostics and rerun the affected case once its
+the pair. It keeps that order across widths. Reveal the names after recording the observation.
+
+The viewer starts with the visible screen when all selected rounds have it. Uncheck **Visible screen**
+to compare full pages. Earlier full-page captures can show unrelated rows below a fixed phone dialog.
+Compare those with other full pages and inspect the real overlay separately. Capture notices include
+failures, missing files and overflow leads. Inspect diagnostics and rerun the affected case once its
 cause is understood. Use direct image viewing for interaction crops and prototypes, record them separately
 in the journal and identify simulated behavior. Never count a failed render, a generated gallery or a story
 count as visual review. Use [the catalogue](storybook.md) for normal visits and adverse examples.
