@@ -264,10 +264,7 @@ for (const locale of ['en', 'zh-Hant']) {
       }
       for (const [label, value] of [
         [m.presentation_preview_head({}, o), '17'],
-        [m.presentation_preview_profile({}, o), published(locale).page.profile],
         [m.presentation_preview_template({}, o), `${m.presentation_preview_scope_base({}, o)}: schema:CreativeWork`],
-        [m.presentation_preview_terminal({}, o), subject],
-        [m.presentation_preview_context({}, o), published(locale).page.context!.id],
       ]) {
         const term = [...left.querySelectorAll('dt')].find((node) => node.textContent === label)!;
         expect(term.nextElementSibling!.textContent).toContain(value!);

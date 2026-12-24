@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { createContext, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { createContext, useContext, useId, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { AnonymousSessionContext } from '../../session/query';
 import { FeatureSlotsProvider } from '../../shell/feature-slots';
@@ -105,7 +105,10 @@ function PreviewFailure({ result, locale }: { result: Exclude<PresentationPrevie
   );
 }
 
+export const DraftBasisContext = createContext<number | null>(null);
+
 export function PresentationPreviewPanel({ locale, read, initial }: PresentationPreviewProps) {
+  const basis = useContext(DraftBasisContext);
   const instance = useId();
   const titleId = `${instance}-title`;
   const helpId = `${instance}-help`;
@@ -115,7 +118,6 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
   const realmId = `${instance}-realm`;
   const realmHelpId = `${instance}-realm-help`;
   const headId = `${instance}-head`;
-  const headHelpId = `${instance}-head-help`;
   const profileId = `${instance}-profile`;
   const templateId = `${instance}-template`;
   const subjectId = `${instance}-subject`;
@@ -319,15 +321,83 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
       {result?.ok && (
         <div className="min-w-0 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h3 className="font-semibold wrap-anywhere">{m.presentation_editor_preview_current({}, o)}</h3>
-            <Button
-              type="button"
-              variant="outline"
-              className={previewControlClass}
-              onClick={(event) => closePreview(event.currentTarget)}
-            >
-              {m.presentation_preview_close({}, o)}
-            </Button>
+            <div className="min-w-0 space-y-1" role="status">
+              <h3 className="font-semibold wrap-anywhere">{m.presentation_editor_preview_current({}, o)}</h3>
+              <dl className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-sm">
+                <div className="flex gap-2">
+                  <dt id={headId} className="text-muted-foreground wrap-anywhere">
+                    {m.presentation_preview_head({}, o)}
+                  </dt>
+                  <dd aria-labelledby={headId} className={referenceClassName}>
+                    {result.head}
+                  </dd>
+                </div>
+                {basis !== null && (
+                  <div className="flex gap-2">
+                    <dt className="text-muted-foreground">{m.presentation_editor_preview_basis({}, o)}</dt>
+                    <dd className={basis !== result.head ? 'font-bold' : ''}>{basis}</dd>
+                  </div>
+                )}
+                <div className="flex min-w-0 flex-wrap gap-x-2">
+                  <dt id={templateId} className="text-muted-foreground wrap-anywhere">
+                    {m.presentation_preview_template({}, o)}
+                  </dt>
+                  <dd aria-labelledby={templateId} className="min-w-0 wrap-anywhere">
+                    {scopes[result.page.template.scope]({}, o)}
+                    {result.page.template.key ? `: ${result.page.template.key}` : ''}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div className="flex items-center gap-2">
+              <ResourceDetails label={m.presentation_editor_preview_details({}, o)} locale={locale}>
+                <dl className="mt-3 grid min-w-0 gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+                  <dt id={profileId} className="text-muted-foreground wrap-anywhere">
+                    {m.presentation_preview_profile({}, o)}
+                  </dt>
+                  <dd tabIndex={0} aria-labelledby={profileId} className={`${referenceClassName} font-mono`}>
+                    {result.page.profile}
+                  </dd>
+                  {result.page.subject && (
+                    <>
+                      <dt id={subjectId} className="text-muted-foreground wrap-anywhere">
+                        {m.presentation_preview_terminal({}, o)}
+                      </dt>
+                      <dd tabIndex={0} aria-labelledby={subjectId} className={`${referenceClassName} font-mono`}>
+                        {result.page.subject}
+                      </dd>
+                    </>
+                  )}
+                  {result.page.context && (
+                    <>
+                      <dt id={contextId} className="text-muted-foreground wrap-anywhere">
+                        {m.presentation_preview_context({}, o)}
+                      </dt>
+                      <dd tabIndex={0} aria-labelledby={contextId} className={referenceClassName}>
+                        {result.page.context.population.kind === 'realm'
+                          ? `${result.page.context.population.title} · `
+                          : ''}
+                        {result.page.context.id}
+                      </dd>
+                    </>
+                  )}
+                </dl>
+                <p className="mt-3 text-sm text-muted-foreground wrap-anywhere">
+                  {m.presentation_preview_precedence({}, o)}
+                </p>
+                <p className="mt-3 text-sm text-muted-foreground wrap-anywhere">
+                  {m.presentation_preview_head_help({}, o)}
+                </p>
+              </ResourceDetails>
+              <Button
+                type="button"
+                variant="outline"
+                className={previewControlClass}
+                onClick={(event) => closePreview(event.currentTarget)}
+              >
+                {m.presentation_preview_close({}, o)}
+              </Button>
+            </div>
           </div>
           <div data-slot="published-presentation-preview" className="min-w-0 border-t border-border pt-6">
             <PublishedPresentationPage
@@ -335,58 +405,6 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
               result={result}
             />
           </div>
-          <ResourceDetails label={m.presentation_editor_preview_details({}, o)} locale={locale}>
-            <dl className="mt-3 grid min-w-0 gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
-              <dt id={headId} className="text-muted-foreground wrap-anywhere">
-                {m.presentation_preview_head({}, o)}
-              </dt>
-              <dd tabIndex={0} aria-labelledby={headId} aria-describedby={headHelpId} className={referenceClassName}>
-                {result.head}
-              </dd>
-              <dt id={profileId} className="text-muted-foreground wrap-anywhere">
-                {m.presentation_preview_profile({}, o)}
-              </dt>
-              <dd tabIndex={0} aria-labelledby={profileId} className={`${referenceClassName} font-mono`}>
-                {result.page.profile}
-              </dd>
-              <dt id={templateId} className="text-muted-foreground wrap-anywhere">
-                {m.presentation_preview_template({}, o)}
-              </dt>
-              <dd tabIndex={0} aria-labelledby={templateId} className={referenceClassName}>
-                {scopes[result.page.template.scope]({}, o)}
-                {result.page.template.key ? `: ${result.page.template.key}` : ''}
-              </dd>
-              {result.page.subject && (
-                <>
-                  <dt id={subjectId} className="text-muted-foreground wrap-anywhere">
-                    {m.presentation_preview_terminal({}, o)}
-                  </dt>
-                  <dd tabIndex={0} aria-labelledby={subjectId} className={`${referenceClassName} font-mono`}>
-                    {result.page.subject}
-                  </dd>
-                </>
-              )}
-              {result.page.context && (
-                <>
-                  <dt id={contextId} className="text-muted-foreground wrap-anywhere">
-                    {m.presentation_preview_context({}, o)}
-                  </dt>
-                  <dd tabIndex={0} aria-labelledby={contextId} className={referenceClassName}>
-                    {result.page.context.population.kind === 'realm'
-                      ? `${result.page.context.population.title} · `
-                      : ''}
-                    {result.page.context.id}
-                  </dd>
-                </>
-              )}
-            </dl>
-            <p className="mt-3 text-sm text-muted-foreground wrap-anywhere">
-              {m.presentation_preview_precedence({}, o)}
-            </p>
-            <p id={headHelpId} className="mt-3 text-sm text-muted-foreground wrap-anywhere">
-              {m.presentation_preview_head_help({}, o)}
-            </p>
-          </ResourceDetails>
           <details className="min-w-0 border-t border-border pt-3">
             <DisclosureSummary id={documentId} className={`${summaryClassName} font-medium`}>
               {m.presentation_preview_document({}, o)}
