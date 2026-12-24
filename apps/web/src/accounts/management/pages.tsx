@@ -155,6 +155,7 @@ function ManagementIdentityRow({
   href,
   onOpen,
   showHandle = true,
+  viewer = false,
   notice,
   management = false,
   directoryRow,
@@ -164,6 +165,7 @@ function ManagementIdentityRow({
   href?: string | undefined;
   onOpen?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
   showHandle?: boolean;
+  viewer?: boolean;
   notice?: string | undefined;
   management?: boolean;
   directoryRow?: string | undefined;
@@ -212,8 +214,11 @@ function ManagementIdentityRow({
             )}
             <DetailAction label={action} />
           </>
-        ) : handle && identity?.displayName ? (
-          <p>@{handle}</p>
+        ) : viewer || (handle && identity?.displayName) ? (
+          <>
+            {handle && identity?.displayName && <p>@{handle}</p>}
+            {viewer && <span className="font-semibold text-foreground">{m.shell_you()}</span>}
+          </>
         ) : null
       }
       preview={notice && <p className="max-w-prose text-muted-foreground">{notice}</p>}
@@ -374,16 +379,18 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
       row: `operator-${index}`,
       organizationId: null,
       section: m.managed_operated_title(),
-      role: item.state === 'current' ? m.managed_current() : m.managed_reconciling(),
+      role: item.state === 'current' ? m.acctdirectory_operated_by_you() : m.managed_reconciling(),
       account: item.navigation?.state === 'concealed' ? null : item.account,
     })),
   ];
-  if (!entries.some(({ account }) => account?.displayName || account?.handle)) return null;
+  if (!entries.some(({ account, organizationId }) => account?.displayName || account?.handle || organizationId))
+    return null;
   const locale = getLocale();
   const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase(locale);
   const query = fold(find.text.trim());
   const matches = query
-    ? entries.filter(({ account }) => {
+    ? entries.filter(({ account, organizationId }) => {
+        if (organizationId && fold(organizationId).includes(query)) return true;
         if (!account) return false;
         if (account.handle && fold(`@${account.handle}`).includes(query)) return true;
         return !!account.displayName && fold(account.displayName).includes(query);
@@ -422,7 +429,9 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
             id={`${status}-input`}
             type="search"
             aria-describedby={status}
-            placeholder={m.rwacclocate_query()}
+            placeholder={
+              entries.some((item) => item.organizationId) ? m.acctdirectory_query_id() : m.rwacclocate_query()
+            }
             autoComplete="off"
             autoCapitalize="none"
             autoCorrect="off"
@@ -507,12 +516,14 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
 }
 
 function Responsibilities({
+  organization = false,
   directory,
   page,
   cursors,
   navigation,
 }: {
   directory?: boolean;
+  organization?: boolean;
   page: Inventory['responsibilities'] | NonNullable<Detail['responsibilities']>;
   cursors: ManagementSearch;
   navigation?: WindowNavigation | undefined;
@@ -557,7 +568,13 @@ function Responsibilities({
                   )
                 }
                 showHandle={item.navigation?.state !== 'concealed'}
-                state={item.state === 'current' ? m.managed_current() : m.managed_reconciling()}
+                state={
+                  item.state === 'current'
+                    ? organization
+                      ? m.acctdirectory_operated_by_org()
+                      : m.acctdirectory_operated_by_you()
+                    : m.managed_reconciling()
+                }
               />
             ))}
           </ul>
@@ -929,6 +946,14 @@ function OrganizationManagement({
   const { account, role, members, responsibilities } = page.value;
   const projected = page.authNavigation?.accountId === account.id ? page.authNavigation : null;
   const membership = projected?.actions.members;
+  const organizationId = (
+    <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+      {m.acctdirectory_organization_id()}
+      <code dir="ltr" className="select-all text-xs">
+        {account.id}
+      </code>
+    </p>
+  );
   const apps = role === 'owner' && viewerId && projected?.viewerId === viewerId ? projected.actions.apps : null;
   return (
     <article className="@container mx-auto min-w-0 max-w-6xl space-y-5 pb-8 wrap-anywhere">
@@ -939,7 +964,7 @@ function OrganizationManagement({
           <div className="min-w-0 flex-1">
             <PageHeading className="text-2xl sm:text-3xl">{name(account)}</PageHeading>
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
-              <AccountProfile account={account} className={quietLink} />
+              {account.handle ? <AccountProfile account={account} className={quietLink} /> : organizationId}
               {role && (
                 <p className="flex min-h-11 flex-wrap items-center gap-2">
                   {m.acctdirectory_role()}
@@ -1002,33 +1027,32 @@ function OrganizationManagement({
             )}
           </ContentSectionHeader>
           <ContentSectionBody className="space-y-3">
-            {membership?.state === 'available' && (
-              <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
-                {m.acctdirectory_organization_id()}
-                <code dir="ltr" className="select-all text-xs">
-                  {account.id}
-                </code>
-              </p>
-            )}
+            {account.handle && membership?.state === 'available' && organizationId}
             {members.state === 'denied' && <p>{m.managed_holders_denied()}</p>}
             {membership?.state === 'unavailable' && (
               <p className="text-sm text-muted-foreground">{m.rw_access_members_unavailable()}</p>
             )}
             {members.state !== 'denied' && (
               <>
-                <OrganizationRoster key={JSON.stringify([account.id, cursors.membersCursor])} items={members.items} />
+                <OrganizationRoster
+                  key={JSON.stringify([account.id, cursors.membersCursor])}
+                  items={members.items}
+                  viewerId={viewerId}
+                />
                 <WindowControls navigation={navigation} cursor={members.next} field="membersCursor" cursors={cursors} />
               </>
             )}
           </ContentSectionBody>
         </ContentSection>
-        {responsibilities && <Responsibilities page={responsibilities} cursors={cursors} navigation={navigation} />}
+        {responsibilities && (
+          <Responsibilities organization page={responsibilities} cursors={cursors} navigation={navigation} />
+        )}
       </div>
     </article>
   );
 }
 
-function OrganizationRoster({ items }: { items: Detail['members']['items'] }) {
+function OrganizationRoster({ items, viewerId }: { items: Detail['members']['items']; viewerId: string | undefined }) {
   const [filter, setFilter] = useState('');
   if (!items.length) return <p className="text-muted-foreground">{m.managed_no_holders()}</p>;
   const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase(getLocale());
@@ -1056,6 +1080,7 @@ function OrganizationRoster({ items }: { items: Detail['members']['items'] }) {
           {visible.map((item) => (
             <ManagementIdentityRow
               key={item.accountId}
+              viewer={!!viewerId && item.accountId === viewerId && item.account?.id === viewerId}
               account={item.account}
               href={item.account?.handle ? publicProfileHref(item.account.handle) : undefined}
               state={item.role === 'owner' ? m.managed_owner() : m.managed_member()}

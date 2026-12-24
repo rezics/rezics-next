@@ -2,7 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { env } from '../../../../.storybook/cloudflare-workers';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { expect, userEvent, within } from 'storybook/test';
-import { selectManagementStory, organization, human, detailExample } from '../../../accounts/management/story-api';
+import {
+  selectManagementStory,
+  organization,
+  human,
+  handlelessGroup,
+  detailExample,
+} from '../../../accounts/management/story-api';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AccountManagementPage } from '../../../accounts/management/pages';
@@ -48,8 +54,14 @@ function membersFixture() {
       handle: 'mirachen',
       displayName: 'Mira Chen',
     };
-    value.members.items.push({ accountId: member.id, account: member, role: 'member' });
-    value.members.items.push({ accountId: '01a1a000-0000-7000-8000-000000000199', account: null, role: 'member' });
+    if (url.searchParams.has('membersCursor')) {
+      const other = { ...human, id: '01a1a000-0000-7000-8000-000000000200', handle: 'noor', displayName: 'Noor Ali' };
+      value.members.items = [{ accountId: other.id, account: other, role: 'owner' }];
+    } else {
+      value.members.next = 'more-members';
+      value.members.items.push({ accountId: member.id, account: member, role: 'owner' });
+      value.members.items.push({ accountId: '01a1a000-0000-7000-8000-000000000199', account: null, role: 'member' });
+    }
     return Response.json({
       ...value,
       authActions: {
@@ -75,14 +87,14 @@ function membersFixture() {
     else Reflect.deleteProperty(env, 'AUTH_MANAGEMENT_PAGE_ROUTES');
   };
 }
-function owner() {
+function owner(next = false) {
   selectManagementStory('populated');
   return (
     <PageStory
       visitor="Signed In"
       accountId={human.id}
       credentialMode="session"
-      path={`/organizations/${organization.id}?fromOrganizations=groups-2&fromOperators=operators-2`}
+      path={`/organizations/${organization.id}?fromOrganizations=groups-2&fromOperators=operators-2${next ? '&membersCursor=more-members' : ''}`}
       prepareFixture={membersFixture}
     />
   );
@@ -106,7 +118,7 @@ async function inspectOptions(canvasElement: HTMLElement, role: 'owner' | 'membe
 }
 
 export const Owner: Story = {
-  render: owner,
+  render: () => owner(),
   play: async (context) => {
     await ready(context);
     await expect(within(context.canvasElement).getByRole('heading', { name: m.acctdirectory_members() })).toBeVisible();
@@ -147,6 +159,8 @@ export const Owner: Story = {
     const holder = within(context.canvasElement)
       .getByRole('heading', { level: 3, name: human.displayName })
       .closest('li')!;
+    await expect(within(holder).getByText(m.shell_you())).toBeVisible();
+    await expect(roster.getAllByText(m.shell_you())).toHaveLength(1);
     await expect(holder).toHaveRole('listitem');
     await expect(within(holder).getByRole('link', { name: human.displayName })).toHaveAttribute(
       'href',
@@ -206,6 +220,26 @@ export const LongNames: Story = {
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
   },
 };
+export const NoHandle: Story = {
+  render: () => {
+    selectManagementStory('unnamed');
+    return (
+      <PageStory
+        visitor="Signed In"
+        accountId={human.id}
+        credentialMode="session"
+        path={`/organizations/${handlelessGroup.id}`}
+      />
+    );
+  },
+  play: async (context) => {
+    await ready(context);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    await expect(main.getByText(handlelessGroup.id)).toBeVisible();
+    await expect(main.queryByRole('link', { name: m.acctdirectory_manage_members() })).toBeNull();
+  },
+};
+
 export const WrongTarget: Story = {
   render: () => {
     selectManagementStory('populated');
@@ -254,6 +288,7 @@ function suppliedHolders(sparse = false) {
     <PatternStory visitor="Signed In" path={`/organizations/${organization.id}`}>
       <div dir="rtl" className="p-4">
         <AccountManagementPage
+          organizationViewerId={human.id}
           page={{ state: 'ready', value, issuer: 'https://auth.example.test', organizationsAvailable: null }}
           cursors={{ organizationsCursor: 'kept-org', operatorsCursor: 'kept-operator', membersCursor: 'kept-member' }}
           retry={() => {}}
@@ -298,5 +333,15 @@ export const EmptyCurrentHolderPage: Story = {
     await holdersGeometry(context);
     await expect(within(context.canvasElement).getByText(m.managed_no_holders())).toBeVisible();
     await expect(context.canvasElement.querySelector('a[rel="next"]')).toBeVisible();
+  },
+};
+
+export const ViewerOnAnotherPage: Story = {
+  render: () => owner(true),
+  play: async ({ canvasElement }) => {
+    const roster = within(await within(canvasElement).findByRole('region', { name: m.acctdirectory_members() }));
+    await roster.findByText('Noor Ali', { selector: 'h3' });
+    await expect(roster.getByText(m.managed_owner())).toBeVisible();
+    await expect(roster.queryByText(m.shell_you())).toBeNull();
   },
 };

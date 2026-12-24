@@ -6,6 +6,7 @@ import {
   archive,
   automation,
   human,
+  handlelessGroup,
   inventoryExample,
   organization,
   readingGroup,
@@ -40,7 +41,7 @@ export const Current: Story = {
   play: async (context) => {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
-    await expect(await main.findByText(m.managed_current())).toBeVisible();
+    await expect(await main.findByText(m.acctdirectory_operated_by_you())).toBeVisible();
     await expect(main.queryByRole('searchbox', { name: m.rwacclocate_scope() })).toBeNull();
     await expect(await main.findByText(m.managed_reconciling())).toBeVisible();
     await expect(main.getByRole('link', { name: m.managed_create_organization() })).toHaveAttribute(
@@ -89,6 +90,7 @@ function loadedDirectory() {
       navigation: { state: 'admitted' },
     },
   );
+  inventory.organizations.items.push({ account: handlelessGroup, role: 'owner', navigation: { state: 'admitted' } });
   inventory.responsibilities.next = 'operators-2';
   inventory.responsibilities.items.push({
     account: archive,
@@ -148,6 +150,24 @@ export const LocateLoadedAccount: Story = {
     await expect(operator).toBeVisible();
     await userEvent.click(main.getByRole('button', { name: m.managed_refresh() }));
     await expect(main.getByRole('searchbox')).toHaveValue('');
+  },
+};
+export const IdentifyById: Story = {
+  render: () => render('unnamed'),
+  play: async (context) => {
+    await ready(context);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const input = main.getByRole('searchbox', { name: m.rwacclocate_scope() });
+    const target = () => main.getByRole('link', { name: new RegExp(handlelessGroup.id) });
+    await userEvent.type(input, handlelessGroup.id);
+    await userEvent.keyboard('{Enter}');
+    await expect(target()).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await main.findByRole('link', { name: m.managed_back() });
+    await expect(main.getByText(handlelessGroup.id)).toBeVisible();
+    await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
+    await main.findByRole('searchbox', { name: m.rwacclocate_scope() });
+    await expect(target()).toHaveFocus();
   },
 };
 export const Empty: Story = {
@@ -224,6 +244,10 @@ export const ReturnToSecondPage: Story = {
     }
     await userEvent.click(operated);
     await expect(await main.findByRole('heading', { name: m.managed_operator_title() })).toBeVisible();
+    await expect(main.getByRole('link', { name: human.displayName })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/@${human.handle}`,
+    );
     const back = main.getByRole('link', { name: m.managed_back() });
     await expect(back).toHaveAttribute(
       'href',

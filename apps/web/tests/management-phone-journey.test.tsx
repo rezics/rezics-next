@@ -123,7 +123,7 @@ test('directory, organization, account and recovery retain independent phone con
     await mount(directory());
     assertControls();
     expect(text()).toContain(m.managed_owner());
-    expect(text()).toContain(m.managed_current());
+    expect(text()).toContain(m.acctdirectory_operated_by_you());
     expect(text()).toContain(m.managed_reconciling());
     const pending = [...host.querySelectorAll('li')].find((item) =>
       item.textContent?.includes(m.managed_reconciling()),
