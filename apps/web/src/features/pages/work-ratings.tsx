@@ -69,9 +69,12 @@ export function WorkRatings({
   domain,
   realm,
   reviewsHref,
+  linkedReviewPlace,
 }: WorkRatingVisit & {
   anchor?: string;
   reviewsHref?: string | undefined;
+  /** The adjacent feed heading already opens this place. */
+  linkedReviewPlace?: string | undefined;
 }) {
   const native = useContext(RatingsContext);
   const preview = useContext(RatingsPreviewContext);
@@ -95,7 +98,7 @@ export function WorkRatings({
   const press = owned?.press;
   const members = [...(owned?.realms ?? []), ...(press ? [press] : [])];
   const questions = owned?.questions ?? [];
-  const places = owned?.places ?? [];
+  const places = owned?.places?.filter((place) => place.id !== linkedReviewPlace) ?? [];
   const globalLabel = m.prq_global({}, options);
   const audience: SourceChoice = {
     key: 'audience',
@@ -142,7 +145,7 @@ export function WorkRatings({
       title={m.subject_ratings({}, options)}
       headingClassName="leading-tight sm:text-3xl"
       className="@container/ratings flex scroll-mt-24 flex-col gap-2 space-y-0 border-t border-border pt-3"
-      href={comparison ? undefined : reviewsHref}
+      href={comparison || linkedReviewPlace === GLOBAL ? undefined : reviewsHref}
     >
       <Tabs
         value={active.key}
@@ -281,7 +284,7 @@ export function WorkRatings({
               )}
             </div>
           )}
-          {comparison && reviewsHref && (
+          {comparison && reviewsHref && (chosen?.id ?? GLOBAL) !== linkedReviewPlace && (
             <WorkReviewLink
               href={reviewsHref}
               id={chosen?.id ?? GLOBAL}
@@ -336,14 +339,19 @@ export function WorkRatings({
                       : m.subject_ratings_figure_unavailable({}, options)}
               </p>
             )}
-            {reviewsHref && !members.some(({ id }) => id === source.id) && (
+            {reviewsHref && source.id !== linkedReviewPlace && !members.some(({ id }) => id === source.id) && (
               <WorkReviewLink href={reviewsHref} id={source.id} name={source.name} locale={locale} />
             )}
           </div>
         );
       })}
-      {reviewsHref &&
-        places.map((place) => <WorkReviewLink key={place.id} href={reviewsHref} {...place} locale={locale} />)}
+      {reviewsHref && places.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-4">
+          {places.map((place) => (
+            <WorkReviewLink key={place.id} href={reviewsHref} {...place} locale={locale} />
+          ))}
+        </div>
+      )}
       {personal && sources && (
         <details ref={personalDetails} data-slot="book-rating-personal" className="min-w-0">
           <summary

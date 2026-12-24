@@ -453,38 +453,38 @@ export const RatingSources: Story = {
   render: Series.render,
   async play({ canvasElement }) {
     const section = await within(canvasElement).findByRole('region', { name: m.subject_ratings() });
-    const ratings = within(section);
+    const ratings = () => within(within(canvasElement).getByRole('region', { name: m.subject_ratings() }));
     const separate = section.querySelector('[data-slot="work-rating-question"]')!;
     await expect(separate).toHaveTextContent('How well does the animation convey movement?');
     await expect(separate).toHaveTextContent('1–5');
     await expect(separate).toHaveTextContent(m.work_rating_count({ count: '12' }));
-    await userEvent.click(ratings.getByRole('tab', { name: /Observatory night visitors/ }));
+    await userEvent.click(ratings().getByRole('tab', { name: /Observatory night visitors/ }));
     await waitFor(() =>
-      expect(within(ratings.getByRole('tabpanel')).getByText(m.work_rating_count({ count: '36' }))).toBeVisible(),
+      expect(within(ratings().getByRole('tabpanel')).getByText(m.work_rating_count({ count: '36' }))).toBeVisible(),
     );
-    await userEvent.click(ratings.getByRole('tab', { name: new RegExp(m.prq_global()) }));
+    await userEvent.click(ratings().getByRole('tab', { name: new RegExp(m.prq_global()) }));
     const score = new Intl.NumberFormat(getLocale(), { minimumFractionDigits: 2 }).format(4.2);
     await waitFor(
       async () => {
-        const panel = within(ratings.getByRole('tabpanel'));
-        await expect(panel.getByText(score)).toBeVisible();
-        await expect(panel.getByRole('figure')).toBeVisible();
+        const panel = () => within(ratings().getByRole('tabpanel'));
+        await expect(panel().getByText(score)).toBeVisible();
+        await expect(panel().getByRole('figure')).toBeVisible();
       },
       { timeout: 15000 },
     );
-    await expect(ratings.getByRole('link', { name: m.work_global_reviews() })).toHaveAttribute(
+    await expect(within(canvasElement).getByRole('link', { name: m.work_global_reviews() })).toHaveAttribute(
       'href',
       expect.stringContaining('/reviews'),
     );
-    const details = ratings.getByText(m.rating_source_details(), { selector: 'summary' });
-    await userEvent.click(details);
-    await expect(await ratings.findByText(m.subject_ratings_provenance())).toBeVisible();
-    await expect(ratings.getByRole('link', { name: m.sources_open_detail() })).toHaveAttribute(
+    const details = () => ratings().getByText(m.rating_source_details(), { selector: 'summary' });
+    await userEvent.click(details());
+    await expect(await ratings().findByText(m.subject_ratings_provenance())).toBeVisible();
+    await expect(ratings().getByRole('link', { name: m.sources_open_detail() })).toHaveAttribute(
       'href',
       expect.stringContaining('/sources'),
     );
-    await userEvent.click(details);
-    await expect(ratings.getByText(m.subject_ratings_provenance())).not.toBeVisible();
+    await userEvent.click(details());
+    await expect(ratings().getByText(m.subject_ratings_provenance())).not.toBeVisible();
   },
 };
 export const RealmWithoutAdoption: Story = {

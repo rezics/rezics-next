@@ -90,12 +90,14 @@ export function SubjectRatingsAndReviews({
   locale,
   author,
   invitation,
+  linkedReviewPlace,
   children,
 }: {
   subjectId: string;
   locale: string;
   author?: PageAuthor | undefined;
   invitation?: ReactNode;
+  linkedReviewPlace?: string | undefined;
   children?: ReactNode;
 }) {
   const domain = useContext(ReadingDomainContext);
@@ -113,6 +115,7 @@ export function SubjectRatingsAndReviews({
             locale={locale}
             realm={realm}
             reviewsHref={page?.reviewsHref}
+            linkedReviewPlace={linkedReviewPlace}
           />
         </RatingControlContext>
       )}

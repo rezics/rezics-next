@@ -1477,6 +1477,7 @@ export function SubjectCommunityRegion({
   return (
     <SubjectRatingsAndReviews
       subjectId={subject.id}
+      linkedReviewPlace={region.state === 'ready' ? region.context.place.id : undefined}
       locale={locale}
       invitation={invitation}
       author={author && author.state !== 'deleted' && author.id === community?.reader ? author : undefined}
