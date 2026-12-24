@@ -1,9 +1,12 @@
 # Staff account search
 
-Open User accounts from Staff. Enter an exact handle, @handle or immutable account ID. The result URL
+Open User accounts from Staff. In the shared header, enter an exact handle, @handle or immutable account ID. The result URL
 keeps this selection for Back and refresh. A bare routed ID selects that ID. Prefix a UUID-shaped handle
 with @ to look it up as a handle. A current native former-handle forward opens the current account.
-Use Public search for a display name. Confirm the immutable ID before choosing an account action.
+Remove the account scope to search REZICS for a display name. The header discards a private draft
+when moving to public search or report lookup. Expand the short ID to check the full account reference
+or copy it directly. Browser Back from a tool can return focus to the same action only for the same
+reader and target. An explicit return from account access or deletion progress uses the immutable ID.
 The Public profile heading and its links lead to ordinary visitor views.
 
 The cookie-bound private read resolves one public identity. An ID can still select a pending or deleted
@@ -13,8 +16,10 @@ and current handle before linking to it. Posts and discussion use the profile's 
 collections and Realms use their own public choices. Each named destination checks its own visibility.
 
 Only the lifecycle review supplies current sign-in state. A public attribution can remain available during
-suspension. Erasure progress needs its own positive read. Verification status requires exact admission and a
-queue reviewer can still open the review queue independently. The activity log and staff permissions links
+suspension. Erasure progress needs its own positive read. Verification status requires exact admission.
+A temporary failure names the affected checks beside Refresh. Denied and missing private reads offer
+no link or retry advice. Other admitted destinations remain usable. Reviewers open the account verification
+queue separately from Staff navigation. The activity log and staff permissions links
 require the corresponding workspace duty and carry only the immutable ID. No private reason, verification
 evidence, progress record, session material or command enters the search address or the returned summary.
 

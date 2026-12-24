@@ -65,7 +65,7 @@ import type { RecentPanel as RecentPanelView, SearchDiscovery } from '../recent-
 import type { SearchRealmDiscoveryLoader } from '../realm-discovery-section';
 import { applyRecentSearch, type RecentEntry, type RecentHistory } from '../recent-history';
 import { nextSuggestion, startTypeahead, validSuggestionText } from '../typeahead';
-import type { HeaderSearchPage, ListSearch, SearchScope } from './types';
+import type { HeaderSearchPage, ListSearch, SearchLookup, SearchScope } from './types';
 import { diagnoseText, type TextDiagnostic } from '../../../../../packages/search-text/src/index.ts';
 import { queryTextDiagnosis } from '../query-text-recovery';
 import { usesQueryTextOperators } from '../query-text-operators';
@@ -190,6 +190,7 @@ export type HeaderSearchProps = {
   loadRealmDiscovery?: SearchRealmDiscoveryLoader | undefined;
   scope?: SearchScope | undefined;
   list?: ListSearch | undefined;
+  lookups?: readonly SearchLookup[] | undefined;
   initialQuery?: string;
   fields?: readonly [string, string][] | undefined;
   /** Identity of a new route draft, including a browser-history replacement. */
@@ -652,6 +653,8 @@ export function HeaderSearchView({
                   type={list ? 'search' : 'text'}
                   disabled={list?.disabled}
                   spellCheck={list?.spellCheck}
+                  pattern={list?.pattern}
+                  autoCapitalize={list?.spellCheck === false ? 'none' : undefined}
                   role={list || operatorExpression ? 'searchbox' : 'combobox'}
                   aria-label={list?.label ?? m.search_label({}, messageOptions)}
                   aria-autocomplete={list ? undefined : operatorExpression ? 'none' : 'list'}
@@ -1001,6 +1004,7 @@ function HeaderSearchController({
   readSession,
   observeSession: subscribeSession,
   list,
+  lookups,
   scope,
   initialQuery = '',
   fields,
@@ -1028,10 +1032,14 @@ function HeaderSearchController({
   const appliedScopeKey = useRef(suppliedScopeKey);
   const appliedDraft = useRef({ key: draftKey, query: initialQuery });
   const draftChanged = appliedDraft.current.key !== draftKey;
-  const [outsideList, setOutsideList] = useState(false);
+  // Undefined follows the page, null explicitly selects global search.
+  const [selection, setSelection] = useState<string | null>();
   const [quickType, setQuickType] = useState<string>();
   // Mask the old draft during render, before effects can run after navigation.
-  const local = outsideList && !draftChanged ? undefined : list;
+  const selected = draftChanged ? undefined : selection;
+  const lookup = lookups?.find((item) => item.id === selected);
+  const local: ListSearch | undefined =
+    selected === undefined ? list : lookup ? { ...lookup, query: '', spellCheck: false } : undefined;
   const selectedType = draftChanged ? undefined : quickType;
   const queryChanged = draftChanged || appliedDraft.current.query !== initialQuery;
   const scopeChanged = suppliedScopeKey !== appliedScopeKey.current;
@@ -1043,9 +1051,9 @@ function HeaderSearchController({
   const input = useRef<HTMLInputElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const listDraft = local ? requestState.query : list?.query;
+  const listDraft = local === list ? requestState.query : list?.query;
   useLayoutEffect(() => {
-    if (listDraft !== undefined) list?.onDraftChange?.(listDraft, local ? input.current : null);
+    if (listDraft !== undefined) list?.onDraftChange?.(listDraft, local === list ? input.current : null);
   }, [list, listDraft, local, state.phoneSheet]);
   const [editorSeed, setEditorSeed] = useState<{ owner: string; href: string; query: string; active: boolean }>();
   const editorOwner = JSON.stringify([
@@ -1218,7 +1226,7 @@ function HeaderSearchController({
       dispatch({ type: 'sync-scope', scope });
     }
     if (draftChanged) {
-      setOutsideList(false);
+      setSelection(undefined);
       setQuickType(undefined);
     }
     if (queryChanged) {
@@ -1586,8 +1594,8 @@ function HeaderSearchController({
     else if (query.trim()) url.searchParams.set('q', query);
     visit(`${url.pathname}${url.search}`, scope);
   };
-  const switchList = () => {
-    if (!list || !presetIsCurrent() || composing) return;
+  const switchList = (next: string | null | undefined) => {
+    if (!presetIsCurrent() || composing) return;
     request.current?.();
     setEditorSeed(undefined);
     setQuickType(undefined);
@@ -1595,13 +1603,13 @@ function HeaderSearchController({
     setSyntaxRejection(undefined);
     // Crossing a list boundary starts a separate search. Never use the list text as a global prefix.
     open();
-    setOutsideList(Boolean(local));
+    setSelection(next);
     dispatch({ type: 'sync-scope', scope: undefined });
-    dispatch({ type: 'sync-query', query: local ? '' : list.query });
+    dispatch({ type: 'sync-query', query: next === undefined ? (list?.query ?? '') : '' });
   };
   const removeSearchScope = () => {
     if (composing) return;
-    if (local) return switchList();
+    if (local) return switchList(null);
     if (!presetIsCurrent()) return;
     const current = requestState.scope ?? state.scope;
     request.current?.();
@@ -1711,12 +1719,26 @@ function HeaderSearchController({
   const conditions: SearchChoice[] = [];
   const choices: SearchChoice[] = [];
   let switchScope: ViewProps['switchScope'];
-  if (list) {
+  for (const item of lookups ?? []) {
+    if (item !== lookup)
+      choices.push({
+        id: item.id,
+        label: m.header_search_in_scope({ scope: item.scopeLabel ?? item.label }, options),
+        select: () => switchList(item.id),
+      });
+  }
+  if (lookup && list)
+    choices.push({
+      id: 'current-list',
+      label: m.header_search_in_scope({ scope: list.scopeLabel ?? list.label }, options),
+      select: () => switchList(undefined),
+    });
+  if (list || local) {
     switchScope = {
       label: local
         ? m.header_search_global({}, options)
-        : m.header_search_in_scope({ scope: list.scopeLabel ?? list.label }, options),
-      select: switchList,
+        : m.header_search_in_scope({ scope: list!.scopeLabel ?? list!.label }, options),
+      select: () => switchList(local ? null : undefined),
     };
   } else if (!requestScope && scope && !committed) {
     switchScope = {

@@ -9,6 +9,7 @@ type ReturnScope =
   | 'public-collections'
   | 'zone-directory'
   | 'my-realms'
+  | 'staff-accounts'
   | 'published-logs'
   | 'saved-chapters'
   | 'work-audience'

@@ -1,3 +1,4 @@
+import { AccountReference } from '../intervention-identity';
 import { ResourceDetails } from '../../resource-details';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -8,7 +9,7 @@ import {
   ContentSectionDescription,
   ContentSectionBody,
 } from '@rezics/ui/content-section';
-import { useId, useRef } from 'react';
+import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, locales } from '../../paraglide/runtime.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -89,7 +90,6 @@ export function ErasureProgressView({
   // An instance owns its targets even when another view shows the same account.
   // IDs describe UI relationships only; they never supply account authority.
   const id = useId();
-  const progress = useRef<HTMLElement>(null);
   const progressId = `${id}-progress`;
   const titleId = `${id}-title`;
   const statusId = `${id}-status`;
@@ -101,45 +101,31 @@ export function ErasureProgressView({
     <article className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-6 pb-8 [overflow-wrap:anywhere]">
       <header className="flex flex-col gap-3">
         <PageHeading id={titleId}>{m.erasure_title()}</PageHeading>
-        {page.status === 'ready' && (
-          <dl className="flex flex-wrap gap-x-3 text-sm">
-            <dt className="text-muted-foreground">{m.erasure_account()}</dt>
-            <dd className="select-all break-all font-mono">{page.value.accountId}</dd>
-          </dl>
-        )}
-        {page.status !== 'signed-out' ? (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <a
-              className="inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-              href={`#${progressId}`}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          {page.status === 'ready' && (
+            <AccountReference label={m.erasure_account()} id={page.value.accountId} otherId={page.viewerId} />
+          )}
+          {page.status !== 'signed-out' && reload && (
+            <Button
+              className="ui-control scroll-mt-24"
+              variant="outline"
+              disabled={page.status === 'loading'}
+              focusableWhenDisabled
               aria-controls={progressId}
-              onClick={() => progress.current?.focus({ preventScroll: true })}
+              aria-describedby={statusId}
+              onClick={reload}
             >
-              {m.author_erasure_view_progress()}
-            </a>
-            {reload ? (
-              <Button
-                className="ui-control"
-                variant="outline"
-                disabled={page.status === 'loading'}
-                aria-controls={progressId}
-                aria-describedby={statusId}
-                onClick={reload}
-              >
-                {sessionRecovery ? m.erasure_retry_session() : m.erasure_reload()}
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
+              {sessionRecovery ? m.erasure_retry_session() : m.erasure_reload()}
+            </Button>
+          )}
+        </div>
       </header>
       <section
-        ref={progress}
         id={progressId}
-        tabIndex={-1}
         aria-labelledby={titleId}
         aria-live="polite"
         aria-busy={page.status === 'loading'}
-        className="flex scroll-mt-24 flex-col gap-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        className="flex flex-col gap-4"
       >
         {value ? (
           <ContentSection>
