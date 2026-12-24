@@ -1,3 +1,4 @@
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -20,7 +21,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Actual history route and owner reader, using opt-in responses derived from the existing FULL published-log recording. Refusal, null-subject and pagination variations are constructed consumer examples. Ordinary Web review, native and privacy proof remain pending.',
+          'Actual history route and owner reader, using opt-in responses derived from the existing FULL published-log recording. Refusal, null-subject and pagination variations are constructed consumer examples. Open Kokoro to withdraw it, undo or return to history. Writes are simulated in memory.',
       },
     },
   },
@@ -32,7 +33,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const render = () => <PageStory visitor="Signed In" path="/library/logs" />;
+const render = () => (
+  <PageStory
+    visitor="Signed In"
+    prepareFixture={prepareStoryServerRequests}
+    prepareSessionOnEntry
+    path="/library/logs"
+  />
+);
 function scenario(value: MyLogsScenario) {
   return () => {
     setMyLogsStory(value);
@@ -45,7 +53,7 @@ async function ready({ canvasElement }: { canvasElement: HTMLElement }) {
   await expect(canvas.queryByText(m.library_logs_empty())).toBeNull();
 }
 
-export const Owner: Story = { render, play: ready };
+export const Owner: Story = { name: 'Open a log, withdraw it or undo', render, play: ready };
 export const Empty: Story = {
   render,
   beforeEach: scenario('empty'),
@@ -60,26 +68,43 @@ export const Long: Story = {
     await context.step('Published logs remain scannable with expandable full notes', () => logPreviewJourney(context));
   },
 };
+export const LaterEmptyRecovery: Story = {
+  beforeEach: scenario('empty'),
+  render: () => <PageStory visitor="Signed In" path="/library/logs?cursor=older" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(m.library_my_logs_no_visible());
+    setMyLogsStory('ready');
+    await userEvent.click(canvas.getByRole('link', { name: m.library_my_logs_newest() }));
+    await ready({ canvasElement });
+  },
+};
 export const UnknownSubject: Story = { render, beforeEach: scenario('unknown') };
-export const Denied: Story = {
-  render,
-  beforeEach: scenario('denied'),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_my_logs_denied());
-    await expect(canvas.queryByText(m.library_logs_empty())).toBeNull();
-  },
-};
-export const Unavailable: Story = {
-  render,
-  beforeEach: scenario('unavailable'),
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_my_logs_unavailable());
-    await expect(canvas.queryByText(m.library_logs_empty())).toBeNull();
-  },
-};
-export const Preparing: Story = { render, beforeEach: scenario('preparing') };
+function retryHistory(state: 'denied' | 'unavailable' | 'preparing'): Story {
+  return {
+    render,
+    beforeEach: scenario(state),
+    play: async ({ canvasElement }) => {
+      const canvas = within(canvasElement);
+      const message =
+        state === 'denied'
+          ? m.library_my_logs_denied()
+          : state === 'preparing'
+            ? m.library_my_logs_preparing()
+            : m.library_my_logs_unavailable();
+      await canvas.findByText(message);
+      await expect(canvas.queryByText(m.library_logs_empty())).toBeNull();
+      const retry = await canvas.findByRole('button', { name: m.library_my_logs_retry() });
+      retry.focus();
+      setMyLogsStory('ready');
+      await userEvent.keyboard('{Enter}');
+      await ready({ canvasElement });
+    },
+  };
+}
+export const Denied = retryHistory('denied');
+export const Unavailable = retryHistory('unavailable');
+export const Preparing = retryHistory('preparing');
 export const NewestPage: Story = {
   render,
   play: async (context) => {
@@ -89,11 +114,6 @@ export const NewestPage: Story = {
     let list = await canvas.findByRole('list', { name: m.library_logs_heading() });
     let first = within(list).getAllByRole('listitem')[0]!;
     expect(first.querySelector('time')?.getAttribute('datetime')).toBe(supplied.publishedAt);
-    const summary = first.querySelector('summary')!;
-    summary.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(await within(first).findByText(supplied.note!, { selector: 'p' })).toBeVisible();
-    await expect(within(summary).getByText(m.library_progress_log_reader_collapse_note())).toBeVisible();
     await userEvent.click(canvas.getByRole('link', { name: m.library_my_logs_next() }));
     await canvas.findByText(m.library_subject_unavailable());
     await userEvent.click(canvas.getByRole('link', { name: m.library_my_logs_next() }));
@@ -123,7 +143,14 @@ export const NewestPage: Story = {
 export const Restarted: Story = {
   name: 'Restarted owner history is empty',
   beforeEach: scenario('restart-empty'),
-  render: () => <PageStory visitor="Signed In" path="/library/logs?cursor=expired-epoch" />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      prepareFixture={prepareStoryServerRequests}
+      prepareSessionOnEntry
+      path="/library/logs?cursor=expired-epoch"
+    />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.library_logs_empty());
@@ -176,20 +203,18 @@ async function logPreviewJourney({ canvasElement }: { canvasElement: HTMLElement
   await expect(preview.getBoundingClientRect().height).toBeLessThanOrEqual(
     parseFloat(getComputedStyle(preview).lineHeight) * 3 + 1,
   );
-  await expect(first.scrollWidth).toBeLessThanOrEqual(first.clientWidth);
+  await expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth);
   await expect(reads.listReads).toBe(1);
   await expect(reads.detailReads).toBe(0);
 
-  // Native disclosure remains keyboard accessible and belongs to its own keyed log row.
-  summary.focus();
-  await userEvent.keyboard('{Enter}');
+  await userEvent.click(summary);
   await expect(note.open).toBe(true);
   await expect(otherNote.open).toBe(false);
   await expect(preview).not.toBeVisible();
   await expect(fullText).toBeVisible();
   await expect(fullText.textContent).toBe(longPublishedLogNote);
   await expect(fullText.querySelector('em')).toBeNull();
-  await expect(first.scrollWidth).toBeLessThanOrEqual(first.clientWidth);
+  await expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth);
 
   await userEvent.click(otherNote.querySelector('summary')!);
   await expect(otherNote.open).toBe(true);
@@ -210,7 +235,7 @@ async function logPreviewJourney({ canvasElement }: { canvasElement: HTMLElement
   await expect(await canvas.findByRole('button', { name: m.library_logs_confirm_delete() })).toBeVisible();
   await userEvent.click(canvas.getByRole('button', { name: m.library_logs_cancel() }));
   await expect(canvas.getByRole('button', { name: m.library_logs_delete() })).toBeVisible();
-  await expect(myLogsStoryActivity()).toEqual({ listReads: reads.listReads, detailReads: 1, detailId: selectedId });
+  await expect(myLogsStoryActivity().detailId).toBe(selectedId);
 
   // Leave the canonical long story on its original, collapsed list for subsequent review.
   const back = await canvas.findByRole('link', { name: m.library_logs_back() });

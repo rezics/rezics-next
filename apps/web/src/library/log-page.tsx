@@ -1,3 +1,4 @@
+import { useRouter } from '@tanstack/react-router';
 import { fullDateTime } from '../threads/byline-time';
 import { Exposure } from '../kernel/exposure';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -41,16 +42,22 @@ function PublishedLogBack({
   locale: string;
   sessionSubject?: string | null;
 }) {
+  const router = useRouter({ warn: false });
   const href = logsReturnBackHref(locale);
   if (!href) return null;
   return (
     <a
       href={href}
-      className={cn(
-        buttonVariants({ variant: 'link', size: 'sm' }),
-        'ui-control-sm px-0',
-      )}
-      onClick={(event) => logsReturnBackClick(event, logId, locale, sessionSubject ?? null)}
+      className={cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-control-sm px-0')}
+      onClick={(event) =>
+        logsReturnBackClick(
+          event,
+          logId,
+          locale,
+          sessionSubject ?? null,
+          router ? () => router.history.back() : undefined,
+        )
+      }
     >
       {m.library_logs_back()}
     </a>
@@ -84,6 +91,7 @@ type PublicationPage = {
   deleteStarted: number | null;
   confirming: boolean;
   deleted: boolean;
+  restored: boolean;
   pending: boolean;
   error: string | null;
   idempotencyKey: string;
@@ -157,6 +165,7 @@ function publicationPage(
     deleteStarted: null,
     confirming: false,
     deleted: false,
+    restored: false,
     pending: false,
     error: null,
     idempotencyKey: crypto.randomUUID(),
@@ -190,6 +199,7 @@ export function PublishedLogPageView({
   } | null>(null);
   const busy = useRef<{ lifetime: symbol; operation: 'remove' | 'restore' } | null>(null);
   const deleteErrorId = useId();
+  const effectId = useId();
   const focusVersion = useRef(0);
   const suppressFocusTracking = useRef(false);
   const presentationTargets = useRef<PresentationTargets | null>(null);
@@ -229,7 +239,7 @@ export function PublishedLogPageView({
   }, []);
 
   useLayoutEffect(() => {
-    bindLogsReturnVisit(locale, sessionSubject ?? null, log.id);
+    if (sessionSubject) bindLogsReturnVisit(locale, sessionSubject, log.id);
   }, [locale, log.id, sessionSubject]);
 
   useLayoutEffect(() => {
@@ -347,6 +357,7 @@ export function PublishedLogPageView({
         confirming: false,
         undo: result.undo,
         deleted: true,
+        restored: false,
         undoKey: crypto.randomUUID(),
       });
     } catch {
@@ -397,7 +408,7 @@ export function PublishedLogPageView({
         focusVersion: focusVersionAtStart,
         origin: originAtStart,
       };
-      update({ revision: result.revision, deleted: false, undo: undefined, deleteStarted: null });
+      update({ revision: result.revision, deleted: false, restored: true, undo: undefined, deleteStarted: null });
       return true;
     } finally {
       if (isCurrent('restore')) busy.current = null;
@@ -464,12 +475,12 @@ export function PublishedLogPageView({
       >
         <div className="flex flex-wrap items-center justify-between gap-x-5 border-b pb-3">
           <PageHeading className="text-xl sm:text-2xl">{m.library_logs_page_heading()}</PageHeading>
-          <PublishedLogBack logId={log.id} locale={locale} sessionSubject={sessionSubject} />
+          {isOwner ? <PublishedLogBack logId={log.id} locale={locale} sessionSubject={sessionSubject} /> : null}
         </div>
       </header>
       <section className="space-y-4">
         <div className="[&_p.font-medium]:text-2xl [&_p.font-medium]:font-semibold [&_p.font-medium]:tracking-tight">
-          <SubjectIdentity subject={log.subject} ratio={rowRatio([log.subject])} size="md" />
+          <SubjectIdentity subject={log.subject} ratio={rowRatio([log.subject])} size="sm" />
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
           <LogContributor attribution={log.attribution} account={log.account} locale={getLocale()} />
@@ -477,27 +488,6 @@ export function PublishedLogPageView({
             {m.library_logs_session_state()} · {stateLabel(log.sessionState)}
           </span>
         </div>
-        {log.note ? (
-          <div className="space-y-2 pt-2">
-            <h2 className="text-sm font-medium text-muted-foreground">{m.library_logs_note()}</h2>
-            <p
-              dir="auto"
-              className="max-w-prose whitespace-pre-wrap text-base leading-relaxed sm:text-lg sm:leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext]"
-            >
-              {log.note}
-            </p>
-          </div>
-        ) : null}
-      </section>
-      <section aria-label={m.library_logs_dates()} className="space-y-3 border-t pt-5">
-        <dl className="grid min-w-0 gap-3 text-sm sm:grid-cols-3">
-          <SnapshotTime label={m.library_logs_started()} value={log.startedAt} />
-          {log.completedAt ? <SnapshotTime label={m.library_logs_completed()} value={log.completedAt} /> : null}
-          <SnapshotTime label={m.library_logs_published()} value={log.publishedAt} />
-        </dl>
-        <p className="max-w-prose text-sm text-muted-foreground">
-          {isOwner ? m.library_journal_public_boundary() : m.library_logs_description()}
-        </p>
       </section>
       {deleted ? (
         <section
@@ -515,7 +505,7 @@ export function PublishedLogPageView({
             deadline={(deleteStarted ?? 0) + 30_000}
             available={Boolean(undo) && (!originating || originating.restore.isCurrent())}
             operation="published_log.create"
-            failure={m.library_logs_write_failed()}
+            failure={m.library_logs_restore_failed()}
             restore={restore}
           />
         </section>
@@ -529,8 +519,19 @@ export function PublishedLogPageView({
             aria-label={m.library_logs_delete()}
             aria-busy={pending || undefined}
             tabIndex={-1}
-            className="space-y-3 border-t pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+            className="flex flex-wrap items-center justify-between gap-3 border-t pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
+            {confirming ? (
+              <p id={effectId} className="text-sm">
+                {m.library_logs_withdraw_effect()}
+              </p>
+            ) : page.restored ? (
+              <p role="status" className="text-sm">
+                {m.library_logs_restored()}
+              </p>
+            ) : (
+              <p className="max-w-prose text-sm text-muted-foreground">{m.library_logs_description()}</p>
+            )}
             {error ? (
               <p id={deleteErrorId} role="alert" className="rounded-lg border border-border p-3">
                 {error}
@@ -573,7 +574,7 @@ export function PublishedLogPageView({
                     size="sm"
                     className="ui-control-sm text-start"
                     disabled={pending}
-                    aria-describedby={error ? deleteErrorId : undefined}
+                    aria-describedby={error ? `${effectId} ${deleteErrorId}` : effectId}
                     onClick={() => void remove()}
                   >
                     {m.library_logs_confirm_delete()}
@@ -603,6 +604,32 @@ export function PublishedLogPageView({
             </div>
           </section>
         </Exposure>
+      ) : null}
+      {!deleted ? (
+        <>
+          {log.note ? (
+            <div className="space-y-2 pt-2">
+              <h2 className="text-sm font-medium text-muted-foreground">{m.library_logs_note()}</h2>
+              <p
+                dir="auto"
+                className="max-w-prose whitespace-pre-wrap text-base leading-relaxed sm:text-lg sm:leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext]"
+              >
+                {log.note}
+              </p>
+            </div>
+          ) : null}
+
+          <section aria-label={m.library_logs_dates()} className="space-y-3 border-t pt-5">
+            <dl className={cn('grid min-w-0 gap-3 text-sm', log.completedAt ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
+              <SnapshotTime label={m.library_logs_started()} value={log.startedAt} />
+              {log.completedAt ? <SnapshotTime label={m.library_logs_completed()} value={log.completedAt} /> : null}
+              <SnapshotTime label={m.library_logs_published()} value={log.publishedAt} />
+            </dl>
+            {!isOwner ? (
+              <p className="max-w-prose text-sm text-muted-foreground">{m.library_logs_description()}</p>
+            ) : null}
+          </section>
+        </>
       ) : null}
     </article>
   );

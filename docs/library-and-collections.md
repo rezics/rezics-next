@@ -957,6 +957,12 @@ published-log history without a CSRF token. Corrections, publication and withdra
 credential; an uncertain command retains its original credential, sender, request key and operands. Public log reads
 keep their existing public access rules.
 
+At `/library/logs`, the title opens that exact publication at `/logs/$id`. Keep the owner’s page position
+out of public links. After withdrawal, the public route shows the same missing-page response as an unknown
+log. The owner sees the withdrawal result and any available Undo. Successful restoration makes the same link
+readable again. Neither action changes private history. Return to the original list entry when present or
+the history heading when it has disappeared.
+
 An owner can read and correct partial reported start/finish dates and a private reflection on the same existing
 progress session at `/v1/progressSessions/{sessionId}/journal`. One journal-local revision covers those fields and
 remains independent of the session's progress revision. Missing fields are unchanged, `null` clears, and edits do not

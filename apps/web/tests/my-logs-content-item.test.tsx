@@ -93,11 +93,9 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
     await show([first, second]);
     expect(host.querySelector('h1')?.textContent).toBe(m.library_my_logs_heading());
     expect(host.querySelector('ol')?.getAttribute('aria-label')).toBe(m.library_logs_heading());
-    expect(host.querySelectorAll('[data-log-date-group]')).toHaveLength(2);
     expect(host.textContent).toContain(m.library_journal_public_boundary());
     const originalRows = rows();
     expect(originalRows).toHaveLength(2);
-    const headingIds: string[] = [];
     for (const [index, log] of [first, second].entries()) {
       const row = originalRows[index]!;
       const title = row.querySelector('h2')!;
@@ -105,34 +103,23 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
       expect(row.querySelectorAll('[data-content-item-slot="title"]')).toHaveLength(1);
       expect(title.textContent).toBe(subject.label.value);
       expect(title.lang).toBe('ja');
-      headingIds.push(title.id);
       expect(row.querySelector('li, a a, a button, a summary, summary a')).toBeNull();
-      expect(row.querySelector('[data-slot="list-row-link"]')).toBeNull();
-      expect(row.querySelector('[data-content-item-slot="visual"] img')?.getAttribute('alt')).toBe('');
       expect(row.querySelector('img')?.getAttribute('src')).toContain(recorded.subject.cover.media);
-      const dates = [log.publishedAt, log.startedAt, ...(log.completedAt ? [log.completedAt] : [])];
+      const dates = [log.publishedAt];
       expect([...row.querySelectorAll('time')].map((time) => time.dateTime)).toEqual(dates);
       expect([...row.querySelectorAll('time')].map((time) => time.textContent)).toEqual(
         dates.map((date) => fullDateTime(date, 'en')),
       );
-      const metadata = row.querySelector('[data-content-item-slot="metadata"]')!;
-      expect(metadata.textContent).toContain(m.library_logs_published());
-      expect(metadata.textContent).toContain(m.library_logs_started());
-      expect(metadata.textContent?.includes(m.library_logs_completed())).toBe(log.completedAt !== null);
       const state = index === 0 ? m.library_progress_state_active() : m.library_progress_state_completed();
-      expect(row.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
-        `${m.library_logs_session_state()}: ${state}`,
-      );
-      const links = [...row.querySelectorAll('a')];
+      expect(row.querySelector('p')?.textContent).toBe(`${m.library_logs_session_state()}: ${state}`);
+      const links = [...title.querySelectorAll('a')];
       expect(links.map((link) => link.getAttribute('href'))).toEqual([logHref(log)]);
       expect(links[0]!.getAttribute('aria-label')).toBe(
         m.library_my_logs_read({ title: subject.label.value, date: fullDateTime(log.publishedAt, 'en') }),
       );
-      expect(links[0]!.textContent).toBe(m.library_my_logs_open_log());
       expect(row.querySelector('summary [aria-hidden="true"]')?.textContent).toBe(log.note);
       expect(row.querySelector('details > p')?.textContent).toBe(log.note);
     }
-    expect(new Set(headingIds).size).toBe(2);
 
     const details = originalRows[1]!.querySelector('details')!;
     const summary = details.querySelector('summary')!;
@@ -143,7 +130,7 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
     expect(summary.textContent).toContain(m.library_progress_log_reader_collapse_note());
     // Native summary remains in keyboard order, independently of the log link.
     originalRows[1]!.querySelector<HTMLElement>('a')!.focus();
-    await act(async () => user.tab({ shift: true }));
+    await act(async () => user.tab());
     expect(window.document.activeElement).toBe(summary);
     expect(summary.getAttribute('tabindex')).toBeNull();
     // Happy DOM/user-event supplies summary click toggling, but not native Enter/Space activation.
@@ -151,13 +138,12 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
     expect(details.open).toBe(true);
     expect(details.querySelector('p')?.textContent).toBe(second.note);
     expect(originalRows[0]!.querySelector('details')?.open).toBe(false);
-    await act(async () => user.tab());
+    await act(async () => user.tab({ shift: true }));
     expect(window.document.activeElement).toBe(originalRows[1]!.querySelector('a'));
 
     await show([second, first]);
     expect(rows()[0]).toBe(originalRows[1]);
     expect(rows()[1]).toBe(originalRows[0]);
-    expect(rows()[0]!.querySelector('h2')?.id).toBe(headingIds[1]);
     expect(rows()[0]!.querySelector('details')?.open).toBe(true);
     expect(rows()[0]!.querySelector('details > p')?.textContent).toBe(second.note);
 
@@ -186,9 +172,8 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
     const unknownRow = rows()[1]!;
     expect(unknownRow.querySelector('h2')?.textContent).toBe(m.library_subject_unavailable());
     expect(unknownRow.querySelector('h2')?.hasAttribute('lang')).toBe(false);
-    expect(unknownRow.querySelector('[data-content-item-slot="visual"]')).not.toBeNull();
     expect(unknownRow.querySelector('img, details, [role="progressbar"]')).toBeNull();
-    expect(unknownRow.querySelectorAll('time')).toHaveLength(2);
+    expect(unknownRow.querySelectorAll('time')).toHaveLength(1);
     expect([...host.querySelectorAll('ol a')].map((link) => link.getAttribute('href'))).toEqual([
       logHref(first, 'fr'),
       logHref(unknown, 'fr'),

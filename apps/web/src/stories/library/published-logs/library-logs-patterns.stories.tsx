@@ -1,3 +1,4 @@
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense } from 'react';
@@ -19,13 +20,17 @@ const meta = {
     docs: {
       description: {
         component:
-          'Owner delete confirmation, receipt Undo, restore and restore-refused outcomes are constructed consumer examples of the existing published-log action lifecycle inside PatternStory plus the shared AppShell at the public-log path. They are not the actual /logs/$id route, native owner authorization or recorded deletion. Signed-in and signed-out public reading stay on library-log. Keyboard, visual and native provenance remain unmeasured.',
+          'Owner delete confirmation, receipt Undo, restore and restore-refused outcomes are constructed consumer examples of the existing published-log action lifecycle inside PatternStory plus the shared AppShell at the public-log path. They are not the actual /logs/$id route, native owner authorization or recorded deletion. Signed-in and signed-out public reading stay on library-log. The owner history story exercises the routed return.',
       },
     },
   },
   beforeEach() {
     setHoldingsLogStory(true);
-    return () => setHoldingsLogStory(false);
+    const release = prepareStoryServerRequests();
+    return () => {
+      release();
+      setHoldingsLogStory(false);
+    };
   },
 } satisfies Meta;
 export default meta;
@@ -99,7 +104,7 @@ export const RestoreRefused: Story = {
     await remove(canvasElement);
     const view = await logMain(canvasElement);
     await userEvent.click(await view.findByRole('button', { name: m.editor_undo() }));
-    await expect(view.findByRole('alert')).resolves.toHaveTextContent(m.library_logs_write_failed());
+    await expect(view.findByRole('alert')).resolves.toHaveTextContent(m.library_logs_restore_failed());
     await view.findByText(m.library_logs_deleted());
   },
 };

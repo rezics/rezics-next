@@ -139,7 +139,7 @@ export function bindLogsReturnVisit(locale: string, subject: string | null, logI
 
 export function logsReturnTrigger(root: HTMLElement | null, logId: string): HTMLAnchorElement | null {
   if (!root || !uuid.test(logId)) return null;
-  return (root as unknown as ParentNode).querySelector(`a[data-published-log="${logId}"]`);
+  return (root as unknown as ParentNode).querySelector(`a[data-history-return-key="${logId}"]`);
 }
 
 /** Public log Back never carries the private My Logs cursor. */
@@ -163,13 +163,19 @@ export function logsReturnVisitFromState(
  * Ordinary left-click restores the captured My Logs visit through history. Direct visitors and a replaced
  * session follow the cursor-free My Logs href. Modified clicks keep that href without history.back().
  */
-export function logsReturnBackClick(event: Pointer, logId: string, locale: string, subject: string | null): boolean {
+export function logsReturnBackClick(
+  event: Pointer,
+  logId: string,
+  locale: string,
+  subject: string | null,
+  back = () => window.history.back(),
+): boolean {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
     return false;
   if (typeof window === 'undefined') return true;
   bindLogsReturnVisit(locale, subject, logId);
   if (!logsReturnVisitFromState(window.history.state, locale, subject, logId)) return true;
   event.preventDefault();
-  window.history.back();
+  back();
   return false;
 }

@@ -69,10 +69,7 @@ async function readPublishedLogSnapshot(
   input: { id: string },
 ): Promise<PublishedLogCurrentRead> {
   assertPublicCacheReadAllowed(sourceRequest, 'session');
-  const headers = new Headers(sourceRequest.headers);
-  const cookie = sourceRequest.headers.get('cookie');
-  if (cookie !== null) headers.set('cookie', cookie);
-  const request = new Request(sourceRequest, { headers });
+  const request = new Request(sourceRequest);
   const refused = await prepareSession(request, sessionEnv);
   const authorization = refused ? null : viewerCredential(request);
   // Capture the successful preparation before dispatch, never from a later preparation

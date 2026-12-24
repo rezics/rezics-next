@@ -8,6 +8,7 @@ type ReturnScope =
   | 'global-discussions'
   | 'zone-directory'
   | 'my-realms'
+  | 'published-logs'
   | 'profile-activity'
   | 'realm-discovery'
   | 'home-feed';
