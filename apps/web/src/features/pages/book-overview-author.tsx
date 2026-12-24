@@ -126,6 +126,9 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
             '[&_button]:min-h-11 [&_button]:min-w-22 sm:[&_button]:min-w-28 sm:[&_[data-slot=skeleton]]:w-28',
           )}
         >
+          <span className="hidden text-end text-xs text-muted-foreground wrap-anywhere in-[[data-slot=book-author-follow]:has([role=combobox])]:block">
+            {m.library_follow_visibility({}, o)}
+          </span>
           <FollowTargetControl targetId={author.id} />
         </div>
       </div>

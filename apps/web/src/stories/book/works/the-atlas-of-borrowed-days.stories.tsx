@@ -418,30 +418,25 @@ export const DetailsInteraction: Story = {
     ).toBeVisible();
   },
 };
-async function openEditionWorkDetails(context: Context) {
+async function editionWorkLink(context: Context) {
   await pageReady(context);
   const canvas = within(context.canvasElement);
   const edition = bookSummary(bookEditions[2]!.id, getLocale());
   await expect(await canvas.findByRole('heading', { level: 1, name: edition.label.value })).toBeVisible();
-  const details = within(await openBookDetails(context));
   const workTitle = bookSummary(book.id, getLocale()).label.value;
-  const workLink = await details.findByRole('link', { name: workTitle });
+  const workLink = await canvas.findByRole('link', { name: workTitle });
   await expect(workLink).toBeVisible();
   const address = new URL(linkHref(workLink), window.location.origin);
   await expect(address.pathname.split('/')[3]).toBe(book.id);
   await expect(address.searchParams.get('realm')).toBe(bookRealm);
-  return { details, workLink };
+  return workLink;
 }
 
 export const EditionReturn: Story = {
   name: 'Edition → same Book',
   render: () => <BookStory subject="edition" realm />,
   play: async (context) => {
-    await pageReady(context);
-    const edition = bookSummary(bookEditions[2]!.id, getLocale());
-    await expect(
-      await within(context.canvasElement).findByRole('heading', { level: 1, name: edition.label.value }),
-    ).toBeVisible();
+    await editionWorkLink(context);
   },
 };
 export const SectionRetry: Story = {
@@ -664,9 +659,14 @@ export const EditionReturnInteraction: Story = {
     const canvas = within(context.canvasElement);
     const workTitle = bookSummary(book.id, getLocale()).label.value;
     const editionTitle = bookSummary(bookEditions[2]!.id, getLocale()).label.value;
-    const { details, workLink } = await openEditionWorkDetails(context);
+    const workLink = await editionWorkLink(context);
+    const details = within(await openBookDetails(context));
     await expect(await details.findByText(new RegExp(`^${bookStoryLabels.translator!}$`, 'i'))).toBeVisible();
     await expect(await details.findByText(new RegExp(`^${bookStoryLabels.publisher!}$`, 'i'))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(context.canvasElement.querySelector('[data-slot="book-more-actions"] button')).toHaveFocus(),
+    );
     await userEvent.click(workLink);
     await bookReady(context);
     await visit(context, 'editions');

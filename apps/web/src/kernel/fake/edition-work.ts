@@ -1,3 +1,4 @@
+import { communityCurrentEntry, communityThreadPage } from './subject-community';
 import {
   PAGE_GLOBAL_CONTEXT,
   definedViews,
@@ -17,7 +18,10 @@ import type { SubjectPageData } from '../../features/pages/subject';
 import type { FakeRoute } from '../fake-modules';
 
 const profile = profileJson as PresentationProfile;
+const sharedTitle = 'The harbour beyond the last lighthouse — Letters from a winter crossing of the northern sea';
 export const traversalSubjects = {
+  namesake: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000916', type: 'bf:Instance', label: sharedTitle },
+  original: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000917', type: 'schema:Book', label: sharedTitle },
   edition: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000910', type: 'bf:Instance', label: 'The harbour, first edition' },
   work: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000911', type: 'schema:Book', label: 'The harbour' },
   creator: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000912', type: 'schema:Person', label: 'Ada Harbour' },
@@ -72,6 +76,13 @@ export function traversalPage(
   } = {},
 ): SubjectPageData {
   const subject = traversalSubjects[scenario];
+  const paired = scenario === 'namesake' || scenario === 'original';
+  const work = paired ? traversalSubjects.original : traversalSubjects.work;
+  const edition = paired ? traversalSubjects.namesake : traversalSubjects.edition;
+  const mapped = subject.type === 'bf:Instance' && scenario !== 'unavailable';
+  const property = 'schema:exampleOfWork';
+  const credited = scenario === 'edition' || scenario === 'namesake';
+  const author = traversalSubjects.creator;
   const types = release.types as Record<string, { bases: string[] }>;
   const target = { type: subject.type, bases: types[subject.type]!.bases };
   const resolved = resolveView(profile, target, view)!;
@@ -97,12 +108,56 @@ export function traversalPage(
             labels: { en: subject.label },
             descriptions: {},
             aliases: {},
-            statements: {},
-            relationCounts: {},
+            statements: {
+              ...(mapped && scenario !== 'hidden' ? { [property]: [statement(rowId(4000), property, work.id)] } : {}),
+              ...(credited ? { 'schema:author': [statement(rowId(4001), 'schema:author', author.id)] } : {}),
+              ...(scenario === 'namesake'
+                ? {
+                    'schema:datePublished': [
+                      {
+                        id: rowId(4002),
+                        rank: 'normal',
+                        qualifiers: [],
+                        references: [],
+                        property: { id: 'schema:datePublished', data_type: 'time' },
+                        value: {
+                          type: 'value',
+                          content: {
+                            time: '+2018-03-06T00:00:00Z',
+                            precision: 11,
+                            calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+                          },
+                        },
+                      },
+                    ],
+                  }
+                : {}),
+            },
+            relationCounts: mapped ? { [property]: 1 } : {},
           },
           summary: summary(subject.id, subject.label, subject.type),
-          related: {},
+          related:
+            mapped && scenario !== 'hidden'
+              ? {
+                  [work.id]: { type: work.type, types: [work.type], labels: { en: work.label } },
+                  [author.id]: { type: author.type, labels: { en: author.label } },
+                }
+              : {},
         },
+      };
+      continue;
+    }
+    if (read.kind === 'subjectThreads') {
+      reads[key] = {
+        status: 200,
+        body: communityThreadPage(
+          read.threadKind,
+          subject,
+          [],
+          null,
+          read.place,
+          communityCurrentEntry(read.threadKind, subject, read.place, 'sign-in'),
+        ),
       };
       continue;
     }
@@ -125,14 +180,14 @@ export function traversalPage(
       continue;
     }
     const total =
-      read.property === 'schema:exampleOfWork'
+      read.property === property
         ? read.kind === 'relations'
-          ? scenario === 'work'
-            ? 0
-            : 1
-          : scenario === 'work'
-            ? 15
-            : 0
+          ? Number(mapped)
+          : scenario === 'original'
+            ? 1
+            : scenario === 'work'
+              ? 15
+              : 0
         : read.property === 'schema:author'
           ? 15
           : read.property === 'schema:illustrator'
@@ -145,17 +200,13 @@ export function traversalPage(
       const first =
         index === 0
           ? node === 'editions'
-            ? traversalSubjects.edition
+            ? edition
             : node === 'author'
               ? traversalSubjects.work
               : undefined
           : undefined;
-      const id = isWork
-        ? traversalSubjects.work.id
-        : (first?.id ?? rowId(2000 + index + (node === 'illustrator' ? 100 : 0)));
-      const label = isWork
-        ? traversalSubjects.work.label
-        : (first?.label ?? `${node === 'editions' ? 'Edition' : node} ${index + 1}`);
+      const id = isWork ? work.id : (first?.id ?? rowId(2000 + index + (node === 'illustrator' ? 100 : 0)));
+      const label = isWork ? work.label : (first?.label ?? `${node === 'editions' ? 'Edition' : node} ${index + 1}`);
       const type = node === 'editions' ? 'bf:Instance' : 'schema:Book';
       const projected = summary(id, label, type);
       const assertion = statement(rowId(4000 + index), read.property, isWork ? id : subject.id);

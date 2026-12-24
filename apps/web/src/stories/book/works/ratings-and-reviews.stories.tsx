@@ -30,7 +30,11 @@ export const ReviewInvitation: Story = {
     const canvas = within(context.canvasElement);
     const section = await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() });
     const invitation = within(section);
+    const title = canvas.getByRole('heading', { level: 1 }).textContent!;
+    await expect(invitation.getByText(title)).toBeVisible();
     await expect(invitation.getByRole('heading', { name: m.subject_book_review_prompt() })).toBeVisible();
+    await expect(invitation.queryByRole('group', { name: m.subject_book_rate_label() })).toBeNull();
+    await userEvent.click(invitation.getByText(m.subject_rating_control_label()));
     const stars = await invitation.findByRole('group', { name: m.subject_book_rate_label() });
     await expect(within(stars).getAllByRole('button', { pressed: false })).toHaveLength(5);
     await expect(await invitation.findByRole('link', { name: m.subject_book_review_write() })).toBeVisible();
@@ -52,6 +56,7 @@ export const MemberReadback: Story = {
     const saved = bookRatingText(8.5, getLocale());
     await expect(await coverActions(context).findByText(saved)).toBeVisible();
     const section = await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() });
+    await userEvent.click(within(section).getByText(m.subject_rating_control_label()));
     await expect(within(section).getByText(saved)).toBeVisible();
     section.scrollIntoView({ block: 'start', behavior: 'instant' });
   },
@@ -120,6 +125,8 @@ export const RateBook: Story = {
     const cover = within(actions);
     const number = new Intl.NumberFormat(getLocale());
     const four = await cover.findByRole('button', { name: m.subject_book_rate_stars({ stars: number.format(4) }) });
+    rating.getByText(m.subject_rating_control_label()).closest('summary')!.focus();
+    await userEvent.keyboard('{Enter}');
     const two = rating.getByRole('button', { name: m.subject_book_rate_stars({ stars: number.format(2) }) });
     const control = section.querySelector('[data-slot="rating-control-reserved"]')!;
     const saved = async (stars: number) => {

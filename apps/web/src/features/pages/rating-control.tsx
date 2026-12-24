@@ -175,6 +175,7 @@ export function RatingControlView({
   const visibility =
     state.kind === 'ready' && !hideValue ? (
       <RecordAudienceField
+        {...(starChoices ? { label: m.rating_visibility({}, options) } : {})}
         value={audience}
         disabled={pending || recovering}
         onChange={(next) => {
@@ -216,7 +217,12 @@ export function RatingControlView({
           onSet={(units) => onSet(units, audience)}
           onClear={onClear}
         />
-        {visibility}
+        {visibility && (
+          <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            {m.rating_visibility({}, options)}
+            {visibility}
+          </div>
+        )}
         {failure !== null && (
           <p className="text-sm" role="status">
             {failure}

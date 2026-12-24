@@ -409,6 +409,7 @@ function EntryStateEditor({
 
   const audienceField = (
     <RecordAudienceField
+      {...(bookLayout && mode !== 'manage' ? { label: m.library_subject_entry_visibility() } : {})}
       value={draft?.audience ?? savedAudience}
       disabled={locked}
       onChange={(value) => {
@@ -485,7 +486,14 @@ function EntryStateEditor({
             onChoose={choose}
             control={control}
           />
-          {audienceField}
+          {bookLayout && mode !== 'manage' ? (
+            <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+              {m.library_subject_entry_visibility()}
+              {audienceField}
+            </div>
+          ) : (
+            audienceField
+          )}
           {mode === 'manage' ? (
             <>
               {saveButton}

@@ -176,6 +176,7 @@ type Options = {
         creditsHref: string | undefined;
         reviewCount: ReactNode;
         edition: boolean;
+        parentWork: ReactNode;
         menu: ReactNode;
         showRatings(): void;
       }
@@ -579,9 +580,19 @@ function subjectHeader(
     return (
       <SubjectDetailLead
         family="book"
+        compactCover={
+          options.bookLead.edition &&
+          !Object.values(subject.descriptions).some(Boolean) &&
+          !subject.statements['schema:abstract']?.length
+        }
         menu={options.bookLead.menu}
         identity={
           <>
+            {options.bookLead.edition && (
+              <p className="text-sm font-medium text-muted-foreground">
+                {m.bd_list_edition({}, { locale: options.locale as never })}
+              </p>
+            )}
             <h1
               lang={label.lang}
               className={cn(
@@ -599,6 +610,7 @@ function subjectHeader(
             {creators.length > 0 && (
               <CreatorByline creators={creators} locale={options.locale} creditsHref={options.bookLead.creditsHref} />
             )}
+            {options.bookLead.parentWork}
             <WorkRatingHeadline
               locale={options.locale}
               showRatings={options.bookLead.showRatings}

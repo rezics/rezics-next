@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 /** Keep identity in the first row, with the actions under the artwork on wide screens. */
 export function SubjectDetailLead({
   family,
+  compactCover = false,
   identity,
   menu,
   cover,
@@ -11,6 +12,7 @@ export function SubjectDetailLead({
   children,
 }: {
   family: string;
+  compactCover?: boolean;
   identity: ReactNode;
   menu: ReactNode;
   cover: ReactNode;
@@ -49,7 +51,10 @@ export function SubjectDetailLead({
       data-subject-family={family}
       data-book-lead={book ? '' : undefined}
       data-detail-lead=""
-      className="relative grid min-w-0 in-data-[software-layout]:mt-4 grid-cols-[clamp(5.5rem,25%,8rem)_minmax(0,1fr)] items-start gap-4 lg:grid-cols-[clamp(12rem,23%,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-1 xl:gap-x-12"
+      className={cn(
+        'relative grid min-w-0 in-data-[software-layout]:mt-4 grid-cols-[clamp(5.5rem,25%,8rem)_minmax(0,1fr)] items-start gap-4 lg:grid-cols-[clamp(12rem,23%,15rem)_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-10 lg:gap-y-1 xl:gap-x-12',
+        compactCover && 'lg:grid-cols-[10rem_minmax(0,1fr)]',
+      )}
     >
       <div
         data-slot="subject-identity"

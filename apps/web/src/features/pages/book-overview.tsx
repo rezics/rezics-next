@@ -82,10 +82,14 @@ export function bookOverviewParts(document: PageDocument, edition: boolean) {
     ),
     editions: bookReadingNodes(
       document,
-      (node) =>
-        (node.type === 'SubjectList' && editionProperties.has(String(node.props.property))) ||
-        (edition && node.type === 'OutgoingRelations' && node.props.property === 'schema:exampleOfWork'),
+      (node) => node.type === 'SubjectList' && editionProperties.has(String(node.props.property)),
     ),
+    parentWork:
+      edition &&
+      bookReadingNodes(
+        document,
+        (node) => node.type === 'OutgoingRelations' && node.props.property === 'schema:exampleOfWork',
+      ),
     related: bookReadingNodes(
       document,
       (node) =>

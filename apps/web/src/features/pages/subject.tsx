@@ -1581,6 +1581,14 @@ export function SubjectPage({
         workPublication,
         audience,
         edition: bookEdition,
+        parentWork: bookParts.parentWork && bookParts.parentWork.content.length > 0 && (
+          <CompositionRender
+            document={bookParts.parentWork}
+            definitions={pageDefinitions}
+            components={pageComponents(framed)}
+            root={PageRoot}
+          />
+        ),
         showRatings: () => select('overview'),
         menu: (
           <BookDetails

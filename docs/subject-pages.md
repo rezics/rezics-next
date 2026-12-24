@@ -421,6 +421,11 @@ bounds bytes, cursors and retained windows. Shared Subject wiring adds no View e
 
 ## Read a literary work
 
+Identify an Edition above its title. Place the supplied Work relation with the byline before saving and
+buying. When both titles match, show Open Work and keep the full title in the accessible name.
+Keep withheld or missing context explicit. Keep the original statement and its Realm when following the link. Titles
+and covers can coincide, so neither determines the parent. Keep inverse edition lists in Details.
+
 Book tabs show Overview, Contents, Categories and Relations in that order without counts. Always keep
 Categories visible, including when the book has no tags or reviews. Group the current book’s disclosed
 concepts by classification property and respect the same spoiler threshold as the preview.
@@ -501,9 +506,10 @@ stars, followed by the rating count and the exact review total for the same unfi
 Keep star scores at two decimal places. Link this row to Reviews and its distribution.
 
 Ratings and Reviews uses the same width, heading and spacing as the surrounding Book Overview sections.
-Center the portrait, prompt and actions within the section. Place one **Write a Review** link beside the
-rating under **What do you think?**
-On narrow screens it follows the stars. Show the reader’s available portrait or a reading illustration.
+Name the book at the review invitation. Label the audience for each Library state, rating and author
+follow independently. Center the portrait, prompt and actions within the section. Keep the cover stars visible and place the
+second control inside a native **Your rating** disclosure beside **Write a Review** under **What do you think?**
+On narrow screens the review link follows the disclosure. Show the reader’s available portrait or a reading illustration.
 The link opens the dedicated review page for the displayed Subject and the place admitted by the review list.
 Guests sign in on the way to that page. Returning restores the review section of the same Book visit.
 The standalone Reviews page places the same link by the list heading and preserves its search, filters and cursor.

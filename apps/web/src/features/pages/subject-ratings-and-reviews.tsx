@@ -1,6 +1,6 @@
 import { useContext, useId, type ReactNode } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { UserRound } from 'lucide-react';
+import { ChevronDown, UserRound } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import type { PageAuthor } from '../../identity/read-contract';
 import { m } from '../../paraglide/messages.js';
@@ -50,6 +50,7 @@ function RatingInvitation({
   const options = { locale: locale as never };
   const rating = useContext(SubjectRatingContext);
   const literary = useContext(ReadingDomainContext) === 'book';
+  const subject = useContext(OverviewContext)?.subjectLabel;
   if (!rating && !invitation) return null;
   const avatar = author && author.state !== 'deleted' && 'avatar' in author ? author.avatar : null;
   const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 56) ?? avatar?.variants[0];
@@ -64,6 +65,11 @@ function RatingInvitation({
       className="scroll-mt-32"
     >
       <div className="flex min-w-0 flex-col items-center gap-3 text-center">
+        {literary && subject && (
+          <p dir="auto" className="max-w-prose font-work-title text-lg font-semibold text-balance wrap-anywhere">
+            {subject}
+          </p>
+        )}
         <ReviewerPortrait src={portrait} literary={literary} />
         <h3 className="text-xl leading-snug font-semibold tracking-tight text-balance wrap-anywhere sm:text-2xl">
           {literary ? m.subject_book_review_prompt({}, options) : m.work_review_prompt({}, options)}
@@ -72,7 +78,24 @@ function RatingInvitation({
           data-slot="book-ratings-actions"
           className="flex w-full min-w-0 flex-wrap items-center justify-center gap-x-7 gap-y-4"
         >
-          {rating && <div className="w-60 min-w-0 max-w-full">{rating}</div>}
+          {rating && (
+            <div className="w-60 min-w-0 max-w-full">
+              {literary ? (
+                <NativeDisclosure
+                  label={
+                    <span className="inline-flex items-center gap-1">
+                      {m.subject_rating_control_label({}, options)}
+                      <ChevronDown aria-hidden="true" className="size-4 group-open/disclosure:rotate-180" />
+                    </span>
+                  }
+                >
+                  {rating}
+                </NativeDisclosure>
+              ) : (
+                rating
+              )}
+            </div>
+          )}
           {invitation}
         </div>
       </div>
