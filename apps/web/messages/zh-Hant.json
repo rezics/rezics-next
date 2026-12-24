@@ -15133,7 +15133,7 @@
   "subject_book_review_one_star": "1 星",
   "subject_book_review_prompt": "你覺得這本書怎麼樣？",
   "subject_book_review_reset": "查看全部評論",
-  "subject_book_review_search": "搜尋書評正文",
+  "subject_book_review_search": "搜尋評論標題與內文",
   "subject_book_review_search_clear": "清除書評搜尋",
   "subject_book_review_star_band": "{stars} 星",
   "subject_book_review_window": "顯示第 {first}–{last} 則書評，共 {count} 則",

@@ -35,9 +35,10 @@ function routePath(pathname: string) {
 export function HeaderSearchPresetProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = useLocation({ select: (location) => location.pathname });
-  // During a pending route load the live pathname and the mounted match can differ.
+  // Compare two router locations. A match may retain an encoded slug while the location has Unicode.
+  // The resolved location still names the mounted owner during navigation.
   const ownerPathname = useRouterState({
-    select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
+    select: (state) => state.resolvedLocation?.pathname ?? state.location.pathname,
   });
   const installed = useRef<Registration | undefined>(undefined);
   const [mounted, report] = useState<ListSearch>();

@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import { PageStory, pagePaths, pageReady } from '../../page';
 
 const meta = {
@@ -21,11 +22,17 @@ export const Overview: Story = {
 };
 
 export const ReviewContinuation: Story = {
-  render: () => <PageStory visitor="Signed Out" path={`${pagePaths.subject}/reviews?cursor=community-next`} />,
+  render: () => <PageStory visitor="Signed Out" path={pagePaths.subject} />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
+    const heading = await canvas.findByRole('link', { name: m.subject_book_community_reviews() });
+    await userEvent.click(heading);
+    const more = await canvas.findByRole('link', { name: m.work_reviews_more() });
+    await userEvent.click(more);
     await expect(await canvas.findByRole('link', { name: 'Reading it again' })).toBeVisible();
+    await userEvent.keyboard('{Control>}k{/Control}');
+    await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveFocus();
     await expect(context.canvasElement.querySelector('[data-slot="community-next"]')).toBeNull();
   },
 };

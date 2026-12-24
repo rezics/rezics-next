@@ -362,7 +362,14 @@ function SubjectReviewScore({ thread, locale }: { thread: CommunityThread; local
   const recorded = citation?.state === 'available' ? citation.recorded : thread.voteCitation;
   if (!recorded) return null;
   const units = number.format(recorded.units);
-  const scale = citation?.state === 'available' ? number.format(citation.question.scale.max) : null;
+  if (citation?.state !== 'available') {
+    return (
+      <span data-slot="review-score" className="text-sm tabular-nums">
+        {m.home_feed_review_cited_units({ units }, options)}
+      </span>
+    );
+  }
+  const scale = number.format(citation.question.scale.max);
   return (
     <span
       data-slot="review-score"
@@ -370,12 +377,10 @@ function SubjectReviewScore({ thread, locale }: { thread: CommunityThread; local
       className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold tabular-nums [&_svg]:text-brand"
     >
       <Star aria-hidden="true" className="size-3.5 fill-current" />
-      <span className="sr-only">
-        {scale ? m.thread_provenance_rating({}, options) : m.home_feed_review_cited_units({ units }, options)}
-      </span>
-      <span aria-hidden={!scale || undefined}>
+      <span className="sr-only">{m.thread_provenance_rating({}, options)}</span>
+      <span>
         {units}
-        {scale && <span className="font-normal"> / {scale}</span>}
+        <span className="font-normal"> / {scale}</span>
       </span>
     </span>
   );

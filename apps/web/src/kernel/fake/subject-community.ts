@@ -1,4 +1,5 @@
 import {
+  BOOK_REVIEW_QUESTION_ID,
   PAGE_GLOBAL_CONTEXT,
   planReads,
   platformRegistry,
@@ -295,6 +296,27 @@ const subjectThreads: FakeRoute['story'] = ({ request, match }) => {
     ),
   };
 };
+
+function communityPageThread(kind: CommunityKind, later: boolean) {
+  const thread = communityThread(kind, later);
+  if (kind !== 'review') return thread;
+  return {
+    ...thread,
+    firstPost: {
+      ...thread.firstPost,
+      voteCitation: { questionId: BOOK_REVIEW_QUESTION_ID, units: later ? 18 : 14, revision: 2 },
+      ...(later && {
+        id: id('86'),
+        revisionId: id('87'),
+        body: fromPlainText(
+          'On a second reading, the lamplighter seemed less ridiculous and much more alone.',
+          'blocks',
+        ),
+      }),
+    },
+  };
+}
+
 /** The shared page renderer receives the same existing story DTOs through composition leaves. */
 const composedPage: FakeRoute['story'] = async ({ request }) => {
   const input = (await request.clone().json()) as {
@@ -330,9 +352,15 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
                 ...communityThreadPage(
                   read.threadKind,
                   communitySubject,
-                  [communityThread(read.threadKind, read.sort === 'newest' ? !read.cursor : !!read.cursor)],
+                  [communityPageThread(read.threadKind, read.sort === 'newest' ? !read.cursor : !!read.cursor)],
                   read.cursor ? null : communityContinuation(read.sort),
                   read.place,
+                  communityCurrentEntry(
+                    read.threadKind,
+                    communitySubject,
+                    read.place,
+                    request.headers.has('authorization') ? 'allowed' : 'sign-in',
+                  ),
                 ),
               },
             };
@@ -346,12 +374,16 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
 };
 
 export const routes: FakeRoute[] = [
-  {
+  ...[false, true].map((later): FakeRoute => ({
     method: 'GET',
-    path: `/v1/threads/${communityThread('review').id}/reading-page`,
+    path: `/v1/threads/${communityPageThread('review', later).id}/reading-page`,
     story: ({ request }) => {
       const { id, handle, displayName } = communityAuthor;
-      const page = authoredReadingPage(communityThread('review'), [], [{ id, handle, displayName, avatar: null }]);
+      const page = authoredReadingPage(
+        communityPageThread('review', later),
+        [],
+        [{ id, handle, displayName, avatar: null }],
+      );
       if (request.headers.has('authorization')) {
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };
@@ -359,7 +391,7 @@ export const routes: FakeRoute[] = [
       }
       return { status: 200, __responseBody: page };
     },
-  },
+  })),
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/community$/, story: subjectFeed, fixture: subjectFeed },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/community-realms$/, story: subjectRealms, fixture: subjectRealms },
   { method: 'POST', path: '/v1/pages:read', story: composedPage, fixture: composedPage },
