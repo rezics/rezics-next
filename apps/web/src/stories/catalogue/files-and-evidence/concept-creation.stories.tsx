@@ -8,6 +8,7 @@ import type { CreatedReader } from '../../../features/catalogue/create-subject';
 import { allowedCreateAuthority, identityBinding } from '../../../features/catalogue/identity-intake';
 import { pageText } from '../../../features/pages/shared';
 import { characterProfileFixture, characterProfileId } from '../../../kernel/fake/catalogue-character-profile';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { useSession } from '../../../session/query';
 import { AppShell } from '../../../shell/shell';
@@ -61,8 +62,9 @@ function MissingKeyword({ sameName = false }: { sameName?: boolean }) {
   if (!reader) return null;
   if (!token || returned)
     return (
-      <main className="mx-auto w-full max-w-3xl space-y-5 py-5">
+      <div className="mx-auto w-full max-w-3xl space-y-5 py-5">
         <h1 className="text-2xl font-semibold">{pageText(character.subject.labels, locale).text}</h1>
+        <h2 className="text-xl font-semibold">{m.character_traits({}, { locale })}</h2>
         <CharacterClassifications
           changedSetReview
           requireProfileAdvice
@@ -80,7 +82,7 @@ function MissingKeyword({ sameName = false }: { sameName?: boolean }) {
           handoffReader={reader}
           handoffReaderLive={() => true}
         />
-      </main>
+      </div>
     );
   return (
     <CatalogueCreatePage contextual locale={locale}>

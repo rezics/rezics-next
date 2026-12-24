@@ -33,7 +33,7 @@ function MusicReleaseStory({
   return (
     <PatternStory path={`/subjects/${musicAddress.id}/harbour-sessions`} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">Harbour sessions · Japan CD edition</h1>
           <MusicReleaseReader
             {...musicAddress}
@@ -42,7 +42,7 @@ function MusicReleaseStory({
             reader={null}
             transport={fixture.read}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

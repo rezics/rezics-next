@@ -29,7 +29,7 @@ function RecoveryStory({ scenario = 'later' }: { scenario?: RecoveryExample }) {
   return (
     <PatternStory path={`/subjects/${example.fixture.id}/paper-lantern-studio/producer`} visitor="Signed In">
       <AppShell>
-        <main className="mx-auto w-full min-w-0 px-4 py-8 sm:px-8">
+        <div className="mx-auto w-full min-w-0 px-4 py-8 sm:px-8">
           <CandidateReaderBoundary
             observed={{ state: 'signed-in', subject: 'producer-example-reader', csrfToken: 'example' }}
             address={`${example.fixture.id}:${locale}`}
@@ -42,7 +42,7 @@ function RecoveryStory({ scenario = 'later' }: { scenario?: RecoveryExample }) {
               search={async () => []}
             />
           </CandidateReaderBoundary>
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );
@@ -55,13 +55,13 @@ function UnsupportedContextStory() {
   return (
     <PatternStory path={`/subjects/${id}/paper-lantern-studio/producer?context=${context}`} visitor="Signed In">
       <AppShell>
-        <main className="mx-auto w-full min-w-0 px-4 py-8 sm:px-8">
+        <div className="mx-auto w-full min-w-0 px-4 py-8 sm:px-8">
           <ProducerHistoryOriginChoice
             id={id}
             locale={locale}
             returnTo={`/${locale}/subjects/${id}/paper-lantern-studio?context=${context}#connections`}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );
@@ -85,7 +85,7 @@ function OversizedHistoryReturnStory() {
   return (
     <PatternStory path={`/subjects/${id}`} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full min-w-0 px-4 py-8 sm:px-8">
+        <div className="mx-auto w-full min-w-0 px-4 py-8 sm:px-8">
           <ProducerHistoryEntry
             id={id}
             label="Paper Lantern Studio"
@@ -93,7 +93,7 @@ function OversizedHistoryReturnStory() {
             context={context}
             currentHref={currentHref}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

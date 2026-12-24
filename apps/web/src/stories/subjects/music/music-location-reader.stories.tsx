@@ -35,7 +35,7 @@ function MusicLocationStory({ scenario = 'admitted-place' }: { scenario?: Scenar
   return (
     <PatternStory path={`/subjects/${fixture.address.id}/music-context`} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">{title}</h1>
           <MusicLocationReader
             subject={fixture.public}
@@ -47,7 +47,7 @@ function MusicLocationStory({ scenario = 'admitted-place' }: { scenario?: Scenar
             refresh={async (stream) => setRecovery({ generation: recovery.generation + 1, stream })}
             restoreStream={recovery.stream ?? (base === 'admitted-place' ? 'out:schema:containedInPlace' : undefined)}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

@@ -125,7 +125,7 @@ function VisitExample({ scenario = 'appearance' }: { scenario?: Scenario }) {
         path={characterRelationshipsHref({ id: fixture.id, label: 'The traveler', locale })}
       >
         <AppShell>
-          <main className="p-8">{m.candidate_loading()}</main>
+          <div className="p-8">{m.candidate_loading()}</div>
         </AppShell>
       </PatternStory>
     );
@@ -136,7 +136,7 @@ function VisitExample({ scenario = 'appearance' }: { scenario?: Scenario }) {
       path={characterRelationshipsHref({ id: fixture.id, label: 'The traveler', locale })}
     >
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           {scenario === 'late' && (
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => setRetired(true)}>
@@ -173,7 +173,7 @@ function VisitExample({ scenario = 'appearance' }: { scenario?: Scenario }) {
               saveVisit={setSavedVisit}
             />
           )}
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );
@@ -194,7 +194,7 @@ function DirtyDepartureExample() {
   return (
     <PatternStory visitor="Signed In" path="/subjects/character-relationship-editor">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <NavigateAway />
           <RelationEditor
             id={fixture.id}
@@ -210,7 +210,7 @@ function DirtyDepartureExample() {
             }
             composition={{ statement: fixture.draft, slot: fixture.slot, positionEditable: true }}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );
@@ -222,7 +222,7 @@ function UnknownCommandExample() {
   return (
     <PatternStory visitor="Signed In" path="/subjects/character-relationship-editor">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl p-4 sm:p-8">
           <RelationEditor
             id={fixture.id}
             locale={locale}
@@ -230,7 +230,7 @@ function UnknownCommandExample() {
             search={async () => []}
             composition={{ statement: fixture.draft, slot: fixture.slot, positionEditable: true }}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );
@@ -244,7 +244,7 @@ function DenialExample({ nonGlobal = false }: { nonGlobal?: boolean }) {
       path={characterRelationshipsHref({ id: characterRelationshipsId, label: 'The traveler', locale })}
     >
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-4 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-4 p-4 sm:p-8">
           {nonGlobal ? (
             <p role="status">{m.relation_context()}</p>
           ) : (
@@ -253,7 +253,7 @@ function DenialExample({ nonGlobal = false }: { nonGlobal?: boolean }) {
               message={m.character_relationships_signed_out()}
             />
           )}
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

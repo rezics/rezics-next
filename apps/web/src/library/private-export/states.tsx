@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import type { MouseEventHandler, ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -8,10 +9,10 @@ import type { ExportStage } from './controller';
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
+    <PageContent className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6">
       <PageHeading>{m.library_export_title()}</PageHeading>
       {children}
-    </main>
+    </PageContent>
   );
 }
 

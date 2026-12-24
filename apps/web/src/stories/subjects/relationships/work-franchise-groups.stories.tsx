@@ -92,7 +92,7 @@ function GroupedWorkStory() {
   return (
     <PatternStory path={route} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">Source work</h1>
           <OverviewContext.Provider value={value}>
             <WorkFranchiseOverview
@@ -104,7 +104,7 @@ function GroupedWorkStory() {
               windows={windows}
             />
           </OverviewContext.Provider>
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

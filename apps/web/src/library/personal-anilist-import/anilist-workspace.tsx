@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import type { ReactNode, Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
@@ -25,7 +26,7 @@ export function AniListWorkspace({
   children: ReactNode;
 }) {
   return (
-    <main className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 sm:py-6">
+    <PageContent className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 sm:py-6">
       <header className="min-w-0 space-y-4">
         <PageHeading>{m.library_anilist_title()}</PageHeading>
         <div ref={focusRef} tabIndex={-1} className="space-y-1 focus-visible:outline-2 focus-visible:outline-ring">
@@ -59,6 +60,6 @@ export function AniListWorkspace({
           {secondaryActions}
         </div>
       ) : null}
-    </main>
+    </PageContent>
   );
 }

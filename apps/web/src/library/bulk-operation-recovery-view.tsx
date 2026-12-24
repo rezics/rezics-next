@@ -1,3 +1,4 @@
+import { PageContent } from '../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -226,7 +227,7 @@ export function LibraryBulkOperationRecoveryView({
     { label: m.library_bulk_recovery_count_failed(), value: recordedCount(counts?.denied, counts?.failed) },
   ];
   return (
-    <main className={operationLayout}>
+    <PageContent className={operationLayout}>
       <header className="space-y-2">
         {!cancellationOpen ? <OperationReturn /> : null}
         <PageHeading ref={report} tabIndex={-1}>
@@ -406,6 +407,6 @@ export function LibraryBulkOperationRecoveryView({
           </Button>
         </div>
       </section>
-    </main>
+    </PageContent>
   );
 }

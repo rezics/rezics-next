@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportPageCoordinates, ImportPageReadRecovery } from '../personal-list-import/page-navigation';
 import { ImportDetails, ImportJourney, ImportReturn } from '../personal-list-import/presentation';
@@ -78,10 +79,10 @@ export function PersonalMalImportPage({ visit }: { visit?: MalVisit | null }) {
   useOperation('library_entry.put');
   if (!current) {
     return (
-      <main className="mx-auto w-full max-w-3xl px-4 py-6">
+      <PageContent className="mx-auto w-full max-w-3xl px-4 py-6">
         <PageHeading>{m.library_mal_title()}</PageHeading>
         <p role="status">{m.library_mal_sign_in()}</p>
-      </main>
+      </PageContent>
     );
   }
   return (
@@ -751,7 +752,7 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
   }
 
   return (
-    <main
+    <PageContent
       className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6"
       onClickCapture={(event) => captureStageAction(event.target)}
     >
@@ -946,6 +947,6 @@ function MalImportSession({ visit }: { visit: MalVisit }) {
         locked={locked}
         onDiscard={() => void discard()}
       />
-    </main>
+    </PageContent>
   );
 }

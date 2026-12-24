@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import { Link } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronDownIcon, FileImageIcon } from 'lucide-react';
@@ -359,7 +360,7 @@ export function OwnMediaInventoryWorkspace({
   const status = invalidPageState ? 'unavailable' : state;
 
   return (
-    <main className="@container/media mx-auto grid w-full min-w-0 max-w-5xl gap-5 px-4 py-6 [overflow-wrap:anywhere] sm:px-6">
+    <PageContent className="@container/media mx-auto grid w-full min-w-0 max-w-5xl gap-5 px-4 py-6 [overflow-wrap:anywhere] sm:px-6">
       <header className="grid min-w-0 gap-2">
         <PageHeading ref={heading} tabIndex={-1}>
           {m.own_media_heading()}
@@ -476,7 +477,6 @@ export function OwnMediaInventoryWorkspace({
                           type="button"
                           variant="ghost"
                           className="ui-control w-full justify-start gap-3 px-1 text-start"
-                          aria-label={`${purposeText(entry.purpose)} ${stateText(entry.state)}`}
                           aria-expanded={expanded}
                           aria-controls={expanded ? detailsId : undefined}
                           aria-describedby={`${detailsId}-facts`}
@@ -670,6 +670,6 @@ export function OwnMediaInventoryWorkspace({
           ) : null}
         </>
       ) : null}
-    </main>
+    </PageContent>
   );
 }

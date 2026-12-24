@@ -20,10 +20,10 @@ function RecoveryStory({ outcome = 'invalid' }: { outcome?: 'invalid' | 'withhel
   return (
     <PatternStory path={`/subjects/${arcAddress.id}/harbour-arc`} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">Harbour arc</h1>
           <StoryArcReader {...arcAddress} locale={locale} source={fixture} reader={null} transport={fixture.read} />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

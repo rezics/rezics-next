@@ -98,7 +98,7 @@ function EpisodeChecklistExample({ example = 'detached' }: { example?: Example }
   return (
     <PatternStory visitor="Signed In" path={`/library/progress/${sessionId}`}>
       <AppShell>
-        <main className="mx-auto w-full max-w-4xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-4xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">Series progress</h1>
           <p className="text-sm text-muted-foreground">
             Illustrative checklist fixture; no native response was recorded.
@@ -113,7 +113,7 @@ function EpisodeChecklistExample({ example = 'detached' }: { example?: Example }
           />
           <div data-testid="episode-story-replay" data-exact={String(exactReplay)} />
           <div data-testid="episode-story-cursor" data-value={continuedCursor.current ?? ''} />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

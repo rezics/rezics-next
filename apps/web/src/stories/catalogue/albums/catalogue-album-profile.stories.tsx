@@ -494,7 +494,7 @@ function AlbumEditionStory({ sparseRetry = false }: { sparseRetry?: boolean }) {
   return (
     <PatternStory path={`/subjects/${albumId}/harbour-sessions`} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">Harbour sessions</h1>
           <MusicAlbumOverview
             source={fixture}
@@ -503,7 +503,7 @@ function AlbumEditionStory({ sparseRetry = false }: { sparseRetry?: boolean }) {
             release={fixture.release}
             transport={fixture.read}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

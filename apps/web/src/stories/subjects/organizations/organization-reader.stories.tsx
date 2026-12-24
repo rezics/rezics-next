@@ -116,7 +116,7 @@ function ReaderStory({ state }: { state: 'unconfigured' | 'history' | 'withheld'
   return (
     <PatternStory visitor="Signed Out" path="/subjects/organization/history">
       <AppShell>
-        <main className="mx-auto w-full max-w-4xl p-4 sm:p-6">
+        <div className="mx-auto w-full max-w-4xl p-4 sm:p-6">
           <OrganizationOverview
             id={read.public.subject.id}
             context={read.public.subject.context}
@@ -127,7 +127,7 @@ function ReaderStory({ state }: { state: 'unconfigured' | 'history' | 'withheld'
             locale={locale}
             reader={null}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

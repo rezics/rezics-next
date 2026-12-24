@@ -74,7 +74,7 @@ function ContextualOrganizationHistory() {
   return (
     <PatternStory visitor="Signed Out" path="/subjects/organization/history">
       <AppShell>
-        <main className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
+        <div className="mx-auto w-full max-w-4xl space-y-4 p-4 sm:p-6">
           <OrganizationOverview
             id={peopleOrganizationId}
             context={context}
@@ -86,7 +86,7 @@ function ContextualOrganizationHistory() {
             release={current.release}
             currentHref={currentHref}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

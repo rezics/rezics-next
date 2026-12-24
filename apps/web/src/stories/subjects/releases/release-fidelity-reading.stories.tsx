@@ -42,7 +42,7 @@ function ReleaseFidelityReadingStory({ scenario = 'admitted' }: { scenario?: Rea
       createRootRoute({
         component: () => (
           <AppShell>
-            <main className="min-w-0">
+            <div className="min-w-0">
               <ReleaseFidelityPage
                 id={releaseSubject}
                 context={candidateContext}
@@ -50,7 +50,7 @@ function ReleaseFidelityReadingStory({ scenario = 'admitted' }: { scenario?: Rea
                 transport={transport}
                 search={async () => []}
               />
-            </main>
+            </div>
           </AppShell>
         ),
       }),

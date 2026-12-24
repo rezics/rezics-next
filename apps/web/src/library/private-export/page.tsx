@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { useOperation } from '../../kernel/exposure';
@@ -228,7 +229,7 @@ export function ExportVisitView({
       : null;
   const text = noticeText(snap.notice);
 
-  const Wrapper = embedded ? 'div' : 'main';
+  const Wrapper = embedded ? 'div' : PageContent;
   return (
     <Wrapper
       className={

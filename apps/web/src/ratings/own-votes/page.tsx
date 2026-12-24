@@ -1,3 +1,4 @@
+import { PageContent } from '../../shell/page-content';
 import { voteDisplayScale } from '../question-contract';
 import type { RecordAudience } from '../../library/record-audience';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type Ref } from 'react';
@@ -627,7 +628,7 @@ export function OwnVotesWorkspace({
   };
 
   const audienceSearch = audience ? { audience } : {};
-  const Region = embedded ? 'section' : 'main';
+  const Region = embedded ? 'section' : PageContent;
   return (
     <Region
       ref={workspace}

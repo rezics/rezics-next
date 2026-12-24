@@ -25,13 +25,7 @@ const selectedDigest = 'a'.repeat(64);
 const historyDigest = 'b'.repeat(64);
 const clearDigest = 'e'.repeat(64);
 
-function item(
-  digest: string,
-  nativeOrder: string,
-  asOf: string,
-  mean: number,
-  maximum = 10,
-): SourceObservationItem {
+function item(digest: string, nativeOrder: string, asOf: string, mean: number, maximum = 10): SourceObservationItem {
   const latest = digest === currentDigest;
   return {
     digest,
@@ -178,14 +172,14 @@ function ObservationStory({ mode }: { mode: Mode }) {
   return (
     <PatternStory path={path} visitor="Signed In">
       <AppShell>
-        <main className="mx-auto min-w-0 max-w-4xl p-4 sm:p-8">
+        <div className="mx-auto min-w-0 max-w-4xl p-4 sm:p-8">
           {mode === 'replacement' && selection.source === 'bangumi' && (
             <Button className="mb-4" onClick={() => setSelection({ source: 'vndb', digest: clearDigest })}>
               Replace provider while the read is pending
             </Button>
           )}
           <SubjectSourcesPage result={{ kind: 'ready', page: sourcesPage }} locale={locale} observation={observation} />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

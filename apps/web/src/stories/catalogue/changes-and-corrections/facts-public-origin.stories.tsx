@@ -21,7 +21,7 @@ function Example({ state = 'observed-global' }: { state?: State }) {
   return (
     <PatternStory visitor="Signed In">
       <AppShell>
-        <main className="mx-auto w-full max-w-3xl space-y-4 p-6">
+        <div className="mx-auto w-full max-w-3xl space-y-4 p-6">
           <h1 className="font-sans text-2xl font-semibold">{m.facts_title({}, { locale: locale as never })}</h1>
           {state === 'observed-global' ? (
             <FactsPublicReturnLink href={returnHref} locale={locale} />
@@ -33,7 +33,7 @@ function Example({ state = 'observed-global' }: { state?: State }) {
               locale={locale}
             />
           )}
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

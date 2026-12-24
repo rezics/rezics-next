@@ -13,12 +13,12 @@ function GameWorkStory({ scenario = 'work' }: { scenario?: GameExample }) {
   return (
     <PatternStory path={`/subjects/${fixture.address.id}/harbour-game`} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">Harbour game</h1>
           <WorkReadingBinding>
             <GameWork {...fixture.address} locale={locale} source={fixture} reader={null} transport={fixture.read} />
           </WorkReadingBinding>
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );

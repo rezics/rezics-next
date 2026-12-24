@@ -369,7 +369,7 @@ export function CharacterPersonSearchPage({
   const next = state.status === 'ready' ? state.page.next : null;
   const sparse = state.status === 'ready' && state.page.hits.length === 0 && next !== null;
   return (
-    <main className="mx-auto max-w-5xl space-y-3 px-4 py-4">
+    <div className="mx-auto max-w-5xl space-y-3 px-4 py-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
         <PageHeading>{m.character_person_heading({}, options)}</PageHeading>
         <a className="ui-touch-target content-center text-sm underline" href={`/${encodeURIComponent(locale)}/search`}>
@@ -505,6 +505,6 @@ export function CharacterPersonSearchPage({
           enabled={state.status !== 'loading'}
         />
       )}
-    </main>
+    </div>
   );
 }

@@ -35,7 +35,6 @@ export function AniListLabelAdoption({
   onSearch: (query: string, cursor?: string) => Promise<AniListLabelTargetsResult>;
 }) {
   const id = useId();
-  const headingId = `${id}-heading`;
   const [query, setQuery] = useState('');
   const [targets, setTargets] = useState<Extract<AniListLabelTargetsResult, { kind: 'label-targets' }> | null>(null);
   const [searching, setSearching] = useState(false);
@@ -121,14 +120,11 @@ export function AniListLabelAdoption({
   }
   return (
     <section
-      aria-labelledby={headingId}
       className="h-auto min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
       data-anilist-label-row={row.ordinal}
     >
       <header className="space-y-1">
-        <h4 id={headingId} className="font-semibold">
-          {m.library_import_labels()}
-        </h4>
+        <h4 className="font-semibold">{m.library_import_labels()}</h4>
         <p>{m.library_anilist_labels_independent()}</p>
       </header>
       <ImportDetails>

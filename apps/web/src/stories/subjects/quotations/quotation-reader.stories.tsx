@@ -196,7 +196,7 @@ function Example({ state = 'sourced' }: { state?: State }) {
     <PatternStory path={path + '/quotations'}>
       <AppShell>
         <QueryClientProvider client={client}>
-          <main className="mx-auto w-full max-w-4xl p-4 sm:p-6">
+          <div className="mx-auto w-full max-w-4xl p-4 sm:p-6">
             <QuotationView
               id={workId}
               locale={locale}
@@ -213,7 +213,7 @@ function Example({ state = 'sourced' }: { state?: State }) {
               }}
               initial={initial}
             />
-          </main>
+          </div>
         </QueryClientProvider>
       </AppShell>
     </PatternStory>

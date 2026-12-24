@@ -18,7 +18,7 @@ function AlbumContentsRecoveryStory({ scenario = 'admitted' }: { scenario?: Albu
   return (
     <PatternStory path={`/subjects/${exampleAddress.id}/harbour-sessions`} visitor="Signed Out">
       <AppShell>
-        <main className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
+        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">Harbour sessions</h1>
           <AlbumTrackReader
             {...exampleAddress}
@@ -27,7 +27,7 @@ function AlbumContentsRecoveryStory({ scenario = 'admitted' }: { scenario?: Albu
             reader={null}
             transport={fixture.read}
           />
-        </main>
+        </div>
       </AppShell>
     </PatternStory>
   );
