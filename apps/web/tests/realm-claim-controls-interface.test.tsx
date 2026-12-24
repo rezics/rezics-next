@@ -70,7 +70,8 @@ async function paint(adapter: RealmClaimAdapter, realmId = orphan.realmId) {
     ),
   );
 }
-const button = (label: string) => [...host.ownerDocument.querySelectorAll('button')].find((node) => node.textContent === label);
+const button = (label: string) =>
+  [...host.ownerDocument.querySelectorAll('button')].find((node) => node.textContent === label);
 async function click(label: string) {
   const node = button(label);
   expect(node).toBeDefined();
@@ -165,7 +166,7 @@ test.each(['unavailable', 'empty'])('a later %s lookup cannot revive a pending s
   };
   await click(m.realm_claim_refresh());
   expect(host.querySelector('h3')?.textContent).toBe(m.realm_claim_status_withdrawn());
-  expect(host.querySelector(`time[datetime="${withdrawnAt}"]`)?.textContent).toContain(withdrawnAt);
+  expect(host.querySelector(`time[datetime="${withdrawnAt}"]`)?.getAttribute('title')).toBe(withdrawnAt);
   lookup = scenario === 'unavailable' ? { kind: 'unavailable' } : { kind: 'ready', source: orphan, claimRequest: null };
   await click(m.realm_claim_refresh());
   expect(host.textContent).toContain(m.rwclaimvisit_lookup());
@@ -210,7 +211,7 @@ test('bounded recovery replaces uncertainty with the supplied outcome; retired s
   await click(m.realm_claim_refresh());
   expect(host.textContent).toContain(m.realm_claim_status_approved());
   expect(host.textContent).not.toContain(m.realm_claim_uncertain());
-  expect(host.querySelector(`time[datetime="${approvedAt}"]`)?.textContent).toContain(approvedAt);
+  expect(host.querySelector(`time[datetime="${approvedAt}"]`)?.getAttribute('title')).toBe(approvedAt);
   expect(button(m.realm_claim_retry())).toBeUndefined();
   await act(async () => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', csrfToken: null });
@@ -342,9 +343,7 @@ test.each(['submit', 'retry', 'pointer', 'move', 'input', 'realm', 'session', 'r
       mine: async () => ({
         kind: 'ready',
         source: orphan,
-        claimRequest: recovered
-          ? { ...identity, state: 'approved', approvedAt: '2026-10-31T12:34:56.123456Z' }
-          : null,
+        claimRequest: recovered ? { ...identity, state: 'approved', approvedAt: '2026-10-31T12:34:56.123456Z' } : null,
       }),
       request: async (input) => {
         calls.push(input);

@@ -1,3 +1,4 @@
+import { CommunityIdentifier } from './community-identifier';
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -102,6 +103,11 @@ export function RealmClaimStatusView({
           <ClaimReturn realmId={realmId} />
         )}
         <PageHeading id={`${id}-heading`}>{m.realm_claim_status_heading()}</PageHeading>
+        {receipt && (
+          <div className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+            {m.realm_review_realm()} <CommunityIdentifier value={receipt.realmId} peers={[receipt.requestId]} />
+          </div>
+        )}
       </header>
       <section className="space-y-6 border-t pt-5" aria-busy={state.busy}>
         <div
@@ -157,7 +163,19 @@ export function RealmClaimStatusView({
           )}
         </div>
         <div className="space-y-3">
-          {confirming ? <p id={`${id}-withdraw`}>{m.realm_claim_withdraw_confirmation()}</p> : null}
+          {confirming && receipt ? (
+            <div id={`${id}-withdraw`} className="space-y-2">
+              <p>{m.realm_claim_withdraw_confirmation()}</p>
+              <dl className="grid gap-2 sm:grid-cols-2">
+                <ManagementField label={m.realm_review_realm()}>
+                  <ManagementReference>{receipt.realmId}</ManagementReference>
+                </ManagementField>
+                <ManagementField label={m.realm_claim_reference()}>
+                  <ManagementReference>{receipt.requestId}</ManagementReference>
+                </ManagementField>
+              </dl>
+            </div>
+          ) : null}
           {uncertain && receipt ? <p role="status">{m.realm_claim_withdraw_uncertain()}</p> : null}
           {state.outcome === 'conflict' ? <p role="status">{m.realm_claim_withdraw_conflict()}</p> : null}
           <div className="flex flex-wrap gap-3">

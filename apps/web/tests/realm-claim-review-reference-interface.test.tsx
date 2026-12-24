@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails, closeResourceDetails } from './support/resource-details';
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, spyOn, test } from 'bun:test';
@@ -68,7 +69,10 @@ test('Realm claim review prioritizes the human request and preserves visible app
     });
   }
   function identity(region: ParentNode, value = reviewRequest.claimantAccountId) {
-    const found = [...region.querySelectorAll('dd')].find((node) => node.textContent === value);
+    if ((region as Element).matches('li')) value = shortenIdentifier(value);
+    const found = [...region.querySelectorAll('dd')].find(
+      (node) => node.querySelector('[dir="ltr"]')?.textContent === value,
+    );
     expect(found).toBeDefined();
     expect(found!.previousElementSibling?.textContent).toBe(m.realm_review_claimant());
     expect(found!.closest('details')).toBeNull();
@@ -136,10 +140,10 @@ test('Realm claim review prioritizes the human request and preserves visible app
         expect(queue.getAttribute('aria-labelledby')).toBe(queueHeading.id);
         expect(queue.querySelectorAll('li')).toHaveLength(1);
         const row = queue.querySelector('li')!;
-        expect(row.querySelector('h3')?.textContent).toBe(reviewRequest.claimant!.label);
-        const guidance = [...host.querySelectorAll('summary')].find(
-          (node) => node.textContent === m.realm_review_guidance_heading(),
-        )?.closest('details');
+        expect(row.querySelector('h3 bdi')?.textContent).toBe(reviewRequest.claimant!.label);
+        const guidance = [...host.querySelectorAll('summary')]
+          .find((node) => node.textContent === m.realm_review_guidance_heading())
+          ?.closest('details');
         expect(guidance?.textContent).toContain(m.realm_review_guidance_authority());
         expect(guidance?.textContent).toContain(m.realm_review_guidance_privacy());
         identity(row);
@@ -161,13 +165,11 @@ test('Realm claim review prioritizes the human request and preserves visible app
           .map((id) => host.ownerDocument.getElementById(id));
         expect(description.every((element) => row.contains(element))).toBe(true);
         expect(description[0]?.textContent).toBe(reviewRequest.claimant!.label);
-        expect(description[1]?.textContent).toContain(reviewRequest.claimantAccountId);
+        expect(description[1]?.textContent).toContain(shortenIdentifier(reviewRequest.claimantAccountId));
         opener.focus();
         expect(window.document.activeElement).toBe(button(m.realm_review_review()));
         await click(m.realm_review_review());
-        expect(example.reads).toEqual([
-          { realmId: reviewRequest.realmId, inspectRequestId: reviewRequest.requestId },
-        ]);
+        expect(example.reads).toEqual([{ realmId: reviewRequest.realmId, inspectRequestId: reviewRequest.requestId }]);
         expect(example.approvals).toHaveLength(0);
         const confirmation = confirmationRegion()!;
         expect(window.document.activeElement).toBe(confirmation);
@@ -202,7 +204,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
       adapter: { read: () => delayedReview.promise, approve: reviewExample('success').adapter.approve },
     });
     await click(m.realm_review_review());
-    expect(host.querySelector('li')?.textContent).toContain(reviewRequest.claimantAccountId);
+    expect(host.querySelector('li')?.textContent).toContain(shortenIdentifier(reviewRequest.claimantAccountId));
     const movedFocus = host.querySelector('h2')!;
     movedFocus.focus();
     await act(async () => {
@@ -263,7 +265,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
       expect(host.textContent).not.toContain(m.realm_review_retry_page());
       expect(host.textContent).not.toContain(m.realm_review_empty());
       await click(m.realm_review_restart());
-      expect(host.querySelector('li')?.textContent).toContain(reviewRequest.claimantAccountId);
+      expect(host.querySelector('li')?.textContent).toContain(shortenIdentifier(reviewRequest.claimantAccountId));
     }
     const failedCursor = 'expired.signed.cursor';
     const recoveryReads: unknown[] = [];

@@ -189,7 +189,7 @@ async function expectDates(canvas: HTMLElement, expected: (readonly [label: stri
   );
   for (const date of dates) {
     await expect(date).toBeVisible();
-    await expect(date).toHaveTextContent(date.dateTime);
+    await expect(date).toHaveAttribute('title', date.dateTime);
     await expect(date).toHaveTextContent('UTC');
     await expect(date.closest('details')).toBeNull();
   }
@@ -205,7 +205,7 @@ async function expectWithheld(canvas: HTMLElement) {
 async function observeReferenceDetails({ canvasElement, args }: Parameters<NonNullable<Story['play']>>[0]) {
   const main = await within(canvasElement).findByRole('main');
   const view = within(main);
-  const summary = main.querySelector<HTMLButtonElement>('[data-slot="resource-details"] button')!;
+  const summary = () => main.querySelector<HTMLButtonElement>('[data-slot="resource-details"] button')!;
   await expect(view.queryByText(receipt.requestId)).toBeNull();
   await expectDates(main, [
     [m.realm_claim_orphaned_at(), receipt.orphanedAt],
@@ -224,6 +224,10 @@ async function observeReferenceDetails({ canvasElement, args }: Parameters<NonNu
   const check = view.getByRole('button', { name: m.realm_claim_status_check_again() });
   await expect(check).toBeEnabled();
   back.focus();
+  for (const control of back.closest('header')!.querySelectorAll('button')) {
+    await userEvent.tab();
+    await expect(control).toHaveFocus();
+  }
   await userEvent.tab();
   await expect(check).toHaveFocus();
   await userEvent.tab();
@@ -231,15 +235,15 @@ async function observeReferenceDetails({ canvasElement, args }: Parameters<NonNu
     await expect(view.getByRole('button', { name: m.realm_claim_withdraw() })).toHaveFocus();
     await userEvent.tab();
   }
-  await expect(summary).toHaveFocus();
+  await expect(summary()).toHaveFocus();
   const panel = await openResourceDetails(main, m.community_management_details_claim_summary());
   await expect(panel.getByText(receipt.requestId)).toBeVisible();
   await expect(panel.getByText(m.rwclaimvisit_reference_help())).toBeVisible();
   await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(summary).toHaveFocus());
+  await waitFor(() => expect(summary()).toHaveFocus());
 
   if (matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
-    for (const control of [back, summary, check]) {
+    for (const control of [back, summary(), check]) {
       control.scrollIntoView({ block: 'center', behavior: 'instant' });
       const bounds = control.getBoundingClientRect();
       const centerX = (bounds.left + bounds.right) / 2;

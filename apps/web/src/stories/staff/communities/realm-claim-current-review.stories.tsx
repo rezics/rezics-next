@@ -125,7 +125,7 @@ async function keyboardReview({ canvasElement }: { canvasElement: HTMLElement })
   const queue = view.getByRole('list', { name: m.realm_review_queue() });
   const button = within(queue).getByRole('button', { name: m.realm_review_review() });
   await expect(button).toBeEnabled();
-  await expect(button).toHaveAccessibleDescription(/01a1a000-0000-7000-8000-000000000101/);
+  await expect(button).toHaveAccessibleDescription(/01a1…000101/);
   await expect(view.getByRole('link', { name: /Readers across languages/ })).toHaveAttribute(
     'href',
     localizeHref(`/realms/${reviewRequest.realmId}`),
@@ -147,6 +147,7 @@ async function keyboardReview({ canvasElement }: { canvasElement: HTMLElement })
   await expect(view.getByRole('list', { name: m.realm_review_queue() })).toBeVisible();
   await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
 }
+export const PendingQueue: Story = { args: { count: 5 } };
 export const Ordinary: Story = { play: keyboardReview };
 
 export const TwentyRequests: Story = {

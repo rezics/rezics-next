@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { openResourceDetails } from '../../support/resource-details';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -57,7 +58,7 @@ export const Pending: Story = {
     const back = view.getByRole('link', { name: m.realms_heading() });
     await expect(back).toHaveAttribute('href', localizeHref('/realms'));
     const queue = view.getByRole('list', { name: m.realm_review_queue() });
-    await expect(within(queue).getByText(reviewRequest.claimantAccountId)).toBeVisible();
+    await expect(within(queue).getByText(shortenIdentifier(reviewRequest.claimantAccountId))).toBeVisible();
     await expect(view.queryByRole('button', { name: m.realm_review_confirm() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_claim_withdraw() })).toBeNull();
     await userEvent.click(within(queue).getByRole('button', { name: m.realm_review_review() }));
@@ -181,11 +182,11 @@ async function exactReferences({ canvasElement }: { canvasElement: HTMLElement }
   const view = within(await within(canvasElement).findByRole('main'));
   const queue = await view.findByRole('list', { name: m.realm_review_queue() });
   await expect(within(queue).getByRole('heading', { level: 3 })).toHaveTextContent(reviewRequest.claimant!.label);
-  await expect(within(queue).getByText(reviewRequest.claimantAccountId)).toBeVisible();
-  const summary = queue.querySelector('[data-slot="resource-details"] button')!;
+  await expect(within(queue).getByText(shortenIdentifier(reviewRequest.claimantAccountId))).toBeVisible();
+  const summary = () => queue.querySelector('[data-slot="resource-details"] button')!;
   within(queue).getByRole('button', { name: m.realm_review_review() }).focus();
-  await userEvent.tab();
-  await expect(summary).toHaveFocus();
+  await userEvent.tab({ shift: true });
+  await expect(summary()).toHaveFocus();
   const details = await openResourceDetails(queue, m.community_management_details_claim_summary());
   for (const value of [reviewRequest.requestId, reviewRequest.realmId]) {
     const reference = details.getByText(value, { exact: true });
@@ -194,7 +195,7 @@ async function exactReferences({ canvasElement }: { canvasElement: HTMLElement }
     await expect(getComputedStyle(reference).userSelect).toBe('all');
   }
   await userEvent.keyboard('{Escape}');
-  await waitFor(() => expect(summary).toHaveFocus());
+  await waitFor(() => expect(summary()).toHaveFocus());
   await expect(view.queryByRole('button', { name: m.realm_review_confirm() })).toBeNull();
   const page = canvasElement.querySelector('article[aria-busy]')!;
   for (const element of page.querySelectorAll<HTMLElement>('button, summary')) {
