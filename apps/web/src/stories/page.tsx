@@ -304,7 +304,7 @@ export function PageStory({
             <RouterProvider router={visit.router} />
           </WorkAudienceProvider>
         </StorySavedResources>
-        {limitation && <aside role="note">{limitation}</aside>}
+        {limitation && <aside role="note" className="wrap-anywhere">{limitation}</aside>}
       </QueryClientProvider>
     </RatingsPreviewContext.Provider>
   );
