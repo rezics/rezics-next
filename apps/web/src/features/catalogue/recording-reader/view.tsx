@@ -3,7 +3,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { pickText, type SelectedContext } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
-import { ChevronRight, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, X } from 'lucide-react';
 import { useId, useCallback, useContext, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { subjectVisitReturn, withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
@@ -11,7 +11,9 @@ import { subjectViewHref } from '../../../subject/subject-href';
 import { FactRows, FactRow, FactValue } from '../../pages/fact-rows';
 import { OverviewSection } from '../../pages/overview-section';
 import { fieldLabel } from '../../pages/shared';
-import { MusicFact, MusicList } from '../music-overview';
+import { roleFirst } from '../credit-fields';
+import { visibleCreditQualifier } from '../../../subject/qualified-relations';
+import { MusicFact, MusicList, MusicQualifierLabel, MusicEvidenceValue } from '../music-overview';
 import { workQuantity } from '../../pages/work-quantity';
 import { useWorkPublicationStatements } from '../../pages/work-publication';
 import { CandidateValue } from '../../pages/data';
@@ -32,7 +34,7 @@ const buttonActionClass = cn(
   'justify-center',
 );
 const navigationActionClass =
-  'ui-control inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline';
+  'ui-control min-h-11 inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline';
 
 const live = () => true;
 
@@ -55,7 +57,15 @@ function returnLink(link: PageLink, returnTo: string | undefined, locale: string
   };
 }
 
+function readingLabel(field: RecordingField, locale: string) {
+  return field.property === 'schema:contributor'
+    ? { text: m.subject_credit_contributors({}, options(locale)), lang: undefined }
+    : fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, locale);
+}
+
 function qualifierList({
+  exact,
+  targetLabel,
   inSubject,
   field,
   fact,
@@ -64,6 +74,8 @@ function qualifierList({
   locale,
   link,
 }: {
+  exact: boolean;
+  targetLabel: string | undefined;
   inSubject: boolean;
   field: RecordingField;
   fact: RecordingFact;
@@ -73,11 +85,20 @@ function qualifierList({
   link: PageLink;
 }) {
   const admitted = new Set(field.definition.qualifiers);
-  const notes = fact.qualifiers.flatMap((qualifier, index) => {
+  const credit = field.definition.relation?.group === 'credit';
+  const parts = exact ? fact.qualifiers : roleFirst(fact.qualifiers);
+  const notes = parts.flatMap((qualifier, index) => {
     if (
       !admitted.has(qualifier.property.id) ||
       qualifier.property.id === 'rezics:spoilerLevel' ||
-      (inSubject && ['rezics:note', 'schema:position'].includes(qualifier.property.id))
+      (inSubject && qualifier.property.id === 'rezics:note') ||
+      (inSubject && credit && field.facts.length === 1 && qualifier.property.id === 'schema:position') ||
+      (!exact &&
+        credit &&
+        qualifier.property.id === 'wdt:P1932' &&
+        qualifier.value.type === 'value' &&
+        typeof qualifier.value.content === 'string' &&
+        !visibleCreditQualifier(qualifier.property.id, qualifier.value.content, targetLabel))
     )
       return [];
     const definition = release.properties[qualifier.property.id];
@@ -86,21 +107,27 @@ function qualifierList({
     if (!label.text) return [];
     return [
       <li key={`${qualifier.property.id}:${index}`} className="[overflow-wrap:anywhere]">
-        <span lang={label.lang ?? undefined} className="font-medium">
-          {label.text}:{' '}
+        <span className="font-medium">
+          {exact ? (
+            <span lang={label.lang ?? undefined}>{label.text}</span>
+          ) : (
+            <MusicQualifierLabel property={qualifier.property.id} locale={locale} credit={credit} fallback={label} />
+          )}
+          :{' '}
         </span>
-        <CandidateValue snak={qualifier} related={read.related} locale={locale} link={link} />
+        <MusicEvidenceValue snak={qualifier} related={read.related} locale={locale} link={link} />
       </li>,
     ];
   });
   return notes.length ? (
-    <ul className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground [&_a]:ui-touch-target">
+    <ul className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground [&_a]:inline-flex [&_a]:min-h-11 [&_a]:items-center">
       {notes}
     </ul>
   ) : null;
 }
 
 function valueContent({
+  exact = false,
   inSubject = false,
   field,
   fact,
@@ -110,6 +137,7 @@ function valueContent({
   context,
   link,
 }: {
+  exact?: boolean;
   inSubject?: boolean;
   field: RecordingField;
   fact: RecordingFact;
@@ -121,9 +149,11 @@ function valueContent({
 }) {
   const Link = link;
   let value: ReactNode;
+  let targetLabel: string | undefined;
   if (field.definition.datatype === 'wikibase-item' && fact.value.type === 'value') {
     const id = fact.value.content;
     const target = typeof id === 'string' ? targetOf(read, id, locale) : undefined;
+    targetLabel = target?.label;
     value = target ? (
       <Link
         className={cn(actionClass, !inSubject && 'min-h-11')}
@@ -140,7 +170,7 @@ function valueContent({
       <CandidateValue snak={fact} related={read.related} locale={locale} link={link} subject={read.subject.id} />
     );
   }
-  const qualifiers = qualifierList({ inSubject, field, fact, read, release, locale, link });
+  const qualifiers = qualifierList({ exact, targetLabel, inSubject, field, fact, read, release, locale, link });
   return (
     <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
       <div className="min-w-0 leading-relaxed [overflow-wrap:anywhere]">{value}</div>
@@ -200,83 +230,80 @@ function FieldGroup({
   if (!fields.length) return null;
   return (
     <section className="min-w-0 space-y-1">
-      {group !== 'details' && (
+      {group !== 'details' && !(fields.length === 1 && fields[0]?.property === 'schema:contributor') && (
         <h3 className="text-lg font-semibold leading-snug wrap-anywhere">{fieldGroupTitle(group, locale)}</h3>
       )}
       <FactRows>
-        {fields.map((field) => (
-          <FactRow
-            key={field.property}
-            label={
-              field.property === 'schema:contributor'
-                ? m.subject_credit_contributors({}, options(locale))
-                : fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, locale).text
-            }
-            labelLang={field.property === 'schema:contributor' ? undefined : (field.label.lang ?? undefined)}
-          >
-            <FactValue>
-              <MusicList
-                rows={field.facts}
-                label={field.label.text}
-                locale={locale}
-                selected={field.facts.find((fact) => fact.id === (selectedStatement ?? revealStatement))}
-                limit={3}
-              >
-                {(fact) => {
-                  const selected = selectedStatement === fact.id;
-                  const statementReturn = recordingStatementReturnHref(returnTo, read.subject.id, fact.id, locale);
-                  const VisitLink = returnLink(link, statementReturn ?? returnTo, locale);
-                  return (
-                    <li
-                      id={recordingStatementDomId(fact.id)}
-                      key={fact.id}
-                      data-statement={fact.id}
-                      data-recording-statement={fact.id}
-                      tabIndex={-1}
-                      className="grid min-w-0 items-start gap-x-5 gap-y-2 rounded-sm py-3 first:pt-0 last:pb-0 focus:outline-2 focus:outline-offset-2 focus:outline-ring sm:grid-cols-[minmax(0,1fr)_fit-content(38%)]"
-                    >
-                      <MusicFact statement={fact} locale={locale}>
-                        <ReadingOverviewContext.Provider value={true}>
-                          {valueContent({
-                            field,
-                            fact,
-                            inSubject,
-                            read,
-                            release,
-                            locale,
-                            ...(context ? { context } : {}),
-                            link: VisitLink,
-                          })}
-                        </ReadingOverviewContext.Provider>
-                      </MusicFact>
-                      {!inSubject && (
-                        <button
-                          type="button"
-                          className={cn(buttonActionClass, 'justify-self-start')}
-                          aria-expanded={selected}
-                          aria-controls={selected ? 'recording-fact-inspection' : undefined}
-                          onClick={(event) => onInspect(fact.id, event.currentTarget)}
-                          onKeyDown={(event) => {
-                            if (selected && event.key === 'Escape') {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              onClose();
-                            }
-                          }}
-                        >
-                          {selected
-                            ? m.recording_reader_close_inspection({}, options(locale))
-                            : m.recording_reader_inspect({}, options(locale))}
-                        </button>
-                      )}
-                      {!inSubject && selected ? inspection : null}
-                    </li>
-                  );
-                }}
-              </MusicList>
-            </FactValue>
-          </FactRow>
-        ))}
+        {fields.map((field) => {
+          const label = readingLabel(field, locale);
+          return (
+            <FactRow key={field.property} label={label.text} labelLang={label.lang}>
+              <FactValue>
+                <MusicList
+                  rows={field.facts}
+                  label={label.text}
+                  locale={locale}
+                  selected={field.facts.find((fact) => fact.id === (selectedStatement ?? revealStatement))}
+                  limit={3}
+                >
+                  {(fact) => {
+                    const selected = selectedStatement === fact.id;
+                    const statementReturn = recordingStatementReturnHref(returnTo, read.subject.id, fact.id, locale);
+                    const VisitLink = returnLink(link, statementReturn ?? returnTo, locale);
+                    return (
+                      <li
+                        id={recordingStatementDomId(fact.id)}
+                        key={fact.id}
+                        data-statement={fact.id}
+                        data-recording-statement={fact.id}
+                        tabIndex={-1}
+                        className="grid min-w-0 items-start gap-y-2 rounded-sm py-3 first:pt-0 last:pb-0 focus:outline-2 focus:outline-offset-2 focus:outline-ring grid-cols-[minmax(0,1fr)_fit-content(38%)] gap-x-3"
+                      >
+                        <div id={recordingStatementDomId(fact.id) + '-value'} className="min-w-0">
+                          <MusicFact statement={fact} locale={locale}>
+                            <ReadingOverviewContext.Provider value={true}>
+                              {valueContent({
+                                field,
+                                fact,
+                                inSubject,
+                                read,
+                                release,
+                                locale,
+                                ...(context ? { context } : {}),
+                                link: VisitLink,
+                              })}
+                            </ReadingOverviewContext.Provider>
+                          </MusicFact>
+                        </div>
+                        {!inSubject && (
+                          <button
+                            type="button"
+                            className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md px-1 text-sm text-muted-foreground hover:bg-muted focus-visible:ring-2"
+                            aria-describedby={recordingStatementDomId(fact.id) + '-value'}
+                            aria-expanded={selected}
+                            aria-controls={selected ? 'recording-fact-inspection' : undefined}
+                            onClick={(event) => onInspect(fact.id, event.currentTarget)}
+                            onKeyDown={(event) => {
+                              if (selected && event.key === 'Escape') {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                onClose();
+                              }
+                            }}
+                          >
+                            {m.recording_reader_inspect({}, options(locale))}
+                            <ChevronDown aria-hidden className={cn('size-4 shrink-0', selected && 'rotate-180')} />
+                          </button>
+                        )}
+                        {!inSubject && selected ? inspection : null}
+                      </li>
+                    );
+                  }}
+                </MusicList>
+              </FactValue>
+            </FactRow>
+          );
+        })}
       </FactRows>
     </section>
   );
@@ -332,7 +359,7 @@ function FactInspection({
         <button
           type="button"
           aria-label={m.recording_reader_close_inspection({}, options(locale))}
-          className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'ui-touch-target shrink-0')}
+          className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-11 shrink-0')}
           onClick={onClose}
         >
           <X aria-hidden="true" />
@@ -353,6 +380,7 @@ function FactInspection({
             </span>
           </p>
           {valueContent({
+            exact: true,
             field,
             fact,
             read,
@@ -575,7 +603,14 @@ export function RecordingReader({
           <p role="status" className="min-w-0 text-sm leading-relaxed [overflow-wrap:anywhere]">
             {m.recording_reader_fact_retired({}, options(locale))}
           </p>
-          <button type="button" className={buttonActionClass} onClick={selection.restart}>
+          <button
+            type="button"
+            className={buttonActionClass}
+            onClick={() => {
+              selection.restart();
+              headingRef.current?.focus();
+            }}
+          >
             {m.recording_reader_restart({}, options(locale))}
           </button>
         </section>
@@ -589,7 +624,7 @@ export function RecordingReader({
           <ul className="space-y-2 text-sm text-muted-foreground">
             {incomplete.map(({ field }) => (
               <li key={field.property} className="[overflow-wrap:anywhere]">
-                {m.recording_reader_incomplete({ label: field.label.text }, options(locale))}
+                {m.recording_reader_incomplete({ label: readingLabel(field, locale).text }, options(locale))}
               </li>
             ))}
           </ul>

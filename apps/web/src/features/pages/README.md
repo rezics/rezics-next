@@ -385,10 +385,13 @@ controls retain wrapping. See [Subject pages](../../../../../docs/subject-pages.
 ## Recording reader
 
 On a Subject page, keep recording values, credit qualifiers and related destinations in reading order.
+Use the shared credit labels, show the role first and keep a distinct credited name. Preserve the order
+that distinguishes repeated credits. Album and edition entries use their own disclosed role targets.
+An unavailable label carries no link. Keep native wording and order available in the recording inspector.
 Use the [shared Sources section](../../../../../docs/subject-pages.md#selected-fact-sources) for notes,
 evidence and verification. A return to a recording statement locates its row without opening an inspector.
 
-In the standalone Recording reader, keep one inspector immediately after the selected statement’s Inspect
+In the standalone Recording reader, keep one inspector immediately after the selected statement’s Evidence
 control in Details, Contributions or Associations, following the shared [local detail and focus rule](../../../../../packages/ui/src/components/list-presentation.mdx#member-reading).
 Opening preserves focus and viewport; the next Tab reaches Close before the supplied actions. Close and unhandled
 Escape return to the captured live opener with `preventScroll`. Replacement and unmount retire obsolete focus.

@@ -1,6 +1,6 @@
 import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
 import { countFromLinks } from '../../count';
-import { MusicList } from '../music-overview';
+import { MusicList, MusicQualifierLabel } from '../music-overview';
 import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ExternalLink } from 'lucide-react';
@@ -339,11 +339,16 @@ export function AlbumTrackWindow({
               <dl className="grid min-w-0 gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                 {selected.statement.qualifiers.map((snak, index) => (
                   <div key={index} className="grid min-w-0 items-baseline sm:col-span-2 sm:grid-cols-subgrid">
-                    <dt
-                      className="text-sm text-muted-foreground"
-                      lang={page.labels[snak.property.id]?.lang ?? undefined}
-                    >
-                      {page.labels[snak.property.id]?.text || snak.property.id}
+                    <dt className="text-sm text-muted-foreground">
+                      <MusicQualifierLabel
+                        property={snak.property.id}
+                        locale={locale}
+                        fallback={
+                          page.labels[snak.property.id]?.text
+                            ? page.labels[snak.property.id]!
+                            : { text: snak.property.id }
+                        }
+                      />
                     </dt>
                     <dd className="min-w-0">{evidenceValue(snak)}</dd>
                   </div>

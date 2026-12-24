@@ -90,9 +90,15 @@ export const QualifiedRecordingCredit: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const occurrences = await canvas.findAllByRole('button', { name: new RegExp(m.music_release_inspect()) });
+    await userEvent.click(occurrences[1]!);
+    const missingRole = await canvas.findByText(m.subject_value_unlabelled());
+    await expect(missingRole.closest('a')).toBeNull();
+    await expect(canvas.queryByText('lead vocals')).toBeNull();
     await userEvent.click(occurrences[0]!);
     await canvas.findByText('Mina Kato');
     await canvas.findByText('lead vocals');
+    await expect(canvas.getByText(m.subject_credit_role())).toBeVisible();
+    await expect(canvas.getByText(m.subject_credit_named())).toBeVisible();
     const inspection = canvasElement.querySelector<HTMLElement>('[data-slot="music-release-inspection"]')!;
     const details = await openResourceDetails(inspection, m.catalogue_technical_details());
     await expect(details.getByText(m.music_release_pinned_release())).toBeVisible();
