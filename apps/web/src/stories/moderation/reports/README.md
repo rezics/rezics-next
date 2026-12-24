@@ -6,7 +6,9 @@ reason and evidence have separate readable sections. Pending means a null native
 after an appeal. Available and unavailable are current annotations; neither creates a target link or another read.
 The unavailable item retains the reporter's evidence. Missing evidence is stated explicitly. IDs and any submitted
 revision sit in expandable reference details, with native clipboard copying and an honest copy failure message.
-The page offers the existing localized Inbox destination; the DTO supplies no authorized target destination.
+A direct receipt links to My reports with the admitted selection. History entry preserves its return coordinates.
+The receipt supplies no authorized target destination. History links available targets independently and keeps
+references for selected rows, revisions and items without a reader link. Submission evidence stays on the receipt.
 The page performs one exact report GET with the current viewer credential, with private no-store responses.
 A missing or unrelated report uses the same concealed unknown/not-visible state. Service failures use retry without submitting another report.
 

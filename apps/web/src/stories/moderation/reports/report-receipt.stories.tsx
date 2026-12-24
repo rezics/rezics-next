@@ -86,8 +86,8 @@ export const SubmittedReport: Story = {
     await expect(timeline.textContent).toContain('UTC');
     await expect(page.queryByText(m.reporter_status_pending(), { exact: true })).toBeNull();
     await expect(page.queryByRole('alert')).toBeNull();
-    const back = page.getByRole('link', { name: m.reporter_history_return() });
-    await expect(back).toHaveAttribute('href', localizeHref('/moderation/reports'));
+    const back = page.getByRole('link', { name: m.reporter_history_heading() });
+    await expect(back).toHaveAttribute('href', localizeHref(`/moderation/reports?reportId=${receiptId}`));
     await expect(page.getAllByRole('link')).toHaveLength(1);
     back.focus();
     await expect(back).toHaveFocus();
@@ -140,7 +140,7 @@ export const PendingReview: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getAllByText(m.reporter_status_pending(), { exact: true })).toHaveLength(1);
     await expect(canvas.getByText(m.report_spam())).toBeVisible();
-    await expect(canvas.queryByRole('heading', { name: m.reporter_status_evidence() })).toBeNull();
+    await expect(canvas.getByText(m.reporter_status_evidence_empty())).toBeVisible();
   },
 };
 

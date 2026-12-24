@@ -213,10 +213,15 @@ export const ExpiredRestart: Story = {
   ),
 };
 
+const reviewed = {
+  ...row,
+  outcome: 'dismissed',
+  resolvedAt: '2026-10-28T08:00:00.000Z',
+} satisfies ReporterHistoryEntry;
 const prepareHistory = prepareReportReads((url) => {
   if (url.pathname === '/v1/reports/me') {
     const selection = url.searchParams.get('reportId');
-    return { ...page('ready', [row], selection), retry: { cursor: url.searchParams.get('cursor') } };
+    return { ...page('ready', [reviewed], selection), retry: { cursor: url.searchParams.get('cursor') } };
   }
   if (url.pathname === `/v1/reports/${reportId}` && url.searchParams.get('view') === 'reporter') {
     return {
@@ -228,8 +233,8 @@ const prepareHistory = prepareReportReads((url) => {
         evidence: row.evidence,
         reporterId: submittedReport.reporterId,
         createdAt: row.createdAt,
-        outcome: 'dismissed',
-        resolvedAt: '2026-10-28T08:00:00.000Z',
+        outcome: reviewed.outcome,
+        resolvedAt: reviewed.resolvedAt,
         targetAvailability: 'available',
       },
     };
