@@ -43,6 +43,7 @@ export type ExportNotice = ExportFailure | ExportUnknown | { kind: 'saved' } | {
 export type ExportJourneySnapshot = {
   stage: ExportStage;
   busy: boolean;
+  savingNotes?: boolean;
   notice: ExportNotice;
   exportId: string | null;
   requestKey: string;
@@ -75,6 +76,7 @@ export function createExportJourney(input: {
   const assembly = new ExportAssembly();
   let stage: ExportStage = 'coverage';
   let busy = false;
+  let savingNotes = false;
   let stop = false;
   let notice: ExportNotice = null;
   let requestKey = newCommandKey();
@@ -119,6 +121,7 @@ export function createExportJourney(input: {
     return {
       stage,
       busy,
+      savingNotes,
       notice,
       exportId,
       requestKey,
@@ -442,6 +445,7 @@ export function createExportJourney(input: {
     if (!file || !live() || expireIfNeeded()) return false;
 
     const token = generation;
+    savingNotes = true;
     busy = true;
     emit();
     try {
@@ -451,6 +455,7 @@ export function createExportJourney(input: {
     } catch {
       return false;
     } finally {
+      savingNotes = false;
       if (live() && token === generation && !expireIfNeeded()) {
         busy = false;
         emit();

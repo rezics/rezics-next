@@ -47,23 +47,38 @@ Provider upload identities and parsed evidence have distinct localized labels be
 
 ## Export presentation and focus
 
-Decision: review, capture progress and the completed artifact form the primary task. Download or exact save retry
-stays beside completion and its warnings. Readers see the row total and six localized omission summaries before
-downloading. Inspect manifest retains each original omission, record byte size and all section totals. Restore
-destinations follow the task and retain the existing owner-bound original-archive reuse. Creating or
-saving an archive never implies restoration. Export-to-restore links use router navigation so the completed
-original bytes remain in memory; the completed departure message explains that reuse separately from device save.
+A reader can start at `/library/export` or at **Settings → Account → Download my data**. In Settings the
+account file checkboxes apply only to that file. The Library panel requires its workspace operations and a
+current visit with the same account and CSRF token as Settings. Both hosts use one capture journey. Keep the
+archive intact for recovery. Selected notes and the Passage Notebook each produce a different file.
 
-The completed capture opens a local preview one record at a time. Previous and Next stay within the selected
-section. Changing section resets the row to one and keeps deliberate note selections for this capture. Empty
-sections and invalid row numbers issue no read. Preview and note selection leave the original download intact.
+The completed receipt counts records, including each provider upload and its evidence separately. Show every
+populated section and the Library entry and Collection counts even when either is zero. An empty capture has
+its own explanation. Keep the six omission summaries visible, with all 22 totals and original omissions in
+manifest details. Use the exact filename, local capture time and deadline beside the download action. A browser
+offer can still be missed. Download again and Retry download both offer the same bytes without a new read.
+A missing page pauses this capture for exact retry or cancellation. Once its deadline is known the visit can
+expire even while waiting for a response.
 
+Preview is a deliberate local read of one record at a time. When the archive includes annotations, start
+there so the reader can select individual notes. A priority alone supplies no selectable note. Keep the
+selected file action and its outcome with that section. Previous and Next stay within the current section.
+Changing section resets the row to one and keeps deliberate note selections for this capture. Empty sections
+and invalid row numbers issue no read. Preview and note selection leave the original download intact.
+
+The three recovery links use router navigation. The completed departure prompt explains in-memory reuse.
+The receiving page identifies the held original by its filename and capture time before the owner chooses
+reuse or upload. Recovery has a separate review and confirmation. Never apply the source download deadline
+to the receiving page’s copy.
+
+An explicit activation can bring the task start into view before the Settings panel changes height.
 Keyboard activation may orient to the persistent task heading only in its immediate render when the initiating
 control disappears or becomes disabled and focus intent is still current. Pointer, keyboard or focus movement
 revokes that intent. Background stage, notice, busy and page updates announce through one stable polite status
 without moving focus. The same rule covers capture, cancel, exact command retry, replay, save and restart.
-Default opening stays still; viewport selection is manual. Stories distinguish producer recordings from illustrative
-states. The mounted cancellation case in the [export regressions](../../../tests/private-library-export.test.tsx)
+The Coverage story mounts the normal Library route. The Interrupted story loses a recorded page response and
+Library Backup simulates a failed file offer. Settings Backup uses fictional notes and a failed notes download.
+Static examples label illustrative states. The mounted cancellation case in the [export regressions](../../../tests/private-library-export.test.tsx)
 expects asynchronous outcomes to preserve moved focus. The same file pins ordering, disclosure, immediate keyboard
 intent, exact save retry and original replay identity. Execution and native keyboard/eight-locale phone and desktop
 acceptance belong to integration verification.

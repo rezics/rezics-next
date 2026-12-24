@@ -522,11 +522,23 @@ test('mounted canonical coverage reaches the completed download state with all 2
     await click(m.library_export_capture());
     await waitFor(m.library_export_ready());
     expect(host.textContent).toContain(m.library_export_section_total({ rows: 0, bytes: 0 }));
+    const visibleTotals = new Map(
+      [...host.querySelectorAll('[data-export-stage="ready"] dt')]
+        .filter((label) => !label.closest('details'))
+        .map((label) => [label.textContent, label.nextElementSibling?.textContent] as const),
+    );
+    expect(visibleTotals.get(m.library_export_name_entries())).toBe('0');
+    expect(visibleTotals.get(m.library_export_name_sessions())).toBe('2');
+    expect(visibleTotals.get(m.library_export_name_uploads({ provider: 'VNDB' }))).toBe('1');
+    expect(visibleTotals.get(m.library_export_name_evidence({ provider: 'VNDB' }))).toBe('2');
     expect(host.textContent).toContain(m.library_export_section_vndb_evidence());
     expect(host.textContent).toContain(m.library_export_section_anilist_evidence());
     expect(host.textContent).toContain(m.library_export_no_reimport());
     await click(m.library_export_download());
     await waitFor(m.library_export_downloaded());
+    await click(m.library_export_again());
+    expect(files).toHaveLength(2);
+    expect(files[1]).toBe(files[0]);
     expect(new TextDecoder().decode(files[0])).toBe(capture.artifact);
     expect(recording.commands.map((command) => command.kind)).toEqual(['create', ...capture.pages.map(() => 'page')]);
     const notebook = [...host.querySelectorAll('details')].find(
@@ -538,7 +550,7 @@ test('mounted canonical coverage reaches the completed download state with all 2
       [...host.querySelectorAll('button')]
         .filter((control) => !control.closest('details:not([open])'))
         .map((control) => control.textContent),
-    ).toEqual([m.library_export_download()]);
+    ).toEqual([m.library_export_again()]);
   } finally {
     URL.createObjectURL = originalCreate;
     URL.revokeObjectURL = originalRevoke;
@@ -589,20 +601,21 @@ test('mounted note export includes only selected owner notes and their exact sou
   await click(m.library_export_capture());
   await waitFor(m.library_export_ready());
   const original = completedArchiveFor(owner)!;
+  expect(host.textContent).not.toContain(firstText);
   const preview = [...host.querySelectorAll('summary')]
-    .find((summary) => summary.textContent === m.library_export_preview_rows())!
+    .find((summary) => summary.textContent === m.library_export_notes_preview())!
     .closest('details')!;
   await act(async () => {
     preview.open = true;
     preview.dispatchEvent(new window.Event('toggle'));
   });
   const sections = preview.querySelector('select')!;
-  await act(async () => {
-    sections.value = 'annotations';
-    sections.dispatchEvent(new window.Event('change', { bubbles: true }));
-  });
+  expect(sections.value).toBe('annotations');
   await act(async () => preview.querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
   await click(m.library_export_note_download({ count: 1 }));
+
+  expect(preview.textContent).toContain(m.library_export_notes_offered());
+  expect(host.textContent).not.toContain(m.library_export_downloaded());
 
   const firstNote = {
     note: firstText,
@@ -984,7 +997,7 @@ test('pending local save admits one delivery and retries the exact artifact afte
   expect(deliveries).toBe(1);
   await act(async () => handoff.resolve(true));
   await waitFor(m.library_export_downloaded());
-  expect(button(m.library_export_download())?.disabled).toBe(false);
+  expect(button(m.library_export_again())?.disabled).toBe(false);
 });
 
 test('retired, replaced and expired visits discard pending delivery completion', async () => {

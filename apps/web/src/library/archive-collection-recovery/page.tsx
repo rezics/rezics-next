@@ -274,7 +274,7 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
           locked={locked}
           isCurrent={() => visit.current()}
           canUseOriginal={snapshot.hasOriginalArchive}
-          canUseCompleted={completed !== null}
+          completed={completed}
           onUpload={(archiveBase64) => journey.upload(archiveBase64)}
           onUseOriginal={() => journey.adoptOriginalArchive()}
           onUseCompleted={() => journey.upload(archiveBase64FromCustody(completed!))}

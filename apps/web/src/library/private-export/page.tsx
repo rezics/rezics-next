@@ -24,6 +24,7 @@ import { useExportVisit, type ExportVisit } from './visit';
 
 function noticeText(notice: ExportJourneySnapshot['notice']): string | null {
   if (!notice) return null;
+  if (notice.kind === 'unknown' && notice.command.kind === 'page') return m.library_export_page_interrupted();
   if (notice.kind === 'unknown')
     return notice.command.kind === 'cancel' ? m.library_export_cancel_uncertain() : m.library_export_uncertain();
   if (notice.kind === 'saved') return m.library_export_downloaded();
@@ -32,7 +33,8 @@ function noticeText(notice: ExportJourneySnapshot['notice']): string | null {
 }
 
 function stageHeading(snap: ExportJourneySnapshot): string {
-  if (snap.notice?.kind === 'unknown') return m.library_export_confirm_heading();
+  if (snap.notice?.kind === 'unknown')
+    return snap.notice.command.kind === 'page' ? m.library_export_paused() : m.library_export_confirm_heading();
   if (snap.notice?.kind === 'bytes-lost') return m.library_export_replay_heading();
   if (snap.stage === 'coverage') return m.library_export_review_heading();
   if (snap.stage === 'preparing') return m.library_export_preparing();
@@ -47,7 +49,11 @@ function announcement(snap: ExportJourneySnapshot): string {
   const notice = noticeText(snap.notice);
   if (notice) return notice;
   if (snap.stage === 'coverage') return '';
-  if (snap.busy && (snap.stage === 'ready' || snap.stage === 'empty' || snap.stage === 'save-failed'))
+  if (
+    snap.busy &&
+    !snap.savingNotes &&
+    (snap.stage === 'ready' || snap.stage === 'empty' || snap.stage === 'save-failed')
+  )
     return m.library_export_saving();
   if (snap.stage === 'preparing') return m.library_export_preparing();
   if (snap.stage === 'capturing') return m.library_export_progress({ records: snap.records, pages: snap.pages });
@@ -60,7 +66,7 @@ function announcement(snap: ExportJourneySnapshot): string {
   return exportTerminalLabel(snap.stage);
 }
 
-/** An explicit keyboard action owns only its immediate render, never a later response. */
+/** An explicit action owns only its immediate render, never a later response. */
 function useExportTransitionFocus() {
   const heading = useRef<HTMLHeadingElement>(null);
   const intent = useRef<HTMLButtonElement | null>(null);
@@ -98,6 +104,9 @@ function useExportTransitionFocus() {
     begin(event: MouseEvent<HTMLButtonElement>) {
       intent.current =
         event.detail === 0 && document.activeElement === event.currentTarget ? event.currentTarget : null;
+      // Scroll on activation, before replacing a tall Settings review with a short in-flight state.
+      const task = heading.current?.parentElement;
+      if (task && task.getBoundingClientRect().top < 80) task.scrollIntoView?.({ block: 'start' });
     },
   };
 }
@@ -134,11 +143,14 @@ export function SettingsLibraryExport({ accountId, csrfToken }: { accountId: str
 
 function ExportSession({ visit, embedded, ...runtime }: { visit: ExportVisit; embedded?: boolean } & ExportRuntime) {
   const port = useLibraryExportPort(visit);
+  const now = runtime.now ?? port.now ?? Date.now;
   const focus = useExportTransitionFocus();
   const publish = useRef<(snapshot: ExportJourneySnapshot) => void>(() => {});
   const journey = useRef<ExportJourney | null>(null);
   if (!journey.current) {
     journey.current = createExportJourney({
+      now,
+      ...(port.deliver ? { deliver: port.deliver } : {}),
       ...runtime,
       port,
       visit,
@@ -160,13 +172,15 @@ function ExportSession({ visit, embedded, ...runtime }: { visit: ExportVisit; em
       });
     };
   }, [visit]);
+  // Paused and in-flight visits can also reach the capture deadline without another response.
+  const deadline = snap.previousDisposition === snap.stage ? null : snap.expiresAt;
   useEffect(() => {
-    if (!snap.hasArtifact || !snap.expiresAt) return;
+    if (!deadline) return;
     const current = journey.current!;
-    const delay = Date.parse(snap.expiresAt) - (runtime.now ?? Date.now)();
+    const delay = Date.parse(deadline) - now();
     const timer = window.setTimeout(current.expire, Math.max(0, delay));
     return () => window.clearTimeout(timer);
-  }, [snap.hasArtifact, snap.expiresAt, runtime.now]);
+  }, [deadline, now]);
 
   async function act(
     event: MouseEvent<HTMLButtonElement>,
@@ -234,15 +248,15 @@ export function ExportVisitView({
     <Wrapper
       className={
         embedded
-          ? 'min-w-0 space-y-4'
-          : 'mx-auto min-w-0 w-full max-w-4xl space-y-6 px-4 py-5 sm:py-7 [overflow-wrap:anywhere]'
+          ? '@container min-w-0 space-y-4 [overflow-wrap:anywhere]'
+          : '@container mx-auto min-w-0 w-full max-w-4xl space-y-6 px-4 py-5 sm:py-7 [overflow-wrap:anywhere]'
       }
     >
       {!embedded && <PageHeading>{m.library_export_title()}</PageHeading>}
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement(snap)}
       </p>
-      <section aria-labelledby={headingId} className="space-y-5">
+      <section aria-labelledby={headingId} className="scroll-mt-24 space-y-5">
         <h2
           ref={headingRef}
           id={headingId}
@@ -290,6 +304,7 @@ export function ExportVisitView({
               saveFailed={snap.stage === 'save-failed'}
               bytesLost={snap.notice?.kind === 'bytes-lost'}
               saved={snap.notice?.kind === 'saved'}
+              savingNotes={snap.savingNotes}
               manifest={snap.manifest}
               previewRecord={snap.hasArtifact ? previewRecord : undefined}
               noteSelection={noteSelection}
@@ -305,7 +320,7 @@ export function ExportVisitView({
           <ExportTerminal stage={terminal} notice={text} onRestart={(event) => onAction(event, 'restart')} />
         ) : null}
       </section>
-      {!embedded && <ArchiveRecoveryDestinations current="export" />}
+      {(!embedded || complete) && <ArchiveRecoveryDestinations current="export" />}
       {passageNotebook}
       {!embedded && !terminal ? <LibraryReturnLink /> : null}
       <ExportDeparture

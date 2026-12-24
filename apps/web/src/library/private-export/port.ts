@@ -1,11 +1,12 @@
 import { createContext, useContext } from 'react';
-import type { ExportPort } from './contract';
+import type { ExportPort, ExportFileDelivery } from './contract';
 import type { ExportVisit } from './visit';
 
-export const LibraryExportPortContext = createContext<ExportPort | null>(null);
+type ExportRuntimePort = ExportPort & { now?: () => number; deliver?: ExportFileDelivery };
+export const LibraryExportPortContext = createContext<ExportRuntimePort | null>(null);
 
 /** Importing the transport may outlive the visit. Never borrow a replacement account's credential. */
-export function useLibraryExportPort(visit: ExportVisit): ExportPort {
+export function useLibraryExportPort(visit: ExportVisit): ExportRuntimePort {
   const override = useContext(LibraryExportPortContext);
   if (override) return override;
   const headers = { 'X-CSRF-Token': visit.csrfToken };

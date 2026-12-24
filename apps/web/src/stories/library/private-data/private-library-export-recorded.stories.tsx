@@ -1,11 +1,9 @@
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
-import { PatternStory } from '../../page';
-import { PrivateLibraryExportPage } from '../../../library/private-export/page';
-import { LibraryExportPortContext } from '../../../library/private-export/port';
-import { exportRecording, recordedExportPort } from '../../../library/private-export/recording';
+import { prepareSettingsHandoff } from '../../account/settings/account-identity.interaction';
+import { exportRecording } from '../../../library/private-export/recording';
+import { admitted, RecordedVisit } from './recorded-visit';
 
 const meta = {
   title: 'Library/Private Data/Private Export Producer Recordings',
@@ -15,40 +13,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'Manual routed journeys using saved canonical v1 producer HTTP responses at their captured clock. Capture and download start only on your action; delivery is simulated. These stories do not establish current native acceptance. Choose locale and viewport manually.',
+          'Routed examples at the captured clock. Settings uses fictional owner notes. Other examples replay canonical v1 producer HTTP responses. Delivery is simulated. These stories do not establish current native acceptance. Choose locale and viewport manually.',
       },
     },
   },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-function RecordedVisit({ failSave = false }: { failSave?: boolean }) {
-  const [runtime] = useState(() => {
-    const capture = exportRecording();
-    const recording = recordedExportPort(capture);
-    const controller = new AbortController();
-    let saves = 0;
-    return {
-      ...recording,
-      visit: {
-        subject: 'recording-owner',
-        csrfToken: 'recording-csrf',
-        controller,
-        current: () => !controller.signal.aborted,
-        retire: () => controller.abort(),
-      },
-      deliver: () => !(failSave && saves++ === 0),
-    };
-  });
-  return (
-    <PatternStory path="/library/export" visitor="Signed In">
-      <LibraryExportPortContext.Provider value={runtime.port}>
-        <PrivateLibraryExportPage visit={runtime.visit} now={runtime.now} deliver={runtime.deliver} />
-      </LibraryExportPortContext.Provider>
-    </PatternStory>
-  );
-}
 
 export const ProviderEvidence: Story = {
   name: 'Canonical v1 capture and download (producer responses)',
@@ -61,7 +32,7 @@ export const SaveRetry: Story = {
     docs: {
       description: {
         story:
-          'Create a capture, choose Download JSON, then Retry download. The first local delivery fails; the second receives the same artifact.',
+          'Create a capture, choose Download archive, then Retry download. The first local delivery fails; the second receives the same artifact.',
       },
     },
   },
@@ -86,9 +57,28 @@ export const RetryToCompletion: Story = {
     await userEvent.click(download);
     await expect(await canvas.findByRole('heading', { name: m.library_export_save_heading() })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_export_retry_save() }));
-    await expect(await canvas.findByRole('button', { name: m.library_export_download() })).toBeEnabled();
+    await expect(await canvas.findByRole('button', { name: m.library_export_again() })).toBeEnabled();
     await expect(canvasElement.querySelector('main > [role="status"]')).toHaveTextContent(
       m.library_export_downloaded(),
     );
   },
+};
+
+export const SettingsBackup: Story = {
+  name: 'Settings · select notes and retry (fictional)',
+  parameters: { admitted },
+  beforeEach: prepareSettingsHandoff,
+  render: () => <RecordedVisit path="/settings#account" />,
+};
+
+export const Interrupted: Story = {
+  name: 'Missing page response · retry or cancel',
+  parameters: { admitted },
+  render: () => <RecordedVisit interrupted path="/library/export" />,
+};
+
+export const LibraryBackup: Story = {
+  name: 'Library · retry the download',
+  parameters: { admitted },
+  render: () => <RecordedVisit failSave path="/library/export" />,
 };

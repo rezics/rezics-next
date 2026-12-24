@@ -1,9 +1,10 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useId, useMemo, type MouseEventHandler } from 'react';
+import { ArchiveIdentity } from './archive-identity';
 import { m } from '../../paraglide/messages.js';
-import { EXPORT_OMISSION_KEYS, type ExportManifest, type ExportOmissionKey } from './contract';
+import { artifactFilename, EXPORT_OMISSION_KEYS, type ExportManifest, type ExportOmissionKey } from './contract';
 import { ExportAction, actionClass } from './controls';
-import { exportSectionLabel } from './meaning';
+import { exportSectionLabel, exportSectionName } from './meaning';
 import { ExportRecordPreview, type ExportNoteSelection, type ExportPreviewReader } from './preview';
 
 function omissionLabel(key: ExportOmissionKey): string {
@@ -20,6 +21,7 @@ export function ExportReady({
   saveFailed,
   bytesLost,
   saved = false,
+  savingNotes = false,
   manifest,
   previewRecord,
   noteSelection,
@@ -31,6 +33,7 @@ export function ExportReady({
   saveFailed: boolean;
   bytesLost: boolean;
   saved?: boolean;
+  savingNotes?: boolean | undefined;
   manifest: ExportManifest;
   previewRecord?: ExportPreviewReader | undefined;
   noteSelection?: ExportNoteSelection | undefined;
@@ -53,23 +56,27 @@ export function ExportReady({
   return (
     <div className="space-y-5" data-export-stage={saveFailed ? 'save-failed' : empty ? 'empty' : 'ready'}>
       {empty && !bytesLost ? <p>{m.library_export_empty()}</p> : null}
-      <p className="text-sm font-medium tabular-nums">{m.library_export_manifest_rows({ rows: manifest.rows })}</p>
       <div className="flex min-w-0 flex-wrap items-center gap-4 border-y py-4">
-        <div id={warningId} className="min-w-0 flex-1 basis-72 space-y-2 text-sm">
+        <div id={warningId} className="min-w-0 flex-1 basis-72 space-y-1 text-sm">
+          <ArchiveIdentity
+            capturedAt={manifest.capturedAt}
+            expiresAt={manifest.expiresAt}
+            filename={artifactFilename(manifest.exportId)}
+          />
           {bytesLost ? (
             <p>{m.library_export_bytes_lost()}</p>
           ) : saveFailed ? (
             <p>{m.library_export_save_failed()}</p>
           ) : saved ? (
-            <p>{m.library_export_downloaded()}</p>
+            <p>{m.library_export_check_downloads()}</p>
           ) : null}
-          {busy ? <p>{m.library_export_saving()}</p> : null}
+          {busy && !savingNotes ? <p>{m.library_export_saving()}</p> : null}
           <p>{m.library_export_restore_separate()}</p>
         </div>
         <ExportAction
           type="button"
           disabled={busy}
-          aria-busy={busy}
+          aria-busy={busy && !savingNotes}
           aria-describedby={`${warningId} ${omissionsId}`}
           onClick={bytesLost ? onReplay : onDownload}
         >
@@ -77,14 +84,43 @@ export function ExportReady({
             ? m.library_export_replay()
             : saveFailed
               ? m.library_export_retry_save()
-              : m.library_export_download()}
+              : saved
+                ? m.library_export_again()
+                : m.library_export_download()}
         </ExportAction>
       </div>
+      <section className="space-y-2">
+        <h3 className="font-semibold tabular-nums">{m.library_export_manifest_rows({ rows: manifest.rows })}</h3>
+        {!empty && (
+          <dl className="grid gap-x-8 text-sm @2xl:grid-cols-2">
+            {sections.map(({ section, total }) =>
+              total.rows || section === 'entries' || section === 'collections' ? (
+                <div
+                  key={section}
+                  className="flex min-w-0 items-baseline justify-between gap-x-4 border-b border-border py-2"
+                >
+                  <dt>{exportSectionName(section)}</dt>
+                  <dd className="font-medium tabular-nums">{total.rows}</dd>
+                </div>
+              ) : null,
+            )}
+          </dl>
+        )}
+      </section>
+      {!bytesLost && !empty && previewRecord && (
+        <ExportRecordPreview
+          key={manifest.exportId}
+          manifest={manifest}
+          readRecord={previewRecord}
+          noteSelection={noteSelection}
+          busy={busy}
+        />
+      )}
       <section aria-labelledby={omissionsId} className="space-y-3">
         <h3 id={omissionsId} className="font-semibold">
           {m.library_export_omissions_heading()}
         </h3>
-        <ul className="grid gap-x-8 gap-y-2 text-sm sm:grid-cols-2">
+        <ul className="grid gap-x-8 gap-y-2 text-sm @2xl:grid-cols-2">
           {EXPORT_OMISSION_KEYS.map((key) => (
             <li key={key}>{omissionLabel(key)}</li>
           ))}
@@ -110,7 +146,7 @@ export function ExportReady({
             <li>{m.library_export_expires_at({ value: manifest.expiresAt })}</li>
             <li>{m.library_export_manifest_bytes({ bytes: manifest.recordBytes })}</li>
           </ul>
-          <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+          <dl className="grid gap-x-8 gap-y-4 @2xl:grid-cols-2">
             {EXPORT_OMISSION_KEYS.map((key) => (
               <div key={key}>
                 <dt className="font-medium">{key}</dt>
@@ -120,9 +156,10 @@ export function ExportReady({
           </dl>
           <section className="space-y-3" aria-label={m.library_export_sections_heading()}>
             <h3 className="font-semibold">{m.library_export_sections_heading()}</h3>
-            <ul className="grid min-w-0 gap-x-6 gap-y-3 sm:grid-cols-2">
+            <ul className="grid min-w-0 gap-x-6 gap-y-3 @2xl:grid-cols-2">
               {sections.map(({ section, total }) => (
                 <li key={section}>
+                  <p className="font-semibold">{exportSectionName(section)}</p>
                   <p>{exportSectionLabel(section)}</p>
                   {total ? (
                     <p className="text-muted-foreground">
@@ -135,15 +172,6 @@ export function ExportReady({
           </section>
         </div>
       </details>
-      {!bytesLost && previewRecord && (
-        <ExportRecordPreview
-          key={manifest.exportId}
-          manifest={manifest}
-          readRecord={previewRecord}
-          noteSelection={noteSelection}
-          busy={busy}
-        />
-      )}
     </div>
   );
 }
