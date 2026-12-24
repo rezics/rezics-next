@@ -1,3 +1,4 @@
+import { placedReviewsHref } from './subject-community-navigation';
 import { relationTargetHref } from './edition-work';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ChevronRight } from 'lucide-react';
@@ -1774,8 +1775,16 @@ function CommunityList({ kind, ...props }: Record<string, unknown> & { kind: 're
   const { value } = state;
   const view = kind === 'review' ? 'reviews' : 'discussion';
   const paged = props.paged === true;
-  const href = viewHref(value, view);
-  if (!href) return null;
+  const destination = viewHref(value, view);
+  if (!destination) return null;
+  const href =
+    kind === 'review' &&
+    paged &&
+    value.currentHref &&
+    new URL(value.currentHref, 'https://rezics.invalid').searchParams.has('reviewPlace') &&
+    data?.region.request
+      ? placedReviewsHref(destination, data.region.request.place)
+      : destination;
   // A continued document deliberately leaves unrelated groups unrequested.
   if (section && !section.ok && section.status === 204) return <StreamLink value={value} view={view} node={node} />;
   return (

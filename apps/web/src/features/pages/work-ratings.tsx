@@ -1,6 +1,6 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useContext, useRef, useState } from 'react';
-import { ArrowUpRight, Globe2, Newspaper, Star, UsersRound, type LucideIcon } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { cn } from '@rezics/ui/utils';
@@ -8,7 +8,12 @@ import { m } from '../../paraglide/messages.js';
 import { BookRatingAverage, formatBookRating } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
-import { useWorkRatingSources, type WorkRatingSource, type WorkRatingVisit } from './work-rating-sources';
+import {
+  hasWorkComparison,
+  useWorkRatingSources,
+  type WorkRatingSource,
+  type WorkRatingVisit,
+} from './work-rating-sources';
 import {
   RatingControlContext,
   RatingEvidence,
@@ -30,9 +35,16 @@ import {
 } from './subject-ratings';
 import { RatingDistribution } from './rating-distribution';
 import { OverviewContext } from './overview-context';
+import { WorkReviewLink } from './work-review-link';
 import { OverviewSection } from './overview-section';
 
-type SourceChoice = { key: string; label: string; Icon: LucideIcon; data?: WorkRatingSource; mean: number | undefined };
+type SourceChoice = {
+  key: string;
+  label: string;
+  count: number | undefined;
+  data?: WorkRatingSource;
+  mean: number | undefined;
+};
 
 function aggregateMean(question: RatingQuestion, figure: Figure): number | undefined {
   if (
@@ -67,10 +79,10 @@ export function WorkRatings({
   const recover = useContext(RatingsRecoveryContext);
   const realmPage = useContext(OverviewContext)?.context?.population.kind === 'realm';
   const featured = useWorkRatingSources({ subjectId, locale, domain, ...(realm ? { realm } : {}) });
-  const [selected, select] = useState('audience');
+  const [selected, select] = useState<string>();
   const [explored, setExplored] = useState(false);
   const personalDetails = useRef<HTMLDetailsElement>(null);
-  const data = realmPage ? undefined : preview === undefined ? native : preview;
+  const data = preview === undefined ? native : preview;
   const sources = data && ('figures' in data ? suppliedRatingSources(data) : data);
   const options = { locale: locale as never };
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
@@ -81,50 +93,40 @@ export function WorkRatings({
   const { retryHref } = useRatingNavigation(subjectId, locale);
   const owned = featured?.subjectId === subjectId ? featured : undefined;
   const press = owned?.press;
-  const groups = new Map<string, WorkRatingSource>();
-  for (const group of owned?.realms ?? []) if (group.id !== press?.id && groups.size < 3) groups.set(group.id, group);
-  const audienceMean = headline && hasPublicMean(headline) ? headline.mean : undefined;
+  const members = [...(owned?.realms ?? []), ...(press ? [press] : [])];
+  const questions = owned?.questions ?? [];
+  const places = owned?.places ?? [];
+  const globalLabel = m.prq_global({}, options);
   const audience: SourceChoice = {
     key: 'audience',
-    label: m.work_rating_audience({}, options),
-    Icon: Globe2,
-    mean: audienceMean,
+    label: globalLabel,
+    mean: headline && hasPublicMean(headline) ? headline.mean : undefined,
+    count: headline?.count ?? publicAggregate?.count,
   };
   const sourcesShown: SourceChoice[] = [
-    ...(realmPage ? [] : [audience]),
-    ...(press
-      ? [
-          {
-            key: 'press.' + press.id,
-            label: m.work_rating_media({}, options),
-            Icon: Newspaper,
-            data: press,
-            mean: aggregateMean(press.question, press.figure),
-          },
-        ]
-      : []),
-    ...Array.from(groups.values(), (group) => ({
-      key: 'realm.' + group.id,
-      label: group.name,
-      Icon: UsersRound,
+    audience,
+    ...members.map((group) => ({
+      key: group.id,
+      label: m.work_rating_members({ name: group.name }, options),
       data: group,
+      count: group.figure.count,
       mean: aggregateMean(group.question, group.figure),
     })),
   ];
-  const active = sourcesShown.find(({ key }) => key === selected) ?? sourcesShown[0];
-  if (!active || (data === undefined && !press && !groups.size)) return null;
+  const active = sourcesShown.find(({ key }) => key === (selected ?? (realmPage ? realm : undefined))) ?? audience;
+  const comparison = hasWorkComparison(owned);
+  if (!comparison && (data === undefined || domain === 'book')) return null;
   const chosen = active.data;
   const activeQuestion = chosen?.question ?? question;
   const figure = chosen?.figure ?? publicAggregate;
-  const count = chosen ? chosen.figure.count : (headline?.count ?? publicAggregate?.count);
+  const count = active.count;
   const mean = active.mean;
-  const overviewStars = domain !== 'asset' && domain !== 'book';
-  const stars = overviewStars && (!chosen || chosen.question.id === QUESTION);
+  const stars = domain !== 'asset';
   const updating = chosen
     ? figure?.freshness?.updating
     : headline?.state === 'updating' || (!headline && figure?.freshness?.updating);
-  const caption = chosen?.name ?? m.rating_population_source_global({}, options);
-  const maximum = chosen && chosen.question.id !== QUESTION ? chosen.question.scale.max : PUBLIC_RATING_SCALE.max;
+  const caption = active.label;
+  const maximum = PUBLIC_RATING_SCALE.max;
   const measured = figure?.freshness?.asOf;
   const date =
     measured && Number.isFinite(Date.parse(measured))
@@ -140,7 +142,7 @@ export function WorkRatings({
       title={m.subject_ratings({}, options)}
       headingClassName="leading-tight sm:text-3xl"
       className="@container/ratings flex scroll-mt-24 flex-col gap-2 space-y-0 border-t border-border pt-3"
-      href={reviewsHref}
+      href={comparison ? undefined : reviewsHref}
     >
       <Tabs
         value={active.key}
@@ -153,22 +155,25 @@ export function WorkRatings({
         {sourcesShown.length > 1 && (
           <TabsList
             aria-label={m.work_rating_source({}, options)}
-            className="grid! h-auto! w-full max-w-full grid-cols-2 items-stretch gap-1 rounded-2xl p-1 @2xl/ratings:flex! @2xl/ratings:w-fit @2xl/ratings:flex-wrap @2xl/ratings:justify-start"
+            className="grid! h-auto! w-full max-w-full grid-cols-2 items-stretch gap-1 rounded-2xl p-1 @xl/ratings:flex!"
           >
-            {sourcesShown.map(({ key, label, Icon, mean: choiceMean, data: choice }) => (
+            {sourcesShown.map(({ key, label, mean: choiceMean, count: votes }) => (
               <TabsTrigger
                 key={key}
                 value={key}
-                className="h-auto! min-h-11 w-full min-w-0 max-w-full flex-none justify-start gap-1.5 px-2 py-2 text-start whitespace-normal @2xl/ratings:w-auto @2xl/ratings:px-3"
+                className="h-auto! min-h-11 min-w-0 flex-1 flex-col items-start justify-start gap-1 px-2 py-2 text-start whitespace-normal @xl/ratings:px-3"
               >
-                <Icon aria-hidden="true" className="hidden @sm/ratings:block" />
-                <span className="min-w-0 wrap-anywhere">{label}</span>
-                {choiceMean !== undefined && (
-                  <span className="shrink-0 font-semibold tabular-nums">
-                    {overviewStars && (!choice || choice.question.id === QUESTION)
-                      ? formatBookRating(choiceMean, locale)
-                      : number.format(choiceMean)}
-                    {choice && choice.question.id !== QUESTION ? `/${number.format(choice.question.scale.max)}` : ''}
+                <span className="min-w-0 max-w-full flex-1 wrap-anywhere">{label}</span>
+                <span className="text-xl font-semibold tabular-nums">
+                  {choiceMean === undefined
+                    ? '—'
+                    : stars
+                      ? formatBookRating(choiceMean, locale) + '/5'
+                      : number.format(choiceMean) + '/10'}
+                </span>
+                {votes !== undefined && (
+                  <span className="text-xs font-normal tabular-nums">
+                    {m.work_rating_count({ count: number.format(votes) }, options)}
                   </span>
                 )}
               </TabsTrigger>
@@ -192,17 +197,7 @@ export function WorkRatings({
               {chosen && chosen.id === press?.id && (
                 <p className="text-xs text-muted-foreground">{m.work_rating_media({}, options)}</p>
               )}
-              {chosen?.href ? (
-                <a
-                  href={chosen.href}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold underline decoration-border underline-offset-4 hover:decoration-current"
-                >
-                  {caption}
-                  <ArrowUpRight className="size-4" aria-hidden="true" />
-                </a>
-              ) : (
-                <h3 className={stars && !chosen ? 'sr-only' : 'text-sm font-semibold'}>{caption}</h3>
-              )}
+              <h3 className={stars && !comparison && !realm ? 'sr-only' : 'text-sm font-semibold'}>{caption}</h3>
               {(mean !== undefined || count !== undefined) && (
                 <div className="flex max-w-full flex-col gap-1">
                   {mean !== undefined &&
@@ -249,17 +244,7 @@ export function WorkRatings({
                     : m.rating_public_insufficient({}, options)}
                 </p>
               ) : null}
-              {chosen && (
-                <p className="text-sm text-muted-foreground">
-                  {chosen.question.label}
-                  {chosen.question.id !== QUESTION && (
-                    <>
-                      {' '}
-                      · {number.format(chosen.question.scale.min)}–{number.format(chosen.question.scale.max)}
-                    </>
-                  )}
-                </p>
-              )}
+              {activeQuestion && comparison && <p className="text-sm text-muted-foreground">{activeQuestion.label}</p>}
               {chosen && date && (
                 <p className="text-xs text-muted-foreground">{m.rating_population_as_of({ date }, options)}</p>
               )}
@@ -296,8 +281,69 @@ export function WorkRatings({
               )}
             </div>
           )}
+          {comparison && reviewsHref && (
+            <WorkReviewLink
+              href={reviewsHref}
+              id={chosen?.id ?? GLOBAL}
+              name={chosen?.name ?? globalLabel}
+              locale={locale}
+            />
+          )}
         </TabsContent>
       </Tabs>
+      {questions.map((source) => {
+        const value = aggregateMean(source.question, source.figure);
+        const { min, max } = source.question.scale;
+        return (
+          <div
+            key={source.question.id}
+            data-slot="work-rating-question"
+            className="space-y-1 border-t pt-3 wrap-anywhere"
+          >
+            <h3 className="font-semibold">{source.question.label}</h3>
+            {source.question.meaning && source.question.meaning !== source.question.label && (
+              <p className="text-sm text-muted-foreground">{source.question.meaning}</p>
+            )}
+            <p className="text-sm">
+              {m.work_rating_members({ name: source.name }, options)} · {number.format(min)}–{number.format(max)}
+            </p>
+            {value !== undefined && workRatingBands(source.question, source.figure, source.id) ? (
+              <details>
+                <DisclosureSummary className="w-fit cursor-pointer py-1 text-sm tabular-nums">
+                  <strong className="text-xl">
+                    {number.format(value)} / {number.format(max)}
+                  </strong>
+                  {' · '}
+                  {m.work_rating_count({ count: number.format(source.figure.count) }, options)}
+                </DisclosureSummary>
+                <WorkRatingDistribution
+                  figure={source.figure}
+                  question={source.question}
+                  population={source.id}
+                  locale={locale}
+                />
+              </details>
+            ) : (
+              <p className="text-sm tabular-nums">
+                {m.work_rating_count({ count: number.format(source.figure.count) }, options)}
+                {' · '}
+                {source.figure.freshness?.updating
+                  ? m.rating_public_updating({}, options)
+                  : source.figure.remaining
+                    ? m.subject_ratings_remaining({ count: number.format(source.figure.remaining) }, options)
+                    : value === undefined
+                      ? m.rating_public_insufficient({}, options)
+                      : m.subject_ratings_figure_unavailable({}, options)}
+              </p>
+            )}
+            {reviewsHref && !members.some(({ id }) => id === source.id) && (
+              <WorkReviewLink href={reviewsHref} id={source.id} name={source.name} locale={locale} />
+            )}
+          </div>
+        );
+      })}
+      {reviewsHref &&
+        places.map((place) => <WorkReviewLink key={place.id} href={reviewsHref} {...place} locale={locale} />)}
       {personal && sources && (
         <details ref={personalDetails} data-slot="book-rating-personal" className="min-w-0">
           <summary

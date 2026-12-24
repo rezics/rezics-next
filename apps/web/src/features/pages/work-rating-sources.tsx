@@ -6,11 +6,13 @@ import type { ReadingDomain } from './reading-overview';
 import type { Figure, RatingQuestion } from './subject-ratings';
 import { readWorkRatingSources } from './work-rating-sources-actions';
 
-export type WorkRatingSource = { id: string; name: string; question: RatingQuestion; figure: Figure; href?: string };
+export type WorkRatingSource = { id: string; name: string; question: RatingQuestion; figure: Figure };
 export type WorkRatingSources = {
   subjectId: string;
   press: WorkRatingSource | null;
   realms: readonly WorkRatingSource[];
+  questions?: readonly WorkRatingSource[];
+  places?: readonly Pick<WorkRatingSource, 'id' | 'name'>[];
 };
 export type WorkRatingVisit = {
   subjectId: string;
@@ -18,6 +20,10 @@ export type WorkRatingVisit = {
   locale: string;
   realm?: string | undefined;
 };
+
+export function hasWorkComparison(data: WorkRatingSources | undefined) {
+  return !!(data?.press || data?.realms.length || data?.questions?.length || data?.places?.length);
+}
 
 export const WorkRatingSourcesContext = createContext<WorkRatingSources | undefined>(undefined);
 

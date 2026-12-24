@@ -11,7 +11,11 @@ import {
   useLocation,
 } from '@tanstack/react-router';
 import { GLOBAL } from '../src/features/pages/subject-ratings';
-import { communityRegionReturnTo, subjectPublicationReturn } from '../src/features/pages/subject-community-navigation';
+import {
+  communityRegionReturnTo,
+  placedReviewsHref,
+  subjectPublicationReturn,
+} from '../src/features/pages/subject-community-navigation';
 import type {
   CommunityEntry,
   CommunityRegion,
@@ -215,6 +219,44 @@ test('a Global region drops previous Realm and pagination coordinates and refuse
   };
   expect(communityRegionReturnTo(input)).toBe(`${book}/discussion#subject-community-threads`);
   expect(communityRegionReturnTo({ ...input, id: '../private' })).toBeUndefined();
+});
+
+test('changing the review place resets the window and writing returns without selecting an editorial Realm', () => {
+  const address = `${book}/reviews`;
+  const currentHref = placedReviewsHref(`${address}?realm=${boardId}&cursor=old&q=old#reviews`, realmId);
+  expect(currentHref).toBe(`${address}?reviewPlace=${realmId}`);
+  expect(placedReviewsHref(currentHref, GLOBAL)).toBe(address);
+  const input = {
+    currentHref,
+    locale: 'en',
+    id: 'reviews',
+    subjectId,
+    kind: 'review' as const,
+    paged: true,
+    region: {
+      state: 'unavailable' as const,
+      request: {
+        kind: 'subjectThreads' as const,
+        threadKind: 'review' as const,
+        id: subjectId,
+        place: realmId,
+        limit: 6,
+        cursor,
+        reviewQuery: { q: 'bus' },
+      },
+    },
+  };
+  const returned = communityRegionReturnTo(input);
+  expect(subjectPublicationReturn(returned, [subjectId], 'en')).toBe(
+    `${currentHref}&cursor=${encodeURIComponent(cursor)}&node=reviews&q=bus#subject-community-reviews`,
+  );
+  for (const wrong of [
+    `${currentHref}&realm=${realmId}`,
+    `${address}?reviewPlace=${boardId}`,
+    `${address}?reviewPlace=${GLOBAL}`,
+  ]) {
+    expect(communityRegionReturnTo({ ...input, currentHref: wrong })).toBeUndefined();
+  }
 });
 
 test('a Book review keeps its exact Thread and filtered Subject continuation', async () => {

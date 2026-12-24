@@ -3,12 +3,11 @@ import { ratingPopulationRealms, ratingsFixtures, standardRatingQuestion } from 
 import { anime, animeId, animeRealm } from '../../kernel/fixtures/anime-showcase';
 
 /** Showcase projections use synthetic vote bins on the installed question and aggregate contracts. */
-export function animeWorkRatingSources(locale: string, member: boolean): WorkRatingSources {
+export function animeWorkRatingSources(member: boolean): WorkRatingSources {
   const [club, translators] = ratingsFixtures['subject-ratings-realms'].aggregate.figures.slice(1);
   const source = (id: string, name: string, figure: WorkRatingSource['figure']): WorkRatingSource => ({
     id,
     name,
-    href: `/${locale}/realms/${id}`,
     question: standardRatingQuestion,
     figure: { ...figure, population: id },
   });
@@ -22,12 +21,15 @@ export function animeWorkRatingSources(locale: string, member: boolean): WorkRat
   press.question = {
     ...standardRatingQuestion,
     id: animeId(9221),
-    label: 'How do you rate this series?',
+    realmId: press.id,
+    lifecycle: { state: 'active', revision: 1 },
+    label: 'How well does the animation convey movement?',
     scale: { min: 1, max: 5, displayStep: 1 },
   };
   return {
     subjectId: anime.id,
-    press,
+    press: null,
+    questions: [press],
     realms: member
       ? [
           source(animeRealm, 'Observatory night visitors', club!),

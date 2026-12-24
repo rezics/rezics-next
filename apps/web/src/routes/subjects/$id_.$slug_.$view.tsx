@@ -171,6 +171,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       communityCursor: validateViewCursor(search.communityCursor),
       realmsCursor: validateViewCursor(search.realmsCursor),
       realm,
+      reviewPlace: validatePageRealm(search.reviewPlace),
       placeReturn: questionListReturn(search.placeReturn, realm, getLocale()),
       board: validatePageBoard(search.board),
       node,
@@ -189,6 +190,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     communityCursor: search.communityCursor,
     realmsCursor: search.realmsCursor,
     realm: search.realm,
+    reviewPlace: search.reviewPlace,
     placeReturn: search.placeReturn,
     board: search.board,
     node: search.node,
@@ -206,6 +208,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     const requested = params.view;
     if ((!isView(requested) && requested !== 'questions') || requested === 'overview') throw notFound();
     const view = requested as Exclude<View, 'overview'> | 'questions';
+    if (deps.reviewPlace && (view !== 'reviews' || deps.realm || deps.board || deps.streamProperty)) throw notFound();
     const discussion = view === 'questions' || (view === 'discussion' && !deps.realm && !deps.board && !deps.node);
     if (discussion) {
       if (
@@ -281,9 +284,9 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
     }
     if (deps.communityCursor !== undefined || deps.realmsCursor !== undefined) throw notFound();
     const reader =
-      deps.realm || deps.board
+      deps.realm || deps.board || deps.reviewPlace
         ? await awaitSubjectRoute(signal, () =>
-            subjectRequestReader({ data: { realm: deps.realm, board: deps.board }, signal }),
+            subjectRequestReader({ data: { realm: deps.realm ?? deps.reviewPlace, board: deps.board }, signal }),
           )
         : null;
     const cursor = validateViewCursor(deps.cursor);
@@ -331,6 +334,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       globalVisit ? params.slug : undefined,
       undefined,
       validateSubjectThreadSort(deps.sort, view),
+      deps.reviewPlace,
     );
     const loaded = await awaitSubjectRoute(signal, () => context.queryClient.fetchQuery(communityQuery));
     signal.throwIfAborted();
@@ -415,7 +419,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
         : undefined;
     const currentHref = location.publicHref;
     const reviewSummary =
-      view === 'reviews' && !deps.board && !deps.cursor
+      view === 'reviews' && !deps.reviewPlace && !deps.board && !deps.cursor
         ? subjectReviewSummary(loaded.page, loaded.overview, locale)
         : undefined;
     return {
@@ -427,6 +431,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       publicBookReview:
         view === 'reviews' &&
         !deps.realm &&
+        !deps.reviewPlace &&
         !deps.board &&
         reader === null &&
         literaryReaderType(frame.type, frame.summary?.types),
@@ -443,6 +448,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
       cursor,
       nextHref,
       realm: deps.realm,
+      reviewPlace: deps.reviewPlace,
       node: deps.node,
       streamProperty: deps.streamProperty,
       streamDirection: deps.streamDirection,
@@ -570,7 +576,11 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
   } = data;
   const browserSession = useSession();
   const search = Route.useSearch();
-  const readerKey = subjectReaderPartition(realm ?? page.requestedBoard, initialReader, browserSession);
+  const readerKey = subjectReaderPartition(
+    realm ?? data.reviewPlace ?? page.requestedBoard,
+    initialReader,
+    browserSession,
+  );
   const currentReader = useSubjectReaderRefresh(initialReader, readerKey);
   const personal = useSubjectPersonalReader({
     subjectId: page.subject!,
@@ -601,6 +611,7 @@ function ComposedSubjectViewRoute({ data }: { data: Extract<SubjectRouteData, { 
       undefined,
       undefined,
       page.sort,
+      data.reviewPlace,
     ),
     queryKey: communityQueryKey,
     enabled: false,
