@@ -125,6 +125,13 @@ const meta = {
   component: PreparedCard,
   parameters: {
     layout: 'fullscreen',
+    admitted: [
+      'content_favorite.states',
+      'content_favorite.save',
+      'content_favorite.remove',
+      'collections',
+      'personal_library',
+    ],
     docs: {
       description: {
         component:

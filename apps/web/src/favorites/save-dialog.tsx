@@ -1,4 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { useQuery } from '@tanstack/react-query';
 import { RecordAudienceField, useInitialRecordDefault, type RecordAudience } from '../library/record-audience';
@@ -301,7 +302,14 @@ function Choices({
         <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 wrap-anywhere">
           <bdi>{title}</bdi>
-          {identify && <bdi className="block text-xs font-normal text-muted-foreground">{id}</bdi>}
+          {identify && (
+            <bdi className="block text-xs font-normal text-muted-foreground">
+              {shortenIdentifier(
+                id,
+                page.destinations.map((item) => item.id),
+              )}
+            </bdi>
+          )}
         </span>
         {saved && id === destination && (
           <span className="text-xs font-medium text-muted-foreground">{m.favorites_saved()}</span>
@@ -329,7 +337,7 @@ function Choices({
               {m.library_nav_collections()} {create}
             </div>
             <div className="max-h-[35dvh] space-y-1 overflow-y-auto">{page.destinations.map(row)}</div>
-            {page.loading && (
+            {page.loading && !message && (
               <p role="status" className="p-2 text-sm">
                 {m.favorites_checking_content()}
               </p>

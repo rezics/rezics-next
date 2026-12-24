@@ -536,13 +536,6 @@
   container: post-actions / inline-size;
 }
 
-/* Keep reply, share and more together when likes fill the first line. */
-@container post-actions (width < 21rem) {
-  [data-slot='feed-reaction-cluster']:has([data-slot='popover-trigger']) {
-    flex-basis: 100%;
-  }
-}
-
 /* A deep branch can leave less room than the four guest controls need. */
 @container post-actions (width < 15.5rem) {
   [data-slot='feed-reaction-cluster'] {

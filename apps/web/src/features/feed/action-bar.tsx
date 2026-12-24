@@ -224,11 +224,12 @@ function ActionVisit({
   const signIn = websiteSignInHref(href ?? `/${locale}`);
   const shareHref = shareUnavailable ? undefined : (publicShareHref ?? href);
   const activeOverflow = layout === 'detail' || signedIn || allowGuestOverflow ? overflow : undefined;
-  const shareLabel = comment ? (
-    <span className="@max-[28rem]/conversation:sr-only">{m.thread_reading_share({}, options)}</span>
-  ) : (
-    m.thread_reading_share({}, options)
-  );
+  const shareLabel =
+    layout === 'detail' ? (
+      <span className="@max-[28rem]/feed-actions:sr-only">{m.thread_reading_share({}, options)}</span>
+    ) : (
+      m.thread_reading_share({}, options)
+    );
   const guardDestination = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!current()) event.preventDefault();
   };
@@ -287,7 +288,7 @@ function ActionVisit({
   ];
   const actions = (
     <div
-      className={engagement || comment ? 'contents' : 'flex min-w-0 max-w-full flex-wrap items-center gap-3'}
+      className={layout === 'row' ? 'flex min-w-0 max-w-full flex-wrap items-center gap-3' : 'contents'}
       data-slot="feed-secondary-actions"
     >
       {!signedIn && reply && !replyUnavailable && !publicReply ? (
@@ -392,8 +393,8 @@ function ActionVisit({
     <div
       data-slot="feed-action-bar"
       className={cn(
-        'relative z-10 flex w-full min-w-0 flex-wrap items-center',
-        comment ? 'gap-x-1 gap-y-0.5' : 'gap-x-3 gap-y-2',
+        '@container/feed-actions relative z-10 flex w-full min-w-0 flex-wrap items-center',
+        layout === 'detail' ? 'gap-x-1 gap-y-0.5' : 'gap-x-3 gap-y-2',
       )}
     >
       {reaction || unavailableReaction ? (

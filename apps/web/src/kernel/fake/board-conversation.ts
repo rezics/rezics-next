@@ -1,5 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import type { KernelClient, ReadingPageResponse } from '@rezics/client';
+import { isEnabledContentVote, type KernelClient, type ReadingPageResponse } from '@rezics/client';
 import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
@@ -48,7 +48,8 @@ export function conversationAuthor(id: string) {
 
 const questionAuthor = { ...authors[0]!, id: id(23) };
 const questionAuthors = [...authors, questionAuthor];
-type SuppliedReactions = { reactions: { like: number }; viewerReaction: null };
+type Vote = 'upvote' | 'downvote';
+type SuppliedReactions = { reactions: Record<Vote, number>; viewerReaction: Vote | null };
 type AvailablePost = Extract<ReadingPageResponse['thread']['firstPost'], { availability: 'available' }> &
   SuppliedReactions;
 type Thread = Omit<ReadingPageResponse['thread'], 'firstPost'> &
@@ -77,7 +78,7 @@ function post(threadId: string, index: number, text: string, parentId: string | 
     mediaIds: [],
     voteCitation: null,
     body: fromPlainText(text, 'blocks'),
-    reactions: { like: index === 1 ? 2 : 0 },
+    reactions: { upvote: index === 1 ? 8 : 0, downvote: index === 1 ? 2 : 0 },
     viewerReaction: null,
   };
 }
@@ -129,7 +130,7 @@ function thread(
     availability: 'available',
     createdAt,
     firstPost,
-    reactions: { like: 3 },
+    reactions: { upvote: 14, downvote: 2 },
     viewerReaction: null,
   };
 }
@@ -375,6 +376,18 @@ const accepted = new Map<string, AvailablePost[]>();
 const commands = new Map<string, AvailablePost>();
 const failedCommands = new Set<string>();
 const watching = new Set<string>();
+const votes = new Map<string, Map<string, Vote>>();
+
+function withVotes<T extends SuppliedReactions & { id: string }>(item: T, viewer: string | undefined) {
+  let readers = votes.get(item.id);
+  if (!readers) {
+    readers = new Map();
+    votes.set(item.id, readers);
+  }
+  const reactions = { ...item.reactions };
+  for (const vote of readers.values()) reactions[vote]++;
+  return { ...item, reactions, viewerReaction: viewer ? (readers.get(viewer) ?? null) : null };
+}
 let concluded = false;
 
 export function concludeDiscussion() {
@@ -388,6 +401,7 @@ export function resetConversationExamples() {
   commands.clear();
   failedCommands.clear();
   watching.clear();
+  votes.clear();
   follows.clear();
   concluded = false;
 }
@@ -457,8 +471,8 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
       })
     : [...replies, ...savedReplies];
   const page = authoredReadingPage(
-    value,
-    cursor === conversationThreadCursor ? [] : currentReplies,
+    withVotes(value, viewerId),
+    cursor === conversationThreadCursor ? [] : currentReplies.map((item) => withVotes(item, viewerId)),
     isQuestion ? questionAuthors : authors,
   );
   page.query.cursor = cursor;
@@ -617,6 +631,23 @@ const profiles = authors.slice(1).map((author, index) => ({
 }));
 
 export const routes: FakeRoute[] = [
+  ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
+    method,
+    path: /^\/v1\/(?:threads|posts)\/([^/]+)\/reaction$/,
+    story: async ({ request, match }) => {
+      const readers = votes.get(match?.[1] ?? '');
+      if (!readers) return;
+      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+      const viewer = storyAccountId();
+      if (method === 'GET') return { status: 200, kind: readers.get(viewer) ?? null };
+      if (method === 'PUT') {
+        const { kind } = (await request.json()) as { kind?: unknown };
+        if (!isEnabledContentVote(kind)) return { status: 400, code: 'invalid_reaction' };
+        readers.set(viewer, kind);
+      } else readers.delete(viewer);
+      return { status: 204 };
+    },
+  })),
   ...bookFollowRoutes(
     (target) => storyAccountId() === discussionReaderId && profiles.some(({ subject }) => subject.id === target),
     () => follows,
