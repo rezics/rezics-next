@@ -417,10 +417,14 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/rating-questions',
-    story: ({ request }) =>
-      selectedFixture(request) === ratingsFixtures['book-showcase-ratings']
-        ? { status: 200, ratingQuestions: [...reviewQuestions], next: null }
-        : undefined,
+    story: ({ request }) => {
+      const fixture = selectedFixture(request);
+      if (
+        fixture === ratingsFixtures['book-showcase-ratings'] ||
+        fixture === ratingsFixtures['subject-ratings-below-threshold']
+      )
+        return { status: 200, ratingQuestions: [...reviewQuestions], next: null };
+    },
   },
   {
     method: 'GET',

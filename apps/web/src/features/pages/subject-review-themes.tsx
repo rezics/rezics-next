@@ -41,7 +41,7 @@ export function ReviewThemes({
     >
       <span className="mr-1 font-semibold">{title}</span>
       {selected ? (
-        <a href={destination()} onClick={follow} className={style}>
+        <a data-review-theme={selected} href={destination()} onClick={follow} className={style}>
           <span className={region.selectedReviewTagName ? 'sr-only' : ''}>{m.review_theme_clear({}, options)}</span>
           <bdi className="min-w-0 wrap-anywhere">{region.selectedReviewTagName}</bdi>
           <X aria-hidden="true" className="size-4 shrink-0" />
@@ -50,6 +50,7 @@ export function ReviewThemes({
         region.reviewTags?.map(({ id, name, count }, index) => (
           <a
             key={id}
+            data-review-theme={id}
             href={destination(id)}
             onClick={follow}
             className={cn(style, !expanded && index >= 2 && 'hidden sm:inline-flex')}

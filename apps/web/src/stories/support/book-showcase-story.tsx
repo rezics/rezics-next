@@ -51,7 +51,13 @@ export function BookStory({
       credentialMode={member ? 'session' : 'anonymous'}
       path={`${subjectViewHref(localized, locale, view)}${search.size ? `?${search}` : ''}`}
       audienceFixture={state === 'rich' && !realm ? 'book' : undefined}
-      ratingsFixture={state === 'sparse' || state === 'short' ? 'subject-ratings-empty' : 'book-showcase-ratings'}
+      ratingsFixture={
+        state === 'sparse' || state === 'short'
+          ? 'subject-ratings-empty'
+          : state === 'summary-only'
+            ? 'subject-ratings-below-threshold'
+            : 'book-showcase-ratings'
+      }
     />
   );
   return member && state === 'rich' && subject === 'book' && !realm ? (

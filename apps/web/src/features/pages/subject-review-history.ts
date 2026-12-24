@@ -80,16 +80,27 @@ export function restoreBookReviewReturn(
   // A withdrawn or ambiguous occurrence returns to the region without revealing the previous title.
   const target = matches.length === 1 ? matches[0] : heading;
   target?.focus();
-  if (target && target !== heading && document.activeElement === target) followReplacedTitle(target, section.id);
+  if (target && target !== heading && document.activeElement === target)
+    followReplacedControl(target, section.id, titleLink);
   return target;
 }
 
-// Late reader preferences can replace the focused row during the same commit.
-// Transfer focus only to its exact link, and only if the reader did not move it.
-function followReplacedTitle(target: HTMLElement, region: string) {
+const sortTrigger = '[data-slot="sort-selector"]';
+
+export function focusReviewOrder(region: string) {
+  const trigger = document.getElementById(region)?.querySelector<HTMLElement>(sortTrigger);
+  if (!trigger || document.activeElement !== document.body) return;
+  trigger.focus();
+  if (document.activeElement === trigger) followReplacedControl(trigger, region, sortTrigger);
+}
+
+// Late reader preferences can replace the focused control during the same commit.
+// Transfer focus only to its exact replacement, and only if the reader did not move it.
+function followReplacedControl(target: HTMLElement, region: string, selector: typeof titleLink | typeof sortTrigger) {
   const document = target.ownerDocument;
-  const href = target.getAttribute('href');
-  if (!region || !href) return;
+  const attribute = selector === titleLink ? 'href' : 'aria-label';
+  const identity = target.getAttribute(attribute);
+  if (!region || !identity) return;
   target.addEventListener(
     'blur',
     (event) => {
@@ -98,8 +109,8 @@ function followReplacedTitle(target: HTMLElement, region: string) {
         if (target.isConnected || document.activeElement !== document.body) return;
         const section = document.getElementById(region);
         if (!section) return;
-        const matches = [...section.querySelectorAll<HTMLAnchorElement>(titleLink)].filter(
-          (link) => link.getAttribute('href') === href,
+        const matches = [...section.querySelectorAll<HTMLElement>(selector)].filter(
+          (control) => control.getAttribute(attribute) === identity,
         );
         if (matches.length !== 1) return;
         const replacement = matches[0]!;
