@@ -11292,7 +11292,7 @@
   "prq_return_to_queue": "Back to import review",
   "prq_return_unavailable": "This saved page has expired. Start over to see current results.",
   "prq_revision": "Source revision",
-  "prq_selection_not_allowed": "Selection is not currently allowed in this Context.",
+  "prq_selection_not_allowed": "You can’t change the public value in this Context.",
   "prq_selection_separate": "Choosing what appears publicly is a separate step.",
   "prq_source": "Provider",
   "prq_start": "Choose a provider and context to begin.",

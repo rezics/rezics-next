@@ -11292,7 +11292,7 @@
   "prq_return_to_queue": "返回匯入審核",
   "prq_return_unavailable": "儲存的這一頁已過期。請重新開始，以查看目前結果。",
   "prq_revision": "來源版本",
-  "prq_selection_not_allowed": "此情境目前不允許選用。",
+  "prq_selection_not_allowed": "你無法在此情境中變更公開值。",
   "prq_selection_separate": "公開顯示哪些內容須另行選擇。",
   "prq_source": "提供方",
   "prq_start": "選擇來源與情境以開始。",

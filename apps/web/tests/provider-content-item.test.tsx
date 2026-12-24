@@ -67,21 +67,20 @@ test('Provider review uses shared content rows with named native links and indep
 
 test('Provider comparison keeps complete evidence and current Context values visible together before the selection control', () => {
   const fixture = providerReviewFixture('ready', 'en');
-  const page = structuredClone(fixture.page);
-  for (const row of page.rows) {
-    const qualifier = row.reading?.ok ? row.reading.current.subject.statements['schema:author']?.[0] : undefined;
-    if (qualifier) row.candidate.statement.qualifiers = [structuredClone(qualifier)];
-  }
-  const html = render(page, fixture.transport);
+  const html = render(fixture.page, fixture.transport);
 
   expect(html).toContain('<details');
-  const comparison = html.slice(
-    html.indexOf('data-content-item-slot="metadata"'),
-    html.indexOf('data-content-item-slot="actions"'),
-  );
-  const visible = comparison.replace(/<details[\s\S]*?<\/details>/gu, '');
-  for (const value of [m.context_selected_values(), m.candidate_proposed(), '1943', '1946', 'wikidata-1'])
+  const visible = html.replace(/<details[\s\S]*?<\/details>/gu, '');
+  for (const value of [
+    m.context_selected_values(),
+    m.candidate_proposed(),
+    'April 6, 1943',
+    'April 6, 1946',
+    'April 1943',
+    m.subject_qualifiers(),
+  ])
     expect(visible).toContain(value);
+  expect(html).toContain('+1946-04-06T00:00:00Z');
   expect(visible).not.toContain(fixture.page.rows[0]!.candidate.id);
   for (const value of [
     m.context_selected_values(),

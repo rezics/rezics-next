@@ -37,9 +37,13 @@ qualifiers/references/rank/provenance and independent links. Unavailable current
 ## Comparison and return
 
 Keep the submitted provider, Context and status beside the results. Show current and proposed statements together
-before selection, stacking them in that order on narrow screens. Keep record and converter revisions visible.
+before selection. Pair one current date with its proposal when each side has at least 10rem. Stack narrower
+comparisons and multi-value fields on phones. Use the reading date for statements and qualifiers, retaining
+the shared reader’s explicit fallback for calendar, uncertainty and range limits. Keep qualifiers, exceptional
+ranks and record and converter revisions visible. Each side exposes its own exact time data and citations.
+Keep import identifiers with the provider record below the pair.
 Statement identifiers, citations and exact candidate references remain independently inspectable. Review selection
-moves focus from the end of a long list to its decision controls without confirming anything. A returned candidate
+moves focus from a checked row to the batch controls without confirming anything. Loading or finishing review returns focus to the queue scope. A returned candidate
 is marked only on the exact matching occurrence. Person comparison and the queue link to each other within the visit.
 
 Each visible suggestion shows its actual decision state under that shared scope. Summarize only decisions available

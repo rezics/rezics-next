@@ -38,6 +38,17 @@ export function providerReviewFixture(scenario: ProviderReviewScenario = 'ready'
       const candidate = structuredClone(fixture.candidate);
       candidate.id = `${candidate.id.slice(0, -3)}9${String(index).padStart(2, '0')}`;
       candidate.statement.id = candidate.id;
+      if (index === 1 && scenario === 'ready') {
+        candidate.statement.value = {
+          type: 'value',
+          content: {
+            time: '+1943-04-00T00:00:00Z',
+            precision: 10,
+            calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+          },
+        };
+        candidate.statement.qualifiers = [structuredClone(fixture.publicRead.subject.statements['schema:author']![0]!)];
+      }
       candidate.head = index ? index + 3 : null;
       return {
         subject: fixture.id,

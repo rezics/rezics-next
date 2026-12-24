@@ -11292,7 +11292,7 @@
   "prq_return_to_queue": "Retour à la vérification des imports",
   "prq_return_unavailable": "Cette page enregistrée a expiré. Recommencez pour voir les résultats actuels.",
   "prq_revision": "Révision source",
-  "prq_selection_not_allowed": "La sélection n’est actuellement pas autorisée dans ce contexte.",
+  "prq_selection_not_allowed": "Vous ne pouvez pas modifier la valeur publique dans ce contexte.",
   "prq_selection_separate": "Le choix des valeurs publiques se fait séparément.",
   "prq_source": "Fournisseur",
   "prq_start": "Choisissez un fournisseur et un contexte pour commencer.",
