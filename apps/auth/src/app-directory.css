@@ -1,11 +1,7 @@
 .auth-card:has(.app-directory) {
-  width: min(100%, 72rem);
+  width: min(100%, 60rem);
 }
 
 .auth-card:has(.app-directory-detail) {
   width: min(100%, 58rem);
-}
-
-.app-directory-grid {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
 }
