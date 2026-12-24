@@ -1,3 +1,4 @@
+import masterMark from '@rezics/ui/brand/rezics.svg?raw';
 import { placeholderColors } from '@rezics/ui/cover';
 import qrcode from 'qrcode-generator';
 import type { BookCardArt } from './share-card-cover';
@@ -8,6 +9,18 @@ import {
   type ShareCardFormat,
   type ShareCardPage,
 } from './share-card';
+
+// Embed the SVG for the server renderer. Share cards never load a remote logo.
+const markUrl = 'data:image/svg+xml;base64,' + btoa(masterMark);
+
+function Brand({ size }: { size: number }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: size, letterSpacing: 3 }}>
+      <img alt="" width={size + 6} height={size + 6} src={markUrl} />
+      REZICS
+    </div>
+  );
+}
 
 function titleSize(title: string, width: number, maxSize: number) {
   const longest = title
@@ -172,7 +185,7 @@ function BookCard({
           }}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
-            <div style={{ display: 'flex', fontSize: poster ? 34 : 26, letterSpacing: 4 }}>REZICS</div>
+            <Brand size={poster ? 34 : 26} />
             {attribution && (
               <div style={{ display: 'block', lineClamp: 2, fontSize: poster ? 23 : 19, color: '#53605e' }}>
                 {attribution}
@@ -225,7 +238,7 @@ export function ShareCardView({
         </div>
       </div>
       <div style={{ display: 'flex', paddingTop: 24, borderTop: `1px solid ${colors.foreground}66`, fontSize: 28 }}>
-        REZICS
+        <Brand size={28} />
       </div>
     </div>
   );

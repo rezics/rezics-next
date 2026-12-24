@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { errorText, isLocal, isServer, readLibrary, useLibrary } from './library';
 import { Workspace } from './Workspace';
@@ -8,6 +9,10 @@ const root = createRoot(container);
 
 function NewTab({ updates }: { updates: boolean }) {
   const { library, error } = useLibrary();
+  const [openUpdates, setOpenUpdates] = useState(updates);
+  useEffect(() => {
+    if (library && openUpdates) setOpenUpdates(false);
+  }, [library, openUpdates]);
   if (error)
     return (
       <main className="viewer" role="alert">
@@ -16,7 +21,7 @@ function NewTab({ updates }: { updates: boolean }) {
     );
   if (!library) return null;
   const space = library.spaces.find((s) => s.id === library.current) ?? library.spaces[0];
-  return <Workspace key={space.id} space={space} spaces={library.spaces} openUpdates={updates} />;
+  return <Workspace key={space.id} space={space} spaces={library.spaces} openUpdates={openUpdates} />;
 }
 
 async function start() {

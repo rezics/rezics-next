@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname } from 'node:path';
 import sharp from 'sharp';
 
@@ -88,7 +88,11 @@ export async function writeIcon(product, path, size, options) {
   else if (format === '.svg') data = readMark(product, options?.ink);
   else throw new Error('Expected a PNG, ICO, ICNS or SVG output path');
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, data);
+  // Preserve native build inputs when repeated hooks render identical bytes.
+  const previous = await readFile(path).catch((error) => {
+    if (error.code !== 'ENOENT') throw error;
+  });
+  if (!data.equals(previous ?? Buffer.alloc(0))) await writeFile(path, data);
 }
 
 export const extensionIcons = { 16: 'mark-16.png', 32: 'mark-32.png', 48: 'mark.png', 128: 'mark-128.png' };

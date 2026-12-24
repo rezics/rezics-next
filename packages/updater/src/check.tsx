@@ -1,3 +1,4 @@
+import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
@@ -8,7 +9,7 @@ import { check, choose, compatible, postpone, preferred, type Target } from './c
 const label = (target: Target) => (target.product === 'browser' ? 'REZICS Browser' : 'REZICS Vault');
 const failure = 'Could not verify updates. Check your connection and try again.';
 
-export function UpdateCheck({ target }: { target: Target }) {
+export function UpdateCheck({ target, engine }: { target: Target; engine?: string }) {
   const [track, setTrack] = useState<Track>();
   const [result, setResult] = useState<{ text: string; url?: string }>();
   const [pending, setPending] = useState(false);
@@ -53,9 +54,15 @@ export function UpdateCheck({ target }: { target: Target }) {
   }
   return (
     <section aria-label="Application updates" className="grid min-w-0 gap-3">
-      <p className="text-sm">
-        {label(target)} · {target.version}
-      </p>
+      <div className="flex items-center gap-3">
+        <RezicsMark product={target.product} className="size-9 shrink-0" />
+        <div className="min-w-0 wrap-anywhere">
+          <div className="font-medium">
+            {label(target)} {target.version}
+          </div>
+          {engine && <div className="text-sm text-muted-foreground">{engine}</div>}
+        </div>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <NativeSelect
           aria-label="Update channel"
@@ -79,7 +86,7 @@ export function UpdateCheck({ target }: { target: Target }) {
           {pending ? 'Checking…' : 'Check for updates'}
         </Button>
       </div>
-      <div role="status" className="text-sm text-muted-foreground wrap-anywhere">
+      <div role="status" className="text-sm text-muted-foreground wrap-anywhere empty:sr-only">
         {result?.text}
       </div>
       {result?.url && (

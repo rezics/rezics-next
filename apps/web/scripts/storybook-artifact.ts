@@ -230,6 +230,14 @@ export async function readStorybookArtifactIdentity(
     }
   }
 
+  if (mode === 'full') {
+    const pin = 'browser/chromium.pin';
+    try {
+      files.set(pin, await readFile(join(root, pin)));
+    } catch (error) {
+      if (errorCode(error) !== 'ENOENT') throw error;
+    }
+  }
   const manifests: string[] = [];
   for (const workspace of ['apps/web', ...childApps]) {
     await collectRootConfig(root, join(root, workspace), files);

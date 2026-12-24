@@ -1,6 +1,6 @@
 // One dev-server document mounted through the real Start client, in a child process so the build-time stubs and
 // happy-dom globals stay out of other test files. The parent test passes the document name and its location.
-// The documents are verbatim dev-server responses, stored as .txt so the formatter cannot rewrite their markup.
+// Dev-server responses keep the image URL relative to the repo so the fixture works in any checkout.
 // Recapture them with the browser navigation headers when a route's server markup changes.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -80,7 +80,11 @@ const { StartClient } = await import('@tanstack/react-start/client');
 
 // Install the server document as the browser receives it, then run its streamed bootstrap exactly once.
 const server = readFileSync(join(import.meta.dir, 'start-documents-fixture', `${name}.txt`), 'utf8');
-const parsed = new dom.DOMParser().parseFromString(server, 'text/html');
+// Bun's URL loader returns the absolute path instead of Vite's /@fs URL.
+const parsed = new dom.DOMParser().parseFromString(
+  server.replaceAll('/packages/ui/brand/rezics.svg', join(app, '../../packages/ui/brand/rezics.svg')),
+  'text/html',
+);
 for (const attribute of [...document.documentElement.attributes])
   document.documentElement.removeAttribute(attribute.name);
 for (const attribute of [...parsed.documentElement.attributes])

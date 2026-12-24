@@ -1,6 +1,5 @@
+import { renderPng } from '@rezics/brand-tools';
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
 import { describe, expect } from 'bun:test';
 import { documentPhotoAlts, documentText, fromPlainText, parseDocument } from '@rezics/document';
 import type { APIRequestContext, Page } from 'playwright';
@@ -70,7 +69,7 @@ describe('native private attachment flow', () => {
   let fixture: Awaited<ReturnType<typeof createNativePrivateAttachmentFixture>>;
 
   nativeBeforeAll(lifecycle, timeout, async () => {
-    originalImage = await readFile(resolve(import.meta.dir, '../../public/cards/default.png'));
+    originalImage = await renderPng('rezics', 256);
     stack = await startNativeWebStack();
     auth = await startAuthStack(stack);
     fixture = await createNativePrivateAttachmentFixture(stack);

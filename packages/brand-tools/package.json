@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./web": {
+      "types": "./web.d.mts",
+      "default": "./web.mjs"
+    },
     ".": {
       "types": "./index.d.mts",
       "default": "./index.mjs"

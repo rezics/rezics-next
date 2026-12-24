@@ -809,7 +809,6 @@ const finiteRoutes = [
     command: ['bun', 'scripts/screenshots.ts', '--story', 'pages-*', '--out', '.temp/shots'],
     returns: ['.temp/shots'],
   },
-  { cwd: app, command: ['bun', 'scripts/cards.ts'], returns: ['apps/web/public/cards'] },
   {
     cwd: app,
     command: ['node', 'node_modules/vite/bin/vite.js', 'build', '--config', 'vite.config.ts'],

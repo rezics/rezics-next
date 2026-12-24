@@ -36,10 +36,6 @@ def prepare(bundle, name, android):
     manifest["incognito"] = "not_allowed"
     if name == "vault":
         manifest["host_permissions"] = [SYNC, "https://auth.rezics.com/*"]
-        icon = "vault-48.png"
-        (bundle.parent / "workspace/vault.png").rename(bundle / icon)
-        manifest["icons"] = {"48": icon}
-        manifest["action"]["default_icon"] = icon
     else:
         if not all((bundle / file).is_file() for file in ("assistant.html", "mark.png", "ask.png")):
             raise ValueError("Workspace is missing the browser assistant")
@@ -50,7 +46,10 @@ def prepare(bundle, name, android):
             del manifest["side_panel"], manifest["commands"], manifest["omnibox"]
     if manifest.get("externally_connectable") or manifest.get("web_accessible_resources"):
         raise ValueError("Do not expose internal resources to web pages")
-    for page in ("index.html", manifest["background"]["service_worker"]):
+    # Keep the extension's own per-density product and toolbar art in the native component.
+    action = manifest["action"]["default_icon"]
+    toolbar = action.values() if isinstance(action, dict) else [action]
+    for page in ("index.html", manifest["background"]["service_worker"], *manifest["icons"].values(), *toolbar):
         if not (bundle / page).is_file():
             raise FileNotFoundError(bundle / page)
     path.write_text(json.dumps(manifest, indent=2) + "\n")

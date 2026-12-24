@@ -1,4 +1,4 @@
-import { extensionArtwork, extensionIcons, renderPng } from '@rezics/brand-tools';
+import { extensionArtwork, extensionIcons } from '@rezics/brand-tools';
 import manifest from './manifest.json' with { type: 'json' };
 import app from './package.json' with { type: 'json' };
 import tailwindcss from '@tailwindcss/vite';
@@ -19,7 +19,6 @@ export default defineConfig({
         // Preserve the internal extension revision. Show the actual Browser release to people.
         const published = { ...manifest, icons: extensionIcons, version_name: app.version };
         this.emitFile({ type: 'asset', fileName: 'manifest.json', source: JSON.stringify(published, null, 2) });
-        this.emitFile({ type: 'asset', fileName: 'vault.png', source: await renderPng('vault', 48) });
         const ask = renderToStaticMarkup(createElement(Sparkles, { size: 48, color: '#737373', strokeWidth: 2.4 }));
         this.emitFile({ type: 'asset', fileName: 'ask.png', source: await sharp(Buffer.from(ask)).png().toBuffer() });
       },

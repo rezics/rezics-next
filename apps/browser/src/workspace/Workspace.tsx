@@ -607,8 +607,7 @@ export function Workspace({
 
       {updates && (
         <Dialog title="About & updates" close={() => setUpdates(false)}>
-          <UpdateCheck target={browserUpdates} />
-          <p className="mt-3 text-sm text-muted-foreground">Chromium engine · {engineVersion.trim()}</p>
+          <UpdateCheck target={browserUpdates} engine={`Chromium engine ${engineVersion.trim()}`} />
         </Dialog>
       )}
       {transfer && <WorkspaceTransfer space={space} direction={transfer} close={() => setTransfer(undefined)} />}
