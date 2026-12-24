@@ -268,7 +268,15 @@ export function libraryNavigationMenuEntries(
   return destinationMenuEntries([...primary, ...tools, ...pinned, ...overflow]);
 }
 
-function DestinationMenu({ children, current }: { children: ReactNode; current?: string | undefined }) {
+function DestinationMenu({
+  children,
+  current,
+  besideTitle = false,
+}: {
+  children: ReactNode;
+  current?: string | undefined;
+  besideTitle?: boolean;
+}) {
   const titleId = useId();
   const purposeId = useId();
   return (
@@ -279,10 +287,11 @@ function DestinationMenu({ children, current }: { children: ReactNode; current?:
       trigger={
         <Button
           aria-labelledby={`${titleId} ${purposeId}`}
-          variant="outline"
-          className="ui-control justify-between md:w-full"
+          variant={besideTitle ? 'ghost' : 'outline'}
+          size={besideTitle ? 'icon' : 'default'}
+          className={besideTitle ? 'ui-touch-target' : 'ui-control justify-between md:w-full'}
         >
-          <span id={titleId} className="truncate">
+          <span id={titleId} className={besideTitle ? 'sr-only' : 'truncate'}>
             {current ?? m.library_more()}
           </span>
           <span id={purposeId} className="sr-only">
@@ -311,6 +320,7 @@ function PinnedDestinations({ entries, inMenu }: { entries: readonly LibraryNavi
 export function LibraryNavigation({
   current,
   currentHref,
+  besideTitle = false,
   pins,
   collections,
   locale = getLocale(),
@@ -324,6 +334,7 @@ export function LibraryNavigation({
   current: LibraryDestination;
   /** The active personal page owns its admitted filters, display and window. */
   currentHref?: string | undefined;
+  besideTitle?: boolean;
   pins: LibraryPinsRead;
   collections: readonly BuiltinCollectionRecord[];
   locale?: string;
@@ -401,7 +412,7 @@ export function LibraryNavigation({
         data-collections-state={collectionsState}
         className="min-w-0"
       >
-        <DestinationMenu current={selected?.label}>
+        <DestinationMenu current={selected?.label} besideTitle={besideTitle}>
           {destinations}
           {shortcuts}
           {additional}

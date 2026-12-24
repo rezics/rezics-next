@@ -135,7 +135,7 @@ test('actual label shelf list, grid and table retain context, state and progress
   }
 });
 
-test('received Entry reading keeps supplied dates, active Progress and exact Work links in an accessible narrow and wide surface', () => {
+test('received Entry reading keeps supplied dates, active Progress and exact Work links in the nonmodal dialog', () => {
   for (const locale of ['en', 'zh-Hant', 'ja']) {
     const entry = shelfContextExamples(locale)[0]!;
     entry.createdAt = '2042-06-07T08:09:10.000Z';
@@ -159,9 +159,6 @@ test('received Entry reading keeps supplied dates, active Progress and exact Wor
 
     expect(output).toContain('role="dialog"');
     expect(output).toContain('aria-modal="false"');
-    expect(output).toContain('inset-x-0 bottom-0');
-    expect(output).toContain('sm:inset-y-0');
-    expect(output).toContain('sm:w-[min(38rem,calc(100vw-1rem))]');
     expect(output).toContain(`href="${work}"`);
     expect(output).toContain('data-received-entry-progress-destination');
     expect(output).toContain(m.library_entry_reading_state_heading({}, options));
@@ -175,6 +172,24 @@ test('received Entry reading keeps supplied dates, active Progress and exact Wor
     expect(output).toContain(m.library_entry_reading_context_heading({}, options));
     expect(output).toContain(m.library_entry_reading_close({}, options));
   }
+});
+
+test('entry details show the amount but withhold the visual share when the unit has no label', () => {
+  const entry = shelfContextExamples('en')[0]!;
+  entry.activeProgressSession = {
+    mode: 'scalar_amount',
+    unit: 'page',
+    amount: '3',
+    total: '12',
+    completedUnitCount: 0,
+    locator: null,
+  };
+  const unavailable = readingHtml(entry, 'en');
+  expect(unavailable).toContain('3 / 12');
+  expect(unavailable).toContain(m.library_progress_unit_unspecified());
+  expect(unavailable).not.toContain('role="progressbar"');
+  entry.activeProgressSession.unitLabel = 'pages';
+  expect(readingHtml(entry, 'en')).toContain('role="progressbar"');
 });
 
 test('an unavailable Subject keeps its state literal and has no Work or Progress destination', () => {

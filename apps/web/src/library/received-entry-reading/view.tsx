@@ -46,20 +46,15 @@ export function ReceivedEntryReader({
         close();
       }}
     >
-      <header className="mb-4 flex min-w-0 flex-wrap items-start justify-between gap-3 border-b pb-4">
-        <div className="min-w-0 flex-1 space-y-2">
-          <h2
-            id={titleId}
-            ref={headingRef}
-            tabIndex={-1}
-            className="h-auto break-words text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            {m.library_entry_reading_heading({}, options)}
-          </h2>
-          <p className="h-auto break-words text-sm font-medium" lang={title?.lang} dir="auto">
-            {title?.text ?? m.library_subject_unavailable({}, options)}
-          </p>
-        </div>
+      <header className="sticky -top-4 z-10 flex min-w-0 flex-wrap items-center justify-between gap-3 bg-background py-1 sm:-top-6">
+        <h2
+          id={titleId}
+          ref={headingRef}
+          tabIndex={-1}
+          className="text-sm font-medium text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {m.library_entry_reading_heading({}, options)}
+        </h2>
         <Button
           type="button"
           variant="outline"
@@ -72,7 +67,10 @@ export function ReceivedEntryReader({
           {m.library_entry_reading_close({}, options)}
         </Button>
       </header>
-      <p id={scopeId} className="mb-4 text-sm text-muted-foreground">
+      <p className="mb-3 border-b pb-3 text-xl font-semibold wrap-anywhere" lang={title?.lang} dir="auto">
+        {title?.text ?? m.library_subject_unavailable({}, options)}
+      </p>
+      <p id={scopeId} className="sr-only">
         {m.library_entry_reading_scope({}, options)}
       </p>
       <ReceivedEntryRecord

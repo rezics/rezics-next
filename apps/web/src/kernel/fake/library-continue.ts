@@ -6,6 +6,7 @@ import { progressSessionProfile } from '../../library/progress-profile';
 import type { ProgressMode } from '../../library/progress-reads';
 import type { NativeContinuePage } from '../../library/continue-adapter';
 import type { Release } from '../../subject/definitions';
+import { prepareMeasuredProgressPreview } from './library-progress-interface';
 import { recordedBookState } from './library-entry-states.ts';
 import type { KernelRecording } from '../fake.ts';
 import type { FakeRoute } from '../fake-modules.ts';
@@ -71,12 +72,14 @@ const entrylessSession = {
   versionSubjectId: entrylessId,
 };
 
-let sessionOnly: object | undefined;
-export function prepareIndependentSession() {
-  const visit = {};
+let sessionOnly: { measured?: ReturnType<typeof prepareMeasuredProgressPreview> } | undefined;
+export function prepareIndependentSession(presentation?: 'measures') {
+  const measured = presentation === 'measures' ? prepareMeasuredProgressPreview() : undefined;
+  const visit = measured ? { measured } : {};
   sessionOnly = visit;
   return () => {
     if (sessionOnly === visit) sessionOnly = undefined;
+    measured?.release();
   };
 }
 
@@ -207,16 +210,22 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (!sessionOnly) return continueResponse(request);
       if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
-      const { subject, ...activeProgressSession } = sessionsRecording.progressSessions[0]!;
+      const { subject: recordedSubject, ...recordedSession } = sessionsRecording.progressSessions[0]!;
+      const { subject, activeProgressSession } = sessionOnly.measured?.read() ?? {
+        subject: recordedSubject,
+        activeProgressSession: recordedSession,
+      };
       return {
         status: 200,
-        subjects: [{
-          subjectId: subject.id,
-          subject,
-          state: null,
-          lastActivityAt: activeProgressSession.startedAt,
-          activeProgressSession,
-        }],
+        subjects: [
+          {
+            subjectId: subject.id,
+            subject,
+            state: null,
+            lastActivityAt: activeProgressSession.startedAt,
+            activeProgressSession,
+          },
+        ],
         next: null,
       };
     },

@@ -18,8 +18,12 @@ import { pickText } from '@rezics/composition';
 import { displayTypeLabel, type Release } from '../../../subject/definitions';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { libraryStateLabel } from '../../../library/profiles';
-import { prepareLibraryChapter } from '../../../kernel/fake/library-checkpoint-story';
-import { setContinueStorySize } from '../../../kernel/fake/library-continue';
+import {
+  chapterReaderId,
+  prepareLibraryChapter,
+  recoverLibraryChapters,
+} from '../../../kernel/fake/library-checkpoint-story';
+import { setContinueStorySize, prepareIndependentSession } from '../../../kernel/fake/library-continue';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import { largeShelfCount, shelfVolumeTitle } from '../../../kernel/fake/library-member-fixture';
 import { PERSONAL_SHELF_PAGE_LIMIT } from '../../../library/entries-read';
@@ -45,18 +49,27 @@ function filteredEntriesPath(title: string): string {
   if (!row) throw new Error(`No recorded entry exists for ${title}.`);
   return `${pagePaths['library-entries']}?state=${encodeURIComponent(row.state)}&layout=list`;
 }
+const ownerParameters = {
+  admitted: [
+    'personal_library',
+    'reading_progress',
+    'collections',
+    'library_label.list',
+    'library_label.assign',
+    'library_operation.preview',
+    'library_operation.confirm',
+  ],
+};
 export const SignedIn: Story = {
   name: 'Owner',
-  parameters: {
-    admitted: ['personal_library', 'reading_progress', 'collections', 'library_label.list', 'library_label.assign'],
-  },
+  parameters: ownerParameters,
   beforeEach: () => memberShelf('populated'),
   play: async (context) => {
     await libraryEntriesReady(context);
     const canvas = within(context.canvasElement);
     const saved = await canvas.findByRole('region', { name: m.library_hosted_title() });
     await expect(await within(saved).findByRole('link')).toHaveAttribute('hreflang', 'fr');
-    await expect(canvas.getByRole('button', { name: m.library_selection_start() })).toBeVisible();
+    await expect(await canvas.findByRole('button', { name: m.library_selection_start() })).toBeVisible();
     expect(canvas.queryByRole('button', { name: m.library_selection_page() })).toBeNull();
   },
   render: () => (
@@ -64,10 +77,71 @@ export const SignedIn: Story = {
       visitor="Signed In"
       credentialMode="session"
       path={pagePaths['library-entries']}
+      accountId={chapterReaderId}
       prepareFixture={prepareLibraryChapter}
     />
   ),
 };
+function prepareChapterOutage() {
+  return prepareLibraryChapter(true);
+}
+
+export const ChapterUnavailable: Story = {
+  name: 'Owner, saved chapters unavailable',
+  parameters: ownerParameters,
+  beforeEach: () => memberShelf('populated'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library"
+      prepareFixture={prepareChapterOutage}
+    />
+  ),
+};
+
+export const ChapterRetry: Story = {
+  ...ChapterUnavailable,
+  name: 'Recover chapters with the shelf still in selection mode',
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await libraryEntriesReady(context);
+    const canvas = within(context.canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
+    const retry = await canvas.findByRole('button', { name: m.library_hosted_retry() });
+    recoverLibraryChapters();
+    await enterLinkOrButton(retry);
+    const region = await canvas.findByRole('region', { name: m.library_hosted_title() });
+    await expect(await within(region).findByRole('link')).toHaveAttribute('hreflang', 'fr');
+    await expect(canvas.getByRole('button', { name: m.library_selection_page() })).toBeVisible();
+  },
+};
+
+function prepareMixedShelf() {
+  const chapter = prepareLibraryChapter();
+  const progress = prepareIndependentSession('measures');
+  return () => {
+    chapter();
+    progress();
+  };
+}
+
+export const MixedShelf: Story = {
+  name: 'Owner, saved chapter, independent progress and tracked works',
+  parameters: ownerParameters,
+  beforeEach: () => memberShelf('populated'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library"
+      prepareFixture={prepareMixedShelf}
+    />
+  ),
+};
+
 export const ExposureOpen: Story = exposureStory(pagePaths['library-entries']);
 export const ExposureClosed: Story = exposureStory(pagePaths['library-entries'], true);
 
@@ -360,7 +434,13 @@ export const OwnerProgressRoundTrip: Story = {
   name: 'Open a reading record from Library and return',
   parameters: { admitted: ['personal_library', 'reading_progress', 'collections'] },
   render: () => (
-    <PageStory visitor="Signed In" credentialMode="session" path="/library" prepareFixture={prepareProgressShelf} />
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library"
+      prepareFixture={prepareProgressShelf}
+    />
   ),
   play: async (context) => {
     const { canvasElement } = context;
@@ -415,7 +495,13 @@ export const OwnerProgressWithheld: Story = {
   name: 'Library destinations with reading progress withheld',
   parameters: { admitted: ['personal_library', 'collections'] },
   render: () => (
-    <PageStory visitor="Signed In" credentialMode="session" path="/library" prepareFixture={prepareProgressShelf} />
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library"
+      prepareFixture={prepareProgressShelf}
+    />
   ),
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
@@ -483,7 +569,9 @@ export const StateSelector: Story = {
 export const MemberSparse: Story = {
   name: 'Owner, 3 entries',
   beforeEach: () => memberShelf('sparse'),
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/library?layout=table" />,
+  render: () => (
+    <PageStory visitor="Signed In" accountId={chapterReaderId} credentialMode="session" path="/library?layout=table" />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const first = displayLibraryTitle(entries.libraryEntries[0]!.subject.label, getLocale()).text;
@@ -496,7 +584,9 @@ export const MemberSparse: Story = {
 export const MemberLarge: Story = {
   name: `Owner, ${largeShelfCount} entries`,
   beforeEach: () => memberShelf('large'),
-  render: () => <PageStory visitor="Signed In" credentialMode="session" path="/library?layout=table" />,
+  render: () => (
+    <PageStory visitor="Signed In" accountId={chapterReaderId} credentialMode="session" path="/library?layout=table" />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(1) })).toBeVisible();
@@ -600,7 +690,7 @@ export const MemberSelected: Story = {
 export const FirstUse: Story = {
   name: 'Owner, empty first use',
   beforeEach: () => memberShelf('first-use'),
-  render: () => <PageStory visitor="Signed In" path="/library" />,
+  render: () => <PageStory visitor="Signed In" accountId={chapterReaderId} credentialMode="session" path="/library" />,
 };
 
 export const MemberLabel: Story = {

@@ -2,7 +2,8 @@ import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useId, useRef, useState, type ReactNode, type MouseEventHandler } from 'react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Menu } from '@rezics/ui/menu';
-import { ChevronDownIcon } from 'lucide-react';
+import { RecordAudienceLinks } from './record-links';
+import { ChevronDownIcon, CompassIcon, LockKeyholeIcon } from 'lucide-react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EntryRestoreFeedback, EntryUndoForm } from './entry-undo';
@@ -302,17 +303,19 @@ export function PersonalLibraryPage({
     ? m.library_tracked_entries_state({ status: page.stateLabel ?? m.library_other() })
     : m.library_tracked_entries();
   const landing = !effectiveCursor && !page.type && !page.state;
-  const activity = continueAbsent || !continueAdmitted ? null : (
-    <ContinueSection
-      {...(currentContinue ? { state: currentContinue } : continueEntries ? { entries: continueEntries } : {})}
-      onRetry={() => {
-        if (continueCurrent?.() ?? true) void resume.refresh();
-      }}
-      busy={resume.busy}
-      locale={locale}
-      density="small"
-    />
-  );
+  const activity =
+    continueAbsent || !continueAdmitted ? null : (
+      <ContinueSection
+        {...(currentContinue ? { state: currentContinue } : continueEntries ? { entries: continueEntries } : {})}
+        onRetry={() => {
+          if (continueCurrent?.() ?? true) void resume.refresh();
+        }}
+        busy={resume.busy}
+        locale={locale}
+        density="small"
+        shelfPreview
+      />
+    );
   const organization = (
     <div className="ui-menu-list min-w-0">
       <Exposure operation="library_label.list">
@@ -328,14 +331,80 @@ export function PersonalLibraryPage({
       <a className="ui-menu-row" href={assetShelfHref(locale)}>
         {m.library_asset_library()}
       </a>
+      {entriesAdmitted && !page.readState && page.entries.length ? (
+        <div className="border-t pt-2">
+          <p className="px-3 text-xs font-medium text-muted-foreground">{m.library_records()}</p>
+          <RecordAudienceLinks
+            embedded
+            selection={{ kind: 'tracked', audience: 'all', ...(page.state ? { state: page.state } : {}) }}
+          />
+        </div>
+      ) : null}
       {offerDiscovery ? null : <ShelfImportLinks locale={locale} menu />}
+    </div>
+  );
+  const filters = (
+    <div
+      data-shelf-filters
+      className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+      role="group"
+      aria-label={m.library_shelf_filters()}
+    >
+      {entriesAdmitted ? (
+        <ShelfStateFilter
+          interactive={hydrated}
+          summary={summary}
+          locale={locale}
+          view={firstPage}
+          stateLabel={page.stateLabel}
+        />
+      ) : null}
+      <ShelfTypes
+        key={`${locale}:${page.type ?? ''}`}
+        locale={locale}
+        view={intent}
+        {...(page.typeLabel ? { typeLabel: page.typeLabel } : {})}
+      />
+      {!showFilterRecovery && (page.type || page.state) ? (
+        <div className="flex flex-wrap gap-3 text-sm" data-shelf-selected-filters>
+          {page.type ? (
+            <a href={clearTypeHref} className="ui-control content-center underline underline-offset-4">
+              {m.library_type_clear()}
+            </a>
+          ) : null}
+          {page.state ? (
+            <a href={clearStateHref} className="ui-control content-center underline underline-offset-4">
+              {m.library_clear_state()}
+            </a>
+          ) : null}
+        </div>
+      ) : null}
+      {page.type || page.state ? (
+        <Exposure operation="collection.create">
+          {saveQuerySelection.state === 'invalid' ? (
+            <NativeDisclosure label={m.library_shelf_save_limit()}>
+              <div className="max-w-prose text-sm text-muted-foreground">
+                <SaveQueryLink id="library" selection={saveQuerySelection} />
+              </div>
+            </NativeDisclosure>
+          ) : (
+            <SaveQueryLink id="library" selection={saveQuerySelection} />
+          )}
+        </Exposure>
+      ) : null}
     </div>
   );
   function destinations(read: LibraryNavigationRead, notice?: ReactNode) {
     return (
       <>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 items-center">
+          <PageHeading tabIndex={-1} className="flex items-center gap-2 text-2xl md:text-3xl">
+            {m.library_heading()}
+            <LockKeyholeIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          </PageHeading>
+          <span className="sr-only">{m.library_shelf_private()}</span>
           <CurrentLibraryNavigation
+            besideTitle
             current="tracked"
             currentHref={currentHref}
             locale={locale}
@@ -351,10 +420,12 @@ export function PersonalLibraryPage({
               ) : null
             }
           />
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-1 md:gap-2">
           <Exposure operation="progress_session.list">
             <a
               href={`/${locale}/library/progress`}
-              className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
+              className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'ui-control-sm max-md:hidden' })}
             >
               {m.library_progress_index_list_heading()}
             </a>
@@ -374,10 +445,15 @@ export function PersonalLibraryPage({
           ) : (
             <NativeDisclosure label={m.library_shelf_organize()}>{organization}</NativeDisclosure>
           )}
-          {hydrated && <WishList locale={locale} />}
+          {hydrated && <WishList locale={locale} compact />}
           {offerDiscovery ? null : (
-            <a href={`/${locale}/search`} className={buttonVariants({ className: 'ui-control' })}>
-              {m.library_browse()}
+            <a
+              href={`/${locale}/search`}
+              title={m.library_browse()}
+              className={buttonVariants({ size: 'sm', className: 'ui-control-sm' })}
+            >
+              <CompassIcon aria-hidden />
+              <span className="max-md:sr-only">{m.library_browse()}</span>
             </a>
           )}
         </div>
@@ -386,12 +462,8 @@ export function PersonalLibraryPage({
     );
   }
   return (
-    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5" data-personal-library-page>
-      <header className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b pb-4">
-        <div className="min-w-0">
-          <PageHeading tabIndex={-1}>{m.library_heading()}</PageHeading>
-          <p className="mt-1 text-sm text-muted-foreground">{m.library_shelf_private()}</p>
-        </div>
+    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-3 md:space-y-4" data-personal-library-page>
+      <header className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b pb-2 md:pb-4">
         {currentNavigation.collectionsState === 'unavailable' ||
         (acceptedNavigation && currentNavigation.collectionsState === 'preparing') ? (
           <ShelfCollectionRecovery href={currentHref} isCurrent={isCurrent} source={currentNavigation}>
@@ -403,11 +475,19 @@ export function PersonalLibraryPage({
       </header>
       {undo ? <EntryUndoForm undo={undo} locale={locale} csrfToken={csrfToken ?? null} returnTo={currentHref} /> : null}
       {restore ? <EntryRestoreFeedback restore={restore} locale={locale} /> : null}
-      {landing ? savedChapters : null}
-      {landing ? activity : null}
+      {landing ? (
+        <div className="grid min-w-0 items-start gap-3 empty:hidden md:grid-cols-2 md:gap-4 md:[&>section:only-child]:col-span-2">
+          {savedChapters}
+          {activity}
+        </div>
+      ) : null}
       {summary ? <ShelfSummaryNotice summary={summary} /> : null}
-      <section hidden={!entriesAdmitted} aria-labelledby="tracked-entries-heading" className="min-w-0 space-y-4">
-        <div className="flex min-w-0 flex-wrap items-end justify-between gap-3">
+      <section
+        hidden={!entriesAdmitted}
+        aria-labelledby="tracked-entries-heading"
+        className="min-w-0 space-y-2 md:space-y-3"
+      >
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
           <div className="flex min-w-0 flex-wrap items-baseline">
             <h2 tabIndex={-1} id="tracked-entries-heading" className="text-lg font-semibold tracking-tight">
               {heading}
@@ -427,66 +507,7 @@ export function PersonalLibraryPage({
             />
           ) : null}
         </div>
-        <div className="min-w-0" data-shelf-filters>
-          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <div
-              className="flex min-w-0 flex-wrap items-center gap-2"
-              role="group"
-              aria-label={m.library_shelf_filters()}
-            >
-              {entriesAdmitted ? (
-                <ShelfStateFilter
-                  interactive={hydrated}
-                  summary={summary}
-                  locale={locale}
-                  view={firstPage}
-                  stateLabel={page.stateLabel}
-                />
-              ) : null}
-              <ShelfTypes
-                key={`${locale}:${page.type ?? ''}`}
-                locale={locale}
-                view={intent}
-                {...(page.typeLabel ? { typeLabel: page.typeLabel } : {})}
-              />
-              {!showFilterRecovery && (page.type || page.state) ? (
-                <div className="flex flex-wrap gap-3 text-sm" data-shelf-selected-filters>
-                  {page.type ? (
-                    <a href={clearTypeHref} className="ui-control content-center underline underline-offset-4">
-                      {m.library_type_clear()}
-                    </a>
-                  ) : null}
-                  {page.state ? (
-                    <a href={clearStateHref} className="ui-control content-center underline underline-offset-4">
-                      {m.library_clear_state()}
-                    </a>
-                  ) : null}
-                </div>
-              ) : null}
-              {page.type || page.state ? (
-                <Exposure operation="collection.create">
-                  <SaveQueryLink id="library" selection={saveQuerySelection} />
-                </Exposure>
-              ) : null}
-            </div>
-            {page.entries.length > 0 && !page.readState ? (
-              <Exposure operation="library_entry.list">
-                <DisplayControls
-                  compact
-                  {...typeSearch}
-                  {...(page.state ? { state: page.state } : {})}
-                  locale={locale}
-                  display={display}
-                  {...(presentation ? { presentation } : {})}
-                  {...(isCurrent ? { isCurrent } : {})}
-                  tableAvailable
-                  {...(filterSort ? { filterSort } : {})}
-                  {...(effectiveCursor ? { cursor: effectiveCursor } : {})}
-                />
-              </Exposure>
-            ) : null}
-          </div>
-        </div>
+        {page.readState ? filters : null}
         {page.cursorReset ? <p role="status">{m.library_sort_restarted()}</p> : null}
         {page.readState ? (
           <div className="space-y-3" data-shelf-recovery>
@@ -528,6 +549,25 @@ export function PersonalLibraryPage({
           </div>
         ) : (
           <ShelfEntries
+            filters={filters}
+            displayControls={
+              page.entries.length > 0 ? (
+                <Exposure operation="library_entry.list">
+                  <DisplayControls
+                    compact
+                    {...typeSearch}
+                    {...(page.state ? { state: page.state } : {})}
+                    locale={locale}
+                    display={display}
+                    {...(presentation ? { presentation } : {})}
+                    {...(isCurrent ? { isCurrent } : {})}
+                    tableAvailable
+                    {...(filterSort ? { filterSort } : {})}
+                    {...(effectiveCursor ? { cursor: effectiveCursor } : {})}
+                  />
+                </Exposure>
+              ) : null
+            }
             key={`${page.type ?? ''}:${page.state ?? 'all'}:${sort.orderBy}:${sort.direction}:${effectiveCursor ?? ''}`}
             mutationLease={mutationLease}
             {...(titlePreparation || scorePreparation

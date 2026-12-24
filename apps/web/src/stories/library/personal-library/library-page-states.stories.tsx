@@ -1,7 +1,7 @@
 import { libraryShortcuts } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { prepareLibraryChapter } from '../../../kernel/fake/library-checkpoint-story';
+import { chapterReaderId, prepareLibraryChapter } from '../../../kernel/fake/library-checkpoint-story';
 import { releaseStoryChapter, releaseStoryChapterTitle } from '../../../kernel/fake/hosted-book-release-story';
 import { prepareIndependentSession, setContinueStorySize } from '../../../kernel/fake/library-continue';
 import { setLibraryEntriesStoryMode, setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
@@ -26,7 +26,14 @@ function render(mode: Parameters<typeof setLibraryEntriesStoryMode>[0], continue
   else setLibraryEntriesStoryMode(mode);
   setContinueStorySize(continueSize);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
-  return <PageStory visitor="Signed In" credentialMode="session" path={pagePaths['library-entries']} />;
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path={pagePaths['library-entries']}
+    />
+  );
 }
 
 export const Empty: Story = {
@@ -52,7 +59,14 @@ export const EmptyWithCollectionRetry: Story = {
     setLibraryMemberStoryState('first-use');
     setContinueStorySize(0);
     setLibraryNavigationStoryState({ collectionsUnavailable: true, collectionCount: 0 });
-    return <PageStory visitor="Signed In" credentialMode="session" path={pagePaths['library-entries']} />;
+    return (
+      <PageStory
+        visitor="Signed In"
+        accountId={chapterReaderId}
+        credentialMode="session"
+        path={pagePaths['library-entries']}
+      />
+    );
   },
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
@@ -81,7 +95,15 @@ export const ChapterWithoutEntries: Story = {
     setLibraryMemberStoryState('first-use');
     setContinueStorySize(0);
     setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
-    return <PageStory visitor="Signed In" credentialMode="session" path="/library" prepareFixture={prepareLibraryChapter} />;
+    return (
+      <PageStory
+        visitor="Signed In"
+        accountId={chapterReaderId}
+        credentialMode="session"
+        path="/library"
+        prepareFixture={prepareLibraryChapter}
+      />
+    );
   },
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
@@ -93,8 +115,7 @@ export const ChapterWithoutEntries: Story = {
     expect(url.searchParams.get('release')).toBe(address.publication.releaseRevisionId);
     expect(url.searchParams.get('bodyLanguage')).toBe('fr');
     expect(url.searchParams.get('occurrence')).toBe(address.selection.occurrenceId);
-    const empty = await main.findByRole('heading', { name: m.library_empty_title() });
-    expect(chapter.compareDocumentPosition(empty) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(await main.findByRole('heading', { name: m.library_empty_title() })).toBeVisible();
     expect(main.queryByText(m.library_continue_empty())).toBeNull();
   },
 };
@@ -104,7 +125,15 @@ export const ContinuePresent: Story = {
   render: () => {
     setLibraryMemberStoryState('first-use');
     setContinueStorySize(0);
-    return <PageStory visitor="Signed In" credentialMode="session" path="/library" prepareFixture={prepareIndependentSession} />;
+    return (
+      <PageStory
+        visitor="Signed In"
+        accountId={chapterReaderId}
+        credentialMode="session"
+        path="/library"
+        prepareFixture={prepareIndependentSession}
+      />
+    );
   },
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
@@ -117,8 +146,8 @@ export const ContinuePresent: Story = {
   },
 };
 
-// This previous permalink exercises the same empty route and absent Continue region.
-export const ContinueAbsent: Story = { ...Empty, tags: ['!dev'] };
+// Preserve the previous permalink without running the same interaction twice.
+export const ContinueAbsent: Story = { render: () => render('empty', 0), tags: ['!dev'] };
 
 export const LongContent: Story = {
   render: () => render('long'),

@@ -96,6 +96,32 @@ export function setProgressInterfaceScenario(scenario?: ProgressInterfaceScenari
         };
 }
 
+/** Mirror this exact Progress detail in Continue, with its native primary and secondary measures. */
+export function prepareMeasuredProgressPreview() {
+  setProgressInterfaceScenario('units');
+  const visit = state!;
+  return {
+    read() {
+      const { subject, versionSubject: _version, presentation: _presentation, ...active } = visit.session;
+      if (!subject || typeof subject.label !== 'string') throw new Error('Expected the Progress fixture title');
+      return {
+        subject: {
+          id: subject.id,
+          type: subject.type,
+          types: [subject.type],
+          creativeWork: true,
+          label: { value: subject.label, language: 'en' },
+          cover: null,
+        },
+        activeProgressSession: active,
+      };
+    },
+    release() {
+      if (state === visit) setProgressInterfaceScenario();
+    },
+  };
+}
+
 function earlierSession(current: Session): Session {
   return {
     ...current,

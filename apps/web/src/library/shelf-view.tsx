@@ -1,4 +1,3 @@
-import { RecordAudienceLinks } from './record-links';
 import { SelectedEntryCorrection, useSelectedEntryCorrectionAccess } from './selected-entry-correction/view';
 import { useReceivedAssignmentReading } from './received-label-assignment-reading/use-reading';
 import { useConsolidationSelection } from './label-consolidation/selection';
@@ -25,7 +24,7 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { SelectionBar as SharedSelectionBar } from '@rezics/ui/selection-bar';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { EllipsisIcon } from 'lucide-react';
+import { EllipsisIcon, ListChecksIcon } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -34,7 +33,7 @@ import { libraryEntryStateWrite, type LibraryEntryStateRead, type PersonalLibrar
 import { libraryEntryTitle } from './entry-title';
 import { coverSubject } from './subject-row';
 import { displayLibraryTitle } from './title';
-import { progressView } from './progress-label';
+import { shelfProgress } from './progress-label';
 import {
   shelfColumnIds,
   shelfColumns,
@@ -89,17 +88,8 @@ function subscribeToCompactTable(onChange: () => void) {
 }
 const isCompactTable = () => window.matchMedia?.(compactTableQuery)?.matches ?? false;
 const serverTable = () => false;
-function suppliedProgress(progress: PersonalLibraryEntry['activeProgressSession'], locale: string) {
-  const view = progressView(progress ?? null, locale);
-  if (!view) return undefined;
-  const meaningUnavailable = progress?.dimension !== 'percent' && !progress?.unitLabel;
-  return {
-    value: meaningUnavailable || view.percent === null ? null : view.percent / 100,
-    label: meaningUnavailable ? `${view.text} · ${m.library_progress_unit_unspecified()}` : view.text,
-  };
-}
 function entryProgress(entry: PersonalLibraryEntry | LabelShelfEntry, locale: string) {
-  return suppliedProgress(entry.activeProgressSession, locale);
+  return shelfProgress(entry.activeProgressSession, locale);
 }
 function titleOf(entry: Pick<PersonalLibraryEntry, 'subject'>, locale: string) {
   return entry.subject
@@ -371,10 +361,18 @@ function ShelfSelectionBar({
             variant="outline"
             size="sm"
             disabled={!controls.hydrated || controls.selectionPending}
+            title={controls.selecting ? m.library_collection_cancel() : m.library_selection_start()}
             aria-pressed={controls.selecting}
             onClick={controls.toggleSelection}
           >
-            {controls.selecting ? m.library_collection_cancel() : m.library_selection_start()}
+            {controls.selecting ? (
+              m.library_collection_cancel()
+            ) : (
+              <>
+                <ListChecksIcon className="min-[380px]:hidden" aria-hidden />
+                <span className="max-[380px]:sr-only">{m.library_selection_start()}</span>
+              </>
+            )}
           </Button>
         ) : null}
         {eligible && controls.selecting ? (
@@ -604,16 +602,27 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
               cover={coverOf(entry)}
               secondary={
                 <>
-                  <ShelfSelectionControl label={title.text} selection={selection} className="mx-auto w-fit" />
+                  <ShelfSelectionControl
+                    label={title.text}
+                    selection={selection}
+                    className="absolute top-12 right-2 z-20 w-auto rounded-md bg-background p-1.5 shadow-sm [&_[data-slot=checkbox]]:after:-inset-[14px]"
+                  />
                   <ShelfEntryIdentity entry={entry} controls={controls} includeType />
-                  {progress ? notes : null}
-                  {readEntry ? <div className="mt-2 flex justify-center">{readEntry}</div> : null}
+                  {progress ? (
+                    <div className="mt-1 text-xs text-foreground [&_[data-slot=progress-row]]:justify-center">
+                      <ProgressRow {...progress} />
+                    </div>
+                  ) : null}
+                  {notes}
                 </>
               }
-              {...(progress ? { progress } : {})}
               {...(status ? { status: { label: status, ...(statusHref ? { href: statusHref } : {}) } } : {})}
-              menuTrigger={<ItemMenuTriggerSlot />}
-              {...(!progress && notes ? { state: notes } : {})}
+              menuTrigger={
+                <span className="flex max-w-full flex-wrap items-center justify-center">
+                  {readEntry}
+                  <ItemMenuTriggerSlot />
+                </span>
+              }
             />
           </EntryMenu>
         );
@@ -825,6 +834,8 @@ function ResponsiveTableView({ controls, state }: { controls: Controls; state?: 
   return compact ? <ListView controls={controls} /> : <TableView controls={controls} {...(state ? { state } : {})} />;
 }
 type ShelfEntriesProps = {
+  filters?: ReactNode;
+  displayControls?: ReactNode;
   mutationLease?: ShelfMutationLease;
   isCurrent?: () => boolean;
   refreshEntries?: () => Promise<void>;
@@ -915,6 +926,8 @@ export function ShelfEntries(props: ShelfEntriesProps) {
 
 function ShelfEntriesPage({
   entries,
+  filters,
+  displayControls,
   managementAdmitted,
   locale,
   layout,
@@ -1009,10 +1022,25 @@ function ShelfEntriesPage({
     !shelfRows.bulkStatusReview &&
     !bulkRemoval.review
   )
-    return empty ?? null;
+    return (
+      <>
+        {filters}
+        {empty}
+      </>
+    );
   return (
     <>
-      <RecordAudienceLinks embedded selection={{ kind: 'tracked', audience: 'all', ...(state ? { state } : {}) }} />
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        {filters}
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {displayControls}
+          <ShelfSelectionBar
+            controls={controls}
+            bulkRemoval={bulkRemoval}
+            selectionLimitReached={selectionLimitReached}
+          />
+        </div>
+      </div>
       {shelfRows.bulkStatusReviewChanged ? (
         <p role="status" className="text-sm">
           {m.library_bulk_status_review_required()}
@@ -1027,12 +1055,12 @@ function ShelfEntriesPage({
         <SelectedEntryCorrection
           entries={shelfRows.rows.map((row) => row.entry)}
           selected={shelfRows.selected}
+          selecting={controls.selecting}
           isCurrent={shelfRows.isCurrent}
           lease={mutationLease}
           refreshEntries={refreshEntries}
         />
       ) : null}
-      <ShelfSelectionBar controls={controls} bulkRemoval={bulkRemoval} selectionLimitReached={selectionLimitReached} />
       <BulkStatusReview controls={controls} />
       <BulkLibraryRemovalReviewView controller={bulkRemoval} pending={shelfRows.pending} />
       <ShelfLabelOutcomes controls={controls} />

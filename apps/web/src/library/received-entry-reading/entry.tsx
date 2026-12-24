@@ -66,33 +66,22 @@ export function ReceivedEntryRecord({
   if (!isCurrent()) return null;
 
   return (
-    <article className="min-w-0 space-y-4" data-received-entry-record="">
+    <article className="min-w-0 space-y-3" data-received-entry-record="">
       <RowOutcome row={row} locale={locale} />
-      <section aria-labelledby={stateId} className="min-w-0 space-y-2">
-        <h3 id={stateId} className="font-medium">
+      <section aria-labelledby={stateId} className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm">
+        <h3 id={stateId} className="text-muted-foreground">
           {m.library_entry_reading_state_heading({}, options)}
         </h3>
-        <p className="h-auto [overflow-wrap:anywhere]" lang={state.lang} dir="auto">
+        <p className="font-semibold wrap-anywhere" lang={state.lang} dir="auto">
           {state.known ? state.label : <code dir="ltr">{state.label}</code>}
         </p>
         {!state.known ? (
           <p className="text-sm text-muted-foreground">{m.library_entry_reading_state_unreleased({}, options)}</p>
         ) : null}
       </section>
-      <ReceivedEntryDates entry={entry} locale={locale} isCurrent={isCurrent} />
       <ReceivedEntryProgress progress={entry.activeProgressSession ?? null} locale={locale} />
-      <section aria-labelledby={contextId} className="min-w-0 space-y-2">
-        <h3 id={contextId} className="font-medium">
-          {m.library_entry_reading_context_heading({}, options)}
-        </h3>
-        {context?.facts.length ? (
-          <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
-        ) : (
-          <p className="text-sm text-muted-foreground">{m.library_entry_reading_context_unavailable({}, options)}</p>
-        )}
-      </section>
       <section aria-labelledby={destinationsId} className="min-w-0 space-y-3 border-t pt-4">
-        <h3 id={destinationsId} className="font-medium">
+        <h3 id={destinationsId} className="sr-only">
           {m.library_entry_reading_destinations_heading({}, options)}
         </h3>
         <div className="flex min-w-0 flex-wrap gap-2">
@@ -119,7 +108,6 @@ export function ReceivedEntryRecord({
           {entry.subject && progressAdmitted ? (
             <Button
               type="button"
-              variant="outline"
               className="ui-control"
               aria-label={m.library_entry_reading_open_progress_named({ title: title!.text }, options)}
               data-received-entry-progress-destination=""
@@ -136,6 +124,17 @@ export function ReceivedEntryRecord({
           )}
         </div>
       </section>
+      <section aria-labelledby={contextId} className="min-w-0 space-y-2 border-t pt-4">
+        <h3 id={contextId} className="font-medium">
+          {m.library_entry_reading_context_heading({}, options)}
+        </h3>
+        {context?.facts.length ? (
+          <ShelfWorkContextView entry={entry} locale={locale} isCurrent={isCurrent} />
+        ) : (
+          <p className="text-sm text-muted-foreground">{m.library_entry_reading_context_unavailable({}, options)}</p>
+        )}
+      </section>
+      <ReceivedEntryDates entry={entry} locale={locale} isCurrent={isCurrent} />
     </article>
   );
 }

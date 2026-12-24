@@ -134,12 +134,7 @@ export function ShelfStateFilter({
       closeOnNavigation
       content={options}
       trigger={
-        <Button
-          type="button"
-          data-shelf-state-filter
-          variant="outline"
-          className="ui-control"
-        >
+        <Button type="button" data-shelf-state-filter variant="outline" className="ui-control">
           {label}
           <ChevronDownIcon aria-hidden="true" />
         </Button>
@@ -167,10 +162,19 @@ export function ShelfSummaryNotice({ summary }: { summary: ShelfSummaryPresentat
                 : m.library_summary_unavailable();
   if (!message) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
-      <p>{message}</p>
+    <div
+      className="flex items-center gap-2 rounded-lg bg-muted/60 px-3 py-1 text-sm text-muted-foreground"
+      role="status"
+    >
+      <p className="min-w-0 flex-1 wrap-anywhere">{message}</p>
       {['unavailable', 'preparing', 'stale'].includes(page.state) ? (
-        <Button className="ui-control-sm" type="button" variant="outline" size="sm" onClick={() => void retry()}>
+        <Button
+          className="ui-control-sm max-w-[45%] whitespace-normal"
+          type="button"
+          variant="link"
+          size="sm"
+          onClick={() => void retry()}
+        >
           {m.library_summary_retry()}
         </Button>
       ) : null}
@@ -178,22 +182,13 @@ export function ShelfSummaryNotice({ summary }: { summary: ShelfSummaryPresentat
   );
 }
 
-export function ShelfSummaryFirstUseLinks({
-  locale,
-  showGuidance = true,
-}: {
-  locale: string;
-  showGuidance?: boolean;
-}) {
+export function ShelfSummaryFirstUseLinks({ locale, showGuidance = true }: { locale: string; showGuidance?: boolean }) {
   const messageLocale = locales.find((supported) => supported === locale) ?? getLocale();
   return (
     <div className="space-y-3">
       {showGuidance ? <p>{m.library_summary_first_use_guidance({}, { locale: messageLocale })}</p> : null}
       <div className="flex flex-wrap justify-center gap-2">
-        <a
-          className={buttonVariants({ className: 'ui-control' })}
-          href={`/${locale}/search`}
-        >
+        <a className={buttonVariants({ className: 'ui-control' })} href={`/${locale}/search`}>
           {m.library_browse({}, { locale: messageLocale })}
         </a>
       </div>
