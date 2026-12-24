@@ -23,7 +23,7 @@ export function recordFinding(directory: string, finding: Omit<Finding, 'journal
 const cell = (value: string) => value.replaceAll('|', '\\|').replace(/\s+/g, ' ').trim();
 export function reviewIndex(root: string) {
   mkdirSync(root, { recursive: true });
-  const rows: string[][] = [];
+  const rows: [string, string, string, string, string][] = [];
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     const name = entry.name;
     if (!entry.isDirectory() || !/^[a-z0-9][a-z0-9_-]*$/.test(name)) continue;
