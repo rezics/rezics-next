@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { fn } from 'storybook/test';
+import { admitted, RecordedVisit } from './recorded-visit';
 import {
   EXPORT_FORMAT,
   EXPORT_PRIVACY,
@@ -23,7 +24,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Illustrative contract-shaped states in the actual routed export presentation. Actions are logged; these fixtures do not perform capture, delivery or restoration and are not native acceptance evidence. Opening is still; choose locale and viewport manually.',
+          'The first example opens the Library export route with recorded producer pages and simulated file delivery. The other examples illustrate individual states and log actions without executing them.',
       },
     },
   },
@@ -111,8 +112,9 @@ function snapshot(
 }
 
 export const Coverage: Story = {
-  name: 'Canonical v1 coverage (illustrative)',
-  render: () => <RoutedState snapshot={snapshot('coverage')} />,
+  name: 'Review and download a Library archive',
+  parameters: { admitted },
+  render: () => <RecordedVisit path="/library/export" />,
 };
 
 export const Capturing: Story = {

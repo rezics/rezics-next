@@ -1,5 +1,5 @@
 import { m } from '../../paraglide/messages.js';
-import type { ExportFailureKind, ExportState } from './contract';
+import type { ExportFailureKind, ExportSection, ExportState } from './contract';
 
 export function exportSectionLabel(section: string): string {
   if (section === 'entries') return m.library_export_section_entries();
@@ -42,4 +42,54 @@ export function exportTerminalLabel(state: ExportState): string {
   if (state === 'expired') return m.library_export_expired();
   if (state === 'limit') return m.library_export_limit();
   return m.library_export_unavailable();
+}
+
+// Keep short names distinct even when the full coverage text describes both parts of an import.
+export function exportSectionName(section: ExportSection): string {
+  switch (section) {
+    case 'entries':
+      return m.library_export_name_entries();
+    case 'labels':
+      return m.library_labels_heading();
+    case 'assignments':
+      return m.library_export_name_assignments();
+    case 'sessions':
+      return m.library_export_name_sessions();
+    case 'units':
+      return m.library_progress_units();
+    case 'history':
+      return m.library_export_name_history();
+    case 'holdings':
+      return m.library_copy_heading();
+    case 'collections':
+      return m.library_collections();
+    case 'collectionPins':
+      return m.library_export_name_pins();
+    case 'occurrences':
+      return m.library_export_name_occurrences();
+    case 'annotations':
+      return m.library_export_name_annotations();
+    case 'provenance':
+      return m.library_export_name_provenance();
+    case 'hostedReading':
+      return m.library_export_name_hosted();
+    case 'journals':
+      return m.library_export_name_journals();
+    case 'bangumiUploads':
+      return m.library_export_name_uploads({ provider: 'Bangumi' });
+    case 'bangumiEvidence':
+      return m.library_export_name_evidence({ provider: 'Bangumi' });
+    case 'malImports':
+      return m.library_export_name_uploads({ provider: 'MyAnimeList' });
+    case 'malEvidence':
+      return m.library_export_name_evidence({ provider: 'MyAnimeList' });
+    case 'vndbUploads':
+      return m.library_export_name_uploads({ provider: 'VNDB' });
+    case 'vndbEvidence':
+      return m.library_export_name_evidence({ provider: 'VNDB' });
+    case 'anilistUploads':
+      return m.library_export_name_uploads({ provider: 'AniList' });
+    case 'anilistEvidence':
+      return m.library_export_name_evidence({ provider: 'AniList' });
+  }
 }

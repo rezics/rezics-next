@@ -395,15 +395,7 @@ export function ArchiveEntryRecoveryView({
         </h2>
         {hasUpload || state?.results ? <p>{m.library_archive_entry_replace_help()}</p> : null}
         <ArchiveIntake
-          source={
-            hasUpload || snapshot?.uploadUncertain
-              ? null
-              : snapshot?.hasOriginalArchive
-                ? 'original'
-                : completed
-                  ? 'completed'
-                  : null
-          }
+          source={hasUpload || snapshot?.uploadUncertain ? null : snapshot?.hasOriginalArchive ? 'original' : completed}
           disabled={!uploadReady}
           onReuse={() => {
             if (!journey || !uploadReady) return;

@@ -230,7 +230,7 @@ const meta = {
     locked: false,
     isCurrent: () => true,
     canUseOriginal: false,
-    canUseCompleted: false,
+    completed: null,
     onUpload: async () => undefined,
     onUseOriginal: async () => undefined,
     onUseCompleted: async () => undefined,

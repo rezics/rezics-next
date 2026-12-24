@@ -99,8 +99,10 @@ function prepareAccountIdentity(name: string | null) {
   };
 }
 
+export const prepareSettingsHandoff = () => prepareAccountIdentity(exampleHandle);
+
 export const accountHandoff: Story = {
-  beforeEach: () => prepareAccountIdentity(exampleHandle),
+  beforeEach: prepareSettingsHandoff,
   render: () => (
     <AccountHandoffPreview>
       <PageStory visitor="Signed In" accountId={accountId} path="/settings#account" prepareSessionOnEntry />

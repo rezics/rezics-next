@@ -6,7 +6,7 @@ import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-selec
 import { m } from '../../paraglide/messages.js';
 import { EXPORT_SECTIONS, type ExportManifest, type ExportRecord, type ExportSection } from './contract';
 import { actionClass, ExportAction } from './controls';
-import { exportSectionLabel } from './meaning';
+import { exportSectionName } from './meaning';
 import { readOwnedPersonalNote } from './personal-notes';
 
 export type ExportPreviewReader = (section: ExportSection, row: number) => ExportRecord | null;
@@ -23,9 +23,12 @@ export function ExportRecordPreview({
   noteSelection?: ExportNoteSelection | undefined;
   busy?: boolean;
 }) {
+  const hasNotesSection = noteSelection && manifest.sectionTotals.annotations.rows > 0;
   const [open, setOpen] = useState(false);
-  const [section, setSection] = useState(
-    () => manifest.sections.find((name) => manifest.sectionTotals[name].rows > 0) ?? EXPORT_SECTIONS[0],
+  const [section, setSection] = useState<ExportSection>(() =>
+    hasNotesSection
+      ? 'annotations'
+      : (manifest.sections.find((name) => manifest.sectionTotals[name].rows > 0) ?? EXPORT_SECTIONS[0]),
   );
   const [row, setRow] = useState('1');
   const [selectedNotes, setSelectedNotes] = useState(() => new Set<number>());
@@ -40,14 +43,14 @@ export function ExportRecordPreview({
   const selectableNote = noteSelection && readOwnedPersonalNote(record, noteSelection.owner);
 
   return (
-    <details className="border-t border-border pt-3" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <details className="min-w-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
       <LibraryDisclosureSummary className={`${actionClass} cursor-pointer font-medium`}>
-        {m.library_export_preview_rows()}
+        {hasNotesSection ? m.library_export_notes_preview() : m.library_export_preview_rows()}
       </LibraryDisclosureSummary>
       {open && (
-        <div className="min-w-0 space-y-4 px-4 pb-4 text-sm">
+        <div className="min-w-0 space-y-3 py-2 text-sm">
           <p className="text-muted-foreground">{m.library_export_preview_help()}</p>
-          <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_8rem]">
+          <div className="grid items-end gap-3 @lg:grid-cols-[minmax(0,1fr)_8rem]">
             <div className="min-w-0 space-y-1">
               <label htmlFor={sectionId}>{m.library_export_preview_section()}</label>
               <NativeSelect
@@ -63,7 +66,7 @@ export function ExportRecordPreview({
               >
                 {manifest.sections.map((name) => (
                   <NativeSelectOption key={name} value={name}>
-                    {exportSectionLabel(name)}
+                    {exportSectionName(name)} ({manifest.sectionTotals[name].rows})
                   </NativeSelectOption>
                 ))}
               </NativeSelect>
@@ -116,6 +119,13 @@ export function ExportRecordPreview({
               {m.rw_portability_row_range({ total: total.rows })}
             </p>
           ) : null}
+          {section === 'annotations' && hasNotesSection && <p>{m.library_export_notes_help()}</p>}
+          {section === 'annotations' && noteSelection && record && !selectableNote && (
+            <p>{m.library_export_notes_absent()}</p>
+          )}
+          {selectableNote && (
+            <blockquote className="whitespace-pre-wrap border-s-2 ps-3">{selectableNote.note}</blockquote>
+          )}
           {selectableNote && (
             <label className="flex min-h-11 items-center gap-2">
               <NativeCheckbox
@@ -135,7 +145,7 @@ export function ExportRecordPreview({
               {m.library_export_note_select()}
             </label>
           )}
-          {noteSelection && selectedNotes.size > 0 && (
+          {section === 'annotations' && noteSelection && selectedNotes.size > 0 && (
             <ExportAction
               type="button"
               variant="outline"
@@ -149,26 +159,28 @@ export function ExportRecordPreview({
               {m.library_export_note_download({ count: selectedNotes.size })}
             </ExportAction>
           )}
-          {noteDownload && (
+          {section === 'annotations' && noteDownload && (
             <p role="status">
-              {noteDownload === 'saved' ? m.library_export_downloaded() : m.library_export_save_failed()}
+              {noteDownload === 'saved' ? m.library_export_notes_offered() : m.library_export_notes_failed()}
             </p>
           )}
           {record ? (
             <dl className="min-w-0 divide-y divide-border">
-              {Object.entries(record).map(([field, value]) => (
-                <div
-                  key={field}
-                  className="grid min-w-0 items-baseline gap-x-4 gap-y-1 py-2 [overflow-wrap:anywhere] sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-                >
-                  <dt className="font-medium">
-                    <code>{field}</code>
-                  </dt>
-                  <dd className="whitespace-pre-wrap text-muted-foreground">
-                    <code>{JSON.stringify(value)}</code>
-                  </dd>
-                </div>
-              ))}
+              {Object.entries(record)
+                .filter(([field]) => !selectableNote || field !== 'note')
+                .map(([field, value]) => (
+                  <div
+                    key={field}
+                    className="grid min-w-0 items-baseline gap-x-4 gap-y-1 py-2 [overflow-wrap:anywhere] @lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                  >
+                    <dt className="font-medium">
+                      <code>{field}</code>
+                    </dt>
+                    <dd className="whitespace-pre-wrap text-muted-foreground">
+                      <code>{JSON.stringify(value)}</code>
+                    </dd>
+                  </div>
+                ))}
             </dl>
           ) : valid ? (
             <p role="status">{m.library_export_preview_unavailable()}</p>

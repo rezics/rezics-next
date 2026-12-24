@@ -1,3 +1,4 @@
+import type { ArchiveIdentity } from '../private-export/archive-identity';
 import { ArchiveIntake } from '../private-export/archive-intake';
 import { ImportFileField } from '../../features/import-review/file-field';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -21,7 +22,7 @@ export function ArchiveCollectionRecoveryUpload({
   locked,
   isCurrent,
   canUseOriginal,
-  canUseCompleted,
+  completed,
   onUpload,
   onUseOriginal,
   onUseCompleted,
@@ -30,7 +31,7 @@ export function ArchiveCollectionRecoveryUpload({
   locked: boolean;
   isCurrent: () => boolean;
   canUseOriginal: boolean;
-  canUseCompleted: boolean;
+  completed: ArchiveIdentity | null;
   onUpload: (archiveBase64: string) => Promise<void>;
   onUseOriginal: () => Promise<void>;
   onUseCompleted: () => Promise<void>;
@@ -163,7 +164,7 @@ export function ArchiveCollectionRecoveryUpload({
         {m.library_archive_recovery_upload_title()}
       </h2>
       <ArchiveIntake
-        source={canUseOriginal ? 'original' : canUseCompleted ? 'completed' : null}
+        source={canUseOriginal ? 'original' : completed}
         disabled={busy || locked || preparing}
         onReuse={() => void (canUseOriginal ? onUseOriginal() : onUseCompleted())}
       >
