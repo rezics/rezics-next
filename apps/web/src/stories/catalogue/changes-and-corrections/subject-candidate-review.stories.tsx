@@ -75,7 +75,16 @@ async function adopt(canvasElement: HTMLElement) {
   return canvas;
 }
 
+export const CompareLanguages: Story = {
+  name: 'Compare languages',
+  args: { scenario: 'multiple' },
+  play: async ({ canvasElement }) => {
+    await candidates(canvasElement, 'schema:inLanguage');
+  },
+};
+
 export const Entry: Story = {
+  name: 'Open and close review',
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     expect(canvas.getByRole('button', { name: m.candidate_entry() })).toBeTruthy();
@@ -96,6 +105,7 @@ export const Review: Story = {
   },
 };
 export const Confirmation: Story = {
+  name: 'Cancel acceptance',
   args: { onRequests: fn() },
   play: async ({ canvasElement, args }) => {
     const canvas = await review(canvasElement);
@@ -131,7 +141,9 @@ export const Confirmation: Story = {
         await expect(local).toHaveTextContent(m.candidate_rank_preferred());
         await expect(local).not.toHaveTextContent(m.rwreviewevidence_proposed_rank());
       } else {
-        await expect(local).toHaveTextContent(trigger === accept ? m.rwreviewoutcome_accept() : m.rwreviewoutcome_reject());
+        await expect(local).toHaveTextContent(
+          trigger === accept ? m.rwreviewoutcome_accept() : m.rwreviewoutcome_reject(),
+        );
         await expect(local).toHaveTextContent(m.rwreviewevidence_proposed_rank());
         await expect(local).toHaveTextContent(m.candidate_rank_normal());
         await expect(local).toHaveTextContent('https://www.wikidata.org/wiki/Q25338');
@@ -186,6 +198,7 @@ export const Pending: Story = {
   },
 };
 export const Selected: Story = {
+  name: 'Adopt and check result',
   play: async ({ canvasElement }) => {
     const canvas = await adopt(canvasElement);
     const link = await canvas.findByRole('link', { name: m.candidate_view_public() });
@@ -203,6 +216,7 @@ export const StaleConflict: Story = {
   },
 };
 export const Denied: Story = {
+  name: 'Access withdrawn',
   args: { scenario: 'denied' },
   play: async ({ canvasElement }) => {
     const canvas = await confirmation(canvasElement);
@@ -212,6 +226,7 @@ export const Denied: Story = {
   },
 };
 export const Unavailable: Story = {
+  name: 'Retry after failure',
   args: { scenario: 'unavailable' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -227,6 +242,7 @@ export const Unavailable: Story = {
 };
 
 export const AcceptedUnselected: Story = {
+  name: 'Accept without selecting',
   play: async ({ canvasElement }) => {
     const canvas = await confirmation(canvasElement);
     await userEvent.click(confirmationButton(canvasElement, m.candidate_accept()));
@@ -236,6 +252,7 @@ export const AcceptedUnselected: Story = {
   },
 };
 export const RejectSuggestion: Story = {
+  name: 'Reject and reload',
   play: async ({ canvasElement }) => {
     const canvas = await review(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_reject() }));
@@ -261,6 +278,7 @@ async function rankedDraft(canvasElement: HTMLElement) {
   return canvas;
 }
 export const RankedSelection: Story = {
+  name: 'Rank across pages',
   args: { scenario: 'multiple' },
   play: async ({ canvasElement }) => {
     const canvas = await rankedDraft(canvasElement);
@@ -274,6 +292,7 @@ export const RankedSelection: Story = {
   },
 };
 export const StaleRankedSelection: Story = {
+  name: 'Reload a stale draft',
   args: { scenario: 'stale-selection' },
   play: async ({ canvasElement }) => {
     const canvas = await rankedDraft(canvasElement);

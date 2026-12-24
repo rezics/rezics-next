@@ -7,7 +7,7 @@
 
 .catalogue-directory > div {
   display: grid;
-  grid-template-columns: 25% 32% 1fr;
+  grid-template-columns: 25% 30% 1fr 64px;
   align-items: center;
   border-bottom: 1px solid var(--rule);
   padding-block: 6px;
@@ -78,14 +78,17 @@
   .catalogue-row h3 {
     grid-column: 1 / -1;
   }
-}
 
-.catalogue-groups .catalogue-guides {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  border: 0;
-  padding: 0;
+  .catalogue-row:has(.catalogue-guide) h3 {
+    padding-right: 64px;
+    grid-row: 1;
+  }
+
+  .catalogue-row .catalogue-guide {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+  }
 }
 
 @container (width < 480px) {

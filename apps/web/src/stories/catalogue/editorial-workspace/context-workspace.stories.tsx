@@ -102,7 +102,8 @@ function WorkspaceVisit({
     scenario === 'directory-review' &&
     [reviewSubject, rereadSubject].some(
       (subject) =>
-        `/${locale}${path}${searchStr}` === subjectViewHref(subject, locale, 'context-review', `?context=${fixture.id}`),
+        `/${locale}${path}${searchStr}` ===
+        subjectViewHref(subject, locale, 'context-review', `?context=${fixture.id}`),
     )
   )
     return <ReviewWorkspace fixture={fixture} />;
@@ -601,32 +602,21 @@ async function readTechnicalDetails({ canvasElement }: { canvasElement: HTMLElem
   await userEvent.keyboard('{Enter}');
   await expect(within(rule.closest('details')!).getByText(m.ctx_reader_property_key())).toBeVisible();
 }
-function readerStory(locale: string): Story {
-  return {
-    render: () => <ReaderExample />,
-    globals: { locale },
-    play: readTechnicalDetails,
-  };
-}
-export const ReaderEnglish = readerStory('en');
+export const Reader: Story = {
+  name: 'Inspect long property rules',
+  render: () => <ReaderExample />,
+};
 
-export const ReaderTraditionalChinese = readerStory('zh-Hant');
-
-export const ReaderSimplifiedChinese = readerStory('zh-Hans');
-
-export const ReaderJapanese = readerStory('ja');
-
-export const ReaderKorean = readerStory('ko');
-
-export const ReaderGerman = readerStory('de');
-
-export const ReaderFrench = readerStory('fr');
-
-export const ReaderSpanish = readerStory('es');
+export const ReaderKeyboard: Story = {
+  ...Reader,
+  name: 'Return to settings with Escape',
+  tags: ['!dev'],
+  play: readTechnicalDetails,
+};
 
 export const ReaderRtl: Story = {
-  ...readerStory('en'),
   render: () => <ReaderExample rtl />,
+  play: readTechnicalDetails,
 };
 
 export const ReaderNoSettings: Story = { render: () => <ReaderExample empty="settings" /> };

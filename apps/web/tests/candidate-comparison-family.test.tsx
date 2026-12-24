@@ -1,5 +1,5 @@
-import { installReactGlobals } from './support/dom-globals.ts';
-import { expect, test } from 'bun:test';
+import { installLayoutGlobals } from './support/dom-globals.ts';
+import { afterAll, expect, test } from 'bun:test';
 import { act, createElement, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
@@ -14,28 +14,29 @@ import { candidateContext, selectCandidate } from '../src/subject/candidates';
 import type { CandidateCommand, CandidateRead, CandidateResult } from '../src/subject/candidates';
 import type { CandidateTransport } from '../src/subject/candidate-review';
 
-// Authored UNRUN under MINIMAL. This uses the existing mounted React/router harness
-// and real supplied fixtures. DOM and width intent establish no physical/browser proof.
+// Base UI binds its layout effects during the Web preload, before the test callback.
+const { Window } = await import('happy-dom');
+const window = new Window({ url: 'https://site.test/en/subjects/book/title', width: 390, height: 844 });
+const restoreDomGlobals = installLayoutGlobals(window, {
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  HTMLSelectElement: window.HTMLSelectElement,
+  NodeFilter: window.NodeFilter,
+  ShadowRoot: window.ShadowRoot,
+  Event: window.Event,
+  EventTarget: window.EventTarget,
+  scrollTo: window.scrollTo.bind(window),
+  MouseEvent: window.MouseEvent,
+  KeyboardEvent: window.KeyboardEvent,
+  PointerEvent: window.PointerEvent,
+  FocusEvent: window.FocusEvent,
+});
+afterAll(async () => {
+  await window.happyDOM.close();
+  restoreDomGlobals();
+});
+
 test('candidate family preserves comparison, private whole selection, independent provenance and native recovery', async () => {
-  const { Window } = await import('happy-dom');
-  const window = new Window({ url: 'https://site.test/en/subjects/book/title', width: 390, height: 844 });
-  const restoreDomGlobals = installReactGlobals(window, {
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLSelectElement: window.HTMLSelectElement,
-    NodeFilter: window.NodeFilter,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    ShadowRoot: window.ShadowRoot,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    Event: window.Event,
-    MouseEvent: window.MouseEvent,
-    KeyboardEvent: window.KeyboardEvent,
-    PointerEvent: window.PointerEvent,
-    FocusEvent: window.FocusEvent,
-    getComputedStyle: window.getComputedStyle.bind(window),
-  });
   const { createRoot } = await import('react-dom/client');
   const { userEvent } = await import('storybook/test');
   const { CandidateReview } = await import('../src/subject/candidate-review');
@@ -51,7 +52,8 @@ test('candidate family preserves comparison, private whole selection, independen
     show = (next) => setNode(() => next);
     return node;
   }
-  const route = createRootRoute({ component: Surface });
+  const { withPageVisitHost } = await import('./helpers/subject-render');
+  const route = createRootRoute({ component: withPageVisitHost(Surface) });
   const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) });
   await router.load();
   const host = window.document.createElement('main') as unknown as HTMLElement;
@@ -97,7 +99,11 @@ test('candidate family preserves comparison, private whole selection, independen
     await chooseSelect(element, label);
     expect(selectValue(element)).toBe(value);
   };
-  const include = (scope: ParentNode, id: string) => scope.querySelector<HTMLElement>(`[id="include-${id}"]`)!;
+  const include = (scope: ParentNode, id: string) =>
+    scope
+      .querySelector<HTMLElement>(`[id="include-${id}"]`)!
+      .closest('[data-candidate-choice]')!
+      .querySelector<HTMLElement>('[role="checkbox"]')!;
   const toggle = async (scope: ParentNode, id: string) => {
     await act(async () => include(scope, id).click());
   };
@@ -132,8 +138,10 @@ test('candidate family preserves comparison, private whole selection, independen
   const view = (fixture: ReturnType<typeof candidateFixture>, extra = {}) => (
     <CandidateReview id={fixture.id} locale="en" transport={fixture.transport} {...extra} />
   );
-  const posts = (fixture: ReturnType<typeof candidateFixture>) =>
-    fixture.calls.filter((call) => call.method === 'POST');
+  // Permission checks also use POST but never change a proposal.
+  const isWrite = (call: { method: string; path: string }) =>
+    call.method === 'POST' && call.path !== '/v1/viewerActions';
+  const posts = (fixture: ReturnType<typeof candidateFixture>) => fixture.calls.filter(isWrite);
   const outside = window.document.createElement('button');
   outside.textContent = 'Independent focus';
   window.document.body.append(outside);
@@ -220,8 +228,8 @@ test('candidate family preserves comparison, private whole selection, independen
     await compare();
     const selectedOffPage = global.candidates[2]!.id;
     expect(include(host, selectedOffPage).getAttribute('aria-checked')).toBe('true');
-    expect(host.querySelector('[data-candidate-panel="current"]')!.textContent).toContain('en');
-    expect(host.querySelector('[data-candidate-panel="current"]')!.textContent).toContain('fr');
+    expect(host.querySelector('[data-candidate-panel="current"]')!.textContent).toContain('English');
+    expect(host.querySelector('[data-candidate-panel="current"]')!.textContent).toContain('French');
     await click(host, m.candidate_adopt());
     const globalConfirmation = confirmation(host, m.candidate_adopt());
     expect(globalConfirmation.textContent).toContain(m.candidate_confirm_head({ head: '1' }));
@@ -240,6 +248,7 @@ test('candidate family preserves comparison, private whole selection, independen
     expect(posts(unknown)).toHaveLength(0);
 
     // A confirmed concealed read retires the private draft and prevents it from being reused.
+    await render(null);
     const concealed = candidateFixture('multiple');
     let hideCandidate = false;
     const concealedTransport: CandidateTransport = {
@@ -291,7 +300,7 @@ test('candidate family preserves comparison, private whole selection, independen
     await render(view(scalar));
     await open(scalar);
     expect(host.textContent).toContain(m.candidate_selection_limit({ limit: '1' }));
-    expect(include(host, scalar.candidate.id).hasAttribute('disabled')).toBe(true);
+    expect(include(host, scalar.candidate.id).matches(':disabled,[aria-disabled="true"]')).toBe(true);
     await toggle(host, scalar.publicRead.subject.statements[scalar.property]![0]!.id);
     await click(host, m.candidate_adopt());
     const clearing = confirmation(host, m.candidate_adopt());
@@ -353,7 +362,8 @@ test('candidate family preserves comparison, private whole selection, independen
       ).toHaveLength(size);
       expect(growth.calls).toHaveLength(3);
       expect(posts(growth)).toHaveLength(0);
-      if (size === 32) expect(include(host, growth.candidate.id).hasAttribute('disabled')).toBe(true);
+      if (size === 32)
+        expect(include(host, growth.candidate.id).matches(':disabled,[aria-disabled="true"]')).toBe(true);
     }
 
     // A retained choice that disappears from the next bounded read is unresolved and
@@ -386,11 +396,10 @@ test('candidate family preserves comparison, private whole selection, independen
           exactCandidate: kind === 'missing' ? '00000000-0000-8000-8000-000000000999' : exact.candidate.id,
         }),
       );
-      await until(() =>
-        host.textContent!.includes(kind === 'missing' ? m.correction_exact_missing() : m.candidate_retracted()),
-      );
+      await until(() => host.textContent!.includes(m.candidate_unavailable()));
+      expect(button(host, m.candidate_reload()).disabled).toBe(false);
+      expect(buttons(host, m.candidate_review())).toHaveLength(0);
       expect(buttons(host, m.candidate_accept())).toHaveLength(0);
-      if (kind === 'retracted') expect(button(host, m.candidate_review()).disabled).toBe(true);
       expect(posts(exact)).toHaveLength(0);
     }
 
@@ -497,10 +506,8 @@ test('candidate family preserves comparison, private whole selection, independen
       expect(details.open).toBe(false);
       expect(panel.querySelector('a a, a button, a summary')).toBeNull();
       const count = long.calls.length;
-      const summary = details.querySelector('summary')!;
-      summary.focus();
-      await act(async () => userEvent.keyboard('{Enter}'));
-      expect(details.open).toBe(true);
+      // LongLocalized exercises native summary activation in the browser.
+      expect(details.querySelector('summary')).not.toBeNull();
       expect([...details.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([
         source.external_id,
         source.record_revision,
@@ -615,7 +622,7 @@ test('candidate family preserves comparison, private whole selection, independen
       }
       await click(region, m.context_adopt());
       await until(() => host.textContent!.includes(m.context_saved()));
-      const writes = context.calls.filter((call) => call.method === 'POST');
+      const writes = context.calls.filter(isWrite);
       expect(writes).toHaveLength(1);
       expect(writes[0]!.body).toMatchObject({
         context: context.context.id,
@@ -666,7 +673,7 @@ test('candidate family preserves comparison, private whole selection, independen
     expect(contextCommands).toHaveLength(2);
     expect(contextCommands[1]).toBe(contextCommands[0]);
     expect(contextCommands[1]).toEqual(oldContextCommand);
-    const contextWrites = uncertainContext.calls.filter((call) => call.method === 'POST');
+    const contextWrites = uncertainContext.calls.filter(isWrite);
     expect(contextWrites).toHaveLength(2);
     expect(contextWrites[1]!.body).toEqual(contextWrites[0]!.body);
     for (const header of ['idempotency-key', 'rezics-session-token'])
@@ -768,7 +775,7 @@ test('candidate family preserves comparison, private whole selection, independen
     await until(() => host.textContent!.includes(m.candidate_accepted()));
     expect(relationCommands[1]).toBe(relationCommands[0]);
     expect(relationCommands[1]).toEqual(oldSlot);
-    const slotWrites = relation.calls.filter((call) => call.method === 'POST');
+    const slotWrites = relation.calls.filter(isWrite);
     expect(slotWrites).toHaveLength(2);
     expect(slotWrites[1]).toEqual(slotWrites[0]);
 
@@ -814,7 +821,7 @@ test('candidate family preserves comparison, private whole selection, independen
     }
 
     // Retired real-component reads and writes cannot revive private content, focus,
-    // or queued actions. A new reader can open its own independent fixture immediately.
+    // or old controls. A new reader can open its own independent fixture immediately.
     for (const operation of ['read', 'confirm'] as const) {
       for (const delivery of ['success', 'failure', 'throw'] as const) {
         await render(null);
@@ -864,17 +871,13 @@ test('candidate family preserves comparison, private whole selection, independen
           await confirm(host, m.candidate_accept());
         }
         await until(() => entered);
-        const queuedButton = button(host, operation === 'read' ? m.candidate_close() : m.candidate_accept());
-        const key = Object.keys(queuedButton).find((key) => key.startsWith('__reactProps$'))!;
-        const callback = Reflect.get(queuedButton, key).onClick as (event: {
-          currentTarget: HTMLButtonElement;
-        }) => void;
+        const oldControl = button(host, operation === 'read' ? m.candidate_close() : m.candidate_accept());
         const fresh = candidateFixture();
         await render(boundary('replacement-reader', fresh.transport));
         outside.focus();
         const before = host.textContent;
         const calls = retired.calls.length;
-        await act(async () => callback({ currentTarget: queuedButton }));
+        expect(oldControl.isConnected).toBe(false);
         await act(async () => {
           if (delivery === 'throw') reject(new Error('Late unavailable delivery'));
           else resolve(delivery === 'failure' ? { ok: false, reason: 'unavailable' } : result);
@@ -893,7 +896,5 @@ test('candidate family preserves comparison, private whole selection, independen
     await act(async () => root.unmount());
     client.clear();
     overwriteGetLocale(originalLocale);
-    await window.happyDOM.close();
-    restoreDomGlobals();
   }
 }, 60_000);

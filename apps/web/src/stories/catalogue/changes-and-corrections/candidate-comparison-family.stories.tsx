@@ -13,13 +13,10 @@ import { m } from '../../../paraglide/messages.js';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { pickText } from '@rezics/composition';
 import { pagePaths, PatternStory } from '../../page';
-import * as original from './subject-candidate-review.stories';
 import { selectSharedOption } from '../../support/shared-select-interaction';
 
-// Authored UNRUN. These are actual reviewers on the existing native-shaped fixture seam.
-// Width/RTL intent and DOM assertions are not measured browser, native or growth proof.
 const meta = {
-  title: 'Catalogue/Changes and Corrections/Candidate Comparison Family',
+  title: 'Catalogue/Changes and Corrections/Compare Evidence and Context',
   id: 'patterns-candidate-comparison-family',
   component: CandidateStory,
   decorators: [
@@ -39,19 +36,69 @@ function candidateFieldLabel(property: CandidateProperty) {
   return pickText(definitions.release.properties[property].labels, getLocale()).text;
 }
 
-// Keep the connected canonical journeys and their original plays verbatim.
-export const BrowseCompareConfirmCancel: Story = { ...original.Confirmation };
-export const CommittedResultAndReload: Story = { ...original.AcceptedUnselected };
-export const AdoptAndPublicResult: Story = { ...original.Selected };
-export const RejectAndReload: Story = { ...original.RejectSuggestion };
-export const RankedAcrossBoundedPages: Story = { ...original.RankedSelection };
-export const StaleRankedDraftAndReload: Story = { ...original.StaleRankedSelection };
-export const DenialWithdrawsPrivateComparison: Story = { ...original.Denied };
-export const UnavailableAndReload: Story = { ...original.Unavailable };
-export const Empty: Story = { ...original.Empty };
-export const Loading: Story = { ...original.Loading };
-export const Invalid: Story = { ...original.Invalid };
-export const PublicStillPending: Story = { ...original.Pending };
+function SameTitleEvidence({ onRequests }: Parameters<typeof CandidateStory>[0]) {
+  const locale = getLocale();
+  const fixture = useMemo(() => {
+    const value = candidateFixture('ready', locale, 'schema:alternateName');
+    function version(suffix: string, qualifier: string, citation: string) {
+      const item = structuredClone(value.candidate);
+      item.id = `${value.id.slice(0, -3)}${suffix}`;
+      item.source = null;
+      item.statement.id = item.id;
+      item.statement.value = { type: 'value', content: { text: 'The Night Train', language: 'en' } };
+      item.statement.qualifiers = [
+        { property: { id: 'wdt:P1932', data_type: 'string' }, value: { type: 'value', content: qualifier } },
+      ];
+      item.statement.references = [
+        {
+          hash: suffix,
+          parts: [
+            { property: { id: 'wdt:P1932', data_type: 'string' }, value: { type: 'value', content: citation } },
+            {
+              property: { id: 'schema:url', data_type: 'url' },
+              value: { type: 'value', content: `https://example.org/title/${suffix}` },
+            },
+          ],
+        },
+      ];
+      return item;
+    }
+    const published = version('887', 'Original title', 'First printing, title page');
+    const proposal = version('888', 'Cover title', 'Reprint, dust jacket');
+    const other = version('889', 'Series title', 'Publisher catalogue, page 17');
+    other.statement.rank = 'preferred';
+    other.decision = 'accepted';
+    other.head = 3;
+    value.publicRead.subject.statements[value.property] = [published.statement];
+    value.candidates.splice(0, 1, proposal, other);
+    return value;
+  }, [locale]);
+  useEffect(() => onRequests?.(fixture.calls), [fixture, onRequests]);
+  return <CandidateReview id={fixture.id} locale={locale} transport={fixture.transport} />;
+}
+
+async function openTitleEvidence(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByRole('button', { name: m.candidate_entry() }));
+  await selectSharedOption(
+    await canvas.findByRole('combobox', { name: m.candidate_field() }),
+    candidateFieldLabel('schema:alternateName'),
+  );
+  await userEvent.click(await canvas.findByRole('button', { name: m.wikicandidate_first() }));
+  return canvas;
+}
+
+export const CompareTitles: Story = {
+  name: 'Compare title sources',
+  render: () => (
+    <div className="mx-auto max-w-4xl p-4 sm:p-8">
+      <SameTitleEvidence />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    await openTitleEvidence(canvasElement);
+  },
+};
 
 function MixedDecisions({ onRequests }: Parameters<typeof CandidateStory>[0]) {
   const locale = getLocale();
@@ -119,59 +166,12 @@ export const NextUndecided: Story = {
   },
 };
 
-function SameTitleEvidence({ onRequests }: Parameters<typeof CandidateStory>[0]) {
-  const locale = getLocale();
-  const fixture = useMemo(() => {
-    const value = candidateFixture('ready', locale, 'schema:alternateName');
-    function version(suffix: string, qualifier: string, citation: string) {
-      const item = structuredClone(value.candidate);
-      item.id = `${value.id.slice(0, -3)}${suffix}`;
-      item.source = null;
-      item.statement.id = item.id;
-      item.statement.value = { type: 'value', content: { text: 'The Night Train', language: 'en' } };
-      item.statement.qualifiers = [
-        { property: { id: 'wdt:P1932', data_type: 'string' }, value: { type: 'value', content: qualifier } },
-      ];
-      item.statement.references = [
-        {
-          hash: suffix,
-          parts: [
-            { property: { id: 'wdt:P1932', data_type: 'string' }, value: { type: 'value', content: citation } },
-            {
-              property: { id: 'schema:url', data_type: 'url' },
-              value: { type: 'value', content: `https://example.org/title/${suffix}` },
-            },
-          ],
-        },
-      ];
-      return item;
-    }
-    const published = version('887', 'Original title', 'First printing, title page');
-    const proposal = version('888', 'Cover title', 'Reprint, dust jacket');
-    const other = version('889', 'Series title', 'Publisher catalogue, page 17');
-    other.statement.rank = 'preferred';
-    other.decision = 'accepted';
-    other.head = 3;
-    value.publicRead.subject.statements[value.property] = [published.statement];
-    value.candidates.splice(0, 1, proposal, other);
-    return value;
-  }, [locale]);
-  useEffect(() => onRequests?.(fixture.calls), [fixture, onRequests]);
-  return <CandidateReview id={fixture.id} locale={locale} transport={fixture.transport} />;
-}
-
 export const SameValueDifferentEvidence: Story = {
-  tags: ['interaction'],
+  tags: ['interaction', '!dev'],
   args: { onRequests: fn() },
   render: (args) => <SameTitleEvidence {...args} />,
   play: async ({ canvasElement, args }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.candidate_entry() }));
-    await selectSharedOption(
-      await canvas.findByRole('combobox', { name: m.candidate_field() }),
-      candidateFieldLabel('schema:alternateName'),
-    );
-    await userEvent.click(await canvas.findByRole('button', { name: m.wikicandidate_first() }));
+    const canvas = await openTitleEvidence(canvasElement);
     const panel = (side: string) =>
       within(canvasElement.querySelector<HTMLElement>(`[data-candidate-panel="${side}"]`)!);
     const current = panel('current');
@@ -399,21 +399,28 @@ function ExactReview({ missing = false, retracted = false }: { missing?: boolean
     />
   );
 }
+// Neither case may disclose another proposal or let the reviewer act on it.
+async function checkUnavailableTarget({ canvasElement }: { canvasElement: HTMLElement }) {
+  const canvas = within(canvasElement);
+  await expect(await canvas.findByRole('alert')).toHaveTextContent(m.candidate_unavailable());
+  await expect(canvas.getByRole('button', { name: m.candidate_reload() })).toBeEnabled();
+  await expect(canvas.queryByRole('button', { name: m.candidate_review() })).toBeNull();
+  await expect(canvas.queryByRole('button', { name: m.candidate_accept() })).toBeNull();
+}
+
 export const ExactCandidateMissing: Story = {
-  render: () => <ExactReview missing />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByText(m.correction_exact_missing());
-    await expect(canvas.queryByRole('button', { name: m.candidate_accept() })).toBeNull();
-  },
+  name: 'Missing suggestion',
+  render: () => (
+    <div className="mx-auto max-w-4xl p-4 sm:p-8">
+      <ExactReview missing />
+    </div>
+  ),
+  play: checkUnavailableTarget,
 };
 export const RetractedCandidate: Story = {
+  tags: ['!dev'],
   render: () => <ExactReview retracted />,
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await canvas.findByText(m.candidate_retracted());
-    await expect(canvas.getByRole('button', { name: m.candidate_review() })).toBeDisabled();
-  },
+  play: checkUnavailableTarget,
 };
 
 // The existing Context fixture owns the modes and native-shaped uncertain receipt.

@@ -118,6 +118,15 @@ in the application.
 
 ## Sidebar organization
 
+Web starts with its product areas folded. Keep new area IDs in [collapsedRoots](manager.ts).
+Overview pairs an ordinary visit and a difficult task with each child catalogue's guide. Follow a guide
+to explore its standalone stories. Use Back to return from a composed story.
+
+For example, **Explore by task → Review corrections** opens a language selection across pages or a
+comparison of two sources for the same title. Leave the choice to the reviewer. Keep scripted acceptance
+in a separate regression. The [link resolver](story-link-redirect.js) sends earlier comparison links to
+Subject Candidate Review and restores the locale on earlier editorial reader links.
+
 The global **Collapse all** command folds every root (including `Zones`), nested folder and composed Storybook
 reference without changing the open story. Reopening a reference shows its folded roots. **Expand all** opens
 the references and their trees. The [Storybook patch](../../../patches/storybook@11.0.7.patch) handles both

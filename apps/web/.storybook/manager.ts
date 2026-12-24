@@ -1,4 +1,32 @@
+import { addons } from 'storybook/manager-api';
 import './composed-globals';
+
+// Keep all Web areas in reach before a reviewer chooses a branch.
+addons.setConfig({
+  sidebar: {
+    collapsedRoots: [
+      'zones',
+      'book',
+      'feeds',
+      'lists',
+      'discover',
+      'realms',
+      'library',
+      'subjects',
+      'community',
+      'commerce',
+      'account',
+      'catalogue',
+      'content',
+      'moderation',
+      'staff',
+      'site-shell',
+      'creator-center',
+      'geography',
+      'studio',
+    ],
+  },
+});
 
 declare const CONFIG_TYPE: 'DEVELOPMENT' | 'PRODUCTION';
 

@@ -6,13 +6,14 @@ import { BuildMetadata } from './build-metadata';
 
 # Storybook catalogue
 
-Open a sample visit. Use Back to return.
+Choose a task. Use Back to return.
 
 <nav className="catalogue-directory" aria-label="Catalogue examples">
   <div className="catalogue-labels" aria-hidden="true">
     <span>Catalogue</span>
     <span>Start here</span>
     <span>Try a harder task</span>
+    <span>Guide</span>
   </div>
   <div className="catalogue-row">
     <h3>Web</h3>
@@ -23,26 +24,31 @@ Open a sample visit. Use Back to return.
     <h3>Account Web</h3>
     <a href="/?path=/story/account_account-site-home--signed-in" target="_parent">Account home</a>
     <a href="/?path=/story/account_pages-account-consent-permissions--unnamed-applications" target="_parent">Check unnamed apps</a>
+    <a className="catalogue-guide" href="/?path=/docs/account_overview--docs" target="_parent" aria-label="Account Web guide">Guide</a>
   </div>
   <div className="catalogue-row">
     <h3>Vault</h3>
     <a href="/?path=/story/vault_everyday--studio-accounts" target="_parent">Studio mail login</a>
     <a href="/?path=/story/vault_sync--two-conflicting-edits" target="_parent">Compare two edits</a>
+    <a className="catalogue-guide" href="/?path=/docs/vault_overview--docs" target="_parent" aria-label="Vault guide">Guide</a>
   </div>
   <div className="catalogue-row">
     <h3>Launcher</h3>
     <a href="/?path=/story/launcher_library-installed-games--returning-player" target="_parent">Launcher library</a>
     <a href="/?path=/story/launcher_hosts-launcher-package-install-review--catalogue-unavailable" target="_parent">Retry install review</a>
+    <a className="catalogue-guide" href="/?path=/docs/launcher_overview--docs" target="_parent" aria-label="Launcher guide">Guide</a>
   </div>
   <div className="catalogue-row">
     <h3>Browser Extensions</h3>
     <a href="/?path=/story/browser_connect-side-panel--saved-conversations" target="_parent">Saved chats</a>
     <a href="/?path=/story/browser_website-integration-web-clipper--changed-passage" target="_parent">Check a changed clip</a>
+    <a className="catalogue-guide" href="/?path=/docs/browser_overview--docs" target="_parent" aria-label="Browser Extensions guide">Guide</a>
   </div>
   <div className="catalogue-row">
     <h3>UI Library</h3>
     <a href="/?path=/story/ui_forms-entity-picker--search-as-you-type" target="_parent">Subject search</a>
     <a href="/?path=/story/ui_forms-entity-picker--select-with-keyboard" target="_parent">Select by keyboard</a>
+    <a className="catalogue-guide" href="/?path=/docs/ui_overview--docs" target="_parent" aria-label="UI Library guide">Guide</a>
   </div>
 </nav>
 
@@ -68,6 +74,13 @@ Reset **Tag filters** if an example is missing.
     <a href="/?path=/story/patterns-collection-editor--details" target="_parent">Collection Editor</a>
     <a href="/?path=/story/pages-collections-showcase--mixed-media" target="_parent">Mixed collection</a>
     <a href="/?path=/story/pages-library-entries--state-selector" target="_parent">Filter by reading state</a>
+  </div>
+  <div>
+    <h3>Review corrections</h3>
+    <a href="/?path=/story/patterns-subject-candidate-review--compare-languages" target="_parent">Compare language suggestions</a>
+    <a href="/?path=/story/patterns-candidate-comparison-family--compare-titles" target="_parent">Compare title sources</a>
+    <a href="/?path=/story/patterns-candidate-comparison-family--exact-candidate-missing" target="_parent">Inspect a missing suggestion</a>
+    <a href="/?path=/story/context-workspace--reader" target="_parent">Inspect long property rules</a>
   </div>
   <div>
     <h3>Write and publish</h3>
@@ -165,18 +178,6 @@ Reset **Tag filters** if an example is missing.
     <h3>Explain missing data</h3>
     <a href="/?path=/docs/ui_feedback-empty-state--docs" target="_parent">Empty State</a>
     <a href="/?path=/story/ui_feedback-tombstone--unavailable-states" target="_parent">Deleted and withheld content</a>
-  </div>
-</nav>
-
-## Catalogue guides
-
-<nav className="catalogue-groups" aria-label="Catalogue guides">
-  <div className="catalogue-guides">
-    <a href="/?path=/docs/account_overview--docs" target="_parent">Account Web guide</a>
-    <a href="/?path=/docs/vault_overview--docs" target="_parent">Vault guide</a>
-    <a href="/?path=/docs/launcher_overview--docs" target="_parent">Launcher guide</a>
-    <a href="/?path=/docs/browser_overview--docs" target="_parent">Browser Extensions guide</a>
-    <a href="/?path=/docs/ui_overview--docs" target="_parent">UI guide</a>
   </div>
 </nav>
 
