@@ -9,6 +9,7 @@ type ReturnScope =
   | 'zone-directory'
   | 'my-realms'
   | 'published-logs'
+  | 'work-audience'
   | 'profile-activity'
   | 'realm-discovery'
   | 'home-feed';

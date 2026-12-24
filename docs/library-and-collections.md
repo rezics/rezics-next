@@ -71,6 +71,18 @@ never contributes a public count or a public page boundary. Returning to a previ
 post or log is a separate action. An explicit publication keeps its selected titles until the curator changes
 or withdraws that publication.
 
+### Public statuses from people you follow
+
+A signed-in visitor can see a small sample of people they follow who have a public state on this exact
+Subject. Each person must still be an active human account with a publicly readable profile, a current
+handle and the Collections switch open. Both their explicit state and the Subject must be available to
+the visitor. The visitor's own Follow can remain private. A name opens that person's public profile.
+
+The preview uses the same stored Subject as the public record. It never combines editions, redirects,
+related works, seasons or releases. Reviews, ratings, wishes and progress supply no evidence here.
+Omit records whose original meaning cannot be confirmed. The sample gives no total, rank or timing,
+and its absence says nothing about a person's activity.
+
 ## Personal facts and profile meaning
 
 For one owner and stored subject, an explicit exclusive entry state, labels, progress sessions, holdings and personal

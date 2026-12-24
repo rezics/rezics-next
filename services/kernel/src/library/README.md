@@ -8,6 +8,15 @@ a fresh source observation before returning. Membership grants no Subject access
 entry revisions, incarnations, timestamps, progress and profile pins. The existing PUT owns state audience changes
 under its incarnation, revision and receipt guards. A visibility-only write leaves activity ordering unchanged.
 
+`GET /v1/followedLibraryRecords?subjectId=…` returns a private, non-cacheable preview of
+[public states on one exact Subject](../../../../docs/library-and-collections.md#public-statuses-from-people-you-follow).
+It requires `personal_library` with `follow:list` and `collections` with `collection:read`. Take at most twenty
+actor edges in the caller's existing Follow order. Verify exact Subject access, current account binding,
+profile visibility and public state. Probe the full Library entry primary key per person, grouped by active
+owner partition. Resolve the accepted profile pin with at most four cold release bodies. Recheck disclosure,
+the Follow window, owner admission and the public entry before returning up to two people with public
+identity and localized state. The response carries no cursor, total, private pin, revision or dates.
+
 Decision: Continue page and session schemas live in `contract/continue-schema.ts`, parameterized by the caller's
 disclosed Subject schema. Session measure limits come from the literal-only public `@rezics/progress/limits`
 contract, so schema consumers do not load progress execution. Native Continue transport composes the Semantic contract schema without importing its

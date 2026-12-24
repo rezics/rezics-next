@@ -1,5 +1,4 @@
-import { WorkAudienceProvider } from '../features/pages/work-audience';
-import { workAudienceFixtures } from './support/work-audience-fixture';
+import { WorkAudienceProvider, workAudienceFixtures } from './support/work-audience-fixture';
 import { StorySavedResources } from './support/story-saved-resources';
 import { NativeAccountsProvider } from '../settings/adapters/accounts-browser';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
