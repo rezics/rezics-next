@@ -1,6 +1,6 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { isEnabledContentVote, type KernelClient, type ReadingPageResponse } from '@rezics/client';
-import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
+import { documentText, fromMarkdown, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
 import { bookFollowRoutes } from './book-follows';
@@ -62,7 +62,12 @@ type Thread = Omit<ReadingPageResponse['thread'], 'firstPost'> &
     firstPost: AvailablePost;
   };
 
-function post(threadId: string, index: number, text: string, parentId: string | null = null): AvailablePost {
+function post(
+  threadId: string,
+  index: number,
+  text: string | DocumentSnapshot,
+  parentId: string | null = null,
+): AvailablePost {
   return {
     id: id(1000 + index),
     threadId,
@@ -81,7 +86,7 @@ function post(threadId: string, index: number, text: string, parentId: string | 
     sha256: 'a'.repeat(64),
     mediaIds: [],
     voteCitation: null,
-    body: fromPlainText(text, 'blocks'),
+    body: typeof text === 'string' ? fromPlainText(text, 'blocks') : text,
     reactions: { upvote: index === 1 ? 8 : 0, downvote: index === 1 ? 2 : 0 },
     viewerReaction: null,
   };
@@ -90,7 +95,7 @@ function post(threadId: string, index: number, text: string, parentId: string | 
 function thread(
   index: number,
   title: string | null,
-  text: string,
+  text: string | DocumentSnapshot,
   kind: 'discussion' | 'review' = 'discussion',
   illustration?: { id: string; alt: string },
 ): Thread {
@@ -144,6 +149,20 @@ export const conversationDiscussion = thread(
   'What changes when we read the same story again?',
   'On my first reading I followed the journey. This time I noticed the pauses between each visit.\n\n' +
     'Which small detail changed the story for you? Share a passage or an observation, and tell us what made it stay with you.',
+);
+export const conversationSpoilers = thread(
+  9,
+  'Who left the lamp on?',
+  fromMarkdown(
+    [
+      'The lamp burns in the east window every night. I took it for a signal until I reread the [first chapter](https://harbour.example/chapter/one).',
+      '## Where the ferry went',
+      'Chapter six gives us one clue. >!The **last boat** turned back, according to the [harbour log](https://harbour.example/log#midnight).!< That changes the walk home.',
+      '## The last page',
+      'I missed one detail about the light. >!It was a reflection in the ticket office window.!< Did anyone notice it earlier?',
+    ].join('\n\n'),
+    'blocks',
+  ),
 );
 export const conversationReview = thread(
   1,
@@ -336,6 +355,7 @@ const allThreads = [
   conversationLong,
   conversationFailure,
   conversationUntitled,
+  conversationSpoilers,
 ];
 export const conversationDiscussionReplies = [
   post(

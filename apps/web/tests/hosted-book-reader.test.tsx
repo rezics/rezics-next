@@ -769,7 +769,7 @@ test('keyboard navigation mirrors RTL, ignores selection and editable controls, 
   const input = document.createElement('input');
   article.append(input);
   await key(input, 'ArrowLeft');
-  const spoiler = article.querySelector<HTMLElement>('.document-spoiler[role="button"]')!;
+  const spoiler = article.querySelector<HTMLElement>('button.document-spoiler')!;
   spoiler.focus();
   await key(spoiler, 'ArrowLeft');
 

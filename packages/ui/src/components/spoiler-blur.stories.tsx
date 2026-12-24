@@ -148,7 +148,7 @@ export const Inline: Story = {
   render: ({ label, hideLabel, allowRehide }) => (
     <p className="max-w-[32ch]">
       The map points to{' '}
-      <InlineSpoilerBlur allowRehide={allowRehide ?? false} label={label} hideLabel={hideLabel} preview={garden}>
+      <InlineSpoilerBlur allowRehide={allowRehide ?? false} label={label} hideLabel={hideLabel}>
         <a className="underline" href="#garden">
           {garden}
         </a>
@@ -163,10 +163,9 @@ export const InlineInteraction: Story = {
   async play({ canvasElement, args }) {
     const canvas = within(canvasElement);
     const toggle = canvas.getByRole('button', { name: args.label });
-    await expect(toggle).toHaveAttribute('title', args.label);
-    await expect(toggle.getClientRects().length).toBeGreaterThan(1);
-    await expect(getComputedStyle(toggle.querySelector('[inert]')!).filter).toContain('blur(');
-    await expect(toggle.querySelector('svg, a')).toBeNull();
+    await expect(toggle).toHaveTextContent(args.label);
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvasElement).not.toHaveTextContent(garden);
     await expect(canvasElement.querySelector('a')).toBeNull();
     toggle.focus();
     await userEvent.keyboard(' ');

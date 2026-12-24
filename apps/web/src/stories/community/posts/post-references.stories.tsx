@@ -115,7 +115,7 @@ async function openFirstReference(canvasElement: HTMLElement) {
 }
 
 async function readingVisit({ canvasElement }: { canvasElement: HTMLElement }) {
-  const { canvas, page } = await openFirstReference(canvasElement);
+  const { page } = await openFirstReference(canvasElement);
   const detail = await page.findByRole('dialog');
   const address = within(detail).getByRole('textbox', { name: m.post_references_destination() });
   await expect(address).toHaveValue('https://sources.example/first?edition=one#section');
@@ -128,7 +128,7 @@ async function readingVisit({ canvasElement }: { canvasElement: HTMLElement }) {
   )?.id;
   await userEvent.click(within(detail).getByRole('button', { name: m.post_references_return() }));
   await waitFor(() => expect(canvasElement.ownerDocument.activeElement).toHaveAttribute('id', sourceId));
-  await expect(canvas).toHaveTextContent('The source body remains complete and selectable.');
+  await expect(canvasElement).toHaveTextContent('The source body remains complete and selectable.');
 }
 
 export const ReferenceJourney: Story = { play: readingVisit };

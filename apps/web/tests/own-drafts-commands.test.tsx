@@ -190,7 +190,7 @@ test('server and browser footnotes survive explicit source submission and later 
     );
     const savedHeading = fixture.host.querySelector('article h2')?.id;
     expect(savedHeading).toBeTruthy();
-    const reveal = fixture.host.querySelector<HTMLElement>('article .document-spoiler[role="button"]')!;
+    const reveal = fixture.host.querySelector<HTMLElement>('article button.document-spoiler')!;
     await act(async () => reveal.click());
     expect(fixture.host.querySelector('article .document-spoiler-revealed')?.textContent).toBe('Current secret');
     await fixture.click('Return to drafts');

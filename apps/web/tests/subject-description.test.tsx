@@ -264,7 +264,7 @@ test('unavailable rich text stays unavailable alongside bounded fallback; select
   expect(selected.querySelector('details [data-slot="document-body"] a')?.getAttribute('href')).toBe(
     'https://example.test/complete',
   );
-  expect(selected.querySelector('[role="button"][aria-label="Reveal inline spoiler"]')).not.toBeNull();
+  expect(selected.querySelector('button[aria-label="Reveal inline spoiler"]')).not.toBeNull();
 
   const gated = render(reading('Fallback must not render.', 'en', rich(markdown, 1)));
   expect(gated.querySelector('button[aria-label="Show spoilers"]')).not.toBeNull();

@@ -327,21 +327,13 @@ img.ProseMirror-separator {
 .rezics-document .document-spoiler-authored [data-slot='editor-spoiler-mask'] {
   cursor: pointer;
 }
-/* Keep the reader's inline target on the text baseline, including headings and vertical scripts. */
-.rezics-document .document-spoiler {
-  font: inherit;
-  letter-spacing: inherit;
-  text-align: inherit;
-  vertical-align: baseline;
-  translate: none;
-}
-.rezics-document .document-spoiler:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-  box-shadow: none;
+.rezics-document .document-spoiler,
+.rezics-document [data-slot='inline-spoiler-blur-hide'] {
+  letter-spacing: normal;
+  text-transform: none;
 }
 @media print {
-  .rezics-document .document-spoiler [inert],
+  .rezics-document .document-spoiler > *,
   .rezics-document [data-slot='inline-spoiler-blur-hide'] {
     display: none;
   }

@@ -58,7 +58,7 @@ export function DeviceDraftVersions({
               <h4>{label}</h4>
               <p>{version.title}</p>
               {'savedAt' in version ? <time dateTime={version.savedAt}>{version.savedAt}</time> : null}
-              <DocumentBody document={version.body} />
+              <DocumentBody allowRehide document={version.body} />
             </section>
           ) : null,
         )}

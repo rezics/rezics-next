@@ -1,4 +1,4 @@
-import { fromMarkdown, type DocumentNode } from '@rezics/document';
+import { fromMarkdown, withDocumentIds, type DocumentNode } from '@rezics/document';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { ThreadPost } from '../../threads/reads';
 import type { PageAuthor } from '../../identity/read';
@@ -45,7 +45,6 @@ export function preparedPostReading(blocks = 24) {
         '- A complete list item\n- Another complete item',
         '1. Read the document\n2. Inspect the selected revision\n3. Return to this post',
         `\`\`\`typescript\nconst destination = '${'a-long-unbroken-value'.repeat(12)}';\n  console.log(destination);\n\`\`\``,
-        '| Observation / 観測 | Notes / 記録 |\n| --- | --- |\n| North | A complete table cell |\n| South | 文書の最後まで読む |',
         `[${readingLongLink}](${readingLongLink})`,
         `Before the spoiler. >!${readingSecret}!< After the spoiler.`,
         readingEnding,
@@ -58,6 +57,25 @@ export function preparedPostReading(blocks = 24) {
       node.attrs = { ...node.attrs, lang: index % 2 ? 'ja' : 'en' };
   }
   body.doc.content!.splice(3, 0, { type: 'image', attrs: { src: image.id, alt: readingAlt } } satisfies DocumentNode);
+  // The standard Markdown reader treats pipe tables as prose. Supply the actual table before the spoiler.
+  body.doc.content!.splice(
+    -3,
+    0,
+    withDocumentIds({
+      type: 'table',
+      content: [
+        ['Observation / 観測', 'Notes / 記録'],
+        ['North', 'A complete table cell'],
+        ['South', '文書の最後まで読む'],
+      ].map((row, index) => ({
+        type: 'tableRow',
+        content: row.map((text) => ({
+          type: index === 0 ? 'tableHeader' : 'tableCell',
+          content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+        })),
+      })),
+    }),
+  );
   const opening = recordedPosts.posts[0] as Extract<ThreadPost, { availability: 'available' }>;
   const post = { ...opening, body, mediaIds: [image.id] };
   const authors = Object.fromEntries(

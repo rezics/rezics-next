@@ -79,7 +79,7 @@ test('mounted chapter find jumps by keyboard, follows spoiler disclosure and ret
 
     await type('the lamp was already burning');
     expect(status()).toBe(m.reader_find_empty({}, options));
-    await act(async () => host.querySelector<HTMLElement>('article .document-spoiler[role="button"]')!.click());
+    await act(async () => host.querySelector<HTMLElement>('article button.document-spoiler')!.click());
     const one = m.reader_find_count({ count: 1 }, options);
     await waitFor(() => (status() === one ? one : null));
 
