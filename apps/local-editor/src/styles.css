@@ -45,12 +45,11 @@
 
 .workbench {
   display: flex;
-  min-height: 100dvh;
+  height: 100dvh;
   flex-direction: column;
 }
 
 .toolbar,
-.mode-bar,
 .notice {
   display: flex;
   align-items: center;
@@ -60,18 +59,23 @@
 }
 
 .toolbar {
-  min-height: 4.5rem;
+  flex: none;
   justify-content: space-between;
   border-bottom: 1px solid var(--border);
-  padding-block: 0.75rem;
+  padding-block: 0.6rem;
 }
 
 .file-title {
+  flex: 1;
   min-width: 0;
 }
 
 .file-title h1 {
-  font-size: 1.1rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 1rem;
   font-weight: 650;
   overflow-wrap: anywhere;
 }
@@ -81,6 +85,12 @@
   font-size: 0.8rem;
 }
 
+.file-state[data-dirty='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.mode-bar,
 .file-actions,
 .dialog-actions {
   display: flex;
@@ -123,6 +133,8 @@ pre:focus-visible {
 }
 
 .notice {
+  flex: none;
+  overflow-wrap: anywhere;
   padding-block: 0.75rem;
   border-bottom: 1px solid var(--border);
   background: var(--muted);
@@ -135,8 +147,9 @@ pre:focus-visible {
 
 .mode-bar {
   gap: 0.25rem;
-  padding-block: 0.5rem;
-  border-bottom: 1px solid var(--border);
+  background: var(--muted);
+  border-radius: 0.5rem;
+  padding: 2px;
 }
 
 .mode-bar button {
@@ -146,10 +159,11 @@ pre:focus-visible {
 
 .mode-bar button[aria-pressed='true'] {
   border-color: var(--border);
-  background: var(--muted);
+  background: var(--surface);
 }
 
 .panes {
+  min-height: 9rem;
   display: grid;
   flex: 1;
   grid-template-columns: minmax(0, 1fr);
@@ -158,6 +172,12 @@ pre:focus-visible {
 
 .panes[data-preview='true'] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.source-editor,
+.preview {
+  overflow: auto;
+  overflow-wrap: anywhere;
 }
 
 .source-editor {
@@ -171,12 +191,17 @@ pre:focus-visible {
 }
 
 .source-editor .cm-editor {
-  min-height: 65dvh;
+  min-height: 100%;
   font-size: 0.95rem;
 }
 
 .source-editor .cm-content {
+  caret-color: var(--foreground);
   line-height: 1.65;
+}
+
+.source-editor .cm-placeholder {
+  color: var(--muted-foreground);
 }
 
 .source-editor .cm-editor.cm-focused {
@@ -193,6 +218,7 @@ pre:focus-visible {
 }
 
 dialog {
+  overflow-wrap: anywhere;
   position: fixed;
   inset: 0;
   width: min(100% - 2rem, 28rem);
@@ -247,18 +273,43 @@ dialog h2 {
   overflow-wrap: anywhere;
 }
 
+@media (width < 900px) {
+  .toolbar {
+    gap: 0.5rem;
+  }
+
+  .file-title {
+    display: flex;
+    align-items: baseline;
+    flex: 1 0 100%;
+    gap: 0.75rem;
+  }
+
+  .file-state {
+    flex: none;
+    margin-inline-start: auto;
+  }
+
+  .toolbar button {
+    padding-inline: 0.6rem;
+  }
+}
+
 @media (width < 720px) {
   .panes[data-preview='true'],
   .comparison {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .panes[data-preview='true'] .source-editor .cm-editor {
-    min-height: 30dvh;
+  .panes[data-preview='true'] .source-editor {
+    display: none;
   }
 
   .preview {
     border-inline-start: none;
-    border-top: 1px solid var(--border);
+  }
+
+  .comparison pre {
+    max-height: 23dvh;
   }
 }

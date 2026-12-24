@@ -20,6 +20,7 @@ export function ManuscriptPreview({ source, visit }: { source: string; visit: nu
   return (
     <section
       className="preview"
+      tabIndex={0}
       aria-label="Markdown preview"
       aria-busy={deferred !== source}
       onClick={keepNavigationLocal}
