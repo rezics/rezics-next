@@ -250,6 +250,13 @@ export const SelectedContextReleaseReturn: Story = {
     await expect(source).toHaveAttribute('href', expect.stringContaining('/release?context=' + selectedContext));
     await expect(source).toHaveAttribute('href', expect.stringContaining('#release-reading?visit='));
     await expect(canvas.queryByRole('link', { name: m.music_context_correct() })).toBeNull();
+    await expect(canvas.getByRole('link', { name: 'Harbor Hall' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/music-context?context=' + selectedContext),
+    );
+    const general = canvas.getByRole('link', { name: /Summer concert/ });
+    await expect(general).toHaveTextContent(m.music_context_open_general_target());
+    await expect(general).toHaveAttribute('href', expect.stringContaining('/summer-concert?via='));
     await expect(canvas.getByText(m.music_context_unreadable_endpoint()).closest('li')!.querySelector('a')).toBeNull();
   },
 };

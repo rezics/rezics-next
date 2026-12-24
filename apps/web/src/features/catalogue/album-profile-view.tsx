@@ -7,11 +7,12 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
-import { CorrectionIdentityDetails } from './correction-identity-details';
+import { WorkIdentity } from './work-identity';
+import { WorkSections, workSectionTarget } from './work-sections';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import type { CandidateTransport } from '../../subject/candidate-review';
@@ -40,7 +41,6 @@ import {
   type FactsCurrent,
   type FactsTransport,
 } from './subject-facts';
-import { SubjectTermsEntry } from './subject-terms-entry';
 import { AuthoringDepartureProvider, useAuthoringDeparture } from '../../threads/authoring-departure';
 
 const albumActionClass = 'ui-control';
@@ -92,7 +92,7 @@ function AlbumProfileLive({
   if (metadata.current) retainedRelease.current = metadata.current;
   const [initialRetry, setInitialRetry] = useState<'pending' | 'settled'>();
   const initialRetryRunning = useRef(false);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const article = useRef<HTMLElement>(null);
   const failureBoundary = useRef<HTMLDivElement>(null);
   const origin = useMemo(
     () => ({}),
@@ -121,7 +121,7 @@ function AlbumProfileLive({
   // Only deliberate recovery owns focus, after the current result has mounted.
   useLayoutEffect(() => {
     if (initialRetry !== 'settled' || query.isFetching || !lifetime.active()) return;
-    (failureBoundary.current ?? heading.current)?.focus();
+    (failureBoundary.current ?? article.current?.querySelector<HTMLElement>('h1 a, h1'))?.focus();
     setInitialRetry(undefined);
   }, [initialRetry, query.isFetching, lifetime]);
   const reloadMetadata = async () => {
@@ -139,28 +139,30 @@ function AlbumProfileLive({
     }
   };
   return (
-    <article className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-8 sm:px-6 [overflow-wrap:anywhere]">
-      <header className="space-y-3">
-        <PageHeading ref={heading} tabIndex={-1} className="font-sans">
-          {id ? m.album_edit({}, o) : m.album_title({}, o)}
-        </PageHeading>
-        {!id && <p className="max-w-prose text-muted-foreground">{m.album_grain({}, o)}</p>}
-        {read && admitted && !id && (
-          <div className="flex flex-wrap items-center gap-3">
-            <DefinitionMeaning values={read.release.types[albumType]?.labels} locale={locale} />
-            <DefinitionGuideLink
-              locale={locale}
-              address={{
-                type: albumType,
-                returnTo:
-                  id && read.public
-                    ? `${subjectHref({ id, label: pickText(read.public.subject.labels, locale).text }, locale).href}/album`
-                    : `/${locale}/catalogue/album`,
-              }}
-            />
-          </div>
-        )}
-      </header>
+    <article
+      ref={article}
+      className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-8 sm:px-6 [overflow-wrap:anywhere]"
+    >
+      {!(id && admitted && read?.public && editors) && (
+        <header className="space-y-3">
+          <PageHeading tabIndex={-1} className="font-sans">
+            {id ? m.album_edit({}, o) : m.album_title({}, o)}
+          </PageHeading>
+          {!id && <p className="max-w-prose text-muted-foreground">{m.album_grain({}, o)}</p>}
+          {read && admitted && !id && (
+            <div className="flex flex-wrap items-center gap-3">
+              <DefinitionMeaning values={read.release.types[albumType]?.labels} locale={locale} />
+              <DefinitionGuideLink
+                locale={locale}
+                address={{
+                  type: albumType,
+                  returnTo: `/${locale}/catalogue/album`,
+                }}
+              />
+            </div>
+          )}
+        </header>
+      )}
       {!id && <p className="text-sm text-muted-foreground">{m.album_scope({}, o)}</p>}
       {session !== 'signed-in' && (id || !transport.eligibility || session !== 'signed-out') && (
         <p role="status">
@@ -284,8 +286,39 @@ function AlbumCorrections({
     })();
   }, [loading]);
   const visible = !loading && !loadFailure;
+  const reloadButton = useRef<HTMLButtonElement>(null);
+  const keyboardReload = useRef(false);
+  useLayoutEffect(() => {
+    if (loading || !keyboardReload.current) return;
+    keyboardReload.current = false;
+    const button = reloadButton.current;
+    if (button && button.ownerDocument.activeElement === button.ownerDocument.body) button.focus();
+  }, [loading]);
+  const reloadFields = (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="ui-control-sm"
+      ref={reloadButton}
+      disabled={loading}
+      onClick={(event) => {
+        keyboardReload.current = event.detail === 0;
+        beginClassificationKeyboardRecovery(event);
+        void reload();
+      }}
+    >
+      {m.correction_reload({}, o)}
+    </Button>
+  );
   return (
     <div className="space-y-8" aria-busy={loading}>
+      {!visible && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <PageHeading>{m.album_edit({}, o)}</PageHeading>
+          {reloadFields}
+        </div>
+      )}
       {loadFailure && <EditorFailure reason={loadFailure} locale={locale} />}
       {loading && <p role="status">{m.candidate_loading({}, o)}</p>}
       <AuthoringDepartureProvider
@@ -303,23 +336,12 @@ function AlbumCorrections({
             enabled={enabled}
             search={search}
             editors={editors}
+            reloadFields={reloadFields}
             onReload={reload}
             holderActive={lifetime.active}
           />
         </CatalogueCurrentReading>
       </AuthoringDepartureProvider>
-      <Button
-        type="button"
-        variant="outline"
-        className={albumActionClass}
-        disabled={loading}
-        onClick={(event) => {
-          beginClassificationKeyboardRecovery(event);
-          void reload();
-        }}
-      >
-        {m.correction_reload({}, o)}
-      </Button>
     </div>
   );
 }
@@ -332,6 +354,7 @@ function AlbumCorrectionWorkspaceLive({
   enabled,
   search,
   editors,
+  reloadFields,
   onReload,
   holderActive,
 }: {
@@ -340,6 +363,7 @@ function AlbumCorrectionWorkspaceLive({
   enabled: boolean;
   search: EntityPickerSearch;
   editors: AlbumEditors;
+  reloadFields: ReactNode;
   onReload: () => void;
   holderActive: () => boolean;
 }) {
@@ -352,10 +376,10 @@ function AlbumCorrectionWorkspaceLive({
   const running = useRef(false);
   const surface = useRef<HTMLFormElement>(null);
   const batchReview = useFactBatchReview(drafts, current);
-  const factsHeading = useRef<HTMLHeadingElement>(null);
-  const creditsHeading = useRef<HTMLHeadingElement>(null);
-  const classificationHeading = useRef<HTMLHeadingElement>(null);
-  const summaryHeading = useRef<HTMLHeadingElement>(null);
+  const factsHeading = useId();
+  const creditsHeading = useId();
+  const classificationHeading = useId();
+  const summaryHeading = useId();
   const wasVisible = useRef(visible);
   if (wasVisible.current !== visible) {
     wasVisible.current = visible;
@@ -374,15 +398,14 @@ function AlbumCorrectionWorkspaceLive({
   const fields = albumFields(current.release);
   const title = pickText(subject.labels, locale).text;
   const href = subjectHref({ id: subject.id, label: title }, locale).href;
-  const label = subject.labels;
   const classifications = classificationFields(current.release, albumType, fields.classifications);
   const sections = [
-    { name: m.album_facts({}, o), ref: factsHeading },
-    { name: m.album_credits_parts({}, o), ref: creditsHeading },
+    { label: m.album_facts({}, o), id: factsHeading },
+    { label: m.album_credits_parts({}, o), id: creditsHeading },
     ...((enabled ? classifications : fields.classifications).length
-      ? [{ name: m.album_classification({}, o), ref: classificationHeading }]
+      ? [{ label: m.album_classification({}, o), id: classificationHeading }]
       : []),
-    ...(fields.authored.length ? [{ name: m.album_summary({}, o), ref: summaryHeading }] : []),
+    ...(fields.authored.length ? [{ label: m.album_summary({}, o), id: summaryHeading }] : []),
   ];
   // Inclusion selects a batch, not which private assertions the contributor wants to keep.
   // Observe the whole assertion without validating or preparing a new command.
@@ -396,6 +419,10 @@ function AlbumCorrectionWorkspaceLive({
     );
   useAuthoringDeparture(() => holderActive() && (unfinished || unresolved), unresolved, JSON.stringify(drafts));
   const admitted = new Set(fields.scalar);
+  const orderedFields = [
+    ...fields.scalar.filter((id) => subject.statements[id]?.length),
+    ...fields.scalar.filter((id) => !subject.statements[id]?.length),
+  ];
   const staleDraft = drafts.some((draft) => !admitted.has(draft.property));
   const recover = async (target: FactDraft) => {
     if (
@@ -464,72 +491,45 @@ function AlbumCorrectionWorkspaceLive({
     }
   };
   return (
-    <div className="space-y-8" aria-busy={busy}>
+    <div className="space-y-5" aria-busy={busy}>
       {visible && (
-        <section aria-label={m.album_identity({}, o)} className="min-w-0 max-w-full space-y-2 [overflow-wrap:anywhere]">
-          <h2
-            className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] font-sans text-2xl font-semibold"
-            lang={pickText(label ?? {}, locale).lang ?? undefined}
+        <div className="space-y-2">
+          <WorkIdentity
+            heading="h1"
+            actions={reloadFields}
+            subject={subject}
+            release={current.release}
+            locale={locale}
+            name={m.album_identity({}, o)}
+            href={href}
+            help={
+              <>
+                <p>{m.album_grain({}, o)}</p>
+                <p>{m.album_scope({}, o)}</p>
+                <p>{m.facts_intro({}, o)}</p>
+                <p>{m.facts_separate_results({}, o)}</p>
+              </>
+            }
           >
-            {title || m.subject_value_unlabelled({}, o)}
-          </h2>
-          <p className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]">
-            <DefinitionMeaning values={current.release.types[subject!.type]?.labels} locale={locale} />
-          </p>
-          <p className="text-sm font-medium">{m.specialist_identity_scope({}, o)}</p>
-          <p className="text-sm text-muted-foreground">{m.album_grain({}, o)}</p>
-          <p className="text-sm text-muted-foreground">{m.album_scope({}, o)}</p>
-          <nav
-            className="flex min-w-0 max-w-full flex-wrap items-start gap-3 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal [&>a]:break-words [&>a]:[overflow-wrap:anywhere]"
-            aria-label={m.facts_other_editors({}, o)}
-          >
-            <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={href}>
-              {m.candidate_view_public({}, o)}
-            </a>
-            <SubjectTermsEntry id={subject!.id} label={title} locale={locale} />
-            <DefinitionGuideLink locale={locale} address={{ type: subject!.type, returnTo: `${href}/album` }} />
-          </nav>
-          <CorrectionIdentityDetails subject={subject} locale={locale} />
-          <nav
-            aria-label={m.album_edit({}, o)}
-            data-slot="album-section-navigation"
-            className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 border-y border-border py-2"
-          >
-            {sections.map(({ name, ref }) => (
-              <Button
-                key={name}
-                type="button"
-                variant="link"
-                className="ui-control px-0 py-1 text-start underline"
-                onClick={() => {
-                  if (!lifetime.active() || !visible) return;
-                  ref.current?.focus();
-                  ref.current?.scrollIntoView?.({ block: 'start' });
-                }}
-              >
-                {name}
-              </Button>
-            ))}
-          </nav>
-        </section>
+            <DefinitionGuideLink locale={locale} address={{ type: subject.type, returnTo: `${href}/album` }} />
+          </WorkIdentity>
+          <p className="text-sm text-muted-foreground">{m.correction_global({}, o)}</p>
+          <WorkSections
+            compact
+            locale={locale}
+            title={title || m.subject_value_unlabelled({}, o)}
+            sections={sections}
+          />
+        </div>
       )}
       <form ref={surface} className="space-y-5" onSubmit={(event) => event.preventDefault()}>
         {visible && (
-          <>
-            <h2
-              ref={factsHeading}
-              tabIndex={-1}
-              className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              {m.album_facts({}, o)}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {m.facts_intro({}, o)} {m.facts_separate_results({}, o)}
-            </p>
-          </>
+          <h2 id={factsHeading} tabIndex={-1} className={`${workSectionTarget} text-xl font-semibold`}>
+            {m.album_facts({}, o)}
+          </h2>
         )}
         <fieldset disabled={!enabled || !visible} className="space-y-4">
-          {[...new Set([...fields.scalar, ...drafts.map((draft) => draft.property)])].map((property) => {
+          {[...new Set([...orderedFields, ...drafts.map((draft) => draft.property)])].map((property) => {
             const draft = drafts.find((item) => item.property === property);
             return (
               <div key={property} className="space-y-2">
@@ -617,11 +617,7 @@ function AlbumCorrectionWorkspaceLive({
       <section className="space-y-4" aria-label={visible ? m.album_credits_parts({}, o) : undefined}>
         {visible && (
           <>
-            <h2
-              ref={creditsHeading}
-              tabIndex={-1}
-              className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-            >
+            <h2 id={creditsHeading} tabIndex={-1} className={`${workSectionTarget} text-xl font-semibold`}>
               {m.album_credits_parts({}, o)}
             </h2>
             <p className="text-sm text-muted-foreground">{m.album_credits_help({}, o)}</p>
@@ -663,11 +659,7 @@ function AlbumCorrectionWorkspaceLive({
       {enabled ? (
         <ClassificationRecovery
           title={
-            <h2
-              ref={classificationHeading}
-              tabIndex={-1}
-              className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-            >
+            <h2 id={classificationHeading} tabIndex={-1} className={`${workSectionTarget} text-xl font-semibold`}>
               {m.album_classification({}, o)}
             </h2>
           }
@@ -682,11 +674,7 @@ function AlbumCorrectionWorkspaceLive({
         visible &&
         !!fields!.classifications.length && (
           <section className="space-y-4">
-            <h2
-              ref={classificationHeading}
-              tabIndex={-1}
-              className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-            >
+            <h2 id={classificationHeading} tabIndex={-1} className={`${workSectionTarget} text-xl font-semibold`}>
               {m.album_classification({}, o)}
             </h2>
             {fields!.classifications.map((property) => (
@@ -709,11 +697,7 @@ function AlbumCorrectionWorkspaceLive({
       )}
       {visible && !!fields!.authored.length && (
         <section className="space-y-3 border-t border-border pt-4">
-          <h2
-            ref={summaryHeading}
-            tabIndex={-1}
-            className="scroll-mt-24 text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
-          >
+          <h2 id={summaryHeading} tabIndex={-1} className={`${workSectionTarget} text-xl font-semibold`}>
             {m.album_summary({}, o)}
           </h2>
           <p className="text-sm text-muted-foreground">{m.album_summary_help({}, o)}</p>
@@ -867,7 +851,14 @@ function AlbumDraftRemoval({
         >
           <p>{m.candidate_confirm_title({ action }, o)}</p>
           <div className="flex flex-wrap gap-2">
-            <Button className="ui-control" ref={cancel} type="button" variant="outline" disabled={disabled} onClick={cancelRemoval}>
+            <Button
+              className="ui-control"
+              ref={cancel}
+              type="button"
+              variant="outline"
+              disabled={disabled}
+              onClick={cancelRemoval}
+            >
               {m.candidate_cancel({}, o)}
             </Button>
             <Button className="ui-control" type="button" variant="destructive" disabled={disabled} onClick={remove}>

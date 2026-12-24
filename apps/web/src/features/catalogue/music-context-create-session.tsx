@@ -9,7 +9,7 @@ import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../threads/composer';
 import { m } from '../../paraglide/messages.js';
 import { editorRequest } from './editor-request';
-import { CreateSubjectForm } from './create-subject-form';
+import { CreateSubjectForm, type CreateFormTransport } from './create-subject-form';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
 import type { InitialSubject } from './create-subject';
 import { relationTargetSearch } from './relation-editor-search';
@@ -33,7 +33,15 @@ import { MusicContextCreateReview } from './music-context-create-review';
 const factsId = 'music-context-initial-facts';
 const formClass = 'inline-flex items-center justify-center whitespace-normal border';
 
-function MusicContextCreateSessionLive({ locale, initial }: { locale: string; initial: MusicContextCreateRead }) {
+function MusicContextCreateSessionLive({
+  locale,
+  initial,
+  transport: supplied,
+}: {
+  locale: string;
+  initial: MusicContextCreateRead;
+  transport?: CreateFormTransport;
+}) {
   const { state } = useSession();
   const search = useCallback(
     (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
@@ -219,7 +227,7 @@ function MusicContextCreateSessionLive({ locale, initial }: { locale: string; in
       <CreateSubjectForm
         locale={locale}
         session={state}
-        transport={transport}
+        transport={supplied ?? transport}
         onNavigate={(href) => window.location.assign(href)}
         profile={profile}
       />

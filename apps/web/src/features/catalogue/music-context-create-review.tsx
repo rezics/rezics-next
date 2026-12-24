@@ -1,7 +1,6 @@
-import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
+import { CreateReviewEdit, CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import { pickText } from '@rezics/composition';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { pageText } from '../pages/data';
 import { type StatementFieldsRead } from './statement-editor-view';
@@ -13,8 +12,6 @@ import {
   type MusicContextCreateItem,
 } from './music-context-create';
 import type { Release } from '@rezics/definitions';
-
-const actionClass = 'ui-control';
 
 export { StatementSummary as MusicContextStatementSummary } from './statement-summary';
 
@@ -62,7 +59,13 @@ export function MusicContextCreateReview({
         </p>
       )}
       <div className="min-w-0 space-y-2">
-        <h3 className="font-semibold">{m.music_context_create_review_type({}, o)}</h3>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-semibold">{m.music_context_create_review_type({}, o)}</h3>
+          <CreateReviewEdit
+            label={`${m.facts_review_open_field({}, o)} · ${m.music_context_create_review_type({}, o)}`}
+            edit={() => onJump('create-type')}
+          />
+        </div>
         <p lang={typeLabel.lang ?? undefined}>{typeLabel.text || item.type}</p>
         {typeMeaning.text && (
           <p lang={typeMeaning.lang ?? undefined} className="text-sm text-muted-foreground">
@@ -72,9 +75,6 @@ export function MusicContextCreateReview({
         <p>
           <code className="break-all">{item.type}</code>
         </p>
-        <Button type="button" variant="outline" className={actionClass} onClick={() => onJump('create-type')}>
-          {m.music_context_create_review_open({}, o)}
-        </Button>
       </div>
       <CreateTermsReview
         terms={item}
@@ -84,7 +84,7 @@ export function MusicContextCreateReview({
       />
       <div className="min-w-0 space-y-3">
         <h3 className="font-semibold">{m.music_context_create_review_facts({}, o)}</h3>
-        {!Object.keys(item.statements).length && <p>{m.music_context_create_no_fields({}, o)}</p>}
+        {!Object.keys(item.statements).length && <p>{m.catalogue_create_review_terms_only({}, o)}</p>}
         {Object.entries(item.statements).map(([property, rows]) => {
           const label = pickText(release.properties[property]?.labels ?? {}, locale);
           const sameProperty = holders.filter((holder) => holder.property === property);
@@ -104,9 +104,10 @@ export function MusicContextCreateReview({
                 return (
                   <div key={holder?.key ?? index} className="min-w-0 space-y-2">
                     <StatementSummary statement={statement} read={read} locale={locale} />
-                    <Button type="button" variant="outline" className={actionClass} onClick={() => onJump(target)}>
-                      {m.music_context_create_review_open({}, o)}
-                    </Button>
+                    <CreateReviewEdit
+                      label={`${m.facts_review_open_field({}, o)} · ${label.text || property} · ${index + 1}`}
+                      edit={() => onJump(target)}
+                    />
                   </div>
                 );
               })}

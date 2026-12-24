@@ -1,3 +1,4 @@
+import { ChevronRight, ArrowLeft } from 'lucide-react';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { pickText } from '@rezics/composition';
@@ -22,7 +23,7 @@ import { ViewHeading } from '../view-heading';
 
 const actionClass = 'ui-control';
 const linkClass =
-  'inline-flex max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-touch-target inline-flex max-w-full items-center gap-1 whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const HISTORY_CAP = 8;
 const fitsRetainedAddress = (value: string) =>
   new TextEncoder().encode(value).byteLength <= MUSIC_CONTEXT_ADDRESS_BYTE_CAP;
@@ -522,6 +523,7 @@ function MusicContextReadingBound({
         <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 text-sm">
           {routeAddressMatches && currentReturn ? (
             <a className={linkClass} href={currentReturn}>
+              <ArrowLeft aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
               {m.music_context_return_source({}, o)}
             </a>
           ) : routeAddressMatches ? (
@@ -728,16 +730,17 @@ function MusicContextReadingBound({
                           (!exactMusicTarget && !realm && !!visibleAddress && !generalTargetFits);
                         return (
                           <>
-                            {needsExactNotice && link.label && <p>{link.label}</p>}
                             <a className={linkClass} href={href}>
-                              {exactMusicTarget
-                                ? link.label || m.subject_value_unlabelled({}, o)
-                                : needsExactNotice
-                                  ? m.music_context_open_general_target({}, o)
-                                  : link.label || m.subject_value_unlabelled({}, o)}
+                              <span className="min-w-0">
+                                {link.label || m.subject_value_unlabelled({}, o)}
+                                {needsExactNotice && (
+                                  <span className="block text-sm">{m.music_context_open_general_target({}, o)}</span>
+                                )}
+                              </span>
+                              <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
                             </a>
                             {needsExactNotice && (
-                              <span className="ms-2 text-muted-foreground">
+                              <span className="block text-sm font-normal text-muted-foreground">
                                 {m.music_context_exact_target_unsupported({}, o)}
                               </span>
                             )}
@@ -801,12 +804,14 @@ function MusicContextReadingBound({
                                     (!exact && !realm && !generalFits));
                                 return (
                                   <>
-                                    {(realm || (selectedContext !== candidateContext && !target.targetKind)) &&
-                                      target.label && <span>{target.label} </span>}
                                     <a className={linkClass} href={href}>
-                                      {exact || (selectedContext === candidateContext && !realm)
-                                        ? target.label || m.subject_value_unlabelled({}, o)
-                                        : m.music_context_open_general_target({}, o)}
+                                      <span className="min-w-0">
+                                        {target.label || m.subject_value_unlabelled({}, o)}
+                                        {!exact && (realm || selectedContext !== candidateContext) && (
+                                          <span className="block">{m.music_context_open_general_target({}, o)}</span>
+                                        )}
+                                      </span>
+                                      <ChevronRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
                                     </a>
                                     {(realm || (selectedContext !== candidateContext && !target.targetKind)) && (
                                       <span className="ms-2 text-muted-foreground">
