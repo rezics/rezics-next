@@ -1,4 +1,5 @@
 import { createContext, useContext, type ComponentType, type ReactNode } from 'react';
+import { ReadingDate } from '../pages/reading-date';
 import { pickText } from '@rezics/composition';
 import { m } from '../../paraglide/messages.js';
 import type {
@@ -83,6 +84,8 @@ export function PartValue({
   const port = useStatementReading(reading);
   const definition = read.release.properties[part.property.id];
   if (!definition) return <span>{m.candidate_value_unavailable({}, { locale: locale as never })}</span>;
+  if (definition.datatype === 'time' && part.value.type === 'value' && typeof part.value.content === 'object')
+    return <ReadingDate value={part.value.content} locale={locale} />;
   return port.renderValue({
     snak: { property: { ...part.property, data_type: definition.datatype ?? '' }, value: part.value },
     related: read.public.related,

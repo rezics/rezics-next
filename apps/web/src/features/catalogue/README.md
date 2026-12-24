@@ -92,6 +92,12 @@ Adding another value remains a separate action for fields that allow it. Empty e
 action immediately. Once editing starts, the comparison distinguishes an absent baseline from an assertion
 that explicitly has no value.
 
+Display supported dates at their recorded precision in the reading language. The editor keeps the signed
+year in the statement and accepts the ordinary unsigned form for positive years. Keep each source group
+with its assertion. Expose known property codes on demand and show an unknown code where the name would be.
+An included change can open the batch comparison from its field. Returning to edit closes that comparison.
+The results board links back to each available draft and flags uncertain delivery before replay.
+
 Book publication actions belong to the signed-in literary editor. Reading placements is optional and limited
 to the book’s partition. A known Realm destination can be checked independently. Only the prepared publication
 controls can confirm a change or retry an uncertain command.

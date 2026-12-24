@@ -622,7 +622,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     await submit();
     await until(() => buttons(host, m.correction_retry()).length === 1);
     expect(host.textContent).toContain(m.facts_uncertain());
-    expect(year.value).toBe('+1946');
+    expect(year.value).toBe('1946');
     expect(control(host, m.correction_year()).closest('fieldset:disabled, :disabled')).not.toBeNull();
     await act(async () => lockedConfirmation.click());
     expect(control(host, m.correction_url(), 1).value).toBe(citation);
@@ -714,7 +714,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     expect(target.getAttribute('aria-describedby')).toBe(errors.querySelector('li')!.id);
     await act(async () => anchor.click());
     expect(window.document.activeElement).toBe(target);
-    expect(control(host, m.correction_year()).value).toBe('+1946');
+    expect(control(host, m.correction_year()).value).toBe('1946');
 
     // Truthful empty/denied/stale/unavailable are distinct and keep their recovery.
     for (const reason of ['denied', 'stale', 'unavailable', 'invalid'] as const) {
@@ -811,13 +811,13 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     outside.focus();
     outside.blur();
     await act(async () => deliver(fresh));
-    expect(control(host, m.correction_year()).value).toBe('+1947');
+    expect(control(host, m.correction_year()).value).toBe('1947');
     expect(host.querySelector('header a')!.textContent).toBe(publicLabel);
     expect(window.document.activeElement).not.toBe(host.querySelector('h1'));
     await keyboardReload();
     await act(async () => deliver(fresh));
     expect(window.document.activeElement).toBe(host.querySelector('h1'));
-    expect(control(host, m.correction_year()).value).toBe('+1947');
+    expect(control(host, m.correction_year()).value).toBe('1947');
     expect(refreshes).toBe(8);
     expect(writes(refreshing)).toHaveLength(0);
     await submit();
@@ -924,7 +924,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     await click(dialog, m.thread_authoring_stay());
     await until(() => !window.document.querySelector('[role="alertdialog"]'));
     await until(() => window.document.activeElement === departure);
-    expect(control(host, m.correction_year()).value).toBe('+1946');
+    expect(control(host, m.correction_year()).value).toBe('1946');
     expect(control(host, m.correction_url(), 1).value).toBe(navigationCitation);
     expect(unloadIsProtected()).toBe(true);
 

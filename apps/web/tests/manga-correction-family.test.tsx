@@ -305,10 +305,10 @@ test('Complete Manga correction groups and deliberate submission family retains 
       ]);
       const references = fallback.querySelectorAll('ol ol > li');
       expect(references).toHaveLength(1);
-      expect(references[0]!.querySelector('p')?.textContent).toBe(`${m.correction_references()} 1`);
+      expect(references[0]!.querySelector('p')?.textContent).toBe(m.correction_references());
       const parts = [...references[0]!.querySelectorAll('ul > li')];
       expect(parts.map((part) => part.querySelector('span')?.textContent?.trim())).toEqual(['URL:', 'name:']);
-      expect(parts.map((part) => part.querySelector('code')?.textContent)).toEqual(['schema:url', 'schema:name']);
+      expect([...references[0]!.querySelectorAll('details code')].map((code) => code.textContent)).toEqual(['schema:url', 'schema:name']);
       expect([...fallback.querySelectorAll<HTMLAnchorElement>('a')].map((node) => node.getAttribute('href'))).toEqual([
         expect.stringContaining(mangaCreatorId),
         citation,
