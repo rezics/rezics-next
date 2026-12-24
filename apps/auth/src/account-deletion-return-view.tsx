@@ -7,16 +7,20 @@ export function AccountDeletionReturnView({
   history,
   onDismiss,
   focusRef,
+  deleted = false,
 }: {
   history: AccountDeletionReturnHistory;
   onDismiss: () => void;
+  deleted?: boolean;
   focusRef?: Ref<HTMLElement>;
 }) {
   if (history.dismissed) return null;
 
   const message =
     history.kind === 'acknowledged'
-      ? m.auth_account_delete_return_acknowledged()
+      ? deleted
+        ? m.auth_account_delete_success()
+        : m.auth_account_delete_return_acknowledged()
       : history.kind === 'unknown'
         ? m.auth_account_delete_return_unknown()
         : m.auth_account_delete_return_unsent();
@@ -25,7 +29,7 @@ export function AccountDeletionReturnView({
     <section
       ref={focusRef}
       aria-labelledby="account-delete-return-heading"
-      className="mt-6 grid gap-3"
+      className="mt-6 grid gap-3 rounded-xl bg-muted/50 p-4 outline-offset-2"
       data-account-deletion-return={history.kind}
       tabIndex={-1}
     >
@@ -39,7 +43,7 @@ export function AccountDeletionReturnView({
           <p>{m.auth_account_delete_finality()}</p>
         </>
       ) : null}
-      <Button type="button" variant="outline" onClick={onDismiss}>
+      <Button type="button" variant="outline" className="justify-self-start" onClick={onDismiss}>
         {m.auth_account_delete_return_dismiss()}
       </Button>
     </section>

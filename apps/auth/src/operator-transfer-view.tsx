@@ -1,3 +1,4 @@
+import { PrivateAccount } from './private-account';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { flushSync } from 'react-dom';
 import { rememberTransferReturn, type TransferReturnEntry } from './operator-transfer-return';
@@ -1059,7 +1060,11 @@ export function OperatorTransferPage({
   }
 
   return (
-    <AuthPage returnToSecurity heading={m.auth_transfer_heading()}>
+    <AuthPage
+      returnToSecurity
+      showLeaveNotice={pending || Boolean(attempt) || recoveryVisible}
+      heading={m.auth_transfer_heading()}
+    >
       {router ? (
         <AuthValidatedDeparture
           hasWork={protectedWork}
@@ -1093,7 +1098,16 @@ export function OperatorTransferPage({
         ) : null}
         {session?.kind === 'failure' ? <ErrorAlert>{m.auth_transfer_unavailable()}</ErrorAlert> : null}
         {canDisclose ? (
-          <p className="text-sm text-muted-foreground">{m.auth_transfer_acting_as({ account: session.accountId })}</p>
+          <PrivateAccount
+            accountId={session.accountId}
+            email={null}
+            label={m.auth_account_identity_heading()}
+            fallback={
+              <code dir="ltr" className="select-all text-sm">
+                {session.accountId}
+              </code>
+            }
+          />
         ) : null}
         <div
           className="space-y-3 empty:-my-2 rounded-lg outline-offset-4"

@@ -1005,7 +1005,6 @@
   "auth_transfer_accepted": "下载接受文件并发回给请求者，由对方提交转移。",
   "auth_transfer_account_changed": "此账户与已保存的转移不符，或无法读取已保存的转移。此页面无法提交该转移。",
   "auth_transfer_acknowledged": "已确认收到转出方的转移。这并不确认当前运营关系。",
-  "auth_transfer_acting_as": "发起账户：{account}",
   "auth_transfer_confirm_destination": "我确认此账户、提出请求时的运营者、关系版本和目标运营者完全一致，并以接收方管理员的身份承担责任。",
   "auth_transfer_confirm_source": "我确认此账户、提出请求时的运营者、关系版本和目标运营者完全一致，并要使用接受码提交转移。",
   "auth_transfer_conflict": "转出方的运营关系、版本或接收方与这次转移不符。此处已保存的内容没有更改。请向转出方管理员索取新请求。",

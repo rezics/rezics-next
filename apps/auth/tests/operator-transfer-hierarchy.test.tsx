@@ -267,7 +267,8 @@ function identities(host: HTMLElement, attempt = source) {
     expect(visible(value!)).toBe(true);
   }
   text(host, m.auth_transfer_handoff_consequences());
-  text(host, m.auth_transfer_acting_as({ account: attempt.accountId }));
+  const actor = [...host.querySelectorAll('code')].find((node) => node.textContent === attempt.accountId);
+  expect(actor && visible(actor)).toBe(true);
 }
 
 function privateTransferHidden(host: HTMLElement, attempt = source) {

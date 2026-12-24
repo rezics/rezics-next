@@ -1005,7 +1005,6 @@
   "auth_transfer_accepted": "Téléchargez le fichier d’acceptation et renvoyez-le à la personne qui doit soumettre le transfert.",
   "auth_transfer_account_changed": "Ce compte ne correspond pas au transfert enregistré, ou le transfert enregistré ne peut pas être lu. Cette page ne peut pas le soumettre.",
   "auth_transfer_acknowledged": "Le transfert côté source a fait l’objet d’un accusé de réception. Cela ne confirme pas la relation actuelle de l’opérateur.",
-  "auth_transfer_acting_as": "Compte à l’origine de l’opération : {account}",
   "auth_transfer_confirm_destination": "Je confirme exactement ce compte, l’opérateur au moment de la demande, la version de la relation et la destination, et j’accepte la responsabilité en tant que gestionnaire côté destination.",
   "auth_transfer_confirm_source": "Je confirme exactement ce compte, l’opérateur au moment de la demande, la version de la relation et la destination, et je souhaite soumettre le transfert avec l’acceptation côté destination.",
   "auth_transfer_conflict": "La relation source, la version ou la destination ne correspond pas à ce transfert. Rien d’enregistré ici n’a été modifié. Demandez au gestionnaire côté source une nouvelle demande.",

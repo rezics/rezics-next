@@ -1,3 +1,4 @@
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ArrowUpRight, Mail } from 'lucide-react';
 import { authFocusClass, AuthNotice } from '../auth-task-view';
 import { createFileRoute } from '@tanstack/react-router';
@@ -47,7 +48,12 @@ export function PrivacyContactContent({ contact }: { contact: string | null }) {
             </a>
           </div>
         ) : (
-          <AuthNotice role="status">{m.auth_privacy_contact_unavailable()}</AuthNotice>
+          <div className="grid justify-items-start gap-3">
+            <AuthNotice role="status">{m.auth_privacy_contact_unavailable()}</AuthNotice>
+            <a href="/privacy-contact" className={buttonVariants({ variant: 'outline' })}>
+              {m.auth_route_failure_retry()}
+            </a>
+          </div>
         )}
       </div>
     </AuthPage>

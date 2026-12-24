@@ -121,7 +121,7 @@ test('destination review labels imported data, holds the acting account, and wai
 
   fill(field, JSON.stringify(request));
   await submitForm(host, '#transfer-request-input');
-  expect(host.textContent).toContain(m.auth_transfer_acting_as({ account: session.accountId }));
+  expect(host.textContent).toContain(session.accountId);
   expect(host.textContent).toContain(m.auth_transfer_imported_request_provenance());
   expect(host.textContent).toContain(m.auth_transfer_handoff_accept_heading());
   expect(host.textContent).toContain(m.auth_transfer_handoff_consequences());
