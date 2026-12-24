@@ -1,3 +1,5 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useRef, useState } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
@@ -55,16 +57,23 @@ export function AddonBaseWorkspace({
   load: (address: { work?: string | undefined }) => Promise<AddonRead>;
   disabled: boolean;
   draft?: AddonBaseDraft | undefined;
-  change: (draft: AddonBaseDraft | undefined) => void;
+  change: (draft: AddonBaseDraft | undefined, checked?: SubjectRead) => void;
   releaseChanged: (release: Release) => void;
   checkingChanged: (checking: boolean) => void;
 }) {
   const options = { locale: locale as never };
-  const [picked, setPicked] = useState<EntityPickerSubject>();
   const [checked, setChecked] = useState<SubjectRead>();
   const [checking, setChecking] = useState(false);
   const [failure, setFailure] = useState<Extract<AddonRead, { ok: false }>['reason']>();
   const request = useRef(0);
+  const status = useRef<HTMLParagraphElement>(null);
+  const keyboardChoice = useRef(false);
+  useEffect(() => {
+    if (checking || !keyboardChoice.current) return;
+    keyboardChoice.current = false;
+    const target = status.current;
+    if (target && target.ownerDocument.activeElement === target.ownerDocument.body) target.focus();
+  }, [checking, draft, failure]);
   const mounted = useRef(false);
   useEffect(() => {
     mounted.current = true;
@@ -75,7 +84,6 @@ export function AddonBaseWorkspace({
   }, []);
   useEffect(() => {
     if (!draft) {
-      setPicked(undefined);
       setChecked(undefined);
       setFailure(undefined);
     }
@@ -89,17 +97,15 @@ export function AddonBaseWorkspace({
   const targetName = pageText(exact?.subject.labels, locale);
   const pickerValue = target
     ? [
-        picked?.id === target
-          ? picked
-          : exact
-            ? exactPickerSubject(exact, read.release, locale)
-            : {
-                id: target,
-                title: target,
-                types: [],
-                typeLabel: '',
-                cover: null,
-              },
+        exact
+          ? exactPickerSubject(exact, read.release, locale)
+          : {
+              id: target,
+              title: target,
+              types: [],
+              typeLabel: '',
+              cover: null,
+            },
       ]
     : [];
   const admitted = addonFields(read.release).includes(addonBase);
@@ -117,7 +123,6 @@ export function AddonBaseWorkspace({
       setChecking(false);
       checkingChanged(false);
       setFailure(undefined);
-      setPicked(undefined);
       setChecked(undefined);
       if (draft) change({ ...draft, statement: { ...draft.statement, value: { type: 'value', content: '' } } });
       return;
@@ -149,17 +154,19 @@ export function AddonBaseWorkspace({
         return;
       }
       releaseChanged(current.release);
-      setPicked(item);
       setChecked(current.work);
       setFailure(undefined);
-      change({
-        key: draft?.key ?? crypto.randomUUID(),
-        statement: {
-          ...(draft?.statement ?? baseStatement('')),
-          property: { id: addonBase },
-          value: { type: 'value', content: current.work.subject.id },
+      change(
+        {
+          key: draft?.key ?? crypto.randomUUID(),
+          statement: {
+            ...(draft?.statement ?? baseStatement('')),
+            property: { id: addonBase },
+            value: { type: 'value', content: current.work.subject.id },
+          },
         },
-      });
+        current.work,
+      );
     } catch {
       if (mounted.current && request.current === generation) setFailure('unavailable');
     } finally {
@@ -171,38 +178,59 @@ export function AddonBaseWorkspace({
   }
 
   return (
-    <section className="min-w-0 space-y-4 [overflow-wrap:anywhere]" aria-busy={checking}>
+    <section
+      data-slot="addon-base-workspace"
+      className="min-w-0 space-y-3 [overflow-wrap:anywhere]"
+      aria-busy={checking}
+    >
       <ContentItemHeading level={2} className="font-sans text-lg font-semibold">
         {m.addon_base_workspace_title({}, options)}
       </ContentItemHeading>
       {read.workId && read.workId !== target && (
-        <ContentItemFrame as="div" className="min-w-0 space-y-2 rounded-xl bg-muted/30 p-4">
-          <h3 className="font-semibold">{m.addon_base_context_title({}, options)}</h3>
-          {read.work ? (
-            <>
-              <p>
-                <a
-                  lang={pageText(read.work.subject.labels, locale).lang ?? undefined}
-                  className="underline underline-offset-4"
-                  href={
-                    subjectHref(
-                      { id: read.work.subject.id, label: pageText(read.work.subject.labels, locale).text },
-                      locale,
-                    ).href
-                  }
-                >
-                  {pageText(read.work.subject.labels, locale).text || m.subject_value_unlabelled({}, options)}
-                </a>
-              </p>
-              {read.workIssue && <EditorFailure locale={locale} reason={read.workIssue} />}
-            </>
-          ) : (
-            <>
-              <p className="break-all text-sm">
-                <code>{read.workId}</code>
-              </p>
-              <EditorFailure locale={locale} reason={read.workIssue ?? 'unavailable'} />
-            </>
+        <ContentItemFrame as="div" className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="text-sm text-muted-foreground">{m.addon_base_context_title({}, options)}</h3>
+            {read.work ? (
+              <>
+                <p>
+                  <a
+                    lang={pageText(read.work.subject.labels, locale).lang ?? undefined}
+                    className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+                    href={
+                      subjectHref(
+                        { id: read.work.subject.id, label: pageText(read.work.subject.labels, locale).text },
+                        locale,
+                      ).href
+                    }
+                  >
+                    {pageText(read.work.subject.labels, locale).text || m.subject_value_unlabelled({}, options)}
+                  </a>
+                </p>
+                {read.workIssue && <EditorFailure locale={locale} reason={read.workIssue} />}
+              </>
+            ) : (
+              <>
+                <p className="break-all text-sm">
+                  <code>{read.workId}</code>
+                </p>
+                <EditorFailure locale={locale} reason={read.workIssue ?? 'unavailable'} />
+              </>
+            )}
+          </div>
+          {!target && read.work && read.work.subject.id === read.workId && !read.workIssue && admitted && (
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              disabled={!canChoose}
+              onClick={(event) => {
+                if (!read.work) return;
+                keyboardChoice.current = event.detail === 0;
+                void choose([exactPickerSubject(read.work, read.release, locale)]);
+              }}
+            >
+              {m.addon_base_use({}, options)}
+            </Button>
           )}
         </ContentItemFrame>
       )}
@@ -214,7 +242,9 @@ export function AddonBaseWorkspace({
       <fieldset disabled={!canEdit} className="min-w-0 space-y-4">
         <EntityPicker
           label={m.addon_base({}, options)}
-          placeholder={m.addon_base({}, options)}
+          placeholder={
+            read.work && !read.workIssue ? m.fictional_work_choose_another({}, options) : m.addon_base({}, options)
+          }
           value={pickerValue}
           src={coverSrc}
           disabled={!canChoose}
@@ -229,38 +259,53 @@ export function AddonBaseWorkspace({
         {failure && (
           <div className="space-y-1" role="alert">
             <EditorFailure locale={locale} reason={failure} />
-            <p>{m.addon_base_check_failed({}, options)}</p>
+            <p ref={status} tabIndex={-1}>
+              {m.addon_base_check_failed({}, options)}
+            </p>
           </div>
         )}
         {draft && (
-          <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-card p-4">
-            {target && <p className="text-sm text-muted-foreground">{m.addon_base_draft_note({}, options)}</p>}
-            <fieldset disabled={!admitted} className="min-w-0">
-              <GameStatementFields
-                id={`addon-base-${draft.key}`}
-                statement={draft.statement}
-                context={context}
-                locale={locale}
-                search={search}
-                valueControl={
-                  target && exact ? (
-                    <a
-                      href={subjectHref({ id: target, label: targetName.text }, locale).href}
-                      lang={targetName.lang ?? undefined}
-                      className="underline underline-offset-4"
-                    >
-                      {targetName.text || target}
-                    </a>
-                  ) : (
-                    <PartValue part={draft.statement} read={context} locale={locale} />
-                  )
-                }
-                editAllowed={() => canEdit && admitted}
-                change={(statement) => {
-                  if (canEdit && admitted) change({ ...draft, statement });
-                }}
-              />
-            </fieldset>
+          <ContentItemFrame as="div" className="min-w-0 space-y-2">
+            {target && (
+              <p role="status" ref={status} tabIndex={-1} className="text-sm text-muted-foreground">
+                {m.addon_base_draft_note({}, options)}
+              </p>
+            )}
+            <details
+              open={
+                !target || !read.workId || !!draft.statement.references.length || !!draft.statement.qualifiers?.length
+              }
+            >
+              <NativeDisclosureSummary className="min-h-11">
+                {m.addon_create_review_base({}, options)}
+              </NativeDisclosureSummary>
+              <fieldset disabled={!admitted} className="min-w-0">
+                <GameStatementFields
+                  id={`addon-base-${draft.key}`}
+                  statement={draft.statement}
+                  context={context}
+                  locale={locale}
+                  search={search}
+                  valueControl={
+                    target && exact ? (
+                      <a
+                        href={subjectHref({ id: target, label: targetName.text }, locale).href}
+                        lang={targetName.lang ?? undefined}
+                        className="underline underline-offset-4"
+                      >
+                        {targetName.text || target}
+                      </a>
+                    ) : (
+                      <PartValue part={draft.statement} read={context} locale={locale} />
+                    )
+                  }
+                  editAllowed={() => canEdit && admitted}
+                  change={(statement) => {
+                    if (canEdit && admitted) change({ ...draft, statement });
+                  }}
+                />
+              </fieldset>
+            </details>
             <GameInitialFactRemove
               row={draft}
               disabled={!canEdit}

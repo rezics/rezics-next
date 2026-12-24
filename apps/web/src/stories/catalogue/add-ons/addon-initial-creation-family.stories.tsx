@@ -35,6 +35,7 @@ function Example({
   empty = false,
   session = 'signed-in',
   refreshFailure = false,
+  failBaseCheck = false,
 }: {
   scenario?: AddonScenario;
   supplied?: boolean;
@@ -43,6 +44,7 @@ function Example({
   rtl?: boolean;
   empty?: boolean;
   refreshFailure?: boolean;
+  failBaseCheck?: boolean;
   session?: 'signed-in' | 'signed-out' | 'unknown' | 'unavailable';
 }) {
   const locale = getLocale();
@@ -63,6 +65,7 @@ function Example({
   }, [fixture, empty, long]);
   const transport = useMemo<AddonTransport>(() => {
     let refreshing = false;
+    let workReads = 0;
     return {
       ...fixture.transport,
       create: refreshFailure
@@ -77,6 +80,7 @@ function Example({
           }
         : fixture.transport.create,
       load: async (address) => {
+        if (failBaseCheck && address.work === addonWorkId && ++workReads === 2) return { ok: false, reason: 'unavailable' };
         if (refreshing) {
           refreshing = false;
           return { ok: false, reason: 'denied' };
@@ -93,7 +97,7 @@ function Example({
         };
       },
     };
-  }, [fixture, release, long, refreshFailure]);
+  }, [fixture, release, long, refreshFailure, failBaseCheck]);
   return (
     <PatternStory visitor={session === 'signed-out' ? 'Signed Out' : 'Signed In'}>
       <AppShell>
@@ -184,12 +188,13 @@ async function submit(scope: HTMLElement) {
 }
 async function inspect(scope: HTMLElement) {
   const picker = await within(scope).findByRole('combobox', { name: m.addon_base() });
-  const group = picker.closest<HTMLElement>('[data-slot="addon-initial-facts"]')!;
+  const group = picker.closest<HTMLElement>('[data-slot="addon-base-workspace"]')!;
   await expect(within(group).getByRole('heading', { name: m.addon_base_context_title() })).toBeVisible();
   await expect(within(group).queryByText(m.addon_base_draft_note())).toBeNull();
-  picker.focus();
+  const use = within(group).getByRole('button', { name: m.addon_base_use() });
+  await waitFor(() => expect(use).toBeEnabled());
+  use.focus();
   await userEvent.tab();
-  await userEvent.tab({ shift: true });
   await expect(picker).toHaveFocus();
   for (const element of [group, picker, ...group.querySelectorAll<HTMLElement>('fieldset, section, h2, legend')]) {
     await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
@@ -197,6 +202,22 @@ async function inspect(scope: HTMLElement) {
 }
 
 export const SuppliedWork: Story = { play: ({ canvasElement }) => inspect(canvasElement) };
+export const RetrySuggestedWork: Story = {
+  args: { failBaseCheck: true },
+  play: async ({ canvasElement }) => {
+    const canvas = await fill(canvasElement);
+    const use = canvas.getByRole('button', { name: m.addon_base_use() });
+    await userEvent.click(use);
+    await expect(await canvas.findByText(m.addon_base_check_failed())).toBeVisible();
+    await expect(canvas.queryByText(m.addon_base_draft_note())).toBeNull();
+    use.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByText(m.addon_base_draft_note())).toBeVisible();
+    await expect(canvas.getByRole('textbox', {name: m.catalogue_create_label()})).toHaveValue('Northern lights');
+    await userEvent.click(canvas.getByRole('button', {name: m.catalogue_create_submit()}));
+    await expect(await canvas.findByText(m.addon_create_review_base_included())).toBeVisible();
+  },
+};
 export const AbsentWork: Story = {
   args: { supplied: false },
   play: async ({ canvasElement }) => {

@@ -211,6 +211,7 @@
   "addon_base_current_unresolved": "This reading cannot show whether a base work is selected. The values shown are not confirmed membership.",
   "addon_base_discard_draft": "Discard unsent base-work choice",
   "addon_base_draft_note": "This choice will be sent when you create the add-on. It is not a fact until creation succeeds.",
+  "addon_base_use": "Use this work",
   "addon_base_withdrawn": "This release does not allow this base-work relationship. Your draft is kept. Remove this unsent choice or reload the current definitions.",
   "addon_base_workspace_title": "Choose a base work",
   "addon_choose_existing": "Choose an existing add-on",

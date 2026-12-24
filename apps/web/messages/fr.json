@@ -211,6 +211,7 @@
   "addon_base_current_unresolved": "Cette lecture ne permet pas de savoir si une œuvre de base est sélectionnée. Les valeurs affichées ne sont pas une appartenance confirmée.",
   "addon_base_discard_draft": "Supprimer le choix d’œuvre de base non envoyé",
   "addon_base_draft_note": "Ce choix sera envoyé lorsque vous créerez l’extension. Ce n’est pas un fait tant que la création n’a pas réussi.",
+  "addon_base_use": "Utiliser cette œuvre",
   "addon_base_withdrawn": "Cette version n’autorise pas cette relation d’œuvre de base. Votre brouillon est conservé. Retirez ce choix non envoyé ou rechargez les définitions actuelles.",
   "addon_base_workspace_title": "Choisir une œuvre de base",
   "addon_choose_existing": "Choisir une extension existante",

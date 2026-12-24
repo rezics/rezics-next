@@ -211,6 +211,7 @@
   "addon_base_current_unresolved": "这次阅读无法显示是否已选中本体作品。所显示的值不是已确认的成员关系。",
   "addon_base_discard_draft": "丢弃未提交的本体作品选择",
   "addon_base_draft_note": "此选择会在你创建附加内容时发送。创建成功之前，它还不是事实。",
+  "addon_base_use": "使用此作品",
   "addon_base_withdrawn": "此版本不允许这种本体作品关系。你的草稿已保留。请移除此未提交的选择，或重新加载当前定义。",
   "addon_base_workspace_title": "选择本体作品",
   "addon_choose_existing": "选择已有附加内容",

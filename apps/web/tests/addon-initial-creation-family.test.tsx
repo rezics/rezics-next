@@ -99,6 +99,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
   }
   const forms = () => [...host.querySelectorAll<HTMLFormElement>('form')];
   const group = (scope: ParentNode = host) => scope.querySelector<HTMLElement>('[data-slot="addon-initial-facts"]')!;
+  const base = () => host.querySelector<HTMLElement>('[data-slot="addon-base-workspace"]')!;
   const rows = (scope: ParentNode = host) => [
     ...group(scope).querySelectorAll<HTMLElement>(':scope > fieldset > section'),
   ];
@@ -126,13 +127,13 @@ test('add-on initial creation preserves explicit bases, independent corrections,
   const fieldPicker = (scope: HTMLElement = host) =>
     within(group(scope)).getByRole('combobox', { name: m.character_add_fact() });
   async function chooseWork() {
-    const picker = within(group()).getByRole('combobox', { name: m.addon_base() });
+    const picker = within(base()).getByRole('combobox', { name: m.addon_base() });
     await act(async () => user.type(picker, 'Harbor'));
     const body = within(window.document.body as unknown as HTMLElement);
     const list = await body.findByRole('listbox');
     const option = await within(list).findByText('Harbor');
     await act(async () => user.click(option));
-    await waitFor(() => expect(group().textContent).toContain(m.addon_base_draft_note()));
+    await waitFor(() => expect(base().textContent).toContain(m.addon_base_draft_note()));
   }
   async function add(property: string, scope: HTMLElement = host, label = propertyName(property)) {
     await chooseSelect(fieldPicker(scope), label);
@@ -192,14 +193,14 @@ test('add-on initial creation preserves explicit bases, independent corrections,
       expect(searches).toBe(0);
       expect(fixture.calls).toHaveLength(baseline);
       await chooseWork();
-      expect(within(frame).queryByRole('heading', { name: m.addon_base_context_title() })).toBeNull();
+      expect(within(base()).queryByRole('heading', { name: m.addon_base_context_title() })).toBeNull();
       expect(rows()).toHaveLength(0);
-      await click(m.recipe_remove_field(), frame);
-      const removal = within(frame).getByRole('group', {
+      await click(m.recipe_remove_field(), base());
+      const removal = within(base()).getByRole('group', {
         name: m.candidate_confirm_title({ action: m.recipe_remove_field() }),
       });
       await click(m.recipe_remove_field(), removal);
-      expect(within(frame).getByRole('link', { name: 'Harbor' }).getAttribute('href')).toContain(addonWorkId);
+      expect(within(base()).getByRole('link', { name: 'Harbor' }).getAttribute('href')).toContain(addonWorkId);
       await chooseWork();
       expect(fixture.calls.slice(baseline).filter((call) => call.path === `/v1/subjects/${addonWorkId}`)).toHaveLength(2);
       expect(fixture.calls.every((call) => call.method === 'GET')).toBe(true);
@@ -373,7 +374,7 @@ test('add-on initial creation preserves explicit bases, independent corrections,
     );
     await render(direct({ ...read, release: ineligible }, pair.transport));
     await until(() => host.textContent!.includes(m.addon_base_withdrawn()));
-    expect((within(group()).getByRole('combobox', { name: m.addon_base() }) as HTMLInputElement).disabled).toBe(true);
+    expect((within(base()).getByRole('combobox', { name: m.addon_base() }) as HTMLInputElement).disabled).toBe(true);
 
     // Supplied-data growth at the real 32-row maximum: no lookups, refill or population traversal.
     for (const count of [1, 8, 32]) {

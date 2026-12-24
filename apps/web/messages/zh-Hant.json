@@ -211,6 +211,7 @@
   "addon_base_current_unresolved": "這次閱讀無法顯示是否已選取本體作品。畫面上的內容不是已確認的從屬關係。",
   "addon_base_discard_draft": "捨棄未送出的本體作品選擇",
   "addon_base_draft_note": "建立附加內容時會送出這項選擇。在建立成功之前，它還不是事實。",
+  "addon_base_use": "使用此作品",
   "addon_base_withdrawn": "此版本不允許這項本體作品關係。你的草稿已保留。請移除此未送出的選擇，或重新載入目前的定義。",
   "addon_base_workspace_title": "選擇本體作品",
   "addon_choose_existing": "選擇既有附加內容",
