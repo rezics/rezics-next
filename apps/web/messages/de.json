@@ -2511,7 +2511,7 @@
   "container_lifecycle_unavailable": "Die Steuerelemente für den Lebenszyklus sind nicht verfügbar. Deine Arbeit bleibt erhalten.",
   "container_lifecycle_uncertain": "Wir konnten nicht bestätigen, ob diese Änderung abgeschlossen wurde. Bei einer Wiederholung wird dieselbe Anfrage gesendet. Eine Aktualisierung prüft die aktuellen Informationen, bestätigt die Änderung aber nicht.",
   "container_lifecycle_working": "Wird verarbeitet…",
-  "content_edition_attribution": "Dieses Dokument ist die unten gezeigte feste Revision. Spätere Änderungen sind nicht enthalten. Die Lizenz ist die bei der Quelle verzeichnete Erklärung.",
+  "content_edition_attribution": "Spätere Änderungen sind in dieser Ausgabe nicht enthalten. Die Lizenzangabe stammt aus der Quelle.",
   "content_edition_creator": "Von {name}",
   "content_edition_details": "Details zur Ausgabe",
   "content_edition_digest": "Dokument SHA-256",

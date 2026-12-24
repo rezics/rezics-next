@@ -1,3 +1,4 @@
+import { closeEditionDetails } from './close-edition-details';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -31,7 +32,7 @@ export const Editions: Story = {
       canvas.getByRole('heading', { level: 1, name: m.creator_editions_heading({}, options) }),
     ).toBeVisible();
     const rows = within(await canvas.findByRole('list'));
-    const resume = rows.getByRole('link', { name: m.creator_editions_resume({}, options) });
+    const resume = rows.getByRole('link', { name: '夜の航路' });
     await expect(resume).toHaveAttribute(
       'href',
       localizeHref(`/editions/new?editionId=${creatorEditionFixture.editionId}`, options),
@@ -54,7 +55,7 @@ export const Editions: Story = {
     await expect(more).toHaveFocus();
     const details = await openResourceDetails(published.closest('li')!, m.edition_identity_details({}, options));
     await expect(details.getByText(publishedEditionFixture.revisionId)).toBeVisible();
-    await userEvent.keyboard('{Escape}');
+    await closeEditionDetails(canvasElement, m.edition_identity_details({}, options));
     await waitFor(() => expect(more).toHaveFocus());
     await userEvent.tab();
     await expect(offer).toHaveFocus();

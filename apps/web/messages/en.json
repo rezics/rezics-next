@@ -2511,7 +2511,7 @@
   "container_lifecycle_unavailable": "Lifecycle controls are unavailable. Your work is kept.",
   "container_lifecycle_uncertain": "We couldn't confirm whether this change was completed. Retry sends the same request. Refresh checks current information but does not confirm the change.",
   "container_lifecycle_working": "Working…",
-  "content_edition_attribution": "This document is the fixed revision shown below. Later edits are not included. The licence is the source’s recorded declaration.",
+  "content_edition_attribution": "This edition excludes later edits. The licence is the one declared by the source.",
   "content_edition_creator": "By {name}",
   "content_edition_details": "Edition details",
   "content_edition_digest": "Document SHA-256",

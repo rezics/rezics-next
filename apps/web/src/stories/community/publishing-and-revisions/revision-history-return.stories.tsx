@@ -13,7 +13,7 @@ import {
   useRouter,
 } from '@tanstack/react-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { ContentActionMenu } from '@rezics/ui/content-actions';
 import { PostInspection } from '../../../threads/post-inspection';
 import { threadLocation, threadSearch } from '../../../threads/thread-href';
@@ -26,7 +26,7 @@ import { m } from '../../../paraglide/messages.js';
 import { openPostDetails } from '../post-details-interaction';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../../paraglide/runtime.js';
 import { currentHistoryEnvelope } from './post-history-current-fixture';
-import { current, selected, exactRevisionViewports } from './exact-revision/fixture';
+import { current, ready, selected, exactRevisionViewports } from './exact-revision/fixture';
 
 type RouterContext = { queryClient: QueryClient; credentialMode: 'anonymous' };
 const lostToken = '00000000-0000-4000-8000-000000000000';
@@ -63,7 +63,7 @@ function ThreadHistoryRoute() {
   );
 }
 
-function UnavailableExactRoute() {
+function RecordedRoute({ available }: { available: boolean }) {
   const { id: postId, revisionId } = useParams({ from: '/posts/$id/revisions/$revisionId' });
   const { historyReturn } = useSearch({ from: '/posts/$id/revisions/$revisionId' });
   const client = useQueryClient();
@@ -78,14 +78,22 @@ function UnavailableExactRoute() {
     <main className="mx-auto min-w-0 max-w-3xl p-4 sm:p-8">
       <ExactRevisionView
         identity={{ postId, revisionId }}
-        page={{ state: 'unavailable', status: 404 }}
+        page={
+          available
+            ? {
+                ...ready,
+                revision: firstRevision,
+                thread: { ...ready.thread, title: current.thread.title, differentHead: true },
+              }
+            : { state: 'unavailable', status: 404 }
+        }
         {...(historyReturn ? { historyReturn: returnTarget ?? null } : {})}
       />
     </main>
   );
 }
 
-function ReturnJourney({ lostReceipt = false }: { lostReceipt?: boolean }) {
+function ReturnJourney({ lostReceipt = false, available = false }: { lostReceipt?: boolean; available?: boolean }) {
   const [client] = useState(() => {
     const value = new QueryClient();
     value.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
@@ -107,13 +115,13 @@ function ReturnJourney({ lostReceipt = false }: { lostReceipt?: boolean }) {
         const historyReturn = parseHistoryReturnToken(search.historyReturn);
         return historyReturn ? { historyReturn } : {};
       },
-      component: UnavailableExactRoute,
+      component: () => <RecordedRoute available={available} />,
     });
     const initial = lostReceipt
       ? `${exactRevisionHref({ postId: selected.id, revisionId: selected.revisionId }, locale)}?historyReturn=${lostToken}`
       : threadLocation(
           locale,
-          { id: selected.threadId, title: 'prepared' },
+          { id: selected.threadId, title: current.thread.title },
           undefined,
           selected.id,
           undefined,
@@ -128,7 +136,7 @@ function ReturnJourney({ lostReceipt = false }: { lostReceipt?: boolean }) {
         output: ({ url }) => localizeUrl(url).href,
       },
     });
-  }, [client, locale, lostReceipt]);
+  }, [client, locale, lostReceipt, available]);
 
   useLayoutEffect(() => {
     const previous = globalThis.fetch;
@@ -168,7 +176,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Mounted history and exact-reading components with constructed native responses. The exact page is intentionally unavailable here; native authorization and browser acceptance remain controller work.',
+          'Mounted history and exact-reading components with constructed native responses. Return to the selected history entry after a recorded revision or an unavailable read.',
       },
     },
   },
@@ -212,6 +220,18 @@ export const CurrentSlice: Story = {
   },
 };
 
+export const RecordedWithReturn: Story = {
+  args: { available: true },
+  play: async ({ canvasElement }) => {
+    const { canvas, openHere } = await inspectFirstRevision(canvasElement);
+    await userEvent.click(openHere);
+    await canvas.findByText(m.exact_revision_different_head());
+    const footer = canvasElement.querySelector<HTMLElement>('article footer')!;
+    const back = within(footer).getByRole('link', { name: m.revision_return_to_history() });
+    back.focus();
+  },
+};
+
 export const UnavailableExactWithReturn: Story = {
   play: async ({ canvasElement }) => {
     const { canvas, version, openHere } = await inspectFirstRevision(canvasElement);
@@ -221,14 +241,14 @@ export const UnavailableExactWithReturn: Story = {
     const back = canvas.getByRole('link', { name: m.revision_return_to_history() });
     await expect(back).toBeVisible();
     const href = new URL(back.getAttribute('href') ?? '', 'https://site.test');
-    await expect(href.pathname).toBe(`/${getLocale()}/threads/${selected.threadId}/prepared`);
+    await expect(href.pathname).toBe(`/${getLocale()}/threads/${selected.threadId}/reading-the-quiet-ending`);
     await expect(href.searchParams.get('post')).toBe(firstRevision.id);
     await expect(href.searchParams.get('historyRevision')).toBe(firstRevision.revisionId);
     await expect(href.searchParams.get('placeReturn')).toBe(placeReturn(getLocale()));
     await expect(href.hash).toBe(`#post-${firstRevision.id}`);
     back.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByText(m.revision_return_restored())).toBeVisible();
+    await waitFor(() => expect(canvas.getByText(m.revision_return_restored())).toBeVisible());
     await expect(await canvas.findByRole('heading', { level: 4, name: version })).toHaveFocus();
     await expect(canvas.getByRole('button', { name: m.revision_return_open_here() })).toBeVisible();
   },

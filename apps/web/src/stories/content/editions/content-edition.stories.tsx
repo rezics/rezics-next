@@ -1,6 +1,7 @@
+import { closeEditionDetails } from './close-edition-details';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import {
@@ -32,8 +33,8 @@ async function inspectDetails(canvasElement: HTMLElement, state: EditionExampleS
   await expect(canvas.queryByText(metadata.revisionId)).toBeNull();
   const details = await openResourceDetails(canvasElement, m.content_edition_details());
   for (const value of [metadata.revisionId, metadata.editionId, metadata.editionRevision, metadata.sha256])
-    await expect(details.getByText(value, { exact: true })).toBeVisible();
-  await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(details.getByText(value, { exact: true })).toBeVisible());
+  await closeEditionDetails(canvasElement, m.content_edition_details());
 }
 
 export const Published: Story = {
@@ -49,7 +50,7 @@ export const Published: Story = {
     const returns = reader.getAllByRole('link', { name: m.content_edition_purchases() });
     await expect(returns).toHaveLength(2);
     for (const back of returns) await expect(back).toHaveAttribute('href', `/${getLocale()}/orders`);
-    const link = reader.getByRole('link', { name: m.content_edition_subject() });
+    const link = reader.getByRole('link', { name: 'Reading the quiet ending' });
     await expect(link).toHaveAttribute('href', expect.stringContaining(`/${getLocale()}/subjects/${subjectId}/`));
     returns[0]!.focus();
     await userEvent.tab();
@@ -153,7 +154,7 @@ export const Refused: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(m.content_edition_refused());
     await expect(canvasElement.querySelector('[data-slot="document-body"]')).toBeNull();
-    await expect(canvas.queryByRole('link', { name: m.content_edition_subject() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: 'Reading the quiet ending' })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.content_edition_retry() })).toBeNull();
     await expect(canvas.getByRole('link', { name: m.content_edition_purchases() })).toHaveAttribute(
       'href',
@@ -169,7 +170,7 @@ export const Withdrawn: Story = {
     await canvas.findByText(m.content_edition_withdrawn());
     await expect(canvasElement.querySelector('[data-slot="document-body"]')).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.content_edition_retry() })).toBeNull();
-    await expect(canvas.queryByRole('link', { name: m.content_edition_subject() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: 'Reading the quiet ending' })).toBeNull();
     await expect(canvas.getByRole('link', { name: m.content_edition_purchases() })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/orders$/),
@@ -185,7 +186,7 @@ export const Versionmismatch: Story = {
     await canvas.findByText(m.content_edition_version_mismatch());
     await expect(canvasElement.querySelector('[data-slot="document-body"]')).toBeNull();
     await expect(canvas.queryByText(revisionId)).toBeNull();
-    await expect(canvas.queryByRole('link', { name: m.content_edition_subject() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: 'Reading the quiet ending' })).toBeNull();
     await expect(canvas.getByRole('link', { name: m.content_edition_purchases() })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/orders$/),

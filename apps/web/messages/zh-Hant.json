@@ -2511,7 +2511,7 @@
   "container_lifecycle_unavailable": "生命週期控制項無法使用。你的內容會保留。",
   "container_lifecycle_uncertain": "我們無法確認此變更是否已完成。重試會送出相同請求。重新整理會檢查目前資訊，但不能確認變更已完成。",
   "container_lifecycle_working": "處理中…",
-  "content_edition_attribution": "這份文件是下方顯示的固定修訂，不含之後的編輯。授權條款就是來源所記錄的聲明。",
+  "content_edition_attribution": "此版本不含後續編輯。授權聲明來自原文。",
   "content_edition_creator": "創作者：{name}",
   "content_edition_details": "版次詳細資料",
   "content_edition_digest": "文件 SHA-256",

@@ -42,7 +42,13 @@ export function ContentEditionReader({
   const signIn = page.state === 'refused' && page.status === 401;
   const retry =
     retryable && onRetry ? (
-      <Button className="ui-control" type="button" variant={recoverable ? 'default' : 'outline'} disabled={retrying} onClick={onRetry}>
+      <Button
+        className="ui-control"
+        type="button"
+        variant={recoverable ? 'default' : 'outline'}
+        disabled={retrying}
+        onClick={onRetry}
+      >
         {m.content_edition_retry()}
       </Button>
     ) : null;
@@ -69,20 +75,50 @@ export function ContentEditionReader({
             <p>{m.content_edition_fixed()}</p>
           </div>
         )}
-        <PageHeading className="font-serif leading-tight">{subject?.label || m.content_edition_heading()}</PageHeading>
-        {creator || subject ? (
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            {creator && <p>{m.content_edition_creator({ name: creator.name })}</p>}
-            {subject && (
-              <a
-                className="inline-flex min-h-10 items-center text-primary underline underline-offset-4"
-                href={subjectHref(subject, locale).href}
-              >
-                {m.content_edition_subject()}
-              </a>
-            )}
+        <PageHeading className="font-serif leading-tight">
+          {subject?.label ? (
+            <a
+              href={subjectHref(subject, locale).href}
+              title={m.content_edition_subject()}
+              className="underline decoration-muted-foreground/40 decoration-1 underline-offset-4 hover:decoration-current"
+            >
+              <bdi>{subject.label}</bdi>
+            </a>
+          ) : (
+            m.content_edition_heading()
+          )}
+        </PageHeading>
+        {published && (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+            {creator?.name && <p className="me-auto">{m.content_edition_creator({ name: creator.name })}</p>}
+            <dl className="flex flex-wrap gap-x-2">
+              <dt>{m.content_edition_licence()}</dt>
+              <dd className="font-medium text-foreground">
+                <bdi>{published.metadata.licence}</bdi>
+              </dd>
+            </dl>
+            <ResourceDetails label={m.content_edition_details()}>
+              <dl className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <dt className="font-medium text-foreground">{m.content_edition_revision()}</dt>
+                  <dd>{published.metadata.revisionId}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-foreground">{m.content_edition_id()}</dt>
+                  <dd>{published.metadata.editionId}</dd>
+                </div>
+                <div>
+                  <dt className="font-medium text-foreground">{m.content_edition_metadata_version()}</dt>
+                  <dd>{published.metadata.editionRevision}</dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="font-medium text-foreground">{m.content_edition_digest()}</dt>
+                  <dd className="font-mono text-xs">{published.metadata.sha256}</dd>
+                </div>
+              </dl>
+            </ResourceDetails>
           </div>
-        ) : null}
+        )}
       </header>
       {page.state === 'loading' ? (
         <div className="space-y-4">
@@ -139,30 +175,6 @@ export function ContentEditionReader({
           />
           <footer className="space-y-4 border-t border-border pt-6 text-sm text-muted-foreground">
             <p>{m.content_edition_attribution()}</p>
-            <dl className="flex flex-wrap gap-x-3">
-              <dt className="font-medium text-foreground">{m.content_edition_licence()}</dt>
-              <dd>{published.metadata.licence}</dd>
-            </dl>
-            <ResourceDetails label={m.content_edition_details()}>
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <dt className="font-medium text-foreground">{m.content_edition_revision()}</dt>
-                  <dd>{published.metadata.revisionId}</dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-foreground">{m.content_edition_id()}</dt>
-                  <dd>{published.metadata.editionId}</dd>
-                </div>
-                <div>
-                  <dt className="font-medium text-foreground">{m.content_edition_metadata_version()}</dt>
-                  <dd>{published.metadata.editionRevision}</dd>
-                </div>
-                <div className="sm:col-span-2">
-                  <dt className="font-medium text-foreground">{m.content_edition_digest()}</dt>
-                  <dd className="font-mono text-xs">{published.metadata.sha256}</dd>
-                </div>
-              </dl>
-            </ResourceDetails>
             {returnLink('inline-flex ui-touch-target min-h-9 items-center text-primary underline underline-offset-4')}
           </footer>
         </>

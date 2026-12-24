@@ -9,10 +9,12 @@ The buyer-facing `/editions/$id` route, its pending state, and both Storybook pr
 loader, so retry and fresh authorization use the same route lifecycle. The region leaves out the site
 shell. Same-tab purchase return and its viewer checks belong to Checkout.
 
-Published reading keeps the same admitted order or entitlement destination above the title and after the licence
-and technical details. A direct visit uses current purchases at both ends. The document, byline and Subject link
-require a matching published read. Loading, refusal, withdrawal and mismatch render no retained document.
+Published reading keeps the same admitted order or entitlement destination above the title and after the text.
+A direct visit uses current purchases at both ends. Link the subject heading and group the declared licence and
+details with the byline. The document, byline and Subject link require a matching published read. Loading,
+refusal, withdrawal and mismatch render no retained document.
 
+Draft titles resume the exact draft. Published titles open the edition. Withdrawn titles have no destination.
 Inventory rows identify the original subject, state, known revision date and licence. Version numbers and
 copyable references belong in the disclosure. Explain a missing publication prerequisite at the blocked
 choice. A refresh that needs review replaces the publish controls until the creator accepts the current

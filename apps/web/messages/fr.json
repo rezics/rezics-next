@@ -2511,7 +2511,7 @@
   "container_lifecycle_unavailable": "Les contrôles de cycle de vie sont indisponibles. Votre travail est conservé.",
   "container_lifecycle_uncertain": "Nous n’avons pas pu confirmer si cette modification a été effectuée. Réessayer envoie la même demande. Actualiser consulte les informations actuelles, mais ne confirme pas la modification.",
   "container_lifecycle_working": "Traitement…",
-  "content_edition_attribution": "Ce document est la révision fixe affichée ci-dessous. Les modifications ultérieures ne sont pas incluses. La licence est la déclaration enregistrée de la source.",
+  "content_edition_attribution": "Cette édition exclut les modifications ultérieures. La licence est celle déclarée par la source.",
   "content_edition_creator": "Par {name}",
   "content_edition_details": "Détails de l’édition",
   "content_edition_digest": "SHA-256 du document",

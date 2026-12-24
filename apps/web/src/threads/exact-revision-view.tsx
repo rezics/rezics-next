@@ -55,6 +55,9 @@ export function ExactRevisionView({
     page.state === 'ready' ? threadLocation(locale, page.thread, undefined, page.revision.id) : undefined;
   const realm = page.state === 'ready' ? page.rulesRealm : undefined;
   const realmHref = realm ? `/${locale}${realmHomePath(realm.id)}` : undefined;
+  const historyLink = historyReturn ? (
+    <HistoryReturnLink target={historyReturn} revisionId={identity.revisionId} className={returnLink} />
+  ) : null;
   const threadReturn =
     page.state === 'ready' && returnHref ? (
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
@@ -91,11 +94,7 @@ export function ExactRevisionView({
             <p className="leading-6">{realm.adopted ? m.rwrulesread_current() : m.rwrulesread_different()}</p>
           </div>
         ) : null}
-        {historyReturn ? (
-          <HistoryReturnLink target={historyReturn} revisionId={identity.revisionId} className={returnLink} />
-        ) : (
-          threadReturn
-        )}
+        {historyLink ?? threadReturn}
         <div className="space-y-2">
           <PageHeading>{m.exact_revision_heading()}</PageHeading>
           {page.state === 'ready' && page.thread.differentHead ? (
@@ -132,7 +131,9 @@ export function ExactRevisionView({
           />
           <footer className="space-y-1 border-t pt-3 text-sm">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <p className="min-w-0 grow basis-56 text-muted-foreground">{m.exact_revision_permalink_hint()}</p>
+              <p className="min-w-0 grow basis-full sm:basis-56 text-muted-foreground">
+                {m.exact_revision_permalink_hint()}
+              </p>
               <PostInspection
                 key={exactRevisionHref(identity, locale)}
                 detailsLabel={m.thread_provenance_heading()}
@@ -166,7 +167,16 @@ export function ExactRevisionView({
                 )}
               </PostInspection>
             </div>
-            {historyReturn ? threadReturn : null}
+            <div className="flex flex-wrap items-center justify-between gap-x-4">
+              {historyLink}
+              {historyReturn ? (
+                threadReturn
+              ) : returnHref ? (
+                <a className={returnLink} href={returnHref}>
+                  {m.exact_revision_open_post()}
+                </a>
+              ) : null}
+            </div>
           </footer>
         </section>
       ) : null}

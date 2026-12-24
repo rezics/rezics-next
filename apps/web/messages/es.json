@@ -2511,7 +2511,7 @@
   "container_lifecycle_unavailable": "Las acciones de ciclo de vida no están disponibles. Se conserva lo que has escrito.",
   "container_lifecycle_uncertain": "No pudimos confirmar si se completó este cambio. Al reintentar, se envía la misma solicitud. Actualizar consulta la información actual, pero no confirma el cambio.",
   "container_lifecycle_working": "Procesando…",
-  "content_edition_attribution": "Este documento es la revisión fija que se muestra abajo. No incluye los cambios posteriores. La licencia es la declaración registrada de la fuente.",
+  "content_edition_attribution": "Esta edición no incluye cambios posteriores. La licencia es la declarada en la fuente.",
   "content_edition_creator": "Por {name}",
   "content_edition_details": "Detalles de la edición",
   "content_edition_digest": "SHA-256 del documento",
