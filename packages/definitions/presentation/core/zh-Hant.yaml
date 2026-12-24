@@ -13,7 +13,6 @@ types:
   schema:Event: '活動'
 properties:
   rezics:aboutPost: '介紹文'
-  rezics:reviewSummaryPost: '編輯精選評論綜述'
   rezics:background: '背景'
   rezics:history: '歷史'
   rezics:culturalImpact: '文化影響'
@@ -161,7 +160,6 @@ inverseProperties:
   schema:containedInPlace: '包含地點'
 propertyDescriptions:
   rezics:aboutPost: '貼上提及此條目的已發佈版本連結，選擇文章語言。'
-  rezics:reviewSummaryPost: '連結至提及此條目的已發布版本。在貼文中註明涵蓋的公開評論並引用具體版本。'
   rezics:background: '介紹起源或創作背景，並註明出處。'
   rezics:history: '梳理發展歷程，並註明出處。'
   rezics:culturalImpact: '根據資料介紹各界反響及後續影響，並註明出處。'

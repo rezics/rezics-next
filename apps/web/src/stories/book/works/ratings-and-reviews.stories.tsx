@@ -47,8 +47,7 @@ export const ReviewOverview: Story = {
   play: async (context) => {
     await bookReady(context);
     const canvas = within(context.canvasElement);
-    if (getLocale() === 'en')
-      await canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
+    await canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
     const themes = await canvas.findByRole('group', { name: m.review_themes() });
     themes.closest('section')!.scrollIntoView({ block: 'start', behavior: 'instant' });
   },
@@ -62,6 +61,11 @@ export const SummaryOnly: Story = {
 export const EmptyReviews: Story = {
   name: 'No ratings or reviews yet',
   render: () => <BookStory view="reviews" state="sparse" />,
+};
+
+export const ManageSummary: Story = {
+  name: 'Choose a living review summary',
+  render: () => <BookStory view="reviews" state="summary-editor" />,
 };
 
 export const WithdrawnSummary: Story = {
@@ -299,8 +303,7 @@ export const CommunityReviewFilter: Story = {
   play: async (context) => {
     await atView(context, 'reviews');
     const canvas = within(context.canvasElement);
-    if (getLocale() === 'en')
-      await canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
+    await canvas.findByRole('heading', { name: m.subject_review_editorial() }, { timeout: 10_000 });
     const controls = () =>
       within(context.canvasElement.querySelector<HTMLElement>('[data-slot="book-review-controls"]')!);
     const region = context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!;

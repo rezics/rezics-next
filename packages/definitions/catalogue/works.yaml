@@ -18,7 +18,6 @@ classes:
     is_a: DistributableWork
     slots:
       - aboutPost
-      - reviewSummaryPost
       - background
       - history
       - culturalImpact

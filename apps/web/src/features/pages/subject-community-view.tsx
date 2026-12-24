@@ -1081,9 +1081,9 @@ export function SubjectCommunityRegion({
     occurrences.set(thread.id, occurrence + 1);
     return { thread, key: thread.rowKey ?? `${thread.id}:${occurrence}` };
   });
-  const article = summary && !summary.pending && (
+  const article = summary && !summary.pending && region.state === 'ready' && (
     <ReviewSummary
-      selection={summary.selection}
+      context={region.context}
       headingLevel={rowHeadingLevel}
       onSettled={() => {
         if (!currentHref || !section.current || !heading.current || !reading.isCurrent()) return;

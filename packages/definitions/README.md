@@ -58,9 +58,8 @@ retains no release, caller data or published authority. Publication and injected
 
 ## Subject reading and citations
 
-Release 1.0.33 adds [editorial review summaries](../../docs/subject-pages.md#editorial-review-summaries)
-as `rezics:reviewSummaryPost` on the same types as introductions. The reference format and admission
-rules below apply independently to each property.
+[Review summaries](../../docs/subject-pages.md#editorial-review-summaries) belong to the Content
+review place and are independent of the Subject Type.
 
 Release 1.0.31 adds `rezics:aboutPost` to Book works and editions, creative work series, launch works
 and software applications. Its monolingual text is the exact path `/posts/{postId}/revisions/{revisionId}`

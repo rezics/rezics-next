@@ -539,11 +539,11 @@ authority and supplies no legacy merge fallback.
 ## Subject introductions
 
 [Long introductions](../../../../docs/subject-pages.md#long-introductions) use the ordinary candidate slot
-for `rezics:aboutPost`. Editorial review summaries use the independent `rezics:reviewSummaryPost` slot.
-Both follow these rules. The single proposal endpoint checks the exact published revision through Content
+for `rezics:aboutPost`. Content owns [living review summaries](../content/README.md#living-review-summaries).
+The single proposal endpoint checks the exact published revision through Content
 for the caller and an anonymous reader before opening the Subject transaction. The command compares that
 observation with the target Subject, Post, revision and language. Compact creation and bulk submissions
-cannot place either article. Adoption requires accepted candidates with distinct languages in the same
+cannot place an introduction. Adoption requires accepted candidates with distinct languages in the same
 whole-slot replacement. A citation grants no Post access. Content still decides disclosure on each read.
 
 ## Subject community quotation candidates

@@ -3348,8 +3348,9 @@ export async function readPostMetadata(
   context: ReadContext,
   revisionId?: RevisionId,
   retain?: RetainContentRead<NativePostMetadata>,
+  subjectScope?: { subjectId: string; placeId: string },
 ): Promise<Anchored<NativePostMetadata | null>> {
-  return readNativePostMetadata(dependencies, threadId, postId, context, revisionId, false, retain);
+  return readNativePostMetadata(dependencies, threadId, postId, context, revisionId, false, retain, subjectScope);
 }
 
 /** Current metadata under the same ancestry rules as the thread's reply list. */
@@ -3371,6 +3372,7 @@ async function readNativePostMetadata(
   revisionId: RevisionId | undefined,
   threadReference: boolean,
   retain?: RetainContentRead<NativePostMetadata>,
+  subjectScope?: { subjectId: string; placeId: string },
 ): Promise<Anchored<NativePostMetadata | null>> {
   if (route(postId) !== route(threadId) || (revisionId !== undefined && route(revisionId) !== route(threadId)))
     return snapshot(dependencies, threadId, context, async () => null);
@@ -3384,7 +3386,7 @@ async function readNativePostMetadata(
         revisionId,
         false,
         undefined,
-        undefined,
+        subjectScope,
         threadReference,
         undefined,
         'post',

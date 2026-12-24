@@ -1,4 +1,3 @@
-import { subjectReviewSummary } from '../../subject/about-selection';
 import { questionListReturn } from '../../threads/publication-return';
 import { SubjectCommunityRealmSettings } from '../../community/subject-community-realm-settings';
 import { contextSubjectAddress } from '../../features/pages/context-subject';
@@ -418,10 +417,6 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
           })}`
         : undefined;
     const currentHref = location.publicHref;
-    const reviewSummary =
-      view === 'reviews' && !deps.reviewPlace && !deps.board && !deps.cursor
-        ? subjectReviewSummary(loaded.page, loaded.overview, locale)
-        : undefined;
     return {
       kind: 'composed' as const,
       href,
@@ -437,7 +432,7 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/$view')({
         literaryReaderType(frame.type, frame.summary?.types),
       reader,
       view,
-      page: reviewSummary ? { ...loaded.page, reviewSummary } : loaded.page,
+      page: loaded.page,
       detailIdentity: view === 'contents' || view === 'editions' ? subjectBody(loaded.overview) : undefined,
       communityQueryKey: communityQuery.queryKey,
       shareCard: loaded.shareCard,

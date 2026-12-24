@@ -10,7 +10,7 @@ import {
   type View,
 } from '@rezics/composition';
 import profileJson from '@rezics/composition/profiles/platform.json';
-import { fromPlainText } from '@rezics/document';
+import { fromMarkdown, fromPlainText } from '@rezics/document';
 import gameGalleryMedia from '../fixtures/game-gallery-media.json';
 import preferences from '../recorded/settings-preferences.json';
 import type { SubjectPageData } from '../../features/pages/page-model';
@@ -36,6 +36,7 @@ import {
 import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { communityAuthor, communityThread, withShowcaseReviewReport } from './subject-community';
+import { authoredHistory } from './thread-history';
 import { authoredReadingPage } from './thread-reading-page';
 import {
   bookFixtureReviewQuery,
@@ -213,6 +214,20 @@ function threadAt(
     reactions: { like: 12 + index, insightful: 3 + index },
     viewerReaction: member ? 'like' : null,
   };
+  if (kind === 'discussion' && subjectId === gameReleases[0]!.id) {
+    const review = threadAt('review', subjectId, false, 0).firstPost;
+    const site = globalThis.location?.origin ?? 'https://rezics.com';
+    return {
+      ...row,
+      title: 'Windows 版遊玩心得',
+      firstPost: {
+        ...row.firstPost,
+        body: fromMarkdown(
+          `十月的[這篇評論](${site}/zh-Hant/posts/${review.id}/revisions/${review.revisionId})談的是 Windows 數位版。玩家喜歡在港邊靜靜探索，也提到沿途變化的環境音效。`,
+        ),
+      },
+    };
+  }
   if (!primary || kind !== 'review') return row;
   const authored = withBookReviewAuthor(row, index + 2);
   const presented = index === 0 ? withShowcaseReviewReport(authored, member) : authored;
@@ -484,7 +499,54 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
     ? { status: 200, ...votes.get(id)!, at: '2026-11-10T12:00:00.000Z' }
     : { status: 404, code: 'not_found' };
 };
+// This release has Reviews and no catalogue introduction property.
+const releaseId = gameReleases[0]!.id;
+const releaseDiscussion = threadAt('discussion', releaseId, false, 0);
+const releasePost = releaseDiscussion.firstPost;
+const releaseReview = threadAt('review', releaseId, false, 0).firstPost;
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/review-summaries/${releaseId}`,
+    story: () => ({
+      status: 200,
+      placeId: PAGE_GLOBAL_CONTEXT,
+      subjectId: releaseId,
+      article: { postId: releasePost.id, revisionId: releasePost.revisionId },
+    }),
+  },
+  ...[releasePost, releaseReview].map((post): FakeRoute => ({
+    method: 'GET',
+    path: `/v1/posts/${post.id}/revisions/${post.revisionId}`,
+    story: () => ({ status: 200, post }),
+  })),
+  {
+    method: 'GET',
+    path: `/v1/posts/${releasePost.id}/revisions`,
+    story: ({ request }) => {
+      const { id, title, authorId, boardId, subjectIds, createdAt } = releaseDiscussion;
+      return {
+        status: 200,
+        ...authoredHistory(
+          request,
+          { id, kind: 'discussion', title, authorId, boardId, subjectIds, createdAt, placeId: PAGE_GLOBAL_CONTEXT },
+          { kind: 'global', id: PAGE_GLOBAL_CONTEXT },
+          releasePost,
+          [releasePost],
+          [
+            {
+              id: authorId,
+              state: 'available',
+              displayName: communityAuthor.displayName,
+              handle: communityAuthor.handle,
+              avatar: null,
+            },
+          ],
+        ),
+      };
+    },
+  },
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/graph$/,

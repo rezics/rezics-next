@@ -2,10 +2,8 @@ import { canonicalLanguageKey } from './language.ts';
 
 export const ABOUT_POST = 'rezics:aboutPost';
 
-export const REVIEW_SUMMARY_POST = 'rezics:reviewSummaryPost';
-
 export function isPostPlacement(property: unknown) {
-  return property === ABOUT_POST || property === REVIEW_SUMMARY_POST;
+  return property === ABOUT_POST;
 }
 
 /** A catalogue value carries the article language independently of the visitor's URL locale. */

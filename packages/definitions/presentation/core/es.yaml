@@ -13,7 +13,6 @@ types:
   schema:Event: 'evento'
 properties:
   rezics:aboutPost: 'Publicación de introducción'
-  rezics:reviewSummaryPost: 'Resumen editorial de reseñas'
   rezics:background: 'Contexto'
   rezics:history: 'Historia'
   rezics:culturalImpact: 'Impacto cultural'
@@ -172,7 +171,6 @@ typeDescriptions:
   schema:Event: 'Un acontecimiento delimitado con identidad propia, distinto de su lugar y sus participantes.'
 propertyDescriptions:
   rezics:aboutPost: 'Pega el enlace a una revisión publicada que mencione esta ficha. Elige el idioma de la publicación.'
-  rezics:reviewSummaryPost: 'Enlaza una versión publicada sobre este tema. Indica en la publicación qué reseñas públicas cubre y cita sus versiones.'
   rezics:background: 'Explica el origen o la creación del tema y cita las fuentes.'
   rezics:history: 'Describe su evolución a lo largo del tiempo y cita las fuentes.'
   rezics:culturalImpact: 'Describe su recepción e influencia con referencias.'

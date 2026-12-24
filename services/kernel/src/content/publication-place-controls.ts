@@ -34,12 +34,24 @@ import {
   ContentIdSchema,
   strictContentSchema,
 } from './schemas.ts';
+import { readReviewSummary, setReviewSummary } from './review-summary.ts';
 import { watchOwner } from './watch-authority.ts';
 
 type Dependencies = ContentCommandDependencies & ContentReadDependencies;
 
 const closed = { additionalProperties: false };
 const params = t.Object({ placeId: ContentIdSchema }, closed);
+const summaryParams = t.Object({ placeId: ContentIdSchema, subjectId: ContentIdSchema }, closed);
+const article = t.Union([t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed), t.Null()]);
+const selectionId = t.Union([ContentIdSchema, t.Null()]);
+const summaryResponse = t.Object(
+  {
+    ...summaryParams.properties,
+    article,
+    management: t.Optional(t.Object({ selectionId, canClear: t.Boolean() }, closed)),
+  },
+  closed,
+);
 const pinParams = t.Object({ placeId: ContentIdSchema, threadId: ContentIdSchema }, closed);
 const query = t.Object({ kind: t.Union([t.Literal('discussion'), t.Literal('review')]) }, closed);
 const interval = t.Integer({ minimum: 0, maximum: 86400 });
@@ -204,6 +216,83 @@ async function controlPolicy(dependencies: Dependencies, selection: PublicationP
 /** A place and discussion purpose select the control policy. Policy identities stay internal. */
 export function publicationPlaceControlRoutes(app: ReturnType<typeof definitionRoutes>, dependencies: Dependencies) {
   return app
+    .get(
+      '/v1/publication-places/:placeId/review-summaries/:subjectId',
+      {
+        params: summaryParams,
+        query: t.Object({ previewPostId: t.Optional(ContentIdSchema) }, closed),
+        response: { 200: withHeaders(summaryResponse, sessionHeader()), ...failures() },
+        detail: {
+          ...privateOperation,
+          operationId: 'publication_place.review_summary',
+          description: 'Resolve the selected Post now. Only a moderator of this place can preview a replacement.',
+          'x-action': 'board:read',
+          security: readSecurity,
+        },
+      },
+      ({ params: target, query, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return controlOperation(() =>
+          admission.run('normal', job, async () => {
+            const context = { actor, deadline: job.deadline };
+            const policy = await controlPolicy(dependencies, { placeId: target.placeId, kind: 'review' }, context);
+            await policy.disclose();
+            const result = await readReviewSummary(dependencies, target, context, query.previewPostId);
+            const final = await policy.disclose();
+            session.record(position(final.anchor));
+            session.record(position(result.anchor));
+            return result.value;
+          }),
+        );
+      },
+    )
+    .put(
+      '/v1/publication-places/:placeId/review-summaries/:subjectId',
+      {
+        params: summaryParams,
+        headers: commandHeaders(),
+        body: strictContentSchema(t.Object({ expectedSelectionId: selectionId, article }, closed)),
+        response: {
+          204: withHeaders(t.Void(), sessionHeader()),
+          ...failures(),
+          412: problemSchema('precondition_failed'),
+        },
+        detail: {
+          ...privateOperation,
+          operationId: 'publication_place.set_review_summary',
+          description: 'Follow future published edits to a previewed Post here, replace it, or clear the selection.',
+          'x-action': 'moderation:takedown',
+          'x-rate-limit': writeRate(),
+          security: accountSecurity,
+        },
+      },
+      ({ params: target, body, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        account(actor);
+        return controlOperation(() =>
+          admission.run('normal', job, async () => {
+            const policy = await controlPolicy(
+              dependencies,
+              { placeId: target.placeId, kind: 'review' },
+              { actor, deadline: job.deadline },
+            );
+            const result = await setReviewSummary(
+              dependencies,
+              target,
+              actor,
+              body,
+              requestContext(request, job.deadline),
+              async () => {
+                await policy.current();
+                await policy.disclose();
+              },
+            );
+            session.record(result);
+            set.status = 204;
+          }),
+        );
+      },
+    )
     .get(
       '/v1/publication-places/:placeId/slow-mode',
       {
