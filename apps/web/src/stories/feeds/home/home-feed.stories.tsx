@@ -154,7 +154,7 @@ export const MemberStreamReturn: Story = {
     const switchStream = async (from: HTMLElement, to: HTMLElement, stream: 'home' | 'following') => {
       const rows = () => [...canvasElement.querySelectorAll('[data-feed-id]')];
       const previous = rows();
-      const sort = canvas.getByRole('button', { name: `${m.sort_page()} ${m.sort_best()}` });
+      const sort = canvas.getByRole('button', { name: `${m.sort_page()} ${m.sort_default()}` });
       const outline = canvasElement.querySelector('[data-home-outline]');
       const held = holdHomeFeedRequest();
       try {
@@ -206,14 +206,14 @@ export const OutlineInteraction: Story = {
     await waitFor(() => expect(context.canvasElement.querySelector('[data-home-outline]')).not.toBeNull());
     const rows = () => Array.from(context.canvasElement.querySelectorAll('[data-feed-id]'));
     const original = rows();
-    const sort = canvas.getByRole('button', { name: `${m.sort_page()} ${m.sort_best()}` });
+    const sort = canvas.getByRole('button', { name: `${m.sort_page()} ${m.sort_default()}` });
     const menu = within(context.canvasElement.ownerDocument.body);
     await userEvent.click(sort);
     await userEvent.click(await menu.findByRole('menuitem', { name: m.rw_collections_title() }));
     await expect(sort).toHaveTextContent(m.rw_collections_title());
     await expect(rows()).toHaveLength(original.length);
     await userEvent.click(sort);
-    await userEvent.click(await menu.findByRole('menuitem', { name: m.sort_best() }));
+    await userEvent.click(await menu.findByRole('menuitem', { name: m.sort_default() }));
     await expect(rows()).toEqual(original);
     const outline = canvas.queryByRole('navigation', { name: m.rw_home_further_down() });
     if (context.globals.viewport?.value === 'desktop1280') await expect(outline).toBeVisible();

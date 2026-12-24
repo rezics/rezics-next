@@ -31,25 +31,26 @@ function toggle<T>(items: T[], value: T) {
 function CollectionPicker({ value, change }: { value: string; change: (value: string) => void }) {
   const { query, items, enabled } = useCollectionOptions();
   const locale = getLocale();
+  const selected = items.find((item) => item.id === value);
   return (
     <div className="grid min-w-0 gap-2">
       <NativeSelect
         className="w-full min-w-0"
+        required
+        aria-invalid={!value}
         aria-label={m.library_collections_heading()}
         value={value}
         onChange={(event) => change(event.currentTarget.value)}
       >
         <NativeSelectOption value="">{m.feeds_choose_collection()}</NativeSelectOption>
-        {value && !items.some((item) => item.id === value) && (
-          <NativeSelectOption value={value}>{m.feeds_selected_collection()}</NativeSelectOption>
-        )}
+        {value && !selected && <NativeSelectOption value={value}>{m.feeds_selected_collection()}</NativeSelectOption>}
         {items.map((item) => (
           <NativeSelectOption key={item.id} value={item.id}>
             {item.title}
           </NativeSelectOption>
         ))}
       </NativeSelect>
-      <div className="flex flex-wrap items-center gap-3 text-xs">
+      <div className="flex flex-wrap items-center gap-3 text-xs wrap-anywhere">
         {enabled && query.isPending && <span role="status">{m.candidate_loading()}</span>}
         {!enabled || query.isError ? <span role="alert">{m.feeds_unavailable()}</span> : null}
         {enabled && query.isSuccess && !items.length && !query.hasNextPage && (
@@ -82,7 +83,7 @@ function CollectionPicker({ value, change }: { value: string; change: (value: st
         </a>
         {value && (
           <a className="underline" href={'/' + locale + '/collections/' + value} target="_blank" rel="noreferrer">
-            {m.feeds_selected_collection()}
+            <bdi>{selected?.title || m.feeds_selected_collection()}</bdi>
           </a>
         )}
       </div>
@@ -159,7 +160,7 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
         if (!open && !busy) close();
       }}
     >
-      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
+      <DialogContent className="max-h-[90dvh] scroll-pb-20 overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
         <DialogTitle className="pe-8 wrap-anywhere">
           {confirm ? removeLabel : mode === 'edit' ? m.feeds_edit() : m.feeds_new()}
         </DialogTitle>
@@ -181,7 +182,7 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
           </div>
         ) : (
           <form
-            className="grid min-w-0 gap-4"
+            className="grid min-w-0 gap-3"
             aria-busy={busy}
             onSubmit={(event) => {
               event.preventDefault();
@@ -210,14 +211,39 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
                 ))}
               </div>
             </fieldset>
-            {!sources.length && <p role="status" className="text-sm">{m.feeds_select_sources()}</p>}
+            {!sources.length && (
+              <p role="status" className="text-sm">
+                {m.feeds_select_sources()}
+              </p>
+            )}
+            {sources.length > 0 && (
+              <fieldset className="min-w-0" disabled={busy}>
+                <legend className="font-medium">{m.feeds_events()}</legend>
+                <div className="flex flex-wrap gap-x-4">
+                  {eventsFor(sources).map((kind) => (
+                    <label key={kind} className={check}>
+                      <Checkbox
+                        checked={events.includes(kind)}
+                        onCheckedChange={() => setEvents(toggle(events, kind))}
+                      />
+                      {eventLabel(kind)}
+                    </label>
+                  ))}
+                </div>
+                {missing.length > 0 && (
+                  <p role="status" className="text-xs text-destructive">
+                    {m.feeds_required()} {missing.map(sourceLabel).join(' · ')}
+                  </p>
+                )}
+              </fieldset>
+            )}
             {options.length > 0 && (
               <details
                 open={scopeOpen}
                 onToggle={(event) => setScopeOpen(event.currentTarget.open)}
                 className="min-w-0 border-s-2 ps-3"
               >
-                <summary className="cursor-pointer py-1 font-medium wrap-anywhere">
+                <summary className="cursor-pointer py-1.5 font-medium wrap-anywhere">
                   {members.length
                     ? m.feeds_from_collection({ sources: members.map(sourceLabel).join(' · ') })
                     : m.feeds_choose_members()}
@@ -240,29 +266,10 @@ export function FeedEditor({ edit, close }: { edit: Edit; close: () => void }) {
                 </fieldset>
               </details>
             )}
-            {members.length > 0 && !collection && (
-              <p role="status" className="text-sm text-destructive">{m.feeds_choose_collection()}</p>
-            )}
-            {sources.length > 0 && (
-              <fieldset className="min-w-0" disabled={busy}>
-                <legend className="font-medium">{m.feeds_events()}</legend>
-                <div className="flex flex-wrap gap-x-4">
-                  {eventsFor(sources).map((kind) => (
-                    <label key={kind} className={check}>
-                      <Checkbox
-                        checked={events.includes(kind)}
-                        onCheckedChange={() => setEvents(toggle(events, kind))}
-                      />
-                      {eventLabel(kind)}
-                    </label>
-                  ))}
-                </div>
-                {missing.length > 0 && (
-                  <p role="status" className="text-xs text-destructive">
-                    {m.feeds_required()} {missing.map(sourceLabel).join(' · ')}
-                  </p>
-                )}
-              </fieldset>
+            {members.length > 0 && !collection && !scopeOpen && (
+              <p role="status" className="text-sm text-destructive">
+                {m.feeds_choose_collection()}
+              </p>
             )}
             <label className={check}>
               <Checkbox disabled={busy} checked={pinned} onCheckedChange={setPinned} />

@@ -35,13 +35,15 @@ import {
   feedPath,
   feedsFor,
   isPreset,
+  preset,
   saveDefinition,
   sourceLabel,
   type Activity,
   type FeedDefinition,
   type FeedSource,
 } from './model';
-import { useFeed, type FeedReturn } from './use-feed';
+import { PageSort, compareDates } from '../features/feed/page-sort';
+import { useFeed, type ActivityOrder, type FeedReturn } from './use-feed';
 
 const icons = {
   channels: Radio,
@@ -76,18 +78,39 @@ function PinFeed({ feed }: { feed: FeedDefinition }) {
   );
 }
 
-function Description({ feed }: { feed: FeedDefinition }) {
+function Description({ feed, linkCollection }: { feed: FeedDefinition; linkCollection?: boolean }) {
   const fromMembers = feed.collectionSources ?? [];
   const fromFollows = feed.sources.filter((kind) => !fromMembers.some((member) => member === kind));
+  if (
+    !linkCollection &&
+    isPreset(feed.id) &&
+    feed.title === preset(feed.id).title &&
+    !fromMembers.length &&
+    feed.sources.length === 1 &&
+    feed.sources[0] === feed.id
+  ) {
+    return (
+      <span className="block text-sm font-normal text-muted-foreground">{feed.events.map(eventLabel).join(' · ')}</span>
+    );
+  }
+  const members = m.feeds_from_collection({ sources: fromMembers.map(sourceLabel).join(' · ') });
   return (
     <span className="block text-sm font-normal text-muted-foreground">
       {fromFollows.length > 0 && (
-        <span>{m.library_following_heading()} · {fromFollows.map(sourceLabel).join(' · ')}</span>
+        <span>
+          {m.library_following_heading()} · {fromFollows.map(sourceLabel).join(' · ')}
+        </span>
       )}
       {fromMembers.length > 0 && (
         <span>
           {fromFollows.length > 0 ? ' + ' : ''}
-          {m.feeds_from_collection({ sources: fromMembers.map(sourceLabel).join(' · ') })}
+          {linkCollection && feed.collectionId ? (
+            <a className="underline underline-offset-2" href={'/' + getLocale() + '/collections/' + feed.collectionId}>
+              {members}
+            </a>
+          ) : (
+            members
+          )}
         </span>
       )}
       <span className="mt-0.5 block text-xs">{feed.events.map(eventLabel).join(' · ')}</span>
@@ -238,19 +261,35 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const list = useRef<HTMLDivElement>(null);
   const [resume, setResume] = useState(() => {
     const entry = feedReturns.get(router);
-    return entry?.key === router.history.location.state.__TSR_key ? entry : undefined;
+    const state = router.history.location.state;
+    const visit = (state as { feedVisit?: string }).feedVisit;
+    return entry && (entry.key === state.__TSR_key || entry.key === visit) ? entry : undefined;
   });
   const { data, query, enabled, active, scope, resumed } = useFeed(feed, false, resume);
+  const [selection, setSelection] = useState<{ scope: string; order: ActivityOrder }>(() => ({
+    scope,
+    order: resume?.scope === scope ? resume.order : 'new',
+  }));
+  const order = selection.scope === scope ? selection.order : 'new';
+  const entries = data?.entries.slice() ?? [];
+  if (order === 'title') {
+    const collator = new Intl.Collator(getLocale(), { numeric: true });
+    entries.sort((a, b) => collator.compare(a.title, b.title));
+  } else if (order === 'oldest') entries.sort((a, b) => compareDates(a.at, b.at, order));
   const owner = JSON.stringify(['feeds', scope, sources]);
   useLayoutEffect(() => {
     const root = list.current;
     if (!root || !data || !resume || !active()) return;
     if (feedReturns.get(router) === resume) feedReturns.delete(router);
-    restoreHistoryReturnFocus(router, 'home-feed', root, owner, (id) =>
-      Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-entry] a')).find(
-        (link) => link.closest<HTMLElement>('[data-entry]')?.dataset.entry === id,
-      ),
-    );
+    restoreHistoryReturnFocus(router, 'home-feed', root, owner, (key) => {
+      const target = Array.from(root.querySelectorAll<HTMLAnchorElement>('[data-entry] a')).find(
+        (link) =>
+          JSON.stringify([link.closest<HTMLElement>('[data-entry]')?.dataset.entry, link.getAttribute('href')]) === key,
+      );
+      const details = target?.closest('details');
+      if (details) details.open = true;
+      return target;
+    });
   }, [router, data, owner, resume]);
 
   function open(event: MouseEvent<HTMLDivElement>) {
@@ -263,19 +302,31 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     const page = query.data.pages.find((page) =>
       sources
         ? page.sources.some((source) => source.kind + source.id === id)
-        : page.entries.some((item) => item.id === id),
+        : page.entries.some(
+            (item) =>
+              item.id === id &&
+              (item.href === href || item.source.href === href || item.also?.some((source) => source.href === href)),
+          ),
     );
-    if (!page || !rememberHistoryReturnFocus(router, 'home-feed', event, owner, { link, key: id })) return;
-    feedReturns.set(router, { key, scope, cursor: page.request });
+    if (
+      !page ||
+      !rememberHistoryReturnFocus(router, 'home-feed', event, owner, { link, key: JSON.stringify([id, href]) })
+    )
+      return;
+    feedReturns.set(router, { key, scope, order, cursor: page.request });
     event.preventDefault();
     void router.navigate({ href });
   }
 
   const changeTab = (value: unknown) => {
+    // A search replacement can remount the timeline. Keep private scope and cursor in memory.
+    const feedVisit = crypto.randomUUID();
+    feedReturns.set(router, { key: feedVisit, scope, order, cursor: query.data?.pages[0]?.request ?? {} });
     void router.navigate({
       to: '/feeds/$feedId',
       params: { feedId: feed.id },
       search: value === 'sources' ? { view: 'sources' } : {},
+      state: (current) => ({ ...current, feedVisit }),
       replace: true,
       resetScroll: false,
     });
@@ -301,15 +352,25 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           <TabsTrigger value="activity">{m.feeds_activity()}</TabsTrigger>
           <TabsTrigger value="sources">{m.feeds_sources()}</TabsTrigger>
         </TabsList>
-        <Button
-          disabled={!enabled || query.isFetching}
-          variant="ghost"
-          size="icon"
-          aria-label={m.library_progress_index_refresh()}
-          onClick={() => void query.refetch()}
-        >
-          <RefreshCw aria-hidden className={query.isFetching ? 'motion-safe:animate-spin' : ''} />
-        </Button>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          {!sources && entries.length > 1 && (
+            <PageSort<ActivityOrder>
+              scope={m.feeds_loaded()}
+              order={order}
+              orders={['new', 'oldest', 'title']}
+              onChange={(order) => setSelection({ scope, order })}
+            />
+          )}
+          <Button
+            disabled={!enabled || query.isFetching}
+            variant="ghost"
+            size="icon"
+            aria-label={m.library_progress_index_refresh()}
+            onClick={() => void query.refetch()}
+          >
+            <RefreshCw aria-hidden className={query.isFetching ? 'motion-safe:animate-spin' : ''} />
+          </Button>
+        </div>
       </div>
       {resumed && (
         <Button
@@ -343,17 +404,17 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
       {data && (
         <>
           <TabsContent value="activity">
+            {!!data.entries.length && (
+              <ol className="divide-y">
+                {entries.map((item) => (
+                  <Entry key={item.id} item={item} />
+                ))}
+              </ol>
+            )}
             {query.hasNextPage && !query.isFetchNextPageError && (
               <p className="py-2 text-sm text-muted-foreground" role="status">
                 {data.entries.length || data.partial || query.isFetching ? m.feeds_window() : m.feeds_more_activity()}
               </p>
-            )}
-            {!!data.entries.length && (
-              <ol className="divide-y">
-                {data.entries.map((item) => (
-                  <Entry key={item.id} item={item} />
-                ))}
-              </ol>
             )}
             {!data.entries.length && empty && (
               <div className="grid justify-items-start gap-3 py-6">
@@ -367,7 +428,9 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
                 ) : (
                   <a
                     className="underline"
-                    href={feed.collectionId ? `/${getLocale()}/collections/${feed.collectionId}` : `/${getLocale()}/search`}
+                    href={
+                      feed.collectionId ? `/${getLocale()}/collections/${feed.collectionId}` : `/${getLocale()}/search`
+                    }
                   >
                     {feed.collectionId ? m.feeds_selected_collection() : m.search_heading()}
                   </a>
@@ -467,13 +530,8 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
                 )}
               </header>
               <div className="mt-2">
-                <Description feed={feed} />
+                <Description feed={feed} linkCollection />
               </div>
-              {feed.collectionId && (
-                <a className="text-sm underline" href={'/' + locale + '/collections/' + feed.collectionId}>
-                  {m.feeds_selected_collection()}
-                </a>
-              )}
               <Timeline feed={feed} sources={sources} />
             </>
           )}

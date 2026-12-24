@@ -183,7 +183,9 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   const sort = canvas.getByRole('button', { name: `${m.sort_page()} ${m.sort_best()}` });
   await userEvent.click(sort);
   await userEvent.click(
-    await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: m.board_sort_new() }),
+    await within(canvasElement.ownerDocument.body).findByRole('menuitem', {
+      name: m.collection_discovery_order_recent(),
+    }),
   );
   await expect(displayOrder().slice(0, 4)).toEqual([0, 2, 3, 11]);
   await userEvent.click(sort);

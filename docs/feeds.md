@@ -58,7 +58,9 @@ sidebar reads up to twelve candidates per population without loading activity. A
 over two additional empty pages. Load more sources to merge their activity into the timeline. Refresh
 rereads the loaded selection. A failed source is marked separately from an empty selection.
 
-Ordering is newest first across loaded sources. The timeline combines recent observations and does not
+Activity starts newest first. Oldest and Title reorder only the merged, loaded events. Additional sources
+can place events anywhere in that list. Switching tabs preserves the choice. Back restores the order and
+the source request containing the opened link for the same reader and definition. The timeline combines recent observations and does not
 provide a complete event archive. Authored and discussion reads request five rows per selected list.
 Released work evidence uses the current public catalogue, bounded inverse links, exact day precision
 and [Hosted chapter selection](../services/kernel/src/content/hosted-catalogue-subject.md). An edit

@@ -1,4 +1,4 @@
-import { PageSort, compareDates, type PageOrder } from '../feed/page-sort';
+import { PageSort, compareDates } from '../feed/page-sort';
 import { useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { saveReadingEntry } from '../../shell/reading-history';
@@ -69,7 +69,8 @@ import {
 } from './home-feed-read';
 
 // Only the last activated entry can return. Keep ordering out of the URL and the native request.
-const returnSort = new WeakMap<object, { key: string; owner: string; order: PageOrder | 'title' }>();
+type StreamOrder = 'default' | 'new' | 'oldest' | 'title';
+const returnSort = new WeakMap<object, { key: string; owner: string; order: StreamOrder }>();
 
 function requestIdentity({ stream, cursor, kind, realmId, ratingQuestionId }: FeedInput) {
   return JSON.stringify([stream, cursor ?? null, kind ?? null, realmId ?? null, ratingQuestionId ?? null]);
@@ -186,7 +187,7 @@ export function HomeFeed({
     if (!selection && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) return false;
     return !selection?.frontierUnavailable && requestIdentity(selection?.input ?? { stream: 'home' }) === requestKey;
   };
-  const [selection, setOrder] = useState<PageOrder | 'title'>('best');
+  const [selection, setOrder] = useState<StreamOrder>('default');
   useLayoutEffect(() => {
     const region = boundary.current;
     const browser = region?.ownerDocument.defaultView;
@@ -217,10 +218,10 @@ export function HomeFeed({
   const hasPreparing = page ? Object.values(page.sources).includes('preparing') : false;
   const hasUnavailable = page ? Object.values(page.sources).includes('unavailable') : false;
   const dated = page?.feedItems.some((item) => item.occurredAt !== null);
-  const order = !dated && (selection === 'new' || selection === 'oldest') ? 'best' : selection;
+  const order = !dated && (selection === 'new' || selection === 'oldest') ? 'default' : selection;
   const items = useMemo(() => {
     if (!page) return [];
-    if (order === 'best') return page.feedItems;
+    if (order === 'default') return page.feedItems;
     if (order === 'title') {
       const collator = new Intl.Collator(locale, { numeric: true });
       return [...page.feedItems].sort((a, b) => collator.compare(homeFeedTitle(a, locale), homeFeedTitle(b, locale)));
@@ -286,8 +287,8 @@ export function HomeFeed({
           onSelect={onSelect}
           sort={
             items.length > 1 ? (
-              <PageSort<PageOrder | 'title'>
-                orders={dated ? ['best', 'new', 'oldest', 'title'] : ['best', 'title']}
+              <PageSort<StreamOrder>
+                orders={dated ? ['default', 'new', 'oldest', 'title'] : ['default', 'title']}
                 order={order}
                 onChange={setOrder}
                 locale={options.locale}
@@ -364,7 +365,10 @@ export function HomeFeed({
                 if (!link || !href || link.origin !== browser.location.origin || !presentation.href) return;
                 if (link.dataset.contentItemLink === 'home-activity' && href !== presentation.href) return;
                 const key = router.history.location.state.__TSR_key;
-                if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link, key: item.id }))
+                if (
+                  !key ||
+                  !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link, key: item.id })
+                )
                   return;
                 returnSort.set(router, { key, owner: returnOwner, order });
                 event.preventDefault();
