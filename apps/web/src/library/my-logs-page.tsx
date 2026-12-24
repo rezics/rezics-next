@@ -1,6 +1,7 @@
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { ResultEmptyState } from '../search/result-empty-state';
-import { ContentItem } from '@rezics/ui/content-item';
+import { ListRow, ListRowControl } from '@rezics/ui/list-row';
+import { ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
@@ -10,6 +11,7 @@ import {
   useMemo,
   useRef,
   useSyncExternalStore,
+  useState,
   type MouseEvent as ReactMouseEvent,
 } from 'react';
 import { Exposure, useOperation } from '../kernel/exposure';
@@ -23,6 +25,7 @@ import {
 } from './history-current-origin';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { PageHeading } from '../shell/page-heading';
 import { fullDateTime } from '../threads/byline';
 import { myLogsSearch, type MyLogsPage } from './my-logs';
@@ -36,7 +39,6 @@ import {
 import { readMyPublishedLogHistoryForViewer, type MyLogsViewerHistory } from './logs-server';
 import { SubjectCover, rowRatio } from './subject-row';
 import { displayLibraryTitle } from './title';
-import { recordedDayLabel } from './private-diary/timeline';
 import {
   clearLogsReturn,
   logsDestinationClick,
@@ -227,6 +229,56 @@ export function MyLogsCurrentViewer({
   );
 }
 
+function LogPreview({ note }: { note: string }) {
+  const preview = useRef<HTMLSpanElement>(null);
+  const [fits, setFits] = useState(false);
+  useLayoutEffect(() => {
+    const node = preview.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(() => {
+      if (node.clientHeight && !node.closest('details[open]') && !node.closest('summary:focus')) {
+        setFits(node.scrollHeight <= node.clientHeight);
+      }
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [note, fits]);
+  if (fits)
+    return (
+      <span
+        ref={preview}
+        dir="auto"
+        className="line-clamp-3 max-w-prose whitespace-pre-wrap text-base leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext]"
+      >
+        {note}
+      </span>
+    );
+  return (
+    <details className="group/note min-w-0">
+      <LibraryDisclosureSummary className="cursor-pointer list-none rounded no-underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+        <span
+          ref={preview}
+          aria-hidden="true"
+          dir="auto"
+          className="line-clamp-3 max-w-prose whitespace-pre-wrap text-base leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext] group-open/note:hidden"
+        >
+          {note}
+        </span>
+        <span className="inline-flex min-h-11 max-w-full items-center whitespace-normal text-start text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <span className="group-open/note:hidden">{m.library_my_logs_full_note()}</span>
+          <span className="hidden group-open/note:inline">{m.library_progress_log_reader_collapse_note()}</span>
+        </span>
+      </LibraryDisclosureSummary>
+      <p
+        dir="auto"
+        className="max-w-prose whitespace-pre-wrap text-base leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext]"
+      >
+        {note}
+      </p>
+    </details>
+  );
+}
+
 function SnapshotDate({ label, value }: { label: string; value: string }) {
   return (
     <span className="[overflow-wrap:anywhere]">
@@ -276,16 +328,24 @@ export function MyLogsPageView({
   const previousCursor = canPrevious ? (windowSnapshot.coordinates.at(-2) ?? null) : null;
   const canNewest = acceptedCurrent && !windowSnapshot.movement && effectiveCursor !== null;
   const canNext = acceptedCurrent && !windowSnapshot.movement && admittedNext !== null;
+  const canRead = useOperation('published_log.read');
   const ratio = rowRatio(page.state === 'loaded' ? page.logs.map((log) => log.subject) : []);
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (page.state !== 'loaded' || !returnSubject || !origin?.isCurrent()) return;
+    if (
+      router &&
+      listRoot.current &&
+      restoreHistoryReturnFocus(router, 'published-logs', listRoot.current, returnSubject)
+    ) {
+      clearLogsReturn();
+      return;
+    }
     const frontier = readLogsReturn(locale, returnSubject);
     if (!frontier || !logsReturnMatchesWindow(frontier, returnCursor ?? null)) return;
     const trigger = logsReturnTrigger(listRoot.current, frontier.logId);
-    if (!trigger) return;
-    trigger.focus();
+    (trigger ?? listHeading.current)?.focus();
     clearLogsReturn();
-  }, [page, locale, returnSubject, returnCursor, origin]);
+  }, [page, locale, returnSubject, returnCursor, origin, router]);
   useEffect(() => {
     if (page.state !== 'loaded' || !windows || !windowAuthorityKey || !windowSnapshot.focusReady) return;
     if (!origin?.isCurrent()) {
@@ -346,7 +406,7 @@ export function MyLogsPageView({
     <article ref={listRoot} className="mx-auto min-w-0 max-w-4xl space-y-5 text-foreground [overflow-wrap:anywhere]">
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-x-5">
-          <PageHeading ref={listHeading} tabIndex={-1}>
+          <PageHeading ref={listHeading} data-history-return-heading tabIndex={-1}>
             {m.library_my_logs_heading()}
           </PageHeading>
           {page.state === 'loaded' ? (
@@ -395,11 +455,7 @@ export function MyLogsPageView({
                 : m.library_my_logs_unavailable()}
           </p>
           {onRetry ? (
-            <Button
-              variant="outline"
-              className="ui-control text-start focus-visible:outline-2"
-              onClick={onRetry}
-            >
+            <Button variant="outline" className="ui-control text-start focus-visible:outline-2" onClick={onRetry}>
               {m.library_my_logs_retry()}
             </Button>
           ) : null}
@@ -408,8 +464,8 @@ export function MyLogsPageView({
         <>
           {page.restarted ? <p role="status">{m.library_my_logs_restarted()}</p> : null}
           {page.logs.length ? (
-            <ol aria-label={m.library_logs_heading()} role="list" className="divide-y divide-border">
-              {page.logs.map((log, index) => {
+            <ol aria-label={m.library_logs_heading()} role="list">
+              {page.logs.map((log) => {
                 const title = log.subject
                   ? displayLibraryTitle(log.subject.label, getLocale())
                   : { text: m.library_subject_unavailable(), lang: undefined };
@@ -419,87 +475,59 @@ export function MyLogsPageView({
                     : log.sessionState === 'abandoned'
                       ? m.library_progress_state_abandoned()
                       : m.library_progress_state_active();
+                const href = `/${locale}/logs/${encodeURIComponent(log.id)}`;
                 return (
-                  <ContentItem
-                    key={log.id}
-                    title={title.text}
-                    {...(title.lang === undefined ? {} : { titleLang: title.lang })}
-                    headingLevel={2}
-                    context={
-                      index === 0 || page.logs[index - 1]!.publishedAt.slice(0, 10) !== log.publishedAt.slice(0, 10) ? (
-                        <p data-log-date-group className="mb-2 text-sm font-semibold">
-                          {recordedDayLabel(log.publishedAt.slice(0, 10), getLocale())}
-                        </p>
-                      ) : null
-                    }
-                    className="[overflow-wrap:anywhere]"
-                    visual={<SubjectCover subject={log.subject} ratio={ratio} />}
-                    state={
-                      <p className="text-sm text-muted-foreground">
+                  <ListRow key={log.id} className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 py-4">
+                    <ListRowControl className="sm:row-span-2">
+                      <SubjectCover subject={log.subject} ratio={ratio} />
+                    </ListRowControl>
+                    <div className="space-y-1.5">
+                      <ContentItemHeading lang={title.lang} className="text-lg font-semibold leading-snug">
+                        {canRead ? (
+                          <ContentItemTitleLink
+                            href={href}
+                            className="underline decoration-muted-foreground/50 underline-offset-4"
+                            data-history-return-key={log.id}
+                            aria-label={m.library_my_logs_read({
+                              title: title.text,
+                              date: fullDateTime(log.publishedAt, locale),
+                            })}
+                            onClick={(event) => {
+                              if (
+                                logsDestinationClick(
+                                  event,
+                                  () => origin?.isCurrent() !== false,
+                                  returnSubject
+                                    ? logsReturnFrontier(locale, returnSubject, returnCursor ?? null, log.id)
+                                    : null,
+                                ) &&
+                                router
+                              ) {
+                                rememberHistoryReturnFocus(router, 'published-logs', event, returnSubject ?? undefined);
+                                event.preventDefault();
+                                void router.navigate({ href: `/logs/${encodeURIComponent(log.id)}` });
+                              }
+                            }}
+                          >
+                            {title.text}
+                          </ContentItemTitleLink>
+                        ) : (
+                          title.text
+                        )}
+                      </ContentItemHeading>
+                      <p className="text-sm">
                         {m.library_logs_session_state()}: {state}
                       </p>
-                    }
-                    metadata={
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 tabular-nums [&>span:first-child]:w-full [&>span:first-child]:text-foreground">
+                      <p className="text-sm text-muted-foreground">
                         <SnapshotDate label={m.library_logs_published()} value={log.publishedAt} />
-                        <SnapshotDate label={m.library_logs_started()} value={log.startedAt} />
-                        {log.completedAt ? (
-                          <SnapshotDate label={m.library_logs_completed()} value={log.completedAt} />
-                        ) : null}
-                      </div>
-                    }
-                    actions={
-                      <Exposure operation="published_log.read">
-                        <a
-                          href={`/${getLocale()}/logs/${encodeURIComponent(log.id)}`}
-                          data-published-log={log.id}
-                          aria-label={m.library_my_logs_read({
-                            title: title.text,
-                            date: fullDateTime(log.publishedAt, getLocale()),
-                          })}
-                          className="ui-control-sm inline-flex items-center text-start text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                          onClick={(event) =>
-                            logsDestinationClick(
-                              event,
-                              () => origin?.isCurrent() !== false,
-                              returnSubject
-                                ? logsReturnFrontier(locale, returnSubject, returnCursor ?? null, log.id)
-                                : null,
-                            )
-                          }
-                        >
-                          {m.library_my_logs_open_log()}
-                        </a>
-                      </Exposure>
-                    }
-                    preview={
-                      log.note ? (
-                        <details className="group/note min-w-0">
-                          <LibraryDisclosureSummary className="cursor-pointer list-none rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
-                            <span
-                              aria-hidden="true"
-                              dir="auto"
-                              className="line-clamp-3 max-w-prose whitespace-pre-wrap text-base leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext] group-open/note:hidden"
-                            >
-                              {log.note}
-                            </span>
-                            <span className="inline-flex min-h-11 max-w-full items-center whitespace-normal text-start text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                              <span className="group-open/note:hidden">{m.library_my_logs_full_note()}</span>
-                              <span className="hidden group-open/note:inline">
-                                {m.library_progress_log_reader_collapse_note()}
-                              </span>
-                            </span>
-                          </LibraryDisclosureSummary>
-                          <p
-                            dir="auto"
-                            className="max-w-prose whitespace-pre-wrap text-base leading-relaxed [overflow-wrap:anywhere] [unicode-bidi:plaintext]"
-                          >
-                            {log.note}
-                          </p>
-                        </details>
-                      ) : null
-                    }
-                  />
+                      </p>
+                    </div>
+                    {log.note ? (
+                      <ListRowControl className="col-span-full sm:col-span-1 sm:col-start-2">
+                        <LogPreview note={log.note} />
+                      </ListRowControl>
+                    ) : null}
+                  </ListRow>
                 );
               })}
             </ol>

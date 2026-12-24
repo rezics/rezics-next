@@ -86,7 +86,7 @@ test('My Logs return keeps the private list frontier on this history entry and r
 
   const open = {} as HTMLAnchorElement;
   const root = {
-    querySelector: (selector: string) => (selector === `a[data-published-log="${logId}"]` ? open : null),
+    querySelector: (selector: string) => (selector === `a[data-history-return-key="${logId}"]` ? open : null),
   };
   expect(logsReturnTrigger(root as never, logId)).toBe(open);
   expect(logsReturnTrigger(root as never, '0192f3a0-6c1e-7b2a-9d4e-000000000099')).toBeNull();

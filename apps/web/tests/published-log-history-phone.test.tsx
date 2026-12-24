@@ -194,17 +194,11 @@ test('Next and Newest keep exact localized opaque destinations, keyboard activat
     expect(rows).toHaveLength(2);
     for (const [index, log] of logs.entries()) {
       const row = rows[index]!;
-      expect([...row.querySelectorAll('time')].map((time) => time.dateTime)).toEqual([
-        log.publishedAt,
-        log.startedAt,
-        ...(log.completedAt ? [log.completedAt] : []),
-      ]);
+      expect([...row.querySelectorAll('time')].map((time) => time.dateTime)).toEqual([log.publishedAt]);
       expect(row.querySelector('details > p')?.textContent).toBe(log.note);
       const state =
         log.sessionState === 'completed' ? m.library_progress_state_completed() : m.library_progress_state_active();
-      expect(row.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
-        `${m.library_logs_session_state()}: ${state}`,
-      );
+      expect(row.querySelector('p')?.textContent).toBe(`${m.library_logs_session_state()}: ${state}`);
       expect([...row.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
         `/fr/logs/${encodeURIComponent(log.id)}`,
       ]);
@@ -218,7 +212,7 @@ test('Next and Newest keep exact localized opaque destinations, keyboard activat
     }
     const details = rows[1]!.querySelector('details')!;
     rows[1]!.querySelector<HTMLElement>('a')!.focus();
-    await act(async () => user.tab({ shift: true }));
+    await act(async () => user.tab());
     expect(document.activeElement).toBe(details.querySelector('summary'));
     await act(async () => user.click(details.querySelector('summary')!));
     await page.show({ ...loaded, state: 'loaded', logs: [logs[1]!, logs[0]!] });
