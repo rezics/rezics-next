@@ -7,6 +7,11 @@ export interface Summary {
   count: number;
   source: string;
   size: number;
+  edited: boolean;
+  excerpt: boolean;
+  originals: number;
+  current?: number;
+  savedAt?: number;
 }
 export interface RecordItem extends Summary {
   item: ConversationImport;
@@ -30,6 +35,10 @@ export async function identify(item: ConversationImport): Promise<RecordItem> {
     id: await digest(bytes),
     title: conversation.title,
     count: conversation.messages.length,
+    current: conversation.messages.findIndex((message) => message.id === currentId) + 1 || undefined,
+    edited: !!conversation.edited,
+    excerpt: !!conversation.excerpt,
+    originals: media.length,
     source: conversation.source?.trim() || 'Source unavailable',
     size: size + bytes.byteLength,
     item,
@@ -68,10 +77,27 @@ async function transaction<T>(mode: IDBTransactionMode, run: (tx: IDBTransaction
   }
 }
 
+export function newestFirst(a: Summary, b: Summary) {
+  return (b.savedAt ?? 0) - (a.savedAt ?? 0);
+}
+
+export function recordDetails(row: Summary) {
+  return [
+    row.source,
+    row.count + (row.count === 1 ? ' message' : ' messages'),
+    row.excerpt && 'Excerpt',
+    row.edited && 'Edited',
+    row.current && row.current !== row.count && 'Current #' + row.current,
+    row.originals && row.originals + (row.originals === 1 ? ' original file' : ' original files'),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+}
+
 export function listSaved(): Promise<Summary[]> {
   return transaction('readonly', (tx) => {
     const request = tx.objectStore('summaries').getAll();
-    return () => request.result;
+    return () => request.result.sort(newestFirst);
   });
 }
 

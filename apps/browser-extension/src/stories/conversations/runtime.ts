@@ -1,7 +1,7 @@
 import { readConversations } from '@rezics/conversation-export';
 import { bundle } from '../../bundle';
 import type { ConversationServices } from '../../conversation-services';
-import { identify, type RecordItem } from '../../library-store';
+import { identify, newestFirst, type RecordItem } from '../../library-store';
 import { studioAccessDeclined } from '../../studio';
 import { fieldLog, notebook, sampleFiles, takeout } from './records';
 
@@ -36,7 +36,7 @@ export function createConversations(record: (message: string) => void, options: 
 
   return {
     async listSaved() {
-      return Array.from((await device()).values(), ({ item, ...summary }) => summary);
+      return Array.from((await device()).values(), ({ item, ...summary }) => summary).sort(newestFirst);
     },
     async loadSaved(id) {
       const row = (await device()).get(id);
@@ -47,7 +47,6 @@ export function createConversations(record: (message: string) => void, options: 
       const saved = await device();
       for (const row of add) saved.set(row.id, structuredClone(row));
       for (const id of remove) saved.delete(id);
-      record('Saved conversations on this device · ' + saved.size);
     },
     takeSavedId() {
       const id = requested;

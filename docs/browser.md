@@ -40,8 +40,10 @@ The [script guide](../apps/browser-scripts/README.md) covers community releases,
 2. Drop files into Connect. The [archive reader](../packages/conversation-export/README.md) reads
    only bounded local data. It reports incomplete imports and does not fetch linked media. Select
    one item for review or filter by title or source. Complete imports are temporary until you
-   choose **Keep locally**. Reopening the same record with the same branch and media skips duplicates.
-   Different snapshots remain independent. Local data is readable by anyone using the browser profile.
+   select them, open **Manage** and keep them locally. Reopening the same record with the same
+   branch and media skips duplicates. Different snapshots remain independent. Temporary imports
+   appear first, followed by the most recently saved records. Local data is readable by anyone
+   using the browser profile.
 3. Open an item. If the provider identifies a current message, Connect starts with the path
    to that message. Otherwise it starts with the entire record. Choose **Entire conversation**
    for every branch. **Use** beside any message selects just that message, its exchange with
@@ -54,8 +56,10 @@ The [script guide](../apps/browser-scripts/README.md) covers community releases,
    **Print / PDF** prints the complete Markdown copy through the browser print dialog.
    Keep the native format for future work. Original media requires a separate ZIP action.
    It can contain personal metadata and is excluded after redaction or anonymization.
-   Batch export uses complete selected records. To bundle excerpts, save and select the
-   individual reviewed copies first. Unavailable data cannot be recovered by switching formats.
+   **Keep copy locally** saves the reviewed version. Choose **Show in Conversations** to
+   find that exact row. Excerpts, edits and original files are marked in the list.
+   Batch export uses complete selected records. To bundle excerpts, select the individual
+   saved copies. Unavailable data cannot be recovered by switching formats.
 5. **Open in Studio** shows the destination. **Cancel** returns to the copy. **Send reviewed JSON**
    requests access to the configured Web origin. After confirmation Connect
    opens the new conversation form, checks the exact URL, and passes the reviewed JSON to that
@@ -63,6 +67,11 @@ The [script guide](../apps/browser-scripts/README.md) covers community releases,
    import the saved JSON manually. Check the working copy before saving it privately. The
    original archive, media files and private branch history stay on the device. Only Studio
    offers publication, with a fresh preview and permission confirmation.
+
+Selections persist across pages and searches. **Select all** applies to all matching records.
+**Manage** lists the entire selection, including records outside the current search. Check the
+titles before exporting or removing records. Discarding a temporary import affects only that
+view. Deleting a saved record removes it and its files from the browser profile.
 
 Studio also reads local archives directly, selecting one exchange at a time. The same text
 writers are available to [CLI and MCP hosts](../examples/conversations/README.md).

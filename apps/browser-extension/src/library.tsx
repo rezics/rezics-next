@@ -1,11 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Archive, ArrowRight, ClipboardPaste, FileUp, HardDrive, RefreshCw, Search, Trash2 } from 'lucide-react';
+import {
+  Archive,
+  ArrowLeft,
+  ArrowRight,
+  ClipboardPaste,
+  FileUp,
+  HardDrive,
+  RefreshCw,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
 import type { ConversationFormat, ConversationImport } from '@rezics/conversation-export';
-import { identify, type Summary, type RecordItem } from './library-store';
+import { identify, recordDetails, type Summary, type RecordItem } from './library-store';
 import { useConversations } from './conversation-services';
 import { formats } from './bundle';
 import { Check, Choice, Pager, Warnings, toggle } from './controls';
@@ -167,12 +178,23 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
   const [query, search] = useState('');
   const [offset, page] = useState(0);
   const [selected, choose] = useState(new Set<string>());
+  const [managing, showSelected] = useState(false);
+  const [selectedOffset, selectedPage] = useState(0);
+  const manageButton = useRef<HTMLButtonElement>(null);
+  const compareButton = useRef<HTMLButtonElement>(null);
+  const removeButton = useRef<HTMLButtonElement>(null);
+  const listEntry = useRef<HTMLButtonElement>(null);
+  const listTitle = useRef<HTMLHeadingElement>(null);
+  const problem = useRef<HTMLParagraphElement>(null);
+  function changeSelection(ids: Set<string>) {
+    fail('');
+    confirm(false);
+    choose(ids);
+    if (!ids.size) showSelected(false);
+  }
   const [importing, showImport] = useState(false);
   const [returnId, setReturnId] = useState('');
   const [visit, open] = useState(initialVisit);
-  useEffect(() => {
-    if (!visit) setReturnId('');
-  }, [visit]);
   const [format, setFormat] = useState<ConversationFormat>('json');
   const [media, include] = useState(false);
   useEffect(() => include(false), [selected]);
@@ -180,10 +202,30 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
   const current = useRef<AbortController | null>(null);
   const saved = new Set(local.map((row) => row.id));
   const rows = new Map<string, Summary>([...session, ...local.map((row) => [row.id, row] as const)]);
-  const filtered = Array.from(rows.values()).filter((r) =>
-    (r.title + ' ' + r.source).toLowerCase().includes(query.trim().toLowerCase()),
-  );
-  const start = offset >= filtered.length ? 0 : offset;
+  const term = query.trim().toLowerCase();
+  const match = (row: Summary) => (row.title + ' ' + row.source).toLowerCase().includes(term);
+  const matches = Array.from(rows.values()).filter(match);
+  const picked = [...selected].map((id) => rows.get(id)!);
+  const temporary = picked.filter((row) => session.has(row.id));
+  const stored = picked.filter((row) => saved.has(row.id));
+  const filtered = managing ? picked : matches;
+  const matchingCount = matches.filter((row) => selected.has(row.id)).length;
+  const outside = selected.size - matchingCount;
+  const position = managing ? selectedOffset : offset;
+  const setPosition = managing ? selectedPage : page;
+  const index = returnId && !visit ? filtered.findIndex((row) => row.id === returnId) : -1;
+  const firstRow = index >= 0 ? index : Math.min(position, Math.max(0, filtered.length - 1));
+  const start = Math.floor(firstRow / 25) * 25;
+  useLayoutEffect(() => {
+    if (error) problem.current?.focus();
+  }, [error]);
+  useLayoutEffect(() => {
+    if (!visit && returnId) {
+      setPosition(start);
+      listEntry.current?.focus();
+      setReturnId('');
+    }
+  }, [visit, returnId, setPosition, start]);
   async function act(operation: (signal: AbortSignal) => Promise<void>, cancelable = false) {
     if (current.current) return;
     const control = new AbortController();
@@ -207,20 +249,38 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
     setLocal(all);
     const ids = new Set(all.map((s) => s.id));
     setSession((old) => new Map([...old].filter(([id]) => !ids.has(id))));
-    choose(new Set());
+    changeSelection(new Set());
   }
   useEffect(() => {
     void act(async () => {
       await refresh();
       const id = takeSavedId();
-      if (id) open({ type: 'review', item: await loadSaved(id) });
+      if (id) {
+        const item = await loadSaved(id);
+        setReturnId(id);
+        open({ type: 'review', item });
+      }
     });
     return () => current.current?.abort();
   }, []);
   async function save(items: RecordItem[]) {
-    await updateSaved(items, []);
-    await refresh();
+    const additions = items.map((row) => ({ ...row, savedAt: Date.now() }));
+    await updateSaved(additions, []);
+    const ids = new Set(additions.map((row) => row.id));
+    const summaries = additions.map(({ item, ...row }) => row);
+    setLocal((old) => [...summaries, ...old.filter((row) => !ids.has(row.id))]);
+    setSession((old) => new Map([...old].filter(([id]) => !ids.has(id))));
     say('Saved on this device.');
+  }
+  async function saveCopy(item: ConversationImport) {
+    const row = await identify(item);
+    await save([row]);
+    return () => {
+      if (!match(row)) search('');
+      showSelected(false);
+      setReturnId(row.id);
+      open(undefined);
+    };
   }
   async function get(id: string) {
     return session.get(id)?.item ?? loadSaved(id);
@@ -248,10 +308,12 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
       if (!data.items.length) throw new Error('No supported conversations found. Check the export guide.');
       const next = new Map(session);
       let duplicates = 0;
+      let lastId = '';
       let size = Array.from(next.values()).reduce((n, r) => n + r.size, 0);
       for (const item of data.items) {
         signal.throwIfAborted();
         const row = await identify(item);
+        lastId = row.id;
         if (next.has(row.id) || saved.has(row.id)) {
           duplicates++;
           continue;
@@ -262,28 +324,62 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
         next.set(row.id, row);
       }
       setSession(next);
+      showImport(false);
       search('');
       page(0);
-      choose(new Set());
+      changeSelection(new Set());
       say(data.items.length - duplicates + ' imported · ' + duplicates + ' already here');
-      if (data.items.length === 1 && !data.warnings.length) open({ type: 'review', item: data.items[0]! });
+      if (data.items.length > 1 || data.warnings.length) requestAnimationFrame(() => listTitle.current?.focus());
+      if (data.items.length === 1 && !data.warnings.length) {
+        setReturnId(lastId);
+        open({ type: 'review', item: data.items[0]! });
+      }
     }, true);
   }
+  function compare() {
+    void act(async (signal) => open({ type: 'compare', items: await takeSelection(signal) }));
+  }
+
+  async function removeSelection() {
+    // A matching temporary import might have been saved separately in another tab.
+    if (stored.length) {
+      try {
+        await updateSaved(
+          [],
+          stored.map((row) => row.id),
+        );
+      } catch {
+        throw new Error('Couldn’t delete the saved records. Your selection is still here. Try Remove again.');
+      }
+    }
+    setLocal(local.filter((row) => !selected.has(row.id)));
+    setSession(new Map([...session].filter(([id]) => !selected.has(id))));
+    changeSelection(new Set());
+    say(stored.length ? 'Removed from this device.' : 'Temporary imports discarded.');
+    requestAnimationFrame(() => listTitle.current?.focus());
+  }
+  function cancelRemoval() {
+    confirm(false);
+    requestAnimationFrame(() => removeButton.current?.focus());
+  }
+  function leaveSelection(clear = false) {
+    fail('');
+    confirm(false);
+    showSelected(false);
+    if (clear) choose(new Set());
+    requestAnimationFrame(() => (clear ? listTitle.current : manageButton.current)?.focus());
+  }
   if (visit?.type === 'review')
-    return (
-      <Review
-        initial={visit.item}
-        start={visit.start}
-        back={() => open(undefined)}
-        save={async (item) => save([await identify(item)])}
-      />
-    );
+    return <Review initial={visit.item} start={visit.start} back={() => open(undefined)} save={saveCopy} />;
   if (visit?.type === 'compare')
     return (
       <Comparison
         items={visit.items}
-        back={() => open(undefined)}
-        save={async (item) => save([await identify(item)])}
+        back={() => {
+          open(undefined);
+          requestAnimationFrame(() => (compareButton.current ?? listTitle.current)?.focus());
+        }}
+        save={saveCopy}
       />
     );
   return (
@@ -298,12 +394,31 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
           )}
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
-      {status && <p role="status">{status}</p>}
-      <Warnings items={warnings} />
-      <fieldset disabled={busy} className="stack min-w-0">
-        <div className="row">
-          <h2 className="grow">Conversations · {filtered.length}</h2>
+      {error && (
+        <p ref={problem} tabIndex={-1} role="alert">
+          {error}
+        </p>
+      )}
+      {!managing && (
+        <>
+          {status && <p role="status">{status}</p>}
+          <Warnings items={warnings} />
+        </>
+      )}
+      <fieldset
+        disabled={busy}
+        className="stack min-w-0"
+        onKeyDown={(e) => {
+          if (managing && e.key === 'Escape' && !busy) {
+            if (confirmRemove) cancelRemoval();
+            else leaveSelection();
+          }
+        }}
+      >
+        <div className="row" hidden={managing}>
+          <h2 ref={listTitle} tabIndex={-1} className="grow">
+            Conversations · {matches.length}
+          </h2>
           {!!rows.size && (
             <Button size="sm" variant="outline" aria-expanded={importing} onClick={() => showImport(!importing)}>
               Import
@@ -318,141 +433,200 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
             <RefreshCw />
           </Button>
         </div>
-        <div hidden={!!rows.size && !importing}>
+        <div hidden={managing || (!!rows.size && !importing)}>
           <ImportBox read={read} busy={busy} />
         </div>
         {!rows.size && <p>Imported conversations appear here. Choose which ones to keep after closing Connect.</p>}
         {!!rows.size && (
           <>
-            <label className="search">
-              <Search size={16} />
-              <Input
-                type="search"
-                aria-label="Search by title or source"
-                placeholder="Search by title or source"
-                value={query}
-                onChange={(e) => {
-                  search(e.target.value);
-                  page(0);
-                  choose(new Set());
-                  confirm(false);
-                }}
-              />
-            </label>
-            {!!filtered.length && (
-              <div className="row justify-between">
-                <Check
-                  checked={filtered.length === selected.size}
-                  set={(yes) => {
-                    choose(new Set(yes ? filtered.map((r) => r.id) : []));
-                    confirm(false);
-                  }}
-                >
-                  {filtered.length === 1 ? 'Select conversation' : 'Select all ' + filtered.length}
-                </Check>
-                {!!selected.size && <small>{selected.size} selected</small>}
-              </div>
-            )}
-            {!!selected.size && (
-              <section className="box stack">
-                <NativeDisclosure label="Export complete conversations">
-                  <div className="stack">
-                    <p>
-                      Includes all messages and original metadata. Open one conversation to redact or select a branch.
-                    </p>
-                    <Choice label="Bundle format" options={formats} value={format} set={setFormat} />
-                    <Check checked={media} set={include}>
-                      Include original media where available
-                    </Check>
-                    <Button
-                      onClick={() =>
-                        void act(async (signal) => {
-                          const items = await takeSelection(signal);
-                          signal.throwIfAborted();
-                          download(
-                            'conversations.zip',
-                            await bundleFiles({ type: 'bundle', items, format, media }, signal),
-                          );
-                        }, true)
+            {!managing && (
+              <>
+                <label className="search">
+                  <Search size={16} />
+                  <Input
+                    type="search"
+                    aria-label="Search by title or source"
+                    placeholder="Search by title or source"
+                    value={query}
+                    onChange={(e) => {
+                      search(e.target.value);
+                      page(0);
+                    }}
+                  />
+                </label>
+                {matches.length > 1 && (
+                  <Check
+                    checked={matches.length === matchingCount}
+                    set={(yes) => {
+                      const ids = new Set(selected);
+                      for (const row of matches) {
+                        if (yes) ids.add(row.id);
+                        else ids.delete(row.id);
                       }
-                    >
-                      <Archive />
-                      Export ZIP
-                    </Button>
-                  </div>
-                </NativeDisclosure>
-                <div className="row">
-                  {[...selected].some((id) => session.has(id)) && (
-                    <Button
-                      variant="outline"
-                      onClick={() => void act(() => save([...selected].flatMap((id) => session.get(id) ?? [])))}
-                    >
-                      <HardDrive />
-                      Keep locally
-                    </Button>
-                  )}
-                  {selected.size === 2 && (
-                    <Button
-                      variant="outline"
-                      onClick={() =>
-                        void act(async (signal) => open({ type: 'compare', items: await takeSelection(signal) }))
-                      }
-                    >
-                      Compare
-                    </Button>
-                  )}
-                  <Button variant="ghost" onClick={() => confirm(!confirmRemove)}>
-                    <Trash2 />
-                    Remove
-                  </Button>
-                </div>
-                {confirmRemove && (
-                  <>
-                    <p>
-                      Delete {selected.size} selected conversations and their media from this browser profile and this
-                      view?
-                    </p>
+                      changeSelection(ids);
+                    }}
+                  >
+                    Select all {matches.length}
+                    {term && ' matches'}
+                  </Check>
+                )}
+                {!!selected.size && (
+                  <div className="row record-actions">
+                    <div className="grow" role="status">
+                      <strong>{selected.size} selected</strong>
+                      {outside > 0 && <small>{outside} outside search</small>}
+                    </div>
                     <div className="row">
+                      {selected.size === 2 && (
+                        <Button size="sm" variant="outline" ref={compareButton} onClick={compare}>
+                          Compare
+                        </Button>
+                      )}
                       <Button
-                        variant="destructive"
-                        onClick={() =>
-                          void act(async () => {
-                            await updateSaved([], Array.from(selected));
-                            setSession(new Map([...session].filter(([id]) => !selected.has(id))));
-                            await refresh();
-                            say('Removed from this device.');
-                          })
-                        }
+                        size="sm"
+                        ref={manageButton}
+                        onClick={() => {
+                          selectedPage(0);
+                          showSelected(true);
+                          window.scrollTo(0, 0);
+                        }}
                       >
-                        Delete selected
+                        Manage
                       </Button>
-                      <Button variant="outline" onClick={() => confirm(false)}>
-                        Cancel
+                      <Button
+                        size="icon-sm"
+                        variant="ghost"
+                        aria-label="Clear selection"
+                        title="Clear selection"
+                        onClick={() => leaveSelection(true)}
+                      >
+                        <X />
                       </Button>
                     </div>
+                  </div>
+                )}
+              </>
+            )}
+            {managing && (
+              <section className="stack record-management">
+                <div className="row">
+                  <Button autoFocus={!returnId} size="sm" variant="ghost" onClick={() => leaveSelection()}>
+                    <ArrowLeft /> List
+                  </Button>
+                  <h2 className="grow">{selected.size} selected</h2>
+                  <Button size="sm" variant="ghost" aria-label="Clear selection" onClick={() => leaveSelection(true)}>
+                    Clear
+                  </Button>
+                </div>
+                {confirmRemove ? (
+                  <div className="stack box">
+                    {!!stored.length && (
+                      <p>
+                        Delete {stored.length} saved {stored.length === 1 ? 'conversation' : 'conversations'} and any
+                        original files from this browser profile?
+                      </p>
+                    )}
+                    {!!temporary.length && (
+                      <p>
+                        Discard {temporary.length} temporary {temporary.length === 1 ? 'import' : 'imports'} from this
+                        view?
+                      </p>
+                    )}
+                    <div className="row">
+                      <Button autoFocus variant="outline" onClick={cancelRemoval}>
+                        Cancel
+                      </Button>
+                      <Button variant="destructive" onClick={() => void act(removeSelection)}>
+                        {stored.length
+                          ? temporary.length
+                            ? 'Delete and discard'
+                            : 'Delete saved'
+                          : 'Discard temporary'}
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="row record-changes">
+                      {!!temporary.length && (
+                        <Button
+                          variant="outline"
+                          onClick={() =>
+                            void act(async () => {
+                              await save(temporary.map((row) => session.get(row.id)!));
+                              if (!temporary.some(match)) search('');
+                              changeSelection(new Set());
+                              setReturnId((temporary.find(match) ?? temporary[0]!).id);
+                            })
+                          }
+                        >
+                          <HardDrive />
+                          Keep {temporary.length} locally
+                        </Button>
+                      )}
+                      {selected.size === 2 && (
+                        <Button variant="outline" ref={compareButton} onClick={compare}>
+                          Compare
+                        </Button>
+                      )}
+                      <Button ref={removeButton} variant="ghost" onClick={() => confirm(true)}>
+                        <Trash2 />
+                        Remove
+                      </Button>
+                    </div>
+                    <NativeDisclosure className="record-export" label="Export complete conversations">
+                      <div className="stack">
+                        <p>
+                          Includes all messages, branches and metadata in each selected record. Open a record first to
+                          make a redacted copy or excerpt.
+                        </p>
+                        <Choice label="Bundle format" options={formats} value={format} set={setFormat} />
+                        <Check checked={media} set={include}>
+                          Include original files where available
+                        </Check>
+                        <Button
+                          onClick={() =>
+                            void act(async (signal) => {
+                              const items = await takeSelection(signal);
+                              signal.throwIfAborted();
+                              download(
+                                'conversations.zip',
+                                await bundleFiles({ type: 'bundle', items, format, media }, signal),
+                              );
+                            }, true)
+                          }
+                        >
+                          <Archive />
+                          Export ZIP
+                        </Button>
+                      </div>
+                    </NativeDisclosure>
                   </>
                 )}
               </section>
             )}
             <div>
               {filtered.slice(start, start + 25).map((row) => (
-                <div className="listing" key={row.id}>
+                <div className="listing record-row" data-selected={selected.has(row.id)} key={row.id}>
                   <Check
                     checked={selected.has(row.id)}
                     set={() => {
-                      choose(toggle(selected, row.id));
-                      confirm(false);
+                      if (managing && selected.size === 1) leaveSelection(true);
+                      else changeSelection(toggle(selected, row.id));
                     }}
                   >
-                    <span className="sr-only">Select {row.title}</span>
+                    <span className="sr-only">
+                      Select {row.title} · {recordDetails(row)} · {saved.has(row.id) ? 'Saved' : 'Temporary'}
+                    </span>
                   </Check>
                   <Button
                     variant="ghost"
                     className="entry"
-                    autoFocus={returnId === row.id}
+                    ref={returnId === row.id ? listEntry : undefined}
                     onClick={() =>
                       void act(async () => {
                         const item = await get(row.id);
+                        confirm(false);
                         setReturnId(row.id);
                         open({ type: 'review', item });
                       })
@@ -461,8 +635,7 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
                     <span className="min-w-0">
                       <strong dir="auto">{row.title}</strong>
                       <small>
-                        {row.source} · {row.count} {row.count === 1 ? 'message' : 'messages'} ·{' '}
-                        {saved.has(row.id) ? 'Saved' : 'Temporary'}
+                        {recordDetails(row)} · {saved.has(row.id) ? 'Saved' : 'Temporary'}
                       </small>
                     </span>
                     <ArrowRight />
@@ -471,7 +644,14 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
               ))}
               {!filtered.length && <p>No matching titles or sources.</p>}
             </div>
-            <Pager start={start} set={page} count={filtered.length} />
+            <Pager
+              start={start}
+              set={(next) => {
+                setPosition(next);
+                setReturnId(filtered[next]!.id);
+              }}
+              count={filtered.length}
+            />
           </>
         )}
       </fieldset>
