@@ -2,7 +2,7 @@
 
 import { ExternalLink, Play } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { MediaButton } from './media-viewer';
+import { Button } from '../shadcn/button';
 import { MediaPlaybackControls, type PlaybackLabels } from './media-playback-controls';
 import { mountYouTube, type VideoStatus, type YouTubePlayback } from './gallery-youtube';
 import { cn } from '../utils';
@@ -22,7 +22,7 @@ function WatchLink({ url, label }: { url: string; label: string }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer"
-      className="ui-control-sm inline-flex items-center gap-1.5 rounded-md px-2 text-sm text-current underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+      className="ui-control-sm inline-flex items-center gap-1.5 rounded-md px-2 text-sm text-current hover:bg-current/10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
     >
       {label}
       <ExternalLink aria-hidden="true" className="size-4 shrink-0" />
@@ -68,7 +68,7 @@ function VideoFrame({
         className={cn(
           'relative grid min-h-[200px] min-w-0 place-items-center overflow-auto',
           state === 'external' || state === 'failed' ? 'bg-muted' : 'bg-black text-white',
-          stage ? 'flex-1' : 'aspect-video',
+          stage ? 'flex-1' : 'aspect-video w-full',
         )}
       >
         {children}
@@ -193,16 +193,18 @@ function YouTubePlayer({
           <p role="status" className="text-sm text-muted-foreground">
             {messages.videoUnavailable}
           </p>
-          <MediaButton
+          <Button
             ref={action}
-            className="w-auto px-3 text-sm underline underline-offset-4"
+            type="button"
+            variant="outline"
+            className="ui-control bg-background"
             onClick={() => {
               restoreFocus.current = document.activeElement === action.current;
               setState('loading');
             }}
           >
             {messages.retry}
-          </MediaButton>
+          </Button>
         </div>
       ) : (
         <>

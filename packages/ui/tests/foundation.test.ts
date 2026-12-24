@@ -12,6 +12,8 @@ test('text tokens meet WCAG AA in both themes and the logo red stays a visible m
     ['muted-foreground', 'background'],
     ['muted-foreground', 'card'],
     ['muted-foreground', 'muted'],
+    ['destination', 'background'],
+    ['destination', 'muted'],
     ['primary', 'background'],
     ['primary', 'card'],
     ['primary-foreground', 'primary'],

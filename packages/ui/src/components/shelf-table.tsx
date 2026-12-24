@@ -174,7 +174,7 @@ export function ShelfTable({
                     <>
                       {row.href ? (
                         <a
-                          className="ui-touch-target font-medium underline-offset-4 hover:underline"
+                          className={`ui-touch-target rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${row.selectable ? '' : 'text-destination hover:bg-accent'}`}
                           href={row.href}
                           lang={row.titleLang}
                           onClick={

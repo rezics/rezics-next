@@ -45,6 +45,35 @@ second “View all” link. Keep independent actions like writing a review separ
 push the rest of the page away, let readers scroll inside the preview, reach every item by keyboard or
 touch and open the full page from the heading. A short preview needs no extra scroll container.
 
+### Interaction cues
+
+Let readers predict the result before touching a target. Compare the same controls in
+[Edition identifiers](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--edition-identifiers)
+and [Inline review](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--inline-review).
+
+- Underline a link inside a sentence, a credit or a help message at rest. Keep the line clear of the glyphs.
+  Use `text-destination` to separate a destination from surrounding facts. Avoid global anchor rules.
+- Link a section heading with `ContentSectionTitleLink`. Its end chevron signals another destination.
+  For a linked title in a table, pair weight with destination color. A selectable row uses its checkbox
+  and selection state. Use the shared overlay on a whole clickable row. Keep independent actions above it.
+- A menu item, button or selectable option uses the control’s own hit area, focus and state feedback.
+  Apply hover to the actual target. Keep selection and keyboard focus recognizable independently.
+- A summary or accordion opens in place. Show a changing chevron or an explicit state label and keep
+  the summary stable. Leave inline links in the expanded text readable as links.
+
+Align the most useful comparison first, such as years beside repeated titles. Set supporting facts in
+quieter type and keep codes in monospace. Give repeated actions a consistent edge. When a phone cannot
+fit a column, move it below the corresponding title across the list. Check the longest translated label
+and the expanded state with the same records.
+
+### Comparing identifiers
+
+Use the [shared identifier](../../packages/ui/README.md#identifiers) where a reader must distinguish or
+copy disclosed records. Keep names and recognizable slugs readable. Show enough of an opaque identifier
+to distinguish nearby records even when they share a prefix. Let readers inspect the exact value and copy
+it independently. Show the full value upfront when a decision depends on verifying it. An abbreviated
+label is only for display. Use the original value for navigation, selection and writes.
+
 ### Resource link previews
 
 Help people decide whether to follow a link without losing their place. For account avatars, Realm and Zone

@@ -17,7 +17,7 @@ Add interactions to the relevant story and extend the selection when a new file 
 
 Tests run in a private network namespace that holds only loopback, so changes to the host's network interfaces cannot interrupt browser requests. Run one test file with `bun run test <file>` to use the same isolation. Run `bun run test:stories:slow-frames` after changing a story or an editor or overlay component: it delays every animation frame by 400 ms, which reproduces the failures a loaded host causes.
 
-The logo red (`--brand`) marks identity and never colors text or controls. Colored text and actions use the official Neutral `--primary`. Source Serif 4 sets the cover placeholder's title and Work titles marked inside documents; titles in rows, cards and page headings use Manrope. Fonts are self-hosted, with locale CJK fallbacks, and theme selection belongs on `<html>` without a script: `.dark` or `.light` is explicit, and no class follows the system preference. Mark the logo with `fill-brand` or `stroke-brand`, never `text-brand`.
+The logo red (`--brand`) marks identity and never colors text or controls. Use Neutral `--primary` for primary actions. Reserve `text-destination` for navigational cues alongside weight, an underline or an icon. Source Serif 4 sets the cover placeholder's title and Work titles marked inside documents; titles in rows, cards and page headings use Manrope. Fonts are self-hosted, with locale CJK fallbacks, and theme selection belongs on `<html>` without a script: `.dark` or `.light` is explicit, and no class follows the system preference. Mark the logo with `fill-brand` or `stroke-brand`, never `text-brand`.
 
 ## shadcn components
 
@@ -150,6 +150,18 @@ retains control of selection, input and undo. Revealing a passage in the reader 
 moves focus to the passage and leaves the rest of the sentence in flow. With `allowRehide`, the trailing
 button hides the passage and restores focus to the reveal button.
 
+## Identifiers
+
+Import `ShortIdentifier` and `shortenIdentifier` from `@rezics/ui/short-identifier`. Supply the exact
+`value`, the disclosed IDs in the comparison group as `peers` and localized `labels` for `inspect`,
+`collapse`, `copy` (Copy full ID), `copied` and `failed`. Omit peers for a standalone ID.
+Use the component outside any button or link. The label opens the full value, the copy button writes
+the original and the status announces the outcome. Failure reveals selectable text for manual recovery.
+Short values and readable slugs stay intact. A collision at both ends falls back to the full value.
+
+Inside another control use `shortenIdentifier(value, peers)` for text only and provide the full value
+at inspection. Only pass values the reader may see. Shortening does not hide a secret.
+
 ## Form fields
 
 Compose `FormSection`, `FormFields`, and `FormActions` from `@rezics/ui/form-layout` for forms that need a
@@ -165,7 +177,8 @@ Use `NativeTextDisclosure` from `@rezics/ui/native-disclosure` for an excerpt th
 page. Supply the excerpt, the admitted full text and localized “Read more” and “Show less” labels. The browser
 handles activation, focus and the open state before hydration. Use `NativeDisclosureSummary` inside an existing
 `details` to preserve its attributes and handlers, with localized open and close labels or its existing specific
-action. `NativeDisclosure` uses an inline, keyboard-focusable summary and a separator above the revealed body.
+action. Text summaries include a state chevron. When supplying a direct SVG child, include the
+interaction cue in that custom layout. `NativeDisclosure` uses an inline, keyboard-focusable summary and a separator above the revealed body.
 Use `DisclosureLabels` inside a button with `aria-expanded` when the caller owns the open state. A row that
 leads to a full view uses a link with an end chevron.
 

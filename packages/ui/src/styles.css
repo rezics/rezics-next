@@ -52,8 +52,27 @@
     list-style: none;
     cursor: pointer;
     border-radius: var(--radius-sm);
-    text-decoration: underline;
-    text-underline-offset: 0.2em;
+    overflow-wrap: anywhere;
+  }
+
+  /* Icon and menu summaries already supply their own cue. */
+  [data-slot='native-disclosure-summary']:where(:not(:has(> svg))) {
+    @apply flex items-center gap-1.5;
+
+    &::after {
+      content: '';
+      width: 0.5rem;
+      height: 0.5rem;
+      flex-shrink: 0;
+      margin: 0 0.25rem 0.2rem;
+      border: solid currentColor;
+      border-width: 0 1.5px 1.5px 0;
+      transform: rotate(45deg);
+    }
+  }
+
+  details[open] > [data-slot='native-disclosure-summary']::after {
+    transform: translateY(0.2rem) rotate(225deg);
   }
 
   [data-slot='native-disclosure-summary']::-webkit-details-marker {
@@ -127,6 +146,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
+  --color-destination: var(--destination);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 
@@ -425,6 +445,7 @@
 
   --popover-foreground: oklch(0.145 0 0);
 
+  --destination: oklch(0.465 0.16 258);
   --primary: oklch(0.205 0 0);
 
   --primary-foreground: oklch(0.985 0 0);
@@ -566,6 +587,22 @@
 
   :where(.ui-control-lg) {
     @apply min-h-10;
+  }
+
+  /* A disclosure changes the current surface. Keep links in its body distinct. */
+  summary[data-slot='native-disclosure-summary'],
+  summary[data-slot='native-disclosure-summary']:hover,
+  [data-slot='accordion-trigger']:hover {
+    text-decoration: none;
+  }
+
+  @media (hover: hover) {
+    :is([data-slot='native-disclosure-summary'], [data-slot='accordion-trigger']):hover:not(
+        :disabled,
+        [aria-disabled='true']
+      ) {
+      @apply bg-accent text-accent-foreground;
+    }
   }
 
   /* A custom Menu can contain real links, disclosure summaries and form buttons.
@@ -741,6 +778,7 @@
     --card-foreground: oklch(0.985 0 0);
     --popover: oklch(0.205 0 0);
     --popover-foreground: oklch(0.985 0 0);
+    --destination: oklch(0.79 0.11 252);
     --primary: oklch(0.922 0 0);
     --primary-foreground: oklch(0.205 0 0);
     --secondary: oklch(0.269 0 0);

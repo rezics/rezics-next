@@ -42,7 +42,7 @@ export function ContentSectionTitleLink({
     <Heading className={cn(titleClass, 'wrap-anywhere', className)} {...props}>
       <a
         href={href}
-        className="rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        className="ui-touch-target inline-flex max-w-full items-center gap-2 rounded-sm hover:text-destination focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring after:me-1 after:size-[0.48em] after:shrink-0 after:-rotate-45 after:border-r-2 after:border-b-2 after:border-destination rtl:after:rotate-135"
       >
         {children}
       </a>

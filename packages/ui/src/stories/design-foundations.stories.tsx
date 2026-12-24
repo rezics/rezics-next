@@ -3,6 +3,8 @@ import { BellIcon, BookmarkIcon, LibraryIcon, PlusIcon, SearchIcon, TypeIcon } f
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '@rezics/ui/choice-controls';
 import { ContentItem } from '@rezics/ui/content-item';
+import { ContentSectionHeader, ContentSectionTitleLink, ContentSectionDescription } from '@rezics/ui/content-section';
+import { ShortIdentifier } from '@rezics/ui/short-identifier';
 import { DisclosureLabels, NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -624,3 +626,105 @@ function Roster({ inline }: { inline: boolean }) {
 }
 export const InlineReview: StoryObj<typeof meta> = { render: () => <Roster inline /> };
 export const RoleReview: StoryObj<typeof meta> = { render: () => <Roster inline={false} /> };
+
+const editions = [
+  {
+    id: '00000000-0000-4000-8000-000000000c402',
+    year: 2024,
+    title: 'The Three-Body Problem',
+    detail: 'Ken Liu · English · Paperback',
+    zh: '劉宇昆 譯 · 英文 · 平裝',
+  },
+  {
+    id: '00000000-0000-4000-8000-000000000c403',
+    year: 2014,
+    title: 'The Three-Body Problem',
+    detail: 'Ken Liu · English · Hardcover',
+    zh: '劉宇昆 譯 · 英文 · 精裝',
+  },
+  { id: 'san-ti-zh-hant', year: 2011, title: '三體', detail: 'Traditional Chinese · Paperback', zh: '繁體中文 · 平裝' },
+  {
+    id: '00000000-0000-4000-8000-000000000c404',
+    year: 2008,
+    title: '三体',
+    detail: 'Simplified Chinese · Paperback',
+    zh: '簡體中文 · 平裝',
+  },
+];
+const editionIds = editions.map(({ id }) => id);
+
+function Editions({ chinese }: { chinese: boolean }) {
+  const labels = chinese
+    ? {
+        copy: '複製完整識別碼',
+        copied: '已複製',
+        failed: '複製失敗，請手動複製。',
+        inspect: '顯示完整識別碼',
+        collapse: '收起識別碼',
+      }
+    : {
+        copy: 'Copy full ID',
+        copied: 'Copied',
+        failed: 'Copy failed. Select the ID to copy it manually.',
+        inspect: 'Show full ID',
+        collapse: 'Hide full ID',
+      };
+  return (
+    <main className="mx-auto max-w-3xl px-4 py-8 sm:px-8">
+      <ContentSectionHeader>
+        <ContentSectionTitleLink className="text-2xl font-bold tracking-tight" href="#editions">
+          {chinese ? '版本' : 'Editions'}
+        </ContentSectionTitleLink>
+        <ContentSectionDescription>
+          {chinese ? '三體 · 劉慈欣' : 'The Three-Body Problem · Liu Cixin'}
+        </ContentSectionDescription>
+      </ContentSectionHeader>
+      <ul
+        id="editions"
+        tabIndex={-1}
+        className="mt-5 divide-y border-y focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        {editions.map(({ id, title, year, detail, zh }) => (
+          <li
+            key={id}
+            id={`edition-${year}`}
+            tabIndex={-1}
+            className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 py-3 sm:grid-cols-[auto_minmax(0,1fr)_19rem] sm:gap-x-6 sm:py-4"
+          >
+            <span className="text-sm font-semibold text-muted-foreground tabular-nums">{year}</span>
+            <div>
+              <h2 className="text-base font-semibold">{title}</h2>
+              <p className="text-sm text-muted-foreground">{chinese ? zh : detail}</p>
+            </div>
+            <div className="col-start-2 min-w-0 sm:col-start-3 sm:self-start sm:text-end sm:pt-1">
+              <ShortIdentifier className="sm:items-end" value={id} peers={editionIds} labels={labels} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <NativeDisclosure className="mt-4" label={chinese ? '英譯本的譯者' : 'Who translated the English editions?'}>
+        {chinese ? (
+          <>
+            劉宇昆翻譯了
+            <a href="#edition-2014" className="text-destination underline underline-offset-4">
+              2014 年精裝版
+            </a>
+            與 2024 年平裝版。
+          </>
+        ) : (
+          <>
+            Ken Liu translated the{' '}
+            <a href="#edition-2014" className="text-destination underline underline-offset-4">
+              2014 hardcover
+            </a>{' '}
+            and the 2024 paperback.
+          </>
+        )}
+      </NativeDisclosure>
+    </main>
+  );
+}
+
+export const EditionIdentifiers: StoryObj<typeof meta> = {
+  render: (_, { globals }) => <Editions chinese={globals.locale === 'zh-Hant'} />,
+};

@@ -318,7 +318,7 @@ export function CoverCard({
               onClick={onClick}
               data-slot="cover-card-title"
               // Anchor the stretched link to the tile even inside a row's independent controls.
-              className={`${titleClass} static! before:bg-transparent outline-none ${credit ? 'underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring' : ''}`}
+              className={`${titleClass} static! before:bg-transparent outline-none ${credit ? 'hover:text-destination focus-visible:outline-2 focus-visible:outline-ring' : ''}`}
             >
               {caption}
             </ContentItemTitleLink>
