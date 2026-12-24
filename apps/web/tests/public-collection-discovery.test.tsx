@@ -282,7 +282,7 @@ test('an empty native continuation stays open and offers its exact next cursor',
   expect(markup).toContain('name="curator"');
   expect(markup).toContain('name="subject"');
   expect(markup).toContain('name="order"');
-  expect(markup).toContain('More Collections');
+  expect(markup).toContain('data-slot="continuation"');
   expect(markup).not.toContain('No public Collections are available yet');
 });
 
@@ -446,32 +446,33 @@ test('committing directory filters replaces the cursor and sends the complete se
     expect(identities.open).toBe(false);
     await act(async () => identities.querySelector('summary')!.click());
     expect(identities.open).toBe(true);
-    (form.elements.namedItem('presentationKind') as HTMLInputElement).value = 'schema:Book';
+    const type = form.elements.namedItem('presentationKind') as HTMLSelectElement;
+    expect(type.value).toBe('mixed');
+    type.value = 'schema:Book';
     (form.elements.namedItem('curator') as HTMLInputElement).value = '00000003-0000-7000-8000-000000000003';
     (form.elements.namedItem('subject') as HTMLInputElement).value = '00000004-0000-7000-8000-000000000004';
     const order = form.elements.namedItem('order') as HTMLInputElement;
     expect(order.value).toBe('popular');
-    order.value = 'recent';
     expect(readCalls).toEqual(['old-window']);
     await act(async () => {
       form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
       await settle();
     });
     expect(view.router.history.location.href).toBe(
-      '/en/collections?presentationKind=schema%3ABook&curator=00000003-0000-7000-8000-000000000003&subject=00000004-0000-7000-8000-000000000004&order=recent',
+      '/en/collections?presentationKind=schema%3ABook&curator=00000003-0000-7000-8000-000000000003&subject=00000004-0000-7000-8000-000000000004&order=popular',
     );
     expect(readCalls).toEqual(['old-window', null]);
     expect(readRequests.at(-1)?.collectionDirectory).toEqual({
       presentationKind: 'schema:Book',
       curator: '00000003-0000-7000-8000-000000000003',
       subject: '00000004-0000-7000-8000-000000000004',
-      order: 'recent',
+      order: 'popular',
     });
     expect(view.host.textContent).toContain('Filtered collection');
     await activate(view.host, 'continuation');
     expect(readCalls).toEqual(['old-window', null, 'new-window']);
     expect(readRequests.at(-1)?.collectionDirectory).toEqual(readRequests[1]?.collectionDirectory);
-    expect(view.router.history.location.href).toContain('order=recent&cursor=new-window');
+    expect(view.router.history.location.href).toContain('order=popular&cursor=new-window');
     expect(view.host.textContent).toContain('There are no Collections on this page');
     expect(view.host.querySelector('[data-slot="continuation"]')?.getAttribute('href')).toContain('cursor=last-window');
   } finally {

@@ -8,9 +8,12 @@ import {
   publicCollectionDirectoryHref,
   type PublicCollectionDirectoryAddress,
 } from '../../search/contracts/collection-directory';
-import { type MouseEvent, useLayoutEffect, useRef } from 'react';
+import { type MouseEvent, useLayoutEffect, useMemo, useRef } from 'react';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
+import { searchPageHref } from '../../search/search-address';
+import { publicCollectionKind } from '../../library/public-collection-discovery/request';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -59,6 +62,26 @@ export const Route = createFileRoute('/collections/')({
     const address = Route.useSearch();
     const locale = getLocale();
     const router = useRouter();
+    // The directory's ordered selection cannot be combined with text. Start a separate all-Collections visit.
+    useRegisterHeaderSearchPreset(
+      useMemo(
+        () => ({
+          list: {
+            scopeLabel: m.settings_public_collections(),
+            label: m.collection_discovery_search(),
+            placeholder: m.collection_discovery_search_all(),
+            query: '',
+            onSubmit(q: string) {
+              if (q)
+                void router.navigate({
+                  href: searchPageHref(locale, new URLSearchParams({ q, kinds: publicCollectionKind })),
+                });
+            },
+          },
+        }),
+        [locale, router],
+      ),
+    );
     const queryClient = useQueryClient();
     const visit = publicCollectionWindowVisit(queryClient, router);
     const heading = useRef<HTMLHeadingElement>(null);

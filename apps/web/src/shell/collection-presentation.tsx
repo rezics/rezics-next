@@ -8,14 +8,29 @@ import type { Locale } from '../paraglide/runtime.js';
 
 type DiscoveryCard = Extract<FeedItem['summary'], { card: unknown }>['card'];
 
+// These are shortcuts for exact Type IDs. An unlisted Type can still be requested by ID.
+export function collectionPresentationChoices(locale: string) {
+  const options = { locale: locale as Locale };
+  return [
+    { value: 'mixed', label: m.library_collection_mixed_label({}, options) },
+    { value: 'schema:Book', label: m.work_franchise_kind_book({}, options) },
+    { value: 'schema:BookSeries', label: m.work_franchise_kind_book_series({}, options) },
+    { value: 'bf:Instance', label: m.content_edition_heading({}, options) },
+    { value: 'schema:VideoGame', label: m.work_franchise_kind_game({}, options) },
+    { value: 'rezics:AnimeRelease', label: m.library_anilist_media_anime({}, options) },
+  ];
+}
+
 /** The same public byline applies to discovery cards and Following activity without a count. */
 export function CollectionByline({
   curator,
   memberCount,
+  presentation,
   locale,
 }: {
   curator: DiscoveryCard['curator'];
   memberCount?: number | undefined;
+  presentation?: readonly (string | null | undefined)[];
   locale: string;
 }) {
   const options = { locale: locale as Locale };
@@ -23,26 +38,34 @@ export function CollectionByline({
   const supplied = curator.state === 'available' ? curator : null;
   const handle = supplied?.destination?.match(/^\/@([A-Za-z0-9][A-Za-z0-9_-]{0,63})$/)?.[1];
   const name = supplied?.label || (handle ? `@${handle}` : null);
-  if (!name && count === null) return null;
-  return (
-    <MetaLine
-      className="text-sm wrap-anywhere text-muted-foreground"
-      items={[
-        name ? (
-          <span>
-            {m.discovery_collection_curator({}, options)}{' '}
-            {handle ? (
-              <a href={accountHref(locale, handle)} className="text-primary underline underline-offset-4">
-                <bdi>{name}</bdi>
-              </a>
-            ) : (
-              <bdi>{name}</bdi>
-            )}
-          </span>
-        ) : null,
-        count,
-      ]}
-    />
+  if (!name && count === null && !presentation) return null;
+  const identity = name && (
+    <span>
+      <span className={presentation ? 'sr-only' : undefined}>{m.discovery_collection_curator({}, options)} </span>
+      {handle ? (
+        <a
+          href={accountHref(locale, handle)}
+          className={
+            presentation
+              ? 'inline-flex min-w-0 max-w-full flex-wrap gap-x-1 text-destination hover:underline'
+              : 'text-primary underline underline-offset-4'
+          }
+        >
+          <bdi>{name}</bdi>
+          {presentation && name !== `@${handle}` && <bdi dir="ltr">@{handle}</bdi>}
+        </a>
+      ) : (
+        <bdi>{name}</bdi>
+      )}
+    </span>
+  );
+  return presentation ? (
+    <div className="grid min-w-0 gap-1 text-sm">
+      {identity}
+      <MetaLine items={[...presentation, count]} />
+    </div>
+  ) : (
+    <MetaLine className="text-sm wrap-anywhere text-muted-foreground" items={[identity, count]} />
   );
 }
 
@@ -69,7 +92,7 @@ export function CollectionPreview({
       aria-label={m.discovery_collection_preview({}, options)}
       className={
         directory
-          ? 'min-w-0 text-sm max-sm:divide-y max-sm:divide-border/60 sm:flex sm:flex-wrap sm:gap-x-5'
+          ? 'min-w-0 w-full text-sm divide-y divide-border/60 @min-[40rem]/content-item:w-[22rem]'
           : 'flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm'
       }
     >
@@ -91,16 +114,21 @@ export function CollectionPreview({
               lang={subject.label?.language}
               className={
                 directory
-                  ? 'flex min-h-11 w-full items-center justify-between gap-2 py-1 font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9'
+                  ? 'flex min-h-11 w-full items-center gap-2 py-1 font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring sm:min-h-9'
                   : 'text-primary underline underline-offset-4'
               }
             >
-              <bdi>{target.label || m.subject_value_unlabelled({}, options)}</bdi>
+              <bdi className={directory ? 'min-w-0 flex-1' : undefined}>
+                {target.label || m.subject_value_unlabelled({}, options)}
+              </bdi>
+              {directory && kind && (
+                <span className="max-w-1/3 text-end text-xs font-normal text-muted-foreground">{kind}</span>
+              )}
               {directory && (
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
               )}
             </a>
-            {kind ? <span className="ms-2 text-muted-foreground">{kind}</span> : null}
+            {!directory && kind ? <span className="ms-2 text-muted-foreground">{kind}</span> : null}
           </li>
         );
       })}

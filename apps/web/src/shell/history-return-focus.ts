@@ -6,6 +6,7 @@ type ReturnScope =
   | 'home-explore'
   | 'browse-by-type'
   | 'global-discussions'
+  | 'public-collections'
   | 'zone-directory'
   | 'my-realms'
   | 'published-logs'
@@ -73,7 +74,7 @@ export function rememberHistoryReturnFocus(
     linkKey,
     scope,
     owner,
-    ...((scope === 'home-feed' || scope === 'global-discussions') && {
+    ...((scope === 'home-feed' || scope === 'global-discussions' || scope === 'public-collections') && {
       viewportTop: link.getBoundingClientRect().top,
     }),
   });
