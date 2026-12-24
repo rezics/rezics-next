@@ -261,7 +261,7 @@ function ResolutionForm({
         className="space-y-2 font-medium focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
         {result.outcome === 'upheld' ? m.moderation_appeal_upheld() : m.moderation_appeal_reversed()}
-        <span className="block whitespace-pre-wrap font-normal">{result.statement}</span>
+        <span className="block whitespace-pre-wrap wrap-anywhere font-normal">{result.statement}</span>
       </p>
     );
 

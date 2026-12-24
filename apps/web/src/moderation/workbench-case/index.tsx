@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import type { PrivateReaderOrigin } from '../private-reader-origin';
@@ -311,7 +312,7 @@ export function WorkbenchCaseDetail({
   return (
     <AuthoringDepartureBoundary sessionBound={false} navigationContext={reportReviewNavigationContext}>
       <div
-        className="mx-auto w-full min-w-0 max-w-6xl space-y-5 py-3 sm:py-6"
+        className="mx-auto w-full min-w-0 max-w-6xl space-y-3 sm:space-y-5 sm:py-6"
         onClickCapture={(event) => {
           if ((event.target as Element).closest('a') && !isCurrent()) {
             event.preventDefault();
@@ -327,27 +328,31 @@ export function WorkbenchCaseDetail({
           {boardId ? <ModerationScope kind="board" id={boardId} label={boardLabel(boardId)} /> : null}
           {report.target.kind === 'realm' ? <ModerationScope kind="realm" id={report.target.id} /> : null}
         </header>
-        {origin && canTriage ? (
-          <TriagePanel
-            report={report}
-            origin={origin}
-            canWrite={!!actionAdvice?.dismiss && !settled && report.outcome === null}
-            isCurrent={canTriage}
-          />
-        ) : null}
-        {onContinue && !settled && report.outcome === null && (actionAdvice?.dismiss || actionAdvice?.takeDown) ? (
-          <div ref={continuation}>
-            <Field orientation="horizontal">
-              <Checkbox
-                id="return-after-resolution"
-                checked={advance}
-                onCheckedChange={(value) => setAdvance(value === true)}
-              />
-              <FieldLabel htmlFor="return-after-resolution">{m.staff_triage_continue()}</FieldLabel>
-            </Field>
-          </div>
-        ) : null}
         <ReportReviewCard
+          coordination={
+            origin && canTriage ? (
+              <TriagePanel
+                report={report}
+                origin={origin}
+                canWrite={!!actionAdvice?.dismiss && !settled && report.outcome === null}
+                isCurrent={canTriage}
+              />
+            ) : null
+          }
+          continuation={
+            onContinue ? (
+              <div ref={continuation}>
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id="return-after-resolution"
+                    checked={advance}
+                    onCheckedChange={(value) => setAdvance(value === true)}
+                  />
+                  <FieldLabel htmlFor="return-after-resolution">{m.staff_triage_continue()}</FieldLabel>
+                </Field>
+              </div>
+            ) : null
+          }
           onConfirmed={() => {
             setSettled(true);
             if (!onContinue || !advance || !isCurrent() || !continuation.current) return false;
@@ -467,6 +472,7 @@ function WorkbenchCaseReturnLink({
         departure.requestNavigation(() => onReturnQueue(source));
       }}
     >
+      <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
       {children}
     </a>
   );

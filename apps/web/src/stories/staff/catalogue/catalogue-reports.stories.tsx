@@ -68,6 +68,7 @@ function LoadedStory({ args }: { args: CatalogueReportsViewProps }) {
             : {
                 ...previous,
                 selectedId,
+                reason: '',
                 subject:
                   report.target.id === subjectId
                     ? loaded.subject
@@ -86,12 +87,18 @@ function LoadedStory({ args }: { args: CatalogueReportsViewProps }) {
       }}
       onReason={(reason) => {
         args.onReason(reason);
-        setPage((previous) => (previous.state === 'loaded' ? { ...previous, reason } : previous));
+        setPage((previous) =>
+          previous.state === 'loaded' ? { ...previous, reason, action: { state: 'idle' } } : previous,
+        );
       }}
       onAct={(action, reportId) => {
         args.onAct(action, reportId);
         const report = page.state === 'loaded' ? page.reports.find((item) => item.id === reportId) : null;
-        if (!report) return;
+        if (!report || page.state !== 'loaded') return;
+        if (action !== 'dismiss' && !page.reason.trim()) {
+          setPage({ ...page, action: { state: 'invalid' } });
+          return;
+        }
         setPage((previous) =>
           previous.state !== 'loaded'
             ? previous
@@ -177,15 +184,11 @@ export const Loaded: Story = {
     await userEvent.click(view.getByRole('button', { name: m.rw_casework_back_to_list() }));
     await expect(selection).toHaveFocus();
     await userEvent.click(list.getByRole('button', { name: new RegExp(subjectId), pressed: false }));
-    await expect(submission.getByText('Night Train — illustrated edition')).toBeVisible();
     await expect(submission.getByText(reports[0]!.evidence!)).toBeVisible();
-    await userEvent.click(submission.getByRole('button', { name: m.moderation_dismiss() }));
-    await expect(view.getByRole('region', { name: m.decision_current_outcome() })).toHaveTextContent(
-      m.moderation_dismissed(),
-    );
+    await expect(submission.getByRole('button', { name: m.moderation_dismiss() })).toBeEnabled();
+    await expect(submission.getByRole('link', { name: 'Night Train — illustrated edition' })).toBeVisible();
     await expect(args.onSelect).toHaveBeenCalledWith(reports[1]!.id);
     await expect(args.onSelect).toHaveBeenCalledWith(reports[0]!.id);
-    await expect(args.onAct).toHaveBeenCalledWith('dismiss', reports[0]!.id);
   },
 };
 

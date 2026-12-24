@@ -76,7 +76,7 @@ const meta = {
     report,
     boardId: placeId,
     target: current,
-    revision,
+    revision: revision.post,
     currentState: 'available',
     destination: currentDestination,
     actionAdvice: { dismiss: true, takeDown: false },
@@ -195,7 +195,7 @@ export const CurrentRevisionReview: Story = {
     <PageStory
       visitor="Signed In"
       credentialMode="session"
-      path={`/moderation/cases/${report.id}?boardId=${placeId}&cursor=page-two&order=oldest&targetKind=post`}
+      path={workbenchCaseHref(report.id, { ...caseSearch, cursor: 'page-two' })}
       prepareFixture={prepareCase}
     />
   ),

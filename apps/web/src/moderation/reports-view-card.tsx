@@ -46,8 +46,12 @@ export function ReportReviewCard({
   actionAdvice,
   reportedRevisionState,
   currentContext,
+  coordination,
+  continuation,
 }: {
   currentContext?: ReactNode;
+  coordination?: ReactNode;
+  continuation?: ReactNode;
   intentOwner?: ReportsBulkAction;
   bulkBlocked?: boolean;
   actionAdvice?: Readonly<{ dismiss: boolean; takeDown: boolean }>;
@@ -294,7 +298,9 @@ export function ReportReviewCard({
   const showTakedownReason = contentTarget && (!inspection || (takeDownTarget && actionAdvice?.takeDown));
   const showComparison = contentTarget || (targetType === 'board' && target?.value);
   const comparison = showComparison ? (
-    <div className={`grid min-w-0 gap-6 border-t pt-5 ${hasRevision ? 'lg:grid-cols-2' : ''}`}>
+    <div
+      className={`grid min-w-0 border-t ${inspection ? 'gap-3 pt-3 sm:gap-6 sm:pt-5' : 'gap-6 pt-5'} ${hasRevision ? 'lg:grid-cols-2' : ''}`}
+    >
       {hasRevision ? (
         <section aria-labelledby={`${id}-revision`} className="min-w-0 space-y-3">
           <ContentItemHeading id={`${id}-revision`} level={3} className="text-sm font-semibold">
@@ -321,22 +327,30 @@ export function ReportReviewCard({
         <ContentItemHeading id={`${id}-current`} level={3} className="text-sm font-semibold">
           {m.moderation_current_target_label()}
         </ContentItemHeading>
-        {currentContext}
         {target?.value || !currentContext ? (
           <div className="min-w-0 border-s-2 ps-3 text-sm leading-7 wrap-anywhere">
             {moderationTargetContent(target)}
           </div>
         ) : null}
+        {currentContext}
       </section>
     </div>
   ) : null;
   return (
     <ContentItemFrame
       as="article"
-      className={inspection ? 'min-w-0 space-y-6 border-t pt-5 wrap-anywhere' : 'min-w-0 space-y-6 p-4 sm:p-6'}
+      className={
+        inspection ? 'min-w-0 space-y-4 border-t pt-4 sm:space-y-6 wrap-anywhere' : 'min-w-0 space-y-6 p-4 sm:p-6'
+      }
       aria-labelledby={`${id}-title`}
     >
-      <header className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <header
+        className={
+          inspection
+            ? 'flex min-w-0 flex-wrap justify-between gap-2'
+            : 'grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto]'
+        }
+      >
         <div className="min-w-0 space-y-2">
           <p className="text-xs font-medium text-muted-foreground">{targetKind}</p>
           <ContentItemHeading id={`${id}-title`} level={2} className="text-xl font-semibold [overflow-wrap:anywhere]">
@@ -384,6 +398,7 @@ export function ReportReviewCard({
         )
       ) : null}
       {comparison}
+      {coordination}
       {report.outcome || confirmed ? (
         <ModerationActionRegion title={m.decision_current_outcome()}>
           <div
@@ -451,6 +466,7 @@ export function ReportReviewCard({
               id={report.target.id}
               reference={{ label: m.moderation_queue_details_report_id(), value: report.id }}
             />
+            {continuation}
             {!inspection || actionAdvice?.dismiss ? (
               <DismissReport
                 disabled={blocked || actionAdvice?.dismiss === false}
@@ -579,7 +595,8 @@ function ReviewPanel({
   disabled: boolean;
   children: ReactNode;
 }) {
-  if (inspection) return <ModerationActionRegion title={m.moderation_queue_review()}>{children}</ModerationActionRegion>;
+  if (inspection)
+    return <ModerationActionRegion title={m.moderation_queue_review()}>{children}</ModerationActionRegion>;
   return (
     <Collapsible className="min-w-0 border-t pt-5">
       <CollapsibleTrigger render={<Button variant="outline" className={moderationControl} />} disabled={disabled}>
