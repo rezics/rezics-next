@@ -3,13 +3,15 @@
   flex-direction: column;
   height: 100dvh;
   min-width: 0;
+  font: 0.875rem/1.5 var(--font-interface);
+  overflow-wrap: anywhere;
 }
 
 .remote-setup {
   padding: 1.5rem 1rem;
   overflow: auto;
 }
-.remote-setup > :is(form, section) {
+.remote-setup > form {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
@@ -21,38 +23,72 @@
   gap: 1rem;
   min-width: 0;
 }
-.remote-trust {
+
+.remote-setup a,
+.remote-tab strong {
   display: flex;
-  align-items: start;
+  align-items: center;
   gap: 0.5rem;
-  color: var(--muted-foreground);
+  width: fit-content;
 }
-.remote-trust svg {
-  flex: none;
+.remote-tab svg {
   width: 1rem;
   height: 1rem;
-  margin-top: 0.125rem;
+  flex: none;
+}
+.remote-setup a,
+.remote-setup p {
+  color: var(--muted-foreground);
+}
+.remote-setup a:hover {
+  text-decoration: underline;
+}
+.remote-setup h1 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+.remote-tab code {
+  display: block;
+  margin-top: 0.3rem;
+  user-select: all;
+}
+.remote-edit summary {
+  cursor: pointer;
+  padding-block: 0.5rem;
+}
+.remote-edit[open] > :not(summary) {
+  margin-top: 1rem;
+}
+.remote-setup p:first-child:not(:only-child) {
+  color: var(--foreground);
+  margin-bottom: 0.5rem;
+}
+.remote-tab [role='alert'],
+.remote-error {
+  color: var(--destructive);
 }
 .remote-tab > header {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-.remote-tab > header code {
-  margin-right: auto;
-  color: var(--muted-foreground);
-  text-overflow: ellipsis;
-  overflow: hidden;
 }
 .remote-notice {
   padding: 0.75rem 1rem;
   background: var(--muted);
 }
 @media (width < 48rem) {
-  .remote-tab > header > strong {
-    display: none;
+  .remote-tab > header {
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem;
   }
+  .remote-tab > header code {
+    grid-area: 2/1/3/-1;
+  }
+}
+.remote-setup h1:focus {
+  outline: none;
 }

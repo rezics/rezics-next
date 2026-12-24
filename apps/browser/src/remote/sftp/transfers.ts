@@ -1,3 +1,4 @@
+/// <reference types="wicg-file-system-access" />
 import { BLOCK, decode, encode, RemoteError } from '../host';
 import type { FileSession } from './session';
 

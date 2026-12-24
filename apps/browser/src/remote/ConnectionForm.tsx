@@ -2,7 +2,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { useEffect, useState } from 'react';
-import { type Connection, defaultProtocol, isProtocol, protocolIds, protocols } from './catalog';
+import { address, type Connection, defaultProtocol, isProtocol, protocolIds, protocols } from './catalog';
 import { RemoteError } from './host';
 import { nativeMessaging } from '../native';
 import { minimumPort } from '@rezics/browser-contract/workspace';
@@ -20,13 +20,16 @@ function validHost(host: string) {
 
 // Destination metadata travels through Vault. Only the actual connection
 // requires a supported local adapter and any protocol-specific username.
-export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connection) {
+export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connection, system?: string) {
   const saving = purpose === 'save';
   const [kind, setKind] = useState(initial?.kind ?? defaultProtocol);
-  const [platform, setPlatform] = useState<string>();
+  const [platform, setPlatform] = useState<string | undefined>(system);
+  const [host, setHost] = useState(initial?.host ?? '');
+  const [port, setPort] = useState(String(initial?.port ?? protocols[kind].port));
   const protocol = protocols[kind];
   const available = protocol.platforms.includes(platform ?? '');
   useEffect(() => {
+    if (system) return;
     if (!nativeMessaging() || !chrome.runtime.getPlatformInfo) {
       setPlatform('unknown');
       return;
@@ -35,7 +38,7 @@ export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connect
       (info) => setPlatform(info.os),
       () => setPlatform('unknown'),
     );
-  }, []);
+  }, [system]);
 
   function read(data: FormData): Connection {
     if (!saving && !available) throw new RemoteError('This connection type is unavailable on this platform.');
@@ -51,8 +54,7 @@ export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connect
     return { kind, host, port, username };
   }
 
-  const initialPort = initial && protocols[initial.kind].port === protocol.port ? initial.port : protocol.port;
-  const fields = (
+  const destination = (
     <>
       <Label className="grid min-w-0 gap-2 leading-snug">
         Protocol
@@ -60,7 +62,18 @@ export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connect
           className="w-full min-w-0"
           value={kind}
           onChange={(event) => {
-            if (isProtocol(event.target.value)) setKind(event.target.value);
+            const next = event.target.value;
+            if (!isProtocol(next)) return;
+            if (protocols[next].port !== protocol.port) {
+              setPort(
+                String(
+                  initial && protocols[initial.kind].port === protocols[next].port
+                    ? initial.port
+                    : protocols[next].port,
+                ),
+              );
+            }
+            setKind(next);
           }}
         >
           {protocolIds.map((id) => {
@@ -85,7 +98,8 @@ export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connect
             autoCapitalize="none"
             spellCheck={false}
             placeholder="Hostname or IP address"
-            defaultValue={initial?.host}
+            value={host}
+            onChange={(event) => setHost(event.target.value)}
           />
         </Label>
         <Label className="grid min-w-0 gap-2 leading-snug">
@@ -97,10 +111,23 @@ export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connect
             type="number"
             min={minimumPort[kind]}
             max={65535}
-            defaultValue={initialPort}
+            value={port}
+            onChange={(event) => setPort(event.target.value)}
           />
         </Label>
       </div>
+    </>
+  );
+  const fields = (
+    <>
+      {saving ? (
+        destination
+      ) : (
+        <details className="remote-edit">
+          <summary>Change destination for this tab</summary>
+          {destination}
+        </details>
+      )}
       {protocol.username && (!saving || available || initial?.username) && (
         <Label className="grid min-w-0 gap-2 leading-snug">
           {saving ? 'Username (optional, this device only)' : 'Username'}
@@ -117,5 +144,7 @@ export function useConnectionForm(purpose: 'save' | 'connect', initial?: Connect
       )}
     </>
   );
-  return { fields, read, available, protocol, platform: platform ?? '', ready: platform !== undefined };
+  const preview =
+    host.trim() && port ? address({ host: host.trim(), port: Number(port), kind }) : 'Enter a host and port';
+  return { fields, preview, read, available, protocol, platform: platform ?? '', ready: platform !== undefined };
 }
