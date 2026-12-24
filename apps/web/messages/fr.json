@@ -8274,7 +8274,7 @@
   "library_labels_current_name": "Nom actuel : {name}",
   "library_labels_delete_effect": "Supprimer cette étiquette retire ses attributions. Les œuvres, le statut et la progression restent inchangés.",
   "library_labels_denied": "Ces étiquettes ne vous sont pas accessibles.",
-  "library_labels_directory_count": "{count} étiquettes sur cette page",
+  "library_labels_directory_count": "Étiquettes sur cette page · {count}",
   "library_labels_directory_description": "Organisez les œuvres à votre façon, indépendamment du statut dans la bibliothèque.",
   "library_labels_empty": "Vous n’avez pas encore d’étiquettes.",
   "library_labels_filter": "Filtrer les étiquettes",

@@ -398,8 +398,9 @@ function LabelsRead({
     setMoving(true);
     setNavigationRevision((revision) => revision + 1);
     const state = { ...location.state, labelsWindowVisit: nextVisitId };
-    const href = labelsCursorHref(location.pathname, window.location.search, window.location.hash, target);
-    if (!visitId) router.history.replace(location.href, state);
+    const current = router.history.location;
+    const href = labelsCursorHref(current.pathname, current.search, current.hash, target);
+    if (!visitId) router.history.replace(current.href, state);
     router.history.push(href, state);
   }
 

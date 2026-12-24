@@ -1,4 +1,5 @@
-import { useId } from 'react';
+import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
+import { useId, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, BookCopy, BookOpen, LibraryBig } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -25,6 +26,30 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Nam
   const queryId = useId();
   const typeId = useId();
   const options = { locale: locale as never };
+  const queryField = useRef<HTMLInputElement>(null);
+  const [kind, setKind] = useState(choices[0]!.type);
+  const selectedLabel = choices.find((choice) => choice.type === kind)!.label;
+  const scopeLabel = kind === 'schema:BookSeries' ? m.manga_reader_series({}, options) : selectedLabel;
+  const label = m.book_curate_search({}, options);
+  const newTab = m.books_catalogue_new_tab({}, options);
+  const inHeader = useRegisterHeaderSearchPreset(
+    useMemo(
+      () => ({
+        list: {
+          label: `${label} · ${selectedLabel} · ${newTab}`,
+          scopeLabel,
+          query: '',
+          onSubmit(query: string) {
+            const field = queryField.current;
+            if (!field) return;
+            field.value = query;
+            field.form?.requestSubmit();
+          },
+        },
+      }),
+      [label, selectedLabel, scopeLabel, newTab],
+    ),
+  );
   return (
     <form
       action={`/${locale}/search`}
@@ -32,17 +57,36 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Nam
       target="_blank"
       rel="noopener"
       data-slot="book-catalogue-search"
-      className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto] sm:gap-3"
+      className={
+        inHeader
+          ? 'grid min-w-0 grid-cols-2 items-center gap-3 sm:max-w-md'
+          : 'grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(9rem,12rem)_auto] sm:gap-3'
+      }
     >
-      <Field className="col-span-2 min-w-0 gap-1 sm:col-span-1">
-        <FieldLabel htmlFor={queryId}>{m.book_curate_search({}, options)}</FieldLabel>
-        <Input id={queryId} name="q" type="search" />
-      </Field>
+      {inHeader ? (
+        <>
+          <input type="hidden" name="q" ref={queryField} />
+          <div className="min-w-0 text-sm wrap-anywhere">
+            <p className="font-medium">{label}</p>
+            <p className="text-muted-foreground">{newTab}</p>
+          </div>
+        </>
+      ) : (
+        <Field className="col-span-2 min-w-0 gap-1 sm:col-span-1">
+          <FieldLabel htmlFor={queryId}>{label}</FieldLabel>
+          <Input id={queryId} name="q" type="search" />
+        </Field>
+      )}
       <Field className="min-w-0 gap-1">
-        <FieldLabel htmlFor={typeId}>{m.books_catalogue_kind({}, options)}</FieldLabel>
+        <FieldLabel className={inHeader ? 'sr-only' : undefined} htmlFor={typeId}>
+          {m.books_catalogue_kind({}, options)}
+        </FieldLabel>
         <Select
           name="type"
-          defaultValue={choices[0]!.type}
+          value={kind}
+          onValueChange={(value) => {
+            if (value) setKind(value);
+          }}
           items={choices.map((choice) => ({
             value: choice.type,
             label: <span lang={choice.language ?? undefined}>{choice.label}</span>,
@@ -62,10 +106,12 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Nam
           </SelectContent>
         </Select>
       </Field>
-      <Button className="ui-control min-w-0" type="submit">
-        {m.nav_search({}, options)}
-        <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
-      </Button>
+      {!inHeader && (
+        <Button className="ui-control min-w-0" type="submit">
+          {m.nav_search({}, options)}
+          <span className="sr-only"> — {newTab}</span>
+        </Button>
+      )}
     </form>
   );
 }
@@ -96,7 +142,9 @@ function TypeRow({ locale, choice }: { locale: string; choice: NamedChoice }) {
               <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
             </span>
           </a>
-        ) : label}
+        ) : (
+          label
+        )}
       </h2>
       <div className="col-start-2 mt-1 min-w-0 empty:hidden">
         {choice.state === 'ready' ? (

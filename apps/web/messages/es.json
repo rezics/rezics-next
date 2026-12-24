@@ -8274,7 +8274,7 @@
   "library_labels_current_name": "Nombre actual: {name}",
   "library_labels_delete_effect": "Eliminar esta etiqueta quita sus asignaciones. Las obras, el estado y el progreso se mantienen.",
   "library_labels_denied": "Estas etiquetas no están disponibles para ti.",
-  "library_labels_directory_count": "{count} etiquetas en esta página",
+  "library_labels_directory_count": "Etiquetas en esta página · {count}",
   "library_labels_directory_description": "Organiza las obras a tu manera, independientemente del estado en la biblioteca.",
   "library_labels_empty": "Aún no tienes etiquetas.",
   "library_labels_filter": "Filtrar etiquetas",

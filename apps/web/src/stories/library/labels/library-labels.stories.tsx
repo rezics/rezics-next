@@ -56,8 +56,7 @@ export const SignedIn: Story = {
     const view = within(context.canvasElement);
     const link = await view.findByRole('link', { name: 'Winter reads' });
     const article = link.closest('article')!;
-    const filter = within(article).getByRole('search', { name: m.library_labels_prefix() });
-    await expect(filter).toHaveAttribute('method', 'get');
+    await expect(await view.findByRole('searchbox', { name: m.library_labels_prefix() })).toBeVisible();
     await expect(within(article).getByRole('link', { name: m.nav_library() })).toHaveAttribute(
       'href',
       `/${getLocale()}/library`,
@@ -135,21 +134,13 @@ export const NextPage: Story = {
       await expect(parseFloat(getComputedStyle(element).outlineWidth)).toBeGreaterThanOrEqual(2);
       await expect(getComputedStyle(element).outlineStyle).not.toBe('none');
     }
-    const prefix = view.getByRole('textbox', { name: m.library_labels_prefix() });
+    const prefix = view.getByRole('searchbox', { name: m.library_labels_prefix() });
     await userEvent.click(prefix);
     await userEvent.type(prefix, 'Winter');
-    await userEvent.tab();
-    const filter = view.getByRole('button', { name: m.library_labels_filter() });
-    await focused(filter);
-    await target(filter);
     await userEvent.keyboard('{Enter}');
-    const clear = await view.findByRole('link', { name: m.library_clear_state() });
-    await target(clear);
-    await expect(view.queryByRole('link', { name: '読み返したい本 · Books to revisit' })).toBeNull();
-    await expect(view.getByRole('link', { name: m.library_label_more() })).toHaveAttribute(
-      'href',
-      expect.stringContaining('q=Winter&cursor='),
-    );
+    await waitFor(() => expect(view.queryByRole('link', { name: '読み返したい本 · Books to revisit' })).toBeNull());
+    await view.findByRole('link', { name: 'Winter reads' });
+    const clear = await view.findByRole('button', { name: m.library_clear_state() });
     await userEvent.click(clear);
     await view.findByRole('link', { name: '読み返したい本 · Books to revisit' });
 
@@ -250,11 +241,11 @@ export const LiteralPrefix: Story = {
     const view = within(context.canvasElement);
     await expect(await view.findByDisplayValue('Winter')).toBeVisible();
     await expect(await view.findByRole('link', { name: 'Winter reads' })).toBeVisible();
-    const field = view.getByRole('textbox', { name: m.library_labels_prefix() });
+    const field = view.getByRole('searchbox', { name: m.library_labels_prefix() });
     await userEvent.clear(field);
     await userEvent.type(field, '%_\\');
     await userEvent.keyboard('{Escape}');
-    await expect(field).toHaveValue('%_\\');
+    await expect(field).toHaveValue('Winter');
   },
 };
 
@@ -263,11 +254,10 @@ export const SparsePrefix: Story = {
   play: async (context) => {
     await labelsReady(context);
     const view = within(context.canvasElement);
-    await view.findByText(m.library_subject_label_no_results());
-    await expect(await view.findByRole('link', { name: m.library_label_more() })).toHaveAttribute(
-      'href',
-      expect.stringContaining('q=%25_&cursor='),
-    );
+    await view.findByText(m.library_labels_page_empty());
+    await userEvent.click(await view.findByRole('button', { name: m.library_label_more() }));
+    await view.findByRole('button', { name: m.library_collections_first_page() });
+    await expect(view.getByRole('searchbox', { name: m.library_labels_prefix() })).toHaveValue('%_');
   },
 };
 
@@ -296,14 +286,10 @@ export const LaterPagePrefix: Story = {
     await view.findByText(m.library_labels_page_empty());
     await expect(view.queryByText(m.library_labels_empty())).toBeNull();
     await expect(view.queryByText(m.library_subject_label_no_results())).toBeNull();
-    const first = await view.findByRole('link', { name: m.library_collections_first_page() });
-    await expect(first).toHaveAttribute(
-      'href',
-      `/${getLocale()}/library/labels?${new URLSearchParams({ q: 'No match %_ + 読書' })}`,
-    );
+    const first = await view.findByRole('button', { name: m.library_collections_first_page() });
     await userEvent.click(first);
     await view.findByText(m.library_subject_label_no_results());
-    await expect(view.getByRole('textbox', { name: m.library_labels_prefix() })).toHaveValue('No match %_ + 読書');
+    await expect(view.getByRole('searchbox', { name: m.library_labels_prefix() })).toHaveValue('No match %_ + 読書');
   },
 };
 
@@ -404,10 +390,8 @@ export const Unavailable: Story = {
     const view = within(context.canvasElement);
     await view.findAllByText(m.library_labels_unavailable());
     await expect(view.getByRole('alert')).toHaveTextContent(m.library_labels_unavailable());
-    await expect(view.getByRole('link', { name: m.subject_view_retry() })).toHaveAttribute(
-      'href',
-      `/${getLocale()}/library/labels?${new URLSearchParams({ q: 'Winter %_', cursor: 'exact+/page==' })}`,
-    );
+    await expect(view.getByRole('button', { name: m.subject_view_retry() })).toBeEnabled();
+    await expect(view.queryByRole('searchbox', { name: m.library_labels_prefix() })).toBeNull();
     await expect(view.queryByText(m.library_labels_empty())).toBeNull();
     await expect(view.queryByText(m.library_subject_label_no_results())).toBeNull();
     await expect(view.queryByRole('link', { name: 'Winter reads' })).toBeNull();

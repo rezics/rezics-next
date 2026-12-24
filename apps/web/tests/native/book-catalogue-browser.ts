@@ -92,8 +92,8 @@ export async function openBookThroughEdition(
 ): Promise<Page> {
   const booksUrl = new URL('/en/books', web).href;
   await browserExpect(books).toHaveURL(booksUrl);
-  const form = books.locator('form[data-slot="book-catalogue-search"]');
-  await form.locator('input[name="q"]').fill(book.label);
+  const form = books.locator('form[data-header-search]');
+  await form.getByRole('searchbox').fill(book.label);
   let started = performance.now();
   const [search] = await Promise.all([
     books.context().waitForEvent('page'),
