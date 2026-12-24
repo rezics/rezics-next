@@ -149,6 +149,7 @@ export const SecondPage: Story = {
       `/${getLocale()}/creator/sales`,
     );
     await expect(view.queryByRole('link', { name: m.creator_sales_next() })).toBeNull();
+    await expect(view.queryByRole('checkbox')).toBeNull();
     await expect(canvasElement.querySelector('a[href*="/orders/"]')).toBeNull();
   },
 };
@@ -243,10 +244,11 @@ export const LongTitle: Story = {
     const captured = view.getByText(title, { selector: 'p', normalizer: (value) => value });
     await expect(captured).toBeVisible();
     await expect(captured.scrollWidth).toBeLessThanOrEqual(captured.clientWidth + 1);
-    await expect(view.getByText(creatorSaleFixture.createdAt)).toBeVisible();
     await userEvent.tab();
     const close = view.getByRole('button', { name: m.creator_sale_close() });
     await expect(close).toHaveFocus();
+    await userEvent.click(view.getByText(m.creator_review_historical_detail(), { selector: 'summary' }));
+    await expect(view.getByText(page.sales[0]!.createdAt)).toBeVisible();
     await userEvent.click(close);
     await expect(view.getAllByRole('button', { name: m.creator_sale_inspect() })[0]).toHaveFocus();
     await expect(canvasElement.querySelector('a[href*="/orders/"]')).toBeNull();

@@ -941,10 +941,10 @@ function ResourceAccessEditor({
               {page && sameScope && !state.busy && !state.pending && (
                 <>
                   {templates.length > 0 && !editing && !transferringGrant && (
-                    <section aria-labelledby="staff-duty-templates" className="space-y-2">
-                      <h3 id="staff-duty-templates" className="font-semibold">
+                    <details className="min-w-0 space-y-2">
+                      <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium text-primary">
                         {m.staff_permissions_templates()}
-                      </h3>
+                      </NativeDisclosureSummary>
                       <p className="max-w-prose text-sm text-muted-foreground">{m.staff_permissions_template_help()}</p>
                       <div className="flex flex-wrap gap-2">
                         {templates.map((template) => (
@@ -959,7 +959,7 @@ function ResourceAccessEditor({
                           </Button>
                         ))}
                       </div>
-                    </section>
+                    </details>
                   )}
                   {transferringGrant && (
                     <OwnerTransferForm

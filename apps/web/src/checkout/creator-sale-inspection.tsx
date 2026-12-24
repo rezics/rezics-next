@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useCreatorStatementAccess } from './creator-commerce-navigation';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -32,7 +33,7 @@ export function SaleFact({ label, children }: { label: string; children: ReactNo
   );
 }
 
-export function SaleUnitDetails({ sale, references = false }: { sale: CreatorSale; references?: boolean }) {
+export function SaleUnitDetails({ sale }: { sale: CreatorSale }) {
   return (
     <details className="min-w-0 border-t border-border pt-3">
       <NativeDisclosureSummary className="cursor-pointer font-medium">
@@ -49,12 +50,9 @@ export function SaleUnitDetails({ sale, references = false }: { sale: CreatorSal
             <SaleFact label={m.creator_review_unit_digits()}>{sale.moneyUnit.exponent}</SaleFact>
           </>
         )}
-        {references && (
-          <>
-            <SaleFact label={m.creator_sale_work_reference()}>{sale.targetSubjectId}</SaleFact>
-            <SaleFact label={m.creator_sale_offer_reference()}>{sale.offerId}</SaleFact>
-          </>
-        )}
+        <SaleFact label={m.creator_sales_reference()}>{sale.orderId}</SaleFact>
+        <SaleFact label={m.creator_sale_work_reference()}>{sale.targetSubjectId}</SaleFact>
+        <SaleFact label={m.creator_sale_offer_reference()}>{sale.offerId}</SaleFact>
         <SaleFact label={m.creator_review_creation_observation()}>{sale.createdAt}</SaleFact>
       </dl>
     </details>
@@ -74,13 +72,25 @@ type Props = {
 export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareDeparture, returned }: Props) {
   const statements = useCreatorStatementAccess();
   const heading = useRef<HTMLHeadingElement>(null);
+  const preview = useRef<HTMLDetailsElement>(null);
   const live = useRef({ isCurrent, mounted: true, attempt: 0 });
   live.current.isCurrent = isCurrent;
   const [referenceKind, setReferenceKind] = useState<'sale' | 'offer' | 'work' | 'terms'>('sale');
   const [copy, setCopy] = useState<'idle' | 'pending' | 'copied' | 'failed'>('idle');
   useLayoutEffect(() => {
     live.current.mounted = true;
-    heading.current?.focus();
+    const title = heading.current;
+    if (title) {
+      title.focus();
+      // A stacked inspector can receive focus behind the phone navigation.
+      const top = title.getBoundingClientRect().top;
+      const viewport = title.ownerDocument.defaultView;
+      if (
+        viewport &&
+        (top > viewport.innerHeight / 2 || top < parseFloat(viewport.getComputedStyle(title).scrollMarginTop))
+      )
+        title.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+    }
     return () => {
       live.current.mounted = false;
       live.current.attempt++;
@@ -136,7 +146,9 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
       await navigator.clipboard.writeText(referenceText);
       if (current()) setCopy('copied');
     } catch {
-      if (current()) setCopy('failed');
+      if (!current()) return;
+      if (preview.current) preview.current.open = true;
+      setCopy('failed');
     }
   };
   return (
@@ -166,8 +178,20 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
           </Button>
         </div>
         <p className="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">{sale.title}</p>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+          <time dateTime={sale.createdAt}>
+            {new Intl.DateTimeFormat(locale, {
+              dateStyle: 'full',
+              timeStyle: 'long',
+              timeZone: 'UTC',
+            }).format(new Date(sale.createdAt))}
+          </time>
+          <span>
+            {m.creator_sales_reference()} <code dir="ltr">{shortenIdentifier(sale.orderId)}</code>
+          </span>
+        </div>
         <p className="text-sm text-muted-foreground">{m.creator_review_recorded_title_hint()}</p>
-        <dl className="grid min-w-0 gap-4 pt-2 sm:grid-cols-2">
+        <dl className="grid min-w-0 grid-cols-[repeat(auto-fit,minmax(min(100%,6rem),1fr))] gap-3 pt-2">
           <SaleFact label={m.creator_sale_unit_price()}>
             <span className="text-xl font-semibold tabular-nums">{amount ?? m.statements_amount_unavailable()}</span>
           </SaleFact>
@@ -192,30 +216,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
         <p className="text-sm text-muted-foreground">{m.creator_sale_statements_hint()}</p>
       </section>
       <SaleUnitDetails sale={sale} />
-      <section className="space-y-3 border-t pt-4" aria-labelledby="creator-sale-identities">
-        <h3 id="creator-sale-identities" className="font-medium">
-          {m.creator_sale_identities()}
-        </h3>
-        <dl className="space-y-4">
-          <SaleFact label={m.order_ordered_at()}>
-            <time dateTime={sale.createdAt}>
-              {new Intl.DateTimeFormat(locale, {
-                dateStyle: 'full',
-                timeStyle: 'long',
-                timeZone: 'UTC',
-              }).format(new Date(sale.createdAt))}
-            </time>
-          </SaleFact>
-          <SaleFact label={m.creator_sales_reference()}>
-            <span className="font-mono">{sale.orderId}</span>
-          </SaleFact>
-          <SaleFact label={m.creator_sale_offer_reference()}>
-            <span className="font-mono">{sale.offerId}</span>
-          </SaleFact>
-          <SaleFact label={m.creator_sale_work_reference()}>
-            <span className="font-mono">{sale.targetSubjectId}</span>
-          </SaleFact>
-        </dl>
+      <section className="min-w-0 space-y-3 border-t pt-4" aria-label={m.creator_review_reference_kind()}>
         <Field className="min-w-0 space-y-2">
           <FieldLabel htmlFor="creator-sale-reference-kind" className="block text-sm font-medium">
             {m.creator_review_reference_kind()}
@@ -250,7 +251,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
             </SelectContent>
           </Select>
         </Field>
-        <details className="min-w-0">
+        <details ref={preview} className="min-w-0">
           <NativeDisclosureSummary className="cursor-pointer text-sm font-medium">
             {m.creator_review_reference_preview()}
           </NativeDisclosureSummary>
@@ -258,12 +259,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
             {referenceText}
           </pre>
         </details>
-        <Button
-          variant="outline"
-          className="ui-control"
-          disabled={copy === 'pending'}
-          onClick={copyReference}
-        >
+        <Button variant="outline" className="ui-control" disabled={copy === 'pending'} onClick={copyReference}>
           {copy === 'pending' ? m.creator_sale_copying() : copyLabel}
         </Button>
         <p role="status" className="text-sm">

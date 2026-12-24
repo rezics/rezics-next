@@ -12,9 +12,10 @@ type Props = {
   sales: readonly CreatorSale[];
   locale: string;
   reading: CreatorSaleReading;
+  comparable: boolean;
 };
 
-export function CreatorSalesReviewRows({ sales, locale, reading }: Props) {
+export function CreatorSalesReviewRows({ sales, locale, reading, comparable }: Props) {
   const full = reading.comparisonIds.length >= CREATOR_SALE_COMPARISON_LIMIT;
   return (
     <ul aria-label={m.creator_review_rows()} className="divide-y divide-border">
@@ -78,18 +79,20 @@ export function CreatorSalesReviewRows({ sales, locale, reading }: Props) {
               >
                 {m.creator_sale_inspect()}
               </Button>
-              <label className="inline-flex min-h-10 min-w-0 cursor-pointer items-center gap-3 text-sm">
-                <Checkbox
-                  checked={selected}
-                  disabled={!reading.sourceIsCurrent() || (!selected && full)}
-                  onCheckedChange={() => reading.toggleComparison(sale.orderId)}
-                  aria-describedby={`sale-title-${sale.orderId} creator-sales-comparison-bound`}
-                />
-                <span>{m.creator_review_select()}</span>
-                <span className="sr-only">
-                  {m.creator_sales_reference()}: {sale.orderId}
-                </span>
-              </label>
+              {comparable && (
+                <label className="inline-flex min-h-10 min-w-0 cursor-pointer items-center gap-3 text-sm">
+                  <Checkbox
+                    checked={selected}
+                    disabled={!reading.sourceIsCurrent() || (!selected && full)}
+                    onCheckedChange={() => reading.toggleComparison(sale.orderId)}
+                    aria-describedby={`sale-title-${sale.orderId} creator-sales-comparison-bound`}
+                  />
+                  <span>{m.creator_review_select()}</span>
+                  <span className="sr-only">
+                    {m.creator_sales_reference()}: {sale.orderId}
+                  </span>
+                </label>
+              )}
             </div>
             {reading.selectedId === sale.orderId && (
               <p className="text-sm text-muted-foreground xl:hidden">{m.creator_review_inspection_below()}</p>
