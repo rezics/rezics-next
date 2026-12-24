@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "bun scripts/storybook-dev.ts --app",
     "storybook": "bun scripts/storybook-dev.ts --port 6006",
+    "storybook:vault": "bun scripts/storybook-dev.ts --vault --port 6009",
     "storybook:build": "bun scripts/storybook-build.ts",
     "storybook:deploy": "bun scripts/storybook-deploy.ts",
     "screenshots": "bun scripts/screenshots.ts",

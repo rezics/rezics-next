@@ -42,7 +42,7 @@ const config: StorybookConfig = {
     viewportStoryGlobals: true,
     sidebarOnboardingChecklist: false,
   } as NonNullable<StorybookConfig['features']> & { viewportStoryGlobals: true },
-  core: { disableTelemetry: true },
+  core: { disableTelemetry: true, disableWhatsNewNotifications: true },
   async viteFinal(config) {
     config.plugins ??= [];
     config.plugins.push(tailwindcss());

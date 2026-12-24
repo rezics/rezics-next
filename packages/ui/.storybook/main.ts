@@ -63,7 +63,7 @@ const config: StorybookConfig = {
     '@storybook/addon-mcp',
     ...(!testPackage ? ['@storybook/addon-docs'] : []),
   ],
-  core: { disableTelemetry: true },
+  core: { disableTelemetry: true, disableWhatsNewNotifications: true },
   async viteFinal(config) {
     config.define = { ...config.define, __EDITOR_MESSAGES__: JSON.stringify(editorMessages()) };
     config.plugins ??= [];

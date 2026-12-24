@@ -99,7 +99,7 @@ tasks:
 
   storybook:vault:
     desc: Start the standalone Vault catalogue on port 6009
-    cmds: ['bun run --cwd apps/vault ../web/scripts/storybook-dev.ts --vault --operator --port 6009 {{.CLI_ARGS}}']
+    cmds: ['bun run --cwd apps/web storybook:vault --operator {{.CLI_ARGS}}']
 
   storybook:account:
     desc: Start the standalone Account Web catalogue on port 6010

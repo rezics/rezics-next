@@ -147,7 +147,7 @@ const config: StorybookConfig = {
   ],
   refs: componentRefs,
   addons: ['@storybook/addon-vitest', '@storybook/addon-a11y', '@storybook/addon-mcp', '@storybook/addon-docs'],
-  core: { disableTelemetry: true },
+  core: { disableTelemetry: true, disableWhatsNewNotifications: true },
   // Generated cover images for the recorded summaries, served where the site's media route would be.
   staticDirs: [
     { from: '../public', to: '/' },
