@@ -75,7 +75,7 @@ export const readMineCollectionsViewerPage = createServerFn({ method: 'GET' })
       // This GET is already prepared. An unconfigured environment keeps the reader on the
       // same Request's captured credentials instead of authenticating a second session.
       loadMineCollectionsPage(client, request, {}, data),
-      readPreparedLibraryPins(client, request, 100),
+      'remaining' in data ? { state: 'closed' as const } : readPreparedLibraryPins(client, request, 100),
     ]);
     if (sessionSubject(request) !== subject || viewerCredential(request) !== authorization) return closed;
     return { sessionSubject: subject, requested, page, pins };

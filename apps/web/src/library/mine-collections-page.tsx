@@ -10,10 +10,11 @@ import { MineCollectionsAddressRecovery } from './mine-collections-address-recov
 import { Exposure, useOperation, useOperationAdmission } from '../kernel/exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { rememberCollection, restoreCollection } from './mine-collections-return';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { personalRead } from '../session/reading-policy';
 import { useSession } from '../session';
 import { getLocale } from '../paraglide/runtime.js';
@@ -32,7 +33,7 @@ import {
 import type { MineCollection, MineCollectionsPage } from './mine-collections';
 import { ownedSavedQueries, SavedQueryDirectory } from './saved-query-directory';
 import { MineCollectionsWorkspace } from './mine-collections-workspace';
-import { readCollectionWindow } from './mine-collections-window';
+import { readCollectionWindow, type CollectionWindow } from './mine-collections-window';
 import { type MineCollectionsAddress, type MineCollectionsViewerPage } from './mine-collections-route';
 import {
   CollectionBrowseList,
@@ -206,7 +207,8 @@ function MineCollectionsViewerRead({
     address.title,
     lifetime,
   ];
-  const query = useQuery({
+  const client = useQueryClient();
+  const query = useQuery<CollectionWindow>({
     ...personalRead,
     queryKey,
     enabled: hydrated && personalRead.enabled,
@@ -218,6 +220,7 @@ function MineCollectionsViewerRead({
           cursor: address.cursor ?? undefined,
         }),
         signal,
+        client.getQueryData<CollectionWindow>(queryKey),
       );
       if (!origin.mounted() || !origin.isCurrent() || !matchesViewer(result, subject, address))
         throw new Error('Unaccepted My Collections read');
@@ -226,6 +229,8 @@ function MineCollectionsViewerRead({
     initialData,
     gcTime: 0,
     retry: false,
+    refetchInterval: ({ state }) =>
+      state.status === 'success' && state.data?.preparation && state.data.page.state === 'preparing' ? 200 : false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -250,6 +255,7 @@ function MineCollectionsViewerRead({
       : { state: 'closed' as const };
   const current = useRef(false);
   current.current = !!accepted && pins.state === 'loaded';
+  const preparingWindow = !!accepted?.preparation && accepted.page.state === 'preparing';
   const admittedCollections =
     !!accepted &&
     collectionsAdmitted &&
@@ -260,7 +266,7 @@ function MineCollectionsViewerRead({
     accepted.page.signedIn &&
     (!accepted.page.state || accepted.page.state === 'loaded');
   useEffect(() => {
-    if (!windows || !authorityKey) return;
+    if (!windows || !authorityKey || preparingWindow) return;
     if (admittedCollections && accepted) {
       windows.accept(authorityKey, address.cursor ?? null, accepted.page.cursorReset === true);
       return;
@@ -271,7 +277,16 @@ function MineCollectionsViewerRead({
       (query.isError || (!!accepted && accepted.page.state !== 'loaded'))
     )
       windows.failMovement(authorityKey, address.cursor ?? null);
-  }, [windows, authorityKey, admittedCollections, accepted, address.cursor, query.isError, query.data]);
+  }, [
+    windows,
+    authorityKey,
+    preparingWindow,
+    admittedCollections,
+    accepted,
+    address.cursor,
+    query.isError,
+    query.data,
+  ]);
   const pinsOrigin: AcceptedPinsOrigin = {
     lifetime: origin.pins,
     isCurrent: () => current.current && origin.pinsCurrent(),
@@ -290,6 +305,7 @@ function MineCollectionsViewerRead({
               next: null,
             }
       }
+      preparingWindow={preparingWindow}
       pins={pins}
       pinsOrigin={pinsOrigin}
       title={address.title ?? ''}
@@ -334,6 +350,7 @@ function browseRecords(
 
 export function MineCollectionsPageView({
   page,
+  preparingWindow = false,
   pins,
   pinsOrigin,
   title = '',
@@ -348,6 +365,7 @@ export function MineCollectionsPageView({
   onRetry,
 }: {
   page: MineCollectionsPage;
+  preparingWindow?: boolean;
   pins: LibraryPinsRead;
   pinsOrigin?: AcceptedPinsOrigin;
   title?: string;
@@ -362,6 +380,7 @@ export function MineCollectionsPageView({
   onRetry?: (element: HTMLElement) => void;
 }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const savedQueryCapability = useOperationAdmission('collection.create');
   const canCreate = savedQueryCapability === 'available';
   const canReadLibrary = useOperation('library_entry.list');
@@ -404,6 +423,11 @@ export function MineCollectionsPageView({
     getEmptyWindowsSnapshot,
   );
   const collectionRegion = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (loaded && viewerId && collectionRegion.current && windowCurrent?.()) {
+      restoreCollection(router, collectionRegion.current, viewerId, currentHref);
+    }
+  }, [loaded, viewerId, currentHref, router, windowCurrent]);
   const currentCoordinate = currentCursor ?? null;
   const hasCurrentCoordinate =
     windowSnapshot.current === currentCoordinate && windowSnapshot.coordinates.at(-1) === currentCoordinate;
@@ -504,6 +528,10 @@ export function MineCollectionsPageView({
             </a>
           }
         />
+      ) : preparingWindow ? (
+        <p role="status" data-collection-preparation>
+          {m.library_navigation_loading()}
+        </p>
       ) : !loaded ? (
         <div data-collections-state={page.state}>
           <EmptyState
@@ -543,6 +571,9 @@ export function MineCollectionsPageView({
       ) : (
         <div
           ref={collectionRegion}
+          onClickCapture={(event) => {
+            if (viewerId && windowCurrent?.()) rememberCollection(router, event, viewerId, currentHref);
+          }}
           role="region"
           aria-label={m.library_collections_heading()}
           tabIndex={-1}
@@ -562,7 +593,7 @@ export function MineCollectionsPageView({
                 <PinControl collectionId={collection.id} pins={pins} mode="collection" origin={pinsOrigin} />
               )}
             />
-          ) : title ? (
+          ) : matches.length ? null : title && !currentCursor && !page.next ? (
             <ResultEmptyState
               locale={getLocale()}
               headingLevel={2}
@@ -573,7 +604,7 @@ export function MineCollectionsPageView({
                 </Link>
               }
             />
-          ) : matches.length ? null : firstPageEmpty ? (
+          ) : firstPageEmpty ? (
             <EmptyState
               title={m.library_collections_empty()}
               role="status"
