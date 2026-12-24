@@ -28,6 +28,8 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
   Infer the requirement from the assignment and relevant owner sections. Fix the owning module and affected uses
   in scope. Coordinate cross-owner findings with the responsible owner. [Direct ownership](docs/development/ownership.md)
 - For Kernel queries, follow [Writing Kernel SQL](services/kernel/scripts/README.md#writing-kernel-sql).
+- Use the [frontend design skill](.agents/skills/rezics-frontend-design/SKILL.md) for visible interface work.
+  Keep a resumable [design review](docs/development/interface-review.md) with the owning journey.
 - Design for [each region’s purpose](docs/development/feature-design.md#information-placement) across pages. Use
   [shared interface components](docs/development/feature-design.md#shared-interface-components).
 - [Review test value](docs/development/verification.md#test-value) whenever you work on a behavior. Add a test

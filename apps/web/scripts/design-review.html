@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; script-src 'unsafe-inline'"
+  />
+  <title>REZICS design review</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f3f3f2;
+      color: #1c1c1c;
+      font: 15px/1.5 system-ui;
+    }
+    header {
+      padding: 14px 4%;
+      background: white;
+      border-bottom: 1px solid #ddd;
+      position: sticky;
+      top: 0;
+    }
+    nav,
+    section {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    h1 {
+      font-size: 18px;
+      margin: 0 auto 0 0;
+    }
+    h1 span {
+      font-weight: 400;
+      color: #575757;
+    }
+    a {
+      color: inherit;
+      text-underline-offset: 3px;
+    }
+    button,
+    select {
+      font: inherit;
+      background: white;
+      color: inherit;
+      border: 1px solid #ccc;
+      padding: 6px 10px;
+      border-radius: 6px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .pager {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 380px;
+      min-width: 0;
+    }
+    #frame {
+      flex: 1 1 0;
+    }
+    button,
+    select,
+    summary,
+    label {
+      cursor: pointer;
+    }
+    section {
+      margin-top: 12px;
+    }
+    details {
+      margin: 14px 4%;
+      color: #803818;
+      overflow-wrap: anywhere;
+    }
+    main {
+      display: flex;
+      gap: 18px;
+      padding: 10px 2%;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    figure {
+      margin: 0;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
+    figcaption {
+      padding: 8px 0;
+      overflow-wrap: anywhere;
+      color: #525252;
+    }
+    img {
+      display: block;
+      width: 100%;
+      cursor: zoom-in;
+    }
+    #empty {
+      padding: 0 4%;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 700px) {
+      main {
+        flex-direction: column;
+        align-items: center;
+      }
+      figure {
+        width: 100%;
+      }
+      header {
+        position: static;
+      }
+    }
+  </style>
+  <header>
+    <nav>
+      <h1>REZICS <span id="heading"></span></h1>
+      <a href="task.md">Journey notes</a>
+    </nav>
+    <section id="controls">
+      <div class="pager">
+        <button id="previous" aria-label="Previous capture">←</button
+        ><select id="frame" aria-label="Scene and viewport"></select
+        ><button id="next" aria-label="Next capture">→</button>
+      </div>
+      <select id="size" aria-label="Viewport"></select>
+      <select id="first" aria-label="First round"></select
+      ><select id="second" aria-label="Compare with"></select>
+      <label><input type="checkbox" id="blind" /> Hide round labels</label>
+    </section>
+  </header>
+  <details id="warnings">
+    <summary></summary>
+    <ul></ul>
+  </details>
+  <p id="empty">Add a round with a capture.json receipt and refresh this review.</p>
+  <main aria-live="polite"></main>
+  <script>
+const {name:journey,frames,issues}=/* REVIEW_DATA */;
+const $=id=>document.getElementById(id);
+const scene=$('frame'), first=$('first'), second=$('second'), main=document.querySelector('main');
+$('heading').textContent=' / '+journey;
+$('warnings').hidden=!issues.length;
+document.querySelector('summary').textContent=issues.length+' capture notices';
+for(const issue of issues){const li=document.createElement('li');li.textContent=issue;document.querySelector('ul').append(li)}
+const scenes=Map.groupBy(frames,f=>f.key);
+const size=$('size');
+const widths=[...new Set(frames.map(f=>f.viewport))].sort((a,b)=>a-b);
+for(const width of widths)size.add(new Option(width+'px',width));
+function filter(){
+  const prior=scene.value.split('|').slice(0,3).join('|');
+  scene.replaceChildren();
+  for(const [key,group] of [...scenes].sort(([a],[b])=>a.localeCompare(b))){
+    if(group[0].viewport!==Number(size.value))continue;
+    scene.add(new Option(group[0].label,key));
+    if(key.startsWith(prior+'|'))scene.value=key;
+  }
+  change();
+}
+size.onchange=filter;
+$('empty').hidden=!!frames.length;
+$('controls').hidden=!frames.length;
+function display(){
+  const rounds=scenes.get(scene.value);
+  main.replaceChildren();
+  for(const [index,select] of [first,second].entries()){
+    const f=rounds.find(r=>r.round===select.value);
+    if(!f)continue;
+    const figure=document.createElement('figure'),caption=document.createElement('figcaption'),link=document.createElement('a'),img=new Image();
+    figure.style.maxWidth=f.width+'px';
+    caption.textContent=($('blind').checked?['A','B'][index]:f.round)+' · '+f.width+' × '+f.height;
+    img.alt=f.label+' · open at original size';img.src=f.src;link.href=f.src;link.target='_blank';link.rel='noopener';
+    link.append(img);figure.append(caption,link);main.append(figure);
+  }
+}
+function change(){
+  const rounds=scenes.get(scene.value);
+  first.replaceChildren();second.replaceChildren(new Option('Single view',''));
+  for(const f of rounds){first.add(new Option(f.round));second.add(new Option(f.round))}
+  if(rounds.length>1)second.selectedIndex=rounds.length;
+  first.hidden=second.hidden=rounds.length<2||$('blind').checked;
+  display();
+}
+for(const select of [first,second])select.onchange=display;
+scene.onchange=change;
+$('blind').onchange=()=>{first.hidden=second.hidden=$('blind').checked||first.length<2;display()};
+for(const [id,delta] of [['previous',-1],['next',1]])$(id).onclick=()=>{
+  scene.selectedIndex=(scene.selectedIndex+delta+scene.length)%scene.length;change();window.scrollTo(0,0);
+};
+if(frames.length){
+  size.value=widths.reduce((a,b)=>Math.abs(a-innerWidth)<Math.abs(b-innerWidth)?a:b);
+  filter();
+}
+</script>
+</html>

@@ -131,6 +131,10 @@ tasks:
     desc: Build Web, UI, Launcher, Vault, Account Web and Browser Extensions Storybooks (STORYBOOK_OUTPUT_DIR selects output)
     cmds: ['bun run --cwd apps/web storybook:build --operator']
 
+  design-review:
+    desc: Start or refresh a local interface review from Storybook capture receipts (pass a journey name after --)
+    cmds: ['bun apps/web/scripts/design-review.ts {{.CLI_ARGS}}']
+
   screenshots:
     desc: Capture local stories (--story, --locale, --theme, --width, --out after --)
     cmds: ['bun run --cwd apps/web screenshots --operator {{.CLI_ARGS}}']

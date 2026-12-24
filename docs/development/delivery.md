@@ -9,6 +9,9 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 - Parallelize [complete user journeys](#parallel-ownership). The manager resolves routine decisions, handles
   small shared edits and integrates ready commits manually while other owners continue.
+- For interface design, rendering alternatives, inspecting the actual images and using the changed interaction
+  are [part of authorship](interface-review.md). Schedule them with the journey. Keep unrelated browser sweeps
+  and release checks out of the merge path.
 - If the change can be merged manually, merge it without tests. Skip routine tests, typechecks, builds,
   browser sweeps and benchmarks both before and after integration. Never queue a catch-up run for a skipped
   check. Retire redundant pending requests you own before they start.

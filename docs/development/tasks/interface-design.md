@@ -1,4 +1,4 @@
-# Web and Auth design renewal
+# REZICS interface design renewal
 
 [Web Goal](../../goals/web.md) · [Launch scope](../../scope.md) · [Feature design](../feature-design.md)
 
@@ -6,6 +6,16 @@ A reader can identify what they are looking at, choose an action, understand the
 place across the site. A contributor can publish with the same confidence. Improve whole journeys, including
 navigation, wording, interaction and the data needed to make a decision. Reconsider existing styles and page
 boundaries. Keep authorization, disclosure and product semantics with their owners.
+
+## Repository coverage
+
+Use the [review workspace](../interface-review.md) across all product surfaces. Account for every app,
+including native hosts, extensions, embedded pages and desktop tools. Examine all six Storybook catalogues
+as products, including their information architecture, search, examples, controls, composition and deep links.
+Trace problems through shared UI, editor and reader packages, data contracts, services, developer tooling and
+documentation. Record coverage by journey and owner, including hosts that reuse Web pages. Inspect where
+a host changes navigation, identity, available actions or input. Distinguish route declarations, overlays,
+examples, shared presentations and actual reviewed journeys. Retain the status of gated capabilities.
 
 ## Coverage and ownership
 
@@ -24,6 +34,9 @@ One owner follows each journey through its states and return, including stories,
 | Subject and reading | Distinguish versions, find a contributor, enter a chapter | Sparse metadata, long credits, resume and return |
 | Creation | Start a draft and inspect a preview | Recover an edit and distinguish draft from published content |
 | Organization | Identify a member and review responsibilities | Missing identity, restricted actions, return to roster |
+| Storybook | Locate a named task without knowing its implementation | Compare direct and composed links, inspect a difficult state, return to the same story |
+| Other hosts | Open a host-owned task and identify the active identity | Review host navigation, interruption, permissions and return with the host owner |
+| Supporting systems | Trace missing or ambiguous information through its owner | Correct the producer or workflow and recheck every affected consumer |
 | Site-wide follow-through | Follow every other in-scope entry and shared pattern | Map settings, messages, community, developer and other journeys to owners and observations |
 
 ## Acceptance

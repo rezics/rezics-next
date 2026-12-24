@@ -1,0 +1,30 @@
+---
+name: rezics-frontend-design
+description: Design or review REZICS screens, interactions and Storybook journeys using actual rendered states. Use for frontend changes that affect what a person sees, chooses or does.
+---
+
+# REZICS interface design
+
+Start with the [placement rule](../../../docs/development/feature-design.md#information-placement),
+the surface owner's contract and the current product. Use the [review workspace](../../../docs/development/interface-review.md)
+to keep the journey, evidence and next observation available to the next session.
+
+- Enter through the user's starting point. Identify what they must recognize, the decision, its effect and
+  where they return. Compare the destination and other instances of the same interaction. A list of API fields
+  tells you what is available. Choose what belongs here and what needs to change upstream.
+- Open the actual baseline images with your visual tools. Inspect the whole page, a normal first viewport and
+  the densest region at reading size. Look for an existing strong example in REZICS and a counterexample.
+  Use the [reference guide](../../../docs/development/reference-audit.md) for a substantial redesign.
+- For a consequential layout choice, render distinct structures with identical records. Explain which task
+  gets easier or harder in each. Try removing a group or moving a decision to its own step. Keep important
+  consequences and uncertain information visible. A new border or theme alone rarely resolves a hierarchy issue.
+- Use the [catalogue](../../../docs/development/storybook.md) to revisit both a common case and the state
+  most likely to disprove your choice. An unnamed app beside three others needs a trustworthy discriminator.
+  For repeated unknown permissions, keep the exact codes and explain the uncertainty once per group. Evaluate
+  whether a long warning or failed secondary read prevents a reader from getting to their work on a phone.
+- Walk through the choice on the mounted interface. Check keyboard focus, narrow touch layout, cancellation,
+  failure recovery and return as relevant. Reopen candidate images beside the same baseline. Record a specific
+  observation, its consequence and the next decision. Fix remaining problems at the owner and repeat.
+- Hand the task and unlabeled candidate images to an independent reader for major changes. Ask them to
+  identify the object and next action before reading your reasoning. Resolve discrepancies with a new
+  observation. Keep open issues, unmounted paths and missing native evidence explicit.
