@@ -3,6 +3,7 @@ import { ResultEmptyState } from '../search/result-empty-state';
 import {
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type FormEvent,
@@ -12,6 +13,7 @@ import {
 } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { PageHeading } from '../shell/page-heading';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -736,6 +738,37 @@ export function LabelsPageView({
       </form>
     </LabelExposure>
   ) : null;
+  const prefixField = useRef<HTMLInputElement>(null);
+  const emptyDirectory = !page.labels.length && !page.query && cursor === undefined && !page.next;
+  const canSearch =
+    page.signedIn &&
+    (!page.state || page.state === 'loaded') &&
+    page.operations.includes('library_label.list') &&
+    !emptyDirectory;
+  const inHeader = useRegisterHeaderSearchPreset(
+    useMemo(
+      () =>
+        canSearch
+          ? {
+              isCurrent,
+              list: {
+                label: m.library_labels_prefix(),
+                scopeLabel: m.library_labels_address_prefix_label(),
+                clearLabel: m.library_clear_state(),
+                query: page.query ?? '',
+                onSubmit(query: string) {
+                  const field = prefixField.current;
+                  if (!field) return;
+                  field.value = query;
+                  field.disabled = !query;
+                  field.form?.requestSubmit();
+                },
+              },
+            }
+          : null,
+      [canSearch, isCurrent, page.query, locale],
+    ),
+  );
   const pageHeading = (
     <PageHeading
       ref={headingRef}
@@ -818,7 +851,6 @@ export function LabelsPageView({
     return (
       <LabelDirectoryWorkspace locale={locale} heading={pageHeading} state={<p>{m.library_labels_unavailable()}</p>} />
     );
-  const emptyDirectory = !page.labels.length && !page.query && cursor === undefined && !page.next;
   const privacy = (
     <p className="flex items-center gap-2 text-sm text-muted-foreground">
       <LockKeyholeIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -839,27 +871,33 @@ export function LabelsPageView({
       onSubmit={(event) => {
         if (!alive()) event.preventDefault();
       }}
-      hidden={showCreate && hydrated}
+      hidden={inHeader || (showCreate && hydrated)}
       className="flex min-w-0 flex-wrap items-end gap-2 [&[hidden]]:hidden"
     >
-      <Field className="min-w-0 flex-1 basis-36">
-        <FieldLabel htmlFor="label-prefix">{m.library_labels_prefix()}</FieldLabel>
-        <Input id="label-prefix" name="q" className={fieldClass} defaultValue={page.query ?? ''} />
-      </Field>
-      <Button type="submit" variant="outline" className={actionClass}>
-        {m.library_labels_filter()}
-      </Button>
-      {page.query ? (
-        <a
-          onClick={(event) => {
-            if (!alive()) event.preventDefault();
-          }}
-          href={path}
-          className={buttonVariants({ variant: 'ghost', className: actionClass })}
-        >
-          {m.library_clear_state()}
-        </a>
-      ) : null}
+      {inHeader ? (
+        <input type="hidden" ref={prefixField} name="q" />
+      ) : (
+        <>
+          <Field className="min-w-0 flex-1 basis-36">
+            <FieldLabel htmlFor="label-prefix">{m.library_labels_prefix()}</FieldLabel>
+            <Input id="label-prefix" name="q" className={fieldClass} defaultValue={page.query ?? ''} />
+          </Field>
+          <Button type="submit" variant="outline" className={actionClass}>
+            {m.library_labels_filter()}
+          </Button>
+          {page.query ? (
+            <a
+              onClick={(event) => {
+                if (!alive()) event.preventDefault();
+              }}
+              href={path}
+              className={buttonVariants({ variant: 'ghost', className: actionClass })}
+            >
+              {m.library_clear_state()}
+            </a>
+          ) : null}
+        </>
+      )}
     </form>
   );
   const createForm = canCreate ? (
@@ -951,6 +989,11 @@ export function LabelsPageView({
   );
   const catalogue = (
     <>
+      {inHeader && page.query && !page.labels.length ? (
+        <p className="text-sm text-muted-foreground wrap-anywhere">
+          {m.library_labels_prefix()} <bdi className="font-medium text-foreground">{page.query}</bdi>
+        </p>
+      ) : null}
       {page.labels.length ? (
         <h2 className="border-b pb-2 text-sm font-medium text-muted-foreground" data-label-directory-count>
           {m.library_labels_directory_count({ count: page.labels.length })}

@@ -8293,7 +8293,7 @@
   "library_labels_current_name": "Aktueller Name: {name}",
   "library_labels_delete_effect": "Beim Löschen dieses Labels werden seine Zuordnungen entfernt. Werke, Bibliotheksstatus und Fortschritt bleiben erhalten.",
   "library_labels_denied": "Diese Schlagwörter sind für dich nicht verfügbar.",
-  "library_labels_directory_count": "{count} Labels auf dieser Seite",
+  "library_labels_directory_count": "Labels auf dieser Seite · {count}",
   "library_labels_directory_description": "Ordne Werke auf deine Weise, unabhängig vom Bibliotheksstatus.",
   "library_labels_empty": "Du hast noch keine Schlagwörter.",
   "library_labels_filter": "Schlagwörter filtern",

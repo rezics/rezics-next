@@ -398,8 +398,8 @@ async function runBookCatalogueJourney(): Promise<void> {
     await shelf.close();
   }
 
-  const searchForm = books.locator('form[data-slot="book-catalogue-search"]');
-  await searchForm.locator('input[name="q"]').fill(marker);
+  const searchForm = books.locator('form[data-header-search]');
+  await searchForm.getByRole('searchbox').fill(marker);
   const origin = new URL(stack.web).origin;
   const browserResponses: SearchResponse[] = [];
   const observeSearchResponse = (response: Response) => {

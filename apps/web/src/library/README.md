@@ -250,6 +250,9 @@ accessible names when only their icons fit.
 Organize opens Labels, Copies, the asset shelf and admitted list imports. A populated tracked shelf adds
 record visibility destinations for the current state to that menu. On an empty unfiltered shelf the import
 links appear beside Browse instead. Use the same registered preview operations for both placements.
+The admitted Labels directory gives the mounted header its literal name prefix. Changing or clearing
+the prefix starts at the first window through the directory GET form. Without that header the form shows
+its own field. Label drafts keep their navigation guard. The shelf supports title ordering only.
 A direct Copies visit offers a Library return. Finding a copy by ID is an explicit disclosure. Collection detail keeps its reader layout.
 The curated reader uses its existing actions submenu and the dynamic reader uses the selector.
 

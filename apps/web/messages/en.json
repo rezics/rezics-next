@@ -8293,7 +8293,7 @@
   "library_labels_current_name": "Current name: {name}",
   "library_labels_delete_effect": "Deleting this label removes its assignments. Subjects, Library status and progress stay as they are.",
   "library_labels_denied": "These labels are not available to you.",
-  "library_labels_directory_count": "{count} labels on this page",
+  "library_labels_directory_count": "Labels on this page · {count}",
   "library_labels_directory_description": "Group Subjects your way, independently of Library status.",
   "library_labels_empty": "You have no labels yet.",
   "library_labels_filter": "Filter labels",

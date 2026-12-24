@@ -24,7 +24,9 @@ filtering, sorting or pagination is implemented here. Search owns admission, its
 page retry, explicit restart, sparse continuation, result rendering and its existing destination-return lifetime.
 The entry does not imply that an available definition makes Search's production source ready.
 
-The query and released Type use the shared Field, Input and Select primitives. Only admitted ready Types enter the
+The mounted header searches titles for the selected Type. Its scope follows the selector without clearing
+the title draft. The same GET form submits both fields to a separate tab and provides the local title
+input until the header takes ownership. ISBN lookup has its own disclosure. Only admitted ready Types enter the
 named form field. Replacing that finite choice set starts a new selector, so a previously selected unavailable Type
 cannot remain as a hidden form value.
 
