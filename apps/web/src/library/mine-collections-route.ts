@@ -1,3 +1,5 @@
+import { LIBRARY_PAGE_LIMIT } from './reads';
+import { COLLECTION_PREVIEW_PAGE_LIMIT } from './collection-preview';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -30,7 +32,19 @@ export const readMineCollectionsPage = createServerFn({ method: 'GET' })
 
 /** The provenance and both private payloads come from one actual prepared request. */
 export const readMineCollectionsViewerPage = createServerFn({ method: 'GET' })
-  .validator(admitMineCollectionsAddress)
+  .validator((input: unknown) => {
+    const address = admitMineCollectionsAddress(input);
+    const remaining = input && typeof input === 'object' && 'remaining' in input ? input.remaining : undefined;
+    const max = address.layout === 'previews' ? COLLECTION_PREVIEW_PAGE_LIMIT : LIBRARY_PAGE_LIMIT;
+    return address.title &&
+      address.cursor &&
+      typeof remaining === 'number' &&
+      Number.isInteger(remaining) &&
+      remaining > 0 &&
+      remaining <= max
+      ? { ...address, remaining }
+      : address;
+  })
   .handler(async ({ data }): Promise<MineCollectionsViewerPage> => {
     setResponseHeader('cache-control', 'private, no-store');
     const requested: MineCollectionsAddress = {

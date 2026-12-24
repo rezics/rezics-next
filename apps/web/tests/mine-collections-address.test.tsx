@@ -70,6 +70,8 @@ test('router and both server reads admit the same address and malformed input ne
     for (const input of [
       { title: ['one', 'two'] },
       { title: 'x'.repeat(201) },
+      { title: 'a\0b' },
+      { title: 'ﷺ'.repeat(40) },
       { cursor: '' },
       { cursor: 7, layout: 'previews' },
       { cursor: null },

@@ -57,9 +57,10 @@ async function readPage(
   cursor?: string,
   previews = false,
   title?: string,
+  remaining?: number,
 ): Promise<CollectionRead> {
   const query = {
-    ...libraryListQuery(cursor, previews ? COLLECTION_PREVIEW_PAGE_LIMIT : LIBRARY_PAGE_LIMIT),
+    ...libraryListQuery(cursor, remaining ?? (previews ? COLLECTION_PREVIEW_PAGE_LIMIT : LIBRARY_PAGE_LIMIT)),
     curatorAccountId: accountId,
     ownerManagement: true,
     ...(title ? { title } : {}),
@@ -166,7 +167,13 @@ export async function loadMineCollectionsPage(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { title?: string; cursor?: string; layout?: 'rows' | 'previews'; addressError?: MineCollectionsAddressError },
+  input: {
+    remaining?: number;
+    title?: string;
+    cursor?: string;
+    layout?: 'rows' | 'previews';
+    addressError?: MineCollectionsAddressError;
+  },
 ): Promise<MineCollectionsPage> {
   if (await prepareSession(request, sessionEnv)) return { signedIn: false, collections: [], next: null };
   const authorization = viewerCredential(request);
@@ -195,6 +202,7 @@ export async function loadMineCollectionsPage(
         address.cursor,
         address.layout === 'previews',
         address.title,
+        input.remaining,
       );
     } catch (error) {
       if (!(error instanceof StaleCursorError) || !address.cursor) throw error;
@@ -203,7 +211,7 @@ export async function loadMineCollectionsPage(
       navigationPage = page;
     }
     // Preview navigation shares the returned page's budget, including on later cursor pages.
-    if (!address.cursor || address.layout === 'previews') navigationPage = page;
+    if (!address.cursor || address.title || address.layout === 'previews') navigationPage = page;
     if (!navigationPage) navigationPage = await readPage(client, accountId, authorization);
     const collections = page.collections.map(present);
     const navigationCollections = navigationPage.collections.map(present);

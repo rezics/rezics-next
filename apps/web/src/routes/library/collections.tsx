@@ -3,7 +3,7 @@ import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 import { createFileRoute, useLocation } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
-import { readMineCollectionsViewerPage } from '../../library/mine-collections-route';
+import { readCollectionWindow } from '../../library/mine-collections-window';
 import { MineCollectionsCurrentViewer } from '../../library/mine-collections-page';
 import { MineCollectionsWindowsVisit } from '../../library/mine-collections-windows/visit';
 import { admitMineCollectionsAddress } from '../../library/mine-collections-address';
@@ -14,7 +14,7 @@ export const Route = createFileRoute('/library/collections')({
   staticData: { readingWindowSearch: /^(cursor|layout)$/ },
   validateSearch: admitMineCollectionsAddress,
   loaderDeps: ({ search }) => search,
-  loader: ({ deps }) => readMineCollectionsViewerPage({ data: deps }),
+  loader: ({ deps, abortController }) => readCollectionWindow(deps, abortController?.signal),
   head: ({ match }) =>
     pageHead({ title: m.library_collections_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: () => {

@@ -32,13 +32,9 @@ import {
 import type { MineCollection, MineCollectionsPage } from './mine-collections';
 import { ownedSavedQueries, SavedQueryDirectory } from './saved-query-directory';
 import { MineCollectionsWorkspace } from './mine-collections-workspace';
+import { readCollectionWindow } from './mine-collections-window';
+import { type MineCollectionsAddress, type MineCollectionsViewerPage } from './mine-collections-route';
 import {
-  readMineCollectionsViewerPage,
-  type MineCollectionsAddress,
-  type MineCollectionsViewerPage,
-} from './mine-collections-route';
-import {
-  browseCollectionTitle,
   CollectionBrowseList,
   CollectionLayoutSelect,
   type CollectionBrowseLayout,
@@ -214,15 +210,15 @@ function MineCollectionsViewerRead({
     ...personalRead,
     queryKey,
     enabled: hydrated && personalRead.enabled,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!origin.mounted() || !origin.isCurrent()) throw new Error('Retired My Collections read');
-      const result = await readMineCollectionsViewerPage({
-        data: {
+      const result = await readCollectionWindow(
+        admitMineCollectionsAddress({
+          ...address,
           cursor: address.cursor ?? undefined,
-          layout: address.layout,
-          ...(address.title ? { title: address.title } : {}),
-        },
-      });
+        }),
+        signal,
+      );
       if (!origin.mounted() || !origin.isCurrent() || !matchesViewer(result, subject, address))
         throw new Error('Unaccepted My Collections read');
       return result;
@@ -422,20 +418,19 @@ export function MineCollectionsPageView({
     }
     if (windows.consumeFocus(windowAuthorityKey)) collectionRegion.current?.focus();
   }, [loaded, windows, windowAuthorityKey, windowSnapshot.focusReady, windowCurrent]);
-  const needle = title.normalize('NFKC').toLowerCase();
-  const matches = title
-    ? page.collections.filter(
-        (item) => !item.builtinKind || browseCollectionTitle(item).normalize('NFKC').toLowerCase().includes(needle),
-      )
-    : page.collections;
+  const matches = page.collections;
   const collections = loaded ? browseRecords(matches, currentHref, viewerId) : [];
   const navigationCollections = page.navigationCollections ?? page.collections;
   const firstPageEmpty = loaded && !title && !page.collections.length && !currentCursor && !page.next;
   const createAction =
     loaded && canCreate ? (
-      <a href={`/${getLocale()}/collections/new`} className={buttonVariants({ className: 'ui-control' })}>
+      <a
+        href={`/${getLocale()}/collections/new`}
+        title={m.library_collection_new()}
+        className={buttonVariants({ className: 'ui-control max-md:ml-auto max-md:size-11 max-md:p-0' })}
+      >
         <PlusIcon aria-hidden="true" />
-        {m.library_collection_new()}
+        <span className="max-md:sr-only">{m.library_collection_new()}</span>
       </a>
     ) : null;
   if (requestedAddress.addressError) return <MineCollectionsAddressRecovery address={requestedAddress} />;
@@ -443,9 +438,13 @@ export function MineCollectionsPageView({
     <section aria-labelledby="mine-collections-directory-heading" className="min-w-0 space-y-4" data-current-directory>
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div id="mine-collections-directory-heading" className="min-w-0">
-          <PageHeading>{m.library_collections_heading()}</PageHeading>
+          <PageHeading>
+            <Link to="/library/collections" search={{ layout }} className="hover:underline">
+              {m.library_collections_heading()}
+            </Link>
+          </PageHeading>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2 max-md:w-full">
           {page.signedIn ? (
             <CurrentLibraryNavigation
               current="collections"
@@ -525,7 +524,12 @@ export function MineCollectionsPageView({
                   {exploreLabel}
                 </a>
               ) : onRetry ? (
-                <Button className="ui-control" type="button" variant="outline" onClick={(event) => onRetry(event.currentTarget)}>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  onClick={(event) => onRetry(event.currentTarget)}
+                >
                   {m.library_collections_retry()}
                 </Button>
               ) : (
@@ -542,10 +546,10 @@ export function MineCollectionsPageView({
           role="region"
           aria-label={m.library_collections_heading()}
           tabIndex={-1}
-          className="space-y-6 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
+          className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-6 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"
           data-collections-list-region
         >
-          {title ? (
+          {title && matches.length ? (
             <p role="status" className="text-sm wrap-anywhere text-muted-foreground">
               {m.library_collections_matches({ title, count: matches.length })}
             </p>
@@ -558,7 +562,18 @@ export function MineCollectionsPageView({
                 <PinControl collectionId={collection.id} pins={pins} mode="collection" origin={pinsOrigin} />
               )}
             />
-          ) : title || matches.length ? null : firstPageEmpty ? (
+          ) : title ? (
+            <ResultEmptyState
+              locale={getLocale()}
+              headingLevel={2}
+              title={<span className="wrap-anywhere">{m.library_collections_no_prefix({ title })}</span>}
+              actions={
+                <Link to="/library/collections" search={{ layout }} className={buttonVariants({ variant: 'outline' })}>
+                  {m.header_search_clear()}
+                </Link>
+              }
+            />
+          ) : matches.length ? null : firstPageEmpty ? (
             <EmptyState
               title={m.library_collections_empty()}
               role="status"

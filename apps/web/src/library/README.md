@@ -648,11 +648,13 @@ commands, recovery and lifecycle remain with the existing Commerce contract.
 ## My Collections cursor windows
 
 The header searches titles in the private owner directory. Submitting or clearing starts at the first
-window in the selected layout. The owner-only `collection.list` title selector matches literal substrings
-after NFKC normalization and lowercasing. It binds the cursor and preserves native update order. Filter
-stored candidates after the bounded seek and before preview hydration. Advance by the last examined
-candidate, even across an empty result. Built-ins keep their native window slots and Web matches their
-localized display titles. Show the resulting count for this page only. Keep the criterion out of site
+window in the selected layout. The owner-only `collection.list` title selector matches literal prefixes
+after NFKC normalization and lowercasing. Logical built-ins come first in discovery order. Web uses their
+localized display titles and fills the remaining slots automatically from bounded continuations before
+showing a page. A full logical page needs a following match before offering Next. Stored titles follow in
+binary normalized title order (first 600 Unicode scalars, then Collection ID). Reject longer normalized
+prefixes. Seek that range in the active owner index before preview hydration. Bind the criterion and order
+to the opaque cursor. Without a title retain update order. Count only this page. Keep the criterion out of site
 search, suggestions and recent searches.
 
 Row and preview links to curated collections carry the admitted My collections title, layout and cursor.

@@ -108,7 +108,7 @@ export const ManyCollections: Story = {
   render: () =>
     render('many', pagePaths['library-collections'], {
       pinCount: 0,
-      builtins: 'none',
+      builtins: 'everything-liked',
       collectionCount: 2,
       directoryPages: true,
       previews: 'recorded',

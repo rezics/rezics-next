@@ -438,19 +438,19 @@ test('a curator lists every active Collection and everyone else lists only publi
   });
   expect(explicit.collections).toEqual(first.collections);
 
-  // The only match is the oldest row. Nonmatches still advance the native cursor.
+  // The oldest title is reached on the first seek even behind a full unfiltered page.
   const search = { curatorAccountId: curatorId, ownerManagement: true, title: 'ＦILLER 0' };
   const sparse = await reads.listCollections(curator, search);
-  expect(sparse.collections).toEqual(firstLogical);
-  expect(sparse.next).toBeTruthy();
-  expect(await refusal(reads.listCollections(curator, { ...search, title: 'Tie', cursor: sparse.next }))).toMatchObject(
-    {
-      code: 'invalid_cursor',
-    },
-  );
-  const last = await reads.listCollections(curator, { ...search, cursor: sparse.next });
-  expect(last.collections.map(({ id }) => id)).toEqual([created[0]!.id]);
-  expect(last.next).toBeNull();
+  expect(sparse.collections.map(({ id }) => id)).toEqual([...firstLogical.map(({ id }) => id), created[0]!.id]);
+  expect(sparse.next).toBeNull();
+  const broad = { ...search, title: 'Filler', limit: firstLogical.length + 2 };
+  const prefix = await reads.listCollections(curator, broad);
+  expect(prefix.next).toBeTruthy();
+  expect(await refusal(reads.listCollections(curator, { ...search, cursor: prefix.next }))).toMatchObject({
+    code: 'invalid_cursor',
+  });
+  const more = await reads.listCollections(curator, { ...broad, cursor: prefix.next });
+  expect(more.collections[0]?.id).toBe(created[10]!.id);
 
   const ownerBinding = {
     operation: 'library.collection.list',
