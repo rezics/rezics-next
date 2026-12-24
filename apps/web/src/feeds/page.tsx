@@ -277,6 +277,42 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
     entries.sort((a, b) => collator.compare(a.title, b.title));
   } else if (order === 'oldest') entries.sort((a, b) => compareDates(a.at, b.at, order));
   const owner = JSON.stringify(['feeds', scope, sources]);
+
+  const paging = useRef<{ owner: string; button: HTMLButtonElement; seen: Set<string>; pages: number } | null>(null);
+  function loadMore(event: MouseEvent<HTMLButtonElement>) {
+    if (!active() || query.isFetching || !query.hasNextPage) return;
+    const button = event.currentTarget;
+    // New activity can sort ahead of the existing window, including on retry.
+    paging.current =
+      button.ownerDocument.activeElement === button
+        ? {
+            owner,
+            button,
+            pages: query.data?.pages.length ?? 0,
+            seen: new Set(
+              sources ? data?.sources.map((source) => source.kind + source.id) : entries.map((entry) => entry.id),
+            ),
+          }
+        : null;
+    void query.fetchNextPage();
+  }
+  useLayoutEffect(() => {
+    const request = paging.current;
+    if (!request || query.isFetching) return;
+    paging.current = null;
+    const panel = list.current?.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])');
+    if (!panel || request.owner !== owner || !active() || (query.data?.pages.length ?? 0) <= request.pages) return;
+    const { button, seen } = request;
+    const focused = button.ownerDocument.activeElement;
+    if (focused !== button && (button.isConnected || focused !== button.ownerDocument.body)) return;
+    const added = Array.from(panel.querySelectorAll<HTMLElement>('[data-entry]')).find(
+      (row) => !seen.has(row.dataset.entry!),
+    );
+    const target = added?.querySelector<HTMLElement>('a') ?? (button.isConnected ? button : panel);
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'center' });
+  }, [owner, query.isFetching, query.data]);
+
   useLayoutEffect(() => {
     const root = list.current;
     if (!root || !data || !resume || !active()) return;
@@ -378,6 +414,7 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           size="sm"
           variant="outline"
           onClick={() => {
+            list.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus();
             feedReturns.delete(router);
             setResume(undefined);
           }}
@@ -385,16 +422,11 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           {m.library_collections_first_page()}
         </Button>
       )}
-      {!enabled || query.isError || data?.partial ? (
+      {!enabled || (!query.isFetchNextPageError && (query.isError || data?.partial)) ? (
         <div className="flex flex-wrap items-center gap-2 text-sm" role="alert">
           <span>{data ? m.feeds_partial() : m.feeds_unavailable()}</span>
           {enabled && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={query.isFetching}
-              onClick={() => void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())}
-            >
+            <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>
               {m.library_follow_retry()}
             </Button>
           )}
@@ -466,14 +498,24 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
               </p>
             )}
           </TabsContent>
-          {query.hasNextPage && !query.isFetchNextPageError && (
+          {query.isFetchNextPageError && (
+            <p role="alert" className="text-sm">
+              {m.feeds_partial()}
+            </p>
+          )}
+          {query.hasNextPage && (
             <Button
-              disabled={query.isFetching}
+              aria-disabled={query.isFetching}
+              aria-busy={query.isFetchingNextPage}
               variant="outline"
               className="my-3 justify-self-center"
-              onClick={() => void query.fetchNextPage()}
+              onClick={loadMore}
             >
-              {query.isFetchingNextPage ? m.candidate_loading() : m.feeds_more_sources()}
+              {query.isFetchingNextPage
+                ? m.candidate_loading()
+                : query.isFetchNextPageError
+                  ? m.library_follow_retry()
+                  : m.feeds_more_sources()}
             </Button>
           )}
         </>
