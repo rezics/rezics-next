@@ -5284,6 +5284,7 @@
   "home_feed_following": "关注动态",
   "home_feed_kind_review": "评论",
   "home_feed_loading": "正在加载动态…",
+  "home_feed_older": "更早的动态",
   "home_feed_request": "动态请求无效。",
   "home_feed_restart": "重新开始",
   "home_feed_review_cited_units": "引用值：{units} 个单位",

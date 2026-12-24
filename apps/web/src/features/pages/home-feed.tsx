@@ -1,3 +1,5 @@
+import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
+import { DropdownMenuGroup, DropdownMenuLabel } from '@rezics/ui/shadcn/dropdown-menu';
 import { PageSort, compareDates } from '../feed/page-sort';
 import { useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
@@ -71,6 +73,45 @@ import {
 // Only the last activated entry can return. Keep ordering out of the URL and the native request.
 type StreamOrder = 'default' | 'new' | 'oldest' | 'title';
 const returnSort = new WeakMap<object, { key: string; owner: string; order: StreamOrder }>();
+
+type FollowingOrder = Exclude<StreamOrder, 'new'>;
+
+function FollowingSort({
+  order,
+  onChange,
+  locale,
+}: {
+  order: FollowingOrder;
+  onChange: (order: FollowingOrder) => void;
+  locale: Locale;
+}) {
+  const options = { locale };
+  const scope = order === 'default' ? m.feeds_activity({}, options) : m.sort_page({}, options);
+  const labels = {
+    default: m.library_sort_newest({}, options),
+    oldest: m.board_sort_oldest({}, options),
+    title: m.rw_collections_title({}, options),
+  };
+  return (
+    <div data-slot="page-sort" className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
+      <span aria-hidden>{scope}</span>
+      <SortSelector label={scope} current={labels[order]}>
+        <SortOption selected={order === 'default'} onSelect={() => onChange('default')}>
+          {labels.default}
+        </SortOption>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{m.sort_page({}, options)}</DropdownMenuLabel>
+          <SortOption selected={order === 'oldest'} onSelect={() => onChange('oldest')}>
+            {labels.oldest}
+          </SortOption>
+          <SortOption selected={order === 'title'} onSelect={() => onChange('title')}>
+            {labels.title}
+          </SortOption>
+        </DropdownMenuGroup>
+      </SortSelector>
+    </div>
+  );
+}
 
 function requestIdentity({ stream, cursor, kind, realmId, ratingQuestionId }: FeedInput) {
   return JSON.stringify([stream, cursor ?? null, kind ?? null, realmId ?? null, ratingQuestionId ?? null]);
@@ -187,7 +228,9 @@ export function HomeFeed({
     if (!selection && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) return false;
     return !selection?.frontierUnavailable && requestIdentity(selection?.input ?? { stream: 'home' }) === requestKey;
   };
-  const [selection, setOrder] = useState<StreamOrder>('default');
+  const [orders, setOrders] = useState<Record<FeedStream, StreamOrder>>({ home: 'default', following: 'default' });
+  const selection = orders[stream];
+  const setOrder = (value: StreamOrder) => setOrders((current) => ({ ...current, [stream]: value }));
   useLayoutEffect(() => {
     const region = boundary.current;
     const browser = region?.ownerDocument.defaultView;
@@ -286,7 +329,9 @@ export function HomeFeed({
           pendingStream={background || (applied && applied.stream !== input?.stream) ? input?.stream : undefined}
           onSelect={onSelect}
           sort={
-            items.length > 1 ? (
+            items.length > 1 && stream === 'following' ? (
+              <FollowingSort order={order === 'new' ? 'default' : order} onChange={setOrder} locale={options.locale} />
+            ) : items.length > 1 ? (
               <PageSort<StreamOrder>
                 orders={dated ? ['default', 'new', 'oldest', 'title'] : ['default', 'title']}
                 order={order}
@@ -370,7 +415,7 @@ export function HomeFeed({
                   !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link, key: item.id })
                 )
                   return;
-                returnSort.set(router, { key, owner: returnOwner, order });
+                returnSort.set(router, { key, owner: returnOwner, order: selection });
                 event.preventDefault();
                 void router.navigate({ href });
               },
@@ -434,7 +479,11 @@ export function HomeFeed({
                   onNext(page.next);
                 }}
               >
-                {busy && advancing.current ? m.home_feed_loading({}, options) : m.library_next_page({}, options)}
+                {busy && advancing.current
+                  ? m.home_feed_loading({}, options)
+                  : stream === 'following'
+                    ? m.home_feed_older({}, options)
+                    : m.library_next_page({}, options)}
                 <ArrowRight aria-hidden className="size-4 shrink-0" />
               </Button>
             ) : undefined

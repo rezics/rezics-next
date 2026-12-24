@@ -421,16 +421,17 @@ export function homeFeedStoryPage(
     destination: { kind: 'collection', id: collection.collection.id, title: collection.collection.title },
   };
   const reviewId = '01a17a3b-09b4-77bf-a24b-1234ebeab5b3';
+  const reviewTime = '2026-10-20T10:00:00.000Z';
   const reviewed: FeedItem = {
     id: `activity:${reviewId}`,
     source: 'following',
     key: { owner: 'content', kind: 'thread', route: thread.thread.route, id: reviewId },
-    occurredAt: thread.thread.createdAt,
+    occurredAt: reviewTime,
     summary: {
       id: reviewId,
       kind: 'review',
       title: 'A careful reread',
-      createdAt: thread.thread.createdAt,
+      createdAt: reviewTime,
     },
     destination: { kind: 'thread', id: reviewId, title: 'A careful reread' },
   };
@@ -457,7 +458,9 @@ export function homeFeedStoryPage(
       : !personal
         ? [discovery]
         : state === 'following'
-          ? [followed, reviewed, curated]
+          ? cursor
+            ? [reviewed]
+            : [curated, followed]
           : cursor
             ? [curated]
             : [discovery, followed, continued];
@@ -487,7 +490,7 @@ export function homeFeedStoryPage(
       (state === 'sparse' ||
         ratingQuestionId !== undefined ||
         kind !== undefined ||
-        ((state === 'mixed' || realmId !== undefined) && personal))
+        ((state === 'mixed' || state === 'following' || realmId !== undefined) && personal))
         ? 'illustrative-signed-frontier'
         : null,
     asOf: '2026-11-01T00:00:00.000Z',

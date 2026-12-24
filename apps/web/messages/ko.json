@@ -5284,6 +5284,7 @@
   "home_feed_following": "팔로잉",
   "home_feed_kind_review": "리뷰",
   "home_feed_loading": "피드 불러오는 중…",
+  "home_feed_older": "이전 활동",
   "home_feed_request": "피드 요청이 올바르지 않습니다.",
   "home_feed_restart": "다시 시작",
   "home_feed_review_cited_units": "인용된 값: {units} 단위",

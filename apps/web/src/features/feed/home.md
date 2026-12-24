@@ -110,10 +110,19 @@ The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns au
 
 ## Card and filter composition
 
-Home and Following show one sort selector beside the filters. Best preserves the supplied page order.
-New and Oldest compare occurrence times with undated items last. Omit time choices on undated pages.
-Title uses the current locale. Keep tied rows in supplied order. The outline follows the displayed
-page. Sorting changes neither the signed frontier nor the content of any page.
+Home's Default keeps the [mixed source order](../../../../../docs/feeds.md#page-positions-and-cost).
+Newest and Oldest compare occurrence times on this page, with undated discoveries last in either direction.
+Omit time choices on undated pages. Next page continues the mix, so an earlier page can contain older items.
+
+Following starts with Newest first. Keep the supplied order across pages, including ties. Older activity
+continues from the examined position even on a sparse page. Group Oldest and Title under This page and keep
+that scope visible when selected. Selecting Newest first restores native order here. To return to the
+first page with the same filters, select Following again.
+
+Offer the selector beside Filters when two or more rows are present. Title uses the current locale. Keep
+ties in supplied order and match the outline to the displayed rows. Remember each stream's choice separately
+while mounted and restore the activated stream's choice on detail return. Reapply page choices within each
+new page without changing membership, requesting other pages or changing the signed frontier.
 
 The [FeedResults owner](README.md) and shared
 [ContentItem family](../../../../../packages/ui/src/components/content-item.md) render the ordered list with a
