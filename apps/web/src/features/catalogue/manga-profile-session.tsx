@@ -15,7 +15,7 @@ import { m } from '../../paraglide/messages.js';
 import { MangaProfileEditor } from './manga-profile-view';
 import { loadMangaProfile, createCatalogueManga } from './manga-profile-actions';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
-import { relationTargetSearch } from './relation-editor-search';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 import { RelationEditorSession } from './relation-editor-session';
 import { submitFactCorrection } from './subject-facts-actions';
 import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/curate-actions';
@@ -32,10 +32,7 @@ function MangaProfileSessionLive({ id, locale, visit, address }: MangaProfileSes
   const editorWork = useCatalogueLifetime('transport');
   const { state, subject, csrfToken } = useSession();
   const session = useQuery({ ...sessionQuery, enabled: false });
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   const load = useCallback(async () => {
     const read = await loadMangaProfile({ data: id });
     if (!read.ok || !read.public) return read;

@@ -87,7 +87,7 @@ test('Album departure retains mounted nested drafts and native retries, then fen
   const select = (name: string, value: string) =>
     chooseSelect(
       within(host).getByRole('combobox', { name }),
-      new RegExp(value + '|' + release.properties[value]!.labels.en!, 'i'),
+      value === 'schema:contributor' ? m.relation_credit_artist() : m.subject_credit_named(),
     );
   const go = (to = '/away') =>
     act(async () => {
@@ -114,9 +114,10 @@ test('Album departure retains mounted nested drafts and native retries, then fen
     await click(m.correction_add());
     expect(blocked()).toBe(true); // An explicitly added fact counts even before its value is entered.
     await type(m.relation_citation(), 'https://example.test/source');
+    await act(async () => user.click(within(host).getByText(m.relation_credit_details())));
     await select(m.relation_qualifier(), 'wdt:P1932');
     await click(m.relation_add_qualifier());
-    await type(release.properties['wdt:P1932']!.labels.en!, 'Private credit');
+    await type(m.subject_credit_named(), 'Private credit');
     const retained = draft(),
       control = host.querySelector('[id^="album-citation-"]');
     metadata = false;

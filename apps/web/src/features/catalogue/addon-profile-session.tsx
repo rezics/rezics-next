@@ -2,14 +2,13 @@ import type { AddonPublicVisit } from './addon-public-visit';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
-import { useCallback } from 'react';
 import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../threads/composer';
 import { AddonProfile } from './addon-profile-view';
 import { addonFacts, type AddonAddress } from './addon-profile';
 import { loadAddonProfile, createCatalogueAddon } from './addon-profile-actions';
 import { readCatalogueCreateEligibility, readCreatedCatalogueSubject } from './create-subject-actions';
-import { relationTargetSearch } from './relation-editor-search';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 import { submitFactCorrection } from './subject-facts-actions';
 import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/curate-actions';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';
@@ -28,10 +27,7 @@ function AddonProfileSessionLive({
 }) {
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   return (
     <AddonProfile
       {...address}

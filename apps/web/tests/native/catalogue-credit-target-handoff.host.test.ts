@@ -126,7 +126,7 @@ test('a created person returns to the exact work credit draft and is selected ex
   await page.getByRole('button', { name: m.people_profile_return_to_credit(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.endsWith('/relation-edit'));
   await hydrate(page);
-  const chooseCreated = m.relation_use_created_target({ label });
+  const chooseCreated = m.classification_create_choose() + ' · ' + label;
   await playExpect(page.getByRole('button', { name: chooseCreated, exact: true })).toBeVisible();
   expect(await page.getByRole('combobox', { name: m.relation_target(), exact: true }).inputValue()).toBe('');
   expect(browserPosts(`/v1/subjects/${fixture.movie.id}/candidates`)).toHaveLength(0);

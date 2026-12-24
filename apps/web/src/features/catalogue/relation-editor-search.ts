@@ -1,3 +1,4 @@
+import { useCallback } from 'react';
 import { pickText } from '@rezics/composition';
 import type { FilterDocument } from '@rezics/filter';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -31,4 +32,13 @@ export async function relationTargetSearch(
       cover: coverOf(subject.summary),
     };
   });
+}
+
+/** Apply the field's scope before the bounded suggestion page is selected. */
+export function useCatalogueTargetSearch(locale: string) {
+  return useCallback(
+    (text: string, signal: AbortSignal, targets?: readonly string[]) =>
+      relationTargetSearch(text, signal, locale, targets?.length ? { type: { in: [...targets] } } : undefined),
+    [locale],
+  );
 }

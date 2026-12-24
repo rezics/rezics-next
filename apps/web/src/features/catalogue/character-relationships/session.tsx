@@ -8,7 +8,7 @@ import { useSession } from '../../../session/query';
 import { csrfHeaders } from '../../../threads/composer';
 import { m } from '../../../paraglide/messages.js';
 import { candidateContext } from '../../../subject/candidates';
-import { relationTargetSearch } from '../relation-editor-search';
+import { useCatalogueTargetSearch } from '../relation-editor-search';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from '../relation-editor-actions';
 import { readCharacterRelationshipsPage } from './actions';
 import { CharacterRelationshipsView } from './view';
@@ -48,10 +48,7 @@ function CharacterRelationshipsSessionLive({
       } as never),
     [router],
   );
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   if (realm || (context && context !== candidateContext)) return <p>{m.relation_context()}</p>;
   if (state !== 'signed-in')
     return state === 'signed-out' ? (

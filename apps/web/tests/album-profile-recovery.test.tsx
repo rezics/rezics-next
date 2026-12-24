@@ -434,7 +434,7 @@ test('Album recovery retires every current surface and retains private drafts an
     const addFact = async (id: string) => {
       await chooseSelect(
         within(host).getByRole('combobox', { name: m.character_add_fact() }),
-        creation.release.properties[id]!.labels.en!,
+        id === 'schema:contributor' ? m.relation_credit_artist() : creation.release.properties[id]!.labels.en!,
       );
       await click(m.correction_add());
       return [...host.querySelectorAll<HTMLElement>('fieldset[id^="album-row-"]')].at(-1)!;
@@ -443,7 +443,7 @@ test('Album recovery retires every current surface and retains private drafts an
     await type(text(m.correction_value(), scalar), 'fr');
     await type(text(m.relation_citation(), scalar), 'https://private.test/citation');
     const contributor = await addFact('schema:contributor');
-    await type(within(contributor).getByRole('combobox', { name: 'Private contributor field' }), 'Private');
+    await type(within(contributor).getByRole('combobox', { name: m.relation_credit_artist() }), 'Private');
     await waitFor(() =>
       expect(
         within(window.document.body as unknown as HTMLElement).getByRole('option', { name: /Private artist/ }),

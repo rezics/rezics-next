@@ -50,12 +50,13 @@ function exactDescriptor(release: Release, typeId: string, digest: string): Rela
 }
 
 /** Small request-seam fixture shared by the page stories and focused exact-slot cases. */
-export function relationFixture(scenario: RelationScenario = 'ready', locale = 'en') {
+export function relationFixture(scenario: RelationScenario = 'ready', locale = 'en', work?: SubjectRead) {
   const release = definitions.release as unknown as Release;
   const publicRead = structuredClone(recording) as unknown as SubjectRead;
   publicRead.subject.type =
     scenario === 'consent' ? 'schema:Person' : scenario === 'unresolved' ? 'schema:Book' : 'schema:Movie';
   if (scenario === 'consent') publicRead.subject.labels = { en: 'Mira Sato', ja: '佐藤ミラ' };
+  if (work) Object.assign(publicRead, structuredClone(work));
   publicRead.subject.context = candidateContext;
   let descriptor = exactDescriptor(release, publicRead.subject.type, publicRead.subject.release);
   let descriptorAvailable = true;
@@ -89,13 +90,14 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
   publicRead.subject.statements[relationProperty] =
     scenario === 'empty' || scenario === 'unresolved' || scenario === 'consent' ? [] : [original, sibling, neighbor];
   if (scenario === 'unresolved') publicRead.subject.statements['schema:author'] = [original];
-  for (const [target, label, type] of [
-    [relationActor, 'Aoi Yuki', 'schema:Person'],
-    [relationRole, 'The traveler', 'wd:Q95074'],
-    [otherRole, 'The narrator', 'wd:Q95074'],
-    [otherActor, 'Kana Hanazawa', 'schema:Person'],
-  ])
-    publicRead.related[target!] = { labels: { en: label! }, type: type! };
+  if (!work)
+    for (const [target, label, type] of [
+      [relationActor, 'Aoi Yuki', 'schema:Person'],
+      [relationRole, 'The traveler', 'wd:Q95074'],
+      [otherRole, 'The narrator', 'wd:Q95074'],
+      [otherActor, 'Kana Hanazawa', 'schema:Person'],
+    ])
+      publicRead.related[target!] = { labels: { en: label! }, type: type! };
   const candidate: Candidate = {
     id: '00000000-0000-8000-8000-000000000301',
     source: null,
@@ -134,7 +136,8 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
       },
     });
   const matches = (item: Candidate['statement'], address: Record<string, unknown>) => {
-    const key = item.qualifiers.find((snak) => snak.property.id === 'wdt:P453');
+    const slotKey = release.properties[item.property.id]?.relation?.slotKey;
+    const key = item.qualifiers.find((snak) => snak.property.id === slotKey);
     return (
       item.property.id === address.property &&
       (address.sameAs
@@ -147,8 +150,7 @@ export function relationFixture(scenario: RelationScenario = 'ready', locale = '
           )
         : item.value.type === 'value' &&
           item.value.content === address.target &&
-          (item.property.id !== relationProperty ||
-            (key?.value.type === 'value' ? key.value.content : undefined) === address.key))
+          (!slotKey || (key?.value.type === 'value' ? key.value.content : undefined) === address.key))
     );
   };
   const fetcher = (async (input, init) => {

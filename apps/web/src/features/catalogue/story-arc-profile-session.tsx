@@ -4,7 +4,6 @@ import { loadProfileCorrectionActions } from './profile-correction-actions';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
-import { useCallback } from 'react';
 import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../threads/composer';
 import { m } from '../../paraglide/messages.js';
@@ -19,7 +18,7 @@ import {
   createCatalogueSubject,
   readCreatedCatalogueSubject,
 } from './create-subject-actions';
-import { relationTargetSearch } from './relation-editor-search';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 import { submitFactCorrection } from './subject-facts-actions';
 import { readSubjectCandidates, confirmSubjectCandidate } from '../pages/curate-actions';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';
@@ -47,10 +46,7 @@ function StoryArcProfileSessionLive({
 }) {
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   // Observed intent is not a native binding. Refuse before the Global-only profile and its writers mount.
   if (realm || (context !== undefined && context !== PAGE_GLOBAL_CONTEXT))
     return (

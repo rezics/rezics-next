@@ -466,6 +466,24 @@ read recovery; uncertain delivery retains the exact original command and key. Ex
 missing related identities and their independently acknowledged native UUIDs. Archive position remains a role code;
 no fabricated ordering, music role or live-action binding is introduced.
 
+### Add an artist or correct a credit
+
+**Add artist** beside an album’s existing credits opens its Global relation editor in another tab with
+`schema:contributor` selected. The original tab keeps any edits already in progress. Start the new credit
+in the relation editor. Search within the field’s released targets before paging suggestions. Distinguish
+namesakes with compact IDs and let the contributor inspect and copy the exact ID.
+
+For a missing artist, the People creator receives a private, reader-bound draft through a local token.
+Return without creating restores the artist search, role, qualifiers and citation. After creation the
+contributor can use the returned identity in the empty draft or skip it. Neither choice proposes a credit.
+A stale reader, context, release or target definition cannot restore a different draft or authorize a write.
+Only after participant disclosure can the comparison use picked labels absent from the work’s public reading.
+
+Display Role next to Artist when the released contributor field uses `wdt:P3831`. Compare current values
+only for that artist and role. A performer credit leaves the same artist’s composer credit intact.
+Album creation also offers Role directly and keeps credited name, position and part under More details.
+Choosing no role adds no qualifier. Keep the stored qualifier order and evidence intact.
+
 ### Prepare a qualified relationship correction
 
 - Touches: the source Subject, immutable admitted descriptor, at most two addressed participants, one exact candidate
@@ -1626,6 +1644,11 @@ creation. Nested diagnostics use stable holder mapping so a delayed pointer cann
 an earlier group is removed.
 
 ## Browser flow: definition guide
+
+For a bound keyword creation with one admitted Concept, show the fixed Type and start at the name.
+Show work identity guidance only for a selected CreativeWork or its subtypes in the generic directory.
+A specialist creator’s guide link can return to its direct creation entry. Keep private draft tokens and
+contextual addresses out of that return.
 
 Decision: the active guide opens on the first bounded page and provides separate localized label-prefix and
 exact-Type-ID inputs; next-page navigation follows the current prefix cursor. Active browsing uses the released

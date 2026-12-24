@@ -17,7 +17,7 @@ import { confirmSubjectCandidate, readSubjectCandidates } from '../pages/curate-
 import { readCorrectionReview, confirmCorrection, readCorrection } from './statement-editor-actions';
 import { submitFactCorrection } from './subject-facts-actions';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';
-import { relationTargetSearch } from './relation-editor-search';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 
 function GameProfileSessionLive({
   id,
@@ -33,10 +33,7 @@ function GameProfileSessionLive({
 }) {
   const editorWork = useCatalogueLifetime('transport');
   const session = useSession();
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   const eligibility = useCallback(() => readCatalogueCreateEligibility(), []);
   return (
     <GameProfile

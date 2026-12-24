@@ -1,3 +1,5 @@
+import { ClassificationId } from './classification-identity';
+import { creditLabel, distinguishTargets, roleFirst, targetPeers, type ScopedTargetSearch } from './credit-fields';
 import { firstStatementControl } from './statement-focus';
 import { CreateSubjectActions } from './create-subject-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
@@ -80,7 +82,7 @@ function AlbumProfileCreateLive({
   onReload: () => Promise<void>;
   locale: string;
   transport: AlbumTransport;
-  search: EntityPickerSearch;
+  search: ScopedTargetSearch;
   session?: string;
   enabled: boolean;
 }) {
@@ -656,6 +658,7 @@ function AlbumProfileCreateLive({
         <fieldset disabled={locked} className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">
           <InitialFieldChoice
             id="album-field"
+            fieldLabel={(id) => (id === 'schema:contributor' ? m.relation_credit_artist({}, o) : undefined)}
             groups={[{ properties: choices }]}
             release={release}
             occupied={rows.map((row) => row.statement.property.id)}
@@ -856,7 +859,7 @@ function AlbumInitialField({
   release: Release;
   metadataReady: boolean;
   locale: string;
-  search: EntityPickerSearch;
+  search: ScopedTargetSearch;
   disabled: boolean;
   change: (update: StatementEdit) => boolean;
   remove: () => void;
@@ -878,7 +881,14 @@ function AlbumInitialField({
       !parts.some((part) => part.property.id === qualifier)
     );
   };
-  const qualifierOptions = definition?.qualifiers.filter((id) => qualifierIsAdmitted(statement, release, id)) ?? [];
+  const role =
+    statement.property.id === 'schema:contributor' &&
+    definition?.relation?.slotKey === 'wdt:P3831' &&
+    release.properties['wdt:P3831']?.datatype === 'wikibase-item'
+      ? 'wdt:P3831'
+      : undefined;
+  const qualifierOptions =
+    definition?.qualifiers.filter((id) => id !== role && qualifierIsAdmitted(statement, release, id)) ?? [];
   const [qualifierChoice, setQualifierChoice] = useState('');
   const qualifierAllowed = qualifierOptions.includes(qualifierChoice);
   const qualifierState = useRef({ row, release, metadataReady, disabled, choice: qualifierChoice, qualifierOptions });
@@ -1003,7 +1013,17 @@ function AlbumInitialField({
     );
   const qualifierId = (at: number) => row.qualifierIds?.[at] ?? at;
   const qualifierControlId = (at: number) => `album-row-${row.id}-qualifier-${qualifierId(at)}`;
-  const named = (id: string) => pickText(release.properties[id]?.labels ?? {}, locale).text;
+  const named = (id: string) =>
+    id === 'schema:contributor'
+      ? m.relation_credit_artist({}, o)
+      : (creditLabel(id, locale) ?? pickText(release.properties[id]?.labels ?? {}, locale).text);
+  const artist = statement.property.id === 'schema:contributor';
+  const Details = artist ? 'details' : 'div';
+  const heading = artist ? (
+    named(statement.property.id)
+  ) : (
+    <DefinitionMeaning values={definition.labels} locale={locale} />
+  );
   const target = (value: unknown): EntityPickerSubject[] =>
     typeof value === 'string' && value
       ? [
@@ -1117,26 +1137,31 @@ function AlbumInitialField({
   };
   const editValue = (value: StatementInput['value'], items?: EntityPickerSubject[]) =>
     edit((latest) => (latest.value === statement.value ? { ...latest, value } : undefined), items);
+  const chosen = statement.value.type === 'value' ? target(statement.value.content)[0] : undefined;
   const targetSearch =
     (property: string): EntityPickerSearch =>
     async (text, signal) =>
-      (await search(text, signal)).filter((item) => albumTarget(release, property, item.types));
+      distinguishTargets(
+        (await search(text, signal, release.properties[property]?.targets)).filter((item) =>
+          albumTarget(release, property, item.types),
+        ),
+      );
   return (
     <fieldset ref={section} id={`album-row-${row.id}`} tabIndex={-1} disabled={disabled} className="min-w-0">
-      <legend className="sr-only">
-        <DefinitionMeaning values={definition?.labels} locale={locale} />
-      </legend>
+      <legend className="sr-only">{heading}</legend>
       <ContentItemFrame as="div" className={panelClassName}>
         <ContentItemHeading level={3} className="text-lg font-semibold">
-          <DefinitionMeaning values={definition?.labels} locale={locale} />
+          {heading}
         </ContentItemHeading>
         <div data-content-item-slot="preview" className="min-w-0 space-y-4">
           {(!definition || !release.types[albumType]?.properties.includes(statement.property.id)) && (
             <p role="alert">{m.correction_stale({}, o)}</p>
           )}
-          <p className="text-sm text-muted-foreground">
-            <DefinitionMeaning values={definition?.descriptions} locale={locale} />
-          </p>
+          {!artist && (
+            <p className="text-sm text-muted-foreground">
+              <DefinitionMeaning values={definition?.descriptions} locale={locale} />
+            </p>
+          )}
           <div id={`album-row-${row.id}-value`} tabIndex={-1}>
             {definition?.datatype === 'wikibase-item' ? (
               <EntityPicker
@@ -1160,6 +1185,9 @@ function AlbumInitialField({
               />
             )}
           </div>
+          {chosen && targetPeers(chosen).length > 0 && (
+            <ClassificationId id={chosen.id} peers={targetPeers(chosen)} locale={locale} />
+          )}
           {definition?.datatype === 'url' && statement.value.type === 'value' && (
             <p
               dir="ltr"
@@ -1168,7 +1196,41 @@ function AlbumInitialField({
               {String(statement.value.content)}
             </p>
           )}
-          {qualifiers.map((part, at) => {
+          {role && qualifierIsAdmitted(statement, release, role) && (
+            <Field id={`album-role-${row.id}`} className="gap-2">
+              <FieldTitle>{named(role)}</FieldTitle>
+              <EntityPicker
+                label={named(role)}
+                placeholder={m.classification_search({}, o)}
+                search={targetSearch(role)}
+                src={coverSrc}
+                disabled={disabled}
+                value={[]}
+                onValueChange={(items) => {
+                  const chosen = items[0];
+                  if (!chosen) return;
+                  edit((latest) => {
+                    const state = qualifierState.current;
+                    if (
+                      !state.metadataReady ||
+                      state.release.properties[latest.property.id]?.relation?.slotKey !== role ||
+                      !qualifierIsAdmitted(latest, state.release, role)
+                    )
+                      return undefined;
+                    return {
+                      ...latest,
+                      qualifiers: [
+                        ...(latest.qualifiers ?? []),
+                        { property: { id: role }, value: { type: 'value', content: chosen.id } },
+                      ],
+                    };
+                  }, items);
+                }}
+              />
+            </Field>
+          )}
+          {roleFirst(qualifiers).map((part) => {
+            const at = qualifiers.indexOf(part);
             const metadata = release.properties[part.property.id];
             const identity = qualifierId(at);
             const editQualifier = (value: typeof part.value, items?: EntityPickerSubject[]) =>
@@ -1242,61 +1304,74 @@ function AlbumInitialField({
                   focusId={
                     qualifiers.length > 1
                       ? qualifierControlId(at + 1 < qualifiers.length ? at + 1 : at - 1)
-                      : `album-qualifier-${row.id}`
+                      : part.property.id === role
+                        ? `album-role-${row.id}`
+                        : `album-qualifier-${row.id}`
                   }
                 />
               </div>
             );
           })}
           {!!definition?.qualifiers.length && (
-            <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">
-              <Field className="min-w-0 basis-full sm:basis-48 sm:flex-1">
-                <FieldLabel className={labelClassName} htmlFor={`album-qualifier-${row.id}`}>
-                  {m.relation_qualifier({}, o)}
-                </FieldLabel>
-                <Select
-                  value={
-                    (qualifierAllowed ? qualifierChoice : '') === '' ? null : qualifierAllowed ? qualifierChoice : ''
+            <Details className="space-y-2">
+              {artist && (
+                <>
+                  <summary className="ui-control cursor-pointer text-sm">{m.relation_credit_details({}, o)}</summary>
+                  <p className="text-sm text-muted-foreground">
+                    <DefinitionMeaning values={definition.labels} locale={locale} /> ·{' '}
+                    <DefinitionMeaning values={definition.descriptions} locale={locale} />
+                  </p>
+                </>
+              )}
+              <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">
+                <Field className="min-w-0 basis-full sm:basis-48 sm:flex-1">
+                  <FieldLabel className={labelClassName} htmlFor={`album-qualifier-${row.id}`}>
+                    {m.relation_qualifier({}, o)}
+                  </FieldLabel>
+                  <Select
+                    value={
+                      (qualifierAllowed ? qualifierChoice : '') === '' ? null : qualifierAllowed ? qualifierChoice : ''
+                    }
+                    disabled={disabled || qualifiers.length >= 16}
+                    onValueChange={(nextSelectValue) => {
+                      const selected = nextSelectValue ?? '';
+                      const state = qualifierState.current;
+                      if (!editable() || !state.metadataReady) return;
+                      if (!selected) setQualifierChoice('');
+                      else if (state.qualifierOptions.includes(selected)) setQualifierChoice(selected);
+                    }}
+                  >
+                    <SelectTrigger className={selectClassName} id={`album-qualifier-${row.id}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        <SelectItem value={null}>{m.relation_add_qualifier({}, o)}</SelectItem>
+                        {qualifierOptions.map((id) => (
+                          <SelectItem key={id} value={id}>
+                            {named(id)}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Button
+                  className={actionClassName}
+                  type="button"
+                  variant="outline"
+                  disabled={disabled || !qualifierAllowed}
+                  onClick={(event) =>
+                    addQualifier(
+                      event.currentTarget,
+                      event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget,
+                    )
                   }
-                  disabled={disabled || qualifiers.length >= 16}
-                  onValueChange={(nextSelectValue) => {
-                    const selected = nextSelectValue ?? '';
-                    const state = qualifierState.current;
-                    if (!editable() || !state.metadataReady) return;
-                    if (!selected) setQualifierChoice('');
-                    else if (state.qualifierOptions.includes(selected)) setQualifierChoice(selected);
-                  }}
                 >
-                  <SelectTrigger className={selectClassName} id={`album-qualifier-${row.id}`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      <SelectItem value={null}>{m.relation_add_qualifier({}, o)}</SelectItem>
-                      {qualifierOptions.map((id) => (
-                        <SelectItem key={id} value={id}>
-                          {named(id)}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Button
-                className={actionClassName}
-                type="button"
-                variant="outline"
-                disabled={disabled || !qualifierAllowed}
-                onClick={(event) =>
-                  addQualifier(
-                    event.currentTarget,
-                    event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget,
-                  )
-                }
-              >
-                {m.relation_add_qualifier({}, o)}
-              </Button>
-            </div>
+                  {m.relation_add_qualifier({}, o)}
+                </Button>
+              </div>
+            </Details>
           )}
           <Field className="min-w-0">
             <FieldLabel className={labelClassName} htmlFor={`album-citation-${row.id}`}>

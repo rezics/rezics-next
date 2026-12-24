@@ -1,3 +1,4 @@
+import { AddArtist } from './credit-fields';
 import {
   CatalogueCurrentReading,
   catalogueEditor,
@@ -620,13 +621,17 @@ function AlbumCorrectionWorkspaceLive({
             <h2 id={creditsHeading} tabIndex={-1} className={`${workSectionTarget} text-xl font-semibold`}>
               {m.album_credits_parts({}, o)}
             </h2>
-            <p className="text-sm text-muted-foreground">{m.album_credits_help({}, o)}</p>
+            {enabled && fields!.relations.includes('schema:contributor') && <AddArtist href={href} locale={locale} />}
             {fields!.relations
               .filter((id) => ['credit', 'membership'].includes(current.release.properties[id]!.relation!.group))
               .map((property) => (
                 <section key={property} className="space-y-2">
                   <h3 className="font-semibold">
-                    <DefinitionMeaning values={current.release.properties[property]!.labels} locale={locale} />
+                    {property === 'schema:contributor' ? (
+                      m.relation_credit_artist({}, o)
+                    ) : (
+                      <DefinitionMeaning values={current.release.properties[property]!.labels} locale={locale} />
+                    )}
                   </h3>
                   <SelectedFacts property={property} read={current} locale={locale} />
                 </section>

@@ -2,12 +2,11 @@ import { RelationSignIn } from './relation-visit';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
-import { useCallback } from 'react';
 import { useSession } from '../../session/query';
 import { csrfHeaders } from '../../threads/composer';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from '../../subject/candidates';
-import { relationTargetSearch } from './relation-editor-search';
+import { useCatalogueTargetSearch } from './relation-editor-search';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from './relation-editor-actions';
 import { readSubjectWorkParts } from './work-parts-actions';
 import { WorkPartsPage } from './work-parts-page';
@@ -29,10 +28,7 @@ function WorkPartsSessionLive({
 }) {
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   // Current relation contribution APIs admit Global only; retain other addresses without substituting it.
   if (realm || (context && context !== candidateContext)) return <p>{m.relation_context()}</p>;
   if (state !== 'signed-in')

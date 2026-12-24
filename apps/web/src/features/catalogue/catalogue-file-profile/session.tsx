@@ -3,12 +3,11 @@ import { ViewHeading } from '../../pages/view-heading';
 import { candidateSession } from '../../../subject/candidate-lifetime';
 import { editorRequest } from '../editor-request';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
-import { useCallback } from 'react';
 import { useSession } from '../../../session/query';
 import { csrfHeaders } from '../../../threads/composer';
 import { m } from '../../../paraglide/messages.js';
 import { candidateContext } from '../../../subject/candidates';
-import { relationTargetSearch } from '../relation-editor-search';
+import { useCatalogueTargetSearch } from '../relation-editor-search';
 import { readSubjectRelationEditor, proposeSubjectRelation, confirmSubjectRelation } from '../relation-editor-actions';
 import { readCorrection } from '../statement-editor-actions';
 import { submitFactCorrection } from '../subject-facts-actions';
@@ -46,10 +45,7 @@ function CatalogueFileProfileSessionLive({
 }) {
   const editorWork = useCatalogueLifetime('transport');
   const { state } = useSession();
-  const search = useCallback(
-    (text: string, signal: AbortSignal) => relationTargetSearch(text, signal, locale),
-    [locale],
-  );
+  const search = useCatalogueTargetSearch(locale);
   if (realm || (context && context !== candidateContext))
     return (
       <CatalogueFileProfileContextUnavailable

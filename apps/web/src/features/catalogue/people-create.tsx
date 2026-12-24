@@ -1,3 +1,16 @@
+import { ClassificationId } from './classification-identity';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogTitle,
+  AlertDialogFooter,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogTrigger,
+} from '@rezics/ui/shadcn/alert-dialog';
+import { CreateSubjectLifetime } from './create-subject-lifetime';
 import { firstStatementControl } from './statement-focus';
 import { useEditorLifetime } from './editor-lifetime';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
@@ -181,6 +194,7 @@ export function PeopleCreate({
   handoff,
   onCreated,
   onReturnToCreditDraft,
+  returningToCreditDraft,
   intro,
   admittedProfiles,
 }: {
@@ -197,7 +211,8 @@ export function PeopleCreate({
   headingRef: Ref<HTMLHeadingElement>;
   handoff?: CreditTargetHandoff;
   onCreated?: (result: Created) => void;
-  onReturnToCreditDraft?: (identity: CreatedCreditIdentity) => void;
+  returningToCreditDraft?: () => boolean;
+  onReturnToCreditDraft?: (identity?: CreatedCreditIdentity) => void;
   intro: ReactNode;
   admittedProfiles: Current['profiles'];
 }) {
@@ -346,7 +361,7 @@ export function PeopleCreate({
   return (
     <section className="mx-auto min-w-0 w-full max-w-3xl space-y-6 [overflow-wrap:anywhere] [&_[data-slot=profile-work-reference]_a]:min-h-9 max-md:[&_[data-slot=profile-work-reference]_a]:min-h-11 pointer-coarse:[&_[data-slot=profile-work-reference]_a]:min-h-11">
       <ViewHeading
-        label={m.people_profile_title({}, o)}
+        label={handoff ? m.relation_create_credit_target({}, o) : m.people_profile_title({}, o)}
         headingClassName="font-sans"
         headingRef={headingRef}
         headingTabIndex={-1}
@@ -355,6 +370,71 @@ export function PeopleCreate({
       <CreateSubjectForm
         locale={locale}
         session={session}
+        {...(canReturnToCreditDraft && returnedIdentity
+          ? {
+              readyReceipt: {
+                id: returnedIdentity.id,
+                content: (href: string) => (
+                  <>
+                    <p className="text-sm text-muted-foreground">{m.catalogue_create_created({}, o)}</p>
+                    <div className="flex flex-wrap items-center gap-x-3">
+                      <h2 className="text-xl font-semibold">{returnedIdentity.label}</h2>
+                      <ClassificationId id={returnedIdentity.id} peers={[]} locale={locale} />
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        className={peopleActionTarget}
+                        disabled={!lifetime.active()}
+                        onClick={() => onReturnToCreditDraft?.(returnedIdentity)}
+                      >
+                        {m.people_profile_return_to_credit({}, o)}
+                      </Button>
+                      <a
+                        className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        href={href}
+                      >
+                        {m.catalogue_create_open({}, o)}
+                      </a>
+                    </div>
+                  </>
+                ),
+              },
+            }
+          : {})}
+        navigation={(state) => (
+          <>
+            <CreateSubjectLifetime {...state} isActive={() => state.isActive() && !returningToCreditDraft?.()} />
+            {handoff && !created && !handoff.createdId && (
+              <AlertDialog>
+                <AlertDialogTrigger
+                  render={
+                    <Button variant="outline" type="button" className={peopleActionTarget} disabled={state.pending} />
+                  }
+                >
+                  {m.classification_create_cancel({}, o)}
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                  <AlertDialogTitle>{m.classification_create_cancel({}, o)}</AlertDialogTitle>
+                  <AlertDialogDescription>{m.relation_credit_cancel({}, o)}</AlertDialogDescription>
+                  <AlertDialogFooter>
+                    <AlertDialogCancel>{m.thread_authoring_stay({}, o)}</AlertDialogCancel>
+                    <AlertDialogAction
+                      disabled={state.pending}
+                      onClick={() => {
+                        if (state.isActive() && !state.pending) onReturnToCreditDraft?.();
+                      }}
+                    >
+                      {m.classification_create_cancel({}, o)}
+                    </AlertDialogAction>
+                  </AlertDialogFooter>
+                </AlertDialogContent>
+              </AlertDialog>
+            )}
+          </>
+        )}
         onCreated={(result) => {
           const admitted = { ...result, reader: admitReader(result.id, result.reader) };
           setCreated(admitted);
@@ -381,6 +461,7 @@ export function PeopleCreate({
         profile={{
           title: m.people_profile_title({}, o),
           hideHeading: true,
+          ...(handoff ? { retainTypeDrafts: true, initialLanguage: locale } : {}),
           scope: 'people-profile',
           metadata: {
             ready: current,
@@ -507,17 +588,6 @@ export function PeopleCreate({
           },
         }}
       />
-      {canReturnToCreditDraft && returnedIdentity && (
-        <Button
-          type="button"
-          variant="outline"
-          className={peopleActionTarget}
-          disabled={!lifetime.active()}
-          onClick={() => onReturnToCreditDraft?.(returnedIdentity)}
-        >
-          {m.people_profile_return_to_credit({}, o)}
-        </Button>
-      )}
     </section>
   );
 }
