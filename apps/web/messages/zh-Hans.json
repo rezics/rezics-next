@@ -13577,6 +13577,7 @@
   "settings_account_delete_text": "你将在安全的账号设置中确认删除，届时可能需要重新登录。删除后无法恢复：确认后即无法再使用账号，私人数据会在后续逐步清理。",
   "settings_account_heading": "账户",
   "settings_account_reference_details": "账户技术信息",
+  "session_check_unavailable": "无法确认登录状态。此页面需要登录才能查看。",
   "settings_account_rename_continue": "前往更改用户名",
   "settings_account_rename_denied": "此登录身份无法打开用户名更改。请重新加载以检查你的访问权限。",
   "settings_account_rename_failed": "无法加载用户名更改。请重新加载以再次检查。",

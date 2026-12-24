@@ -130,8 +130,12 @@ export const RetryFails: Story = {
     const retry = view.getByRole('button', { name: m.settings_retry() });
     await userEvent.click(retry);
     await expect(retry).toBeDisabled();
-    await expect(view.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+    await expect(view.getByRole('status')).toHaveTextContent(m.status_retrying());
     await waitFor(() => expect(retry).toBeEnabled());
+    await expect(view.getByRole('link', { name: m.account_sign_in() })).toHaveAttribute(
+      'href',
+      '/auth/sign-in?return_to=' + encodeURIComponent(`/${getLocale()}/settings`),
+    );
     await expect(view.getByRole('status')).toHaveTextContent(m.settings_session_unavailable());
     await expect(view.getAllByRole('button', { name: m.settings_retry() })).toHaveLength(1);
   },

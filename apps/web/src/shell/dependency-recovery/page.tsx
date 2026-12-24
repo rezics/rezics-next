@@ -32,7 +32,9 @@ export function DependencyUnavailablePage({
       message={
         commandMayHaveCompleted
           ? m.dependency_unavailable_command_message({}, { locale })
-          : m.dependency_unavailable_message({}, { locale })
+          : signInHref
+            ? m.session_check_unavailable({}, { locale })
+            : m.dependency_unavailable_message({}, { locale })
       }
       {...(retryHref ? { retryHref } : {})}
       {...(returnHref ? { returnHref } : {})}

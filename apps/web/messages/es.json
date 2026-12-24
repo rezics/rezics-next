@@ -13577,6 +13577,7 @@
   "settings_account_delete_text": "Confirmarás la eliminación en los ajustes seguros de la cuenta. Puede que tengas que iniciar sesión de nuevo. La eliminación es definitiva: el acceso termina al confirmarla y la limpieza de los datos privados continúa después.",
   "settings_account_heading": "Cuenta",
   "settings_account_reference_details": "Detalles técnicos de la cuenta",
+  "session_check_unavailable": "No se pudo comprobar tu sesión. Debes iniciar sesión para ver esta página.",
   "settings_account_rename_continue": "Continuar al cambio de nombre de usuario",
   "settings_account_rename_denied": "Este inicio de sesión no puede abrir el cambio de nombre de usuario. Recarga para comprobar tu acceso.",
   "settings_account_rename_failed": "No se pudo cargar el cambio de nombre de usuario. Recarga para volver a comprobarlo.",

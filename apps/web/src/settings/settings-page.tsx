@@ -38,6 +38,7 @@ import {
   ContentSectionTitle,
 } from '@rezics/ui/content-section';
 import { m } from '../paraglide/messages.js';
+import { sessionRecoverySignInHref } from '../session/unavailable';
 import { getLocale } from '../paraglide/runtime.js';
 import { ProfileSection } from './profile';
 import { ReadingCard } from './reading-card';
@@ -819,12 +820,28 @@ export function SettingsSessionRecovery({
   return (
     <div className="space-y-3">
       <p role="status" aria-busy={pending} className="text-sm text-muted-foreground">
-        {failed ? m.settings_session_unavailable() : m.settings_sections_loading()}
+        {retrying ? m.status_retrying() : failed ? m.settings_session_unavailable() : m.settings_sections_loading()}
       </p>
       {retryable ? (
-        <Button type="button" variant="outline" className="ui-control text-start" disabled={pending} onClick={onRetry}>
-          {m.settings_retry()}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control text-start"
+            disabled={pending}
+            onClick={onRetry}
+          >
+            {m.settings_retry()}
+          </Button>
+          {failed && !pending && (
+            <a
+              className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
+              href={sessionRecoverySignInHref(`/${getLocale()}/settings`)}
+            >
+              {m.account_sign_in()}
+            </a>
+          )}
+        </div>
       ) : null}
       {managedBackHref ? (
         <section id="account" aria-labelledby="settings-account-heading" className="scroll-mt-6">

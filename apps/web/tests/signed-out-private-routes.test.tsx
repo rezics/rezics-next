@@ -91,6 +91,7 @@ test('private session recovery offers Home and sign-in without replaying a priva
   expect(html).toContain(m.dependency_unavailable_heading());
   expect(html).toContain('href="/en"');
   expect(html).toContain('href="/auth/sign-in?return_to=%2Fen%2Fsettings"');
+  expect(html).toContain('href="/en/settings"');
   expect(html).not.toContain('private-account');
   expect(html).not.toContain('#credentials');
 });

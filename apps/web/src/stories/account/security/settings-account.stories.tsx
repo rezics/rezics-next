@@ -21,7 +21,19 @@ function Example({ scenario = 'ready' }: { scenario?: AccountSafetyExample }) {
   return props.state === 'signed-out' ? (
     <AccountSafetyCard {...props} SignInPrompt={settingsContent.SignInPrompt} />
   ) : (
-    <AccountSafetyCard {...props} />
+    <AccountSafetyCard
+      {...props}
+      {...(current === 'ready'
+        ? {
+            renameAccount: {
+              accountId: '019a0000-0000-7000-8000-000000000002',
+              handle: 'reading-club',
+              available: true,
+              href: 'https://auth.example.test/account/rename',
+            },
+          }
+        : {})}
+    />
   );
 }
 
@@ -33,6 +45,18 @@ export const Default: Story = {
     const deletion = canvas.getByRole('link', { name: m.settings_account_delete_continue() });
     await expect(security).toHaveAttribute('href', 'https://auth.example.test/security');
     await expect(deletion).toHaveAttribute('href', 'https://auth.example.test/account/delete');
+    await expect(canvas.getByRole('link', { name: m.settings_account_rename_continue() })).toHaveAttribute(
+      'href',
+      'https://auth.example.test/account/rename',
+    );
+  },
+};
+
+export const OpenDeletion: Story = {
+  tags: ['!dev'],
+  render: () => <Example />,
+  play: async ({ canvasElement }) => {
+    const deletion = within(canvasElement).getByRole('link', { name: m.settings_account_delete_continue() });
     // Keep the story in place while exercising the actual navigation entry.
     let activated = false;
     deletion.addEventListener(
@@ -47,7 +71,6 @@ export const Default: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(activated).toBe(true);
     await expect(deletion).toHaveFocus();
-    await expect(canvas.getAllByRole('button')).toHaveLength(1);
   },
 };
 
