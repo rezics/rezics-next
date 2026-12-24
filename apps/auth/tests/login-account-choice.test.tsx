@@ -171,7 +171,7 @@ test.each(['a', 'b', null, 'unavailable'])(
     expect(p.host.textContent).toContain('A matching account does not confirm this attempt');
     expect(p.host.textContent).toContain('The account shown now is a separate check.');
     if (viewer === 'b') expect(p.host.textContent).toContain('account has changed');
-    if (viewer === null) expect(p.host.textContent).toContain('now signed out');
+    if (viewer === null) expect(p.host.textContent).toContain(m.auth_login_review_signed_out());
     if (viewer === 'unavailable') {
       expect(p.host.textContent).not.toContain('a@example.test');
       expect(button(p.host, 'Try loading sign-in again')).toBeDefined();

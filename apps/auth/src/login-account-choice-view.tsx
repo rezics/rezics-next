@@ -1,4 +1,6 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { ArrowRight, ChevronRight, UserRoundPlus, Settings2 } from 'lucide-react';
+import type { AccountAction, savedAccounts } from './browser-accounts';
+import { useState, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AuthButton as Button } from './button';
 import { SignInIdentity } from './sign-in-identity';
 import { ErrorAlert } from './alert';
@@ -14,6 +16,8 @@ export function LoginAccountChoiceView({
   passkeyPending,
   accountPending,
   onContinue,
+  saved,
+  onSaved,
   onSwitch,
   onReview,
   allowContinue = true,
@@ -24,6 +28,8 @@ export function LoginAccountChoiceView({
   passkeyPending: boolean;
   accountPending?: boolean;
   onContinue: () => void;
+  saved: Awaited<ReturnType<typeof savedAccounts>>;
+  onSaved: (action: AccountAction, target?: string) => void;
   onSwitch: () => void;
   onReview: () => void;
   allowContinue?: boolean;
@@ -49,7 +55,13 @@ export function LoginAccountChoiceView({
       : null;
   return (
     <AuthTaskSection aria-busy={pending || choice.kind === 'loading'}>
-      <AuthNotice ref={status} tabIndex={-1} role="status" className="gap-2">
+      <AuthNotice
+        ref={status}
+        aria-describedby={viewer ? 'login-current' : undefined}
+        tabIndex={-1}
+        role="status"
+        className="gap-2"
+      >
         {uncertain ? <p className="font-medium">{m.auth_login_uncertain()}</p> : null}
         {choice.kind === 'loading' ? <p>{m.auth_inventory_loading()}</p> : null}
         {choice.kind === 'ready' && choice.observation === 'changed' ? <p>{m.auth_login_viewer_changed()}</p> : null}
@@ -57,7 +69,7 @@ export function LoginAccountChoiceView({
           <p>{m.auth_login_review_signed_out()}</p>
         ) : null}
         {choice.kind === 'ready' && choice.observation === 'reviewed' ? <p>{m.auth_login_reviewed()}</p> : null}
-        {viewer ? <SignInIdentity account={viewer.email ?? viewer.account_id} /> : null}
+
         {choice.kind === 'ready' && choice.mode === 'credentials' && choice.page.viewer.kind === 'signed-in' ? (
           <p>{m.auth_login_switching()}</p>
         ) : null}
@@ -86,20 +98,26 @@ export function LoginAccountChoiceView({
           </Button>
         </AuthActions>
       ) : (
-        <AuthActions>
-          {allowContinue && loginCanContinue(choice) ? (
-            <Button type="button" disabled={pending} onClick={onContinue}>
-              {m.auth_login_continue()}
-            </Button>
-          ) : null}
-          {viewer ? (
-            <Button type="button" variant="outline" disabled={pending} onClick={onSwitch}>
-              {m.auth_login_switch_account()}
-            </Button>
-          ) : null}
-        </AuthActions>
+        viewer && (
+          <div className="grid gap-4 rounded-2xl border border-border p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <div id="login-current" className="min-w-0">
+              <SignInIdentity current account={viewer} />
+            </div>
+            {allowContinue && loginCanContinue(choice) && (
+              <Button size="lg" disabled={pending} onClick={onContinue}>
+                {m.auth_login_continue()} <ArrowRight aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+        )
+      )}
+      {viewer && !saved && (
+        <Button variant="outline" disabled={pending} onClick={onSwitch}>
+          {m.auth_login_switch_account()}
+        </Button>
       )}
       {children}
+      {saved && <BrowserChoices saved={saved} pending={pending} onSaved={onSaved} onSwitch={onSwitch} />}
       {choice.kind !== 'loading' && choice.kind !== 'unavailable' ? (
         <Button
           type="button"
@@ -112,5 +130,99 @@ export function LoginAccountChoiceView({
         </Button>
       ) : null}
     </AuthTaskSection>
+  );
+}
+
+function BrowserChoices({
+  saved,
+  pending,
+  onSaved,
+  onSwitch,
+}: {
+  saved: NonNullable<Awaited<ReturnType<typeof savedAccounts>>>;
+  pending: boolean;
+  onSaved: (action: AccountAction, target?: string) => void;
+  onSwitch: () => void;
+}) {
+  const [mode, setMode] = useState<'choose' | 'manage' | 'switch'>('choose');
+  const manage = mode === 'manage';
+  const canAdd = !!saved.current && saved.others.length < 4;
+  return (
+    <div className="grid min-w-0 gap-2">
+      {saved.others.length > 0 && (
+        <>
+          <div className="flex items-center justify-between gap-2">
+            <h2>{m.auth_login_browser_accounts()}</h2>
+            <Button
+              variant="ghost"
+              aria-pressed={manage}
+              className="text-muted-foreground"
+              disabled={pending}
+              onClick={() => setMode(manage ? 'choose' : 'manage')}
+            >
+              <Settings2 aria-hidden="true" />
+              {manage ? m.auth_factor_done() : m.auth_login_manage()}
+            </Button>
+          </div>
+          <div className="grid min-w-0">
+            {saved.others.map((other) =>
+              manage ? (
+                <div key={other.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 py-3 sm:px-4">
+                  <SignInIdentity account={other} />
+                  <Button
+                    variant="outline"
+                    disabled={pending}
+                    aria-label={m.auth_security_sign_out() + ' ' + (other.email ?? other.account_id)}
+                    onClick={() => onSaved('forget', other.id)}
+                  >
+                    {m.auth_security_sign_out()}
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  key={other.id}
+                  variant="ghost"
+                  className="h-auto rounded-xl px-4 py-3 [&>span]:w-full"
+                  disabled={pending}
+                  onClick={() => onSaved('select', other.id)}
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <SignInIdentity account={other} />
+                    <ChevronRight aria-hidden="true" className="text-muted-foreground" />
+                  </span>
+                </Button>
+              ),
+            )}
+          </div>
+        </>
+      )}
+      {saved.current && !manage && (
+        <>
+          <Button
+            variant="outline"
+            size="lg"
+            disabled={pending}
+            aria-expanded={canAdd ? mode === 'switch' : undefined}
+            onClick={() => (canAdd ? setMode(mode === 'switch' ? 'choose' : 'switch') : onSwitch())}
+          >
+            <UserRoundPlus aria-hidden="true" />
+            {m.auth_login_switch_account()}
+          </Button>
+          {mode === 'switch' && (
+            <div className="grid gap-3 rounded-xl bg-muted/50 p-4">
+              <Button variant="outline" disabled={pending} onClick={onSwitch}>
+                {m.auth_login_replace()}
+              </Button>
+              <div className="grid gap-2 border-t pt-3">
+                <Button variant="outline" disabled={pending} onClick={() => onSaved('add')}>
+                  {m.auth_login_add_account()}
+                </Button>
+                <p className="text-sm text-muted-foreground">{m.auth_login_add_help()}</p>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
   );
 }

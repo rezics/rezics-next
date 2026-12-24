@@ -160,6 +160,24 @@ const submit = async (canvas: HTMLElement) => {
   button(canvas, m.auth_login_heading())!.click();
 };
 export const SavedAccounts = { render: () => <Page mode="saved" /> };
+export const ManageSavedAccounts = {
+  render: () => <Page mode="saved" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    (await waitFor(() => button(canvasElement, m.auth_login_manage()))).click();
+    await waitFor(() => button(canvasElement, m.auth_factor_done()));
+    if (button(canvasElement, 'international-reading-community.editor@east.example.test'))
+      throw new Error('Account selection remained active during sign-out management');
+  },
+};
+export const DifferentAccount = {
+  render: () => <Page mode="saved" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await waitFor(() => button(canvasElement, m.auth_login_manage()));
+    button(canvasElement, m.auth_login_switch_account())!.click();
+    await waitFor(() => button(canvasElement, m.auth_login_add_account()));
+    if (!button(canvasElement, m.auth_login_replace())) throw new Error('Missing replacement option');
+  },
+};
 export const PasskeyOptionsUnavailable = { render: () => <Page mode="passkey" /> };
 export const CurrentAccount = { render: () => <Page mode="current" /> };
 export const Switching = {

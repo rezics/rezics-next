@@ -256,6 +256,12 @@ and can continue or open the existing sign-in form to switch accounts. A `prompt
 interactive sign-in. The projection is advice only; `/authorize` and `/signin` still evaluate the current native
 session and request when used.
 
+Continue belongs to the active identity. Saved accounts show the full private address with the
+domain on a separate line. Initials come from the mailbox and domain. When email is absent, a
+generic icon and missing-email label precede the account ID. **Manage** replaces selection with
+sign-out controls until **Done**. **Use a different account** opens credentials directly unless
+retention is available, in which case the visitor first chooses replacement or addition.
+
 **Add an account** retains the current login on a trusted browser and starts an empty sign-in
 form. Up to four retained accounts can appear alongside the active account. Selecting one always
 returns to review. Signing out a saved account revokes its original session. Continue rechecks the
