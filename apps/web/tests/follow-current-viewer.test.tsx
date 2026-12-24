@@ -157,13 +157,12 @@ test('a late public default applies only to the untouched target, including on f
       <FollowTargetControl targetId={secondTarget} following={false} />
     </RecordDefaultsProvider>,
   );
-  const buttons = [...host.querySelectorAll<HTMLButtonElement>('[data-slot="follow-control"] [data-slot="button"]')];
+  const buttons = [...host.querySelectorAll<HTMLButtonElement>('[data-slot="follow-control"] button:first-child')];
   expect(buttons).toHaveLength(2);
   await act(async () => buttons[0]!.focus());
   await settle(defaults, { accountId: 'viewer-one', choices: { follow: 'public' } });
-  const fields = host.querySelectorAll('[role="combobox"]');
-  expect(fields[0]!.textContent).toContain(m.library_visibility_private());
-  expect(fields[1]!.textContent).toContain(m.library_visibility_public());
+  expect(buttons[0]!.getAttribute('aria-description')).toBe(m.library_follow_private_help());
+  expect(buttons[1]!.textContent).toContain(m.library_visibility_public());
   for (const submit of buttons) await act(async () => submit.click());
   expect(writes.map(({ input }) => [input.targetId, input.audience])).toEqual([
     [firstTarget, 'private'],

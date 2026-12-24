@@ -1712,7 +1712,7 @@ function CollectionPageLifetime({
                     </Button>
                   ) : null}
                   {page.visibility === null ? (
-                    <FollowTargetControl targetId={page.id} following={page.following} />
+                    <FollowTargetControl targetId={page.id} panelTarget={page.title} following={page.following} />
                   ) : null}
                   <ResourceAccessLink resourceId={page.id} />
                   <ResourceMoreActions

@@ -91,6 +91,7 @@ function Example({
             return signedIn && target?.state === 'available' ? (
               <AccountFollowControl
                 key={discoveryKey(hit)}
+                title="Mira @mira_reader"
                 row={{
                   targetId: target.id,
                   targetType: 'subject',

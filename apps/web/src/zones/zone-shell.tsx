@@ -200,13 +200,15 @@ export function ZoneShell({
               </a>
               <FollowTargetControl
                 targetId={zone.id}
-                renderAction={({ entry, following }) =>
+                panelTarget={name}
+                renderAction={({ entry, following, openOptions }) =>
                   entry?.type === 'item' ? (
                     <ZoneFollowButton
                       following={following}
                       label={entry.label}
                       disabled={entry.disabled}
                       onSelect={entry.onSelect}
+                      openOptions={openOptions}
                     />
                   ) : null
                 }

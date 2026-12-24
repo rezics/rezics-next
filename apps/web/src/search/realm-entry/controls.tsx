@@ -1,7 +1,8 @@
-import { RecordAudienceField, type RecordAudience, useRecordDefault } from '../../library/record-audience';
+import { FollowAction } from '../../library/follow-action';
+import type { RecordAudience } from '../../library/record-audience';
 import { realmRulesAnchor } from '../../community/realm-destination';
 import { discoveryRealmHref } from '../discovery-public-links';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -12,6 +13,7 @@ import type { RealmEntryCommands } from './commands';
 const control = 'ui-touch-target relative z-10 h-auto min-h-8 max-w-full whitespace-normal';
 export function RealmEntryControls({
   id,
+  title,
   row,
   locale,
   returnTo,
@@ -19,19 +21,18 @@ export function RealmEntryControls({
   signedOut = false,
 }: {
   id: string;
+  title?: string;
   row: RealmEntryRow | undefined;
   locale: string;
   returnTo: string;
   commands?: RealmEntryCommands | undefined;
   signedOut?: boolean;
 }) {
-  const preferred = useRecordDefault('follow');
-  const [picked, setPicked] = useState<{ origin: object; audience: RecordAudience }>();
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
-  const origin = useRef({ active: true, row, commands, locale });
+  const origin = useRef({ active: true, row, commands, locale, generation: 0 });
   if (origin.current.row !== row || origin.current.commands !== commands || origin.current.locale !== locale) {
     origin.current.active = false;
-    origin.current = { active: true, row, commands, locale };
+    origin.current = { active: true, row, commands, locale, generation: origin.current.generation + 1 };
   }
   const owner = origin.current;
   useEffect(() => {
@@ -42,9 +43,9 @@ export function RealmEntryControls({
   }, [owner]);
   const [result, setResult] = useState<{
     owner: typeof owner;
+    audience: RecordAudience;
     state: 'pending' | 'failed' | 'uncertain' | 'successful';
   } | null>(null);
-  const audience = picked?.origin === owner ? picked.audience : preferred;
   const state = result?.owner === owner ? result.state : null;
   const follow = row?.follow;
   const ready = follow?.state === 'current' && follow.action === 'allowed' && commands?.current();
@@ -54,9 +55,10 @@ export function RealmEntryControls({
     follow?.state === 'current' && follow.following
       ? m.library_follow_unfollow({}, options)
       : m.library_follow({}, options);
-  async function change() {
-    if (!ready || !commands || follow?.state !== 'current' || state === 'pending' || !owner.active) return;
-    setResult({ owner, state: 'pending' });
+  async function change(audience: RecordAudience) {
+    if (!ready || !commands?.current() || follow?.state !== 'current' || (state && state !== 'failed') || !owner.active)
+      return;
+    setResult({ owner, audience, state: 'pending' });
     const reply = await commands.execute({
       targetId: id,
       following: !follow.following,
@@ -66,6 +68,7 @@ export function RealmEntryControls({
     if (!owner.active || !commands.current()) return;
     setResult({
       owner,
+      audience,
       state: !reply ? 'failed' : reply.ok ? 'successful' : reply.reason === 'unavailable' ? 'uncertain' : 'failed',
     });
   }
@@ -75,13 +78,6 @@ export function RealmEntryControls({
     destination?.kind === 'realm' ? discoveryRealmHref(destination.realmId, destination.address, locale) : undefined;
   return (
     <div className="flex flex-wrap items-center gap-2" data-search-realm-actions={id}>
-      {!signIn && ready && follow?.state === 'current' && !follow.following && (
-        <RecordAudienceField
-          value={audience}
-          disabled={state === 'pending' || state === 'uncertain' || state === 'successful'}
-          onChange={(next) => setPicked({ origin: owner, audience: next })}
-        />
-      )}
       {signIn ? (
         <a
           className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), control)}
@@ -90,17 +86,18 @@ export function RealmEntryControls({
           {m.search_realm_sign_in({}, options)}
         </a>
       ) : follow?.state === 'current' ? (
-        <Button
-          size="sm"
-          className={control}
-          variant="outline"
-          type="button"
-          onClick={() => void change()}
+        <FollowAction
+          key={owner.generation}
+          locale={options.locale}
+          panelTarget={title}
+          label={state === 'pending' ? m.search_realm_pending({}, options) : followLabel}
+          creating={!follow.following}
+          following={follow.following}
+          captured={state && state !== 'failed' ? result?.audience : undefined}
+          pending={state === 'pending'}
           disabled={!ready || state === 'pending' || state === 'uncertain' || state === 'successful'}
-          aria-busy={state === 'pending'}
-        >
-          {state === 'pending' ? m.search_realm_pending({}, options) : followLabel}
-        </Button>
+          submit={change}
+        />
       ) : null}
       {!signIn &&
       (!follow || follow.state === 'unavailable' || (follow.state === 'current' && follow.action !== 'allowed')) ? (
