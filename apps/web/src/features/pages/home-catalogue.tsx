@@ -34,7 +34,10 @@ export function CatalogueLists({
   const failure =
     result?.kind === 'rejected' || result?.kind === 'unavailable' || result?.kind === 'preparing' ? result : undefined;
   return (
-    <section aria-labelledby="home-catalogue" className="min-w-0 space-y-5 border-t border-border pt-6">
+    <section
+      aria-labelledby="home-catalogue"
+      className={directory ? '@container/directory min-w-0' : 'min-w-0 space-y-5 border-t border-border pt-6'}
+    >
       <h2 id="home-catalogue" className={directory ? 'sr-only' : 'text-xl font-semibold sm:text-2xl'}>
         {m.home_catalogue({}, o)}
       </h2>
@@ -50,7 +53,7 @@ export function CatalogueLists({
           pageTarget={{ route: '/' }}
         >
           {lists.map((props) => (
-            <TypeList key={props.id as string} {...props} />
+            <TypeList key={props.id as string} {...props} directory={directory} />
           ))}
         </PageData>
       ) : (

@@ -1,3 +1,4 @@
+import { GREGORIAN_CALENDAR } from '../../subject/time-presentation';
 import { game, gameSparse, gameSummary } from '../fixtures/game-showcase';
 import { platformSearch } from './platform-search';
 import { catalogueExamples, catalogueSummary } from './catalogue-showcase';
@@ -80,13 +81,45 @@ const client = item(
   [fact('rezics:clientOf', platform.id)],
   'The desktop client for browsing and launching games on Lantern Arcade.',
 );
+const published = (year: number) =>
+  fact('schema:datePublished', {
+    time: `+${year}-00-00T00:00:00Z`,
+    precision: 9,
+    calendarmodel: GREGORIAN_CALENDAR,
+  });
+export const encyclopediaEntries = {
+  novel: item(
+    13,
+    'schema:Book',
+    'Dune',
+    [published(1965)],
+    'A science fiction novel by Frank Herbert, set on the desert planet Arrakis.',
+  ),
+  film: item(
+    14,
+    'schema:Movie',
+    'Dune',
+    [published(1984)],
+    'The 1984 film adaptation of Frank Herbert’s novel, directed by David Lynch.',
+  ),
+  author: item(
+    11,
+    'schema:Person',
+    'Ena Lin',
+    [],
+    'A food writer who collects recipes from families at West Pier market.',
+  ),
+  concept,
+};
 export const routes = examples({
   items: [
     ...Object.values(referenceSubjects),
     item(8, 'schema:Place', 'North Quay'),
     referenceOperator,
     item(10, 'skos:Concept', 'Folklore'),
-    item(11, 'schema:Person', 'Ena Lin'),
+    encyclopediaEntries.author,
+    encyclopediaEntries.novel,
+    encyclopediaEntries.film,
     client,
   ],
   cover: () => null,

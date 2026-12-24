@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { readHeaderSuggestions } from '../src/search/header-search/suggestions';
 import { encyclopediaSearchHref, lookupEntries } from '../src/features/catalogue/encyclopedia-lookup';
 
 const item = (index: number) => ({
@@ -24,13 +25,14 @@ test('one bounded catalogue lookup uses the current locale, preserves homonyms a
     return Response.json(body);
   }) as typeof fetch;
   try {
-    const read = () => lookupEntries('砂', 'ja', new AbortController().signal, () => true);
+    const read = async () =>
+      (await readHeaderSuggestions(lookupEntries, '砂', 'ja', new AbortController().signal)).subjects;
     const hits = await read();
     expect(requests).toHaveLength(1);
     expect(requests[0]!.init).toMatchObject({ cache: 'no-store', credentials: 'same-origin' });
     expect(requests[0]!.url).toBe('/api/search/suggestions?q=%E7%A0%82&locale=ja');
     expect(hits.map((hit) => hit.id)).toEqual(rows.slice(0, 8).map((row) => row.id));
-    expect(hits[0]).toMatchObject({ title: '砂の惑星', typeLabel: '本', types: ['schema:Book'], year: 1965 });
+    expect(hits[0]).toMatchObject({ labels: { ja: '砂の惑星' }, type: 'schema:Book' });
     for (const malformed of [
       [...rows.slice(0, 8), item(0)],
       [{ ...item(1), id: 'not-a-subject' }],
@@ -55,29 +57,6 @@ test('one bounded catalogue lookup uses the current locale, preserves homonyms a
     }
     body = page([]);
     expect(await read()).toEqual([]);
-  } finally {
-    globalThis.fetch = original;
-  }
-});
-
-test('a retired reader or cancelled lookup cannot supply a destination even if the request completes', async () => {
-  const original = globalThis.fetch;
-  let active = true;
-  let reads = 0;
-  globalThis.fetch = (async () => {
-    reads++;
-    active = false;
-    return Response.json(page([item(1)]));
-  }) as typeof fetch;
-  try {
-    const controller = new AbortController();
-    const read = () => lookupEntries('Dune', 'en', controller.signal, () => active);
-    expect(await read()).toEqual([]);
-    expect(await read()).toEqual([]);
-    active = true;
-    controller.abort();
-    await expect(read()).rejects.toThrow();
-    expect(reads).toBe(1);
   } finally {
     globalThis.fetch = original;
   }

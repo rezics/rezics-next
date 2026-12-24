@@ -1,3 +1,5 @@
+import type { SuggestionResult } from '../suggestions';
+import type { HeaderSuggestionLoader } from './suggestions';
 import type { SearchParams } from '../search-params';
 
 export type SearchScopeKind = 'Library' | 'Collection' | 'Realm' | 'Zone' | 'Agent';
@@ -24,6 +26,11 @@ export type ListSearch = Readonly<{
   spellCheck?: boolean;
   query: string;
   maxLength?: number;
+  /** An explicit public Subject lookup. All other lists keep their drafts on the page. */
+  subjects?: {
+    load: HeaderSuggestionLoader;
+    select(hit: SuggestionResult['subjects'][number], types: SuggestionResult['types']): void;
+  };
   /** Native validation for lookups with an exact syntax, such as a report ID. */
   pattern?: string;
   /** Route-owned query identity when presentation changes also update the address. */

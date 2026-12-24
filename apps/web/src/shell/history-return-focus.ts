@@ -5,6 +5,7 @@ type Location = Pick<AnyRouter['state']['location'], 'state' | 'publicHref'>;
 type ReturnScope =
   | 'home-explore'
   | 'browse-by-type'
+  | 'encyclopedia'
   | 'platform-overview'
   | 'platform-copies'
   | 'global-discussions'
@@ -35,6 +36,7 @@ const origins = new WeakMap<AnyRouter, Origin>();
 const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['home-explore', new WeakMap()],
   ['browse-by-type', new WeakMap()],
+  ['encyclopedia', new WeakMap()],
   ['platform-overview', new WeakMap()],
   ['platform-copies', new WeakMap()],
 ]);
@@ -67,8 +69,18 @@ export function rememberHistoryReturnFocus(
     link.hasAttribute('download')
   )
     return false;
+  return rememberHistoryReturnTarget(router, scope, opener?.key ?? link.dataset.historyReturnKey, owner, link);
+}
+
+/** An active combobox option can open a result by keyboard without a pointer event. */
+export function rememberHistoryReturnTarget(
+  router: AnyRouter,
+  scope: ReturnScope,
+  linkKey: string | undefined,
+  owner?: string,
+  link?: HTMLAnchorElement,
+) {
   const current = router.state.resolvedLocation;
-  const linkKey = opener?.key ?? link.dataset.historyReturnKey;
   if (!current || !linkKey) return false;
   const history = router.history.location;
   // Home paging writes an entry at the current URL without restarting the route. Its live history key
@@ -82,16 +94,17 @@ export function rememberHistoryReturnFocus(
     linkKey,
     scope,
     owner,
-    ...((scope === 'home-feed' ||
-      scope === 'global-discussions' ||
-      scope === 'staff-tasks' ||
-      scope === 'platform-overview' ||
-      scope === 'platform-copies' ||
-      scope === 'public-collections' ||
-      scope === 'library-copies' ||
-      scope === 'saved-chapters') && {
-      viewportTop: link.getBoundingClientRect().top,
-    }),
+    ...(link &&
+      (scope === 'home-feed' ||
+        scope === 'global-discussions' ||
+        scope === 'staff-tasks' ||
+        scope === 'platform-overview' ||
+        scope === 'platform-copies' ||
+        scope === 'public-collections' ||
+        scope === 'library-copies' ||
+        scope === 'saved-chapters') && {
+        viewportTop: link.getBoundingClientRect().top,
+      }),
   });
   return true;
 }

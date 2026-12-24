@@ -278,7 +278,7 @@ type ViewProps = Pick<
   onClose?(): void;
   onRemoveScope?(): void;
   onFilters?(): void;
-  onSuggestion?(href: string): void;
+  onSuggestion?(href: string, suggestion: SuggestionResult['subjects'][number]): void;
   canSelectSuggestion?(): boolean;
   pages?: readonly HeaderSearchPage[];
   hasLocalPages?: boolean;
@@ -351,9 +351,10 @@ export function HeaderSearchView({
   const { phoneSheet, scope, query, suggestions, result, activeIndex } = state;
   const editorOpen = editing && !!filters;
   const expanded = state.expanded || editorOpen;
-  const modal = (phoneSheet && !list) || editorOpen;
+  const plainList = Boolean(list && !list.subjects);
+  const modal = (phoneSheet && !plainList) || editorOpen;
   const anchored = !modal && !iconTrigger;
-  const compactList = Boolean(list && phoneSheet);
+  const compactList = plainList && phoneSheet;
   const motion = useRef<HTMLDivElement>(null);
   const [retainDetails, setRetainDetails] = useState(false);
   const detailsClosing = anchored && !expanded && retainDetails;
@@ -413,31 +414,32 @@ export function HeaderSearchView({
   );
   const byteLimit = usesSearchQueryLimit ?? !scope;
   const showQueryLimitError = expanded && byteLimit && queryLimitError;
-  const status = !action
-    ? hasLocalPages
-      ? pages.length
-        ? ''
-        : m.zone_search_no_pages({}, messageOptions)
-      : m.header_search_scope_unavailable({}, messageOptions)
-    : suggestions === 'closed'
-      ? m.platform_closed_message({}, messageOptions)
-      : suggestions === 'restart'
-        ? m.search_suggestions_restart({}, messageOptions)
-        : suggestions === 'credentials'
-          ? m.search_suggestions_credentials({}, messageOptions)
-          : suggestions === 'invalid'
-            ? m.search_suggestions_invalid({}, messageOptions)
-            : suggestions === 'preparing'
-              ? m.discovery_not_ready({}, messageOptions)
-              : suggestions === 'error'
-                ? m.search_suggestions_failed({}, messageOptions)
-                : suggestions === 'loading'
-                  ? m.header_search_loading({}, messageOptions)
-                  : suggestions === 'empty'
-                    ? m.search_no_suggestions({}, messageOptions)
-                    : suggestions === 'unavailable'
-                      ? m.search_suggestions_unavailable({}, messageOptions)
-                      : '';
+  const status =
+    !action && !list?.subjects
+      ? hasLocalPages
+        ? pages.length
+          ? ''
+          : m.zone_search_no_pages({}, messageOptions)
+        : m.header_search_scope_unavailable({}, messageOptions)
+      : suggestions === 'closed'
+        ? m.platform_closed_message({}, messageOptions)
+        : suggestions === 'restart'
+          ? m.search_suggestions_restart({}, messageOptions)
+          : suggestions === 'credentials'
+            ? m.search_suggestions_credentials({}, messageOptions)
+            : suggestions === 'invalid'
+              ? m.search_suggestions_invalid({}, messageOptions)
+              : suggestions === 'preparing'
+                ? m.discovery_not_ready({}, messageOptions)
+                : suggestions === 'error'
+                  ? m.search_suggestions_failed({}, messageOptions)
+                  : suggestions === 'loading'
+                    ? m.header_search_loading({}, messageOptions)
+                    : suggestions === 'empty'
+                      ? m.search_no_suggestions({}, messageOptions)
+                      : suggestions === 'unavailable'
+                        ? m.search_suggestions_unavailable({}, messageOptions)
+                        : '';
   // Plain GET forms replace an action's query string; retain its declared context as hidden controls.
   const target = action ? new URL(action, 'https://rezics.invalid') : undefined;
   const linkProperties = (
@@ -551,7 +553,7 @@ export function HeaderSearchView({
             aria-label={list?.label ?? m.search_label({}, messageOptions)}
             method="get"
             action={target?.pathname}
-            data-phone-sheet={phoneSheet && !list}
+            data-phone-sheet={phoneSheet && !plainList}
             className={cn(
               'header-search-surface min-w-0 text-foreground',
               editorOpen
@@ -590,7 +592,7 @@ export function HeaderSearchView({
                 className={cn(
                   'ui-touch-target flex min-h-9 min-w-0 shrink-0 items-center',
                   !modal && '-my-px',
-                  expanded && (conditions.length > 0 || (modal && scope)) && 'flex-wrap gap-y-1',
+                  expanded && (conditions.length > 0 || (modal && (scope || list))) && 'flex-wrap gap-y-1',
                 )}
               >
                 {modal && (
@@ -618,10 +620,10 @@ export function HeaderSearchView({
                     className={cn(
                       'order-none min-w-0 justify-start gap-1 py-0',
                       (modal || list) && 'ps-1',
-                      !expanded && 'max-w-[58%]',
+                      !expanded && (list?.subjects && !query ? 'max-w-[65%]' : 'max-w-[58%]'),
                       !expanded && list && 'max-lg:[&>span~span]:hidden',
                       expanded && 'max-w-full flex-wrap',
-                      modal && (conditions.length > 0 || scope) && 'w-[calc(100%-3rem)] lg:w-auto',
+                      modal && (conditions.length > 0 || scope || list) && 'w-[calc(100%-3rem)] lg:w-auto',
                     )}
                   >
                     {!modal && !list && <Search aria-hidden="true" className="size-4 shrink-0" />}
@@ -650,16 +652,16 @@ export function HeaderSearchView({
                   ref={inputRef}
                   name={action ? 'q' : undefined}
                   data-native-search={nativeEntry || undefined}
-                  type={list ? 'search' : 'text'}
+                  type={plainList ? 'search' : 'text'}
                   disabled={list?.disabled}
                   spellCheck={list?.spellCheck}
                   pattern={list?.pattern}
                   autoCapitalize={list?.spellCheck === false ? 'none' : undefined}
-                  role={list || operatorExpression ? 'searchbox' : 'combobox'}
+                  role={plainList || operatorExpression ? 'searchbox' : 'combobox'}
                   aria-label={list?.label ?? m.search_label({}, messageOptions)}
-                  aria-autocomplete={list ? undefined : operatorExpression ? 'none' : 'list'}
-                  aria-haspopup={list || operatorExpression ? undefined : 'listbox'}
-                  aria-expanded={list || operatorExpression ? undefined : suggestionsOpen}
+                  aria-autocomplete={plainList ? undefined : operatorExpression ? 'none' : 'list'}
+                  aria-haspopup={plainList || operatorExpression ? undefined : 'listbox'}
+                  aria-expanded={plainList || operatorExpression ? undefined : suggestionsOpen}
                   aria-controls={suggestionsOpen && !operatorExpression ? `${id}-suggestions` : undefined}
                   aria-activedescendant={
                     suggestionsOpen &&
@@ -685,7 +687,9 @@ export function HeaderSearchView({
                   }
                   placeholder={
                     list
-                      ? (list.placeholder ?? m.search_submit({}, messageOptions))
+                      ? list.subjects && !expanded
+                        ? m.search_submit({}, messageOptions)
+                        : (list.placeholder ?? m.search_submit({}, messageOptions))
                       : scope
                         ? m.header_search_in_scope({ scope: scope.name }, messageOptions)
                         : m.header_search_global({}, messageOptions)
@@ -801,7 +805,7 @@ export function HeaderSearchView({
                       )}
                       {suggestionsPresented && (
                         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                          {!query.trim() && !conditions.length && (
+                          {!list && !query.trim() && !conditions.length && (
                             <Suspense
                               fallback={
                                 expanded ? (
@@ -881,6 +885,7 @@ export function HeaderSearchView({
                             {subjects.map((suggestion, subjectIndex) => {
                               const index = pages.length + subjectIndex;
                               const label = localizedLabel(suggestion.labels, locale);
+                              const cover = coverOf(suggestion.summary);
                               const subject = coverSubject(
                                 suggestion.id,
                                 label.text,
@@ -902,17 +907,23 @@ export function HeaderSearchView({
                                   className={cn('rounded-xl', activeIndex === index && 'bg-accent')}
                                 >
                                   <a
-                                    {...linkProperties(href, canSelectSuggestion, onSuggestion)}
+                                    {...linkProperties(
+                                      href,
+                                      canSelectSuggestion,
+                                      onSuggestion && ((target) => onSuggestion(target, suggestion)),
+                                    )}
                                     className="ui-touch-target flex min-h-9 items-center gap-3 rounded-xl px-3 py-2 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
                                   >
-                                    <Cover
-                                      subject={subject}
-                                      cover={coverOf(suggestion.summary)}
-                                      size="xs"
-                                      ratio={suggestionRatio?.(suggestion) ?? coverRatio(subject.types)}
-                                      src={coverSrc}
-                                      decorative
-                                    />
+                                    {(!list?.subjects || cover) && (
+                                      <Cover
+                                        subject={subject}
+                                        cover={cover}
+                                        size="xs"
+                                        ratio={suggestionRatio?.(suggestion) ?? coverRatio(subject.types)}
+                                        src={coverSrc}
+                                        decorative
+                                      />
+                                    )}
                                     <span className="flex min-w-0 flex-col gap-1">
                                       <span className="truncate text-sm font-medium" lang={label.lang}>
                                         {label.text}
@@ -1080,7 +1091,7 @@ function HeaderSearchController({
   const resultsRetired = useRef(false);
   currentSession.current = sessionKey;
   const sessionMatches = sessionKey !== null && sessionKey === observedSession;
-  const loader = requestScope ? loadScopedSuggestions : loadSuggestions;
+  const loader = local?.subjects?.load ?? (requestScope ? loadScopedSuggestions : loadSuggestions);
   const action = local ? undefined : headerSearchAction(locale, requestScope);
   const supportsOperators = Boolean(
     action && (draftKey !== undefined || action.split('?')[0] === headerSearchAction(locale)),
@@ -1115,7 +1126,7 @@ function HeaderSearchController({
     ? !requestScope && admittedBookSuggestionType(suggestionFields) !== undefined
     : draftKey === undefined ||
       suggestionFields.every(([key]) => key === 'syntax' || key === 'language' || (scopedPrefix && key === 'filter'));
-  const showSuggestions = !local && !editorOpen;
+  const showSuggestions = (!local || !!local.subjects) && !editorOpen;
   const currentPages = !local && requestScope && requestScopeKey === suppliedScopeKey ? pages : undefined;
   const matches = useMemo(
     () =>
@@ -1358,7 +1369,8 @@ function HeaderSearchController({
     dispatch({
       type: presentation === 'sheet' || window.matchMedia(compactSearch).matches ? 'open-phone' : 'focus',
     });
-    if (!local && state.query.trim() && state.suggestions === 'idle') dispatch({ type: 'query', query: state.query });
+    if (showSuggestions && state.query.trim() && state.suggestions === 'idle')
+      dispatch({ type: 'query', query: state.query });
   };
   useLayoutEffect(() => {
     // Take the browser's draft before the first controlled update. Keep the same node and selection for IME.
@@ -1481,7 +1493,7 @@ function HeaderSearchController({
     return () => compact.removeEventListener('change', sync);
   }, [state.expanded, presentation]);
   useLayoutEffect(() => {
-    if (local || (!state.phoneSheet && !editorOpen)) return;
+    if ((local && !local.subjects) || (!state.phoneSheet && !editorOpen)) return;
     const surface: HTMLElement | null = editorOpen ? panel.current : form.current;
     if (!surface) return;
     const { body, defaultView: view, documentElement: root } = surface.ownerDocument;
@@ -1593,6 +1605,30 @@ function HeaderSearchController({
     if (resumed) applyRecentSearch(url.searchParams, query, resumed.languages, resumed.syntax);
     else if (query.trim()) url.searchParams.set('q', query);
     visit(`${url.pathname}${url.search}`, scope);
+  };
+  const selectSubject = (href: string, hit: SuggestionResult['subjects'][number]) => {
+    if (!canSelectSuggestion()) return;
+    if (local?.subjects) {
+      close('outside');
+      // Closing the phone sheet reports the final draft before the page receives its new preset.
+      dispatch({ type: 'sync-query', query: localizedLabel(hit.labels, locale).text });
+      if (visibleState.result) local.subjects.select(hit, visibleState.result.types);
+      return;
+    }
+    if (!usesSearchQueryLimit(requestState.scope) || isWithinGlobalSearchQueryLimit(requestState.query))
+      history?.remember(
+        requestState.query,
+        requestState.scope,
+        searchLanguages(requestState.scope),
+        advanced ? 'advanced' : undefined,
+      );
+    visit(href);
+  };
+  const submitList = () => {
+    if (!local || composing || !presetIsCurrent()) return;
+    if (local.subjects && !validateDraft(requestState.query)) return;
+    close('outside');
+    local.onSubmit(local.subjects ? requestState.query : requestState.query.trim());
   };
   const switchList = (next: string | null | undefined) => {
     if (!presetIsCurrent() || composing) return;
@@ -1738,7 +1774,7 @@ function HeaderSearchController({
       label: local
         ? m.header_search_global({}, options)
         : m.header_search_in_scope({ scope: list!.scopeLabel ?? list!.label }, options),
-      select: () => switchList(local ? null : undefined),
+      select: local?.subjects && requestState.query.trim() ? submitList : () => switchList(local ? null : undefined),
     };
   } else if (!requestScope && scope && !committed) {
     switchScope = {
@@ -1874,7 +1910,7 @@ function HeaderSearchController({
       locale={locale}
       queryLimitError={queryLimitError}
       syntaxError={syntaxError}
-      usesSearchQueryLimit={!local && usesSearchQueryLimit(requestScope)}
+      usesSearchQueryLimit={(!local || !!local.subjects) && usesSearchQueryLimit(requestScope)}
       fields={suggestionFields}
       region={effectiveFilters}
       inputRef={input}
@@ -1888,17 +1924,7 @@ function HeaderSearchController({
       onOpen={open}
       onClose={dismiss}
       onRemoveScope={removeSearchScope}
-      onSuggestion={(href) => {
-        if (!canSelectSuggestion()) return;
-        if (!usesSearchQueryLimit(requestState.scope) || isWithinGlobalSearchQueryLimit(requestState.query))
-          history?.remember(
-            requestState.query,
-            requestState.scope,
-            searchLanguages(requestState.scope),
-            advanced ? 'advanced' : undefined,
-          );
-        visit(href);
-      }}
+      onSuggestion={selectSubject}
       onActive={(index) => {
         if (index < matches.length ? canSelectPage() : canSelectSuggestion()) dispatch({ type: 'active', index });
       }}
@@ -2002,14 +2028,10 @@ function HeaderSearchController({
             const hit = subjects[visibleState.activeIndex - localPages.length];
             if (!hit) return;
             event.preventDefault();
-            if (!usesSearchQueryLimit(requestState.scope) || isWithinGlobalSearchQueryLimit(requestState.query))
-              history?.remember(
-                requestState.query,
-                requestState.scope,
-                searchLanguages(requestState.scope),
-                advanced ? 'advanced' : undefined,
-              );
-            visit(subjectHref({ id: hit.id, label: localizedLabel(hit.labels, locale).text }, locale).href);
+            selectSubject(
+              subjectHref({ id: hit.id, label: localizedLabel(hit.labels, locale).text }, locale).href,
+              hit,
+            );
           }
         },
       }}
@@ -2026,9 +2048,7 @@ function HeaderSearchController({
         onSubmit: (event) => {
           if (local) {
             event.preventDefault();
-            if (composing || !presetIsCurrent()) return;
-            close('outside');
-            local.onSubmit(requestState.query.trim());
+            submitList();
             return;
           }
           if (editorOpen) {
@@ -2068,7 +2088,7 @@ function HeaderSearchController({
         onBlur: (event) => {
           if (
             !editorOpen &&
-            (!state.phoneSheet || local) &&
+            (!state.phoneSheet || (local && !local.subjects)) &&
             !event.currentTarget.contains(event.relatedTarget as Node | null)
           )
             close('outside');
