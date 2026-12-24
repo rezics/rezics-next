@@ -9,9 +9,21 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import type { HeaderSearchPreset } from './types';
+import type { HeaderSearchPreset, ListSearch } from './types';
 
 type Registration = { pathname: string; preset: HeaderSearchPreset };
+
+const MountedList = createContext<ListSearch | undefined>(undefined);
+const ReportList = createContext<((list?: ListSearch) => void) | undefined>(undefined);
+
+export function useMountedListSearch(list?: ListSearch) {
+  const report = useContext(ReportList);
+  useLayoutEffect(() => {
+    if (!list || !report) return;
+    report(list);
+    return () => report(undefined);
+  }, [list, report]);
+}
 
 const HeaderSearchPresetContext = createContext<HeaderSearchPreset | undefined>(undefined);
 const RegisterHeaderSearchPreset = createContext<((preset: HeaderSearchPreset) => () => void) | undefined>(undefined);
@@ -28,6 +40,7 @@ export function HeaderSearchPresetProvider({ children }: { children: ReactNode }
     select: (state) => state.matches.at(-1)?.pathname ?? state.location.pathname,
   });
   const installed = useRef<Registration | undefined>(undefined);
+  const [mounted, report] = useState<ListSearch>();
   const [current, setCurrent] = useState<Registration>();
   const register = useCallback(
     (preset: HeaderSearchPreset) => {
@@ -55,17 +68,23 @@ export function HeaderSearchPresetProvider({ children }: { children: ReactNode }
 
   return (
     <RegisterHeaderSearchPreset.Provider value={register}>
-      <HeaderSearchPresetContext.Provider value={activePreset}>{children}</HeaderSearchPresetContext.Provider>
+      <ReportList.Provider value={report}>
+        <MountedList.Provider value={mounted}>
+          <HeaderSearchPresetContext.Provider value={activePreset}>{children}</HeaderSearchPresetContext.Provider>
+        </MountedList.Provider>
+      </ReportList.Provider>
     </RegisterHeaderSearchPreset.Provider>
   );
 }
 
 /** Register only from the route view that owns the currently admitted data. */
 export function useRegisterHeaderSearchPreset(preset: HeaderSearchPreset | null) {
+  const mounted = useContext(MountedList);
   const register = useContext(RegisterHeaderSearchPreset);
   useLayoutEffect(() => {
     if (preset && register) return register(preset);
   }, [preset, register]);
+  return Boolean(preset?.list && mounted === preset.list);
 }
 
 export function useHeaderSearchPreset() {

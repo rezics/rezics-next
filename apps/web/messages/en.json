@@ -5231,6 +5231,7 @@
   "guide_units": "Allowed units",
   "guide_unknown_unit": "Unit name unavailable",
   "guide_url": "Web address",
+  "header_search_clear": "Clear search",
   "header_search_close": "Close search",
   "header_search_filters_unavailable": "Filters are not available on this page.",
   "header_search_global": "Search REZICS",

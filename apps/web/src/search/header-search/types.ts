@@ -14,8 +14,17 @@ export type SearchScope = {
 
 export type HeaderSearchPage = Readonly<{ href: string; label: string }>;
 
-/** One current page's initial search intent in the ordinary Search URL grammar. */
+/** A primary list owns its query grammar and submission, including empty text for clear. */
+export type ListSearch = Readonly<{
+  label: string;
+  scopeLabel?: string;
+  clearLabel?: string;
+  query: string;
+  maxLength?: number;
+  onSubmit(query: string): void;
+}>;
 export type HeaderSearchPreset = Readonly<{
+  list?: ListSearch;
   scope?: SearchScope;
   params?: SearchParams;
   pages?: readonly HeaderSearchPage[];

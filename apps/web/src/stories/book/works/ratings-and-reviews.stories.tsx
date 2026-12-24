@@ -221,21 +221,18 @@ export const CommunityReviewSearch: Story = {
     const canvas = within(context.canvasElement);
     const title = bookReviewTitles[10]!;
     const reviewRegion = () => context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!;
-    const search = (region: HTMLElement, value: string) =>
-      userEvent.type(
-        within(region).getByRole('searchbox', { name: m.subject_book_review_search() }),
-        value + '{Enter}',
-      );
-    await search(reviewRegion(), 'READING ALOUD');
+    const search = (value: string) =>
+      userEvent.type(canvas.getByRole('searchbox', { name: m.subject_book_review_search() }), value + '{Enter}');
+    await search('READING ALOUD');
     await atView(context, 'reviews');
     await expect(await canvas.findByRole('link', { name: title })).toBeVisible();
     await expect(reviewRegion().querySelectorAll('article')).toHaveLength(1);
     await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('reading aloud');
-    await userEvent.click(canvas.getByRole('link', { name: m.subject_book_review_search_clear() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_book_review_search_clear() }));
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[0]! })).toBeVisible();
     await userEvent.click(within(reviewRegion()).getByRole('link', { name: m.work_reviews_more() }));
     await waitFor(() => expect(within(reviewRegion()).queryByRole('link', { name: bookReviewTitles[0]! })).toBeNull());
-    await search(reviewRegion(), 'whose cloth went around a parcel');
+    await search('whose cloth went around a parcel');
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[5]! })).toBeVisible();
     await expect(reviewRegion().querySelectorAll('article')).toHaveLength(1);
   },
@@ -260,16 +257,14 @@ export const CommunityReviewFilter: Story = {
     );
     await userEvent.click(criterion);
     await atView(context, 'reviews');
-    const input = await controls().findByRole('searchbox', { name: m.subject_book_review_search() });
+    const input = await within(context.canvasElement).findByRole('searchbox', { name: m.subject_book_review_search() });
     await userEvent.type(input, 'ending room{Enter}');
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.search_no_results())).toBeVisible();
     await userEvent.click(controls().getByText(m.search_filters(), { exact: true }));
     await userEvent.click(controls().getByRole('link', { name: m.subject_book_review_any_criterion() }));
     await expect(await canvas.findByRole('link', { name: bookReviewTitles[7]! })).toBeVisible();
-    await expect(controls().getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue(
-      'ending room',
-    );
+    await expect(canvas.getByRole('searchbox', { name: m.subject_book_review_search() })).toHaveValue('ending room');
   },
 };
 

@@ -5231,6 +5231,7 @@
   "guide_units": "허용되는 단위",
   "guide_unknown_unit": "단위 이름을 사용할 수 없음",
   "guide_url": "웹 주소",
+  "header_search_clear": "검색 지우기",
   "header_search_close": "검색 닫기",
   "header_search_filters_unavailable": "이 페이지에서는 필터를 사용할 수 없습니다.",
   "header_search_global": "REZICS 검색",

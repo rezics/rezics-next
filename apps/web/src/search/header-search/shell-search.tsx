@@ -9,13 +9,14 @@ import { parseSearch } from '../../router-search';
 import { useSession } from '../../session/query';
 import { recentBucket } from '../recent-history';
 import { useRecentHistory } from '../recent-history-hook';
+import { ListSearchField } from './list-search';
 import { HeaderSearch } from './header-search';
 import { headerSearchAction } from './authority';
 import { loadScopedHeaderSuggestions } from './suggestions';
 import type { SearchScope } from './types';
-import { currentHeaderSearchSession, observeHeaderSearchSession } from './session-key';
-import { useHeaderSearchPreset } from './preset';
-import { isGeneralSearchPath } from '../search-address';
+import { headerSearchSessionKey, currentHeaderSearchSession, observeHeaderSearchSession } from './session-key';
+import { useHeaderSearchPreset, useMountedListSearch } from './preset';
+import { isGeneralSearchPath, searchPageHref } from '../search-address';
 import { prepareSubmittedSearch } from '../search-visit-code';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from '../search-input/intake';
 import { retireSearchResultReturn } from '../search-window/result-return';
@@ -35,7 +36,15 @@ export function ShellSearch({
   const client = useQueryClient();
   const readSession = useCallback(() => currentHeaderSearchSession(client), [client]);
   const observeSession = useCallback((retire: () => void) => observeHeaderSearchSession(client, retire), [client]);
-  useEffect(() => observeSession(() => retireSearchResultReturn(router)), [observeSession, router]);
+  const [generation, reset] = useState(0);
+  useEffect(
+    () =>
+      observeSession(() => {
+        retireSearchResultReturn(router);
+        reset((value) => value + 1);
+      }),
+    [observeSession, router],
+  );
   const bucket = recentBucket(session.state, session.subject);
   const history = useRecentHistory(bucket);
   const pageScope = scope ?? preset?.scope;
@@ -81,6 +90,19 @@ export function ShellSearch({
     initialQuery,
     fields,
   ]);
+  const list = !standalone && !scope && presentation === 'responsive' ? preset?.list : undefined;
+  useMountedListSearch(list);
+  if (list) {
+    const sessionKey = headerSearchSessionKey(session);
+    return (
+      <ListSearchField
+        key={JSON.stringify([location.href, list.query, generation])}
+        list={list}
+        current={() => preset?.isCurrent?.() !== false && headerSearchSessionKey(readSession()) === sessionKey}
+        openGlobal={() => void navigate({ href: searchPageHref(getLocale()) })}
+      />
+    );
+  }
   return (
     <HeaderSearch
       keyboardShortcut

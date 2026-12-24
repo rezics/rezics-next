@@ -160,6 +160,18 @@ for each result kind rendered directly from synthetic data.
 
 ## Page presets
 
+When one admitted list owns the page and its own query grammar, register a memoized
+`{ list: { label, scopeLabel, query, maxLength, onSubmit } }` with `useRegisterHeaderSearchPreset`.
+Supply a localized field label and a short localized scope name. The header shows that name beside the
+editable query even at phone width. Keep the in-page form until the hook reports a mounted list field.
+Overview previews, subordinate finders and pickers keep their own controls.
+
+Ctrl/Command+K selects the field. Escape restores the committed query. Submit passes trimmed text to the
+page, including an empty string to clear. Dedicated work reviews retain realm, origin, rating criterion
+and stars and restart at the first window. The review route supplies the committed query again on return.
+The scope menu opens a fresh global search without carrying any list text. List drafts never enter
+general suggestions, syntax parsing or recent searches. Navigation and session changes retire the draft.
+
 The current admitted page can register a header search preset with its display scope, local Search action and
 the ordinary Search URL parameters. The same contract accepts a text query, nested conditions, exact kinds,
 properties, ranges, languages and sort. Search owns parsing, executing and editing those values. Use the shared

@@ -1,5 +1,5 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
-import { createContext, useContext, useLayoutEffect, useRef, type MouseEvent, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -15,6 +15,7 @@ import { QueryClientContext, useQuery } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../paraglide/messages.js';
+import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { useSearchLibraryActionHost } from '../../search/library-action-port';
 import { Byline } from '../../threads/byline';
 import { threadLocation } from '../../threads/thread-href';
@@ -533,50 +534,72 @@ function ReviewSearch({
       {...(retryPage ? { retryPage } : {})}
     />
   );
+  const criterion = withCriterion.toString();
+  const pathname = base.pathname;
+  const preset = useMemo(() => {
+    if (!paged || !router || !request) return null;
+    return {
+      list: {
+        label,
+        scopeLabel: m.subject_reviews({}, { locale: locale as never }),
+        clearLabel: m.subject_book_review_search_clear({}, { locale: locale as never }),
+        query: active?.q ?? '',
+        maxLength: SUBJECT_REVIEW_TITLE_LIMIT,
+        onSubmit(text: string) {
+          const query = new URLSearchParams(criterion);
+          if (text) query.set('q', text);
+          void router.navigate({ href: query.size ? `${pathname}?${query}` : pathname, resetScroll: false });
+        },
+      },
+    };
+  }, [paged, router, request, label, locale, active?.q, criterion, pathname]);
+  const inHeader = useRegisterHeaderSearchPreset(preset);
   if (!paged) return ratings;
   return (
     <>
       {ratings}
       <div data-slot="book-review-controls" className="flex min-w-0 max-w-3xl flex-wrap items-start gap-2">
-        <form
-          role="search"
-          aria-label={label}
-          method="get"
-          action={base.pathname}
-          onSubmit={(event) => {
-            if (!router) return;
-            event.preventDefault();
-            const query = new URLSearchParams();
-            for (const [name, value] of new FormData(event.currentTarget)) {
-              if (typeof value === 'string') query.append(name, value);
-            }
-            void navigate(queryHref(query));
-          }}
-          className="flex min-w-0 flex-[1_1_13rem] flex-wrap items-center gap-2"
-        >
-          {[...withCriterion].map(([name, value]) => (
-            <input key={name} type="hidden" name={name} value={value} />
-          ))}
-          <Input
-            type="search"
+        {!inHeader && (
+          <form
+            role="search"
             aria-label={label}
-            placeholder={label}
-            name="q"
-            required
-            pattern={String.raw`.*\S.*`}
-            maxLength={SUBJECT_REVIEW_TITLE_LIMIT}
-            defaultValue={active?.q ?? ''}
-            className="min-w-0 flex-1"
-          />
-          <Button type="submit" variant="outline" className="ui-control">
-            {m.search_submit({}, options)}
-          </Button>
-          {active?.q && (
-            <a className={`${actionClass} basis-full`} href={queryHref(withCriterion)} onClick={followFilter}>
-              {m.subject_book_review_search_clear({}, options)}
-            </a>
-          )}
-        </form>
+            method="get"
+            action={base.pathname}
+            onSubmit={(event) => {
+              if (!router) return;
+              event.preventDefault();
+              const query = new URLSearchParams();
+              for (const [name, value] of new FormData(event.currentTarget)) {
+                if (typeof value === 'string') query.append(name, value);
+              }
+              void navigate(queryHref(query));
+            }}
+            className="flex min-w-0 flex-[1_1_13rem] flex-wrap items-center gap-2"
+          >
+            {[...withCriterion].map(([name, value]) => (
+              <input key={name} type="hidden" name={name} value={value} />
+            ))}
+            <Input
+              type="search"
+              aria-label={label}
+              placeholder={label}
+              name="q"
+              required
+              pattern={String.raw`.*\S.*`}
+              maxLength={SUBJECT_REVIEW_TITLE_LIMIT}
+              defaultValue={active?.q ?? ''}
+              className="min-w-0 flex-1"
+            />
+            <Button type="submit" variant="outline" className="ui-control">
+              {m.search_submit({}, options)}
+            </Button>
+            {active?.q && (
+              <a className={`${actionClass} basis-full`} href={queryHref(withCriterion)} onClick={followFilter}>
+                {m.subject_book_review_search_clear({}, options)}
+              </a>
+            )}
+          </form>
+        )}
         {request && (
           <details className="min-w-0 max-w-full">
             <DisclosureSummary className={cn(buttonVariants({ variant: 'outline' }), 'ui-control cursor-pointer')}>
