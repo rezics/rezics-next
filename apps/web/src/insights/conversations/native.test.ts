@@ -6,7 +6,7 @@ import { readCreatorConversations } from './native';
 
 const id = (n: number) => '019344aa-bbbb-7ccc-8ddd-' + String(n).padStart(12, '0');
 const author = id(100);
-const selection: Selection = { locale: 'en', kind: 'discussion', cursor: null };
+const selection: Selection = { locale: 'en', kind: 'discussion', order: 'newest', cursor: null };
 const now = new Date('2026-12-12T05:32:00Z');
 const createdAt = '2026-11-03T08:21:15Z';
 const lastActivityAt = '2026-12-10T02:12:33.123456Z';
@@ -98,7 +98,7 @@ test('one authenticated author window preserves native order, public counts and 
   expect(request.cache).toBe('no-store');
   expect(request.redirect).toBe('manual');
   expect(url.pathname).toBe('/v1/accounts/' + author + '/threads');
-  expect(Object.fromEntries(url.searchParams)).toEqual({ kind: 'discussion', limit: '20' });
+  expect(Object.fromEntries(url.searchParams)).toEqual({ kind: 'discussion', order: 'newest', limit: '20' });
 });
 
 test('only the disclosed thread publication dates an opening, independently of public activity', async () => {
@@ -143,7 +143,7 @@ test('a protected review retains its publication and public observation even on 
     };
   });
   const api = kernel({ threads, next: null });
-  const input = { locale: 'ja', kind: 'review', cursor: 'older/+?=' } satisfies Selection;
+  const input = { locale: 'ja', kind: 'review', order: 'oldest', cursor: 'older/+?=' } satisfies Selection;
   expect(await api.read(input)).toEqual({
     kind: 'ready',
     selection: input,
@@ -155,6 +155,7 @@ test('a protected review retains its publication and public observation even on 
   expect(Object.fromEntries(new URL(api.reads[0]!.url).searchParams)).toEqual({
     kind: 'review',
     limit: '20',
+    order: input.order,
     cursor: input.cursor,
   });
 });

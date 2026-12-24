@@ -18,6 +18,7 @@ export async function observeConversations(
   if (
     result.kind === 'ready' &&
     (selection.kind !== result.selection.kind ||
+      selection.order !== result.selection.order ||
       selection.cursor !== result.selection.cursor ||
       selection.locale !== result.selection.locale)
   )

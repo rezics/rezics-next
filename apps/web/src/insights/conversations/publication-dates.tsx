@@ -1,19 +1,22 @@
+import { Input } from '@rezics/ui/shadcn/input';
+import { Button } from '@rezics/ui/shadcn/button';
 import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
-import { useId, useLayoutEffect, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { inPeriod, periods, type Period } from '../activity';
 import { dates, dayLabel } from '../format';
 import type { Activity, Conversation, Observation } from './contract';
 
 export type ReplyFilter = 'all' | 'with' | 'zero' | 'unknown';
 type DateChoice = 'all' | 'current7' | 'previous7' | 'current28' | 'previous28' | 'undated';
-type Filters = { date: DateChoice; reply: ReplyFilter };
+type Filters = { query: string; date: DateChoice; reply: ReplyFilter };
 type ReturnChoice = Filters & { owner: string; key: string; id: string; until: number };
 
 const choices = new WeakMap<AnyRouter, ReturnChoice>();
-const unfiltered: Filters = { date: 'all', reply: 'all' };
+const unfiltered: Filters = { query: '', date: 'all', reply: 'all' };
 
 export function status(activity: Activity): Exclude<ReplyFilter, 'all'> {
   if (activity.state === 'withheld') return 'unknown';
@@ -40,6 +43,15 @@ export function useConversationFilters(page: Observation, owner: string, current
     return !!item.publishedAt && inPeriod(item.publishedAt, ranges[date]);
   }
 
+  function matchesTitle(item: Conversation, query: string) {
+    return (
+      !query ||
+      (item.title?.trim() || m.threads_untitled({}, o))
+        .toLocaleLowerCase(locale)
+        .includes(query.toLocaleLowerCase(locale))
+    );
+  }
+
   // Restore only when the freshly admitted row is still visible under the original filters.
   const [filters, choose] = useState<Filters>(() => {
     const prior = router && choices.get(router);
@@ -47,11 +59,32 @@ export function useConversationFilters(page: Observation, owner: string, current
     const item = page.items.find((row) => row.id === prior.id);
     if (!item || (prior.date !== 'all' && prior.until !== week.current.until) || !matches(item, prior.date))
       return unfiltered;
-    return { date: prior.date, reply: status(item.activity) === prior.reply ? prior.reply : 'all' };
+    return {
+      query: matchesTitle(item, prior.query) ? prior.query : '',
+      date: prior.date,
+      reply: status(item.activity) === prior.reply ? prior.reply : 'all',
+    };
   });
   useLayoutEffect(() => {
     if (router) choices.delete(router);
   }, [router]);
+  const preset = useMemo(
+    () => ({
+      isCurrent: current,
+      list: {
+        label: m.rwcreatorreply_find({}, { locale }),
+        scopeLabel: m.sort_page({}, { locale }),
+        placeholder: m.thread_title_label({}, { locale }),
+        query: filters.query,
+        maxLength: 1024,
+        onSubmit(query: string) {
+          if (current()) choose((previous) => ({ ...previous, query }));
+        },
+      },
+    }),
+    [locale, current, filters.query],
+  );
+  const inHeader = useRegisterHeaderSearchPreset(preset);
   const dated = page.items.some((row) => !!row.publishedAt);
   const undated = page.items.some((row) => !row.publishedAt);
   const date = !dated || (filters.date === 'undated' && !undated) ? 'all' : filters.date;
@@ -75,11 +108,34 @@ export function useConversationFilters(page: Observation, owner: string, current
   if (undated) options.push(['undated', m.rwcreatedate_unknown({}, o)]);
 
   return {
+    find: !inHeader && (
+      <form
+        className="mb-3 flex items-center gap-2"
+        role="search"
+        aria-label={preset.list.label}
+        onSubmit={(event) => {
+          event.preventDefault();
+          preset.list.onSubmit(String(new FormData(event.currentTarget).get('title') ?? '').trim());
+        }}
+      >
+        <Input
+          key={filters.query}
+          type="search"
+          name="title"
+          defaultValue={filters.query}
+          autoComplete="off"
+          aria-label={preset.list.label}
+          placeholder={preset.list.label}
+          maxLength={preset.list.maxLength}
+        />
+        <Button type="submit">{m.search_submit({}, o)}</Button>
+      </form>
+    ),
     filter: filters.reply,
     remember,
-    includes: (row: Conversation) => matches(row, date),
+    includes: (row: Conversation) => matches(row, date) && matchesTitle(row, filters.query),
     reset: () => choose(unfiltered),
-    select: (reply: ReplyFilter) => choose({ date, reply }),
+    select: (reply: ReplyFilter) => choose({ ...filters, date, reply }),
     control: dated && (
       <div className="mb-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <FieldLabel htmlFor={label}>{m.rwcreatedate_filter({}, o)}</FieldLabel>
@@ -87,7 +143,7 @@ export function useConversationFilters(page: Observation, owner: string, current
           id={label}
           aria-controls={results}
           value={date}
-          className="w-full max-w-full @md:w-fit"
+          className="w-fit max-w-full"
           onChange={(event) => {
             const option = options.find(([value]) => value === event.currentTarget.value);
             if (current() && option) choose({ ...filters, date: option[0] });

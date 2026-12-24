@@ -50,13 +50,9 @@ function PageRows({ page, owner, current }: Props) {
   function replyLabel(activity: Activity) {
     if (activity.state === 'withheld') return m.board_thread_activity_unavailable({}, options);
     const { kind, value } = activity.count;
-    if (value === 0)
-      return kind === 'exact' ? m.rwreplies_zero({}, options) : m.rwreplies_unconfirmed({}, options);
+    if (value === 0) return kind === 'exact' ? m.rwreplies_zero({}, options) : m.rwreplies_unconfirmed({}, options);
     const count = numbers.format(value);
-    return m.rwreplies_count(
-      { count: kind === 'exact' ? count : m.rw_insights_at_least({ count }, options) },
-      options,
-    );
+    return m.rwreplies_count({ count: kind === 'exact' ? count : m.rw_insights_at_least({ count }, options) }, options);
   }
 
   return (
@@ -69,6 +65,7 @@ function PageRows({ page, owner, current }: Props) {
       >
         {m.rwreplies_scope({}, options)}
       </h2>
+      {selection.find}
       {selection.control}
       <div role="group" aria-labelledby={heading} className="grid grid-cols-2 gap-x-2 border-b @2xl:grid-cols-4">
         {choices.map(([key, label]) => (
@@ -129,41 +126,44 @@ function PageRows({ page, owner, current }: Props) {
                   title={title}
                   headingLevel={3}
                   density="compact"
-                  className="min-h-14 items-center py-3"
+                  className="min-h-14 items-center py-3 [&_[data-content-item-slot=title]]:text-base"
                   metadata={
-                    <div className="flex w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1 tabular-nums">
-                      {status(activity) === 'with' ? (
-                        <>
-                          <span hidden id={description}>
-                            {title}
-                          </span>
-                          <a
-                            href={threadCommentsHref(href)}
-                            data-history-return-key={`replies-${row.id}`}
-                            data-reply-thread={row.id}
-                            aria-describedby={description}
-                            className="min-h-11 rounded-sm font-medium text-foreground underline underline-offset-4 hover:text-primary sm:pointer-fine:min-h-8"
-                          >
-                            {replyLabel(activity)}
-                          </a>
-                        </>
-                      ) : (
-                        <span>{replyLabel(activity)}</span>
-                      )}
-                      {row.publishedAt && (
-                        <time dateTime={row.publishedAt}>
-                          {m.rwcreatedate_posted({ time: dates.format(new Date(row.publishedAt)) + ' UTC' }, options)}
-                        </time>
-                      )}
-                      {at && (!row.publishedAt || Date.parse(at) !== Date.parse(row.publishedAt)) && (
-                        <time dateTime={at}>
-                          {m.board_thread_last_activity({ time: dates.format(new Date(at)) + ' UTC' }, options)}
-                        </time>
-                      )}
-                    </div>
+                    (row.publishedAt || at) && (
+                      <div className="grid gap-0.5 tabular-nums">
+                        {row.publishedAt && (
+                          <time dateTime={row.publishedAt}>
+                            {m.rwcreatedate_posted({ time: dates.format(new Date(row.publishedAt)) + ' UTC' }, options)}
+                          </time>
+                        )}
+                        {at && (!row.publishedAt || Date.parse(at) !== Date.parse(row.publishedAt)) && (
+                          <time dateTime={at}>
+                            {m.board_thread_last_activity({ time: dates.format(new Date(at)) + ' UTC' }, options)}
+                          </time>
+                        )}
+                      </div>
+                    )
                   }
-                  railPlacement="beside"
-                  trailing={<ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />}
+                  state={
+                    status(activity) === 'with' ? (
+                      <>
+                        <span hidden id={description}>
+                          {title}
+                        </span>
+                        <a
+                          href={threadCommentsHref(href)}
+                          data-history-return-key={`replies-${row.id}`}
+                          data-reply-thread={row.id}
+                          aria-describedby={description}
+                          className="inline-flex min-h-11 items-center gap-1 rounded-sm text-sm font-semibold text-foreground hover:underline focus-visible:outline-2 sm:pointer-fine:min-h-8"
+                        >
+                          {replyLabel(activity)}
+                          <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+                        </a>
+                      </>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">{replyLabel(activity)}</span>
+                    )
+                  }
                 />
               );
             })}

@@ -9,9 +9,11 @@ export const conversationCursor = v.pipe(
   v.check((cursor) => !!cursor.trim() && !/\p{Cc}/u.test(cursor)),
 );
 export const conversationKind = v.picklist(['discussion', 'review']);
+export const conversationOrder = v.picklist(['newest', 'oldest']);
 export const conversationInput = v.strictObject({
   locale: v.picklist(locales),
   kind: conversationKind,
+  order: conversationOrder,
   cursor: v.nullable(conversationCursor),
 });
 

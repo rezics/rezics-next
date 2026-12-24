@@ -1,3 +1,4 @@
+import { fromPlainText } from '@rezics/document';
 import type { KernelClient } from '@rezics/client';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -5,6 +6,7 @@ import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../../.storybook/react-start';
 import { newestRealmDiscussions, participationAccountId } from '../../kernel/fake/realm-home-interface';
 import { communityThread } from '../../kernel/fake/subject-community';
+import { authoredReadingPage } from '../../kernel/fake/thread-reading-page';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { sessionQueryKey } from '../../reader/lifetime/index';
@@ -27,11 +29,11 @@ const current = (kind: 'exact' | 'lower-bound', value: number) => ({
   count: { kind, value },
   lastActivityAt: value ? first.createdAt : null,
 });
-const answered = { ...first, conversationActivity: current('lower-bound', 3) };
+const answered = { ...first, publishedAt: first.createdAt, conversationActivity: current('lower-bound', 3) };
 const discussions = [
   answered,
-  { ...zero, conversationActivity: current('exact', 0) },
-  missing,
+  { ...zero, publishedAt: zero.createdAt, conversationActivity: current('exact', 0) },
+  { ...missing, publishedAt: missing.createdAt },
   { ...withheld, conversationActivity: { state: 'withheld' } },
 ] satisfies AuthorPage['threads'];
 
@@ -42,8 +44,65 @@ function authoredOpening(kind: 'discussion' | 'review') {
 }
 const review = {
   ...authoredOpening('review'),
-  conversationActivity: current('exact', 3),
+  publishedAt: '2026-10-25T09:00:00.000Z',
+  conversationActivity: current('exact', 1),
 } satisfies AuthorPage['threads'][number];
+
+const storyId = (n: number) => '01a1a800-0000-7000-8000-' + String(n).padStart(12, '0');
+const other = communityThread('review', true);
+const secondReview = {
+  ...authoredOpening('review'),
+  id: other.id,
+  title: 'Reading it again: why the lamplighter seems less ridiculous and much more alone the second time around',
+  firstPost: {
+    ...review.firstPost,
+    threadId: other.id,
+    id: storyId(201),
+    revisionId: storyId(202),
+    body: fromPlainText('On a second reading, the lamplighter seemed less ridiculous and much more alone.', 'blocks'),
+  },
+  conversationActivity: current('exact', 0),
+} satisfies AuthorPage['threads'][number];
+
+function readingPage(item: typeof review | typeof secondReview | typeof answered) {
+  const { conversationActivity, ...thread } = item;
+  const comments =
+    item === review
+      ? ['I read the walk to the well as a promise to look after each other.']
+      : item === answered
+        ? [
+            'I liked the one that kept the fox’s lines short.',
+            'The older edition felt more direct to me.',
+            'The notes changed how I read the opening.',
+          ]
+        : [];
+  const readers = comments.map((_, index) => ({
+    id: storyId(210 + index),
+    displayName: ['June', 'Theo', 'Ada'][index]!,
+    handle: null,
+    avatar: null,
+  }));
+  const replyStart = item === review ? 240 : 220;
+  const replies = comments.map((text, index) => ({
+    ...thread.firstPost,
+    id: storyId(replyStart + index),
+    revisionId: storyId(replyStart + 10 + index),
+    parentId: thread.firstPost.id,
+    authorId: readers[index]!.id,
+    voteCitation: null,
+    createdAt: first.createdAt,
+    body: fromPlainText(text, 'blocks'),
+  }));
+  const page = authoredReadingPage(thread, replies, [
+    { id: accountId, displayName: 'Nina Laurent', handle: null, avatar: null },
+    ...readers,
+  ]);
+  page.viewer = { kind: 'account', id: accountId };
+  page.watch = { state: 'unavailable', retryable: true };
+  page.currentness.watch = 'unavailable';
+  page.conversationActivity = conversationActivity;
+  return Response.json(page);
+}
 
 const today = authoredOpening('discussion');
 
@@ -79,6 +138,12 @@ function fixture(mode: Mode) {
     const original = globalThis.fetch;
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if (url.origin === storyKernelOrigin) {
+        const item = [review, secondReview, answered].find(
+          (row) => url.pathname === '/v1/threads/' + row.id + '/reading-page',
+        );
+        if (item) return readingPage(item);
+      }
       if (url.origin !== storyKernelOrigin || url.pathname !== '/v1/accounts/' + accountId + '/threads')
         return original(input, init);
       const request = new Request(input, init);
@@ -90,12 +155,12 @@ function fixture(mode: Mode) {
         return Response.json({ code: 'invalid_query' }, { status: 400 });
       reads.push({ kind, cursor });
       if (mode === 'denied') return Response.json({ code: 'forbidden' }, { status: 403 });
-      if (cursor !== null && cursor !== continuation)
-        return Response.json({ code: 'invalid_cursor' }, { status: 400 });
-      if (mode === 'publication' && kind === 'discussion' && cursor === null)
-        return Response.json(publicationPage());
+      if (cursor !== null && cursor !== continuation) return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+      if (mode === 'publication' && kind === 'discussion' && cursor === null) return Response.json(publicationPage());
       const sparse = mode === 'sparse' && cursor === null;
-      const threads = sparse ? [] : kind === 'review' ? [review] : cursor ? [older] : discussions;
+      const ordered = kind === 'review' ? [review, secondReview] : [...discussions, older];
+      if (url.searchParams.get('order') === 'oldest') ordered.reverse();
+      const threads = sparse ? [] : kind === 'review' ? ordered : cursor ? ordered.slice(4) : ordered.slice(0, 4);
       const next = !cursor && (sparse || kind === 'discussion') ? continuation : null;
       return Response.json({ threads, next } satisfies AuthorPage);
     }) as typeof fetch;
@@ -250,7 +315,9 @@ export const PublicationWindows: Story = {
         .map((link) => link.getAttribute('href'))
         .filter((href) => href?.startsWith('/' + locale + '/threads/'));
       await expect(links.sort()).toEqual(expected.map((row) => threadLocation(locale, row)).sort());
-      await expect(replies).toEqual(expected.includes(first) ? [threadCommentsHref(threadLocation(locale, first))] : []);
+      await expect(replies).toEqual(
+        expected.includes(first) ? [threadCommentsHref(threadLocation(locale, first))] : [],
+      );
       await expect(source.reads).toEqual([{ kind: 'discussion', cursor: null }]);
     }
 
@@ -301,7 +368,7 @@ export const ReadReplies: Story = {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('heading', { level: 1, name: first.title })).toBeVisible();
     const posts = await canvas.findByRole('region', { name: m.thread_posts_heading() });
-    await waitFor(() => expect(posts).toHaveFocus());
+    await waitFor(() => expect(posts).toContainElement(canvasElement.ownerDocument.activeElement));
     source.back();
     await canvas.findByRole('heading', { level: 1, name: m.rwcreatorreply_title() });
     const returned = await creator(canvasElement);
@@ -341,6 +408,11 @@ export const ContinueAndSwitchKind: Story = {
 
 export const SparseReviews: Story = {
   loaders: [load('sparse', reviews)],
+};
+
+export const SparseReviewsRecovery: Story = {
+  ...SparseReviews,
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
     const next = await page.findByRole('link', { name: m.threads_next_page() });
@@ -357,6 +429,11 @@ export const SparseReviews: Story = {
 
 export const Expired: Story = {
   loaders: [load('ordinary', reviews + '&cursor=expired')],
+};
+
+export const ExpiredRecovery: Story = {
+  ...Expired,
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement, loaded }) => {
     const page = await creator(canvasElement);
     const restart = await page.findByRole('link', { name: m.board_directory_restart() });

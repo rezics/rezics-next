@@ -40,7 +40,7 @@ const withheld: Conversation = {
 };
 const page: Observation = {
   kind: 'ready',
-  selection: { locale, kind: 'review', cursor: 'private-cursor' },
+  selection: { locale, kind: 'review', order: 'newest', cursor: 'private-cursor' },
   observedAt: '2026-12-12T12:30:00Z',
   items: [exact, minimum, zero, uncertain, withheld, exact],
   next: 'private-next',
