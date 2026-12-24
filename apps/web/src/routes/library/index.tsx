@@ -82,6 +82,7 @@ const readLabelShelf = createServerFn({ method: 'GET' })
   });
 
 export const Route = createFileRoute('/library/')({
+  staticData: { readingWindowSearch: /^(layout|columns|size)$/ },
   server: {
     handlers: {
       POST: async ({ request }) => {

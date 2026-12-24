@@ -661,7 +661,9 @@ export const MemberSelected: Story = {
     admitted: ['personal_library', 'reading_progress', 'library_operation.preview', 'library_operation.confirm'],
   },
   beforeEach: () => memberShelf('populated'),
-  render: () => <PageStory visitor="Signed In" path="/library?layout=list" />,
+  render: () => (
+    <PageStory visitor="Signed In" accountId={chapterReaderId} credentialMode="session" path="/library?layout=list" />
+  ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.library_selection_start() }));
@@ -676,14 +678,19 @@ export const MemberSelected: Story = {
         m.library_selection_count({ count: 8 }),
       ),
     ).toBeVisible();
-    const layouts = within(canvas.getByRole('group', { name: m.library_layout() }));
-    await userEvent.click(layouts.getByRole('button', { name: m.library_layout_grid() }));
+    const grid = within(canvas.getByRole('group', { name: m.library_layout() })).getByRole('button', {
+      name: m.library_layout_grid(),
+    });
+    await userEvent.click(grid);
+    await waitFor(() => expect(grid).toHaveAttribute('aria-pressed', 'true'));
     await expect(within(selection()).getByText(m.library_selection_count({ count: 8 }))).toBeVisible();
-    await userEvent.click(within(selection()).getByRole('button', { name: m.library_selection_review() }));
-    await expect(
-      await within(document.body).findByRole('dialog', { name: m.library_selection_review_title() }),
-    ).toBeVisible();
+    await expect(await canvas.findByRole('checkbox', { name: 'Kokoro' })).toBeChecked();
+    const review = within(selection()).getByRole('button', { name: m.library_selection_review() });
+    await userEvent.click(review);
+    const dialog = await within(document.body).findByRole('dialog', { name: m.library_selection_review_title() });
+    await waitFor(() => expect(dialog).toBeVisible());
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(review).toHaveFocus());
   },
 };
 
