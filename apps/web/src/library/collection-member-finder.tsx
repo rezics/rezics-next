@@ -27,7 +27,8 @@ export function CollectionMemberFinder({
   const locale = getLocale();
   const fold = (value: string) => value.normalize().toLocaleLowerCase(locale);
   const needle = fold(query.trim());
-  const label = items.some(({ note }) => note?.trim()) ? m.rw_collections_query() : m.rw_collections_edit_query();
+  const hasNotes = items.some(({ note }) => note?.trim());
+  const label = hasNotes ? m.rw_collections_query() : m.rw_collections_edit_query();
   const opener = useRef<HTMLElement | null>(null);
   const preset = useMemo(
     () =>
@@ -36,7 +37,7 @@ export function CollectionMemberFinder({
             list: {
               label,
               scopeLabel: m.sort_page(),
-              placeholder: label,
+              placeholder: hasNotes ? m.rw_collections_jump_note() : m.rw_collections_jump_title(),
               // This is a local jump. Keep the field mounted for Escape and commit no list filter.
               query: '',
               onSubmit(text: string) {
@@ -48,7 +49,7 @@ export function CollectionMemberFinder({
             },
           }
         : null,
-    [reading, label, locale],
+    [reading, label, hasNotes, locale],
   );
   const header = useRegisterHeaderSearchPreset(preset);
   const results = open

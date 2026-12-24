@@ -398,8 +398,8 @@ export function MineCollectionsPageView({
     return {
       list: {
         label,
-        scopeLabel: m.library_collections(),
-        placeholder: label,
+        scopeLabel: m.library_collections_heading(),
+        placeholder: m.library_collections_prefix(),
         query: title,
         maxLength: mineCollectionsTitleLimit,
         onSubmit(value: string) {
