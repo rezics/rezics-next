@@ -24,6 +24,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 
 export type StudioWorkbenchScenario =
   | 'populated'
+  | 'read-only'
   | 'dirty'
   | 'comparison'
   | 'preparation-unavailable'
@@ -132,8 +133,18 @@ export async function studioWorkbenchFixture(
     };
   }
   const titles = {
-    work: profile === 'book' ? 'The coast between tides' : 'Letters from the coast',
-    first: profile === 'book' ? 'The lighthouse before dawn' : 'What the harbour keeps',
+    work:
+      scenario === 'read-only'
+        ? 'The coast between tides · Field notes from the winter crossings of the northern islands'
+        : profile === 'book'
+          ? 'The coast between tides'
+          : 'Letters from the coast',
+    first:
+      scenario === 'read-only'
+        ? 'The lighthouse before dawn and the last ferry home from the eastern harbour'
+        : profile === 'book'
+          ? 'The lighthouse before dawn'
+          : 'What the harbour keeps',
     second: profile === 'book' ? 'A map drawn from memory' : 'The case for taking the slow ferry',
     third: profile === 'book' ? 'Returning with the tide' : 'An independent field note',
   };
@@ -165,13 +176,17 @@ export async function studioWorkbenchFixture(
       `Earlier saved draft.\n\n${text.replace('before dawn', 'at sunrise').replace('small signs of return', 'signs of a homecoming')}`,
       '2026-11-12T16:20:00.000Z',
     );
-    saved.set(postId, { revision: current, visibility: 'draft', permissions: { edit: true, publish: false } });
+    saved.set(postId, {
+      revision: current,
+      visibility: 'draft',
+      permissions: { edit: scenario !== 'read-only', publish: false },
+    });
     revisions.set(postId, [current, historical]);
   }
   let structure: BookStructure = {
     catalogueId,
     revision: id(110),
-    canOrganize: true,
+    canOrganize: scenario !== 'read-only',
     limits: { maxDepth: 8, maxPlacements: 512 },
     placements: [
       { occurrenceId: id(120), parentOccurrenceId: null, title: 'Part I · Outward journeys', target: { kind: 'part' } },
@@ -217,7 +232,7 @@ export async function studioWorkbenchFixture(
     },
     initialSelection: saved.get(id(101))!,
     publications: { items: [], nextCursor: null },
-    canCreateDraft: true,
+    canCreateDraft: scenario !== 'read-only',
     canPublish: false,
     publicationUnavailableReason: m.studio_release_unavailable({}, { locale }),
   };

@@ -120,6 +120,12 @@ function BookRow({
           <span>{visibility}</span>
         )}
       </div>
+      {section === 'overview' && book.threadId === null ? (
+        <a className={`${bookActionClass} w-fit text-sm font-medium`} href={editorHref + '&chapter=drafts'}>
+          {manuscriptCopy[locale].chapters}
+          <span className="sr-only"> — {label}</span>
+        </a>
+      ) : null}
       {section === 'works' ? (
         <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-primary">
           {book.threadId === null && opening === 'published' ? (

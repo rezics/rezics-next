@@ -201,6 +201,7 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
           binding={binding}
           owner={owner}
           selection={active}
+          fromChapterList={Boolean(!point && listing?.returnTo)}
           bookHref={bookHref}
           current={point?.current ?? current}
           onBack={

@@ -149,7 +149,8 @@
   border-block-start: 0;
 }
 .studio-manuscript-toolbar > [role='status'] {
-  flex: 1 1 13rem;
+  flex: 1 1 8rem;
+  text-align: end;
 }
 @media (max-height: 32rem) {
   .studio-document-toolbar {
@@ -212,16 +213,22 @@
   max-inline-size: 100%;
 }
 .studio-preview {
-  padding: clamp(1rem, 4vw, 3rem);
-  border-radius: 0.75rem;
-  background: color-mix(in oklab, var(--muted) 40%, transparent);
-  min-block-size: 24rem;
+  inline-size: min(100%, 40rem);
+  margin-inline: auto;
+  padding-block: 0.75rem 2rem;
+}
+
+.studio-workspace .studio-preview > :is(h2, h3) {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.25;
+  text-wrap: balance;
 }
 
 .studio-preview-notice {
-  border-inline-start: 2px solid var(--border);
-  padding-inline-start: 0.75rem;
   color: var(--muted-foreground);
+  font-size: 0.875rem;
+  padding-block-end: 0.75rem;
+  border-block-end: 1px solid var(--border);
 }
 .studio-technical {
   font-size: 0.8rem;
@@ -512,7 +519,7 @@
 .studio-preview-source {
   min-inline-size: 0;
   padding-block: 0.5rem;
-  border-block-end: 1px solid var(--border);
+  border-block-start: 1px solid var(--border);
 }
 .studio-book-start-region {
   margin-block-start: 1.5rem;
@@ -559,4 +566,21 @@
 }
 .studio-organization-switch {
   margin-block-end: 1rem;
+}
+
+.studio-book-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-block: 0 0.5rem;
+}
+.studio-book-header .studio-work-heading {
+  flex: 1 1 14rem;
+}
+.studio-book-header .studio-eyebrow {
+  margin-block-end: 0.125rem;
+}
+.studio-book-header h1 {
+  font-size: 1.125rem;
 }

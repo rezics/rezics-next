@@ -214,6 +214,7 @@ function StudioWorkbenchVisit({
   const conflictButton = useRef<HTMLButtonElement>(null);
   const [nativeDraftRisk, setNativeDraftRisk] = useState(false);
   const [nativeCreationPending, setNativeCreationPending] = useState(false);
+  const readOnlyTitle = useRef<HTMLParagraphElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const selectNavigation = useShellContextNavigationSelection(controller);
   const id = useId();
@@ -247,6 +248,11 @@ function StudioWorkbenchVisit({
   const localProgress =
     (canvas === 'document' && selected && state.operation === 'save') ||
     (creatingNative && state.operation === 'native-create');
+  const bookDocument = input.profile.kind === 'book' && canvas === 'document' && selected;
+  const readOnlyBook = Boolean(bookDocument && !selected.source.permissions.edit);
+  const publishingUnavailable = !input.canPublish || Boolean(input.publicationUnavailableReason);
+  const showPublishingLimit = bookDocument && !chapterOnly && publishingUnavailable;
+  const publishingLimit = input.publicationUnavailableReason ?? m.studio_release_unavailable({}, options);
   const workTitle = input.title.trim() || m.own_drafts_no_title({}, options);
   const draftHeading =
     input.profile.kind === 'book'
@@ -505,7 +511,10 @@ function StudioWorkbenchVisit({
 
   useLayoutEffect(() => {
     if (canvas !== 'document' || !returnToAuthoring || historyOpen || view !== 'write') return;
-    if (postId && controller.isEditorCurrent(postId, editorGeneration)) authoringSelection.restore();
+    if (postId && controller.isEditorCurrent(postId, editorGeneration)) {
+      if (readOnlyTitle.current) readOnlyTitle.current.focus();
+      else authoringSelection.restore();
+    }
     setReturnToAuthoring(false);
   }, [returnToAuthoring, historyOpen, view, authoringSelection, canvas, controller, postId, editorGeneration]);
 
@@ -715,7 +724,13 @@ function StudioWorkbenchVisit({
   return (
     <section className="studio-workspace" aria-label={m.studio_workspace_region({ title: workTitle }, options)}>
       <header
-        className={creatingDiscussion || manuscriptHref ? 'flex flex-wrap items-center justify-between gap-2' : 'studio-header'}
+        className={
+          creatingDiscussion || manuscriptHref
+            ? 'flex flex-wrap items-center justify-between gap-2'
+            : bookDocument
+              ? 'studio-header studio-book-header'
+              : 'studio-header'
+        }
       >
         <div className={manuscriptHref ? 'hidden' : creatingDiscussion ? 'sr-only' : 'studio-work-heading'}>
           <p className="studio-eyebrow">
@@ -784,6 +799,11 @@ function StudioWorkbenchVisit({
           </a>
         </div>
       </header>
+      {showPublishingLimit ? (
+        <p className="studio-help mb-3" role="status">
+          {publishingLimit}
+        </p>
+      ) : null}
       <div className="studio-status" aria-live="polite" aria-atomic="true">
         {!localProgress && (state.busy || state.message) ? <p role="status">{state.busy || state.message}</p> : null}
         {state.issue && !(selected?.conflicted && state.issue.kind === 'stale') ? (
@@ -1096,7 +1116,9 @@ function StudioWorkbenchVisit({
                         }}
                       >
                         {view === 'preview'
-                          ? m.studio_workspace_write({}, options)
+                          ? readOnlyBook
+                            ? m.studio_workspace_preview_close({}, options)
+                            : m.studio_workspace_write({}, options)
                           : m.studio_workspace_preview({}, options)}
                       </Button>
                     ) : null}
@@ -1129,25 +1151,27 @@ function StudioWorkbenchVisit({
                       {conflictCopy.review}
                     </Button>
                   ) : null}
-                  <Button
-                    className="ui-control"
-                    type="button"
-                    disabled={
-                      !selected.source.permissions.edit ||
-                      state.deviceNativeBlocked ||
-                      selected.conflicted ||
-                      Boolean(state.operation) ||
-                      (unresolved && state.issue?.kind !== 'uncertain' && state.issue?.kind !== 'unavailable') ||
-                      selected.snapshotPending ||
-                      selected.invalid ||
-                      selected.uploading ||
-                      !selected.title.trim() ||
-                      (!selected.dirty && !unresolved)
-                    }
-                    onClick={() => void controller.save()}
-                  >
-                    {m.studio_workspace_save({}, options)}
-                  </Button>
+                  {!readOnlyBook ? (
+                    <Button
+                      className="ui-control"
+                      type="button"
+                      disabled={
+                        !selected.source.permissions.edit ||
+                        state.deviceNativeBlocked ||
+                        selected.conflicted ||
+                        Boolean(state.operation) ||
+                        (unresolved && state.issue?.kind !== 'uncertain' && state.issue?.kind !== 'unavailable') ||
+                        selected.snapshotPending ||
+                        selected.invalid ||
+                        selected.uploading ||
+                        !selected.title.trim() ||
+                        (!selected.dirty && !unresolved)
+                      }
+                      onClick={() => void controller.save()}
+                    >
+                      {m.studio_workspace_save({}, options)}
+                    </Button>
+                  ) : null}
                 </div>
               </div>
               {conflictOpen ? (
@@ -1170,23 +1194,33 @@ function StudioWorkbenchVisit({
                 aria-label={m.studio_workspace_write_region({}, options)}
                 className="studio-writing-canvas studio-stack"
               >
-                <label className="sr-only" htmlFor={`${id}-title`}>{m.studio_workspace_title({}, options)}</label>
-                <Input
-                  data-studio-title="true"
-                  placeholder={m.studio_workspace_title({}, options)}
-                  id={`${id}-title`}
-                  value={selected.title}
-                  disabled={
-                    !selected.source.permissions.edit ||
-                    nativeCreationPending ||
-                    startingBook ||
-                    state.operation === 'publish' ||
-                    state.operation === 'withdraw' ||
-                    pendingDraftBlock ||
-                    (unresolved && Boolean(state.review))
-                  }
-                  onChange={(event) => controller.changeTitle(event.target.value)}
-                />
+                {readOnlyBook ? (
+                  <p ref={readOnlyTitle} tabIndex={-1} className="text-xl font-semibold">
+                    {documentTitle}
+                  </p>
+                ) : (
+                  <>
+                    <label className="sr-only" htmlFor={`${id}-title`}>
+                      {m.studio_workspace_title({}, options)}
+                    </label>
+                    <Input
+                      data-studio-title="true"
+                      placeholder={m.studio_workspace_title({}, options)}
+                      id={`${id}-title`}
+                      value={selected.title}
+                      disabled={
+                        !selected.source.permissions.edit ||
+                        nativeCreationPending ||
+                        startingBook ||
+                        state.operation === 'publish' ||
+                        state.operation === 'withdraw' ||
+                        pendingDraftBlock ||
+                        (unresolved && Boolean(state.review))
+                      }
+                      onChange={(event) => controller.changeTitle(event.target.value)}
+                    />
+                  </>
+                )}
                 {selected.source.native && controller.canEditBookCatalogueSubjects() ? (
                   <BookCatalogueSubjects
                     key={`book-catalogue-subjects:${postId}:${editorGeneration}`}
@@ -1376,6 +1410,7 @@ function StudioWorkbenchVisit({
               </section>
               {canvas === 'document' && view === 'preview' && !historyOpen ? (
                 <div
+                  className="outline-offset-4"
                   ref={previewCanvas}
                   tabIndex={-1}
                   onKeyDown={(event) => {
@@ -1432,9 +1467,9 @@ function StudioWorkbenchVisit({
           )}
           {!chapterOnly ? (
             <div className="studio-publication-region">
-              {!input.canPublish || input.publicationUnavailableReason ? (
+              {!showPublishingLimit && publishingUnavailable ? (
                 <p className="studio-help" role="status">
-                  {input.publicationUnavailableReason ?? m.studio_release_unavailable({}, options)}
+                  {publishingLimit}
                 </p>
               ) : null}
               {!input.publicationUnavailableReason || publicationTools || hostedReleaseReader ? (
@@ -1517,14 +1552,6 @@ function WorkingPreview({
   };
   return (
     <StudioDraftPreview heading="h2" title={title} unsaved={selected.dirty} locale={locale}>
-      <div className="studio-preview-source" role="group" aria-label={m.studio_revision_current({}, options)}>
-        <p className="studio-help">
-          <time dateTime={source.revision.savedAt} title={source.revision.savedAt}>
-            {m.studio_workspace_saved_at({ savedAt: fullDateTime(source.revision.savedAt, locale) }, options)}
-          </time>
-        </p>
-        <ExactVersionDetails exact={source.revision.exact} />
-      </div>
       {invalid || snapshotPending ? (
         <p role="status">
           {invalid ? m.studio_workspace_snapshot_error({}, options) : m.studio_workspace_snapshot_pending({}, options)}
@@ -1541,6 +1568,15 @@ function WorkingPreview({
           locale={locale}
         />
       )}
+      <div className="studio-preview-source" role="group" aria-label={m.studio_revision_current({}, options)}>
+        <p className="studio-help">
+          {m.studio_revision_current({}, options)} ·{' '}
+          <time dateTime={source.revision.savedAt} title={source.revision.savedAt}>
+            {m.studio_workspace_saved_at({ savedAt: fullDateTime(source.revision.savedAt, locale) }, options)}
+          </time>
+        </p>
+        <ExactVersionDetails exact={source.revision.exact} />
+      </div>
     </StudioDraftPreview>
   );
 }

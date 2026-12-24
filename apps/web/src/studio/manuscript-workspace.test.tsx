@@ -125,7 +125,7 @@ test('recover an unplaced chapter on a sparse page, inspect an older version, an
     expect(edit).not.toHaveBeenCalled();
     await act(async () => button('Close history').click());
     expect(getByRole(screen.host, 'textbox', { name: 'Document title' })).toBe(field);
-    await act(async () => button('Close editor').click());
+    await act(async () => button('Chapter drafts').click());
     await waitFor(() => getByRole(document.body, 'alertdialog'));
     await act(async () => getByRole(document.body, 'button', { name: 'Stay' }).click());
     expect(field.value).toBe('Thunder');

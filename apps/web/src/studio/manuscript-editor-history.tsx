@@ -1,3 +1,4 @@
+import { PencilIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -354,39 +355,61 @@ export function ManuscriptList(props: Listing) {
       ) : null}
       {page ? (
         <ol className="min-w-0 divide-y">
-          {page.items.map((item) => (
-            <li key={item.revisionId} className="studio-section-heading py-3 wrap-anywhere">
-              <div className="min-w-0" id={`${listId}-${item.revisionId}`}>
-                {documentId ? <p className="font-medium">{item.title}</p> : null}
-                <time className="studio-help" dateTime={item.updatedAt}>
-                  {new Date(item.updatedAt).toLocaleString(locale)}
-                </time>
-                {documentId ? <span className="sr-only"> · {item.revisionId}</span> : null}
-              </div>
-              <Button
-                size="sm"
-                type="button"
-                variant="outline"
-                className="ui-control-sm text-start"
-                aria-describedby={`${listId}-${item.revisionId}`}
-                disabled={loading}
-                ref={item.documentId === request.focusChapter ? chapterButton : undefined}
-                onClick={(event) =>
-                  props.kind === 'chapters'
-                    ? props.open({
+          {page.items.map((item) => {
+            const updated = (
+              <time className="studio-help" dateTime={item.updatedAt}>
+                {new Date(item.updatedAt).toLocaleString(locale)}
+              </time>
+            );
+            const description = `${listId}-${item.revisionId}`;
+            if (props.kind === 'chapters')
+              return (
+                <li key={item.revisionId} className="py-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="h-auto w-full justify-between gap-3 px-2 py-3 text-start whitespace-normal"
+                    aria-label={m.studio_book_edit_chapter({ title: item.title }, options)}
+                    aria-describedby={description}
+                    disabled={loading}
+                    ref={item.documentId === request.focusChapter ? chapterButton : undefined}
+                    onClick={() =>
+                      props.open({
                         navigation: page.navigation,
                         documentId: item.documentId,
                         revisionId: item.revisionId,
                       })
-                    : inspect(item, event.currentTarget)
-                }
-              >
-                {props.kind === 'chapters'
-                  ? m.studio_book_edit_chapter({ title: item.title }, options)
-                  : m.studio_book_history_inspect({}, options)}
-              </Button>
-            </li>
-          ))}
+                    }
+                  >
+                    <span className="grid min-w-0 gap-1 wrap-anywhere">
+                      <span className="text-base font-semibold">{item.title}</span>
+                      <span id={description}>{updated}</span>
+                    </span>
+                    <PencilIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+                  </Button>
+                </li>
+              );
+            return (
+              <li key={item.revisionId} className="studio-section-heading py-3 wrap-anywhere">
+                <div className="min-w-0" id={description}>
+                  <p className="font-medium">{item.title}</p>
+                  {updated}
+                  <span className="sr-only"> · {item.revisionId}</span>
+                </div>
+                <Button
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  className="ui-control-sm text-start"
+                  aria-describedby={description}
+                  disabled={loading}
+                  onClick={(event) => inspect(item, event.currentTarget)}
+                >
+                  {m.studio_book_history_inspect({}, options)}
+                </Button>
+              </li>
+            );
+          })}
         </ol>
       ) : null}
       <div className="studio-action-row">
