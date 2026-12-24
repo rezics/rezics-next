@@ -45,6 +45,17 @@ Like. Personal notes, exact progress, dates, history, labels and holdings stay p
 | Saved link | The accessible target without notes or its save destination |
 | Upvote or downvote | No individual vote or voter identity |
 
+In Library, **Record visibility** opens the owner's records. From My Collections, open Liked and choose
+**Manage Like visibility**. Everything and individual state Collections link to status visibility, preserving
+the selected state. Following and Favorites also link to their records. All, Public and Private filter the
+list. To change one record, open its audience or Like action, choose the audience and save. For a rating,
+manage the answer on its original question and edit the score and visibility together or separately.
+Cancelling or keeping the original choice sends no change. A saved record can leave a filtered view.
+Reopen it under All to see the current audience. Shortcuts are optional.
+
+Editing a curated Collection's visibility belongs to its Collection editor. Changing an individual record
+does not edit the Collection, its publication or its membership rules.
+
 New records default to private. Web lets people set separate starting choices in Settings under Privacy.
 Preferences apply to new interactive choices. Omitted audiences on creation, automatic state-triggered follows
 and imports default to private. Omission on an edit preserves the stored audience. Changing a default never

@@ -8,8 +8,9 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { LibrarySignInLink } from './page-status';
-import { recordHref } from './record-links';
-import { audienceLabel, RecordAudienceField, type RecordAudience } from './record-audience';
+import { recordHref, recordKindLabel } from './record-links';
+import { RecordVisibility, useRecordReturn } from './record-visibility';
+import { audienceLabel, type RecordAudience } from './record-audience';
 import { changeSavedAudience, readSavedRecords, type SavedTarget } from './saved-record-actions';
 
 type Selection = { kind: 'following' | 'favorites'; accountId?: string; audience: 'all' | RecordAudience };
@@ -68,9 +69,11 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   });
   const busy = saving || query.isFetching;
 
+  const focus = useRecordReturn(busy);
   async function change(id: string, next: RecordAudience, transactionId?: string) {
     if (publicView || flight.current || !reader?.csrfToken || !reader.current() || busy || canEdit !== 'available')
       return;
+    focus.remember(id);
     flight.current = true;
     setSaving(true);
     setOutcome(null);
@@ -86,13 +89,17 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
           expectedReader: reader.subject,
           expectedCredential: reader.csrfToken,
         },
-      });
-      if (reader.current()) setOutcome(saved ? next : 'failed');
-    } catch {
-      if (reader.current()) setOutcome('failed');
+      }).catch(() => false);
+      if (!reader.current()) return;
+      // A lost acknowledgement may still have changed this record or moved it out of the filter.
+      const latest = await query.refetch();
+      if (!reader.current() || !latest.isSuccess) return;
+      const actual = latest.data.entries.find((entry) => entry.id === id);
+      const confirmed = actual
+        ? actual.transactionId === transactionId && actual.audience === next
+        : saved && audience !== 'all';
+      setOutcome(confirmed ? next : 'failed');
     } finally {
-      // A lost response can still have changed this record or moved it out of the current filter.
-      if (reader.current()) await query.refetch();
       flight.current = false;
       setSaving(false);
     }
@@ -102,7 +109,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
     return <LibrarySignInLink pathname={recordHref(getLocale(), { kind, audience })} />;
   if (session.state === 'unavailable' || query.isError)
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-2">
+      <div ref={focus.restore} tabIndex={-1} role="alert" className="flex flex-wrap items-center gap-2">
         {m.error_message()}
         <Button
           variant="outline"
@@ -118,12 +125,12 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
     return <p role="status">{m.candidate_loading()}</p>;
   const { entries, next } = query.data;
   return (
-    <div className="min-w-0 space-y-3" aria-busy={busy}>
+    <div ref={focus.restore} tabIndex={-1} className="min-w-0 space-y-3" aria-busy={busy}>
       {outcome === 'failed' ? (
         <p role="alert">{m.favorites_action_failed()}</p>
       ) : (
         outcome && (
-          <p role="status">
+          <p role="status" tabIndex={-1}>
             {m.settings_saved()} · {audienceLabel(outcome)}
           </p>
         )
@@ -150,9 +157,11 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
                 <span className="text-muted-foreground">{m.favorites_content_unavailable()}</span>
               )}
               {!publicView && id && value && (
-                <RecordAudienceField
+                <RecordVisibility
+                  id={id}
+                  title={link?.title ?? m.favorites_content_unavailable()}
+                  detail={recordKindLabel(kind)}
                   value={value}
-                  label={[link?.title, m.library_record_visibility()].filter(Boolean).join(' · ')}
                   disabled={
                     busy ||
                     !reader?.csrfToken ||
@@ -160,7 +169,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
                     (!link && value === 'private') ||
                     (kind === 'following' && !transactionId)
                   }
-                  onChange={(selected) => {
+                  onSave={(selected) => {
                     if (selected !== value) void change(id, selected, transactionId);
                   }}
                 />

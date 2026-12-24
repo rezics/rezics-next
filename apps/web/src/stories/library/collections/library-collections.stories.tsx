@@ -1,3 +1,5 @@
+import { likeVisit } from '../../support/like-visit';
+import book from '../../../kernel/recorded/subject-page.json';
 import { libraryShortcuts, openLibraryMenu, phoneLibrary } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQuery } from '@tanstack/react-query';
@@ -100,6 +102,32 @@ export const OneCollection: Story = {
     await collectionsReady(context);
     const main = within(context.canvasElement).getByRole('main');
     await expect(within(collectionCard(main, 'To read this winter')).getByRole('heading', { level: 2 })).toBeVisible();
+  },
+};
+
+export const LikedOwner: Story = {
+  render: () => {
+    const reader = likeVisit(true);
+    const prepareFixture = () => {
+      setLibraryNavigationStoryState({
+        builtins: 'everything-liked',
+        collectionCount: 0,
+        likedVisit: { accountId: reader.accountId, subjectId: book.subject },
+      });
+      const release = reader.prepareFixture();
+      return () => {
+        release();
+        setLibraryNavigationStoryState({});
+      };
+    };
+    return (
+      <PageStory
+        visitor="Signed In"
+        {...reader}
+        prepareFixture={prepareFixture}
+        path={pagePaths['library-collections']}
+      />
+    );
   },
 };
 

@@ -343,7 +343,9 @@ export function OwnVotesWorkspace({
     feedback?.kind === 'review-failed' ||
     (awaitingCommand && feedback?.kind === 'review-missing');
   const dirty =
-    !!activeEntry && editing && (draft !== String(activeEntry.own.units) || draftAudience !== activeEntry.own.audience);
+    !!activeEntry &&
+    editing &&
+    (draft === '' || Number(draft) !== activeEntry.own.units || draftAudience !== activeEntry.own.audience);
   const locked = busy || unresolved;
   const presentationCurrent = () => !retired && isCurrent();
   const selectedCurrent = () =>

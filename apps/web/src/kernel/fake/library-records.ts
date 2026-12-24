@@ -3,9 +3,16 @@ import entries from '../recorded/library-entries.json';
 import { subject } from '../recorded/subject.json';
 
 export const profileId = '01a17a3a-20f5-72aa-9f14-f4cc56678188';
-let visit: { fail: boolean; audience: string } | undefined;
+let visit:
+  | {
+      fail: boolean;
+      interrupt: boolean;
+      audience: string;
+      statuses: Map<string, { audience: string; revision: number }>;
+    }
+  | undefined;
 export function prepareRecords(fail: boolean) {
-  const current = { fail, audience: 'private' };
+  const current: NonNullable<typeof visit> = { fail, interrupt: fail, audience: 'private', statuses: new Map() };
   visit = current;
   return () => {
     if (visit === current) visit = undefined;
@@ -14,6 +21,28 @@ export function prepareRecords(fail: boolean) {
 const transactionId = '01a17a3a-20f5-72aa-9f14-f4cc56678180';
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'PUT',
+    path: /^\/v1\/libraryEntries\/([^/]+)$/,
+    story: async ({ request, match }) => {
+      if (!visit || !match?.[1]) return;
+      const subjectId = match[1];
+      const entry = entries.libraryEntries
+        .slice(0, 4)
+        .find((row, i) => (i ? row.subject.id : subject.id) === subjectId);
+      if (!entry) return;
+      const body = (await request.json()) as { state: string; audience: string; revision: number };
+      if (visit.interrupt) {
+        visit.interrupt = false;
+        return { status: 503 };
+      }
+      const revision = visit.statuses.get(subjectId)?.revision ?? entry.revision;
+      if (body.state !== entry.state || body.revision !== revision) return { status: 409 };
+      const saved = { audience: body.audience, revision: revision + 1 };
+      visit.statuses.set(subjectId, saved);
+      return { status: 200, libraryEntry: { ...entry, subjectId, ...saved } };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/accounts',
@@ -53,6 +82,10 @@ export const routes: FakeRoute[] = [
       if (!visit) return;
       const body = (await request.json()) as { transactionId: string; audience: string };
       if (body.transactionId !== transactionId) return { status: 409 };
+      if (visit.interrupt) {
+        visit.interrupt = false;
+        return { status: 503 };
+      }
       visit.audience = body.audience;
       return { status: 200 };
     },
@@ -70,6 +103,7 @@ export const routes: FakeRoute[] = [
       const visitor = url.pathname.includes('/accounts/');
       const audience = visitor ? 'public' : url.searchParams.get('audience');
       const state = url.searchParams.get('state');
+      const { statuses } = visit;
       const records = entries.libraryEntries
         .slice(0, 4)
         .map((entry, i) => {
@@ -82,12 +116,13 @@ export const routes: FakeRoute[] = [
                     label: 'Around the World in Eighty Days · Illustrated edition with maps and correspondence',
                   }
                 : entry.subject;
+          const saved = visitor ? undefined : statuses.get(item.id);
           return {
             subjectId: item.id,
             subject: i === 3 ? null : item,
             state: entry.state,
-            audience: i % 2 ? 'private' : 'public',
-            ...(!visitor ? { revision: entry.revision } : {}),
+            audience: saved?.audience ?? (i % 2 ? 'private' : 'public'),
+            ...(!visitor ? { revision: saved?.revision ?? entry.revision } : {}),
           };
         })
         .filter((row) => (!audience || row.audience === audience) && (!state || row.state === state));

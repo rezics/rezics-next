@@ -1,6 +1,6 @@
 import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronDownIcon } from 'lucide-react';
+import { ChevronDownIcon, EyeIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
@@ -46,24 +46,30 @@ export function recordHref(locale: string, selection: RecordSelection) {
   return `/${locale}/library/records?${params}`;
 }
 
-export function RecordAudienceLinks({
-  selection,
-  embedded = false,
-}: {
-  selection: RecordSelection;
-  embedded?: boolean;
-}) {
-  if (selection.accountId) return null;
+export function ManageRecordVisibility({ selection, menu = false }: { selection: RecordSelection; menu?: boolean }) {
   return (
-    <nav
-      className={embedded ? 'flex flex-wrap items-center gap-1 text-sm' : 'grid p-1 text-sm'}
-      aria-label={m.library_collection_visibility()}
+    <a
+      className={
+        menu
+          ? 'ui-menu-row'
+          : 'ui-control inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline'
+      }
+      href={recordHref(getLocale(), selection)}
     >
+      {!menu && <EyeIcon aria-hidden className="size-4" />}
+      {selection.kind === 'likes' ? m.library_manage_likes() : m.library_manage_status()}
+    </a>
+  );
+}
+
+function RecordAudienceLinks({ selection }: { selection: RecordSelection }) {
+  return (
+    <nav className="grid p-1 text-sm" aria-label={m.library_collection_visibility()}>
       {(['all', 'public', 'private'] as const).map((audience) => (
         <a
           key={audience}
           href={recordHref(getLocale(), { ...selection, audience })}
-          aria-current={!embedded && audience === selection.audience ? 'page' : undefined}
+          aria-current={audience === selection.audience ? 'page' : undefined}
           className="ui-control inline-flex items-center rounded-md px-3 text-muted-foreground hover:bg-muted aria-[current=page]:bg-muted aria-[current=page]:font-medium aria-[current=page]:text-foreground"
         >
           {audience === 'all'
@@ -95,30 +101,20 @@ export function RecordFilter({ title, value, children }: { title: string; value:
 }
 
 export function RecordFilters({ selection, children }: { selection: RecordSelection; children?: ReactNode }) {
-  const { accountId, audience, kind } = selection;
+  const { accountId, audience } = selection;
   if (accountId && !children) return null;
   return (
-    <>
-      <div className="flex flex-wrap gap-2">
-        {!accountId && (
-          <RecordFilter
-            title={m.library_collection_visibility()}
-            value={audience === 'all' ? m.library_state_all() : audienceLabel(audience)}
-          >
-            <RecordAudienceLinks selection={selection} />
-          </RecordFilter>
-        )}
-        {children}
-      </div>
+    <div className="flex flex-wrap gap-2">
       {!accountId && (
-        <p className="text-sm text-muted-foreground">
-          {m.library_records_help()}{' '}
-          {kind !== 'likes' && kind !== 'ratings' && (
-            <strong className="font-medium text-foreground">{m.library_records_immediate()}</strong>
-          )}
-        </p>
+        <RecordFilter
+          title={m.library_collection_visibility()}
+          value={audience === 'all' ? m.library_state_all() : audienceLabel(audience)}
+        >
+          <RecordAudienceLinks selection={selection} />
+        </RecordFilter>
       )}
-    </>
+      {children}
+    </div>
   );
 }
 
@@ -129,7 +125,7 @@ export function RecordKinds({ selection }: { selection: RecordSelection }) {
         <a
           key={kind}
           className={cn(
-            'ui-control inline-flex items-center rounded-md px-3 text-sm hover:bg-muted',
+            'ui-control inline-flex items-center rounded-md px-2 sm:px-3 text-sm hover:bg-muted',
             kind === selection.kind ? 'bg-muted font-medium' : 'text-muted-foreground',
           )}
           aria-current={kind === selection.kind ? 'page' : undefined}

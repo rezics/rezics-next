@@ -13,6 +13,7 @@ export type LibraryNavigationStoryState = {
   collectionsError?: boolean;
   builtins: 'none' | 'everything' | 'everything-liked';
   collectionCount: number;
+  likedVisit?: { accountId: string; subjectId: string };
   directoryPages?: boolean;
   collectionTitles?: readonly string[];
   previews?: 'recorded' | 'pending' | 'unavailable';
@@ -44,7 +45,7 @@ function builtins() {
     builtinKind: 'everything',
     title: null,
     description: null,
-    curatorAccountId: 'story-viewer',
+    curatorAccountId: state.likedVisit?.accountId ?? 'story-viewer',
     curator: null,
     visibility: 'private',
   };
@@ -289,6 +290,12 @@ function builtinMembersRecord(request: Request): KernelRecording | undefined {
   if (request.method !== 'GET' || !match) return undefined;
   const id = decodeURIComponent(match[1]!);
   const aliasKind = id === 'dynamic-everything' ? 'everything' : id === 'dynamic-liked' ? 'liked' : undefined;
+  if (id === 'story-builtin-liked' && state.likedVisit) {
+    const members = membersRecording.members
+      .filter((member) => member.subjectId === state.likedVisit?.subjectId)
+      .map(({ subjectId, subject }) => ({ subjectId, subject }));
+    return { status: 200, members, next: null };
+  }
   return builtins().some((item) => item.id === id || item.builtinKind === aliasKind)
     ? { status: 200, members: [], next: null }
     : undefined;
