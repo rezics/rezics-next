@@ -71,8 +71,7 @@ async function importReview(canvasElement: HTMLElement, scenario: PublicationSce
   const publish = await canvas.findByRole('button', {
     name: scenario === 'build' ? m.definition_publication_build() : m.definition_publication_publish(),
   });
-  publish.focus();
-  expect(publish).toHaveFocus();
+  await expect(publish).toBeEnabled();
   if (scenario !== 'build') {
     await expect(canvas.getByText(m.rw_authoring_added_fields())).toBeVisible();
     await expect(canvas.getByText('ex:recommendedAgeForIndependentPlay')).toBeVisible();
@@ -97,7 +96,7 @@ export const BuildContinuation: Story = {
   },
 };
 
-export const Reconciliation: Story = {
+export const Stale: Story = {
   args: { scenario: 'reconciliation' },
   play: async ({ canvasElement }) => {
     await importReview(canvasElement);
@@ -108,7 +107,17 @@ export const Reconciliation: Story = {
     reload.focus();
     expect(reload).toHaveFocus();
     await expect(canvas.queryByRole('button', { name: m.definition_publication_activate() })).toBeNull();
+  },
+};
+
+export const Reconciliation: Story = {
+  args: { scenario: 'reconciliation' },
+  play: async (context) => {
+    await Stale.play!(context);
+    const canvas = within(context.canvasElement);
     await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByText('ex:CooperativeGame')).toBeVisible();
+    await expect(canvas.queryByText('ex:BoardGame')).toBeNull();
     await userEvent.click(await canvas.findByRole('button', { name: m.definition_publication_activate() }));
     await expect(await canvas.findByText(m.definition_publication_completed())).toBeVisible();
   },

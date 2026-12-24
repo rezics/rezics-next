@@ -10,6 +10,7 @@ import { isLocale } from '../../../paraglide/runtime.js';
 import { PageHeading } from '../../../shell/page-heading';
 import { type CreateAuthority, observedCreateAuthority, isAllowedCreateAuthority } from '../identity-intake';
 import { CreateAuthorityStatus } from '../identity-intake-view';
+import { ClassificationId } from '../classification-identity';
 import { ImportReview } from './review';
 import {
   activateBody,
@@ -76,6 +77,8 @@ function PublicationVisit({
 }: DefinitionPublicationWorkspaceProps) {
   const o = { locale: isLocale(locale) ? locale : 'en' };
   const fileId = useId();
+  const picker = useRef<HTMLInputElement>(null);
+  const review = useRef<HTMLDivElement>(null);
   const live = useRef(true);
   const running = useRef(false);
   const [opening, setOpening] = useState(initial);
@@ -151,6 +154,10 @@ function PublicationVisit({
     }
   });
 
+  useLayoutEffect(() => {
+    review.current?.focus();
+  }, [preview, stale]);
+
   function fail(reason: PublicationFailure) {
     if (reason === 'signed-out' || reason === 'denied' || reason === 'closed') {
       setOpening({ ok: false, reason });
@@ -204,24 +211,29 @@ function PublicationVisit({
     });
   }
 
+  function resetImport(name: string) {
+    setFilename(name);
+    setSource(undefined);
+    setAlert(undefined);
+    setDiagnostics([]);
+    setPreview(undefined);
+    setStale(false);
+    setBuild(undefined);
+    setReceipt(undefined);
+    setVerified(false);
+    setCompleted(undefined);
+    setSelectedType('');
+    setSubject(undefined);
+    setReader(undefined);
+    setAuthority(undefined);
+  }
+
   function onFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file || !opening.ok || !admitted || locked) return;
     void perform('preview', async () => {
-      setFilename(file.name);
-      setSource(undefined);
-      setDiagnostics([]);
-      setPreview(undefined);
-      setStale(false);
-      setBuild(undefined);
-      setReceipt(undefined);
-      setVerified(false);
-      setCompleted(undefined);
-      setSelectedType('');
-      setSubject(undefined);
-      setReader(undefined);
-      setAuthority(undefined);
+      resetImport(file.name);
       if (file.size > publicationFileLimit) {
         setDiagnostics([{ file: file.name, pointer: '/document', code: 'out_of_range' }]);
         return;
@@ -277,6 +289,10 @@ function PublicationVisit({
         if (result.digest !== identity?.digest || result.head === undefined) {
           setUncertain(command);
           return;
+        }
+        // The next file in this visit compares against our confirmed activation.
+        if (opening.ok && preview?.kind !== 'catalogue') {
+          setOpening({ ...opening, current: { digest: result.digest, head: result.head } });
         }
         setCompleted(result);
         if (preview?.types.length) await checkAuthority();
@@ -359,7 +375,7 @@ function PublicationVisit({
           {m.definition_publication_guide({}, o)}
         </a>
         <PageHeading>{m.definition_publication_title({}, o)}</PageHeading>
-        {admitted && (
+        {admitted && !identity && (
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
             {scope === 'context'
               ? m.definition_publication_extension_intro({}, o)
@@ -370,18 +386,21 @@ function PublicationVisit({
       </header>
       {admitted && (
         <section className="min-w-0 space-y-4">
-          <Field>
-            <FieldLabel htmlFor={fileId}>{m.definition_publication_file({}, o)}</FieldLabel>
-            <Input
-              id={fileId}
-              type="file"
-              accept="application/json,.json,.yaml,.yml"
-              className="w-full min-w-0 py-2"
-              disabled={locked}
-              onChange={onFile}
-            />
-          </Field>
-          {filename && (
+          <div hidden={!!identity}>
+            <Field>
+              <FieldLabel htmlFor={fileId}>{m.definition_publication_file({}, o)}</FieldLabel>
+              <Input
+                ref={picker}
+                id={fileId}
+                type="file"
+                accept="application/json,.json,.yaml,.yml"
+                className="w-full min-w-0 py-2"
+                disabled={locked}
+                onChange={onFile}
+              />
+            </Field>
+          </div>
+          {filename && (!identity || stale) && (
             <p className="text-sm font-medium">
               <bdi>{filename}</bdi>
             </p>
@@ -400,7 +419,17 @@ function PublicationVisit({
               </ul>
             </section>
           )}
-          {preview && <ImportReview preview={preview} locale={locale} />}
+          {preview && identity && !stale && !completed && (
+            <div
+              ref={review}
+              tabIndex={-1}
+              className="scroll-mt-20 focus:outline-none"
+              role="region"
+              aria-label={m.definition_publication_identity({}, o)}
+            >
+              <ImportReview preview={preview} locale={locale} filename={filename} />
+            </div>
+          )}
         </section>
       )}
       <div
@@ -438,6 +467,9 @@ function PublicationVisit({
                   {m.definition_publication_resume({}, o)}
                 </Button>
               </>
+            )}
+            {ready && !receipt && canPublish && preview?.kind !== 'catalogue' && scope === 'platform' && (
+              <p className="text-sm">{m.definition_publication_intro({}, o)}</p>
             )}
             {identity &&
               !receipt &&
@@ -481,7 +513,13 @@ function PublicationVisit({
               (!build || build.state === 'ready') &&
               (canActivate ? (
                 <>
-                  {!build && <p role="status">{m.rw_authoring_published({}, o)}</p>}
+                  {!build && (
+                    <p role="status">
+                      {scope === 'platform'
+                        ? m.definition_publication_published({}, o)
+                        : m.rw_authoring_published({}, o)}
+                    </p>
+                  )}
                   <Button className={actionClassName} disabled={locked} onClick={activate}>
                     {m.definition_publication_activate({}, o)}
                   </Button>
@@ -494,7 +532,19 @@ function PublicationVisit({
                 <p role="status" className="font-semibold">
                   {m.definition_publication_completed({}, o)}
                 </p>
-                <code className="text-sm">{completed.digest}</code>
+                <p>
+                  <bdi>{filename}</bdi>
+                  {identity?.version && (
+                    <>
+                      {' '}
+                      · {m.definition_publication_version({}, o)} <bdi>{identity.version}</bdi>
+                    </>
+                  )}
+                </p>
+                <p>
+                  {m.definition_publication_current_head({}, o)} {completed.head}
+                </p>
+                <ClassificationId id={completed.digest} peers={[]} locale={locale} />
                 {preview.kind !== 'extension' && preview.kind !== 'catalogue' && (
                   <a
                     className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
@@ -565,6 +615,19 @@ function PublicationVisit({
                   </a>
                 )}
               </>
+            )}
+            {identity && (
+              <Button
+                variant="outline"
+                disabled={locked}
+                className={actionClassName}
+                onClick={() => {
+                  resetImport('');
+                  requestAnimationFrame(() => picker.current?.focus());
+                }}
+              >
+                {m.definition_publication_close({}, o)}
+              </Button>
             )}
           </>
         )}
