@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import webMessages from '../project.inlang/paraglide.config.ts';
 import { clientModuleSelectorEsm } from '../scripts/client-module-esm.ts';
 import { messageImports } from '../scripts/message-imports.ts';
-import { appMessagePlugin } from '../scripts/paraglide-vite.ts';
+import { appMessagePlugin, catalogueParaglideImports } from '../scripts/paraglide-vite.ts';
 import { webViteWalkClientOptimizeDeps } from '../tests/support/vite-dep-cache.ts';
 import { childCatalogues } from './catalogues.ts';
 import { browserRoutes } from './browser-routes.ts';
@@ -196,13 +196,17 @@ const config: StorybookConfig = {
       '@tanstack/react-start/server': fileURLToPath(new URL('./react-start.ts', import.meta.url)),
       '@tanstack/react-start': fileURLToPath(new URL('./react-start.ts', import.meta.url)),
     };
+    // Keep the grouped preview messages separate from the app's per-message build output.
+    const previewMessages = resolve(app, '.temp/storybook-paraglide');
     config.plugins.push(
       ...appMessagePlugin(app, {
         ...webMessages,
         project: resolve(app, 'project.inlang'),
-        outdir: resolve(app, webMessages.outdir),
+        ...(development
+          ? { outdir: previewMessages, messageModuleSize: 128, emitTsDeclarations: false }
+          : { outdir: resolve(app, webMessages.outdir) }),
       }),
-      messageImports(app, development ? 'serve' : 'build'),
+      development ? catalogueParaglideImports(app, previewMessages) : messageImports(app, 'build'),
       tailwindcss(),
     );
     config.optimizeDeps ??= {};

@@ -60,9 +60,9 @@ export async function prepareCatalogueRuntime(appRoot: string): Promise<void> {
 }
 
 /** Resolve app imports to the same generated runtime from both Vite environments. */
-export function catalogueParaglideImports(appRoot: string): Plugin {
+export function catalogueParaglideImports(appRoot: string, runtime = catalogueParaglideRuntime): Plugin {
   const source = resolve(appRoot, 'src/paraglide');
-  const output = resolve(appRoot, catalogueParaglideRuntime);
+  const output = resolve(appRoot, runtime);
   return {
     name: 'catalogue-paraglide-imports',
     enforce: 'pre',
