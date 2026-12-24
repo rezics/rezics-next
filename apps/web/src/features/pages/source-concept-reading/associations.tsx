@@ -179,7 +179,9 @@ function Association({
           </ol>
         </details>
       )}
-      <FactInspectionEntry statement={statement} reading={reading} />
+      <div className="flex flex-wrap items-center gap-x-3">
+        <FactInspectionEntry statement={statement} reading={reading} />
+      </div>
       <details>
         <DisclosureSummary className={linkClass}>{m.concept_visit_assertion({}, o)}</DisclosureSummary>
         <dl className="grid min-w-0 gap-y-1 py-3 [&>dt]:mt-2 [&>dt]:text-muted-foreground">

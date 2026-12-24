@@ -42,6 +42,7 @@ export function ConceptCreateReview({
   const typeLabel = pageText(release.types[item.type]?.labels, locale);
   const typeMeaning = pageText(release.types[item.type]?.descriptions, locale);
   const grain = conceptGrain(release, item.type);
+  const grainLabel = grain === 'scheme' ? m.concept_create_grain_scheme({}, o) : m.concept_create_grain_concept({}, o);
   const read: StatementFieldsRead = {
     release,
     source: null,
@@ -67,7 +68,7 @@ export function ConceptCreateReview({
       <div className="min-w-0 space-y-2">
         <h3 className="font-semibold">{m.concept_create_review_type({}, o)}</h3>
         <p lang={typeLabel.lang ?? undefined}>{typeLabel.text || item.type}</p>
-        <p>{grain === 'scheme' ? m.concept_create_grain_scheme({}, o) : m.concept_create_grain_concept({}, o)}</p>
+        {grainLabel !== typeLabel.text && <p>{grainLabel}</p>}
         {typeMeaning.text && (
           <p lang={typeMeaning.lang ?? undefined} className="text-sm text-muted-foreground">
             {typeMeaning.text}
@@ -77,7 +78,7 @@ export function ConceptCreateReview({
           <code className="break-all">{item.type}</code>
         </p>
         <Button type="button" variant="outline" className={actionClass} onClick={() => onJump('create-type')}>
-          {m.concept_create_review_open({}, o)}
+          {m.rw_catalogue_change({}, o)}
         </Button>
       </div>
       <CreateTermsReview
@@ -88,7 +89,7 @@ export function ConceptCreateReview({
       />
       <div className="min-w-0 space-y-3">
         <h3 className="font-semibold">{m.concept_create_review_facts({}, o)}</h3>
-        {!Object.keys(statements).length && <p>{m.concept_create_no_fields({}, o)}</p>}
+        {!Object.keys(statements).length && <p>{m.catalogue_create_review_terms_only({}, o)}</p>}
         {Object.entries(statements).map(([property, rows]) => {
           const label = pickText(release.properties[property]?.labels ?? {}, locale);
           const sameProperty = holders.filter((holder) => holder.property === property);
@@ -109,7 +110,7 @@ export function ConceptCreateReview({
                   <div key={holder?.key ?? index} className="min-w-0 space-y-2">
                     <StatementSummary statement={statement} read={read} locale={locale} />
                     <Button type="button" variant="outline" className={actionClass} onClick={() => onJump(target)}>
-                      {m.concept_create_review_open({}, o)}
+                      {m.facts_edit_field({}, o)}
                     </Button>
                   </div>
                 );

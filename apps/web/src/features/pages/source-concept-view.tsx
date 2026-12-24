@@ -611,6 +611,7 @@ function ConceptVisitView({
         <div className="space-y-6">
           {read.admitted && (
             <WorkSections
+              compact
               title={title.text || m.concept_explore_title({}, o)}
               locale={locale}
               sections={[

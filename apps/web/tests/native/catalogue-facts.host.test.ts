@@ -308,7 +308,7 @@ test('graph Subject and exact correction destinations return through fresh nativ
     await page.goto(graph.href);
     await page.locator(`button[data-graph-selection="node:${target.id}"]:visible`).first().click();
     const inspector = page.getByRole('navigation', { name: 'Selected meaning', exact: true });
-    const subjectLink = inspector.getByRole('link', { name: 'Open this subject', exact: true });
+    const subjectLink = page.locator(`[data-graph-detail="node:${target.id}"]`).getByRole('heading').getByRole('link');
     await subjectLink.waitFor();
     const nodeReturn = new URL((await subjectLink.getAttribute('href'))!, fixture.stack.web).searchParams.get(
       'returnTo',

@@ -72,7 +72,7 @@ function streamStatus(stream: ConceptMembershipStream, locale: string) {
 function WorkLink({ row, href }: { row: ConceptMembershipRow; href: string }) {
   return (
     <li
-      className="min-w-0 py-2 wrap-anywhere"
+      className="flex min-w-0 flex-col items-start py-2 wrap-anywhere"
       data-concept-membership-row={row.id}
       data-concept-membership-property={row.property}
     >
@@ -82,7 +82,7 @@ function WorkLink({ row, href }: { row: ConceptMembershipRow; href: string }) {
       {row.citations.map((citation) => (
         <a
           key={citation.url}
-          className={`${linkClass} block text-sm text-muted-foreground`}
+          className={`${linkClass} text-sm text-muted-foreground`}
           href={citation.url}
           data-source-citation={citation.url}
           rel="noreferrer"
