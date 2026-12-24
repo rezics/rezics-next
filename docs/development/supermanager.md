@@ -6,7 +6,8 @@ Archived sessions, grants, queue entries and commands confer no authority on a n
 
 ## Desktop dispatch
 
-Start a fresh visible Codex chat and native Goal in the assigned worktree for a new lane. Use the configured
+Choose [how to delegate](delivery.md#visible-dispatch-and-continuity) first. For a separate desktop assignment,
+start a visible Codex chat and native Goal in its worktree. Use the configured
 project, pool and capacity. Confirm the actual thread and worktree before recording the assignment locally.
 Include the [worker contact instructions](delivery.md#worker-questions) and verify the return path.
 Reconcile an uncertain launch before retrying. If dispatch is unavailable, leave the brief unassigned.

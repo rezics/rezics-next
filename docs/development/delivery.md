@@ -29,6 +29,9 @@ the user's path calls for it. They own affected callers, fixtures, stories and g
 
 - Split when another owner can finish a distinct outcome independently. Where several routes share a cause,
   assign the shared contract and its integration to one person. Agree on the interface before callers diverge.
+- Group sampled pages by the decisions a user makes. Keep the entry point, action, resulting state and
+  return together. For example, the same owner decides where to offer a review, how to rate while writing
+  and what the reader sees on return. If two owners keep waiting for each other's decisions, reunite the work.
 - Keep commits independently reviewable. Integrate each ready change and keep the same owner moving through
   the remaining states. A commit, a file count or a passing example establishes only what it covers.
 - For a site-wide cleanup, inventory the actual entry points. Trace repeated components to every relevant
@@ -46,9 +49,14 @@ the combined behavior and handles shared translations. Send [questions](#worker-
 
 ## Visible dispatch and continuity
 
-Start a fresh, maintainer-visible native Codex chat for each new lane. Reuse it during that assignment. Record the
-user journey, owner, write boundary, source revision or check receipt, and next observable acceptance. Count active
-writers from current source and check evidence. Use private consultation to support the visible owner.
+Keep the current conversation responsible for the whole experience. Use subagents for independent journeys
+that can proceed with the context in the brief. Include relevant user decisions, examples and affected paths.
+Open a separate native chat when the maintainer needs to follow that work independently or the assignment
+requires a dedicated desktop session. Reuse the owner and conversation for follow-ups.
+
+Record the user journey, owner, write boundary, source revision or check receipt, and next observable acceptance.
+Set concurrency by independent outcomes and available capacity. Count active writers from current source and
+check evidence.
 [Routed profiles](efficiency.md#operating-discipline)
 
 Before releasing a worker with unfinished work, [hand off the next step](ownership.md#continuation-after-a-checkpoint).
