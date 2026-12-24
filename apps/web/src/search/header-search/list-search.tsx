@@ -33,22 +33,29 @@ export function ListSearchField({
   return (
     <form
       data-header-search
+      data-list-search
       role="search"
       aria-label={list.label}
-      className="ui-touch-target flex min-h-10 min-w-0 items-center gap-1"
+      className="ui-touch-target @container/list-search flex min-h-10 min-w-0 items-center gap-1"
       onSubmit={(event) => {
         event.preventDefault();
         if (current()) list.onSubmit(draft.trim());
       }}
     >
-      <InputGroup className="min-w-0 px-1">
+      <InputGroup className="min-w-0 px-1 @max-[15rem]/list-search:px-0.5">
         <Menu
           closeOnNavigation
           title={m.search_submit()}
           trigger={
-            <Button type="button" variant="ghost" size="sm" className="max-w-[42%] gap-1 px-1.5" title={list.label}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="max-w-[42%] gap-1 px-1.5 @max-[15rem]/list-search:max-w-[31%] @max-[15rem]/list-search:gap-0.5 @max-[15rem]/list-search:px-0.5"
+              title={list.label}
+            >
               <span className="truncate">{list.scopeLabel ?? list.label}</span>
-              <ChevronDown aria-hidden="true" />
+              <ChevronDown aria-hidden="true" className="@max-[15rem]/list-search:size-3" />
             </Button>
           }
           entries={[
@@ -77,7 +84,7 @@ export function ListSearchField({
           aria-keyshortcuts="Control+k Meta+k"
           placeholder={list.placeholder ?? m.search_submit()}
           maxLength={list.maxLength}
-          className="min-w-0 px-1 text-ellipsis focus:text-clip [&::-webkit-search-cancel-button]:hidden"
+          className="min-w-0 px-1 text-ellipsis focus:text-clip @max-[15rem]/list-search:px-0.5 [&::-webkit-search-cancel-button]:hidden"
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {

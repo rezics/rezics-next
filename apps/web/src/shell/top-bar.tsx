@@ -257,10 +257,11 @@ export function ShellTopActions({
           <a
             href={signIn}
             aria-label={m.account_sign_in()}
+            title={m.account_sign_in()}
             data-shell-sign-in
             className={cn(buttonVariants(), 'ui-control max-w-full max-sm:px-2.5', compact && 'max-md:w-9 max-md:p-0')}
           >
-            {compact && <LogIn aria-hidden="true" className="md:hidden" />}
+            <LogIn aria-hidden="true" className={compact ? 'md:hidden' : 'hidden'} />
             <span className={cn('min-w-0 wrap-anywhere whitespace-normal', compact && 'hidden md:inline')}>
               {m.account_sign_in()}
             </span>

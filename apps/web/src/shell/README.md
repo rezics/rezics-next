@@ -287,7 +287,9 @@ authority. Preparing, signed-out and unavailable phone Create stories supplement
 
 ## Responsive header and shared recovery
 
-On phones the drawer button, search and admitted Messages or guest Sign in share one row. The bottom
+On phones the drawer button, search and admitted Messages or guest Sign in share one row.
+Below 24rem a scoped list uses the labelled Sign in icon to leave space for the query, scope,
+clear and submit controls. Keep the same links and tab order while typing. The bottom
 tabs own Create, Inbox and You. Longer labels use space from their shorter neighbours. Preserve the
 touch area and allow wrapping at large text sizes. You opens account actions, language, appearance, contrast and guest Sign up.
 The compact search button names the query or scope. Show the visual shortcut only when the button

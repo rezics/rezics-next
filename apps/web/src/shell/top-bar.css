@@ -26,6 +26,23 @@
     & [data-shell-header-leading] {
       gap: 0;
     }
+
+    /* A scoped field shares its space with the list picker, Clear and Submit. */
+    @media (width < 24rem) {
+      &:has([data-list-search]) [data-shell-sign-in] {
+        width: 2.75rem;
+        height: 2.75rem;
+        padding: 0;
+
+        & > svg {
+          display: block;
+        }
+
+        & > span {
+          display: none;
+        }
+      }
+    }
   }
 }
 
