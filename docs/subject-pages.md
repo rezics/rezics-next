@@ -51,10 +51,12 @@ Releasing the press never submits a choice. The status menu also links directly 
 [management page](../apps/web/src/library/README.md#manage-one-subjects-status). Keep personal status
 history, export and removal there. Public Subject tabs describe the work.
 
-When supplied, show public current activity and intent together with small groups of portraits. Use the
-appropriate verbs for reading, watching, listening, playing or using the work. The game intent is a wish list.
-Use only aggregates and portraits disclosed for this Subject and population. A person's private Library entry,
-wish, review or rating supplies none of these figures.
+On a global work with Library states, show a compact sample of
+[public statuses from people the visitor follows](library-and-collections.md#public-statuses-from-people-you-follow)
+near the work's status and facts. Pair each linked name with that person's own status on this Subject.
+Back returns to the name if still admitted, or to the remaining group. Omit the group for visitors who are
+signed out, unsupported profiles and unavailable or empty reads. Keep the selection out of the public page
+response. A public total would require a separately disclosed aggregate for the exact Subject and population.
 
 - **Book.** On wide screens the cover and primary REZICS actions stay visible in the left column while the title,
   contributor credits, rating, synopsis, editions and other leading facts scroll with the document in the right

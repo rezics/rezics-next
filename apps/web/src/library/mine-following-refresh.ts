@@ -21,6 +21,9 @@ export function refreshFollowing(client: QueryClient, subject: string, removedRo
   const workRatings = { queryKey: ['work-rating-sources', subject] };
   void client.cancelQueries(workRatings);
   void client.invalidateQueries(workRatings);
+  const audience = { queryKey: ['work-audience', subject] };
+  void client.cancelQueries(audience);
+  void client.invalidateQueries(audience);
   // Counts remain Accounts-authorized native reads. Never increment/decrement a
   // scalar here: canonical support and delayed maintenance can change its meaning.
   const counts = { queryKey: ['library-private-follow-counts', subject] };

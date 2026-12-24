@@ -87,6 +87,7 @@ import { DefaultReaderProvider } from '../../shell/current-reading';
 import { typeExtends } from './type-inheritance';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { WorkAudienceStatus } from './work-audience';
+import { libraryProfile } from '../../library/profiles';
 import { WorkPublicationProvider, SubjectWorkPublication, isPublicationWork } from './work-publication';
 import { BookOverviewSimilar } from './book-overview-similar';
 import { LiterarySeriesPreview } from '../catalogue/literary-reader/series-preview';
@@ -1588,8 +1589,12 @@ export function SubjectPage({
     detailTop && read && isPublicationWork(read.subject.type) ? (
       <SubjectWorkPublication typeLabel={workTypeLabel} />
     ) : null;
-  const audience = detailTop && read && !peopleFamily && page.context?.population.kind !== 'realm' && (
-    <WorkAudienceStatus subjectId={read.subject.id} locale={locale} horizontal={readingDomain === 'game'} />
+  const audienceProfile =
+    detailTop && read && releasedDefinitions && !peopleFamily && page.context?.population.kind !== 'realm'
+      ? libraryProfile(releasedDefinitions, read.subject.type)
+      : undefined;
+  const audience = read && audienceProfile?.entryStateSet && (
+    <WorkAudienceStatus subjectId={read.subject.id} locale={locale} />
   );
   const bookLead = bookParts
     ? {

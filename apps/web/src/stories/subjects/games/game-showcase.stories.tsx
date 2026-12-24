@@ -232,9 +232,8 @@ export const Main: Story = {
     const header = heading.closest<HTMLElement>('[data-game-lead]')!;
     const lead = within(header);
     await expect(lead.queryByRole('link', { name: /play\.north-quay\.example/ })).toBeNull();
-    await expect(lead.getByRole('list', { name: m.work_audience_playing_status() })).toHaveTextContent(
-      m.work_audience_wishlist({ count: new Intl.NumberFormat(getLocale()).format(38210) }),
-    );
+    const statuses = await lead.findByRole('list', { name: m.work_audience_following() });
+    await expect(within(statuses).getByRole('link', { name: /Haruka Aizawa/ })).toBeVisible();
     await expect(await lead.findByRole('combobox', { name: m.library_subject_entry() })).toBeVisible();
     const section = canvasElement.querySelector<HTMLElement>('[data-slot="game-content"]')!;
     const bundle = within(section.querySelector<HTMLElement>('[data-content-kind="bundle"]')!);
