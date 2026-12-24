@@ -8,7 +8,7 @@ import { ConfirmAction } from './confirm-action';
 export type TrackingMode = 'direct' | NonNullable<Parameters<LauncherApi['launch']>[1]>;
 
 const options = [
-  { value: 'direct', label: 'Direct play' },
+  { value: 'direct', label: 'Track game process' },
   { value: 'handoff', label: 'Track child processes' },
   { value: 'confirm', label: 'Confirm manually' },
 ];

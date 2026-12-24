@@ -70,10 +70,20 @@ test('switch translated and direct editions without moving the original installa
   const args = ['--scenario', 'Route A & B', '%LOCALAPPDATA%', '--private-option=synthetic-private'];
   const saved = await edit(
     id,
-    { action: 'save', label: 'Translation', executable: patched, workingDirectory: work, args },
+    {
+      action: 'save',
+      label: 'Translation',
+      language: 'English',
+      patch: 'Harbor 1.4',
+      executable: patched,
+      workingDirectory: work,
+      args,
+    },
     before.revision,
   );
   expect(saved.active).toBe(saved.presets[0]!.id);
+  expect(saved.saveDirectory).toBe(saves);
+  await expect(make().launch(instance, before.revision)).rejects.toThrow('Launch setup changed');
   expect(saved.presets[0]).toMatchObject({ label: 'Translation', argumentCount: 4 });
   expect(JSON.stringify(saved)).not.toContain('synthetic-private');
   expect(await make().launch(instance)).toEqual({ executable: patched, workingDirectory: work, args });
@@ -88,6 +98,10 @@ test('switch translated and direct editions without moving the original installa
   });
   const changed = await edit(id, { action: 'save', id: saved.active!, label: 'Renamed' }, another.revision);
   expect(await plugin.launch(instance)).toEqual({ executable: patched, workingDirectory: work, args });
+  expect((await make().api.readVisualNovelPresets(id)).presets[0]).toMatchObject({
+    language: 'English',
+    patch: 'Harbor 1.4',
+  });
   const original = await edit(id, { action: 'select', id: null }, changed.revision);
   expect(await plugin.launch(instance)).toBeUndefined();
   const active = await edit(id, { action: 'select', id: saved.active }, original.revision);
@@ -97,7 +111,16 @@ test('switch translated and direct editions without moving the original installa
   expect(await make().launch(instance)).toEqual({ executable: patched, workingDirectory: work, args });
   const cleared = await edit(
     id,
-    { action: 'save', id: active.active!, label: 'Renamed', executable: null, workingDirectory: null, args: [] },
+    {
+      action: 'save',
+      id: active.active!,
+      label: 'Renamed',
+      language: null,
+      patch: null,
+      executable: null,
+      workingDirectory: null,
+      args: [],
+    },
     active.revision,
   );
   expect(await plugin.launch(instance)).toEqual({
@@ -105,6 +128,8 @@ test('switch translated and direct editions without moving the original installa
     workingDirectory: instance.workingDirectory,
     args: [],
   });
+  expect(cleared.presets[0]!.language).toBeUndefined();
+  expect(cleared.presets[0]!.patch).toBeUndefined();
   const removed = await edit(id, { action: 'remove', id: cleared.active! }, cleared.revision);
   expect(removed.active).toBeNull();
   expect(removed.presets).toHaveLength(1);

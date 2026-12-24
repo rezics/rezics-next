@@ -79,7 +79,7 @@ Choose **Game session tracking** beside **Play** for an imported local game or v
 lasts while that game page is open. It leaves the installation and [launch preset](visual-novel-presets.md)
 unchanged. The terminal host, Minecraft and managed releases keep direct play.
 
-- **Direct play** is the default. Choose it when the selected executable stays open while you play.
+- **Track game process** is the default. Choose it when the selected executable stays open while you play.
   Closing that process ends the session. **Force stop** targets only the exact process Launcher started.
 - **Track child processes** is for a starting program that opens the game as a child and exits.
   On Windows x64 the session follows the entire launch, including helpers and further descendants.

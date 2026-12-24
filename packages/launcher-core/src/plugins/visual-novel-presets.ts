@@ -1,6 +1,7 @@
 import {
   localGameArguments,
   presetLabel,
+  presetText,
   visualNovelPresetChange,
   visualNovelPresetLimit,
   type VisualNovelPresetsApi,
@@ -9,6 +10,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import * as v from 'valibot';
+import { LaunchFailure, visualNovelExecutableIssue } from '../launch-issues.ts';
 import { readBounded, revisionOf } from '../extensions/registry.ts';
 import type { Instances, LocalInstance } from '../instances.ts';
 import { fileInfo, pathnameId, writeJson, type Locks } from '../storage.ts';
@@ -18,6 +20,18 @@ const idSchema = v.pipe(v.string(), v.uuid());
 const stored = v.strictObject({
   id: idSchema,
   label: v.pipe(v.unknown(), v.transform(presetLabel)),
+  language: v.optional(
+    v.pipe(
+      v.unknown(),
+      v.transform((value) => presetText(value, 'language label')),
+    ),
+  ),
+  patch: v.optional(
+    v.pipe(
+      v.unknown(),
+      v.transform((value) => presetText(value, 'patch label')),
+    ),
+  ),
   executable: v.optional(v.pipe(v.unknown(), v.transform(presetPath))),
   workingDirectory: v.optional(v.pipe(v.unknown(), v.transform(presetPath))),
   args: v.pipe(v.unknown(), v.transform(localGameArguments)),
@@ -71,7 +85,14 @@ export function createVisualNovelPresets(
         }
       }
     }
-    const revision = revisionOf(instance.id, instance.executable, instance.workingDirectory, fingerprint);
+    const revision = revisionOf(
+      instance.id,
+      instance.executable,
+      instance.workingDirectory,
+      instance.saveDirectory,
+      instance.renpySaveName,
+      fingerprint,
+    );
     // Share a fresh scan across the presets in this one operation, never across Play calls.
     let owners: ReturnType<Instances['localRegistrations']> | undefined;
     const registrations = () => (owners ??= instances.localRegistrations());
@@ -91,7 +112,7 @@ export function createVisualNovelPresets(
     const { state, damaged, revision } = snapshot;
     const presets = await Promise.all(
       state.presets.map(async (preset) => {
-        const { id, label, executable, workingDirectory, args } = preset;
+        const { id, label, language, patch, executable, workingDirectory, args } = preset;
         const issue = await resolve(instance, preset, snapshot.registrations).then(
           () => null,
           (error: unknown) => (error instanceof PresetLocationError ? error.message : changed),
@@ -99,6 +120,8 @@ export function createVisualNovelPresets(
         return {
           id,
           label,
+          ...(language && { language }),
+          ...(patch && { patch }),
           ...(executable && { executable }),
           ...(workingDirectory && { workingDirectory }),
           argumentCount: args.length,
@@ -109,6 +132,7 @@ export function createVisualNovelPresets(
     return {
       revision,
       damaged,
+      ...(instance.saveDirectory && { saveDirectory: instance.saveDirectory }),
       direct: { executable: instance.executable, workingDirectory: instance.workingDirectory },
       active: state.active,
       presets,
@@ -148,11 +172,15 @@ export function createVisualNovelPresets(
             const executable = change.executable === undefined ? previous?.executable : change.executable;
             const workingDirectory =
               change.workingDirectory === undefined ? previous?.workingDirectory : change.workingDirectory;
+            const language = change.language === undefined ? previous?.language : change.language;
+            const patch = change.patch === undefined ? previous?.patch : change.patch;
             const options = { ...(executable && { executable }), ...(workingDirectory && { workingDirectory }) };
             const { stamp } = await presetTarget(root, instance, options, snapshot.registrations);
             const preset = {
               id: previous?.id ?? randomUUID(),
               label: change.label,
+              ...(language && { language }),
+              ...(patch && { patch }),
               ...options,
               args: change.args ?? previous?.args ?? [],
               stamp,
@@ -181,8 +209,13 @@ export function createVisualNovelPresets(
   };
 
   // The session already owns the instance lock. Do not re-enter it during Play.
-  async function launch(instance: LocalInstance) {
-    const { state, damaged, registrations } = await read(instance);
+  async function launch(instance: LocalInstance, expectedRevision?: string) {
+    const { state, damaged, registrations, revision } = await read(instance);
+    if (expectedRevision !== undefined && expectedRevision !== revision)
+      throw new LaunchFailure({
+        ...visualNovelExecutableIssue,
+        summary: 'Launch setup changed. Review the current preset before playing.',
+      });
     if (damaged) throw new Error(damagedMessage);
     if (!state.active) return;
     const current = await instances.visualNovel(instance.id);

@@ -1,5 +1,5 @@
 import { VisualNovelCollection } from './collection';
-import { VisualNovelPresetsPanel } from './presets';
+import { LaunchPresetContext, VisualNovelPresetsPanel, VisualNovelSetup } from './presets';
 import {
   visualNovelPlugin,
   type Instance,
@@ -12,7 +12,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { BookOpen } from 'lucide-react';
-import { Suspense, useCallback, useEffect, useId, useState, type FormEvent } from 'react';
+import { Suspense, useCallback, useContext, useEffect, useId, useState, type FormEvent } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { InstallSourceField, InstanceNameField, PathField } from '../../renderer/instance-fields';
 import { useOfflineMode } from '../../renderer/launcher-mode';
@@ -85,6 +85,7 @@ function VisualNovelSettingsPanel({
   refresh: () => void;
 }) {
   const id = useId();
+  const launch = useContext(LaunchPresetContext);
   const remote = useVisualNovelSettings(api, instance.id);
   return (
     <section className="stack" aria-labelledby={id}>
@@ -99,6 +100,7 @@ function VisualNovelSettingsPanel({
           settings={remote.data}
           running={running}
           refresh={() => {
+            launch?.read.reload();
             remote.reload();
             refresh();
           }}
@@ -303,6 +305,7 @@ export const visualNovelFrontend = {
   },
   instance: {
     Icon: BookOpen,
+    LaunchSetup: VisualNovelSetup,
     canLaunch: () => true,
     metadata: () => ['Visual novel'],
   },
