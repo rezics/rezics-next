@@ -1,8 +1,40 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { X } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import type { SearchScope } from './types';
+
+export function SearchChip({
+  label,
+  removeLabel,
+  onRemove,
+  children,
+}: {
+  label: string;
+  removeLabel: string;
+  onRemove(): void;
+  children?: ReactNode;
+}) {
+  return (
+    <span className="inline-flex h-7 min-w-0 max-w-40 shrink items-center gap-1 rounded-full bg-secondary ps-2 pe-0.5 text-xs text-secondary-foreground">
+      {children}
+      <span title={label} className="truncate">
+        {label}
+      </span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        className="size-6 shrink-0"
+        aria-label={removeLabel}
+        onClick={onRemove}
+      >
+        <X aria-hidden="true" />
+      </Button>
+    </span>
+  );
+}
 
 export function ScopeChip({ scope, locale, onRemove }: { scope: SearchScope; locale?: string; onRemove: () => void }) {
   const removeLabel =
@@ -11,22 +43,11 @@ export function ScopeChip({ scope, locale, onRemove }: { scope: SearchScope; loc
       : m.header_search_remove_scope({ scope: scope.name }, { locale: locale as never });
 
   return (
-    <span className="inline-flex h-7 min-w-0 max-w-40 shrink items-center gap-1 rounded-full bg-secondary ps-1 pe-0.5 text-xs text-secondary-foreground">
+    <SearchChip label={scope.name} removeLabel={removeLabel} onRemove={onRemove}>
       <Avatar aria-hidden="true" size="sm" className="size-5 data-[size=sm]:size-5">
         {scope.image && <AvatarImage src={scope.image} alt="" />}
         <AvatarFallback>{Array.from(scope.name)[0] ?? '?'}</AvatarFallback>
       </Avatar>
-      <span className="truncate">{scope.name}</span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-xs"
-        className="ui-touch-target"
-        aria-label={removeLabel}
-        onClick={onRemove}
-      >
-        <X aria-hidden="true" />
-      </Button>
-    </span>
+    </SearchChip>
   );
 }
