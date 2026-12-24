@@ -1,3 +1,4 @@
+import { ArrowUpRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResourceDetails } from '../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
@@ -549,7 +550,12 @@ export function EditionPublication({
               </Button>
             ) : null}
             {(state.identity || state.resumeEditionId !== null) && failure.status !== 400 ? (
-              <Button className="ui-control" variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
+              <Button
+                className="ui-control"
+                variant="outline"
+                disabled={state.busy}
+                onClick={() => void controller.refresh()}
+              >
                 {m.edition_publication_refresh()}
               </Button>
             ) : null}
@@ -571,17 +577,15 @@ export function EditionPublication({
                 tabIndex={-1}
                 className="me-auto scroll-mt-24 text-lg font-semibold"
               >
-                {m.edition_publication_preview()}
+                <a
+                  className="inline-flex ui-touch-target items-center gap-2 hover:underline underline-offset-4"
+                  href={exactRevisionHref(previewSource, locale)}
+                  title={m.edition_publication_open_revision()}
+                >
+                  {m.edition_publication_preview()}
+                  <ArrowUpRight aria-hidden="true" className="size-4 shrink-0" />
+                </a>
               </h2>
-              <a
-                className="inline-flex items-center text-sm underline underline-offset-4"
-                href={exactRevisionHref(previewSource, locale)}
-              >
-                {m.edition_publication_open_revision()}
-              </a>
-              <p className="basis-full text-sm text-muted-foreground">
-                {m.edition_publication_licence()}: {previewSource.licence}
-              </p>
               <ResourceDetails label={m.edition_identity_details()} className="text-xs">
                 <dl className="space-y-3">
                   <div>
@@ -604,6 +608,10 @@ export function EditionPublication({
                   )}
                 </dl>
               </ResourceDetails>
+              <p className="me-auto text-sm text-muted-foreground">
+                {m.edition_publication_licence()}:{' '}
+                <bdi className="font-medium text-foreground">{previewSource.licence}</bdi>
+              </p>
               <Button
                 type="button"
                 variant="link"
@@ -646,11 +654,6 @@ export function EditionPublication({
               <p>
                 {m.edition_publication_licence()}: {edition.licence}
               </p>
-              {!failure && (
-                <Button className="ui-control" variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
-                  {m.edition_publication_refresh()}
-                </Button>
-              )}
             </div>
           ) : null}
           {edition?.state === 'withdrawn' && !review ? (
@@ -730,11 +733,6 @@ export function EditionPublication({
                   {m.edition_identity_recovery()}
                 </p>
               )}
-              {!failure && (
-                <Button className="ui-control" variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
-                  {m.edition_publication_refresh()}
-                </Button>
-              )}
             </div>
           )}
           {review ? (
@@ -760,7 +758,11 @@ export function EditionPublication({
                 </>
               )}
               <p className="text-sm">{m.edition_publication_review_help()}</p>
-              <Button className="ui-control" disabled={state.busy} onClick={(event) => activate(event, () => controller.acceptReview())}>
+              <Button
+                className="ui-control"
+                disabled={state.busy}
+                onClick={(event) => activate(event, () => controller.acceptReview())}
+              >
                 {m.edition_publication_accept_review()}
               </Button>
             </section>
@@ -775,16 +777,15 @@ export function EditionPublication({
             </Button>
           ) : null}
           {edition?.state === 'draft' && !review ? (
-            <section
-              className="space-y-4 border-t border-border pt-5"
-              aria-label={m.edition_publication_draft_heading()}
-            >
-              <h2 ref={resultHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
-                {m.edition_publication_draft_heading()}
-              </h2>
+            <section className="space-y-3" aria-label={m.edition_publication_draft_heading()}>
+              <div className="flex flex-wrap items-center justify-between gap-x-3">
+                <h2 ref={resultHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
+                  {m.edition_publication_draft_heading()}
+                </h2>
+                <EditionTechnicalDetails edition={edition} />
+              </div>
               <p className="text-sm">{m.edition_publication_draft_help()}</p>
               {!recognized && <EditionIdentitySummary edition={edition} />}
-              <EditionTechnicalDetails edition={edition} />
               <label htmlFor={confirmId} className="flex items-start gap-3 text-sm">
                 <Checkbox
                   id={confirmId}
@@ -843,6 +844,16 @@ export function EditionPublication({
               </div>
             </section>
           ) : null}
+          {!failure && (previewSource || (edition && state.resumeEditionId !== null)) && (
+            <Button
+              className="ui-control"
+              variant="outline"
+              disabled={state.busy}
+              onClick={() => void controller.refresh()}
+            >
+              {m.edition_publication_refresh()}
+            </Button>
+          )}
         </div>
       </div>
     </article>

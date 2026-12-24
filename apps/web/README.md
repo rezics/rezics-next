@@ -475,8 +475,8 @@ This interface alone proves no real buyer use, native integration or reviewed vi
 The bounded current subject point supplies the heading/backlink only for the exact target ID, without redirect
 following. The existing single-account identity batch supplies a visible creator name; deleted or missing identities
 are omitted. Optional identity failure leaves a neutral Edition heading and the successfully read document intact.
-No profile, avatar, history or unrelated edition read enriches the page. Licence and fixed revision attribution follow
-the existing Web `document-body.tsx` wrapper. After the exact fixed document passes validation, its actual image nodes
+No profile, avatar, history or unrelated edition read enriches the page. The licence appears above the document.
+The attribution note follows the fixed text. After the exact fixed document passes validation, its actual image nodes
 supply original media IDs for one independent shared `loadDocumentMedia(client, ids, authorization)` read. Repeated
 references share that read, external URLs are excluded, and more than 32 unique image IDs leave images unavailable
 without starting a partial batch. An empty document image set makes no media request. Returned entries must match

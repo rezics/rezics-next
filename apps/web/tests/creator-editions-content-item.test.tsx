@@ -73,9 +73,8 @@ test('Shared creator edition summaries preserve fixed identity state licence and
     const draftRow = rows[1]!;
     expect(draftRow.querySelector('h2')?.textContent).toBe('未完的故事');
     expect(draftRow.querySelector('h2')?.getAttribute('lang')).toBe('zh-Hant');
-    expect(draftRow.querySelector('[data-slot="list-row-link"]')).toBeNull();
-    const resume = draftRow.querySelector<HTMLAnchorElement>('a')!;
-    expect(resume.textContent).toBe(m.creator_editions_resume());
+    const resume = draftRow.querySelector<HTMLAnchorElement>('[data-slot="list-row-link"]')!;
+    expect(resume.getAttribute('aria-labelledby')).toBe(draftRow.querySelector('h2')!.id);
     expect(resume.getAttribute('href')).toBe(
       '/fr/editions/new?editionId=draft%2F%E8%8D%89%E7%A8%BF%2B%3Ffrom%3Delse%26x%3D%25%23',
     );
@@ -85,13 +84,13 @@ test('Shared creator edition summaries preserve fixed identity state licence and
     expect(withdrawnRow.querySelector('h2')?.textContent).toBe(m.edition_identity_withheld());
     expect(withdrawnRow.querySelector('h2')?.getAttribute('lang')).toBeNull();
     expect(withdrawnRow.textContent).not.toContain(m.edition_identity_recovery());
-    expect(withdrawnRow.querySelector('a, button, [data-content-item-slot="actions"]')).toBeNull();
+    expect(withdrawnRow.querySelector('a, [data-content-item-slot="actions"]')).toBeNull();
 
     // Fixed facts and the disclosure use the shared raised layer, outside primary navigation.
     expect(publishedRow.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
       m.creator_editions_published(),
     );
-    expect(draftRow.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(m.creator_editions_draft());
+    expect(draftRow.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(m.creator_editions_resume());
     expect(withdrawnRow.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
       m.creator_editions_withdrawn(),
     );
@@ -115,8 +114,8 @@ test('Shared creator edition summaries preserve fixed identity state licence and
       expect(disclosureControl !== null && metadata.contains(disclosureControl)).toBe(true);
       expect(details.closest('a')).toBeNull();
     }
+    expect(offer.closest('[data-slot="list-row-control"]')?.getAttribute('data-content-item-slot')).toBe('actions');
     for (const action of [offer, resume]) {
-      expect(action.closest('[data-slot="list-row-control"]')?.getAttribute('data-content-item-slot')).toBe('actions');
       action.focus();
       expect(window.document.activeElement === action).toBe(true);
       expect(action.closest('a') === primary).toBe(false);

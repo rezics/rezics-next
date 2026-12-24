@@ -68,7 +68,7 @@ test('Creator editions return journey with real native draft and publication des
   }
   for (const edition of [draft, published, withdrawn]) {
     expect(html).toContain(edition.editionId);
-    expect(html).toContain(edition.revisionId);
+    expect(html).not.toContain(edition.revisionId);
     expect(html).toContain(edition.licence);
   }
   expect(html).toContain(`href="${localizeHref(`/editions/new?editionId=${draft.editionId}`)}"`);
@@ -277,7 +277,7 @@ test('A creator recognizes a bounded edition list item by authorized document or
   expect(list).toContain('夜の航路</h2>');
   expect(list).toContain('editionId=' + editionId);
   expect(list).toContain(editionRevisionDate(selected.identity?.revisionCreatedAt));
-  expect(list).toContain(m.creator_editions_draft());
+  expect(list).toContain(m.creator_editions_resume());
   expect(list).not.toContain(`${editionId}</h2>`);
 
   const controller = new EditionPublicationController(fixture.api);

@@ -309,11 +309,13 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                   {...(edition.identity?.subject.label ? { titleLang: edition.identity.subject.label.language } : {})}
                   {...(edition.state === 'published'
                     ? { href: localizeHref(`/editions/${encodeURIComponent(edition.editionId)}`) }
-                    : {})}
+                    : edition.state === 'draft'
+                      ? { href: localizeHref(`/editions/new?editionId=${encodeURIComponent(edition.editionId)}`) }
+                      : {})}
                   state={
                     <span className="text-sm font-medium text-muted-foreground">
                       {edition.state === 'draft'
-                        ? m.creator_editions_draft()
+                        ? m.creator_editions_resume()
                         : edition.state === 'published'
                           ? m.creator_editions_published()
                           : m.creator_editions_withdrawn()}
@@ -340,14 +342,7 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                     </div>
                   }
                   actions={
-                    edition.state === 'draft' ? (
-                      <a
-                        className={inventoryLink('outline')}
-                        href={localizeHref(`/editions/new?editionId=${encodeURIComponent(edition.editionId)}`)}
-                      >
-                        {m.creator_editions_resume()}
-                      </a>
-                    ) : edition.state === 'published' ? (
+                    edition.state === 'published' ? (
                       <a
                         className={inventoryLink('outline')}
                         href={localizeHref(`/creator/offers/new?editionId=${encodeURIComponent(edition.editionId)}`)}

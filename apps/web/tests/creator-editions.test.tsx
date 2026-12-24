@@ -71,7 +71,7 @@ test('continued inventory resumes its exact Edition and returns to only that re-
   const navigate = spyOn(router, 'navigate').mockResolvedValue(undefined);
   try {
     await act(async () => root.render(tree(router, client, page, 'continued/+=')));
-    const resume = [...host.querySelectorAll('a')].find((link) => link.textContent === m.creator_editions_resume());
+    const resume = host.querySelector<HTMLAnchorElement>('a[href*="/editions/new?editionId="]');
     expect(resume?.getAttribute('href')).toBe(`/fr/editions/new?editionId=${exactEditionId}`);
     expect(resume?.getAttribute('href')).not.toContain('editionOrigin');
     await act(async () => resume!.click());

@@ -100,7 +100,14 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
     setSelected(index);
     setDestination(String(index));
     if (returnSelection.focusOwned()) {
-      document.getElementById(`${prefix}-inspect-${index}-heading`)?.focus();
+      const heading = document.getElementById(`${prefix}-inspect-${index}-heading`);
+      heading?.focus();
+      // The inspector expands after selection. Keep the focused version visible in the resized sheet.
+      if (heading)
+        window.requestAnimationFrame(() => {
+          if (heading.isConnected && document.activeElement === heading && isCurrent())
+            heading.scrollIntoView?.({ block: 'center', behavior: 'instant' });
+        });
     }
   }, [
     active,

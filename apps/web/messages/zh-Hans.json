@@ -2510,7 +2510,7 @@
   "container_lifecycle_unavailable": "生命周期操作不可用。你的内容已保留。",
   "container_lifecycle_uncertain": "我们无法确认此更改是否已完成。重试会发送同一请求。刷新会检查当前信息，但不能确认更改已完成。",
   "container_lifecycle_working": "处理中…",
-  "content_edition_attribution": "本文档是下方所示的固定修订，不包含后续编辑。许可是来源中已记录的声明。",
+  "content_edition_attribution": "此版本不包含后续编辑。许可声明来自原文。",
   "content_edition_creator": "创作者：{name}",
   "content_edition_details": "版次详情",
   "content_edition_digest": "文档 SHA-256",

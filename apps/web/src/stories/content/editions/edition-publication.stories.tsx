@@ -84,7 +84,7 @@ export const Uncertain: Story = {
     const canvas = within(canvasElement);
     await canvas.findByText(m.edition_publication_uncertain());
     await expect(canvas.getByText(fixedText)).toBeVisible();
-    await expect(canvas.getByRole('combobox')).toHaveTextContent('夜の航路');
+    await expect(canvas.getByRole('combobox', { name: m.edition_publication_subject() })).toHaveTextContent('夜の航路');
     await userEvent.click(canvas.getByRole('button', { name: m.edition_publication_retry() }));
     await canvas.findByRole('heading', { name: m.edition_publication_draft_heading() });
     await expect(canvas.queryByText(m.edition_publication_uncertain())).toBeNull();
@@ -100,7 +100,7 @@ export const ResumedDraft: Story = {
     await canvas.findByText(m.edition_publication_resume_help());
     await canvas.findByRole('heading', { name: m.edition_publication_draft_heading() });
     await expect(canvas.queryByText(fixedText)).toBeNull();
-    await expect(canvas.queryByRole('combobox')).toBeNull();
+    await expect(canvas.queryByRole('combobox', { name: m.edition_publication_subject() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.edition_publication_create() })).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.edition_publication_create_offer() })).toBeNull();
     await userEvent.click(canvas.getByRole('checkbox'));

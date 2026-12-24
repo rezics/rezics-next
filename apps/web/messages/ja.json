@@ -2510,7 +2510,7 @@
   "container_lifecycle_unavailable": "ライフサイクル操作は利用できません。作業内容は保持されています。",
   "container_lifecycle_uncertain": "この変更が完了したか確認できませんでした。再試行すると、同じリクエストが送信されます。更新すると現在の情報を確認しますが、変更の完了は確定しません。",
   "container_lifecycle_working": "処理中…",
-  "content_edition_attribution": "この文書は、以下に示す固定リビジョンです。後からの編集は含まれません。ライセンスは、ソースに記録された宣言です。",
+  "content_edition_attribution": "この版には後の編集は含まれません。ライセンスは出典に記載されたものです。",
   "content_edition_creator": "作者：{name}",
   "content_edition_details": "この版の詳細",
   "content_edition_digest": "文書のSHA-256",
