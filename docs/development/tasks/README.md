@@ -13,6 +13,7 @@ development checks out of the queue. Source delivery and demonstrated behavior a
 
 | Priority | Outcome | Owner | First decisive observation |
 | --- | --- | --- | --- |
+| P1 | [Web and Auth design renewal](interface-design.md) | Web, Auth and UI | Compare the same complete journey on desktop and phone with typical and difficult data. |
 | P1 | [Profile privacy on Back](profile-return.md) | Profile Web | A restored document drops the withdrawn listing and cursor. |
 | P1 | [Browse and return in Books](books.md) | Zones, Web and source owners | An independent visitor returns to a filtered list after a work is withdrawn. |
 

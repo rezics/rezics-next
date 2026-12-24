@@ -12,6 +12,12 @@ manager opening or worker prompt. Operational evidence and unresolved handoffs b
 Decision: this documentation-only relocation preserves product, native and visual acceptance under the linked
 owners; verification here covers the diff, formatting, links and headings, with manager-opening measurement separate.
 
+## Interface design
+
+Follow the [design renewal brief](../development/tasks/interface-design.md) for the site inventory and
+reference journeys. Evaluate rendered alternatives at reading size and walk the chosen journey on phone
+and desktop. Track remaining surfaces and missing states separately from completed examples.
+
 ## Agent discovery
 
 An unfamiliar agent can start from the [public entry](../../apps/web/public/llms.txt), find the
