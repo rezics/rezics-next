@@ -1,3 +1,4 @@
+import { OrganizationIdentity } from './organization-identity';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLayoutEffect, useRef } from 'react';
 import { AuthButton as Button } from './button';
@@ -36,6 +37,10 @@ export function OrganizationMembershipRoster({
   focusHeading?: boolean;
 }) {
   const members = page.members;
+  const viewer =
+    members.state === 'ready'
+      ? members.holders.find((holder) => holder.accountId === page.viewer.accountId)
+      : undefined;
   const heading = useRef<HTMLHeadingElement>(null);
   const rows = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
@@ -59,13 +64,16 @@ export function OrganizationMembershipRoster({
         >
           {m.auth_members_holders()}
         </h2>
-        <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-          {m.auth_members_organization_id()} <code className="break-all text-xs">{page.organizationId}</code>
-        </p>
-        <p className="mt-2 text-sm font-medium">
-          {m.auth_members_your_role()} ·{' '}
-          {page.viewer.role === 'owner' ? m.auth_members_owner() : m.auth_members_member()}
-        </p>
+        <OrganizationIdentity
+          handle={viewer?.account?.handle}
+          accountId={page.viewer.accountId}
+          organizationId={page.organizationId}
+          label={
+            m.auth_members_your_role() +
+            ' · ' +
+            (page.viewer.role === 'owner' ? m.auth_members_owner() : m.auth_members_member())
+          }
+        />
       </div>
       {page.viewer.role === 'member' ? (
         page.viewer.leave === 'allowed' ? (

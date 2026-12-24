@@ -1,3 +1,4 @@
+import { OrganizationIdentity } from './organization-identity';
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { useCallback, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -757,10 +758,11 @@ export function OrganizationDeleteContent({
           </>
         ) : loaded.kind === 'authentication-required' ? (
           <>
-            <p>{m.auth_transfer_acting_as({ account: loaded.humanAccountId })}</p>
-            <p>
-              {m.auth_members_organization_id()} {returns.current?.selected}
-            </p>
+            <OrganizationIdentity
+              accountId={loaded.humanAccountId}
+              organizationId={returns.current?.selected}
+              label={m.auth_members_initiator()}
+            />
             <p>{m.auth_organization_delete_authentication_required()}</p>
             <Button type="button" onClick={() => authenticate(loaded.humanAccountId, returns.current?.selected ?? '')}>
               {m.auth_organization_delete_authenticate()}
@@ -808,9 +810,7 @@ export function OrganizationDeleteContent({
                 <span className="font-medium">{m.auth_members_organization_id()}</span>{' '}
                 <bdi className="inline-block max-w-full">{target.organizationId}</bdi>
               </p>
-              <p className="text-sm text-muted-foreground">
-                {m.auth_transfer_acting_as({ account: target.humanAccountId })}
-              </p>
+              <OrganizationIdentity accountId={target.humanAccountId} label={m.auth_members_initiator()} />
             </div>
             <p className="font-medium">{m.auth_organization_delete_effect()}</p>
             <p>{m.auth_organization_delete_remedies()}</p>

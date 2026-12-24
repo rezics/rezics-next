@@ -14,8 +14,8 @@ import { membershipProfile, saveMembershipCommand, newMembershipCommand } from '
 import { Route } from '../../../routes/organizations.members';
 import { preparePrivateAuthStoryRequest } from '../../support/private-auth-request';
 
-const organizationId = '00000000-0000-4000-8000-000000002101';
-const viewerId = '00000000-0000-4000-8000-000000002102';
+const organizationId = '20000000-0000-7000-8000-000000000002';
+const viewerId = '10000000-0000-7000-8000-000000000001';
 const firstMember = '00000000-0000-4000-8000-000000002103';
 export const nextMember = '00000000-0000-4000-8000-000000002104';
 const reservationId = '00000000-0000-4000-8000-000000002105';

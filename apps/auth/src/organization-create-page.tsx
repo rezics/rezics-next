@@ -1,7 +1,8 @@
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthButton as Button } from './button';
 import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@rezics/ui/shadcn/input-group';
+import { OrganizationIdentity } from './organization-identity';
 import { AuthDepartureDialog } from './auth-departure-dialog';
 import { useCallback, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -593,7 +594,8 @@ export function NewOrganizationPage({
     !recoveryUnavailable &&
     unresolvedAttempt.current !== null &&
     (returnState.history === 'unconfirmed' || showRetry);
-  const showHandleHelp = !handleError && !unknown && !returned && !pending;
+  const locked = pending || unknown || returned;
+  const showHandleHelp = !handleError && !locked;
   const returnView = (
     <OrganizationCreateReturnView
       phase={returnPhase}
@@ -606,7 +608,7 @@ export function NewOrganizationPage({
         recordReturn({ type: 'dismiss' });
         returnFocus.current?.focus();
       }}
-      {...(createdHandle ? { handle: createdHandle, accountId: createdAccountId } : {})}
+      {...(createdHandle ? { handle: createdHandle, accountId: createdAccountId, ownerId: accountId } : {})}
       accountChecked={reload > 0 && returned && canRetryCreation && !showRetry}
       canRetryRead={canRetryRead}
       canRetryCreation={canRetryCreation}
@@ -666,32 +668,34 @@ export function NewOrganizationPage({
     <AuthPage returnToSecurity showLeaveNotice={pending} heading={m.auth_organization_heading()}>
       {departure}
       <form className="auth-login-form" method="post" action="/account-operations/approve" noValidate onSubmit={submit}>
-        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-          {m.auth_transfer_acting_as({ account: accountId })}
-        </p>
-        {!unknown ? <p>{m.auth_organization_explanation()}</p> : null}
         <Field data-invalid={Boolean(handleError)}>
           <FieldLabel htmlFor={handleId}>{m.auth_signup_handle()}</FieldLabel>
-          <Input
-            ref={handleInput}
-            id={handleId}
-            name="handle"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            value={handle}
-            onChange={(event) => {
-              setHandle(event.target.value);
-              setHandleError('');
-              setMessage('');
-              setShowRetry(false);
-              storePendingOrganizationHandle(event.target.value);
-            }}
-            aria-invalid={handleError ? true : undefined}
-            aria-describedby={handleError ? handleErrorId : showHandleHelp ? 'organization-handle-help' : undefined}
-            readOnly={pending || unknown || returned}
-            required
-          />
+          <InputGroup>
+            <InputGroupInput
+              className="lowercase"
+              ref={handleInput}
+              id={handleId}
+              name="handle"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              value={handle}
+              onChange={(event) => {
+                setHandle(event.target.value);
+                setHandleError('');
+                setMessage('');
+                setShowRetry(false);
+                storePendingOrganizationHandle(event.target.value);
+              }}
+              aria-invalid={handleError ? true : undefined}
+              aria-describedby={handleError ? handleErrorId : showHandleHelp ? 'organization-handle-help' : undefined}
+              readOnly={locked}
+              required
+            />
+            <InputGroupAddon align="inline-start" aria-hidden="true">
+              @
+            </InputGroupAddon>
+          </InputGroup>
           {handleError ? <FieldError id={handleErrorId}>{handleError}</FieldError> : null}
           {showHandleHelp ? (
             <p className="text-sm text-muted-foreground" id="organization-handle-help">
@@ -699,12 +703,19 @@ export function NewOrganizationPage({
             </p>
           ) : null}
         </Field>
-        {returnView}
+        <div className="grid gap-2">
+          <OrganizationIdentity
+            accountId={accountId}
+            label={locked || restricted ? m.auth_members_initiator() : m.auth_organization_first_owner()}
+          />
+          {!locked && !restricted && <p className="text-sm">{m.auth_organization_explanation()}</p>}
+        </div>
         {message ? (
           <ErrorAlert tabIndex={-1} ref={alert}>
             <p>{message}</p>
           </ErrorAlert>
         ) : null}
+        {returnView}
         {!unknown && !canRetryCreation ? (
           <Button type="submit" disabled={pending || restricted} aria-busy={pending} className="w-full">
             {m.auth_organization_create()}
