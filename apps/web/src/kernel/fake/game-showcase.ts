@@ -100,16 +100,30 @@ const language = (request: Request) => request.headers.get('accept-language')?.s
 export const gameReviewTitles = [
   'A place worth coming home to',
   'The sound of the harbour after dark',
-  'Small puzzles, generous storytelling',
+  'I lost my evening to the ferry timetable',
   'The Switch release on a long train ride',
   'Playing in Japanese after the English version',
-  'The lighthouse is only the beginning',
+  'Tiny labels made the chart unusable',
   'Returning with The Last Ferry',
+  'Small puzzles, generous storytelling',
+  'A long walk back after a missed clue',
+  'One save slot for the whole family',
+  'The keeper’s log rewards a second visit',
+  'A quiet game for two people on one sofa',
 ];
 const reviewBodies = [
   'The harbour changes with every tide, but the people are what made me return. I liked the quiet routine of mending the lamp before setting out. The last crossing gives those small choices a satisfying shape.\n\nOn my first afternoon I rushed from the pier to the lighthouse. On my second I stayed in the boat shed and listened to the keeper trying to remember the words of a song. By evening I knew which ferry was coming in without looking at the map. The game lets you learn those things by hanging around, which made the town feel unusually familiar.\n\nThe route clues are occasionally too easy to miss. I would have appreciated a way to hear one early hint again, especially after leaving the game for a week. Still, I was glad to take the long way on the final crossing. The spare oil I had carried since the first morning finally came in handy, and the old lamp turned out to be a better ending than the one I had guessed.',
   'Ship bells, gulls and a piano heard through an open window: the sound design makes North Quay feel lived in. There is enough silence for the conversations to land. Play with headphones if you can.',
+  'I missed the boat by a few steps. After two more walks along the same empty pier I put the game down. Let me sit on the bench and skip to the next crossing.',
+  'Suspending the game between stops worked well. The map takes a moment to load on the game card, but I could finish a delivery before the next station.',
+  'The ferryman sounds much more formal in Japanese. The notes in the log helped me follow his directions, although I missed a few jokes the second time.',
+  'Even on my monitor I had to lean in to read the reef names. I could enlarge the dialogue but the chart stayed the same size. I stopped at the first navigation puzzle.',
+  'I bought the winter story to see what happened to Tariq. The best part was recognising familiar windows from the water and guessing who was still awake.',
   'The environmental puzzles ask you to notice a place rather than search an inventory. A few early routes feel slow, but the map opens naturally as you learn who lives where. A thoughtful weekend adventure.',
+  'The cliff path is lovely once. It gets old on the fourth trip to ask about the lens. A shortcut to the workshop would have saved half an hour.',
+  'My daughter started her own story and overwrote mine. We both enjoyed the opening, but losing a week of progress means I won’t go back.',
+  'I kept finding pencilled replies in the margins. By the end I was checking yesterday’s pages before I even opened the new entry.',
+  'My partner read out the signals and I steered. We spent most of Sunday drawing a map on the back of an envelope.',
 ];
 const discussionTitles = [
   'A spoiler-free guide to the low-water paths',
@@ -120,11 +134,13 @@ const discussionTitles = [
   'The lamp-room puzzle: hints before answers',
   'Our next community replay',
 ];
-const ratingCount = 4257;
-const reviewUnits = (index: number) => 15 + (index % 5);
-const reviewHistogram = Array.from({ length: 21 }, (_, unit) =>
-  unit >= 15 && unit <= 19 ? Math.floor((ratingCount + 4 - (unit - 15)) / 5) : 0,
-);
+// Half-point buckets from 0 to 10. More players choose whole points.
+const reviewHistogram = [21, 5, 10, 6, 19, 8, 25, 14, 38, 22, 45, 46, 92, 97, 187, 168, 620, 489, 811, 510, 1024];
+const ratingCount = reviewHistogram.reduce((sum, count) => sum + count, 0);
+const reviewScores = [18, 20, 6, 16, 15, 2, 19, 17, 10, 4, 20, 18];
+// The long pagination example draws subsequent entries from the common higher scores.
+const reviewIndex = (index: number) => (index < reviewScores.length ? index : [0, 7, 3, 11, 6, 1, 4, 10][index % 8]!);
+const reviewUnits = (index: number) => reviewScores[reviewIndex(index)]!;
 const reviewMean = reviewHistogram.reduce((sum, count, unit) => sum + count * unit, 0) / ratingCount;
 
 type GameThreadKind = 'review' | 'discussion';
@@ -151,7 +167,7 @@ function threadAt(
   const primary = subjectId === game.id;
   const title = primary
     ? kind === 'review'
-      ? (gameReviewTitles[index] ?? `${gameReviewTitles[index % gameReviewTitles.length]} · Player ${index + 1}`)
+      ? (gameReviewTitles[index] ?? `${gameReviewTitles[reviewIndex(index)]} · Player ${index + 1}`)
       : discussionTitles[index]!
     : kind === 'review'
       ? `Playing ${item.labels.en}`
@@ -182,7 +198,7 @@ function threadAt(
       body: fromPlainText(
         kind === 'review'
           ? primary
-            ? reviewBodies[index % reviewBodies.length]!
+            ? reviewBodies[reviewIndex(index)]!
             : `This review concerns ${item.labels.en}, not every release of the work. ${item.descriptions.en} The quiet exploration and careful sound design are the highlights of this synthetic playthrough.`
           : `${title} Please name your exact release and language when comparing versions. Keep story spoilers marked so new players can join the conversation.`,
         'blocks',
@@ -194,9 +210,9 @@ function threadAt(
     reactions: { like: 12 + index, insightful: 3 + index },
     viewerReaction: member ? 'like' : null,
   };
-  return primary && kind === 'review' && index === 0
-    ? withShowcaseReviewReport(withBookReviewAuthor(row, 2), member)
-    : row;
+  if (!primary || kind !== 'review') return row;
+  const authored = withBookReviewAuthor(row, index + 2);
+  return index === 0 ? withShowcaseReviewReport(authored, member) : authored;
 }
 const collectionMembers = [game.id, gameId(71), gameId(72)];
 function collections() {

@@ -199,14 +199,16 @@ Game identities and media use a UUID namespace distinct from the other routed fi
 Original CC0 cover illustrations and their WebP variants live in `.storybook/media/`; no provider recording is claimed.
 All installed tabs remain reachable. Native references use the reserved `north-quay.example` catalogue address.
 
-The overview previews up to three content options when it links to Contents. The
-[add-on list](../../../../../../docs/subject-pages.md#read-a-game-work-and-its-editions) expands in place
-using the current reading without a new request. Direct visits and local tabs share the
-matching overview's release window. Each option has its own identity and explicit membership. Require the
+The overview previews up to three content options and ten disclosed
+[add-ons](../../../../../../docs/subject-pages.md#read-a-game-work-and-its-editions) when it links to Contents.
+The count covers the current reading’s unique disclosed add-ons. The full Contents list uses the same admission
+rules and filters locally above ten entries. Both directions focus the additional content heading on fragment
+navigation. Omit an empty preview when there are no admitted actions, options or add-ons. Direct visits and local
+tabs share the matching overview's release window. Each option has its own identity and explicit membership. Require the
 current work and Context, all included items and any linked release to be disclosed. An expansion relationship
-alone cannot imply inclusion. Keep the item count with the description. Linked covers and add-on titles use the
-shared resource preview. Give each linked cover the item's accessible name and use a text link when artwork
-is missing. The routed fixture supplies example packages and prices. The catalogue read supplies neither
+alone cannot imply inclusion. Keep the item count with the description. Use the shared resource preview on included items.
+Show the title with or without artwork. The separate add-on list links directly to each Subject. The routed fixture
+supplies example packages and prices. The catalogue read supplies neither
 bundle prices nor checkout authority.
 
 The [long introduction](../../../../../../docs/subject-pages.md#long-introductions) follows the preview.

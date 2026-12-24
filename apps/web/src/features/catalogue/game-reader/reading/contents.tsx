@@ -1,6 +1,9 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { Input } from '@rezics/ui/shadcn/input';
+import { ScrollArea } from '@rezics/ui/shadcn/scroll-area';
 import { ResourcePreview } from '@rezics/ui/resource-preview';
-import { ChevronRight } from 'lucide-react';
+import { ArrowLeft, ChevronRight } from 'lucide-react';
 import { pickText } from '@rezics/composition';
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
 import { coverSrc } from '../../../../media/cover-src';
@@ -9,12 +12,11 @@ import { subjectHref } from '../../../../subject/subject-href';
 import { contextHref } from '../../../pages/context-navigation';
 import { spoilerLevel } from '../../../pages/shared';
 import { useSubjectCommunityReading } from '../../../pages/subject-community-lifetime';
-import { SubjectListPreview } from '../../../pages/subject-list-preview';
+import { OverviewHeading, OverviewSection, OverviewSectionCount } from '../../../pages/overview-section';
 import { gameExternalReading } from '../external';
 import { GameExternalLinks } from './external';
 import { readGameRequirementEditions } from '../../game-requirements/read';
 import type { GameReaderReady } from '../model';
-import { GameDestination } from './presentation';
 
 /** Package contents must be declared explicitly. A related add-on alone never establishes inclusion. */
 export type GameContentOption = {
@@ -89,12 +91,12 @@ function ItemLink({
   item,
   locale,
   realm,
-  coverOnly,
+  compact,
 }: {
   item: Item;
   locale: string;
   realm?: string | undefined;
-  coverOnly?: boolean;
+  compact?: boolean;
 }) {
   const { cover } = item;
   const visual =
@@ -104,22 +106,26 @@ function ItemLink({
         subject={{ id: item.id, title: item.label, types: [] }}
         cover={cover}
         size="md"
-        maxBlockSize={56}
+        maxBlockSize={compact ? 40 : 48}
         src={coverSrc}
         ratio={cover.width / cover.height > 2 ? '15:7' : cover.width < cover.height ? '5:7' : '16:9'}
         decorative
       />
     ) : null;
+  const link = (
+    <a
+      className={linkClass + ' flex min-h-11 max-w-full items-center gap-2 text-start'}
+      href={contextHref(subjectHref(item, locale).href, realm)}
+      lang={item.language}
+    >
+      {visual}
+      <span className="wrap-anywhere">{item.label}</span>
+    </a>
+  );
+  if (!compact) return link;
   return (
     <ResourcePreview title={item.label} lang={item.language} description={item.description} visual={visual}>
-      <a
-        className={linkClass + ' flex min-h-10 max-w-full items-center'}
-        href={contextHref(subjectHref(item, locale).href, realm)}
-        lang={item.language}
-      >
-        {coverOnly && visual}
-        <span className={coverOnly && visual ? 'sr-only' : 'wrap-anywhere'}>{item.label}</span>
-      </a>
+      {link}
     </ResourcePreview>
   );
 }
@@ -130,6 +136,25 @@ type Props = {
   realm?: string | undefined;
   spoiler: number;
 };
+
+const extrasId = 'game-additional-content';
+const previewLimit = 10;
+
+function useExtrasAnchor(available: boolean) {
+  const router = useRouter({ warn: false });
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!available || router?.state.location.hash !== extrasId) return;
+    const frame = requestAnimationFrame(() => {
+      const title = heading.current;
+      if (!title) return;
+      (title.querySelector('a') ?? title).focus({ preventScroll: true });
+      title.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [available, router]);
+  return heading;
+}
 
 export function GameContent({
   page,
@@ -159,35 +184,46 @@ export function GameContent({
     if (!title.text || !included.length || included.length !== option.items.length) return [];
     return [{ option, release, included, title, description }];
   });
-  if (!options.length && !extras.length && !href) return null;
+  const [query, setQuery] = useState('');
+  const anchor = useExtrasAnchor(extras.length > 0);
   const links = preview && href ? gameExternalReading(subject, page.destinationFields ?? []).links : [];
+  if (!options.length && !extras.length && !links.length) return null;
+  const searchable = !preview && extras.length > previewLimit;
+  const term = searchable ? query.trim().toLocaleLowerCase(locale) : '';
+  const visible = term
+    ? extras.filter((item) => item.label.toLocaleLowerCase(locale).includes(term))
+    : extras.slice(0, preview && href ? previewLimit : undefined);
+  const extraList = (
+    <ul aria-label={extrasLabel} className="min-w-0 divide-y divide-border/70 px-1 text-sm">
+      {visible.map((item) => {
+        const offers = options.filter(({ included }) => included.includes(item));
+        return (
+          <li key={item.id} className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 py-1">
+            <ItemLink item={item} locale={locale} realm={realm} />
+            {offers.length > 0 && (
+              <span className="min-w-0 text-muted-foreground wrap-anywhere">
+                {offers.map(({ title }) => title.text).join(' · ')}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
   const play = links.find(({ property }) => property === 'rezics:gamePlayUrl');
   const download = links.find(({ property }) => property === 'schema:downloadUrl');
   const access = [play && m.game_reader_external_play({}, o), download && m.game_reader_external_download({}, o)]
     .filter(Boolean)
     .join(' · ');
   return (
-    <section data-slot="game-content" className="min-w-0 space-y-4">
+    <div data-slot="game-content" className="min-w-0 space-y-5">
       {preview && (
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3">
-          {(!!options.length || !!extras.length) && (
-            <h2 className="text-2xl font-semibold">{m.subject_contents({}, o)}</h2>
-          )}
-          {href && (
-            <GameDestination
-              href={href}
-              aria-description={access || undefined}
-              className="flex-wrap gap-x-3 gap-y-1 font-medium"
-            >
-              <span>{m.subject_view_all({ label: m.subject_contents({}, o) }, o)}</span>
-              {access && (
-                <span aria-hidden="true" className="text-xs text-muted-foreground">
-                  {access}
-                </span>
-              )}
-            </GameDestination>
-          )}
-        </div>
+        <OverviewHeading
+          headingId="game-contents"
+          title={m.subject_contents({}, o)}
+          href={href}
+          count={access && <span className="text-sm text-muted-foreground">{access}</span>}
+        />
       )}
       {options.length > 0 && (
         <div className="space-y-2">
@@ -196,7 +232,7 @@ export function GameContent({
             {options
               .slice(0, preview && href ? 3 : undefined)
               .map(({ option, release, included, title, description }) => (
-                <li key={option.id} data-content-kind={option.kind} className="min-w-0 space-y-2.5 py-4 wrap-anywhere">
+                <li key={option.id} data-content-kind={option.kind} className="min-w-0 space-y-1 py-3 wrap-anywhere">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
                     <h4 className="min-w-0 text-base font-semibold" lang={title.lang ?? undefined}>
                       {title.text}
@@ -210,7 +246,8 @@ export function GameContent({
                         <a
                           href={contextHref(subjectHref(release, locale).href, realm)}
                           className={
-                            linkClass + ' inline-flex min-h-10 min-w-0 max-w-full flex-wrap items-center gap-2 text-sm text-muted-foreground'
+                            linkClass +
+                            ' inline-flex min-h-10 min-w-0 max-w-full flex-wrap items-center gap-2 text-sm text-muted-foreground'
                           }
                         >
                           {release.platforms.length ? (
@@ -247,10 +284,10 @@ export function GameContent({
                         : m.game_overview_includes({ count: new Intl.NumberFormat(locale).format(included.length) }, o)}
                     </span>
                   </p>
-                  <ul className="flex min-w-0 flex-wrap items-end gap-2">
+                  <ul className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-1">
                     {included.map((item) => (
                       <li key={item.id} className="min-w-0 text-sm">
-                        <ItemLink item={item} locale={locale} realm={realm} coverOnly />
+                        <ItemLink item={item} locale={locale} realm={realm} compact />
                       </li>
                     ))}
                   </ul>
@@ -260,29 +297,56 @@ export function GameContent({
         </div>
       )}
       {extras.length > 0 && (
-        <div className="space-y-2">
-          <h3 className="text-lg font-semibold">{extrasLabel}</h3>
-          <SubjectListPreview
-            locale={locale}
-            label={extrasLabel}
-            count={extras.length}
-            limit={5}
-            initiallyExpanded={!preview}
-            fullHref={undefined}
-          >
-            {(visible) => (
-              <ul aria-label={extrasLabel} className="min-w-0 divide-y divide-border/70 text-sm">
-                {extras.slice(0, visible).map((item) => (
-                  <li key={item.id}>
-                    <ItemLink item={item} locale={locale} realm={realm} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </SubjectListPreview>
-        </div>
+        <OverviewSection
+          id={extrasId}
+          className="max-w-3xl scroll-mt-32"
+          headingProps={{ ref: anchor, tabIndex: -1 }}
+          headingClassName="scroll-mt-32"
+          headingId="game-additional-title"
+          title={extrasLabel}
+          href={preview && href ? href + '#' + extrasId : undefined}
+          count={<OverviewSectionCount count={{ value: extras.length, relation: 'exact' }} locale={locale} />}
+          action={
+            !preview && (
+              <a
+                className={linkClass + ' inline-flex min-h-11 items-center gap-1 text-sm'}
+                href={
+                  contextHref(
+                    subjectHref({ id: subject.id, label: pickText(subject.labels, locale).text }, locale).href,
+                    realm,
+                  ) +
+                  '#' +
+                  extrasId
+                }
+              >
+                <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+                {m.subject_overview({}, o)}
+              </a>
+            )
+          }
+        >
+          {searchable && (
+            <Input
+              type="search"
+              aria-label={extrasLabel}
+              placeholder={m.search_placeholder({}, o)}
+              value={query}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              className="min-h-11 max-w-sm"
+            />
+          )}
+          {!visible.length ? (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.search_no_results({}, o)}
+            </p>
+          ) : preview && extras.length > 4 ? (
+            <ScrollArea className="h-64 min-w-0 pe-3">{extraList}</ScrollArea>
+          ) : (
+            extraList
+          )}
+        </OverviewSection>
       )}
-    </section>
+    </div>
   );
 }
 
