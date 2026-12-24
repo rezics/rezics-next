@@ -67,7 +67,8 @@ function Review({
   cancel: () => void;
 }) {
   const disconnected = review.source.kind === 'github' && !online;
-  const previous = state?.extensions.find(({ manifest }) => manifest.id === review.manifest.id)?.source;
+  const installed = state?.extensions.find(({ manifest }) => manifest.id === review.manifest.id);
+  const previous = installed?.source;
   const previousProof = previous?.kind === 'github' && previous.catalogue;
   const proof = review.source.kind === 'github' && review.source.catalogue;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -75,12 +76,24 @@ function Review({
   return (
     <section className="stack border-y border-border py-4" aria-label="Review extension">
       <h3 tabIndex={-1} ref={heading} className="wrap-anywhere">
-        Review <bdi>{review.manifest.name}</bdi> · {review.replaces && <>{review.replaces} → </>}
+        Review <bdi>{review.manifest.name}</bdi> ·{' '}
+        {review.replaces && review.replaces !== review.manifest.version && <>{review.replaces} → </>}
         {review.manifest.version}
       </h3>
       <p className="muted wrap-anywhere">
         <bdi>{review.manifest.id}</bdi> · This Launcher profile
       </p>
+      {review.replaces && installed && installed.source.sha256 === review.source.sha256 && installed.rollback && (
+        <p className="text-sm wrap-anywhere">
+          The saved copy of {installed.rollback.version} will remain available for rollback.
+        </p>
+      )}
+      {review.replaces && installed && installed.source.sha256 !== review.source.sha256 && (
+        <p className="text-sm wrap-anywhere">
+          Launcher will save {review.replaces} and its settings for rollback
+          {installed.rollback ? `, replacing the saved copy of ${installed.rollback.version}` : ''}.
+        </p>
+      )}
       {review.example && <Badge variant="secondary">Included example</Badge>}
       {review.requested && (
         <p className="muted wrap-anywhere">
