@@ -301,7 +301,7 @@ export const LostResponse = {
   render: () => page({ ...source, acceptance: 'opaque-acceptance' }, 'uncertain'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await submit(canvasElement);
-    await waitFor(() => canvasElement.textContent?.includes(m.auth_transfer_uncertain()));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_transfer_recovery_source_unknown()));
   },
 };
 export const SignedOut = {

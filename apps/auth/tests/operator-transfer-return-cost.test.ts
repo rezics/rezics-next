@@ -96,7 +96,8 @@ test.each(['readback', 'execute', 'destination'] as const)(
       expect(restoreTransferAttempt()).toEqual(saved);
       expect(calls.some(({ path }) => path.startsWith('/account-operations/'))).toBe(false);
       if (phase === 'readback') {
-        expect(host.textContent).toContain(m.auth_transfer_recovery_acknowledged());
+        expect(host.textContent).toContain(m.auth_transfer_return_acknowledged());
+        expect(host.textContent).toContain(m.auth_transfer_recovery_readback_changed());
         expect(host.textContent).not.toContain(m.auth_transfer_recovery_source_unknown());
       } else if (phase === 'execute') {
         expect(host.textContent).toContain(m.auth_transfer_recovery_source_unknown());

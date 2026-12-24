@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { AuthButton as Button } from './button';
 import { m } from './paraglide/messages.js';
 import type { TransferRecoveryKind } from './operator-transfer-recovery';
@@ -19,6 +20,7 @@ export function OperatorTransferRecoveryView({
   observed,
   canReview,
   onReview,
+  children,
 }: {
   kind: TransferRecoveryKind;
   pending: boolean;
@@ -27,6 +29,7 @@ export function OperatorTransferRecoveryView({
   observed: boolean;
   canReview: boolean;
   onReview: () => void;
+  children?: ReactNode;
 }) {
   if (kind === 'none') return null;
   return (
@@ -36,26 +39,27 @@ export function OperatorTransferRecoveryView({
       role="status"
     >
       <h2 id="transfer-recovery-heading">{m.auth_transfer_recovery_heading()}</h2>
-      <p>{descriptions[kind]()}</p>
+      <p role={kind === 'source-unknown' ? 'alert' : undefined}>{descriptions[kind]()}</p>
+      {children}
       {authorityRetired ? <p>{m.auth_transfer_recovery_authority()}</p> : null}
       {pending ? <p role="status">{m.auth_transfer_recovery_pending()}</p> : null}
       {readUnavailable ? <p role="alert">{m.auth_transfer_recovery_unavailable()}</p> : null}
       {observed ? <p>{m.auth_transfer_recovery_observed()}</p> : null}
-      {canReview ? (
-        <Button
-          variant={readUnavailable || (!observed && kind !== 'destination-accepted') ? 'default' : 'outline'}
-          disabled={pending}
-          aria-busy={pending}
-          onClick={onReview}
-        >
-          {readUnavailable ? m.auth_transfer_recovery_retry() : m.auth_transfer_recovery_review()}
-        </Button>
-      ) : null}
-      <p>
+      <div className="flex flex-wrap items-center gap-x-4">
+        {canReview ? (
+          <Button
+            variant={readUnavailable || (!observed && !children) ? 'default' : 'outline'}
+            disabled={pending}
+            aria-busy={pending}
+            onClick={onReview}
+          >
+            {readUnavailable ? m.auth_transfer_recovery_retry() : m.auth_transfer_recovery_review()}
+          </Button>
+        ) : null}
         <a className="inline-flex min-h-11 items-center underline underline-offset-4" href="/security">
           {m.auth_transfer_recovery_return()}
         </a>
-      </p>
+      </div>
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import type { RefObject } from 'react';
 import { AuthButton as Button } from './button';
 import { m } from './paraglide/messages.js';
@@ -5,10 +6,10 @@ import type { TransferReturnEntry } from './operator-transfer-return';
 
 const descriptions: Record<TransferReturnEntry, () => string> = {
   review: () => m.auth_transfer_return_review(),
-  'saved-step': () => m.auth_transfer_recovery_saved(),
-  'source-unknown': () => m.auth_transfer_recovery_source_unknown(),
-  'source-acknowledged': () => m.auth_transfer_recovery_acknowledged(),
-  'destination-accepted': () => m.auth_transfer_recovery_destination(),
+  'saved-step': () => m.auth_transfer_return_saved(),
+  'source-unknown': () => m.auth_transfer_return_unknown(),
+  'source-acknowledged': () => m.auth_transfer_return_acknowledged(),
+  'destination-accepted': () => m.auth_transfer_return_accepted(),
   unreadable: () => m.auth_transfer_recovery_unreadable(),
 };
 
@@ -25,7 +26,7 @@ export function OperatorTransferReturnView({
   return (
     <section
       aria-labelledby="transfer-return-heading"
-      className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 border-b pb-4 text-sm"
+      className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b pb-4 text-sm"
     >
       <h2
         id="transfer-return-heading"
@@ -41,8 +42,15 @@ export function OperatorTransferReturnView({
         </p>
       ))}
       <p className="col-span-full text-muted-foreground">{m.auth_transfer_return_separate()}</p>
-      <Button className="col-start-2 row-start-1 max-w-36" type="button" variant="outline" onClick={onDismiss}>
-        {m.auth_transfer_return_dismiss()}
+      <Button
+        title={m.auth_transfer_return_dismiss()}
+        className="col-start-2 row-start-1 max-sm:size-11 max-sm:p-0"
+        type="button"
+        variant="outline"
+        onClick={onDismiss}
+      >
+        <X aria-hidden="true" className="sm:hidden" />
+        <span className="max-sm:sr-only">{m.auth_transfer_return_dismiss()}</span>
       </Button>
     </section>
   );

@@ -310,7 +310,12 @@ test.each(['failed-read', 'conflicting-read', 'replaced', 'retired', 'failed-sav
                 : response({ kind: 'source', relation: oldRelation, action: 'allowed' }),
             ),
         );
-        expect(page.host.textContent).toContain(m.auth_transfer_recovery_acknowledged());
+        expect(page.host.textContent).toContain(m.auth_transfer_return_acknowledged());
+        expect(page.host.textContent).toContain(
+          mode === 'conflicting-read'
+            ? m.auth_transfer_recovery_readback_changed()
+            : m.auth_transfer_recovery_acknowledged(),
+        );
         expect(restoreTransferAttempt()).toMatchObject({ phase: 'readback' });
       } else {
         expect(page.calls).toHaveLength(before);

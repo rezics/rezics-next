@@ -1410,7 +1410,10 @@ before the three account IDs and show the relationship version that participants
 approval, responsibility and unknown-outcome warnings beside their corresponding actions. Replacing a file
 clears the local selection and confirmation, even if the replacement fails. It never replaces a saved command.
 After an acceptance import, check source authority before focusing the unchecked confirmation. Show current
-observations separately from the original request and any unresolved earlier outcome.
+observations separately from the operator at request time and any unresolved earlier outcome.
+A missing submission reply has one unresolved status and a read-only review action. Keep the earlier event
+independently dismissible. Only offer another execution after the current relationship matches and the same
+step can be confirmed again. Destination acceptance leads to returning the file to the sender for submission.
 This source-present hierarchy does not establish native or browser acceptance.
 
 Imported data follows the [Accounts operator contract](../../docs/accounts.md#2-operators-and-automated-accounts).

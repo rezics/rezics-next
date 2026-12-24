@@ -163,15 +163,22 @@ test('uncertain execution retains its exact descriptor and read retry performs n
   const { host, calls } = await mount({ attempt: saved(), loseExecute: true });
   await flush(() => host.querySelector<HTMLInputElement>('#transfer-confirm')!.click());
   await flush(() => button(host, m.auth_transfer_submit()).click());
-  expect(host.textContent).toContain(m.auth_transfer_uncertain());
+  const notice = host.querySelector('#transfer-notice')!;
+  expect(notice.querySelector('[role="alert"]')?.textContent).toBe(m.auth_transfer_recovery_source_unknown());
+  expect(host.textContent).not.toContain(m.auth_error_title());
+  expect(host.textContent?.split(m.auth_transfer_recovery_source_unknown())).toHaveLength(2);
+  expect(host.textContent).toContain(m.auth_transfer_return_unknown());
+  expect(host.querySelector('#transfer-confirm')).toBeNull();
   expect(restoreTransferAttempt()).toMatchObject({
     request: { sourceOperationKey: request.sourceOperationKey, expectedVersion: request.expectedVersion },
     acceptance: 'original-acceptance',
     reference: 'original-native-acceptance',
     phase: 'execute',
   });
+  await flush(() => button(host, m.auth_transfer_return_dismiss()).click());
   const commandCount = calls.filter(({ path }) => path.startsWith('/account-operations/')).length;
   await flush(() => button(host, m.auth_transfer_recovery_review()).click());
   expect(calls.filter(({ path }) => path.startsWith('/account-operations/')).length).toBe(commandCount);
-  expect(host.textContent).toContain(m.auth_transfer_uncertain());
+  expect(host.querySelector('#transfer-return-heading')).toBeNull();
+  expect(host.textContent).toContain(m.auth_transfer_recovery_source_unknown());
 });

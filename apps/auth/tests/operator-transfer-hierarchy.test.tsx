@@ -254,7 +254,7 @@ function fileHelp(host: HTMLElement, kind: 'request' | 'acceptance') {
 function identities(host: HTMLElement, attempt = source) {
   for (const [label, identity] of [
     [m.auth_transfer_handoff_subject(), attempt.request.previous.subjectAccountId],
-    [m.auth_transfer_source(), attempt.request.previous.operatorAccountId],
+    [m.auth_transfer_handoff_request_operator(), attempt.request.previous.operatorAccountId],
     [m.auth_transfer_handoff_destination(), attempt.request.operatorAccountId],
   ]) {
     const value = [...host.querySelectorAll('dd')].find(
@@ -370,8 +370,8 @@ test('uncertain restored execution retains warning, immutable file and fresh con
   expect(calls).toEqual(['/session', OPERATOR_TRANSFER_PAGE_PATH]);
   await reviewRecovery(host, m.auth_transfer_recovery_source_unknown());
   identities(host, attempt);
-  text(host, m.auth_transfer_reconfirm());
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.auth_transfer_uncertain());
+  expect(host.textContent).not.toContain(m.auth_transfer_reconfirm());
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.auth_transfer_recovery_source_unknown());
   expect(visible(host.querySelector('[role="alert"]')!)).toBe(true);
   expect(document.activeElement?.getAttribute('aria-live')).toBe('polite');
   text(host, m.auth_transfer_handoff_preserved());
@@ -641,7 +641,7 @@ for (const attempt of [
       const confirm = host.querySelector<HTMLInputElement>('#transfer-confirm');
       expect(confirm?.checked ?? false).toBe(false);
       if (attempt.phase === 'accepted') text(host, m.auth_transfer_accepted());
-      if (attempt.phase === 'execute') expect(host.textContent).toContain(m.auth_transfer_uncertain());
+      if (attempt.phase === 'execute') expect(host.textContent).toContain(m.auth_transfer_recovery_source_unknown());
       if (attempt.phase === 'readback') {
         text(host, m.auth_transfer_recovery_readback_changed());
         expect(host.textContent).not.toContain(m.auth_transfer_observed());

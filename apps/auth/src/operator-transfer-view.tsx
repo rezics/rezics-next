@@ -70,6 +70,19 @@ function errorMessage(result: TransferFailure): string {
   }
 }
 
+function TransferDiagnostics({ failure }: { failure: TransferFailure }) {
+  if (!failure.status) return null;
+  return (
+    <details>
+      <NativeDisclosureSummary className="auth-disclosure">
+        {m.auth_transfer_handoff_diagnostics()}
+      </NativeDisclosureSummary>
+      {failure.status}
+      {failure.code && /^[a-z][a-z0-9_]{0,79}$/.test(failure.code) ? ` · ${failure.code}` : ''}
+    </details>
+  );
+}
+
 function fileError(reason: HandoffError): string {
   switch (reason) {
     case 'one-file':
@@ -168,9 +181,12 @@ export function OperatorTransferPage({
     nativeReady,
     recovery,
   };
-  function updateRecovery(value: TransferRecoveryKind, localOutcome = false) {
+  function showRecovery(value: TransferRecoveryKind) {
     recoveryKind.current = value;
     setRecovery(value);
+  }
+  function updateRecovery(value: TransferRecoveryKind, localOutcome = false) {
+    showRecovery(value);
     remember(value, localOutcome);
   }
   const protectedWork = () => {
@@ -471,6 +487,7 @@ export function OperatorTransferPage({
     setAttemptReviewed(true);
     setReconfirmed(true);
   }
+  // Observing the same saved command updates its status without reopening dismissed history.
   async function readCurrent(value: TransferAttempt) {
     const started = view.current;
     const stored = JSON.stringify(restoreTransferAttempt());
@@ -494,7 +511,7 @@ export function OperatorTransferPage({
       if (acknowledged) {
         const result: TransferResult = { kind: 'acknowledged', reference: value.reference!, readback: relation };
         setResult(result);
-        updateRecovery(transferRecoveryKind(value, result));
+        showRecovery(transferRecoveryKind(value, result));
         if (relation.reason === 'unavailable') offerReadRetry(() => readCurrent(value));
         return;
       }
@@ -507,7 +524,7 @@ export function OperatorTransferPage({
       setNativeAdvice(exact ? 'source' : null);
       setUncertain(true);
       setResult({ kind: 'failure', reason: 'uncertain' });
-      updateRecovery('source-unknown');
+      showRecovery('source-unknown');
     }
     if (acknowledged) {
       const confirmed = confirmsTransferReadback(value, relation.relation);
@@ -519,7 +536,7 @@ export function OperatorTransferPage({
           : { kind: 'failure', reason: 'conflict' },
       };
       setResult(result);
-      updateRecovery(transferRecoveryKind(value, result));
+      showRecovery(transferRecoveryKind(value, result));
     }
   }
   async function reviewRecovery(value: TransferAttempt): Promise<TransferFailure | void> {
@@ -537,7 +554,7 @@ export function OperatorTransferPage({
     }
     if (outcome.kind === 'failure') {
       if (value.side === 'source' && value.phase === 'readback' && outcome.reason === 'conflict')
-        updateRecovery('source-acknowledged-conflict');
+        showRecovery('source-acknowledged-conflict');
       return outcome;
     }
     if (outcome.kind === 'relation') {
@@ -549,7 +566,7 @@ export function OperatorTransferPage({
         setNativeAdvice(exact ? 'source' : null);
         setUncertain(true);
         setResult({ kind: 'failure', reason: 'uncertain' });
-        updateRecovery('source-unknown');
+        showRecovery('source-unknown');
       } else if (value.side === 'source' && value.phase === 'readback') {
         const confirmed = confirmsTransferReadback(value, outcome.relation);
         const result: TransferResult = {
@@ -560,13 +577,13 @@ export function OperatorTransferPage({
             : { kind: 'failure', reason: 'conflict' },
         };
         setResult(result);
-        updateRecovery(transferRecoveryKind(value, result));
+        showRecovery(transferRecoveryKind(value, result));
       }
       return;
     }
     if (value.side === 'destination' && value.phase === 'accepted') {
       setResult({ kind: 'accepted', reference: value.reference! });
-      updateRecovery('destination-accepted');
+      showRecovery('destination-accepted');
     } else setNativeAdvice(value.side);
     if (!state.current.attempt && !liveAttempt.current) exposeAttempt(value);
   }
@@ -1089,7 +1106,7 @@ export function OperatorTransferPage({
               <p>{fileFeedback.text}</p>
             </div>
           ) : null}
-          {reconfirmed ? <p>{m.auth_transfer_reconfirm()}</p> : null}
+          {reconfirmed && !recoveryVisible ? <p>{m.auth_transfer_reconfirm()}</p> : null}
           {pending && !recoveryVisible ? <p role="status">{m.auth_transfer_pending()}</p> : null}
           {recoveryVisible ? (
             <OperatorTransferRecoveryView
@@ -1100,21 +1117,41 @@ export function OperatorTransferPage({
               observed={canDisclose && current !== null}
               canReview={recoveryCanReview}
               onReview={reviewCurrentRecovery}
-            />
+            >
+              {canDiscloseAttempt &&
+              attempt?.side === 'destination' &&
+              attempt.phase === 'accepted' &&
+              attempt.reference ? (
+                <>
+                  <p>{m.auth_transfer_accepted()}</p>
+                  <Button disabled={locked} onClick={() => download('acceptance')}>
+                    {m.auth_transfer_handoff_download_acceptance()}
+                  </Button>
+                  <details>
+                    <NativeDisclosureSummary className="auth-disclosure">
+                      {m.auth_transfer_handoff_technical()}
+                    </NativeDisclosureSummary>
+                    <Field>
+                      <FieldLabel htmlFor="transfer-accepted">{m.auth_transfer_acceptance()}</FieldLabel>
+                      <Textarea id="transfer-accepted" value={attempt.reference} readOnly />
+                    </Field>
+                  </details>
+                </>
+              ) : null}
+            </OperatorTransferRecoveryView>
           ) : null}
           {result?.kind === 'failure' ? (
-            <ErrorAlert>
-              {errorMessage(result)}
-              {result.status ? (
-                <details>
-                  <NativeDisclosureSummary className="auth-disclosure">
-                    {m.auth_transfer_handoff_diagnostics()}
-                  </NativeDisclosureSummary>
-                  {result.status}
-                  {result.code && /^[a-z][a-z0-9_]{0,79}$/.test(result.code) ? ` · ${result.code}` : ''}
-                </details>
-              ) : null}
-            </ErrorAlert>
+            result.reason === 'uncertain' ? (
+              <>
+                {recovery !== 'source-unknown' ? <p role="alert">{m.auth_transfer_uncertain()}</p> : null}
+                <TransferDiagnostics failure={result} />
+              </>
+            ) : (
+              <ErrorAlert>
+                {errorMessage(result)}
+                <TransferDiagnostics failure={result} />
+              </ErrorAlert>
+            )
           ) : null}
           {readRecovery && !recoveryVisible ? (
             <Button
@@ -1130,26 +1167,6 @@ export function OperatorTransferPage({
             >
               {recovery === 'none' ? m.auth_account_delete_retry() : m.auth_transfer_recovery_retry()}
             </Button>
-          ) : null}
-          {canDiscloseAttempt &&
-          attempt?.side === 'destination' &&
-          attempt.phase === 'accepted' &&
-          attempt.reference ? (
-            <>
-              <p>{m.auth_transfer_accepted()}</p>
-              <Button disabled={locked} onClick={() => download('acceptance')}>
-                {m.auth_transfer_handoff_download_acceptance()}
-              </Button>
-              <details>
-                <NativeDisclosureSummary className="auth-disclosure">
-                  {m.auth_transfer_handoff_technical()}
-                </NativeDisclosureSummary>
-                <Field>
-                  <FieldLabel htmlFor="transfer-accepted">{m.auth_transfer_acceptance()}</FieldLabel>
-                  <Textarea id="transfer-accepted" value={attempt.reference} readOnly />
-                </Field>
-              </details>
-            </>
           ) : null}
           {canDisclose && result?.kind === 'current' ? <p>{m.auth_transfer_observed()}</p> : null}
           {canDiscloseAttempt && result?.kind === 'acknowledged' ? (
@@ -1305,7 +1322,7 @@ export function OperatorTransferPage({
                 <dd>{attempt.request.previous.subjectAccountId}</dd>
               </div>
               <div>
-                <dt>{m.auth_transfer_source()}</dt>
+                <dt>{m.auth_transfer_handoff_request_operator()}</dt>
                 <dd>{attempt.request.previous.operatorAccountId}</dd>
               </div>
               <div>
@@ -1325,7 +1342,11 @@ export function OperatorTransferPage({
                     ? m.auth_transfer_handoff_preserved()
                     : m.auth_transfer_handoff_send_request()}
                 </p>
-                <Button disabled={locked} onClick={() => download('request')}>
+                <Button
+                  variant={attempt.phase === 'approve' ? 'default' : 'outline'}
+                  disabled={locked}
+                  onClick={() => download('request')}
+                >
                   {m.auth_transfer_handoff_download_request()}
                 </Button>
               </>
