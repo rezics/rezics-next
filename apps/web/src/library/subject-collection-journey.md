@@ -7,9 +7,10 @@ managers, discovery feeds and publication remain their own journeys.
 
 ## Placement on Subject pages
 
-The shared Library slot pairs the work’s primary action with one **Collections** trigger. Keep a genuine
-Read or Resume action accessible to guests. The surrounding overview owns the width and ordering of
-the controls. The panel names the exact Subject, including on compact pages and in a Zone.
+A book has one **Collections** trigger for its shelf state and lists. Include the current state in its
+visible and accessible name when this is the primary action. Keep a genuine Read or Resume action first
+when available, including for guests. Other Subjects retain their direct state selector. The surrounding
+overview owns the width and ordering of the controls. The panel names the exact Subject, including on compact pages and in a Zone.
 
 Open [status management](README.md#manage-one-subjects-status) from the status control for progress and
 copies. Each destination has its own admission. Keep the Subject filter and pass the validated reader
