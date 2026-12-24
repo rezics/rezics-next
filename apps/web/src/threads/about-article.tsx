@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { LanguageTag } from '../features/pages/values';
+import { SubjectPostArticle } from './subject-post-article';
 import type { AboutPlacement } from '../about-post';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { m } from '../paraglide/messages.js';
@@ -104,14 +104,10 @@ function ArticleVisit({
         )
           return children ?? null;
         const article = { identity, page, readingIdentity: visit, isReadingCurrent: current, language };
+        if (owner.kind === 'subject' && title !== undefined)
+          return <SubjectPostArticle {...article} headingLevel={2} placement={{ kind: 'about', title }} />;
         return (
           <article data-slot="about-post" className="min-w-0 max-w-prose space-y-4 wrap-anywhere">
-            {title && (
-              <header className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                <h2 className="text-2xl font-semibold">{title}</h2>
-                <LanguageTag lang={language} locale={locale} />
-              </header>
-            )}
             <RevisionArticle {...article} />
             <div className="flex flex-wrap items-center gap-x-3">
               <a

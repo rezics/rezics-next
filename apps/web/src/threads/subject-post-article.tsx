@@ -8,25 +8,39 @@ import { exactRevisionHref } from './exact-revision-href';
 import { RevisionArticle } from './exact-revision-view';
 import { PostHistory } from './post-history';
 
-type Props = Omit<ComponentProps<typeof RevisionArticle>, 'renderTools'> & { headingLevel: 2 | 3 };
+type Props = Omit<ComponentProps<typeof RevisionArticle>, 'renderTools' | 'inlineOutline'> & {
+  headingLevel: 2 | 3;
+  placement: { kind: 'about'; title: string } | { kind: 'review-summary' };
+};
 
 /** Keep the disclosure inside the reading visit so a replacement retires its tools. */
-export function ReviewSummaryArticle({ headingLevel, ...article }: Props) {
+export function SubjectPostArticle({ headingLevel, placement, ...article }: Props) {
   return (
-    <article data-slot="review-summary-post" className="post-reading-frame w-full min-w-0 wrap-anywhere">
+    <article
+      data-slot={placement.kind === 'about' ? 'about-post' : 'review-summary-post'}
+      className="post-reading-frame w-full min-w-0 wrap-anywhere"
+    >
       <RevisionArticle
         {...article}
+        inlineOutline={placement.kind === 'about'}
         renderTools={(tools) => (
-          <SummaryHeader {...article} headingLevel={headingLevel}>
+          <ArticleHeader {...article} headingLevel={headingLevel} placement={placement}>
             {tools}
-          </SummaryHeader>
+          </ArticleHeader>
         )}
       />
     </article>
   );
 }
 
-function SummaryHeader({ headingLevel, page, identity, readingIdentity, children }: Props & { children: ReactNode }) {
+function ArticleHeader({
+  headingLevel,
+  placement,
+  page,
+  identity,
+  readingIdentity,
+  children,
+}: Props & { children: ReactNode }) {
   const locale = getLocale();
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const date = page.revision.revisedAt ?? page.revision.createdAt;
@@ -52,7 +66,9 @@ function SummaryHeader({ headingLevel, page, identity, readingIdentity, children
       }}
     >
       <div className="flex items-center gap-1">
-        <Heading className="text-base font-semibold">{m.subject_review_editorial()}</Heading>
+        <Heading className={placement.kind === 'review-summary' ? 'text-base font-semibold' : 'text-2xl font-semibold'}>
+          {placement.kind === 'about' ? placement.title : m.subject_review_editorial()}
+        </Heading>
         <Button
           type="button"
           ref={trigger}
@@ -85,12 +101,14 @@ function SummaryHeader({ headingLevel, page, identity, readingIdentity, children
             >
               {m.subject_review_summary_post()}
             </a>
-            <PostHistory
-              className="contents"
-              postId={identity.postId}
-              threadId={page.thread.id}
-              exposure={readingIdentity}
-            />
+            {placement.kind === 'review-summary' && (
+              <PostHistory
+                className="contents"
+                postId={identity.postId}
+                threadId={page.thread.id}
+                exposure={readingIdentity}
+              />
+            )}
             {children}
           </div>
         )}

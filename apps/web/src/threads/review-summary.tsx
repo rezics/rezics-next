@@ -18,7 +18,7 @@ import {
   type SummaryChange,
   type SummarySelection,
 } from './review-summary-actions';
-import { ReviewSummaryArticle } from './review-summary-article';
+import { SubjectPostArticle } from './subject-post-article';
 
 type Props = { context: CommunityDisplayContext; headingLevel: 2 | 3; onSettled: () => void };
 type Scope = SubjectPublicationScope & { viewerId: string | null };
@@ -261,7 +261,12 @@ function Selection({ scope, context, headingLevel, onSettled, csrf }: Props & { 
           return candidate ? (
             <RevisionArticle {...article} />
           ) : (
-            <ReviewSummaryArticle {...article} headingLevel={headingLevel} translate />
+            <SubjectPostArticle
+              placement={{ kind: 'review-summary' }}
+              {...article}
+              headingLevel={headingLevel}
+              translate
+            />
           );
         }}
       />

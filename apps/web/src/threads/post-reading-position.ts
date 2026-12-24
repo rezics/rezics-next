@@ -214,6 +214,13 @@ export class PostReadingPosition {
     this.pending = null;
     return true;
   }
+  /** Inline outlines have no modal focus release to wait for. */
+  jumpToHeading(position: number) {
+    const target = this.targets.get(position) ?? null;
+    if (!this.live(target)) return null;
+    this.scrollAndFocus(target);
+    return this.isCurrent() ? target : null;
+  }
   choose(position: number) {
     if (!this.isCurrent()) return false;
     this.pending = { kind: 'jump', target: 'heading', position, bookmark: this.opening };

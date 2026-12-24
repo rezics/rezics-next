@@ -77,16 +77,45 @@ export const Home: Story = {
 };
 
 async function pinnedArticle({ canvasElement }: Context) {
-  await waitFor(() => {
-    const article = canvasElement.querySelector('[data-slot="about-post"]');
-    expect(article).toHaveTextContent('the harbour clock strikes thirteen');
-    expect(article).not.toHaveTextContent('A new map of the east quay');
-    expect(article?.querySelector('a[href*="/revisions/"]')).toHaveAttribute(
+  await waitFor(
+    () => {
+      const article = canvasElement.querySelector('[data-slot="about-post"]');
+      expect(article).toHaveTextContent('the harbour clock strikes thirteen');
+      expect(article).not.toHaveTextContent('A new map of the east quay');
+    },
+    { timeout: 15000 },
+  );
+  return within(canvasElement.querySelector<HTMLElement>('[data-slot="about-post"]')!);
+}
+
+export const IntroductionSections: Story = {
+  name: 'Interaction · inspect the introduction and return from a section',
+  tags: ['!dev', 'interaction'],
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const article = await pinnedArticle(context);
+    const details = article.getByRole('button', { name: m.conversation_post_details() });
+    await userEvent.click(details);
+    await expect(article.getByRole('link', { name: m.subject_review_summary_post() })).toHaveAttribute(
       'href',
       `/${getLocale()}/posts/${atlasIntroduction.postId}/revisions/${atlasIntroduction.revisionId}`,
     );
-  }, { timeout: 15000 });
-}
+    await userEvent.keyboard('{Escape}');
+    await expect(details).toHaveFocus();
+    const title = m.book_reader_outline();
+    const outline = within(article.getByRole('navigation', { name: title }));
+    await expect(outline.queryByRole('button', { name: 'The last fold' })).toBeNull();
+    await userEvent.click(outline.getByRole('button', { name: m.book_reader_expand_outline() }));
+    const last = outline.getByRole('button', { name: 'The last fold' });
+    await userEvent.click(last);
+    await expect(article.getByRole('heading', { name: /The last fold/ })).toHaveFocus();
+    await userEvent.tab();
+    await expect(article.getByRole('button', { name: m.post_sections_return() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(last).toHaveFocus();
+  },
+};
 
 export const RetryIntroduction: Story = {
   name: 'Retry the introduction as a visitor',

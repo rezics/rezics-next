@@ -1367,6 +1367,7 @@
   "book_reader_checkpoint_withheld": "Your saved chapter is currently unavailable. The checkpoint is kept.",
   "book_reader_contents": "Contents",
   "book_reader_contents_recovery": "This contents position is retained. Retry reads the same position; First page explicitly restarts this level.",
+  "book_reader_collapse_outline": "Collapse outline",
   "book_reader_expand_outline": "Expand outline",
   "book_reader_outline": "Outline",
   "book_reader_context": "Chapter context",

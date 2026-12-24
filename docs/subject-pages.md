@@ -391,7 +391,15 @@ Read the selected statements from the current Subject and matching catalogue rel
 history. Resolve the language once using the ordinary locale and original-language preferences. An explicit
 Book language choice requires an exact match. Follow the chosen revision even when the discussion has a
 newer head. On every visit the exact Post reader checks disclosure for that reader, publication and the
-Subject link. Posts own the body, byline, licence, media and link to the recorded revision.
+Subject link. Show the complete Post at the width of the Subject column. Keep the large About title and
+place the same question-mark button used for review summaries beside it. Put the date, licence, exact
+**Post and credits** link and available references there. The recorded Post owns attribution. Omit the
+byline, language badge and independent language picker on the Subject. Preserve inline links and media credits.
+
+With two or more disclosed headings, show **Outline** below the title. Preview the first three and let the
+reader expand or collapse a longer outline in place. Keep the article open. A section moves focus to its
+heading below the sticky navigation. The return action there focuses the same outline entry. These headings
+belong to the article and are independent of the work’s contents.
 
 Keep the ordinary introduction while loading. Keep it when no translation matches, the selection is
 ambiguous, the slot is cleared or suppressed, or the revision has been withdrawn. A temporary failure
