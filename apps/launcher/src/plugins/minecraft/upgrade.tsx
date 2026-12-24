@@ -171,9 +171,10 @@ function MinecraftUpgradePanel({
       <h2 id="minecraft-version-change-heading" tabIndex={-1}>
         Change Minecraft version
       </h2>
-      <div className="section-heading">
-        <MetaLine items={[`Current · ${versionLabel(current)}`]} />
-        {(!selection || changed) && (
+      {(!selection || changed) && (
+        <div className="section-heading">
+          <MetaLine items={[`Current · ${versionLabel(current)}`]} />
+
           <Button
             size="sm"
             variant="ghost"
@@ -187,12 +188,13 @@ function MinecraftUpgradePanel({
               setJavaChoice(undefined);
               setWorldChoice(undefined);
               setSelectedWorlds(undefined);
+              document.getElementById('minecraft-version-change-heading')?.focus();
             }}
           >
             Reset to current version
           </Button>
-        )}
-      </div>
+        </div>
+      )}
       <FieldGroup className="max-w-3xl">
         <MinecraftSelectionFields
           api={api}
@@ -209,10 +211,12 @@ function MinecraftUpgradePanel({
           }}
         />
       </FieldGroup>
-      <p className="text-sm text-muted-foreground">
-        Try a separate copy to keep your original worlds and mods intact. Applying a change here backs up worlds and
-        requires an instance without mods or a pack.
-      </p>
+      {changed && (
+        <p className="text-sm text-muted-foreground">
+          Try a separate copy to keep your original worlds and mods intact. Applying a change here backs up worlds and
+          requires an instance without mods or a pack.
+        </p>
+      )}
       {changed && !active && !running && (
         <FieldGroup className="max-w-3xl gap-3">
           <MinecraftJavaChoice
@@ -333,18 +337,22 @@ function MinecraftUpgradePanel({
           </Button>
         ) : (
           <>
-            <Button size="sm" disabled={copyDisabled} onClick={() => void action.run(prepareCopy)}>
-              {copyLabel}
-            </Button>
-            <ConfirmAction
-              label="Apply to this instance"
-              title="Change this instance’s version?"
-              description="Launcher will verify the selected version and back up existing worlds. Minecraft determines which worlds the selected version can open."
-              disabled={applyDisabled}
-              confirm={async () => {
-                if (selection) await start(selection, 'in-place', java);
-              }}
-            />
+            {changed && (
+              <>
+                <Button size="sm" disabled={copyDisabled} onClick={() => void action.run(prepareCopy)}>
+                  {copyLabel}
+                </Button>
+                <ConfirmAction
+                  label="Apply to this instance"
+                  title="Change this instance’s version?"
+                  description="Launcher will verify the selected version and back up existing worlds. Minecraft determines which worlds the selected version can open."
+                  disabled={applyDisabled}
+                  confirm={async () => {
+                    if (selection) await start(selection, 'in-place', java);
+                  }}
+                />
+              </>
+            )}
             {retry && upgrade.selection && upgrade.upgradeMode && (
               <Button
                 size="sm"

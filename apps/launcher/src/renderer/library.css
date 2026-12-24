@@ -948,6 +948,9 @@
   .content {
     padding-block-start: 20px;
   }
+  .game-nav > button {
+    padding-inline: 3px;
+  }
   .game-nav .actions {
     gap: 3px;
   }

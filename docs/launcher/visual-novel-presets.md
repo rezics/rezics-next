@@ -1,6 +1,8 @@
 # Launch presets for visual novels
 
 Open a visual novel. The setup below the title identifies what Play will start, even after a restart.
+The active preset name appears beside **Change setup**, with language and patch details below.
+If the setup is unavailable, choose **Review**. Play stays disabled until the setup is usable.
 Choose **Change setup** or **Launch presets**. **Direct launch** uses the executable and working
 folder in Settings. Play starts there by default. Choose **New preset** to keep another setup for the
 same installation, such as a translation patch or a windowed mode supported by the game.

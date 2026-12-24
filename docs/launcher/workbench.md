@@ -36,6 +36,10 @@ The profile belongs to the local OS user. Do not copy files on sign-in or replac
 remote shelf. A Subject can associate multiple installations with one work. Unlinking it leaves the game,
 mods and saves intact. [Account data and device boundaries](cloud-sync.md)
 
+On a narrow workspace, scroll the game tabs or open **All game sections** at the end of the row.
+The menu lists the same available sections as the tabs, including active game contributions.
+Changing sections keeps the selected tab visible.
+
 ## Extension ownership
 
 The desktop should ship as a useful default collection of features. A player can change one surface or

@@ -71,15 +71,46 @@ function VisualNovelLaunchChoice({ launch, open }: { launch: LaunchState; open: 
   const { active, read } = launch;
   const issue = read.error || read.data?.damaged || active?.issue;
   const name = read.error || read.data?.damaged ? 'Launch presets' : active ? identity(active) : 'Direct launch';
+  if (read.pending)
+    return (
+      <p role="status" className="muted">
+        Checking launch presets…
+      </p>
+    );
+  const known = !read.error && !read.data?.damaged && active;
   return (
-    <Button
-      variant="link"
-      size="sm"
-      className="mt-1 h-auto max-w-full justify-start px-0 text-left whitespace-normal text-[var(--tint)] underline underline-offset-4 wrap-anywhere"
-      onClick={open}
-    >
-      {read.pending ? 'Checking launch presets…' : (issue ? 'Review ' : 'Change setup · ') + name}
-    </Button>
+    <div className="mt-2 grid min-w-0 gap-1 text-sm">
+      <div className="flex flex-wrap items-center gap-x-3">
+        <strong className="wrap-anywhere">
+          <bdi>{known ? known.label : name}</bdi>
+        </strong>
+        <Button
+          variant="link"
+          size="sm"
+          className="h-auto px-0 text-[var(--tint)] underline underline-offset-4"
+          aria-label={(issue ? 'Review ' : 'Change setup · ') + name}
+          onClick={open}
+        >
+          {issue ? 'Review' : 'Change setup'}
+        </Button>
+      </div>
+      {known && (known.language || known.patch) && (
+        <div className="flex flex-wrap gap-x-3 text-xs wrap-anywhere">
+          {known.language && <bdi>{known.language}</bdi>}
+          {known.patch && (
+            <span>
+              <span className="muted">Patch </span>
+              <bdi>{known.patch}</bdi>
+            </span>
+          )}
+        </div>
+      )}
+      {issue && (
+        <p role="status" className="text-xs text-destructive">
+          {known && known.issue ? known.issue : 'Setup unavailable. Review the launch presets before playing.'}
+        </p>
+      )}
+    </div>
   );
 }
 
