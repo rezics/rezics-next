@@ -1,55 +1,51 @@
-import { PatternStory } from '../../page';
+import { PageStory } from '../../page';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { MineFollowingPageView } from '../../../library/mine-following-page';
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import { setLibraryFollowingStoryMode } from '../../../kernel/fake/library-following-story';
 
 const meta = {
-  decorators: [
-    (Story) => (
-      <PatternStory visitor="Signed In" path="/library/following">
-        <Story />
-      </PatternStory>
-    ),
-  ],
   title: 'Library/Following/Following Kind Navigation',
   id: 'pages-library-following-kind-navigation',
-  component: MineFollowingPageView,
   parameters: { layout: 'fullscreen' },
-  args: { page: { signedIn: true, follows: [], next: null, kindUnavailable: true }, kind: 'realm' },
-} satisfies Meta<typeof MineFollowingPageView>;
+} satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+function directory(kind: string, empty = false) {
+  setLibraryFollowingStoryMode(empty ? 'none' : 'kind-windows');
+  return <PageStory visitor="Signed In" path={'/library/following?kind=' + kind} />;
+}
+
 export const EmptyRealm: Story = {
-  args: { page: { signedIn: true, follows: [], next: null }, kind: 'realm' },
+  render: () => directory('realm', true),
 };
 
-export const Unavailable: Story = {};
+export const Unavailable: Story = {
+  name: 'Invalid saved kind',
+  render: () => directory('invalid'),
+};
+
+async function crossSparsePage({ canvasElement }: { canvasElement: HTMLElement }) {
+  const canvas = within(canvasElement);
+  const next = await canvas.findByRole('link', { name: m.library_next_page() });
+  next.focus();
+  await userEvent.keyboard('{Enter}');
+  const previous = await canvas.findByRole('link', { name: m.following_navigation_previous() });
+  await expect(previous).toBeVisible();
+  await expect(canvas.getByText(m.library_following_page_empty())).toBeVisible();
+  await expect(canvas.queryByRole('link', { name: m.library_collections_first_page() })).toBeNull();
+  await expect(canvas.getByRole('link', { name: m.library_next_page() })).toBeVisible();
+  const kinds = canvas.getByRole('navigation', { name: m.following_kind_label() });
+  await expect(kinds.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+}
 
 export const PreviousAvailable: Story = {
-  args: {
-    page: { signedIn: true, follows: [], next: 'opaque/next+' },
-    cursor: 'opaque/current+',
-    kind: 'subject',
-    navigation: {
-      previous: { cursor: null, kind: 'subject' },
-      busy: false,
-      unsettledRemoval: false,
-      move: () => true,
-      removalChanged: () => {},
-    },
-  },
+  render: () => directory('subject'),
+  play: crossSparsePage,
 };
 
 export const SparseZoneContinuation: Story = {
-  args: {
-    page: { signedIn: true, follows: [], next: 'opaque/zone-next+' },
-    cursor: 'opaque/zone-current+',
-    kind: 'zone',
-    navigation: {
-      previous: { cursor: null, kind: 'zone' },
-      busy: false,
-      unsettledRemoval: false,
-      move: () => true,
-      removalChanged: () => {},
-    },
-  },
+  render: () => directory('zone'),
+  play: crossSparsePage,
 };

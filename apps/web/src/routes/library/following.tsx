@@ -10,14 +10,18 @@ import { followingHeading } from '../../library/following-kind-navigation/labels
 
 export const Route = createFileRoute('/library/following')({
   beforeLoad: requireSignedIn,
+  staticData: { readingWindowSearch: /^(kind|cursor)$/ },
   validateSearch: (search: Record<string, unknown>) => ({
     ...(search.cursor === undefined ? {} : { cursor: search.cursor as string }),
     ...(search.kind === undefined ? {} : { kind: typeof search.kind === 'string' ? search.kind : 'invalid' }),
   }),
   loaderDeps: ({ search }) => ({ cursor: search.cursor, kind: search.kind }),
   loader: async ({ deps }) => {
+    // One browser read owns the cursor. Replaying a loader here replaces the just-admitted
+    // response and retires the path back to the previous page.
+    if (typeof document !== 'undefined') return null;
     const read = await readMineFollowingForViewer({ data: { cursor: deps.cursor, kind: deps.kind } });
-    if (typeof document !== 'undefined' || !read.page.follows.some((row) => !row.target)) return read;
+    if (!read.page.follows.some((row) => !row.target)) return read;
     // The document may show unavailable rows. Only a current private read supplies their command operands.
     return {
       ...read,

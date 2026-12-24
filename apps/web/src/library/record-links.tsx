@@ -2,7 +2,7 @@ import { Menu } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ChevronDownIcon, EyeIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { cn } from '@rezics/ui/utils';
+import { LibraryKinds, libraryKindLink } from './library-kinds';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { audienceLabel, type RecordAudience } from './record-audience';
@@ -120,14 +120,11 @@ export function RecordFilters({ selection, children }: { selection: RecordSelect
 
 export function RecordKinds({ selection }: { selection: RecordSelection }) {
   return (
-    <nav className="flex flex-wrap gap-1 border-b border-border pb-2" aria-label={m.library_records()}>
+    <LibraryKinds label={m.library_records()}>
       {recordKinds.map((kind) => (
         <a
           key={kind}
-          className={cn(
-            'ui-control inline-flex items-center rounded-md px-2 sm:px-3 text-sm hover:bg-muted',
-            kind === selection.kind ? 'bg-muted font-medium' : 'text-muted-foreground',
-          )}
+          className={libraryKindLink}
           aria-current={kind === selection.kind ? 'page' : undefined}
           href={recordHref(getLocale(), {
             kind,
@@ -138,6 +135,6 @@ export function RecordKinds({ selection }: { selection: RecordSelection }) {
           {recordKindLabel(kind)}
         </a>
       ))}
-    </nav>
+    </LibraryKinds>
   );
 }

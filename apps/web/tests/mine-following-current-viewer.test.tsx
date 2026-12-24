@@ -590,9 +590,9 @@ test('the mounted default Following composition retires viewer, cursor and row l
     expect(host.querySelector('[data-slot="list-row"]')).toBeNull();
     expect(host.textContent).toContain(m.library_follow_removed());
     expect(host.textContent).toContain(m.library_following_page_empty());
-    expect(host.querySelector('[data-slot="empty-state"] a')?.getAttribute('href')).toBe('/en/search');
+    expect(host.querySelector('[data-slot="empty-state"] a')).toBeNull();
     const more = [...host.querySelectorAll<HTMLAnchorElement>('nav a')].find(
-      (link) => link.textContent === m.library_collection_more(),
+      (link) => link.textContent === m.library_next_page(),
     );
     expect(new URL(more!.href).searchParams.get('cursor')).toBe('bounded-more');
     await act(async () => {
@@ -743,7 +743,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
   const link = (label: string) =>
     [...host.querySelectorAll<HTMLAnchorElement>('nav a')].find((item) => item.textContent === label);
   const previousLink = () => link(m.following_navigation_previous());
-  const next = () => link(m.library_collection_more());
+  const next = () => link(m.library_next_page());
   const expectPageEmpty = () => {
     expect(host.querySelector('[data-slot="list-row"]')).toBeNull();
     expect(host.textContent).toContain(m.library_following_page_empty());
@@ -901,7 +901,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     expect(router.state.location.search).toEqual({ cursor: 'expired/page+' });
     const oldRestart = restart()!;
     const oldNext = [...host.querySelectorAll<HTMLAnchorElement>('nav a')].find(
-      (link) => link.textContent === m.library_collection_more(),
+      (link) => link.textContent === m.library_next_page(),
     )!;
     expect(new URL(oldNext.href).searchParams.get('cursor')).toBe('bounded/next+');
     await remove();
@@ -961,7 +961,7 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     const pendingRemoval = writes.at(-1)!;
     const beforeBlockedMove = reads.length;
     const blockedNext = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === m.library_collection_more(),
+      (button) => button.textContent === m.library_next_page(),
     )!;
     const blockedKind = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent === m.following_kind_subject(),
@@ -1037,10 +1037,11 @@ test('Following recovery stays page-local through terminal pages, last-row remov
     const returnedSecond = loaded('B', 'subject-next', 'Subject sparse window', 'subject-third', 'subject');
     returnedSecond.page.follows = [];
     await settle(reads.at(-1)!, returnedSecond);
-    expect(new URL(restart()!.href).searchParams.has('cursor')).toBe(false);
+    expect(restart()).toBeUndefined();
+    expect(new URL(previousLink()!.href).searchParams.has('cursor')).toBe(false);
 
     await act(async () => {
-      restart()!.click();
+      previousLink()!.click();
       await tick();
     });
     expect(router.state.location.search).toEqual({ kind: 'subject' });

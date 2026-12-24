@@ -290,7 +290,7 @@ nativeTest(
     await browserExpect(page).toHaveURL(manageUrl);
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
 
-    await page.getByRole('link', { name: m.library_collection_more({}, en), exact: true }).click();
+    await page.getByRole('link', { name: m.library_next_page({}, en), exact: true }).click();
     await page.waitForURL((url) => url.searchParams.get('kind') === 'realm' && url.searchParams.has('cursor'));
     const followingUrl = new URL(page.url());
     const cursor = followingUrl.searchParams.get('cursor');

@@ -47,6 +47,8 @@ export function FollowingPageTools({
     [disabled, label, scopeLabel, view.query],
   );
   const inHeader = useRegisterHeaderSearchPreset(preset);
+  const sortable = total > 1;
+  if (inHeader && !sortable && !view.query && view.order === 'original') return null;
   return (
     <div className={inHeader ? 'flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1' : 'min-w-0 space-y-2'}>
       <div className={inHeader ? 'order-last ms-auto min-w-0' : 'flex min-w-0 flex-wrap items-center gap-2'}>
@@ -66,17 +68,19 @@ export function FollowingPageTools({
             onChange={(event) => change({ ...view, query: event.currentTarget.value })}
           />
         )}
-        <PageOrderSelect
-          compact
-          label={m.rw_collections_page_order()}
-          value={view.order}
-          orders={[
-            { value: 'original', label: m.rw_collections_original() },
-            { value: 'title', label: m.subject_credit_name_asc() },
-            { value: 'title-desc', label: m.subject_credit_name_desc() },
-          ]}
-          onChange={(order) => change({ ...view, order })}
-        />
+        {sortable && (
+          <PageOrderSelect
+            compact
+            label={m.rw_collections_page_order()}
+            value={view.order}
+            orders={[
+              { value: 'original', label: m.rw_collections_original() },
+              { value: 'title', label: m.subject_credit_name_asc() },
+              { value: 'title-desc', label: m.subject_credit_name_desc() },
+            ]}
+            onChange={(order) => change({ ...view, order })}
+          />
+        )}
       </div>
       {view.query || view.order !== 'original' ? (
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 text-sm">

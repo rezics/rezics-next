@@ -1,3 +1,4 @@
+import { FollowingDirectoryLinks } from './following-kind-navigation/directory';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { followingKindLabel } from './following-kind-navigation/labels';
 import type { FollowingKind } from './following-kind-navigation/address';
@@ -139,7 +140,7 @@ export function CurrentViewerMineFollowingPage({
   kind = 'all',
   invalidAddress = false,
 }: {
-  initial: MineFollowingRead;
+  initial: MineFollowingRead | null;
   cursor?: string | undefined;
   invalidAddress?: boolean;
   kind?: FollowingKind;
@@ -153,7 +154,7 @@ export function CurrentViewerMineFollowingPage({
   const origin = useHistoryCurrentOrigin(
     originAddress,
     followingOperations,
-    initial.page.signedIn ? initial.subject : null,
+    initial?.page.signedIn ? initial.subject : null,
   );
   const current = () => address.isCurrent() && origin.current(0);
   const options = mineFollowingQuery(
@@ -177,7 +178,8 @@ export function CurrentViewerMineFollowingPage({
         !!origin.subject &&
         origin.allowed[0] === true &&
         address.isCurrent(),
-      ...(!addressInvalid &&
+      ...(initial &&
+      !addressInvalid &&
       origin.seed &&
       origin.subject &&
       matches(initial, origin.subject, address.cursor, locale, kind)
@@ -194,12 +196,6 @@ export function CurrentViewerMineFollowingPage({
     (value) =>
       !!value && !!origin.subject && matches(value as MineFollowingRead, origin.subject, address.cursor, locale, kind),
   );
-  const previousLoader = useRef(initial);
-  useEffect(() => {
-    if (previousLoader.current === initial) return;
-    previousLoader.current = initial;
-    if (current()) void read.refetch();
-  }, [initial, read.refetch, origin.lifetime(0)]);
   const page =
     !addressInvalid &&
     read.data &&
@@ -695,7 +691,9 @@ function MineFollowingPageState({
     if (navigation?.focusId === undefined || focusedMovement.current === navigation.focusId || !origin.isCurrent())
       return;
     focusedMovement.current = navigation.focusId;
-    listHeading.current?.focus();
+    const active = document.activeElement;
+    if (active === document.body || active === article.current?.closest('main#main-content'))
+      listHeading.current?.focus();
   }, [navigation?.focusId]);
   const restart = !addressRejected && (!!cursor || !!page.cursorReset || removed);
   const firstPageEmpty = !restart && !page.next;
@@ -884,12 +882,14 @@ function MineFollowingPageState({
                           const focused = document.activeElement;
                           if (
                             focused === document.body ||
-                            focused?.closest<HTMLElement>('[data-follow-target]')?.dataset.followTarget === follow.targetId ||
+                            focused?.closest<HTMLElement>('[data-follow-target]')?.dataset.followTarget ===
+                              follow.targetId ||
                             (selected && focused?.closest('#following-inspection'))
                           ) {
                             const index = displayed.indexOf(row);
                             const neighbor = displayed[index + 1] ?? displayed[index - 1];
-                            const trigger = neighbor && followingReturnTrigger(article.current, neighbor.follow.targetId);
+                            const trigger =
+                              neighbor && followingReturnTrigger(article.current, neighbor.follow.targetId);
                             (trigger || listHeading.current)?.focus();
                           }
                           setFollows((items) => items.filter((item) => item.targetId !== follow.targetId));
@@ -916,9 +916,13 @@ function MineFollowingPageState({
               : m.following_empty_kind({ kind: followingKindLabel(kind) })
         }
         actions={
-          <a href={`/${locale}/search`} className={buttonVariants({ variant: 'outline' })}>
-            {m.search_heading()}
-          </a>
+          nextCursor || navigationDisabled ? null : kind !== 'all' && kind !== 'realm_category' ? (
+            <FollowingDirectoryLinks kind={kind} locale={locale} />
+          ) : (
+            <a href={`/${locale}/search`} className={buttonVariants({ variant: 'outline' })}>
+              {m.search_heading()}
+            </a>
+          )
         }
       />
     ) : null;
@@ -927,7 +931,9 @@ function MineFollowingPageState({
       <Exposure operation="follow.list">
         <nav
           aria-label={m.library_following_heading()}
-          className="flex flex-wrap items-center gap-3"
+          className={
+            active.length ? 'flex flex-wrap items-center gap-2' : 'flex flex-wrap items-center justify-center gap-2'
+          }
           aria-busy={navigation?.busy || undefined}
         >
           {navigation?.previous ? (
@@ -938,6 +944,7 @@ function MineFollowingPageState({
             ) : (
               <Link
                 to="/library/following"
+                preload={false}
                 search={{
                   ...(navigation.previous.cursor === null ? {} : { cursor: navigation.previous.cursor }),
                   ...(navigation.previous.kind === 'all' ? {} : { kind: navigation.previous.kind }),
@@ -952,20 +959,21 @@ function MineFollowingPageState({
           {nextCursor ? (
             navigationDisabled ? (
               <Button className="ui-control" disabled>
-                {m.library_collection_more()}
+                {m.library_next_page()}
               </Button>
             ) : (
               <Link
                 to="/library/following"
+                preload={false}
                 search={{ cursor: nextCursor, ...(kind === 'all' ? {} : { kind }) }}
                 onClick={(event) => navigate(event, { cursor: nextCursor, kind }, 'next')}
                 className={buttonVariants({ variant: 'default' })}
               >
-                {m.library_collection_more()}
+                {m.library_next_page()}
               </Link>
             )
           ) : null}
-          {restart ? (
+          {restart && navigation?.previous?.cursor !== null ? (
             navigationDisabled ? (
               <Button className="ui-control" variant="outline" disabled>
                 {m.library_collections_first_page()}
@@ -973,6 +981,7 @@ function MineFollowingPageState({
             ) : (
               <Link
                 to="/library/following"
+                preload={false}
                 search={kind === 'all' ? {} : { kind }}
                 onClick={(event) => navigate(event, { cursor: null, kind }, 'first')}
                 className={buttonVariants({ variant: 'outline' })}
@@ -1016,6 +1025,7 @@ function MineFollowingPageState({
       windowNavigation={windowNavigation}
       inspection={inspection}
       locale={locale}
+      showDirectory={active.length > 0}
       showLinks={page.signedIn && !page.forbidden && !addressRejected && !status && !navigationDisabled}
     />
   );
