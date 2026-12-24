@@ -58,7 +58,7 @@ function FootprintRoute() {
       address={address}
       data={loaded}
       navigate={(search) => navigate({ search, replace: true })}
-      reload={() => router.invalidate()}
+      reload={() => router.invalidate({ sync: true })}
     />
   );
 }

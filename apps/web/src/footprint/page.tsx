@@ -33,7 +33,7 @@ type Loaded = Extract<FootprintLoad, { kind: 'ready' }>;
 type Entry = Loaded['page']['entries'][number];
 type Correction = { id: string; previousRevision: number; focus: boolean };
 // Restarting the timeline replaces its route. Carry only the locator into that exact session and entry.
-const restarts = new WeakMap<object, { key: string; correction: Correction }>();
+const restarts = new WeakMap<object, { key: string; correction?: Correction; heading?: string }>();
 type Selection = Partial<Record<SubjectRole, ProgressPickerSubject>>;
 const label = (role: SubjectRole) => {
   switch (role) {
@@ -199,7 +199,7 @@ function RecordForm({
               <Input
                 type="datetime-local"
                 name="startedAt"
-                step="1"
+                step="0.001"
                 required
                 defaultValue={local(current?.startedAt)}
                 disabled={busy}
@@ -210,7 +210,7 @@ function RecordForm({
               <Input
                 type="datetime-local"
                 name="endedAt"
-                step="1"
+                step="0.001"
                 required
                 defaultValue={local(current?.endedAt)}
                 disabled={busy}
@@ -385,7 +385,12 @@ function SteamLookup({
           Steam App ID
           <Input name="appId" inputMode="numeric" pattern="[1-9][0-9]{0,9}" required disabled={pending || disabled} />
         </label>
-        <Button type="submit" variant="outline" className="ui-control justify-self-start" disabled={pending || disabled}>
+        <Button
+          type="submit"
+          variant="outline"
+          className="ui-control justify-self-start"
+          disabled={pending || disabled}
+        >
           {m.footprint_lookup_steam()}
         </Button>
       </form>
@@ -414,7 +419,7 @@ function DeleteRecord({ busy, onDelete }: { busy: boolean; onDelete: () => void 
   const [confirm, setConfirm] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-2">
+    <div className="contents">
       <Button
         ref={trigger}
         type="button"
@@ -487,11 +492,17 @@ export function FootprintPage({
   const session = sessionStateSnapshot(client);
   const [correction, setCorrection] = useState<Correction | undefined>(() => {
     const restart = session && restarts.get(session);
-    return restart && restart.key === router.history.location.state.__TSR_key ? { ...restart.correction } : undefined;
+    return restart?.correction && restart.key === router.history.location.state.__TSR_key
+      ? { ...restart.correction }
+      : undefined;
   });
   useLayoutEffect(() => {
-    if (session) restarts.delete(session);
-  }, [session]);
+    if (!session) return;
+    const restart = restarts.get(session);
+    restarts.delete(session);
+    if (restart?.heading && restart.key === router.history.location.state.__TSR_key)
+      document.getElementById(restart.heading)?.focus();
+  }, [session, router]);
   const timeline = useRef<HTMLHeadingElement>(null);
   const correctedRow = useRef<HTMLLIElement>(null);
   const correctedEdit = useRef<HTMLButtonElement>(null);
@@ -536,6 +547,7 @@ export function FootprintPage({
   const filtered =
     address.progressSessionId || address.fromDay || address.beforeDay || subjectRoles.some((role) => address[role]);
   const dates = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
+  const recorded = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' });
   function closeEditor() {
     setEditor(null);
     if (address.add) void navigate({ ...address, add: undefined });
@@ -565,7 +577,9 @@ export function FootprintPage({
     setIntent({ command, key });
     setFailure(null);
     const locator =
-      command.action === 'replace' ? { id: command.id, previousRevision: command.body.revision, focus: true } : undefined;
+      command.action === 'replace'
+        ? { id: command.id, previousRevision: command.body.revision, focus: true }
+        : undefined;
     const interrupt = () => {
       if (locator) locator.focus = false;
     };
@@ -590,7 +604,13 @@ export function FootprintPage({
         if (address.add || (provider ? address.providerCursor : address.cursor)) {
           const next = afterFootprintWrite(address, provider);
           let stop: (() => void) | undefined;
-          if (locator && session) {
+          const heading =
+            command.action === 'retire'
+              ? 'footprint-timeline'
+              : command.action === 'remove-provider'
+                ? 'footprint-providers'
+                : undefined;
+          if ((locator || heading) && session) {
             stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
               stop?.();
               const destination = toLocation.state.__TSR_key;
@@ -601,7 +621,11 @@ export function FootprintPage({
                 fromLocation?.pathname === toLocation.pathname &&
                 JSON.stringify(footprintAddress(toLocation.search)) === JSON.stringify(footprintAddress(next))
               )
-                restarts.set(session, { key: destination, correction: locator });
+                restarts.set(session, {
+                  key: destination,
+                  ...(locator ? { correction: locator } : {}),
+                  ...(heading ? { heading } : {}),
+                });
             });
           }
           try {
@@ -653,7 +677,7 @@ export function FootprintPage({
   }
 
   return (
-    <div className="mx-auto w-full min-w-0 max-w-4xl space-y-5 pb-8 wrap-anywhere">
+    <div className="mx-auto w-full min-w-0 max-w-4xl space-y-3 pb-8 wrap-anywhere">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="space-y-1">
           <PageHeading>{m.footprint_title()}</PageHeading>
@@ -720,9 +744,9 @@ export function FootprintPage({
           )}
         </div>
       )}
-      <div className="space-y-2 border-b pb-3">
+      <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
         {filtered && (
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             {subjectRoles.map((role) => {
               const id = address[role];
               return (
@@ -734,7 +758,10 @@ export function FootprintPage({
               );
             })}
             {address.targetId && (
-              <a className="ui-control inline-flex items-center underline underline-offset-4" href="#footprint-providers">
+              <a
+                className="ui-control inline-flex items-center underline underline-offset-4"
+                href="#footprint-providers"
+              >
                 {m.footprint_provider_totals()}
               </a>
             )}
@@ -770,7 +797,7 @@ export function FootprintPage({
             </Button>
           </div>
         )}
-        <details className="space-y-3">
+        <details className="min-w-0 space-y-3 open:basis-full">
           <NativeDisclosureSummary className="ui-control cursor-pointer content-center rounded-sm text-sm font-medium">
             {m.footprint_filters()}
           </NativeDisclosureSummary>
@@ -791,30 +818,42 @@ export function FootprintPage({
             </Button>
           </form>
         </details>
+        {data.totals?.length !== 0 && (
+          <section className="min-w-0 has-[details[open]]:basis-full" aria-labelledby="footprint-totals">
+            <details open={data.totals === null}>
+              <NativeDisclosureSummary
+                id="footprint-totals"
+                className="ui-control cursor-pointer content-center text-sm font-medium"
+              >
+                {address.fromDay && address.beforeDay ? m.footprint_selected_time() : m.footprint_all_time()}
+              </NativeDisclosureSummary>
+              {data.totals === null ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {m.footprint_totals_unavailable()}
+                </p>
+              ) : (
+                <ul className="flex flex-wrap gap-x-10 gap-y-3">
+                  {data.totals.map((total) => (
+                    <li key={total.measurement} className="min-w-0 space-y-1">
+                      <div className="text-sm text-muted-foreground">
+                        {total.measurement === 'reported' ? m.footprint_reported() : m.footprint_process()}
+                      </div>
+                      <strong className="text-xl font-semibold leading-tight tabular-nums">
+                        {total.measuredEntries === '0' ? m.footprint_unknown_duration() : duration(total.seconds)}
+                      </strong>
+                      {total.entries !== total.measuredEntries && (
+                        <p className="text-sm text-muted-foreground">
+                          {m.footprint_measured({ measured: total.measuredEntries, count: total.entries })}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>{' '}
+          </section>
+        )}
       </div>
-      {data.totals?.length !== 0 && (
-        <section className="space-y-3" aria-labelledby="footprint-totals">
-          <h2 id="footprint-totals" className="text-sm font-medium text-muted-foreground">
-            {address.fromDay && address.beforeDay ? m.footprint_selected_time() : m.footprint_all_time()}
-          </h2>
-          {data.totals === null ? (
-            <p>{m.footprint_unavailable()}</p>
-          ) : (
-            <ul className="flex flex-wrap gap-x-10 gap-y-3">
-              {data.totals.map((total) => (
-                <li key={total.measurement} className="min-w-0 space-y-1">
-                  <div className="text-sm text-muted-foreground">
-                    {total.measurement === 'reported' ? m.footprint_reported() : m.footprint_process()}
-                  </div>
-                  <strong className="text-xl font-semibold leading-tight tabular-nums">
-                    {total.measuredEntries === '0' ? m.footprint_unknown_duration() : duration(total.seconds)}
-                  </strong>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      )}
       <section className="space-y-2 border-t pt-4" aria-labelledby="footprint-timeline">
         <h2
           ref={timeline}
@@ -856,27 +895,36 @@ export function FootprintPage({
                   tabIndex={entry === corrected ? -1 : undefined}
                   aria-describedby={entry === corrected && !entry.targetId ? messageId : undefined}
                   className={
-                    'grid min-w-0 gap-x-4 gap-y-1 py-3 sm:grid-cols-[minmax(0,1fr)_fit-content(50%)]' +
+                    'grid min-w-0 gap-x-4 gap-y-1 py-3 grid-cols-[minmax(0,1fr)_fit-content(44%)]' +
                     (entry === corrected ? ' bg-muted/50' : '')
                   }
                 >
-                  <div className="min-w-0 space-y-1 sm:row-span-2">
-                    {entry.targetId ? (
-                      <Link
-                        to="/subjects/$id"
-                        params={{ id: entry.targetId }}
-                        className="rounded-sm font-semibold underline-offset-4 hover:underline focus-visible:underline"
-                      >
-                        {titles[entry.targetId] || m.footprint_unknown_subject()}
-                      </Link>
-                    ) : (
-                      <strong className="text-muted-foreground">{m.footprint_unknown_subject()}</strong>
-                    )}
-                    <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  <div className="contents sm:row-span-2 sm:block sm:min-w-0 sm:space-y-1">
+                    <h4 className="font-semibold">
+                      {entry.targetId ? (
+                        <Link
+                          to="/subjects/$id"
+                          params={{ id: entry.targetId }}
+                          className="rounded-sm font-semibold underline-offset-4 hover:underline focus-visible:underline"
+                        >
+                          {titles[entry.targetId] || m.footprint_unknown_subject()}
+                        </Link>
+                      ) : (
+                        <strong className="text-muted-foreground">{m.footprint_unknown_subject()}</strong>
+                      )}
+                    </h4>
+                    <p className="col-span-full flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
                       <OccurrenceTime entry={entry} />
                       {entry.measurement === 'process_elapsed' ? m.footprint_process() : m.footprint_reported()}
                     </p>
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm empty:hidden">
+                    {(!entry.startedAt || !entry.targetId) && (
+                      <p className="col-span-full text-sm text-muted-foreground">
+                        <time dateTime={entry.recordedAt}>
+                          {m.footprint_recorded_at({ time: recorded.format(new Date(entry.recordedAt)) + ' UTC' })}
+                        </time>
+                      </p>
+                    )}
+                    <div className="col-span-full flex flex-wrap gap-x-3 gap-y-1 text-sm empty:hidden">
                       {entry.progressSessionId && !address.progressSessionId && (
                         <Link
                           to="/library/progress/$id"
@@ -889,7 +937,8 @@ export function FootprintPage({
                       {subjectRoles.slice(1).map((role) => {
                         const id = entry[role];
                         return (
-                          id && address[role] !== id && (
+                          id &&
+                          address[role] !== id && (
                             <Link
                               key={role}
                               to="/my/footprints"
@@ -910,13 +959,13 @@ export function FootprintPage({
                       })}
                     </div>
                   </div>
-                  <p className="font-medium tabular-nums sm:text-end">
+                  <p className="col-start-2 row-start-1 text-end font-medium tabular-nums">
                     {entry.durationSeconds === undefined
                       ? m.footprint_unknown_duration()
                       : duration(entry.durationSeconds)}
                   </p>
                   {csrfToken && (
-                    <div className="flex min-w-0 flex-wrap items-start gap-1 sm:col-start-2 sm:justify-end">
+                    <div className="flex min-w-0 flex-wrap items-start col-span-full gap-1 sm:col-span-1 sm:col-start-2 sm:justify-end">
                       {entry.targetId && (
                         <Button
                           ref={entry === corrected ? correctedEdit : undefined}
@@ -978,7 +1027,7 @@ export function FootprintPage({
             {m.footprint_provider_totals()}
           </h2>
           {!data.providers ? (
-            <p>{m.footprint_unavailable()}</p>
+            <p role="status">{m.footprint_totals_unavailable()}</p>
           ) : !data.providers.observations.length ? (
             <p className="text-sm text-muted-foreground">{m.footprint_empty()}</p>
           ) : (
