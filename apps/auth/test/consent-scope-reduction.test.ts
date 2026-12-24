@@ -3,7 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { approvedScopes, type Consent } from '../src/consent';
 import { permissionDescription, permissionRemovalLabel } from '../src/permission-description';
-import { Permission, RemovablePermission, RequestedPermission } from '../src/permission-view';
+import { ConnectedPermissions } from '../src/connected-permissions';
+import { Permission, RequestedPermission } from '../src/permission-view';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 import {
   createConsentReduction,
@@ -255,7 +256,15 @@ test('Approval and removal explain exact native capabilities without changing re
     expect(permissionRemovalLabel(unknown)).toBe(`Remove: Unrecognized permission (${unknown})`);
     expect(permissionRemovalLabel(otherUnknown)).toBe(`Remove: Unrecognized permission (${otherUnknown})`);
     expect(permissionRemovalLabel('subject:read')).toBe('Remove: Read catalogue entries (subject:read)');
-    const removal = renderToStaticMarkup(createElement(RemovablePermission, { scope: unknown, onRemove: () => {} }));
+    const removal = renderToStaticMarkup(
+      createElement(ConnectedPermissions, {
+        scopes: [unknown, otherUnknown],
+        label: 'Permissions to keep',
+        action: { kind: 'remove', select: () => {} },
+      }),
+    );
+    expect(removal).toContain('2 unrecognized permissions');
+    expect(removal).toContain('aria-label="Remove: Unrecognized permission (&lt;custom:permission&gt;)"');
     expect(removal).toContain(`aria-label="Remove: Unrecognized permission (${unknown})"`);
     expect(removal).toContain('aria-describedby=');
     expect(removal).toContain(`>${unknown}</code>`);

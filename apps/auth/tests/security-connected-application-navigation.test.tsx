@@ -109,7 +109,7 @@ function consentSection(): HTMLElement | null {
 function findButton(label: string): HTMLButtonElement | null {
   return (
     [...(consentSection()?.querySelectorAll<HTMLButtonElement>('button') ?? [])].find(
-      (candidate) => candidate.textContent?.trim() === label,
+      (candidate) => (candidate.getAttribute('aria-label') ?? candidate.textContent?.trim()) === label,
     ) ?? null
   );
 }
@@ -190,6 +190,42 @@ test('current reload keeps accepted history and backward navigation uses exact c
   expect(readCalls.map(({ cursor }) => cursor)).toEqual([undefined, nextCursor, nextCursor, undefined]);
   expect(findButton(m.auth_inventory_previous())).toBeNull();
   expect(fetchCalls.filter(({ path, method }) => path === '/consent' && method === 'POST')).toEqual([]);
+});
+
+test('unnamed applications keep their own permission, review target and focus through a cancelled draft', async () => {
+  const apps = ['sync-client', 'catalogue-client'].map((id) => ({
+    ...consent(id, '', ['access:grant', 'gate:any', 'gate:vault']),
+    display_name: null,
+  }));
+  await mount(sourceFor(() => ready(apps)));
+  const section = consentSection()!;
+  expect([...section.querySelectorAll('h3')].map((heading) => heading.textContent)).toEqual([
+    expect.stringContaining('sync-client'),
+    expect.stringContaining('catalogue-client'),
+  ]);
+  const controls = [...section.querySelectorAll<HTMLButtonElement>('[data-review-client]')];
+  expect(controls.map((button) => button.getAttribute('aria-label'))).toEqual([
+    expect.stringContaining('sync-client'),
+    expect.stringContaining('sync-client'),
+    expect.stringContaining('catalogue-client'),
+    expect.stringContaining('catalogue-client'),
+  ]);
+  await flush(() => controls[2]!.click());
+  const draft = section.querySelector('fieldset')!;
+  expect(draft.querySelector('legend')?.textContent).toContain('catalogue-client');
+  await flush(() => draft.querySelector<HTMLButtonElement>('button[data-review-scope="gate:any"]')!.click());
+  expect(document.activeElement?.getAttribute('aria-label')).toContain('gate:any');
+  await flush(() => click(m.auth_inventory_review_removal()));
+  expect([...draft.querySelectorAll('code')].map((node) => node.textContent)).toEqual([
+    'access:grant',
+    'gate:vault',
+    'gate:any',
+  ]);
+  expect(draft.textContent?.split(m.auth_connected_unrecognized_detail())).toHaveLength(2);
+  await flush(() => click(m.auth_inventory_cancel()));
+  expect(document.activeElement?.getAttribute('aria-label')).toBe(controls[2]!.getAttribute('aria-label'));
+  expect(readCalls).toHaveLength(1);
+  expect(fetchCalls).toEqual([]);
 });
 
 test('removing sign-in-only access keeps the session and rechecks just the current permissions page', async () => {

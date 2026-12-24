@@ -30,6 +30,33 @@ const identitySource = async () => ({
   email: 'reader@example.test',
 });
 
+// Keep the same anonymous mix in the read-only and editable journeys.
+function unnamed(client_id: string, granted: string[]): GrantedConsent {
+  return { ...consent, client_id, display_name: null, granted, status: granted.length ? 'current' : 'inactive' };
+}
+const anonymous = [
+  unnamed('archived-mobile', []),
+  unnamed('account-tools', ['account:manage', 'account:update', 'organization:membership']),
+  unnamed('access-console', ['access:grant', 'gate:any', 'gate:vault']),
+  unnamed('reader-web', ['openid']),
+];
+const readOnlyAccess = inventory(() => anonymous.map((app) => ({ ...app, reducible: false })));
+const editableAccess = inventory(() => anonymous);
+export const UnnamedApplications = {
+  render: () => (
+    <AuthStory>
+      <SecurityPage initial={initial} identitySource={identitySource} inventorySource={readOnlyAccess} />
+    </AuthStory>
+  ),
+};
+export const ReviewUnnamedApplications = {
+  render: () => (
+    <AuthStory grants={anonymous}>
+      <SecurityPage initial={initial} identitySource={identitySource} inventorySource={editableAccess} />
+    </AuthStory>
+  ),
+};
+
 async function expectAuthPage(canvas: HTMLElement, heading = m.auth_security_heading()) {
   const main = await waitFor(() => canvas.querySelector('main'));
   if (canvas.querySelectorAll('main, [role="main"]').length !== 1)
@@ -159,8 +186,7 @@ export const Restricted = {
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await expectAuthPage(canvasElement);
     await waitFor(() => canvasElement.textContent?.includes(m.auth_inventory_consent_pending()));
-    if (button(canvasElement, m.auth_inventory_review_named({ name: 'Reading companion' })))
-      throw new Error('Restricted grants are read-only');
+    if (canvasElement.querySelector('[data-review-client]')) throw new Error('Restricted grants are read-only');
   },
 };
 export const DeletionPreflight = {
@@ -184,7 +210,7 @@ export const DeletionPreflight = {
     await waitFor(() =>
       [...canvasElement.querySelectorAll('code')].some((code) => code.textContent === '<unknown:permission>'),
     );
-    await waitFor(() => canvasElement.textContent?.includes(m.auth_permission_description_unknown_detail()));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_connected_unrecognized_detail()));
     if (canvasElement.querySelector('unknown\\:permission')) throw new Error('Unknown tokens must render as text');
     if (
       button(canvasElement, m.auth_inventory_review_named({ name: 'Reading companion' })) ||

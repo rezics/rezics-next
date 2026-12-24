@@ -97,10 +97,14 @@ function Review({ mode }: { mode: Mode }) {
 export const MiddleBackward = {
   render: () => <Review mode="pages" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
-    (await waitFor(() => button(canvasElement, m.auth_inventory_next())))!.click();
-    (await waitFor(() => button(canvasElement, m.auth_inventory_next())))!.click();
-    (await waitFor(() => button(canvasElement, m.auth_inventory_previous())))!.click();
-    await waitFor(() => canvasElement.textContent?.includes('Long translated application label'));
+    const connections = await waitFor(() => canvasElement.querySelector<HTMLElement>('#connections'));
+    const middle = () => connections.textContent?.includes('Long translated application label');
+    (await waitFor(() => button(connections, m.auth_inventory_next()))).click();
+    await waitFor(middle);
+    (await waitFor(() => button(connections, m.auth_inventory_next()))).click();
+    await waitFor(() => connections.textContent?.includes('Archived catalogue'));
+    (await waitFor(() => button(connections, m.auth_inventory_previous()))).click();
+    await waitFor(middle);
   },
 };
 

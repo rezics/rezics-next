@@ -3,7 +3,7 @@ import { AUTH_PAGE_OPERATION_CLIENT_ID, AUTH_PAGE_OPERATION_SCOPES } from '@rezi
 import { AuthShell } from '../../frame';
 import { operationKeyFor, storePendingOrganizationHandle, type AccountSessionResult } from '../../account-operations';
 import { storePendingAccountOperationStepUp } from '../../account-operation-step-up';
-import type { InventoryPage, InventoryView } from '../../security-inventory';
+import type { GrantedConsent, InventoryPage, InventoryView } from '../../security-inventory';
 import type { InventorySource } from '../../security-inventory-view';
 
 export const storyAccount = 'story-account';
@@ -83,15 +83,25 @@ type Mode =
   | 'approval-pending'
   | 'execution-pending'
   | 'last-credential';
+const defaultGrants = [
+  {
+    client_id: 'third-party',
+    display_name: 'Reading companion',
+    granted: ['openid', 'offline_access', 'subject:read'],
+  },
+];
+
 /** Story-only HTTP responses. These are presentation fixtures, not native outcome evidence. */
 export function AuthStory({
   children,
   mode = 'success',
+  grants = defaultGrants,
   returning,
   returningSubmitted,
 }: {
   children: ReactNode;
   mode?: Mode;
+  grants?: Pick<GrantedConsent, 'client_id' | 'display_name' | 'granted'>[];
   returning?: 'delete' | 'organization';
   returningSubmitted?: boolean;
 }) {
@@ -125,13 +135,14 @@ export function AuthStory({
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
       const path = url.pathname;
-      if (path === '/consent/third-party')
+      const grant = grants.find((candidate) => path === '/consent/' + encodeURIComponent(candidate.client_id));
+      if (grant)
         return Response.json({
-          client_id: 'third-party',
-          display_name: 'Reading companion',
-          scopes: ['openid', 'offline_access', 'subject:read'],
+          client_id: grant.client_id,
+          display_name: grant.display_name,
+          scopes: grant.granted,
           requested: url.searchParams.get('scope')?.split(' ').filter(Boolean) ?? [],
-          granted: ['openid', 'offline_access', 'subject:read'],
+          granted: grant.granted,
           pending_reduction: false,
           acting_account: { account_id: storyAccount, email: 'reader@example.test' },
           decisions: { allow: true, decline: true, switch_account: true },
@@ -184,7 +195,7 @@ export function AuthStory({
     return () => {
       globalThis.fetch = originalFetch;
     };
-  }, [mode, returning]);
+  }, [mode, returning, grants]);
   return <AuthShell>{children}</AuthShell>;
 }
 
@@ -202,5 +213,9 @@ export function fill(input: HTMLInputElement, value: string) {
   input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 export function button(canvas: HTMLElement, label: string): HTMLButtonElement | undefined {
-  return [...canvas.querySelectorAll('button')].find((entry) => entry.textContent?.trim() === label);
+  const controls = [...canvas.querySelectorAll('button')];
+  return (
+    controls.find((entry) => entry.textContent?.trim() === label) ??
+    controls.find((entry) => entry.getAttribute('aria-label') === label)
+  );
 }

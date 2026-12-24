@@ -5,7 +5,7 @@ import { m } from './paraglide/messages.js';
  * Actions: semantic/http/subjects.ts and access/README.md in services/kernel/src.
  * Unknown tokens (including familiar prefixes) deliberately keep the fallback.
  */
-export function permissionDescription(scope: string): { label: string; detail: string } {
+export function permissionDescription(scope: string): { label: string; detail: string; unknown?: true } {
   switch (scope) {
     case 'openid':
       return { label: m.auth_consent_scope_openid(), detail: m.auth_permission_description_openid_detail() };
@@ -80,6 +80,7 @@ export function permissionDescription(scope: string): { label: string; detail: s
       };
     default:
       return {
+        unknown: true,
         label: m.auth_permission_description_unknown(),
         detail: m.auth_permission_description_unknown_detail(),
       };

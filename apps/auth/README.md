@@ -909,9 +909,24 @@ and focused mounted tests describe presentation; native/browser and broader acce
 Decision: retain at most the last 32 accepted opaque previous-page targets in mounted memory; drop only the oldest
 at the bound, and clear history on an accepted explicit first-page restart or lifetime/source retirement.
 
-The selected application's permission list becomes the review. Each exact scope appears once under retained
-or removed permissions. Keep the application identity and status in place, then return focus to the review
-action after cancellation. Announce the page count and keep the visible empty state and paging controls.
+Connected applications show the admitted name and selectable client identifier. An unnamed application leads
+with its labelled identifier. Use the identifier to distinguish missing or duplicate names in action labels.
+Keep the current permission count or native exception beside the identity. Explain when permissions cannot be
+changed here, once for a wholly restricted page or with the relevant application on a mixed page. A restriction
+on editing grants says nothing about the actions the application can take.
+
+Keep known permission names visible. Each opens its explanation and exact token locally. Group unrecognized
+permissions with one explanation per application and leave every unknown identifier visible. Never infer an
+action from part of a token. Deletion preflight keeps the same information without management controls.
+[Unnamed applications](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--unnamed-applications)
+and [permission review](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--review-unnamed-applications)
+share the same adverse data.
+
+The selected application's permission list becomes the review. Keep known details and all tokens expanded
+during editing and confirmation. Focus follows the exact token between the two lists.
+Each exact scope appears once under retained or removed permissions. Keep the application identity and status
+in place, then return focus to the review action after cancellation. Announce the page count and keep the visible
+empty state and paging controls.
 
 For a client in the reserved developer namespace, explain the sign-in identifier and link to
 [Manage sharing](#manage-sharing) for optional access. The app cannot act on the person's behalf. Removal leaves the current sessions intact. An acknowledged
