@@ -11,7 +11,7 @@ SELECT 'revision'::text AS kind, r.revision_id AS id, r.thread_id AS thread_id,
        r.licence AS licence, r.subject_ids AS subject_ids, r.media_ids AS media_ids,
        CASE WHEN options.include_body THEN r.body ELSE NULL::bytea END AS body,
        r.body_sha256 AS sha256, NULL::text AS thread_kind, NULL::text AS board_purpose,
-       r.vote_citation AS vote_citation, NULL::uuid AS realm_id, NULL::timestamptz AS deleted_at,
+       r.review_tag_ids, r.platform_review_tag_ids, r.vote_citation AS vote_citation, NULL::uuid AS realm_id, NULL::timestamptz AS deleted_at,
        false AS restorable, NULL::uuid AS decision_id,
        r.mode AS revision_restriction, r.decision_id AS revision_restriction_decision_id,
        CASE WHEN options.query = '' THEN true
@@ -21,7 +21,7 @@ FROM input i
 CROSS JOIN options
 CROSS JOIN LATERAL (
   SELECT r.revision_id, r.thread_id, r.board_id, r.post_id, r.availability, r.recorded_at,
-         r.licence, r.subject_ids, r.media_ids, r.body, r.body_sha256, r.vote_citation, r.search_text,
+         r.licence, r.subject_ids, r.media_ids, r.body, r.body_sha256, r.review_tag_ids, r.platform_review_tag_ids, r.vote_citation, r.search_text,
          rr.mode, rr.decision_id
   FROM content.revision r
   LEFT JOIN content.post_revision_restriction rr

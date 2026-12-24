@@ -1,3 +1,4 @@
+import { reviewTagIds } from '@rezics/composition';
 import { citationFields, revisionCitations, type StoredReviewCitations } from './review-citations.ts';
 import { memoizedValue } from '../memoized.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -279,6 +280,8 @@ type Row = {
   board_purpose: 'discussion' | 'reviews' | null;
   pin_revision?: (typeof readBoardBatch)['~reylo']['element']['pin_revision'];
   vote_citation: StoredReviewCitations;
+  review_tag_ids?: string[];
+  platform_review_tag_ids?: string[];
   title: string | null;
   visibility: Visibility;
   security_revision: string;
@@ -305,6 +308,10 @@ type Chain = { thread: Row; posts: Row[]; revision: Row | null };
 type Key = { at: string; id: string };
 
 // Server-only observations: never add ancestry or raw candidate keys to a public DTO.
+const openingTags = new WeakMap<ThreadView, ReadonlySet<string>>();
+export function publishedReviewTags(thread: ThreadView) {
+  return openingTags.get(thread);
+}
 const contentSourceWitnesses = new WeakMap<object, string>();
 type ThreadPostSelectionWitness = Readonly<{ interval: string; fullOpening: boolean }>;
 const threadPostSelectionWitnesses = new WeakMap<object, ThreadPostSelectionWitness>();
@@ -1698,7 +1705,24 @@ async function discloseSelectedThreads(
           createdAt: thread.created_at.toISOString(),
           firstPost: item,
         });
-        contentSourceWitnesses.set(output.get(id)!, fingerprint({ thread, posts: [post], revision })!);
+        const disclosed = output.get(id)!;
+        if (
+          subjectScope &&
+          thread.thread_kind === 'review' &&
+          thread.published_at &&
+          thread.visibility === 'published' &&
+          thread.availability === 'available' &&
+          post.visibility === 'published' &&
+          item.availability === 'available' &&
+          !revision.revision_restriction &&
+          (revision.review_tag_ids?.length || revision.platform_review_tag_ids?.length)
+        ) {
+          openingTags.set(
+            disclosed,
+            reviewTagIds(revision.review_tag_ids ?? [], revision.platform_review_tag_ids ?? []),
+          );
+        }
+        contentSourceWitnesses.set(disclosed, fingerprint({ thread, posts: [post], revision })!);
       }
       return { items: output, parentAllowed: true };
     },
@@ -1710,6 +1734,8 @@ async function discloseSelectedThreads(
     // metadata never leaves this scope or takes a foreign read connection here.
     if (thread && !snapshotClient) {
       const current = await readableCitation(dependencies, context, thread);
+      const tags = openingTags.get(thread);
+      if (tags) openingTags.set(current, tags);
       const witness = contentSourceWitness(thread);
       if (witness) {
         contentSourceWitnesses.set(current, witness);

@@ -1,7 +1,12 @@
 import { ReportTriageSchema, TriageNotesSchema } from './report-triage-schemas.ts';
 import { memoizedValue } from '../memoized.ts';
 import { CommunityPollInputSchema } from './community-poll-schemas.ts';
-import { SUBJECT_REVIEW_TITLE_LIMIT, ZONE_IMAGE_PURPOSES } from '@rezics/composition';
+import {
+  REVIEW_TAG_LIMIT,
+  REVIEW_THEME_LIMIT,
+  SUBJECT_REVIEW_TITLE_LIMIT,
+  ZONE_IMAGE_PURPOSES,
+} from '@rezics/composition';
 import {
   MediaImportRequestSchema,
   MediaImportAcceptedSchema,
@@ -557,6 +562,7 @@ export function ThreadInputSchema() {
         visibility: t.Union([t.Literal('published'), t.Literal('draft'), t.Literal('protected')]),
         mediaIds: t.Optional(media),
         poll: t.Optional(CommunityPollInputSchema),
+        reviewTagIds: t.Optional(t.Array(ContentIdSchema, { maxItems: REVIEW_TAG_LIMIT, uniqueItems: true })),
         voteCitation: t.Optional(voteCitation()),
         voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
       },
@@ -591,6 +597,7 @@ export function RevisionInputSchema() {
         subjectIds: t.Optional(subjects),
         boardId: t.Optional(ContentIdSchema),
         mediaIds: t.Optional(media),
+        reviewTagIds: t.Optional(t.Array(ContentIdSchema, { maxItems: REVIEW_TAG_LIMIT, uniqueItems: true })),
         voteCitation: t.Optional(voteCitation()),
         voteCitations: t.Optional(t.Array(voteCitation(), { maxItems: MAX_REVIEW_CITATIONS })),
       },
@@ -1393,6 +1400,7 @@ export const SubjectThreadsQuerySchema = t.Object(
     place: ContentIdSchema,
     kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
     q: t.Optional(t.String({ minLength: 1, maxLength: SUBJECT_REVIEW_TITLE_LIMIT })),
+    reviewTagId: t.Optional(ContentIdSchema),
     ratingQuestionId: t.Optional(ContentIdSchema),
     stars: t.Optional(t.Numeric({ minimum: 1, maximum: 5, multipleOf: 1 })),
     sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
@@ -1666,6 +1674,20 @@ export function SubjectThreadsResponseSchema() {
     t.Object(
       {
         sort: SubjectThreadsQuerySchema.properties.sort,
+        reviewTags: t.Optional(
+          t.Array(
+            t.Object(
+              {
+                id: ContentIdSchema,
+                name: t.String({ minLength: 1, maxLength: 512 }),
+                count: t.Integer({ minimum: 1, maximum: 200 }),
+              },
+              closed,
+            ),
+            { maxItems: REVIEW_THEME_LIMIT },
+          ),
+        ),
+        selectedReviewTagName: t.Optional(t.String({ minLength: 1, maxLength: 512 })),
         reviewTotal: t.Optional(
           t.Union([
             t.Object({ state: t.Literal('exact'), value: t.Integer({ minimum: 0, maximum: 200 }) }, closed),
@@ -1676,6 +1698,7 @@ export function SubjectThreadsResponseSchema() {
           t.Object(
             {
               q: SubjectThreadsQuerySchema.properties.q,
+              reviewTagId: SubjectThreadsQuerySchema.properties.reviewTagId,
               ratingQuestionId: SubjectThreadsQuerySchema.properties.ratingQuestionId,
               stars: t.Optional(t.Integer({ minimum: 1, maximum: 5 })),
             },
@@ -2246,7 +2269,9 @@ export const ReportPageResponseSchema = t.Object(
 export const CatalogueReportPageQuerySchema = t.Object(
   {
     ...ReportPageQuerySchema.properties,
-    targetKind: t.Optional(t.Union([...ReportPageQuerySchema.properties.targetKind.anyOf, t.Literal('account'), t.Literal('manuscript')])),
+    targetKind: t.Optional(
+      t.Union([...ReportPageQuerySchema.properties.targetKind.anyOf, t.Literal('account'), t.Literal('manuscript')]),
+    ),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1 })),
   },
   closed,

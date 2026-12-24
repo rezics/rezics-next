@@ -12,11 +12,11 @@ BEGIN
   END IF;
   IF ROW(NEW.route, NEW.thread_id, NEW.post_id, NEW.revision_id,
          NEW.licence, NEW.subject_ids, NEW.board_id, NEW.recorded_transaction_id, NEW.recorded_at,
-         NEW.media_ids, NEW.vote_citation)
+         NEW.media_ids, NEW.vote_citation, NEW.review_tag_ids, NEW.platform_review_tag_ids)
      IS DISTINCT FROM
      ROW(OLD.route, OLD.thread_id, OLD.post_id, OLD.revision_id,
          OLD.licence, OLD.subject_ids, OLD.board_id, OLD.recorded_transaction_id, OLD.recorded_at,
-         OLD.media_ids, OLD.vote_citation)
+         OLD.media_ids, OLD.vote_citation, OLD.review_tag_ids, OLD.platform_review_tag_ids)
      OR OLD.availability <> 'available' OR NEW.availability <> 'erased'
      OR OLD.body IS NULL OR OLD.body_sha256 IS NULL
      OR NEW.body IS NOT NULL OR NEW.body_sha256 IS NOT NULL OR NEW.search_text IS NOT NULL

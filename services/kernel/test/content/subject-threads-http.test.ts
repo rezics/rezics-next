@@ -480,7 +480,7 @@ test('review text and cited criteria retain the bounded Subject frontier and cur
   expect(next.body.next).toBeNull();
   expect(next.body.threads.map((row: { id: string }) => row.id)).toEqual([match]);
 
-  for (const changed of [{ q: 'another' }, { ratingQuestionId: STANDARD_QUESTION_ID }]) {
+  for (const changed of [{ q: 'another' }, { reviewTagId: subjectId }, { ratingQuestionId: STANDARD_QUESTION_ID }]) {
     const mismatch = await get(path(subjectId, { ...query, ...changed, cursor }));
     expect(mismatch.response.status).toBe(400);
     expect(mismatch.body.code).toBe('invalid_cursor');
