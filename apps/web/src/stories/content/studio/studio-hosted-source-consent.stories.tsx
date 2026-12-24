@@ -9,12 +9,13 @@ import type { HostedOwnedBook } from '../../../studio/hosted-contract';
 import type { StudioResult } from '../../../studio/contract';
 import { HostedPublicationPointVisit } from '../../../studio/hosted-publication-point';
 import { HostedPublicationPointView } from '../../../studio/hosted-publication-point-view';
+import type { SourceConsentTransport } from '../../../studio/hosted-source-consent';
 import type { SourceConsentReceipt } from '../../../studio/hosted-source-consent-contract';
 import { hostedFailure } from '../../../studio/hosted-native';
 
 const id = (n: number) => `00000000-0000-8000-8000-${String(n).padStart(12, '0')}`;
 const ok = <T,>(value: T): StudioResult<T> => ({ ok: true, value });
-type Scenario = 'review' | 'issued' | 'revoked' | 'denied' | 'lost';
+type Scenario = 'known' | 'unknown' | 'review' | 'issued' | 'revoked' | 'denied' | 'lost';
 
 /** Native-shaped receipts illustrate the source commands; no story implies a Book publication. */
 async function prepare(scenario: Scenario, locale: Locale) {
@@ -70,6 +71,26 @@ async function prepare(scenario: Scenario, locale: Locale) {
     durableInitiator: 'b'.repeat(64),
   };
   let loseReply = scenario === 'lost';
+  let issued = scenario === 'known';
+  let failLookup = scenario === 'unknown';
+  const consent: SourceConsentTransport = async (request) => {
+    if (scenario === 'denied') return hostedFailure('denied', 'Native source admission denied.');
+    if (loseReply) {
+      loseReply = false;
+      return hostedFailure('uncertain', 'The reply was lost.');
+    }
+    issued = request.kind === 'issue';
+    return ok({ ...receipt, state: issued ? 'issued' : 'revoked', reused: scenario === 'lost' });
+  };
+  consent.lookup = async () => {
+    if (failLookup) {
+      failLookup = false;
+      return hostedFailure('unavailable', 'Permission lookup failed.');
+    }
+    return issued
+      ? ok({ state: 'issued' as const, catalogueId: receipt.catalogueId, disclosureId: receipt.disclosureId })
+      : ok({ state: 'none' as const, catalogueId: receipt.catalogueId });
+  };
   const visit = new HostedPublicationPointVisit({
     owner,
     source,
@@ -78,14 +99,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
     admit: async () => false,
     readVersion: async () =>
       ok({ exact: target, body, title: chapter.title, savedAt: '2026-11-13T09:00:00Z', mediaIds: [] }),
-    consent: async (request) => {
-      if (scenario === 'denied') return hostedFailure('denied', 'Native source admission denied.');
-      if (loseReply) {
-        loseReply = false;
-        return hostedFailure('uncertain', 'The reply was lost.');
-      }
-      return ok({ ...receipt, state: request.kind === 'issue' ? 'issued' : 'revoked', reused: scenario === 'lost' });
-    },
+    consent,
     native: {
       readOwn: async () => ok(owner),
       readMetadata: async (input) =>
@@ -100,7 +114,7 @@ async function prepare(scenario: Scenario, locale: Locale) {
   visit.observeDraft(chapter.occurrenceId);
   await visit.readVersion();
   visit.review();
-  if (scenario !== 'review') await visit.sourceConsent!.issue();
+  if (!['review', 'known', 'unknown'].includes(scenario)) await visit.sourceConsent!.issue();
   if (scenario === 'revoked') await visit.sourceConsent!.revoke();
   return visit;
 }
@@ -137,6 +151,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const SameAuthorExactReview: Story = { args: { scenario: 'review' } };
+export const ExistingPermission: Story = { args: { scenario: 'known' } };
+export const UnknownPermissionRetry: Story = { args: { scenario: 'unknown' } };
 export const ExplicitIssueWithoutPublication: Story = { args: { scenario: 'issued' } };
 export const ExplicitRevokeExactReceipt: Story = { args: { scenario: 'revoked' } };
 export const NativeSourceDenial: Story = {

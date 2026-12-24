@@ -54,7 +54,7 @@ const target = ({ documentId, revisionId, sha256 }: ManuscriptView): ManuscriptR
 });
 
 export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevision=' + id(72);
-type Scenario = 'empty' | 'placed' | 'saved' | 'release' | 'published' | 'changed-outline';
+type Scenario = 'empty' | 'placed' | 'saved' | 'endings' | 'release' | 'published' | 'changed-outline';
 
 /** One original book, one bounded page per list and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
@@ -90,18 +90,39 @@ async function manuscriptResponses(scenario: Scenario) {
       await save(
         documentId,
         { title, body: fromPlainText(text, 'blocks'), licence: 'LicenseRef-rezics-terms', subjectIds: [] },
-        (scenario === 'published' || scenario === 'release') && documentId === catalogueId ? 'published' : 'draft',
+        (scenario === 'published' || scenario === 'release' || scenario === 'endings') && documentId === catalogueId
+          ? 'published'
+          : 'draft',
       );
     }
   }
 
-  if (scenario === 'placed' || scenario === 'release') {
+  if (scenario === 'placed' || scenario === 'release' || scenario === 'endings') {
     items.push({
       kind: 'chapter',
       availability: 'available',
       occurrenceId: id(74),
       parentId: null,
       position: 0,
+      title: chapter.title,
+      target: target(versions.get(id(73))![0]!),
+    });
+  }
+
+  if (scenario === 'endings') {
+    const saved = versions.get(id(73))![0]!;
+    await save(id(73), {
+      title: saved.title,
+      licence: saved.licence,
+      subjectIds: [],
+      body: fromPlainText(chapter.text + ' We boarded together.', 'blocks'),
+    });
+    items.push({
+      kind: 'chapter',
+      availability: 'available',
+      occurrenceId: id(75),
+      parentId: null,
+      position: 1,
       title: chapter.title,
       target: target(versions.get(id(73))![0]!),
     });
@@ -164,13 +185,17 @@ async function manuscriptResponses(scenario: Scenario) {
       const revision = { catalogueId, revisionId: headRevisionId, kind: 'structure', sourceRevisionId: null };
       return Response.json(pathname === catalogue ? revision : { ...revision, items, nextCursor: null });
     }
-    if (scenario === 'release' && method === 'POST' && pathname === `${catalogue}:publish`) {
+    if (
+      (scenario === 'release' || scenario === 'endings') &&
+      method === 'POST' &&
+      pathname === `${catalogue}:publish`
+    ) {
       const body = v.parse(hostedPublish, await request.json());
       if (
         first.visibility !== 'published' ||
         body.expectedRevisionId !== headRevisionId ||
         body.expectedPublicationId !== publicationId ||
-        body.occurrenceIds.some((key) => key !== id(74))
+        body.occurrenceIds.some((key) => !items.some((item) => item.occurrenceId === key))
       )
         return stale();
       return release(body.occurrenceIds);

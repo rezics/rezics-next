@@ -224,6 +224,13 @@ function StudioWorkbenchVisit({
   const conflictCopy = revisionConflictCopy[locale];
   const selected = state.selected;
   const exact = selected?.source.revision.exact;
+  const releaseLinks = hostedReleaseReader ? (
+    <HostedReleaseReaderLink
+      binding={hostedReleaseReader}
+      publication={state.currentBookPublication}
+      selected={exact}
+    />
+  ) : null;
   const choiceContext = useMemo(
     () =>
       narrataChoices && exact
@@ -1484,15 +1491,15 @@ function StudioWorkbenchVisit({
                 >
                   <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>
                   {!input.publicationUnavailableReason ? (
-                    <StudioPublication controller={controller} state={state} />
-                  ) : null}
-                  {hostedReleaseReader ? (
-                    <HostedReleaseReaderLink
-                      binding={hostedReleaseReader}
-                      publication={state.currentBookPublication}
-                      selected={exact}
+                    <StudioPublication
+                      controller={controller}
+                      state={state}
+                      bookOwner={chapterLanguageOwner}
+                      releaseLinks={releaseLinks}
                     />
-                  ) : null}
+                  ) : (
+                    releaseLinks
+                  )}
                   {publicationTools}
                 </WorkbenchRegion>
               ) : null}

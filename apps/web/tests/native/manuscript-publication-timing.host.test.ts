@@ -1,4 +1,3 @@
-import { inspectStudioDetails } from './studio-details.ts';
 import { expect } from 'bun:test';
 import { documentText, serializeDocument } from '@rezics/document';
 import type { Locator, Page, Route } from 'playwright';
@@ -193,14 +192,13 @@ async function visit(stack: NativeWebStack, auth: NativeAuthStack) {
   await measure('review', async () => {
     await button(release, 'Review publication…').click();
     await release.getByRole('heading', { name: 'Review this release', exact: true }).waitFor();
-    await inspectStudioDetails(release.getByRole('navigation', { name: 'Frozen release table of contents' }), [
-      id, documentId, revisionId, sha256,
-    ]);
+    const outline = release.getByRole('region', { name: 'Frozen release table of contents' });
+    await button(outline, 'Inspect version').click();
+    await outline.getByText(paragraph, { exact: true }).waitFor();
+    await outline.locator('summary').filter({ hasText: 'Pinned version' }).click();
+    for (const value of [id, documentId, revisionId, sha256]) await outline.getByText(value, { exact: true }).waitFor();
   });
   expect((await stack.kernel(catalogue)).status).toBe(404);
-  await release.getByRole('checkbox', {
-    name: 'I have reviewed these exact versions and want to publish this release.', exact: true,
-  }).click();
   await measure('publish-reviewed', async () => {
     await button(release, 'Publish reviewed chapters').click();
     await release.getByRole('status').filter({ hasText: /^The reviewed versions were published/ }).waitFor();

@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -45,19 +45,29 @@ export function HostedSourceConsentView({
 }) {
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const options = { locale };
+  useEffect(() => {
+    if (
+      !disabled &&
+      state.kind === 'active' &&
+      state.phase === 'unknown' &&
+      visit.canLookup &&
+      visit.snapshot() === state
+    )
+      void visit.lookup();
+  }, [visit, state, disabled]);
   if (state.kind !== 'active') return null;
   const reading = state.operation === 'lookup' || state.operation === 'recheck';
   const busy = state.phase === 'working';
-  const unknown = state.phase === 'uncertain';
+  const uncertain = state.phase === 'uncertain';
+  const known = state.phase === 'issued' || state.phase === 'none' || state.phase === 'revoked';
   return (
     <section className="studio-stack" aria-label={m.studio_source_consent_heading({}, options)} aria-busy={busy}>
       <h3>{m.studio_source_consent_heading({}, options)}</h3>
       <p className="break-words">{m.studio_source_consent_book({ title: bookTitle }, options)}</p>
-      <p>{m.studio_source_consent_scope({}, options)}</p>
-      <p className="studio-help">{m.studio_source_consent_public({}, options)}</p>
-      <p className="studio-help">{m.studio_source_consent_independent({}, options)}</p>
       <div aria-live="polite" aria-atomic="true">
-        {state.phase === 'unknown' ? <p role="status">{m.studio_source_consent_unknown({}, options)}</p> : null}
+        {state.phase === 'unknown' && !visit.canLookup ? (
+          <p role="status">{m.studio_source_consent_unknown({}, options)}</p>
+        ) : null}
         {busy ? (
           <p role="status">
             {reading
@@ -70,13 +80,11 @@ export function HostedSourceConsentView({
         {state.phase === 'none' ? <p role="status">{m.arc_point_consent_none({}, options)}</p> : null}
         {state.phase === 'issued' ? (
           <p role="status">
-            {reading
-              ? m.arc_point_consent_existing({}, options)
-              : m.studio_source_consent_issued({}, options)}
+            {reading ? m.arc_point_consent_existing({}, options) : m.studio_source_consent_issued({}, options)}
           </p>
         ) : null}
         {state.phase === 'revoked' ? <p role="status">{m.studio_source_consent_revoked({}, options)}</p> : null}
-        {unknown ? (
+        {uncertain ? (
           <p role="alert">
             {state.operation === 'revoke'
               ? m.studio_source_consent_revoke_uncertain({}, options)
@@ -94,25 +102,53 @@ export function HostedSourceConsentView({
           </p>
         ) : null}
       </div>
+      <p>{m.studio_source_consent_scope({}, options)}</p>
+      <p className="studio-help">{m.studio_source_consent_public({}, options)}</p>
+      <p className="studio-help">{m.studio_source_consent_independent({}, options)}</p>
       <div className="studio-action-row">
-        {visit.canLookup && !unknown ? (
-          <Button className="ui-control" type="button" variant="outline" disabled={disabled || busy} onClick={() => void visit.lookup()}>
-            {m.arc_point_consent_check({}, options)}
+        {visit.canLookup && !uncertain ? (
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={disabled || busy}
+            focusableWhenDisabled
+            onClick={() => void visit.lookup()}
+          >
+            {known ? m.thread_media_check_again({}, options) : m.arc_point_consent_check({}, options)}
           </Button>
         ) : null}
-        {unknown ? (
-          <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={() => void visit.replay()}>
+        {uncertain ? (
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => void visit.replay()}
+          >
             {m.studio_source_consent_replay({}, options)}
           </Button>
-        ) : (
-          <Button className="ui-control" type="button" variant="outline" disabled={disabled || busy} onClick={() => void visit.issue()}>
+        ) : known || !visit.canLookup ? (
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={disabled || busy}
+            onClick={() => void visit.issue()}
+          >
             {state.phase === 'issued'
               ? m.arc_point_renew_consent({}, options)
               : m.studio_source_consent_issue({}, options)}
           </Button>
-        )}
+        ) : null}
         {state.phase === 'issued' ? (
-          <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={() => void visit.revoke()}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => void visit.revoke()}
+          >
             {m.studio_source_consent_revoke({}, options)}
           </Button>
         ) : null}

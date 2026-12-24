@@ -2948,7 +2948,7 @@ nativeTest(
           const afterPermission = await readOwnedBook(control!.author, control!.authorAccountId, control!.catalogueId);
           expect(afterPermission.item.publicationId).toBe(previousOwner.item.publicationId);
           await ownerPage.getByRole('button', { name: 'Confirm this exact publication', exact: true }).click();
-          await ownerPage.getByRole('heading', { name: 'Edit acknowledged', exact: true }).waitFor({
+          await ownerPage.getByRole('heading', { name: 'Published snapshot', exact: true }).waitFor({
             state: 'visible',
             timeout: 90_000,
           });
@@ -3208,6 +3208,8 @@ nativeTest(
           await publication
             .getByRole('heading', { name: 'Review Book withdrawal', exact: true })
             .waitFor({ state: 'visible' });
+          await publication.locator('summary').filter({ hasText: 'Current release' }).click();
+          await publication.locator('summary').filter({ hasText: 'Structure version' }).click();
           await publication.getByText(`Current release: ${currentReleaseRevisionId}`, { exact: true }).waitFor({
             state: 'visible',
           });

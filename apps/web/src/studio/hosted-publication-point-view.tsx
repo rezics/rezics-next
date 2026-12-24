@@ -527,12 +527,6 @@ export function HostedPublicationPointView({
             {state.error && phase !== 'uncertain' && phase !== 'rejected' ? (
               <p role="alert">{m.studio_point_recovery({}, options)}</p>
             ) : null}
-            {acknowledged ? (
-              <p role="status" className="wrap-anywhere">
-                {m.studio_release_receipt({ revision: state.receipt!.revisionId }, options)}
-              </p>
-            ) : null}
-            {state.readbackError ? <p role="alert">{m.studio_point_readback_help({}, options)}</p> : null}
             {phase === 'uncertain' ? (
               <div className="studio-action-row">
                 <Button
@@ -582,8 +576,30 @@ export function HostedPublicationPointView({
                     <HostedPointVersion current={visit.isCurrent} version={state.version} locale={locale} />
                   ) : null}
                 </div>
+                {acknowledged ? (
+                  <>
+                    {state.readbackError ? <p role="alert">{m.studio_point_readback_help({}, options)}</p> : null}
+                    <HostedReleaseReaderLink binding={visit.readerLink} point={state} locale={locale} />
+                    {!reader ? (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        onClick={() => void visit.readback()}
+                      >
+                        {m.studio_draft_point_retry_read({}, options)}
+                      </Button>
+                    ) : null}
+                  </>
+                ) : null}
                 <NativeDisclosure label={m.studio_point_placement({}, options)}>
                   <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
+                    {acknowledged ? (
+                      <>
+                        <dt>{m.studio_release_published_snapshot({}, options)}</dt>
+                        <dd>{state.receipt!.revisionId}</dd>
+                      </>
+                    ) : null}
                     <dt>{m.studio_draft_point_head_label({}, options)}</dt>
                     <dd>{state.intent.request.body.expectedRevisionId}</dd>
                     <dt>{m.studio_point_public_outline({}, options)}</dt>
@@ -664,13 +680,7 @@ export function HostedPublicationPointView({
                   {m.studio_point_refresh({}, options)}
                 </Button>
               ) : null}
-              {acknowledged && !reader ? (
-                <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.readback()}>
-                  {m.studio_draft_point_retry_read({}, options)}
-                </Button>
-              ) : null}
             </div>
-            <HostedReleaseReaderLink binding={visit.readerLink} point={state} locale={locale} />
           </section>
           {acknowledged && state.publication ? (
             <Window visit={visit} window={state.publication} publicSnapshot locked locale={locale} />
