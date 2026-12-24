@@ -132,6 +132,11 @@ test('Cancel isolates metadata/notes; uncertain retry keeps identity; failed con
     await begin();
     await change();
     await settle(() => button(m.library_collection_cancel()).click());
+    await settle(() => {
+      [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
+        .find((button) => button.textContent === m.library_collection_draft_navigation_leave())!
+        .click();
+    });
     expect(host.querySelector('form')).toBeNull();
     expect(host.textContent).not.toContain('Draft note');
     expect(client.getQueryData(queryKey)).toEqual(initial);

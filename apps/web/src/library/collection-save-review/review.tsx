@@ -198,12 +198,11 @@ function MemberOperationText({
       </div>
     );
   }
-  const beforeAnchor = entry.beforeAnchorId
-    ? occurrence(entry.beforeAnchorId, initial.findIndex((member) => member.id === entry.beforeAnchorId) + 1, initial)
-    : m.collection_review_start();
-  const afterAnchor = operation.after
-    ? occurrence(operation.after, desired.findIndex((member) => member.id === operation.after) + 1, desired)
-    : m.collection_review_start();
+  function placement(id: string | null, members: readonly CollectionMember[]) {
+    if (id === null) return m.collection_review_start();
+    const anchor = occurrence(id, members.findIndex((member) => member.id === id) + 1, members);
+    return m.collection_review_after_anchor({ anchor });
+  }
   return (
     <div className="space-y-2" data-operation-kind="move" data-member-id={operation.memberId}>
       <p>
@@ -215,9 +214,9 @@ function MemberOperationText({
       </p>
       <dl className="grid gap-1 sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3">
         <dt className="text-muted-foreground">{m.collection_review_before()}</dt>
-        <dd>{m.collection_review_after_anchor({ anchor: beforeAnchor })}</dd>
+        <dd>{placement(entry.beforeAnchorId, initial)}</dd>
         <dt className="text-muted-foreground">{m.collection_review_after()}</dt>
-        <dd>{m.collection_review_after_anchor({ anchor: afterAnchor })}</dd>
+        <dd>{placement(operation.after, desired)}</dd>
       </dl>
     </div>
   );
@@ -577,12 +576,7 @@ function CurrentBasis({
               {basisState === 'reading' ? m.collection_save_basis_reading() : m.collection_save_basis_unavailable()}
             </p>
             {basisState !== 'reading' && onReadCurrent ? (
-              <Button
-                className="ui-control text-start"
-                type="button"
-                variant="outline"
-                onClick={onReadCurrent}
-              >
+              <Button className="ui-control text-start" type="button" variant="outline" onClick={onReadCurrent}>
                 {m.collection_save_read_current()}
               </Button>
             ) : null}
@@ -610,22 +604,12 @@ function CurrentBasis({
       ) : null}
       <div className="flex flex-wrap gap-2">
         {rebaseIssue && onDiscardUnavailable ? (
-          <Button
-            className="ui-control text-start"
-            type="button"
-            variant="outline"
-            onClick={onDiscardUnavailable}
-          >
+          <Button className="ui-control text-start" type="button" variant="outline" onClick={onDiscardUnavailable}>
             {m.collection_save_discard_unavailable_change()}
           </Button>
         ) : null}
         {currentBasis && onDiscard ? (
-          <Button
-            className="ui-control text-start"
-            type="button"
-            variant="outline"
-            onClick={onDiscard}
-          >
+          <Button className="ui-control text-start" type="button" variant="outline" onClick={onDiscard}>
             {m.collection_save_discard_draft()}
           </Button>
         ) : null}

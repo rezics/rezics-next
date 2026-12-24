@@ -432,8 +432,12 @@ test('A later-page move addresses one occurrence, retries the same command, then
   await until(() => !menuItem(endMove) && document.activeElement?.getAttribute('aria-label') === opener);
   expect(title.value).toBe('Unsent title');
   expect((await note(duplicate.id)).value).toBe('Unsent occurrence note');
-  expect(host.textContent).toContain(m.library_collection_move_save_first());
+  expect(row(duplicate.id).querySelector('button[aria-description]')?.getAttribute('aria-description')).toBe(
+    m.library_collection_boundary_help(),
+  );
   await click(button(m.library_collection_cancel())!);
+  await until(() => !!menuItem(m.library_collection_draft_navigation_leave()));
+  await click(menuItem(m.library_collection_draft_navigation_leave())!);
   await until(() => !editor());
   expect(writes).toEqual([]);
 
