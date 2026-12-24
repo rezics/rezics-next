@@ -73,12 +73,14 @@ def pack(stage):
     (stage / "components.gni").write_text("\n".join(inputs + ["]", ""]))
 
 
-def components(destination, android=False):
+def components(destination, android=False, engine=None):
     destination.parent.mkdir(parents=True, exist_ok=True)
     workspace = ROOT.parent / "apps/browser"
     with tempfile.TemporaryDirectory(dir=destination.parent) as tmp:
         stage = Path(tmp)
-        run(workspace, "bun", "run", "build")
+        # Qualification can build a Stable candidate before the repository pin changes.
+        run(workspace, "bun", "run", "build",
+            VITE_REZICS_CHROMIUM_VERSION=engine or (ROOT / "chromium.pin").read_text().strip())
         shutil.copytree(workspace / "dist", stage / "workspace")
         run(ROOT.parent / "apps/vault", "bun", "run", "build:extension",
             "--outDir", str(stage / "vault"), VITE_REZICS_BROWSER="true")

@@ -6,7 +6,7 @@ import { RezicsMark } from '@rezics/ui/rezics-mark';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
-import engineVersion from '../../../../browser/chromium.pin?raw';
+import enginePin from '../../../../browser/chromium.pin?raw';
 import {
   ArrowUpRight,
   Bot,
@@ -607,7 +607,10 @@ export function Workspace({
 
       {updates && (
         <Dialog title="About & updates" close={() => setUpdates(false)}>
-          <UpdateCheck target={browserUpdates} engine={`Chromium engine ${engineVersion.trim()}`} />
+          <UpdateCheck
+            target={browserUpdates}
+            engine={`Chromium engine ${import.meta.env.VITE_REZICS_CHROMIUM_VERSION ?? enginePin.trim()}`}
+          />
         </Dialog>
       )}
       {transfer && <WorkspaceTransfer space={space} direction={transfer} close={() => setTransfer(undefined)} />}
