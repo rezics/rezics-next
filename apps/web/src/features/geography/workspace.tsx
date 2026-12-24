@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { GeoChoice } from '../../geo/controls';
 import { PageHeading } from '../../shell/page-heading';
+import { useRegisterHeaderSearchPreset } from '../../search/header-search/preset';
 import { Link } from '@tanstack/react-router';
 import {
   lazy,
@@ -34,6 +35,7 @@ import { getLocale } from '../../paraglide/runtime.js';
 import type { GeoBasemapViewport } from '../../geo/geo-basemap';
 import type { GeoMapCamera, GeoMapViewport } from './map-canvas';
 import { GeoResultList, layerLabel } from './results';
+import { readGeoSearchVisit } from './search-handoff';
 import {
   cameraForGeometry,
   changeGeoFilters,
@@ -41,6 +43,7 @@ import {
   encodeGeoBox,
   geoAddress,
   geoLayers,
+  geoQueryLimit,
   geoSearch,
   queryForSearch,
   withoutGeoCursor,
@@ -110,7 +113,8 @@ function AreaFollow({
   locale: ReturnType<typeof getLocale>;
   linkRef: RefObject<HTMLAnchorElement | null>;
 }) {
-  const description = useId();
+  const kindId = useId();
+  const nameId = useId();
   const label = areaLabel(page, area);
   const [resolved, setResolved] = useState<string>();
 
@@ -137,16 +141,20 @@ function AreaFollow({
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-b pb-2 text-sm">
-      <div id={description} className="min-w-0 flex-1 basis-48 wrap-anywhere">
-        <span className="text-muted-foreground">{m.geo_subscription_fixed_area({}, { locale })} </span>
-        <bdi className="font-semibold">{label ?? resolved ?? area}</bdi>
+      <div className="min-w-0 flex-1 basis-48 wrap-anywhere">
+        <span id={kindId} className="text-muted-foreground">
+          {m.geo_subscription_fixed_area({}, { locale })}
+        </span>{' '}
+        <bdi id={nameId} className="font-semibold">
+          {label ?? resolved ?? area}
+        </bdi>
       </div>
       <Link
         ref={linkRef}
         to="/geography/subscriptions"
         search={{ area }}
         preload={false}
-        aria-describedby={description}
+        aria-describedby={kindId + ' ' + nameId}
         className="inline-flex ui-control max-w-full items-center gap-2 font-medium underline underline-offset-4"
       >
         <BellIcon className="size-4 shrink-0" aria-hidden="true" />
@@ -173,6 +181,7 @@ export function GeographyWorkspace({
   const followTarget = useRef<HTMLAnchorElement>(null);
   const openingArea = useRef<string | undefined>(undefined);
   const { q, subject, area, zone, layer, bounds, cursor, searchVisit } = search;
+  const sourceQuery = useMemo(() => (searchVisit ? readGeoSearchVisit(searchVisit)?.query : undefined), [searchVisit]);
   const [draft, setDraft] = useState(q ?? '');
   useLayoutEffect(() => setDraft(q ?? ''), [q]);
   // Camera and selection changes must not restart a read or replace a nearby search.
@@ -346,17 +355,49 @@ export function GeographyWorkspace({
     onSearch(geoSearch({ lon: search.lon, lat: search.lat, z: search.z }));
   }
 
-  function changeFilters(next: GeoFilterChange) {
-    const filter = changeGeoFilters(search, next, fixedScope);
-    if (!filter) return;
-    openingArea.current = next !== 'clear' && 'area' in next ? next.area : undefined;
-    activeGeolocation.current = undefined;
-    setTemporaryCamera(undefined);
-    setClipboard(undefined);
-    if (next === 'clear' || 'q' in next || 'area' in next) setDraft(filter.q ?? '');
-    if (JSON.stringify(queryForSearch(filter)) === queryKey) defaultVisit();
-    onSearch(filter);
-  }
+  const changeFilters = useCallback(
+    (next: GeoFilterChange) => {
+      const filter = changeGeoFilters(search, next, fixedScope);
+      if (!filter) return;
+      openingArea.current = next !== 'clear' && 'area' in next ? next.area : undefined;
+      activeGeolocation.current = undefined;
+      setTemporaryCamera(undefined);
+      setClipboard(undefined);
+      if (next === 'clear' || 'q' in next || 'area' in next) setDraft(filter.q ?? '');
+      if (JSON.stringify(queryForSearch(filter)) === queryKey) defaultVisit();
+      onSearch(filter);
+    },
+    [search, fixedScope, defaultVisit, onSearch, queryKey],
+  );
+
+  const inHeader = useRegisterHeaderSearchPreset(
+    useMemo(() => {
+      if (searchVisit) return null;
+      const label = m.geography_search_label({}, { locale });
+      return {
+        list: {
+          label,
+          scopeLabel: (subject ? m.home_card_kind_subject : m.geography_map)({}, { locale }),
+          placeholder: m.geography_search({}, { locale }),
+          // Moving the camera or choosing a pin leaves the result query unchanged.
+          draftKey: queryKey,
+          conditions: subject
+            ? []
+            : geoLayers
+                .filter((item) => item !== 'all')
+                .map((item) => ({
+                  id: item,
+                  label: layerLabel(item, locale),
+                  active: layer === item,
+                  onSelect: (text: string) => changeFilters({ q: text, layer: item === layer ? 'all' : item }),
+                })),
+          query: q ?? '',
+          maxLength: geoQueryLimit,
+          onSubmit: (text: string) => changeFilters({ q: text }),
+        },
+      };
+    }, [changeFilters, locale, q, searchVisit, queryKey, layer, subject]),
+  );
 
   function goToViewport(next: GeoMapViewport) {
     settleClusters(next);
@@ -472,7 +513,7 @@ export function GeographyWorkspace({
     }
   }
 
-  const target = selected?.subjectId ?? (search.selected || visible?.nearby ? undefined : subject ?? area);
+  const target = selected?.subjectId ?? (search.selected || visible?.nearby ? undefined : (subject ?? area));
   const tools: MenuEntry[] = [
     {
       type: 'link',
@@ -503,68 +544,85 @@ export function GeographyWorkspace({
       aria-labelledby={titleId}
       className="@container mx-auto w-full min-w-0 max-w-7xl space-y-4 pb-8 wrap-anywhere"
     >
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <PageHeading id={titleId}>{m.geography_title({}, localized)}</PageHeading>
-        <Menu
-          entries={tools}
-          title={m.rw_geography_tools({}, localized)}
-          backLabel={m.library_menu_back({}, localized)}
-          trigger={
-            <Button className="ui-touch-target" type="button" variant="outline" size="icon-lg" aria-label={m.rw_geography_tools({}, localized)}>
-              <EllipsisIcon aria-hidden="true" />
-            </Button>
-          }
-        />
+      <header className="flex flex-wrap items-center gap-2">
+        <PageHeading className="me-auto" id={titleId}>
+          {m.geography_title({}, localized)}
+        </PageHeading>
+        <div className="flex min-w-0 items-center gap-2">
+          {!searchVisit && (
+            <div className="w-32 min-w-0 @xl:w-48">
+              <GeoChoice<GeoLayer>
+                compact
+                label={m.geography_layers({}, localized)}
+                options={geoLayers}
+                value={layer ?? 'all'}
+                describe={(kind) => layerLabel(kind, locale)}
+                onChange={(layer) => changeFilters({ layer })}
+              />
+            </div>
+          )}
+          <Menu
+            entries={tools}
+            title={m.rw_geography_tools({}, localized)}
+            backLabel={m.library_menu_back({}, localized)}
+            trigger={
+              <Button
+                className="ui-touch-target"
+                type="button"
+                variant="outline"
+                size="icon-lg"
+                aria-label={m.rw_geography_tools({}, localized)}
+              >
+                <EllipsisIcon aria-hidden="true" />
+              </Button>
+            }
+          />
+        </div>
       </header>
       {searchVisit ? (
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-sm font-medium">{m.guide_search_results({}, localized)}</p>
+          <p className="min-w-0 text-sm font-medium wrap-anywhere">
+            {m.guide_search_results({}, localized)}
+            {sourceQuery && (
+              <span className="font-normal">
+                {' '}
+                · <bdi>{sourceQuery}</bdi>
+              </span>
+            )}
+          </p>
           <Button className="ui-control" type="button" variant="outline" onClick={leaveSearchVisit}>
             {m.geography_clear({}, localized)}
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
-          <form
-            className="flex min-w-0 flex-[2_1_22rem] items-center gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const text = new FormData(event.currentTarget).get('query');
-              if (typeof text === 'string') changeFilters({ q: text });
-            }}
-          >
-            <Input
-              type="search"
-              name="query"
-              value={draft}
-              onChange={(event) => setDraft(event.currentTarget.value)}
-              maxLength={120}
-              aria-label={m.geography_search_label({}, localized)}
-              placeholder={m.geography_search_label({}, localized)}
-              className="min-w-0 flex-1"
-            />
-            <Button className="ui-control-lg" type="submit" size="lg" aria-label={m.geography_search({}, localized)}>
-              <SearchIcon aria-hidden="true" />
-              <span className="hidden @lg:inline">{m.geography_search({}, localized)}</span>
-            </Button>
-          </form>
-          <div className="min-w-0 flex-[1_1_11rem] @3xl:max-w-60">
-            <GeoChoice<GeoLayer>
-              compact
-              label={m.geography_layers({}, localized)}
-              options={geoLayers}
-              value={layer ?? 'all'}
-              describe={(kind) => layerLabel(kind, locale)}
-              onChange={(layer) => changeFilters({ layer })}
-            />
-          </div>
-          {((!fixedScope && (subject || area || bounds)) || q || layer) && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="ui-control"
-              onClick={() => changeFilters('clear')}
+        <div className="flex flex-wrap items-center gap-2 empty:hidden">
+          {!inHeader && (
+            <form
+              className="flex min-w-0 flex-[2_1_22rem] items-center gap-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const text = new FormData(event.currentTarget).get('query');
+                if (typeof text === 'string') changeFilters({ q: text });
+              }}
             >
+              <Input
+                type="search"
+                name="query"
+                value={draft}
+                onChange={(event) => setDraft(event.currentTarget.value)}
+                maxLength={geoQueryLimit}
+                aria-label={m.geography_search_label({}, localized)}
+                placeholder={m.geography_search_label({}, localized)}
+                className="min-w-0 flex-1"
+              />
+              <Button className="ui-control-lg" type="submit" size="lg" aria-label={m.geography_search({}, localized)}>
+                <SearchIcon aria-hidden="true" />
+                <span className="hidden @lg:inline">{m.geography_search({}, localized)}</span>
+              </Button>
+            </form>
+          )}
+          {((!fixedScope && (subject || area || bounds)) || (!inHeader && (q || layer))) && (
+            <Button type="button" variant="ghost" className="ui-control" onClick={() => changeFilters('clear')}>
               {m.geography_clear({}, localized)}
             </Button>
           )}
@@ -626,7 +684,13 @@ export function GeographyWorkspace({
           {basemapUnavailable && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
               <p>{m.geography_basemap_unavailable({}, localized)}</p>
-              <Button className="ui-control-sm" type="button" variant="ghost" size="sm" onClick={() => setBasemapRetry((attempt) => attempt + 1)}>
+              <Button
+                className="ui-control-sm"
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => setBasemapRetry((attempt) => attempt + 1)}
+              >
                 {m.geography_retry({}, localized)}
               </Button>
             </div>

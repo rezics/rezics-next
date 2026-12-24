@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { createMemoryHistory } from '@tanstack/react-router';
+import { useRouter } from '@tanstack/react-router';
 import { useCallback, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -10,10 +10,15 @@ import {
   type GeoReaderPort,
   type GeoSearch,
 } from '../../../features/geography/model';
+import { Button } from '@rezics/ui/shadcn/button';
 import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
+import { geoSearchVisitFromAddress } from '../../../features/geography/search-handoff';
 import { layerLabel } from '../../../features/geography/results';
 import { GeographyWorkspace } from '../../../features/geography/workspace';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { PageHeading } from '../../../shell/page-heading';
+import { AppShell } from '../../../shell/shell';
 import { parseSearch } from '../../../router-search';
 import { PatternStory } from '../../page';
 import { SubscriptionInventory } from '../../../geo-subscriptions/page';
@@ -32,7 +37,14 @@ import {
 const cityResult = /^Taipei\b(?! Music Center)/u;
 const venueResult = /^Taipei Music Center\b/u;
 const position = { lon: 121.56, lat: 25.06, z: 10 };
-const initialAddress = geoAddress(position, 'en');
+const searchVisit = new URLSearchParams({
+  q: cityLabel,
+  geo: JSON.stringify({ window: { kind: 'radius', center: [position.lon, position.lat], radiusMeters: 10000 } }),
+}).toString();
+
+function mapEntry(fromSearch: boolean) {
+  return geoAddress(fromSearch ? { ...position, searchVisit } : position, 'en').replace(/^\/en/, '');
+}
 const deviceCoordinates = { longitude: 121.563125, latitude: 25.036842 };
 
 type Reader = 'with-grant' | 'without-grant';
@@ -49,7 +61,8 @@ type GeographyStoryControls = {
 const storyControls = new WeakMap<HTMLElement, GeographyStoryControls>();
 
 function GeographyExample({ paged = false }: { paged?: boolean }) {
-  const [history] = useState(() => createMemoryHistory({ initialEntries: [initialAddress] }));
+  // The map and shell must observe the same camera replacements, panel visits and returns.
+  const { history } = useRouter();
   const href = useSyncExternalStore(history.subscribe, () => history.location.href);
   const [reader, setReader] = useState<Reader>('with-grant');
   const [subscriptions] = useState(() => subscriptionFixture());
@@ -91,6 +104,16 @@ function GeographyExample({ paged = false }: { paged?: boolean }) {
     },
   }));
   const url = new URL(href, 'https://geography.example');
+  const destinationTitle = url.pathname.includes(citySubject)
+    ? cityLabel
+    : url.pathname.includes(venueSubject)
+      ? venueLabel
+      : url.pathname.endsWith('/search')
+        ? m.search_heading()
+        : undefined;
+  const raw = parseSearch(url.search);
+  const mapSearch = raw.searchVisit ? geoSearchVisitFromAddress(raw) : geoSearch(raw);
+  if (!mapSearch) throw new Error('The illustrative Search visit is invalid.');
   const openDestination = (event: MouseEvent) => {
     if (!(event.target instanceof Element)) return;
     const link = event.target.closest('a[href]');
@@ -108,7 +131,7 @@ function GeographyExample({ paged = false }: { paged?: boolean }) {
     history.push(destination.pathname + destination.search + destination.hash);
   };
   const writeSearch = (search: GeoSearch, replace = false) => {
-    const address = geoAddress(search, 'en');
+    const address = geoAddress(search, getLocale());
     if (address !== href) history[replace ? 'replace' : 'push'](address);
   };
 
@@ -152,21 +175,23 @@ function GeographyExample({ paged = false }: { paged?: boolean }) {
           credential={subscriptions.initial.csrfToken}
           area={url.searchParams.get('area') ?? undefined}
         />
-      ) : url.pathname.includes('/subjects/') ? (
-        <main>
-          <h1>{url.pathname.includes(citySubject) ? cityLabel : venueLabel}</h1>
-        </main>
+      ) : !url.pathname.endsWith('/geography') ? (
+        <section className="space-y-4">
+          {destinationTitle && <PageHeading>{destinationTitle}</PageHeading>}
+          <Button type="button" variant="outline" onClick={() => history.back()}>
+            {m.library_menu_back()}
+          </Button>
+        </section>
       ) : reader === 'with-grant' && !denied ? (
         <GeographyWorkspace
-          search={geoSearch(parseSearch(url.search))}
+          search={mapSearch}
           onSearch={writeSearch}
+          fixedScope={Boolean(mapSearch.zone)}
           port={port}
           onDenied={deny}
         />
       ) : (
-        <main>
-          <p role="status">Geography access ended.</p>
-        </main>
+        <p role="status">Geography access ended.</p>
       )}
     </div>
   );
@@ -176,13 +201,18 @@ const meta = {
   title: 'Geography/Map and list',
   id: 'pages-geography-workspace',
   component: GeographyExample,
-  globals: { locale: 'en' },
   decorators: [
-    (Story) => (
-      <PatternStory visitor="Signed In" path="/geography">
-        <LoadingFeedbackProvider label={m.geography_loading_results()}>
-          <Story />
-        </LoadingFeedbackProvider>
+    (Story, context) => (
+      <PatternStory visitor="Signed In" path={mapEntry(context.parameters.fromSearch === true)}>
+        {context.parameters.shell ? (
+          <AppShell>
+            <Story />
+          </AppShell>
+        ) : (
+          <LoadingFeedbackProvider label={m.geography_loading_results()}>
+            <Story />
+          </LoadingFeedbackProvider>
+        )}
       </PatternStory>
     ),
   ],
@@ -229,7 +259,7 @@ async function changeLayer(canvas: ReturnType<typeof within>, layer: GeoSearch['
 
 async function openSources(canvas: ReturnType<typeof within>) {
   await userEvent.click(await canvas.findByText(m.rwgeoarea_sources({ place: cityLabel }), { selector: 'summary' }));
-  return canvas.findByRole('link', { name: 'City source record' });
+  await waitFor(() => expect(canvas.getByRole('link', { name: 'City source record' })).toBeVisible());
 }
 
 function installDeviceLocation() {
@@ -271,6 +301,14 @@ function installDeviceLocation() {
 
 let copiedAddress: string | undefined;
 
+export const SearchPlaces: Story = {
+  parameters: { shell: true },
+};
+
+export const FromSearch: Story = {
+  parameters: { shell: true, fromSearch: true },
+};
+
 export const BrowseAndReturn: Story = {
   beforeEach: () => {
     const previous = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
@@ -289,6 +327,7 @@ export const BrowseAndReturn: Story = {
       copiedAddress = undefined;
     };
   },
+  globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: m.geography_title() });
@@ -325,7 +364,7 @@ export const BrowseAndReturn: Story = {
     const readsBeforeSelection = controls.queries.length;
     (await canvas.findByRole('button', { name: cityResult })).focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await openSources(canvas)).toBeVisible();
+    await openSources(canvas);
     expect(currentSearch().selected).toBe(cityId);
     expect(controls.queries).toHaveLength(readsBeforeSelection);
     const directions = canvas.getByRole<HTMLAnchorElement>('link', { name: m.geography_directions() });
@@ -339,6 +378,8 @@ export const BrowseAndReturn: Story = {
     expect(follow.getAttribute('href')).toContain('area=' + citySubject);
     expect(currentSearch()).toEqual({ area: citySubject });
     controls.goBack();
+    // The area also shows Taipei sources. Wait for the prior selection before opening its disclosure.
+    await waitFor(() => expect(canvas.getByRole('button', { name: cityResult, pressed: true })).toHaveFocus());
     await openSources(canvas);
     expect(controls.getAddress()).toBe(visit);
     await userEvent.click(canvas.getByRole('button', { name: m.geography_copy_link() }));
@@ -358,6 +399,7 @@ export const BrowseAndReturn: Story = {
 
 export const RetryNextPage: Story = {
   args: { paged: true },
+  globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const controls = activeControls(canvasElement);
@@ -377,6 +419,7 @@ export const RetryNextPage: Story = {
 };
 
 export const FollowAreaFromVenue: Story = {
+  globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const controls = activeControls(canvasElement);
@@ -434,6 +477,7 @@ async function nearbyDevice(canvas: ReturnType<typeof within>) {
 let activeDevice: ReturnType<typeof installDeviceLocation> | undefined;
 
 export const DeviceLocationAndAccess: Story = {
+  parameters: { shell: true },
   beforeEach: () => {
     const device = installDeviceLocation();
     activeDevice = device;
@@ -442,6 +486,7 @@ export const DeviceLocationAndAccess: Story = {
       if (activeDevice === device) activeDevice = undefined;
     };
   },
+  globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: m.geography_title() });
@@ -449,6 +494,8 @@ export const DeviceLocationAndAccess: Story = {
     if (!device) throw new Error('The illustrative device position provider was not installed.');
     const controls = activeControls(canvasElement);
     await mapContains(canvas, 2);
+    const query = await canvas.findByRole('searchbox', { name: m.geography_search_label() });
+    expect(query.closest('[data-list-search]')).not.toBeNull();
     const useDevice = await nearbyDevice(canvas);
     expect(useDevice).toHaveAccessibleDescription(m.rw_geography_privacy());
     expect(device.readCount()).toBe(0);
@@ -475,6 +522,7 @@ export const DeviceLocationAndAccess: Story = {
     const queriesBeforeAccountChange = controls.queries.length;
     controls.replaceReader('without-grant');
     await canvas.findByText('Geography access ended.');
+    await waitFor(() => expect(canvas.queryByRole('searchbox', { name: m.geography_search_label() })).toBeNull());
     device.supplyPosition();
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     expect(controls.queries).toHaveLength(queriesBeforeAccountChange);
@@ -494,6 +542,7 @@ export const DeviceLocationAndAccess: Story = {
 };
 
 export const UpdateWhileReading: Story = {
+  globals: { locale: 'en' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const controls = activeControls(canvasElement);
