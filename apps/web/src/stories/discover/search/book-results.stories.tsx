@@ -30,6 +30,10 @@ export const CompleteBookList: Story = {
   parameters: { __id: 'pages-books-catalogue--complete-book-list' },
   render: () => <BookListVisit key={getLocale()} path={bookSearchPath} />,
 };
+export const MemberCriteria: Story = {
+  name: 'Save a book search',
+  render: () => <BookListVisit member key={getLocale()} path={bookSearchPath} />,
+};
 export const Empty: Story = {
   parameters: { __id: 'pages-books-catalogue--empty' },
   render: () => <BookListVisit key={getLocale()} path="/search?q=unwritten&type=schema%3ABook" scenario="empty" />,

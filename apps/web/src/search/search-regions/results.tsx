@@ -1,6 +1,5 @@
 import { SearchCoverage } from '../search-context/coverage';
-import { AccountActionDialog } from '../../session/account-action-dialog';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { locales } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -17,10 +16,9 @@ import { DiscoveryResults } from '../discovery-results';
 import { realmCatalogueSubjectHref } from '../realm-catalogue-handoff';
 import { SearchWindowControls } from '../search-window';
 import type { SearchWindowNavigation } from '../search-window';
-import { useSearchLibraryActionHost } from '../library-action-port';
 
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ArrowUpDown, ChevronDown } from 'lucide-react';
+import { ArrowUpDown } from 'lucide-react';
 import type { ReactNode, MouseEventHandler } from 'react';
 import type { SearchPageData } from '../search-query-contract';
 import type { useSearchRetryFocus } from '../search-retry-focus';
@@ -68,6 +66,7 @@ export type SearchResultsRegionProps = {
   formAction?: string | undefined;
   standalone?: boolean;
   share?: ReactNode;
+  save?: ReactNode;
   saveAccess?: 'pending' | 'signed-out' | 'host';
   onEditQuery?: (() => void) | undefined;
   personal?: Pick<ReturnType<typeof useDiscoveryPersonalResults>, 'regionRef' | 'renderPersonal' | 'recoveryView'>;
@@ -103,15 +102,14 @@ export function SearchResultsRegion({
   formAction,
   standalone = false,
   share,
+  save,
   saveAccess,
   onEditQuery,
 }: SearchResultsRegionProps) {
-  const { SaveQuery, selectionFromExecuted } = useSearchLibraryActionHost();
   if (!result && !data?.discovery && !data?.recovery) return null;
   const options = messageOptions(locale);
   const hrefFor = (state: SearchLoaderDeps) => hrefForState?.(state) ?? discoverySearchHref(locale, state);
   const executedState = retryState ?? data?.queryState;
-  const savedQuery = selectionFromExecuted(executedState);
   const discoveryPage = data?.discovery?.status === 'ready' ? data.discovery.page : undefined;
   const observation = discoveryPage ?? result;
   const coverage =
@@ -163,21 +161,6 @@ export function SearchResultsRegion({
     rating: m.search_sort_rating,
     distance: m.search_sort_distance,
   }[sort]({}, options);
-  const save =
-    saveAccess !== 'pending' &&
-    savedQuery.state === 'admitted' &&
-    (saveAccess === 'signed-out' && currentSearchHref ? (
-      <AccountActionDialog
-        returnTo={currentSearchHref}
-        trigger={
-          <Button type="button" variant="outline" className="ui-control">
-            {m.library_saved_query_create({}, options)}
-          </Button>
-        }
-      />
-    ) : (
-      <SaveQuery id="catalogue-search" selection={savedQuery} />
-    ));
   return (
     <>
       <div className="group/tools flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-2 [&:has(+[data-search-windows])]:border-0 [&:has(+[data-search-windows])]:pb-0">
@@ -200,7 +183,6 @@ export function SearchResultsRegion({
                 <ArrowUpDown aria-hidden className="size-4 shrink-0" />
                 <span className="sr-only">{m.search_sort_label({}, options)} </span>
                 {sortLabel}
-                <ChevronDown aria-hidden className="size-4 shrink-0 group-open/disclosure:rotate-180" />
               </span>
             }
           >
