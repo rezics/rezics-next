@@ -124,6 +124,10 @@ export const ConfirmDecisionJourney: Story = {
     );
     await expect(confirm).toBeVisible();
     await expect(attempts).toHaveLength(0);
+    await userEvent.click(confirm);
+    await view.findByText(m.av_empty());
+    await expect(view.getByText(m.av_approval_accepted())).toBeVisible();
+    await expect(view.getByRole('link', { name: m.av_status_title() })).toBeVisible();
   },
 };
 
