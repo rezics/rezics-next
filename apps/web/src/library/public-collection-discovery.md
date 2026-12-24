@@ -21,11 +21,22 @@ selection starts at page one; continuation, restart and browser return preserve 
 request binds every selection value and order to the opaque cursor. The browser carries only the order name; native
 recency units, nullability and follow-count authority remain Commerce facts.
 
-The mounted form accepts an explicit presentation Type ID or `mixed`, curator UUID, Subject UUID and order. It
-does not search display names or infer a Collection kind from its members. A not-ready Search/Commerce directory
-contract is presented as preparing; the page never falls back to an unfiltered Collection result.
+The Filters panel offers named shortcuts for common presentation Types, `mixed`, and direct Type ID entry.
+Curator and Subject filters take exact UUIDs. Sort changes the order of the committed selection directly.
+Applying or clearing filters starts on the first page with that order. The chosen presentation belongs to
+the Collection. It never restricts which Types its members may have.
+
+Next, Previous and First replace the page. A sparse page can still lead to another page. A failed movement
+keeps its target for Retry. When a keyboard retry succeeds, focus moves to the results region unless the
+reader has moved elsewhere. Browser Back from a Collection or preview restores the current matching link in
+the same history entry at its previous position. The Subject's own return link leads to the exact Collection
+occurrence.
 
 ## Search integration
+
+The shell offers a removable Collections scope. Text submission opens Search with the sole `collection` kind.
+This searches all public Collections. Directory predicates, order and cursor stay on the directory history
+entry because the native directory does not admit text. Removing the scope starts a blank global draft.
 
 Decision: Library owns the anonymous directory read port, generic result envelope, shell and bounded cursor visit;
 Search supplies native request construction, whole-page admission and row presentation at `/collections` route

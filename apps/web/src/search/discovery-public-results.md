@@ -119,9 +119,11 @@ subscription per incarnation; it starts no replacement read or continuation prot
 ## Collection curator context and following
 
 Search and the directory share the same Collection card. Show the title, supplied description,
-known curated count and the admitted curator. Link only a current local handle. Preview up to
-three admitted member links in native order and leave unavailable previews absent. Search
-uses the caller's return path. A directory visit retains the exact Collection occurrence.
+known curated count, presentation and admitted curator. Show a disclosed local handle beside the
+display name so readers can distinguish similar curators. Preview up to three admitted member links
+in native order and leave unavailable previews absent. Search uses the caller's return path.
+On Back, match a preview by Collection, occurrence and Subject inside the same Search visit.
+A directory visit retains the exact Collection occurrence.
 Follow state stays in the private page envelope.
 
 The mounted personal Search host consumes aggregate `collectionFollows`, checks its account and full source binding,

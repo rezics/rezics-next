@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { prepareCollectionDirectoryContinuation } from '../../../kernel/fake/a-collection-review';
+import { prepareCollectionDirectory } from '../../../kernel/fake/a-collection-review';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, pageReady } from '../../page';
 
+const prepareMany = () => prepareCollectionDirectory('many');
 const meta = {
   title: 'Discover/Collections',
   id: 'discover-directories-browse-collections',
@@ -15,7 +16,7 @@ const meta = {
       },
     },
   },
-  render: () => <PageStory visitor="Signed In" path="/collections" />,
+  render: () => <PageStory visitor="Signed In" path="/collections" prepareFixture={prepareCollectionDirectory} />,
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -29,17 +30,25 @@ export const Directory: Story = {
   },
 };
 
+export const Many: Story = {
+  render: () => <PageStory visitor="Signed Out" path="/collections" prepareFixture={prepareMany} />,
+};
+
 export const Continuation: Story = {
   tags: ['interaction', '!dev'],
-  render: () => (
-    <PageStory visitor="Signed Out" path="/collections" prepareFixture={prepareCollectionDirectoryContinuation} />
-  ),
+  render: Many.render!,
   play: async (context) => {
     await Directory.play?.(context);
     const canvas = within(context.canvasElement);
-    await userEvent.click(canvas.getByRole('link', { name: m.collection_discovery_more() }));
+    await userEvent.click(canvas.getByRole('link', { name: m.collection_discovery_next() }));
+    const retry = await canvas.findByRole('button', { name: m.collection_discovery_retry() });
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByText(m.collection_discovery_page_empty())).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('region', { name: m.collection_discovery_heading() })).toHaveFocus());
+    await userEvent.click(canvas.getByRole('link', { name: m.collection_discovery_next() }));
     await expect(await canvas.findByRole('link', { name: 'The next coastal journey' })).toBeVisible();
-    await expect(canvas.queryByRole('link', { name: m.collection_discovery_more() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.collection_discovery_next() })).toBeNull();
   },
 };
 
@@ -48,7 +57,8 @@ export const PreviewReturn: Story = {
   play: async (context) => {
     await Directory.play?.(context);
     const canvas = within(context.canvasElement);
-    const preview = canvas.getByRole('link', { name: 'A Garden for the Rain' });
+    const collection = canvas.getByRole('link', { name: 'Stories for a slower afternoon' }).closest('li')!;
+    const preview = within(collection).getByRole('link', { name: 'A Garden for the Rain' });
     const occurrence = preview.closest<HTMLElement>('[data-collection-member-id]')!.dataset.collectionMemberId;
     preview.focus();
     await userEvent.keyboard('{Enter}');
@@ -57,5 +67,27 @@ export const PreviewReturn: Story = {
     back.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(context.canvasElement.querySelector(`#collection-member-${occurrence}`)).toHaveFocus());
+  },
+};
+
+// Both same-title Collections preview the same Subject. Its destination alone cannot identify the opener.
+export const SearchReturn: Story = {
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await Directory.play?.(context);
+    const canvas = within(context.canvasElement);
+    const input = await canvas.findByRole('searchbox', { name: m.collection_discovery_search() });
+    await userEvent.type(input, 'Harbour walks{Enter}');
+    const results = await canvas.findByRole('region', { name: m.search_results() });
+    const link = await within(results).findByRole('link', { name: 'Harbour walks · @windward' });
+    const opener = link.closest('li')!.querySelector<HTMLAnchorElement>('[data-collection-member-id] a')!;
+    const occurrence = opener.closest<HTMLElement>('[data-collection-member-id]')!.dataset.collectionMemberId;
+    opener.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { level: 1, name: opener.textContent! });
+    context.canvasElement.ownerDocument.defaultView!.history.back();
+    await waitFor(() =>
+      expect(context.canvasElement.querySelector(`[data-collection-member-id="${occurrence}"] a`)).toHaveFocus(),
+    );
   },
 };

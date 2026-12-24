@@ -34,6 +34,7 @@ import {
 } from '../fixtures/collection-showcase';
 import definitions from '../recorded/definitions-release.json';
 import collectionRecording from '../recorded/library-collection.json';
+import { fixtureWindow } from './collection-search-window';
 import { storyViewerId } from './identities';
 
 /** Exact identities keep these illustrative responses separate from recordings and other Web owners. */
@@ -48,16 +49,24 @@ export const collectionReviewIds = {
 export const collectionReviewCursor = 'collection review /+== native frontier : second';
 export const collectionReviewLastCursor = 'collection review /+== sparse frontier : final';
 export const bookReviewCursor = 'book catalogue /+== native frontier : second';
-const directoryReviewCursor = 'collection directory /+== native frontier : second';
+const walks = ['Harbour walks', 'Harbour walks'];
+const readingCircles = ['South Wharf', 'Windward', 'North Quay', 'Old Port', 'East Pier', 'Shipyard'];
+const archive = ['Winter reading', 'New voices', 'Summer crossings', 'After the last train']
+  .flatMap((theme) => readingCircles.map((name) => `${theme} · ${name}`))
+  .slice(0, 22);
+type ReviewCollection = keyof typeof collectionReviewIds | number;
+const collectionId = (kind: ReviewCollection) =>
+  typeof kind === 'number' ? reviewId(800 + kind) : collectionReviewIds[kind];
 export type BookListScenario = 'ready' | 'empty' | 'sparse' | 'unavailable' | 'large';
 let activeBookList: BookListScenario | undefined;
-let pagedDirectory = false;
+let directory: 'sample' | 'many' | undefined;
 const failures = new Set<string>();
 
-export function prepareCollectionDirectoryContinuation() {
-  pagedDirectory = true;
+export function prepareCollectionDirectory(size: 'sample' | 'many' = 'sample') {
+  directory = size;
+  failures.clear();
   return () => {
-    pagedDirectory = false;
+    directory = undefined;
   };
 }
 
@@ -75,9 +84,11 @@ export function collectionReviewPath(kind: keyof typeof collectionReviewIds, que
 }
 const localeOf = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 const profile = profileJson as PresentationProfile;
-const collectionKinds = new Map<string, keyof typeof collectionReviewIds>(
+const collectionKinds = new Map<string, ReviewCollection>(
   Object.entries(collectionReviewIds).map(([kind, id]) => [id, kind as keyof typeof collectionReviewIds]),
 );
+
+for (let index = 0; index < walks.length + archive.length; index++) collectionKinds.set(collectionId(index), index);
 
 /** This fixture evaluates the closed wire predicate at the fake transport, never in a list consumer. */
 function matches(entry: ReviewItem, filter: DiscoveryFilterDocument | undefined): boolean {
@@ -125,37 +136,64 @@ function firstFailure(key: string) {
   failures.add(key);
   return true;
 }
-function collectionRows(kind: keyof typeof collectionReviewIds, locale: string) {
+function collectionRows(kind: ReviewCollection, locale: string) {
+  if (typeof kind === 'number') {
+    const pool = kind % 2 ? mediaReviewMembers(locale) : bookReviewMembers(locale);
+    const offset = kind < walks.length ? 0 : kind % pool.length;
+    return [...pool.slice(offset), ...pool.slice(0, offset)]
+      .slice(0, kind < walks.length ? 8 : 2 + (kind % 6))
+      .map((member, index) => ({ ...member, id: reviewId(4000 + kind * 10 + index) }));
+  }
   return kind === 'books' ? bookReviewMembers(locale) : kind === 'empty' ? [] : mediaReviewMembers(locale);
 }
 
-function reviewCollection(kind: keyof typeof collectionReviewIds, all: ReturnType<typeof collectionRows>) {
-  const id = collectionReviewIds[kind];
+function reviewCollection(kind: ReviewCollection, all: ReturnType<typeof collectionRows>) {
+  const id = collectionId(kind);
+  const circle =
+    typeof kind === 'number'
+      ? {
+          id: reviewId(760 + (kind % readingCircles.length)),
+          handle: readingCircles[kind % readingCircles.length]!.toLowerCase().replace(' ', '-'),
+          displayName:
+            kind % readingCircles.length < walks.length
+              ? 'Coast Readers'
+              : readingCircles[kind % readingCircles.length]!,
+        }
+      : undefined;
+  const book = kind === 'books' || (typeof kind === 'number' && kind % 2 === 0);
   const owner = kind === 'owner';
   return {
     ...collectionRecording.collection,
     id,
-    curatorAccountId: owner ? storyViewerId : reviewId(700),
-    curator: owner
-      ? { id: storyViewerId, handle: 'mira', displayName: 'Mira Okabe' }
-      : { id: reviewId(700), handle: 'harbour-library', displayName: 'Harbour Library' },
+    curatorAccountId: circle ? circle.id : owner ? storyViewerId : reviewId(700),
+    curator:
+      circle ??
+      (owner
+        ? { id: storyViewerId, handle: 'mira', displayName: 'Mira Okabe' }
+        : { id: reviewId(700), handle: 'harbour-library', displayName: 'Harbour Library' }),
     title:
-      kind === 'books'
-        ? 'Stories for a slower afternoon'
-        : kind === 'empty'
-          ? 'The next coastal journey'
-          : 'Across the harbour: books, games and animation',
+      typeof kind === 'number'
+        ? (walks[kind] ?? archive[kind - walks.length]!)
+        : kind === 'books'
+          ? 'Stories for a slower afternoon'
+          : kind === 'empty'
+            ? 'The next coastal journey'
+            : 'Across the harbour: books, games and animation',
     description:
-      kind === 'books'
-        ? 'Eight stories about finding a place in the world, from a changing coastline to a garden beside the tracks.'
-        : kind === 'empty'
-          ? 'For the train from the old port to the salt marshes.'
-          : 'Walk the same imagined coastline through a novel, a game and an animated film.',
+      typeof kind === 'number'
+        ? kind < walks.length
+          ? 'Stories that start at the water’s edge.'
+          : ''
+        : kind === 'books'
+          ? 'Eight stories about finding a place in the world, from a changing coastline to a garden beside the tracks.'
+          : kind === 'empty'
+            ? 'For the train from the old port to the salt marshes.'
+            : 'Walk the same imagined coastline through a novel, a game and an animated film.',
     visibility: 'public',
     revision: 1,
     memberCount: all.length,
-    presentationKind: kind === 'books' ? 'schema:Book' : null,
-    presentationKindSource: kind === 'books' ? 'owner' : 'mixed',
+    presentationKind: book ? 'schema:Book' : null,
+    presentationKindSource: book ? 'owner' : 'mixed',
     cover: all[0]?.subject?.cover ?? null,
     coverSource: all.length ? 'member' : 'none',
     updatedAt: reviewDate,
@@ -164,8 +202,8 @@ function reviewCollection(kind: keyof typeof collectionReviewIds, all: ReturnTyp
 
 const collectionAnswer: NonNullable<FakeRoute['story']> = ({ request, match }) => {
   const id = match?.[1];
-  const kind = id && collectionKinds.get(id);
-  if (!kind) return;
+  const kind = id ? collectionKinds.get(id) : undefined;
+  if (kind === undefined) return;
   const url = new URL(request.url);
   const locale = localeOf(request);
   const all = collectionRows(kind, locale);
@@ -273,10 +311,7 @@ function archivePage(input: SearchInput) {
   return { selected, next: null };
 }
 
-export function collectionReviewCard(
-  kind: keyof typeof collectionReviewIds,
-  members: ReturnType<typeof collectionRows>,
-) {
+export function collectionReviewCard(kind: ReviewCollection, members: ReturnType<typeof collectionRows>) {
   const item = reviewCollection(kind, members);
   const preview = members.slice(0, 3).flatMap(({ id, subject }) =>
     subject
@@ -316,7 +351,7 @@ export function collectionReviewCard(
       state: 'available' as const,
       id: item.curatorAccountId,
       label: item.curator.displayName,
-      destination: null,
+      destination: typeof kind === 'number' ? (`/@${item.curator.handle}` as const) : null,
     },
     membershipKind: 'curated' as const,
     memberCount: members.length,
@@ -330,19 +365,25 @@ export function collectionReviewCard(
 }
 
 function directoryAnswer(input: SearchInput) {
-  const selection = input.collectionDirectory!;
-  if (input.cursor && (!pagedDirectory || input.cursor !== directoryReviewCursor))
-    return { status: 409, code: 'stale_cursor' };
-  const kinds =
-    selection.order === 'popular' ? (['media', 'books', 'empty'] as const) : (['books', 'media', 'empty'] as const);
+  const selection = input.collectionDirectory;
+  const query = input.text?.trim().toLocaleLowerCase();
+  const kinds: ReviewCollection[] = [
+    'books',
+    'media',
+    ...(directory === 'many' ? archive.map((_, i) => i + walks.length) : []),
+    ...(directory ? [0, 1] : []),
+    'empty',
+  ];
+  if (selection?.order === 'popular') kinds.reverse();
   const hits: DiscoveryHit[] = [];
   for (const kind of kinds) {
     const members = collectionRows(kind, input.languages?.[0] ?? 'en');
     const item = collectionReviewCard(kind, members);
     if (
-      (selection.presentationKind && selection.presentationKind !== (item.presentationKind ?? 'mixed')) ||
-      (selection.curator && selection.curator !== item.curator.id) ||
-      (selection.subject && !members.some((member) => member.subject?.id === selection.subject))
+      (query && !`${item.title} ${item.description}`.toLocaleLowerCase().includes(query)) ||
+      (selection?.presentationKind && selection.presentationKind !== (item.presentationKind ?? 'mixed')) ||
+      (selection?.curator && selection.curator !== item.curator.id) ||
+      (selection?.subject && !members.some((member) => member.subject?.id === selection.subject))
     )
       continue;
     hits.push({
@@ -354,11 +395,26 @@ function directoryAnswer(input: SearchInput) {
       },
     });
   }
+  const key = JSON.stringify([selection, query, input.languages]);
+  const gap = directory === 'many' && selection && hits.length > 24 ? 24 : 0;
+  const page = fixtureWindow(
+    {
+      key,
+      size: hits.length + gap,
+      ...(gap ? { undisclosed: [24, 48] as const } : {}),
+    },
+    input.cursor ?? null,
+    input.limit ?? 24,
+    (index) => hits[index >= 48 ? index - gap : index]!,
+  );
+  if (!page) return { status: 409, code: 'search_restart_required' };
+  if (gap && input.cursor && !page.rows.length && firstFailure(input.cursor))
+    return { status: 503, code: 'dependency_unavailable' };
   return {
     status: 200,
-    hits: pagedDirectory ? (input.cursor ? hits.slice(2) : hits.slice(0, 2)) : hits,
+    hits: page.rows,
     kinds: { values: [{ id: 'collection', labels: { en: 'Collections' }, icon: 'collection' }], next: null },
-    next: pagedDirectory && !input.cursor && hits.length > 2 ? directoryReviewCursor : null,
+    next: page.next,
     as_of: reviewDate,
   };
 }
@@ -366,6 +422,17 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as SearchInput;
   const discovery = input.representation === 'discovery-v1';
   if (discovery && input.collectionDirectory) return directoryAnswer(input);
+  if (directory && discovery && typeof input.text === 'string' && input.filter && 'and' in input.filter) {
+    const [filter] = input.filter.and;
+    if (
+      input.filter.and.length === 1 &&
+      filter &&
+      'kind' in filter &&
+      filter.kind.in.length === 1 &&
+      filter.kind.in[0] === 'collection'
+    )
+      return directoryAnswer(input);
+  }
   if (!activeBookList) return;
   const exactType = input.filter && 'type' in input.filter ? input.filter.type.in[0] : undefined;
   if (
@@ -437,13 +504,14 @@ const facetFrontiers = Array.from({ length: 10 }, (_, index) => `facet review /+
 const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as SearchInput;
   const scope = input.scope?.kind === 'collection' ? input.scope.id : scopedCollection(input.filter);
-  const kind = scope && collectionKinds.get(scope);
-  if (!activeBookList && !kind) return;
-  const entries = kind
-    ? collectionRows(kind, 'en')
-        .map((row) => reviewItemMap.get(row.subjectId!)!)
-        .filter((entry) => matches(entry, input.filter))
-    : searchEntries(input, { facetsOnly: true });
+  const kind = scope ? collectionKinds.get(scope) : undefined;
+  if (!activeBookList && kind === undefined) return;
+  const entries =
+    kind !== undefined
+      ? collectionRows(kind, 'en')
+          .map((row) => reviewItemMap.get(row.subjectId!)!)
+          .filter((entry) => matches(entry, input.filter))
+      : searchEntries(input, { facetsOnly: true });
   const facets = (input.facets ?? []).map((request) => ({
     ...request,
     values: new Map<string, { value: string; labels: Record<string, string> }>(),

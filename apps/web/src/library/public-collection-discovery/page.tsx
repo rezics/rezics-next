@@ -1,9 +1,13 @@
 import { LibraryDisclosureSummary } from '../disclosure-summary';
-import { useId } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { CatalogueFilterForm, CatalogueFilterTextField } from '../../search/catalogue-filter-form';
+import { useSearchRetryFocus } from '../../search/search-retry-focus';
 import { PublicResultWindow } from '../../search/public-result-window';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { collectionPresentationChoices } from '../../shell/collection-presentation';
 import {
   continuePublicCollectionDirectory,
   parsePublicCollectionDirectoryAddress,
@@ -13,7 +17,6 @@ import {
 } from '../../search/contracts/collection-directory';
 import type { MouseEvent, Ref, ReactNode } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import type { PublicCollectionDiscoveryState } from './read';
@@ -25,6 +28,42 @@ function messageOptions(locale: string) {
 }
 
 const identityPattern = '[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
+
+function PresentationFilter({ locale, current }: { locale: string; current: string }) {
+  const options = messageOptions(locale);
+  const choices = collectionPresentationChoices(locale);
+  const custom = !!current && !choices.some(({ value }) => value === current);
+  const [byId, setById] = useState(custom);
+  return (
+    <>
+      <label className="grid min-w-0 gap-1 text-sm font-medium">
+        {m.collection_discovery_kind_label({}, options)}
+        <NativeSelect
+          name={byId ? undefined : 'presentationKind'}
+          defaultValue={custom ? 'other' : current}
+          onChange={(event) => setById(event.currentTarget.value === 'other')}
+          className="w-full font-normal [&>select]:ui-touch-target"
+        >
+          <NativeSelectOption value="">{m.library_types_all({}, options)}</NativeSelectOption>
+          {choices.map(({ value, label }) => (
+            <NativeSelectOption key={value} value={value}>
+              {label}
+            </NativeSelectOption>
+          ))}
+          <NativeSelectOption value="other">{m.catalogue_creation_type_id({}, options)}</NativeSelectOption>
+        </NativeSelect>
+      </label>
+      {byId && (
+        <CatalogueFilterTextField
+          name="presentationKind"
+          label={m.catalogue_creation_type_id({}, options)}
+          value={custom ? current : ''}
+          maxLength={256}
+        />
+      )}
+    </>
+  );
+}
 
 export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
   state,
@@ -57,7 +96,40 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
     move: (event: MouseEvent<HTMLAnchorElement>, movement: Movement, coordinate: Coordinate) => void;
   };
 }) {
-  const orderSelectId = useId();
+  const router = useRouter({ warn: false });
+  const recovery = useSearchRetryFocus(
+    {
+      locale,
+      session: null,
+      scope: publicCollectionDirectoryHref(locale, continuePublicCollectionDirectory(selection, cursor)),
+    },
+    !retrying,
+  );
+  // The same Subject or curator can occur in several Collections on this page.
+  const linkKey = (link: HTMLAnchorElement) =>
+    JSON.stringify([
+      link.closest<HTMLElement>('[data-directory-entry]')?.dataset.directoryEntry,
+      link.getAttribute('href'),
+    ]);
+  useLayoutEffect(() => {
+    const list = recovery.regionRef.current;
+    if (!router || !list || state.status === 'loading') return;
+    restoreHistoryReturnFocus(router, 'public-collections', list, undefined, (key) =>
+      Array.from(list.querySelectorAll<HTMLAnchorElement>('a[href]')).find((link) => linkKey(link) === key),
+    );
+  }, [router, state, recovery.regionRef]);
+  const open = (event: MouseEvent<HTMLElement>) => {
+    const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+    if (
+      !link ||
+      !router ||
+      !rememberHistoryReturnFocus(router, 'public-collections', event, undefined, { link, key: linkKey(link) })
+    )
+      return;
+    event.preventDefault();
+    void router.navigate({ href: link.getAttribute('href')! });
+  };
+  const filterPanel = useRef<HTMLDetailsElement>(null);
   const options = messageOptions(locale);
   const controlClass = 'ui-control';
   const hrefFor = (coordinate: Coordinate) =>
@@ -70,7 +142,12 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
       subject: form.get('subject'),
       order: form.get('order'),
     });
-    if (parsed.state === 'ready') onSelect(selectPublicCollectionDirectory(parsed.address));
+    if (parsed.state !== 'ready') return;
+    if (filterPanel.current) {
+      filterPanel.current.open = false;
+      filterPanel.current.querySelector('summary')?.focus();
+    }
+    onSelect(selectPublicCollectionDirectory(parsed.address));
   };
   const control = (label: string, movement: Movement, coordinate: Coordinate, slot: string) => (
     <a
@@ -83,67 +160,24 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
       {label}
     </a>
   );
-  const orderOptions = [
-    { value: 'recent', label: m.collection_discovery_order_recent({}, options) },
-    { value: 'popular', label: m.collection_discovery_order_popular({}, options) },
-  ];
   const filtersApplied =
     selection.presentationKind !== undefined || selection.curator !== undefined || selection.subject !== undefined;
   const refinement = (
     <CatalogueFilterForm
       action={publicCollectionDirectoryHref(locale)}
-      committedKey={JSON.stringify(selection)}
-      className="grid min-w-0 gap-4"
+      committedKey={JSON.stringify([selection.presentationKind, selection.curator, selection.subject])}
+      className="grid min-w-0 items-start gap-3 sm:grid-cols-2"
       onCommit={applySelection}
       submitLabel={m.collection_discovery_apply({}, options)}
-      submitClassName="w-full"
+      hiddenFields={[['order', selection.order ?? 'recent']]}
+      submitClassName="w-full sm:col-span-full sm:w-fit"
     >
-      <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-1">
-        <CatalogueFilterTextField
-          name="presentationKind"
-          label={m.collection_discovery_kind_label({}, options)}
-          value={selection.presentationKind ?? ''}
-          maxLength={256}
-          placeholder={m.collection_discovery_kind_placeholder({}, options)}
-          className="gap-1"
-        />
-        <Field className="grid min-w-0 gap-1 text-sm font-medium">
-          <FieldLabel id={`${orderSelectId}-label`} htmlFor={orderSelectId} className="font-medium">
-            {m.collection_discovery_order_label({}, options)}
-          </FieldLabel>
-          <Select<string, false> items={orderOptions} name="order" defaultValue={selection.order ?? 'recent'}>
-            <SelectTrigger id={orderSelectId} aria-labelledby={`${orderSelectId}-label`} className="min-w-0">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>
-              <SelectGroup>
-                {orderOptions.map(({ value, label, ...itemProps }) => (
-                  <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
-        </Field>
-      </div>
-      <details data-slot="public-collection-discovery-identity-filters" className="min-w-0 border-t border-border pt-3">
-        <LibraryDisclosureSummary className="h-auto rounded-md py-2">
-          <span className="min-w-0">
-            <span className="block font-medium">
-              {m.collection_discovery_curator_label({}, options)} · {m.collection_discovery_subject_label({}, options)}
-            </span>
-            <span className="mt-1 grid gap-1 text-xs leading-relaxed text-muted-foreground">
-              <span>
-                {m.collection_discovery_curator_label({}, options)}: <code>{selection.curator ?? '—'}</code>
-              </span>
-              <span>
-                {m.collection_discovery_subject_label({}, options)}: <code>{selection.subject ?? '—'}</code>
-              </span>
-            </span>
-          </span>
+      <PresentationFilter locale={locale} current={selection.presentationKind ?? ''} />
+      <details data-slot="public-collection-discovery-identity-filters" className="min-w-0 sm:col-span-full">
+        <LibraryDisclosureSummary className="h-auto rounded-md py-2 text-sm font-medium">
+          {m.collection_discovery_curator_label({}, options)} · {m.collection_discovery_subject_label({}, options)}
         </LibraryDisclosureSummary>
-        <div className="mt-3 grid min-w-0 gap-3">
+        <div className="mt-2 grid min-w-0 gap-3 sm:grid-cols-2">
           <CatalogueFilterTextField
             name="curator"
             label={m.collection_discovery_curator_label({}, options)}
@@ -183,11 +217,12 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
                 rows: (
                   <ul
                     role="list"
+                    onClickCapture={open}
                     data-slot="public-collection-discovery-results"
                     className="min-w-0 divide-y divide-border"
                   >
                     {state.collections.map((collection) => (
-                      <li key={collection.id} className="min-w-0 py-4 first:pt-0 sm:py-5">
+                      <li key={collection.id} data-directory-entry={collection.id} className="min-w-0">
                         {renderCollection(collection, locale)}
                       </li>
                     ))}
@@ -208,8 +243,10 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
             {navigation?.hasPrevious
               ? control(m.collection_discovery_previous({}, options), 'previous', navigation.previous!, 'previous')
               : null}
-            {cursor !== undefined ? control(m.collection_discovery_first({}, options), 'first', null, 'first') : null}
-            {state.next ? control(m.collection_discovery_more({}, options), 'next', state.next, 'continuation') : null}
+            {cursor !== undefined && navigation?.previous !== null
+              ? control(m.collection_discovery_first({}, options), 'first', null, 'first')
+              : null}
+            {state.next ? control(m.collection_discovery_next({}, options), 'next', state.next, 'continuation') : null}
           </nav>
         }
       />
@@ -236,10 +273,25 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
                       : m.collection_discovery_unavailable({}, options)
           }
           actions={
-            canRetry || continuation ? (
+            state.status === 'invalid-selection' ? (
+              <Button type="button" variant="outline" onClick={() => onSelect({})}>
+                {m.collection_filter_clear({}, options)}
+              </Button>
+            ) : canRetry || continuation ? (
               <>
                 {canRetry ? (
-                  <Button className="ui-control" data-slot="retry" type="button" variant="outline" disabled={retrying} onClick={onRetry}>
+                  <Button
+                    ref={recovery.retryRef}
+                    className="ui-control"
+                    data-slot="retry"
+                    type="button"
+                    variant="outline"
+                    disabled={retrying}
+                    onClick={(event) => {
+                      recovery.captureRetryFocus(event.currentTarget);
+                      onRetry();
+                    }}
+                  >
                     {m.collection_discovery_retry({}, options)}
                   </Button>
                 ) : null}
@@ -257,6 +309,9 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
       selection={selection}
       {...(headingRef === undefined ? {} : { headingRef })}
       results={results}
+      filterPanel={filterPanel}
+      resultRegion={recovery.regionRef}
+      onSelect={onSelect}
       refinement={refinement}
     />
   );

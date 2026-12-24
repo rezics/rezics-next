@@ -1,7 +1,8 @@
 import type { AnyRouter } from '@tanstack/react-router';
 import { isGeneralSearchPath } from '../search-address';
 
-const resultLink = 'a[data-slot="list-row-link"][href]';
+const resultLink =
+  'a[data-slot="list-row-link"][href], [data-discovery-collection] [data-collection-member-id] a[href]';
 type Location = AnyRouter['state']['location'];
 type ResultReturn = {
   origin: Location;
@@ -24,9 +25,16 @@ function resultIdentity(anchor: HTMLAnchorElement, locale: string) {
   if (anchor.closest('[inert], [hidden], [aria-hidden="true"], [aria-disabled="true"]')) return;
   const url = new URL(anchor.href);
   if (url.origin !== anchor.ownerDocument.location.origin || !url.pathname.startsWith(`/${locale}/`)) return;
-  // Match only the primary link of a currently rendered row. A handle alone can change owners.
+  // Match the current resource. A handle alone can change owners.
   const row = anchor.closest<HTMLElement>('[data-slot="list-row"]');
   if (!row) return;
+  const occurrence = anchor.closest<HTMLElement>('[data-collection-member-id]')?.dataset.collectionMemberId;
+  if (occurrence && row.dataset.discoveryCollection) {
+    const subject = /^\/[^/]+\/subjects\/([^/]+)(?:\/|$)/u.exec(url.pathname)?.[1];
+    return subject
+      ? JSON.stringify(['collection-member', row.dataset.discoveryCollection, occurrence, subject])
+      : undefined;
+  }
   for (const kind of ['account', 'collection', 'review', 'realm', 'template']) {
     const id = row.getAttribute(`data-discovery-${kind}`);
     if (id) return JSON.stringify([kind, id]);

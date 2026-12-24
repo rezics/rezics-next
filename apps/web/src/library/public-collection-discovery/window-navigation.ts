@@ -72,12 +72,13 @@ export class PublicCollectionWindowVisit {
     this.binding = binding;
     this.source = new WeakRef(source);
     if (!ready) {
+      const transfer = this.pending?.target === coordinate && this.pending.focus?.eligible();
       this.pending?.focus?.release();
       if (this.pending) {
         delete this.pending.focus;
         this.pending.loading = false;
       }
-      return false;
+      return transfer ?? false;
     }
     if (this.pending && this.pending.target === coordinate) {
       const { movement } = this.pending;
