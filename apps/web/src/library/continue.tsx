@@ -37,12 +37,14 @@ export function ContinueRow({
   density = 'medium',
   heading = true,
   shelfPreview = false,
+  destination = false,
 }: {
   entries: ContinueEntry[];
   locale: string;
   density?: CoverDensity;
   heading?: boolean;
   shelfPreview?: boolean;
+  destination?: boolean;
 }) {
   const admitted = useOperation('progress_session.list');
   const rowHost = useRef<HTMLDivElement>(null);
@@ -70,23 +72,28 @@ export function ContinueRow({
         href: subjectHref({ id: entry.subjectId, label: title }, locale).href,
       },
     ];
-    if (shelfPreview) {
+    if (shelfPreview || destination) {
       const meter = shelfProgress(entry.progress, locale);
       return (
         <ContentItem
           key={entry.subjectId}
           density="compact"
           headingLevel={3}
-          className="min-w-0 flex-[1_0_min(85%,18rem)] snap-start items-center rounded-lg border px-3"
+          className={cn(
+            'min-w-0 items-center rounded-lg border px-3',
+            shelfPreview && 'flex-[1_0_min(85%,18rem)] snap-start',
+          )}
           title={title}
           {...(localizedTitle.lang ? { titleLang: localizedTitle.lang } : {})}
           {...(admitted ? { href } : {})}
           primaryLinkDataSlot="continue-title"
           primaryLinkLabel={linkLabel}
           visual={
-            <div className="w-10">
-              <Cover {...cover} decorative size="fill" />
-            </div>
+            destination && !cover.cover ? null : (
+              <div className="w-10">
+                <Cover {...cover} decorative size="fill" />
+              </div>
+            )
           }
           metadata={meter ? <ProgressRow {...meter} /> : entry.stateLabel}
           railPlacement="beside"
@@ -130,6 +137,7 @@ export function ContinueRow({
   });
   const rowSelector = shelfPreview ? '[data-continue-rail]' : '[data-slot="cover-row"]';
   useEffect(() => {
+    if (destination) return;
     const row = rowHost.current?.querySelector<HTMLElement>(rowSelector);
     if (!row) return;
     const update = () => {
@@ -170,7 +178,10 @@ export function ContinueRow({
       row.removeEventListener('keydown', moveTitle);
       observer.disconnect();
     };
-  }, [entries.length, rowSelector]);
+  }, [entries.length, rowSelector, destination]);
+  if (destination) {
+    return <ul className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">{cards}</ul>;
+  }
   return (
     <>
       {heading ? <SectionHeading>{m.home_continue_heading()}</SectionHeading> : null}
@@ -332,6 +343,11 @@ export function ContinueSection({
   onNewest?: () => void;
 }) {
   const result = state ?? (entries ? { state: 'loaded', entries, next: null } : { state: 'unknown' });
+  const region = useRef<HTMLElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    if (destination && region.current === document.activeElement && !busy) retry.current?.focus();
+  }, [destination, busy, result.state]);
   if (result.state === 'signed-out') return null;
   const options = { locale: locale as Locale };
   const title = m.home_continue_heading({}, options);
@@ -358,8 +374,13 @@ export function ContinueSection({
   return (
     <section
       aria-label={title}
+      ref={region}
+      tabIndex={destination ? -1 : undefined}
       data-continue-state={result.state}
-      className={cn('min-w-0 max-w-full', shelfPreview ? 'space-y-1' : 'space-y-4')}
+      className={cn(
+        'min-w-0 max-w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+        shelfPreview ? 'space-y-1' : 'space-y-4',
+      )}
     >
       {!destination ? (
         <div
@@ -395,6 +416,7 @@ export function ContinueSection({
           locale={locale}
           density={density}
           heading={false}
+          destination={destination}
           shelfPreview={shelfPreview}
         />
       ) : result.state === 'loaded' ? (
@@ -406,7 +428,9 @@ export function ContinueSection({
           className={
             shelfPreview
               ? 'flex min-w-0 items-center justify-between gap-3 rounded-lg bg-muted/60 px-3 py-1'
-              : 'min-w-0 py-4'
+              : destination
+                ? 'min-w-0'
+                : 'min-w-0 py-4'
           }
           aria-busy={busy || result.state === 'unknown'}
         >
@@ -439,10 +463,16 @@ export function ContinueSection({
               className={
                 shelfPreview
                   ? 'ui-control-sm max-w-[45%] whitespace-normal'
-                  : 'mt-4 h-auto min-h-6 max-w-full text-start whitespace-normal wrap-anywhere max-md:hitbox-[11px] pointer-coarse:hitbox-[11px]'
+                  : destination
+                    ? 'ui-control-sm mt-4 max-w-full whitespace-normal wrap-anywhere'
+                    : 'mt-4 h-auto min-h-6 max-w-full text-start whitespace-normal wrap-anywhere max-md:hitbox-[11px] pointer-coarse:hitbox-[11px]'
               }
               disabled={busy}
-              onClick={onRetry}
+              ref={retry}
+              onClick={(event) => {
+                if (destination && event.detail === 0) region.current?.focus();
+                onRetry();
+              }}
             >
               {m.library_follow_retry({}, options)}
             </Button>

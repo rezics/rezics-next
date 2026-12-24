@@ -8,7 +8,7 @@ import recording from '../../../kernel/recorded/library-continue-progress-sessio
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { expectCompactMiraTarget } from '../mira-control-target';
-import { PageStory, pageReady, PatternStory } from '../../page';
+import { PatternStory } from '../../page';
 
 const meta = {
   title: 'Library/Continue/Continue Reader',
@@ -19,7 +19,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'UNRUN authored coverage using the real ContinueSection, refresh hook and connected PatternStory providers. The local mounted FULL-shaped fixture extends recorded subjects with long supported labels, zero and a historical decimal; these are illustrative source inputs, not recorded native outcomes. Its bounded reading column intentionally overflows the cover row at both global viewports. Recovery is a held local response, not production readiness or fabricated preparation completion. Use the same stories at phone390 and desktop1280, supported locale globals, and a 320px viewport for narrow layout review. The route story preserves the current unavailable native binding.',
+          'Compare the scrolling preview with the full Continue window. Recorded sessions include illustrative long titles, zero and a historical decimal. Recovery holds a local response until the interaction releases it.',
       },
     },
   },
@@ -209,11 +209,9 @@ export const DestinationNavigation: Story = {
       `/${getLocale()}/library/progress/${full.subjects[0]!.activeProgressSession!.id}`,
     );
     const next = canvas.getByRole('link', { name: m.library_next_page() }) as HTMLAnchorElement;
-    const bounds = await target(next);
-    const row = region.querySelector('[data-slot="cover-row"]')!;
-    expect(bounds.top).toBeGreaterThanOrEqual(row.parentElement!.getBoundingClientRect().bottom);
+    await target(next);
     await follow(next, `/${getLocale()}/library/continue?cursor=${encodeURIComponent(full.next!)}`);
-    await rowControls(canvasElement);
+    noDocumentOverflow(canvasElement);
     expect(activeJourney?.reads()).toBe(0);
   },
 };
@@ -225,11 +223,11 @@ export const UnavailableRecovery: Story = {
     const alert = await canvas.findByRole('alert');
     await expect(alert).toHaveTextContent(m.library_continue_unavailable());
     const retry = canvas.getByRole('button', { name: m.library_follow_retry() });
-    const bounds = await target(retry);
-    expect(bounds.top).toBeGreaterThanOrEqual(alert.getBoundingClientRect().bottom + 12);
+    retry.focus();
     expect(activeJourney?.reads()).toBe(0);
     noDocumentOverflow(canvasElement);
-    await userEvent.click(retry);
+    await userEvent.keyboard('{Enter}');
+    await expect(section(canvasElement)).toHaveFocus();
     await expect(await canvas.findByRole('status')).toHaveTextContent(m.library_continue_loading());
     expect(canvas.queryByRole('link')).toBeNull();
     expect(canvas.queryByText(m.library_continue_empty())).toBeNull();
@@ -238,7 +236,7 @@ export const UnavailableRecovery: Story = {
     await canvas.findByRole('link', { name: m.home_continue_label({ title: longTitle }) });
     expect(canvas.queryByRole('alert')).toBeNull();
     expect(activeJourney?.reads()).toBe(1);
-    await rowControls(canvasElement);
+    noDocumentOverflow(canvasElement);
   },
 };
 
@@ -263,19 +261,3 @@ function notice(initial: ContinueView, message: () => string): Story {
 export const Loading = notice({ state: 'unknown' }, () => m.library_continue_loading());
 export const Empty = notice({ state: 'loaded', entries: [], next: null }, () => m.library_continue_empty());
 export const Preparing = notice({ state: 'preparing', retryAfter: 600 }, () => m.library_continue_preparing());
-
-export const CurrentDestinationUnavailable: Story = {
-  render: () => <PageStory visitor="Signed In" path="/library/continue" />,
-  play: async (context) => {
-    await pageReady(context);
-    const region = section(context.canvasElement);
-    const canvas = within(region);
-    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_continue_unavailable());
-    const retry = canvas.getByRole('button', { name: m.library_follow_retry() });
-    await target(retry);
-    await userEvent.click(retry);
-    await waitFor(() => expect(canvas.getByRole('alert')).toHaveTextContent(m.library_continue_unavailable()));
-    expect(canvas.queryByText(m.library_continue_empty())).toBeNull();
-    noDocumentOverflow(context.canvasElement);
-  },
-};

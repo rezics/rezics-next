@@ -55,6 +55,7 @@ export function EntryStateHistory({
   onReadback: (entry: CurrentEntry) => void;
   onRefresh: () => void;
 }) {
+  const heading = useRef<HTMLHeadingElement>(null);
   const basis = basisOf(entry);
   const latest = useRef({ basis, entry, lifetime });
   latest.current = { basis, entry, lifetime };
@@ -210,6 +211,7 @@ export function EntryStateHistory({
       expectedCredential: provenance.csrfToken!,
       reviewedBasis,
     };
+    heading.current?.focus();
     attemptRef.current = original;
     setAttempt(original);
     void dispatch(original, false);
@@ -240,21 +242,13 @@ export function EntryStateHistory({
       aria-label={m.library_entry_management_history()}
       className="min-w-0 space-y-3 border-t pt-6 wrap-anywhere"
     >
-      <h2 className="text-lg font-semibold">{m.library_entry_management_history()}</h2>
-      <HistoryPage
-        key={`${basis}:${epoch}`}
-        locale={locale}
-        basis={basis}
-        entry={entry}
-        stateOptions={stateOptions}
-        provenance={provenance}
-        canReview={canReview}
-        canRestore={canRestore}
-        commandPending={!settled}
-        isCurrent={readable}
-        onRestore={startRestore}
-        onRefresh={onRefresh}
-      />
+      <h2
+        ref={heading}
+        tabIndex={-1}
+        className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+      >
+        {m.library_entry_management_history()}
+      </h2>
       {activeAttempt && attemptStatus === 'sending' ? <p role="status">{m.library_entry_history_restoring()}</p> : null}
       {activeAttempt && attemptStatus === 'uncertain' ? (
         <div className="space-y-2" role="status">
@@ -302,6 +296,20 @@ export function EntryStateHistory({
           )}
         </div>
       ) : null}
+      <HistoryPage
+        key={`${basis}:${epoch}`}
+        locale={locale}
+        basis={basis}
+        entry={entry}
+        stateOptions={stateOptions}
+        provenance={provenance}
+        canReview={canReview}
+        canRestore={canRestore}
+        commandPending={!settled}
+        isCurrent={readable}
+        onRestore={startRestore}
+        onRefresh={onRefresh}
+      />
     </section>
   );
   return (
@@ -344,6 +352,18 @@ function HistoryPage({
   const [busy, setBusy] = useState<'page' | 'review' | null>(null);
   const [limit, setLimit] = useState(20);
   const [expanded, setExpanded] = useState(false);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (review && opener.current === document.activeElement) {
+      panel.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [review]);
+  function cancelReview() {
+    if (commandPending || busy) return;
+    setReview(null);
+    opener.current?.focus();
+  }
   const flight = useRef(0);
   const mounted = useRef(true);
   useEffect(() => {
@@ -480,7 +500,16 @@ function HistoryPage({
             {(expanded ? page.changes : page.changes.slice(0, previewSize)).map((change) => {
               const selected = review?.value.change.revision === change.revision ? review : null;
               return (
-                <li key={change.revision} className="space-y-2 py-3">
+                <li
+                  key={change.revision}
+                  className="space-y-2 py-3"
+                  onKeyDown={(event) => {
+                    if (selected && event.key === 'Escape' && !event.defaultPrevented) {
+                      event.preventDefault();
+                      cancelReview();
+                    }
+                  }}
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -501,17 +530,23 @@ function HistoryPage({
                         size="sm"
                         variant="outline"
                         aria-expanded={!!selected}
-                        disabled={!!busy || commandPending}
-                        onClick={() => (selected ? setReview(null) : void address(change))}
+                        className="ui-control-sm"
+                        aria-disabled={!!busy || commandPending}
+                        onClick={(event) => {
+                          if (busy || commandPending) return;
+                          opener.current = event.currentTarget;
+                          if (selected) cancelReview();
+                          else void address(change);
+                        }}
                       >
                         {m.library_entry_history_review()}
                       </Button>
                     )}
                   </div>
                   {selected && (
-                    <article className="space-y-3 rounded-lg bg-muted p-4">
+                    <article ref={panel} className="space-y-3 rounded-lg bg-muted p-4">
                       <h3 className="font-medium">{m.library_entry_history_review_title()}</h3>
-                      <dl className="grid gap-2 sm:grid-cols-2">
+                      <dl className="grid grid-cols-2 gap-2">
                         <div>
                           <dt className="text-muted-foreground">{m.library_entry_history_current_state()}</dt>
                           <dd>{stateName(selected.value.current.state)}</dd>
@@ -526,16 +561,27 @@ function HistoryPage({
                           ? m.library_entry_history_unchanged()
                           : availabilityMessage(selected.value.availability)}
                       </p>
-                      {selected.value.availability === 'available' &&
-                        selected.value.change.beforeState !== selected.value.current.state &&
-                        canRestore && (
-                          <Button
-                            disabled={!!busy || commandPending}
-                            onClick={() => onRestore(selected.value, selected.credential, basis)}
-                          >
-                            {m.library_entry_history_restore()}
-                          </Button>
-                        )}
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          className={button}
+                          variant="outline"
+                          disabled={!!busy || commandPending}
+                          onClick={cancelReview}
+                        >
+                          {m.action_cancel()}
+                        </Button>
+                        {selected.value.availability === 'available' &&
+                          selected.value.change.beforeState !== selected.value.current.state &&
+                          canRestore && (
+                            <Button
+                              disabled={!!busy || commandPending}
+                              className={button}
+                              onClick={() => onRestore(selected.value, selected.credential, basis)}
+                            >
+                              {m.library_entry_history_restore()}
+                            </Button>
+                          )}
+                      </div>
                     </article>
                   )}
                   <details className="space-y-2 text-xs text-muted-foreground">

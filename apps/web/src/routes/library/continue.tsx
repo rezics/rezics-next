@@ -8,7 +8,7 @@ import { ContinueSection, useContinueRefresh, type ContinueWindowAction } from '
 import { readContinueEntries } from '../../library/continue-read';
 import { HostedCheckpointBooks } from '../../library/hosted-checkpoint-books';
 import { hostedBookHref } from '../../books/reader/address';
-import { personalToolLink } from '../../library/personal-tool-return';
+import { ContentSectionTitleLink } from '@rezics/ui/content-section';
 import { SectionHeading } from '../../library/section-heading';
 import { continueAddress, continueCursorHref, continueNewestHref } from '../../library/continue-address';
 import {
@@ -323,13 +323,17 @@ function ContinuePage() {
         />
       </header>
       <HostedCheckpointBooks locale={locale} bookHref={hostedBookHref} />
-      <div className="flex flex-wrap items-center justify-between gap-x-4 border-t pt-4">
-        <SectionHeading>{m.library_state_in_progress()}</SectionHeading>
+      <div className="border-t pt-4">
         {progressAvailable ? (
-          <a className={personalToolLink} href={`/${locale}/library/progress`}>
+          <ContentSectionTitleLink
+            className="text-2xl leading-snug font-semibold tracking-tight"
+            href={`/${locale}/library/progress`}
+          >
             {m.library_progress_index_list_heading()}
-          </a>
-        ) : null}
+          </ContentSectionTitleLink>
+        ) : (
+          <SectionHeading>{m.library_state_in_progress()}</SectionHeading>
+        )}
       </div>
       <ContinueSection
         destination
