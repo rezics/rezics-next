@@ -54,7 +54,7 @@ def upgrade(previous, receipt, gh, env):
         print(f"Checking {target} {before} ({base['source'][:12]}) to {after} ({current['source'][:12]})", flush=True)
         child = {k: v for k, v in env.items() if k not in ("GH_TOKEN", "GITHUB_TOKEN")}
         check = Path(__file__).with_suffix(".mjs")
-        result = subprocess.run([node, check, root / "profile", old, before, new, after],
+        result = subprocess.run([node, check, root / "profile", old, before, new, after, current["version"]],
                                 env=child, timeout=420, stdout=subprocess.PIPE, text=True)
     outcome = result.stdout.strip()
     if result.returncode or outcome not in OUTCOMES:

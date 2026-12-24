@@ -1,0 +1,32 @@
+diff --git a/tools/grit/grit/node/message.py b/tools/grit/grit/node/message.py
+index 74413e1..a030991 100644
+--- a/tools/grit/grit/node/message.py
++++ b/tools/grit/grit/node/message.py
+@@ -285,6 +285,27 @@ class MessageNode(base.ContentNode):
+     msg = self.clique.MessageForLanguageAndGender(
+       lang, gender, self.PseudoIsAllowed(), self.ShouldFallbackToEnglish()
+     ).GetRealContent()
++    # Customize UI text after translation lookup so brand changes do not
++    # invalidate Chromium's translation IDs. Leave URLs, other products,
++    # upstream attributions and terms alone.
++    if (('Chromium' in msg or 'Chrome' in msg) and
++        str(self.source).endswith(('chromium_strings.grd',
++                                    'generated_resources.grd',
++                                    'settings_strings.grdp',
++                                    'settings_chromium_strings.grdp',
++                                    'android_chrome_strings.grd',
++                                    'android_ui_strings.grd')) and
++        not self.NameOrOffset().startswith(('IDS_ABOUT_VERSION_',
++                                            'IDS_VERSION_UI_LICENSE',
++                                            'IDS_IMPORT_',
++                                            'IDS_PRODUCT_OS_'))):
++      source = self.clique.GetMessage().GetRealContent()
++      if not re.search(r'(Terms of Service|Chrome Web Store|ChromeOS|'
++                       r'Chrome Apps?\b|Chrome Enterprise|Chrome for Testing|'
++                       r'Google Chrome help|Chromium Authors)', source):
++        msg = re.sub(r'(?<![A-Za-z0-9_./])(?:Chromium|(?:Google )?Chrome)(?: browser\b)?'
++                     r'(?![A-Za-z0-9_]|[.](?:com|org)|://)',
++                     'REZICS Browser', msg)
+     # Optimization: Avoid the overhead of regular expression substitution if the
+     # string clearly does not contain the target '...'.
+     if self._replace_ellipsis and '...' in msg:

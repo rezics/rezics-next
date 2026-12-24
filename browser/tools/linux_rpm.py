@@ -75,6 +75,7 @@ def package(receipt, release):
         raise ValueError("Use a positive RPM release number")
     archive, data = verified(receipt, "linux", {cpu}, ".tar.gz")
     tag = data["chromium"]["tag"]
+    product = data["version"]
     output = WORK / "packages"
     if not re.fullmatch(r"[/a-zA-Z0-9_.+-]+", str(output)):
         raise ValueError("Use a simple absolute REZICS_BROWSER_WORK path for RPM macros")
@@ -86,6 +87,7 @@ def package(receipt, release):
         stage(archive, receipt, data, sources)
         subprocess.run(["rpmbuild", "-bb", "--define", f"_topdir {top}",
                         "--define", f"_tmppath {top}", "--define", f"browser_version {tag}",
+                        "--define", f"product_version {product}",
                         "--define", f"browser_release {release}", ROOT / "config" / f"{NAME}.spec"], check=True)
         rpm = top / "RPMS" / cpu / f"{NAME}-{tag}-{release}.{cpu}.rpm"
         verify_payload(rpm, sources)

@@ -15,7 +15,7 @@ from updates.check import version
 
 
 def installed(adb, apk):
-    # Same-tag product builds have the same version name and package ID.
+    # Product builds can share a version name and package ID across engine changes.
     path = run(*adb, "shell", "pm", "path", PACKAGE).removeprefix("package:")
     if (not re.fullmatch(r"/data/app/[a-zA-Z0-9_./=+~-]+/base\.apk", path)
             or run(*adb, "shell", "sha256sum", path, timeout=90).split()[0] != digest(apk)):

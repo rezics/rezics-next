@@ -15,8 +15,9 @@ architecture independently.
 python3 browser/tools/linux_rpm.py "$RECEIPT" --release 1
 ```
 
-Use the archive's build.json for `RECEIPT`. The RPM version is the Chromium tag.
-Increment the release on **every** product or packaging change within that tag.
+Use the archive's `build.json` for `RECEIPT`. The RPM summary identifies the Browser
+release from `version`. For package ordering, RPM `Version` remains the Chromium tag.
+Increment `Release` on **every** product or packaging change within that tag.
 The tool checks the archive and notice digests, confines extraction to ordinary files,
 checks the launcher and compares every packaged file digest with its staged source.
 It writes one unsigned RPM under `$REZICS_BROWSER_WORK/packages` and refuses replacement.
