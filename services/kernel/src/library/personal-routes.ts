@@ -43,6 +43,7 @@ import type { CopyListContext } from './copy-list-context.ts';
 import type { CopyInventory } from './copy-inventory.ts';
 import type { CopyPresentation } from './copy-model.ts';
 import { readLibraryRecords } from './record-reads.ts';
+import { readFollowedLibraryRecords } from './followed-library-records.ts';
 import { createEntryCommands } from './entries.ts';
 import {
   LibraryEntryInvalidError,
@@ -1414,6 +1415,51 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         set.headers['cache-control'] = 'private, no-store';
         return admission.run('normal', job, () =>
           command(() => readLibraryRecords(config(), actor, query, job.deadline)),
+        );
+      },
+    )
+    .get(
+      '/v1/followedLibraryRecords',
+      {
+        query: t.Object({ subjectId: id }, closed),
+        response: {
+          200: t.Object(
+            {
+              subjectId: id,
+              records: t.Array(
+                t.Object(
+                  {
+                    accountId: id,
+                    handle: t.String(),
+                    displayName: nullable,
+                    state: libraryStoredVocabularySchema,
+                    label: t.Object({ value: t.String(), language: t.String() }, closed),
+                  },
+                  closed,
+                ),
+                { maxItems: 2 },
+              ),
+            },
+            closed,
+          ),
+          ...shelfFailures(),
+        },
+        detail: { ...detail('library_record.followed', 'follow:list'), 'x-private-response': true },
+      },
+      async ({ actor, admission, job, query, request, set }) => {
+        const owner = account(actor);
+        set.headers['cache-control'] = 'private, no-store';
+        return withFollowWork(job.deadline, () =>
+          admission.run('normal', job, () =>
+            command(async () => {
+              const records = await readFollowedLibraryRecords(
+                { ...config(), actor: owner, deadline: job.deadline },
+                query.subjectId,
+                languageRanges(request.headers.get('accept-language')),
+              );
+              return serializeFollowResponse({ subjectId: query.subjectId, records });
+            }),
+          ),
         );
       },
     )
