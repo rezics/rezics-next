@@ -101,6 +101,7 @@ type CuratorPageOptions = {
   cursor?: string | null;
   limit?: number;
   ownerManagement?: boolean;
+  title?: string;
 };
 
 type QueryClient = Pick<PoolClient, 'query'>;
@@ -1056,7 +1057,13 @@ export function createCollectionReads(
     presentation?: PagePresentation<CollectionDirectoryPage, Result>,
   ): Promise<CollectionDirectoryPage | Result> {
     const deadline = presentation?.deadline ?? preview?.deadline ?? deadlineFor(WORK_STEP_DEADLINE_MS);
-    const page = pageRequest(options, ['curatorAccountId', 'cursor', 'limit', 'ownerManagement']);
+    const page = pageRequest(options, ['curatorAccountId', 'cursor', 'limit', 'ownerManagement', 'title']);
+    const title = options.title?.trim().normalize('NFKC').toLowerCase();
+    if (
+      options.title !== undefined &&
+      (!title || options.title.length > 200 || options.ownerManagement !== true || publicOnly)
+    )
+      throw new ProblemError('invalid_request');
     const curatorAccountId = options.curatorAccountId;
     if (typeof curatorAccountId !== 'string') throw new TypeError('Collection list options need a curator account id');
     const route = routeOf(curatorAccountId);
@@ -1073,7 +1080,12 @@ export function createCollectionReads(
     if (ownerManagement && !fullView) throw notFound();
     const binding: CursorBinding = {
       operation: publicOnly ? 'library.account.collections' : 'library.collection.list',
-      parameters: { curatorAccountId, fullView, ...(ownerManagement ? { ownerManagement: true } : {}) },
+      parameters: {
+        curatorAccountId,
+        fullView,
+        ...(title ? { title } : {}),
+        ...(ownerManagement ? { ownerManagement: true } : {}),
+      },
     };
     const cursor = unseal(cursorToken(page.cursor), binding);
     const builtinCursor = cursor?.after[0] === 'builtin';
@@ -1114,7 +1126,9 @@ export function createCollectionReads(
       const exact = last?.updatedAtExact;
       return {
         partition,
-        collections: shown,
+        // Advance over the bounded native window, even when no titles match. Logical
+        // built-ins are localized by the owner UI and retain their original slots.
+        collections: title ? shown.filter((row) => row.title?.normalize('NFKC').toLowerCase().includes(title)) : shown,
         next:
           logical.length > shownLogical.length
             ? encodeCursor(tokens, binding, {

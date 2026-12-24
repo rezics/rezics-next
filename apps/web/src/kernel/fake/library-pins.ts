@@ -13,6 +13,7 @@ export type LibraryNavigationStoryState = {
   collectionsError?: boolean;
   builtins: 'none' | 'everything' | 'everything-liked';
   collectionCount: number;
+  directoryPages?: boolean;
   collectionTitles?: readonly string[];
   previews?: 'recorded' | 'pending' | 'unavailable';
   conflict?: boolean;
@@ -65,7 +66,29 @@ function previewFields(collectionId: string): Partial<CollectionPreview> {
   };
 }
 
-function ownerCollections(preview: boolean, limit: number): KernelRecording {
+// Three deliberately short native windows. A title search for Books crosses an empty middle page.
+const directoryTitles = [
+  'To read this winter',
+  'Books I come back to',
+  '雪国と冬の旅 · Snow Country and the long railway journey through the mountains of Niigata',
+  'Books I come back to',
+  'Le cinéma de la rive gauche',
+  '台北散步地圖 · 城市與記憶',
+  'Train journeys',
+  'Nuits blanches',
+  '夜行列車',
+  'Night trains',
+  'Field recordings',
+  'Nuits blanches',
+  'Books I come back to',
+  '冬の本棚',
+  'Cartes postales',
+  'Books from home',
+  'Livres du quartier',
+  '여름 독서회',
+];
+
+function ownerCollections(preview: boolean, limit: number, params: URLSearchParams): KernelRecording {
   if (state.collectionsUnavailable)
     return { status: 503, type: 'https://rezics.com/problems/unavailable', code: 'unavailable' };
   if (state.collectionsError)
@@ -85,7 +108,31 @@ function ownerCollections(preview: boolean, limit: number): KernelRecording {
       ? { previewStatus: 'pending', previewMembers: [] }
       : {}),
   }));
-  return { status: 200, collections: [...dynamic, ...recorded].slice(0, limit), next: null };
+  const directory = state.directoryPages
+    ? directoryTitles.map((title, index) => {
+        const updatedAt = new Date(Date.UTC(2026, 10, 7 - index)).toISOString();
+        if (index === 12) return recorded[1]!;
+        const source = recorded[0]!;
+        const id = index ? source.id.slice(0, -4) + String(index).padStart(4, '0') : source.id;
+        return {
+          ...source,
+          id,
+          title,
+          createdAt: updatedAt,
+          updatedAt,
+          memberCount: index * 3 + 2,
+          ...(preview ? previewFields(id) : {}),
+        };
+      })
+    : recorded;
+  const all = [...dynamic, ...directory];
+  const offset = state.directoryPages ? Number(params.get('cursor')?.split('-').at(-1) ?? 0) : 0;
+  const end = offset + (state.directoryPages ? Math.min(limit, 6) : limit);
+  const needle = params.get('title')?.normalize('NFKC').toLowerCase();
+  const collections = all
+    .slice(offset, end)
+    .filter((item) => !needle || item.title === null || item.title.normalize('NFKC').toLowerCase().includes(needle));
+  return { status: 200, collections, next: end < all.length ? 'directory-' + end : null };
 }
 
 function openApi(): KernelRecording {
@@ -185,7 +232,7 @@ function ownerCollectionRecord(request: Request): KernelRecording | undefined {
   const limit = Number(url.searchParams.get('limit') ?? 20);
   if (preview !== null && (preview !== '3' || url.searchParams.get('view') !== 'FULL' || limit > 20))
     return { status: 400, code: 'invalid_request' };
-  return ownerCollections(preview === '3', limit);
+  return ownerCollections(preview === '3', limit, url.searchParams);
 }
 
 function builtinCollectionRecord(request: Request): KernelRecording | undefined {

@@ -25,6 +25,12 @@ export function MineCollectionsAddressRecovery({ address }: { address: MineColle
       <PageHeading>{m.library_collections_heading()}</PageHeading>
       <p role="alert">{m.library_owned_collections_address_invalid()}</p>
       <dl className="break-all">
+        {errors.title !== undefined ? (
+          <>
+            <dt>{m.library_collections_search()}</dt>
+            <dd>{errors.title}</dd>
+          </>
+        ) : null}
         {errors.cursor !== undefined ? (
           <>
             <dt>{m.library_owned_collections_address_cursor()}</dt>

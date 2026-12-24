@@ -11,6 +11,7 @@ import { m } from '../../paraglide/messages.js';
 
 export const Route = createFileRoute('/library/collections')({
   beforeLoad: requireSignedIn,
+  staticData: { readingWindowSearch: /^(cursor|layout)$/ },
   validateSearch: admitMineCollectionsAddress,
   loaderDeps: ({ search }) => search,
   loader: ({ deps }) => readMineCollectionsViewerPage({ data: deps }),
@@ -31,6 +32,7 @@ export const Route = createFileRoute('/library/collections')({
         windows={windows.current}
         locationKey={location.href}
         layout={search.layout}
+        {...(search.title ? { title: search.title } : {})}
         {...(search.addressError ? { addressError: search.addressError } : {})}
         {...(search.cursor ? { cursor: search.cursor } : {})}
       />

@@ -68,6 +68,8 @@ test('router and both server reads admit the same address and malformed input ne
     expect(validate({ cursor, layout: 'previews' })).toEqual({ cursor, layout: 'previews' });
     expect(admit({ cursor: 'x'.repeat(4096) }).cursor).toHaveLength(4096);
     for (const input of [
+      { title: ['one', 'two'] },
+      { title: 'x'.repeat(201) },
       { cursor: '' },
       { cursor: 7, layout: 'previews' },
       { cursor: null },

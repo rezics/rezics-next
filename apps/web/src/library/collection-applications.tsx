@@ -178,6 +178,7 @@ const actionClass = 'ui-control';
 type FilterProps = {
   collectionId: string;
   titles: ReadonlyMap<string, string>;
+  positions: ReadonlyMap<string, number>;
   search?: EntityPickerSearch;
   readPage?: ReadMatches;
 };
@@ -186,7 +187,13 @@ export function CollectionApplicationFilter(props: FilterProps) {
   return <ApplicationFilter key={props.collectionId} {...props} />;
 }
 
-function ApplicationFilter({ collectionId, titles, search = searchContentSubjects, readPage = readMatches }: FilterProps) {
+function ApplicationFilter({
+  collectionId,
+  titles,
+  positions,
+  search = searchContentSubjects,
+  readPage = readMatches,
+}: FilterProps) {
   const filter = useRef<HTMLDetailsElement>(null);
   const [value, setValue] = useState<EntityPickerSubject[]>([]);
   const [visit, setVisit] = useState<MemberVisit>();
@@ -219,6 +226,7 @@ function ApplicationFilter({ collectionId, titles, search = searchContentSubject
           key={selected.id}
           collectionId={collectionId}
           selected={selected}
+          positions={positions}
           titles={titles}
           readPage={readPage}
           onVisit={setVisit}
@@ -256,6 +264,7 @@ function ApplicationFilter({ collectionId, titles, search = searchContentSubject
 function CollectionApplicationResults({
   collectionId,
   selected,
+  positions,
   titles,
   readPage,
   onVisit,
@@ -265,6 +274,7 @@ function CollectionApplicationResults({
   collectionId: string;
   selected: EntityPickerSubject;
   titles: ReadonlyMap<string, string>;
+  positions: ReadonlyMap<string, number>;
   readPage: ReadMatches;
   onVisit: (visit: MemberVisit | undefined) => void;
   focusFilter: () => void;
@@ -348,10 +358,11 @@ function CollectionApplicationResults({
       {result && !result.members.length && !pending ? (
         <p role="status">{next || path.length ? m.rwappdetails_sparse() : m.collection_application_empty()}</p>
       ) : null}
-      {result?.members.length ? (
+      {!pending && result?.members.length ? (
         <ul aria-busy={pending} className="grid min-w-0 divide-y divide-border border-y border-border">
           {result.members.map(({ id, subjectId, note }, index) => {
             const title = titles.get(subjectId) || subjectId;
+            const position = positions.get(id);
             const evidenceId = `${labelId}-match-${index}`;
             return (
               <li key={id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 py-3">
@@ -364,12 +375,17 @@ function CollectionApplicationResults({
                   >
                     {title}
                   </a>
-                  <p id={evidenceId} className="text-xs leading-5 text-muted-foreground">
+                  {position ? (
+                    <span className="ms-2 text-sm text-muted-foreground">
+                      {m.library_collection_position_on_page({ position })}
+                    </span>
+                  ) : null}
+                  {note ? <p className="mt-2 border-s-2 ps-2 text-sm whitespace-pre-wrap">{note}</p> : null}
+                  <p id={evidenceId} className="mt-1 text-xs leading-5 text-muted-foreground">
                     {m.rwappdetails_occurrence({ id })}
                   </p>
-                  {note ? <p className="mt-1 text-sm whitespace-pre-wrap">{note}</p> : null}
                 </div>
-                {titles.has(subjectId) ? (
+                {position && titles.has(subjectId) ? (
                   <Button
                     type="button"
                     className={actionClass}
@@ -381,7 +397,7 @@ function CollectionApplicationResults({
                     {m.rwappdetails_find()}
                   </Button>
                 ) : null}
-                {missing === id ? (
+                {!position || missing === id ? (
                   <p className="basis-full text-sm" role="status">
                     {m.library_collection_return_missing_occurrence()}
                   </p>

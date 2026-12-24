@@ -936,6 +936,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
             curatorAccountId: t.Union([id, t.Null()]),
             ...pageQuery(),
             ownerManagement: t.Optional(t.Boolean()),
+            title: t.Optional(t.String({ minLength: 1, maxLength: 200 })),
             preview: t.Optional(t.Numeric({ minimum: 3, maximum: 3, multipleOf: 1 })),
           },
           closed,
@@ -966,6 +967,7 @@ export function collectionRoutes(app: ReturnType<typeof definitionRoutes>, depen
             actor,
             {
               ...basicQuery(options),
+              ...(query.title === undefined ? {} : { title: query.title }),
               ...(query.ownerManagement === undefined ? {} : { ownerManagement: query.ownerManagement }),
             },
             preview === undefined ? undefined : { deadline: job.deadline },
