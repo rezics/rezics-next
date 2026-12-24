@@ -203,8 +203,12 @@ Keep lookup and follow failures with that author. A fresh public lookup must mat
 the visible handle and account, rule out a move, and supply that account's own Subject. The account
 ID itself never becomes the follow target.
 
-A failed background Like read leaves a refresh action in the same position. Refresh only reads the
-owner record. Keep an unconfirmed change explicit until a fresh read establishes the saved audience.
+Open Save to check Liked for the exact target. Discussion controls use the discussion ID. The opening
+post and each reply use their own post IDs. Keep Save available when the bookmark batch is missing.
+Voting and scrolling never load Like records. Opening Save reads the current audience and leaves both
+the vote and the saved link untouched. Selecting Liked opens its own audience editor. Cancel returns to
+the same link destination. Confirm Like, change visibility or Unlike explicitly. Keep failed reads and
+unconfirmed changes in the picker. Refresh reads the owner record before another write is possible.
 
 Both lists and the Thread header identify a readable question from the opening's explicit question flag.
 A question can belong to a place without answer selection. Only the configured place's separate status

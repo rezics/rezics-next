@@ -24,6 +24,9 @@ import {
   seedAcceptedQuestionAnswer,
 } from '../../../kernel/fake/board-conversation';
 import { threadHref } from '../../../threads/thread-href';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareFavoriteChoices } from '../../../kernel/fake/favorite-defaults';
+import { prepareLikes } from '../../../kernel/fake/like-choice';
 import { PageStory } from '../../page';
 
 const meta = {
@@ -47,6 +50,51 @@ type Story = StoryObj<typeof meta>;
 
 const participant = { accountId: discussionReaderId, prepareSessionOnEntry: true };
 export const PopulatedDiscussion: Story = { args: participant };
+// The opening and discussion share a title but have independent Like receipts.
+export const SavePost: Story = {
+  parameters: {
+    admitted: [
+      'content_favorite.states',
+      'content_favorite.save',
+      'content_favorite.remove',
+      'collections',
+      'personal_library',
+    ],
+  },
+  args: {
+    ...participant,
+    prepareFixture() {
+      const release = prepareStoryServerRequests();
+      const clear = prepareFavoriteChoices(conversationDiscussion.id);
+      return () => {
+        clear();
+        release();
+      };
+    },
+  },
+};
+export const LikedRecovery: Story = {
+  args: {
+    ...participant,
+    prepareFixture: () => prepareLikes(true, discussionReaderId, true),
+  },
+  play: async ({ canvasElement }) => {
+    const opening = await waitFor(
+      () => {
+        const button = canvasElement.querySelector<HTMLButtonElement>(
+          '[data-slot="conversation-opening"] [data-slot="thread-save"]',
+        );
+        if (!button) throw new Error('Waiting for opening post Save');
+        return button;
+      },
+      { timeout: 10000 },
+    );
+    await userEvent.click(opening);
+    const page = within(canvasElement.ownerDocument.body);
+    // A passive read on mount would consume this failure before the chooser opened.
+    await expect(await page.findByText(m.subject_reaction_recovery_failure())).toBeVisible();
+  },
+};
 export const LockedParticipant: Story = { args: participant, beforeEach: concludeDiscussion };
 export const MissingDiscussion: Story = {
   args: {

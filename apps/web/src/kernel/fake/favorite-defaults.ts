@@ -1,16 +1,21 @@
 import type { FakeRoute } from '../fake-modules';
 import { subject } from '../recorded/subject.json';
 import { collections } from '../recorded/library-collections.json';
-import { storyViewerId } from './identities';
+import { storyAccountId } from './identities';
 
 type Copy = { audience: 'private' | 'public'; id: string };
 let copies: Map<string, Copy> | undefined;
 
-export function prepareFavoriteChoices() {
+let discussion: string | undefined;
+export function prepareFavoriteChoices(threadId?: string) {
+  discussion = threadId;
   const current = new Map<string, Copy>();
   copies = current;
   return () => {
-    if (copies === current) copies = undefined;
+    if (copies === current) {
+      copies = undefined;
+      discussion = undefined;
+    }
   };
 }
 
@@ -28,7 +33,7 @@ export const routes: FakeRoute[] = [
         !copies ||
         !request.headers.has('authorization') ||
         query.has('ownerManagement') ||
-        query.get('curatorAccountId') !== storyViewerId
+        query.get('curatorAccountId') !== storyAccountId()
       )
         return;
       return {
@@ -37,8 +42,8 @@ export const routes: FakeRoute[] = [
         collections: collections.map((row) => ({
           ...row,
           membershipKind: 'curated',
-          curatorAccountId: storyViewerId,
-          curator: { ...row.curator, id: storyViewerId },
+          curatorAccountId: storyAccountId(),
+          curator: { ...row.curator, id: storyAccountId() },
         })),
       };
     },
@@ -49,8 +54,22 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (!copies || !request.headers.has('authorization')) return;
       const query = new URL(request.url).searchParams;
-      if (query.get('resourceId') !== subject.id || query.get('resourceKind') !== 'subject') return;
       const collectionId = query.get('collectionId');
+      if (discussion && query.get('threadId') === discussion) {
+        const favorite = (postId = '') => copies?.get(postId + ':' + (collectionId ?? ''))?.id ?? null;
+        return {
+          status: 200,
+          available: true,
+          threadId: discussion,
+          ...(collectionId ? { collectionId } : {}),
+          threadFavoriteId: favorite(),
+          posts: (query.get('postIds') ?? '')
+            .split(',')
+            .filter(Boolean)
+            .map((postId) => ({ postId, favoriteId: favorite(postId) })),
+        };
+      }
+      if (query.get('resourceId') !== subject.id || query.get('resourceKind') !== 'subject') return;
       return {
         status: 200,
         available: true,
@@ -73,20 +92,22 @@ export const routes: FakeRoute[] = [
       const active = copies;
       if (!active || !request.headers.has('authorization') || !request.headers.has('idempotency-key')) return;
       const {
+        threadId,
+        postId,
         resourceKind,
         resourceId,
         collectionId = '',
         audience,
       } = (await request.json()) as Record<string, string>;
       if (
-        resourceId !== subject.id ||
-        resourceKind !== 'subject' ||
+        (discussion ? threadId !== discussion : resourceId !== subject.id || resourceKind !== 'subject') ||
         (audience !== 'private' && audience !== 'public') ||
         (collectionId && !collections.some((row) => row.id === collectionId))
       )
         return { status: 400 };
-      const copy: Copy = active.get(collectionId) ?? { audience, id: crypto.randomUUID() };
-      active.set(collectionId, copy);
+      const key = discussion ? (postId ?? '') + ':' + collectionId : collectionId;
+      const copy: Copy = active.get(key) ?? { audience, id: crypto.randomUUID() };
+      active.set(key, copy);
       return { status: 200, id: copy.id };
     },
   },

@@ -2,7 +2,6 @@ import { publicationReturnForPlace } from './publication-return';
 import { ThreadPublicationPin } from '../community/realm-community/publication-controls';
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
 import { FavoriteButton, ThreadFavoriteProvider } from '../favorites/entry';
-import { LikeAction } from './like-action';
 import { RemovedPost } from './post-removed';
 import { OpeningPostReply, ReplyContext, type ReplyParentReader, type ReplyParents } from './reply-context';
 import { ReviewThemePicker, type ThemeChoice } from './review-theme-picker';
@@ -726,8 +725,8 @@ export function ThreadPage() {
         pageOwner={callbackRevision}
         threadId={id}
         postIds={[page.thread.firstPost.id, ...postIds]}
+        batchEnabled={page.thread.kind === 'discussion'}
         pageReady={
-          page.thread.kind === 'discussion' &&
           binding.current &&
           !currentPageUnavailable &&
           session === 'signed-in' &&
@@ -1479,9 +1478,6 @@ export function ThreadReadingPost({
                   />
                 ) : null}
                 <div className="flex min-w-0 basis-full flex-wrap items-center gap-2 border-t pt-2 empty:hidden">
-                  {target.kind === 'thread' && signedIn && personalReady && canReact && (
-                    <LikeAction target={{ kind: 'post', id: post.id }} current={() => current()} />
-                  )}
                   <SaveDiscussionPosition postId={post.id} />
                   <ThreadUnread postId={post.id} />
                 </div>

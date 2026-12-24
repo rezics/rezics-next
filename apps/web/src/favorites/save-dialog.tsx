@@ -14,6 +14,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { LikeAction } from '../threads/like-action';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useOperationAdmission } from '../kernel/exposure';
@@ -69,33 +70,51 @@ export function SaveDialog({
 }: Visit & { open: boolean; triggerRef: RefObject<HTMLButtonElement | null> }) {
   const preview = useContext(SavedPagesContext);
   const resource = 'resource' in save ? save.resource.resourceKind : undefined;
-  return (
+  const render = (row?: ReactNode, editing = false) => (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         finalFocus={triggerRef}
         className="max-h-[90dvh] min-w-0 max-w-md grid-cols-[minmax(0,1fr)] gap-3 overflow-y-auto"
         showCloseButton={false}
       >
-        <DialogTitle>{m.favorites_save_to()}</DialogTitle>
-        <DialogDescription className="flex gap-2">
-          <span>
-            {m.favorites_links_private()} {resource === 'subject' && m.favorites_subject_reference()}{' '}
-            {resource === 'collection' && m.favorites_collection_reference()}
-          </span>
-        </DialogDescription>
-        {open &&
-          (preview && 'resource' in save ? (
-            <PreviewPicker
-              preview={preview}
-              resourceKey={save.resource.resourceKind + ':' + save.resource.resourceId}
-              current={current}
-              onOpenChange={onOpenChange}
-            />
-          ) : (
-            <NativePicker save={save} current={current} onOpenChange={onOpenChange} />
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <DialogTitle>{editing ? m.library_manage_likes() : m.favorites_save_to()}</DialogTitle>
+          {!('resource' in save) && (
+            <span className="text-sm text-muted-foreground">
+              {save.postId ? m.exact_revision_post() : m.conversation_discussion()}
+            </span>
+          )}
+        </div>
+        {row}
+        <div hidden={editing} className={row ? 'grid min-w-0 gap-3 border-t pt-3' : 'contents'}>
+          <DialogDescription className="flex gap-2">
+            <span>
+              {m.favorites_links_private()} {resource === 'subject' && m.favorites_subject_reference()}{' '}
+              {resource === 'collection' && m.favorites_collection_reference()}
+            </span>
+          </DialogDescription>
+          {open &&
+            (preview && 'resource' in save ? (
+              <PreviewPicker
+                preview={preview}
+                resourceKey={save.resource.resourceKind + ':' + save.resource.resourceId}
+                current={current}
+                onOpenChange={onOpenChange}
+              />
+            ) : (
+              <NativePicker save={save} current={current} onOpenChange={onOpenChange} />
+            ))}
+        </div>
       </DialogContent>
     </Dialog>
+  );
+  if ('resource' in save) return render();
+  return (
+    <LikeAction
+      target={save.postId ? { kind: 'post', id: save.postId } : { kind: 'thread', id: save.threadId }}
+      current={current}
+      savePanel={{ open, render }}
+    />
   );
 }
 
