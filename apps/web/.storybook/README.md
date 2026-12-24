@@ -245,9 +245,9 @@ Give each component one location and use its recognizable name in the leaf label
 
 ### Finding a composed story locally
 
-Start the child catalogues you want to search before starting Web. Web checks their indexes at startup.
-If a direct story opens but its catalogue is missing from search, check the child’s standalone sidebar
-and restart your local Web manager with the child running.
+Start Web and the child catalogues in either order. If Web is already open when a local child starts,
+reload the Web tab to include that child in **Find components**. Search for “Studio mail login” and
+select the result under **Vault → Items → Logins**. Check the standalone sidebar if the child is missing.
 
 ### Vault
 
@@ -255,6 +255,8 @@ Start with [Studio mail in Vault](http://127.0.0.1:6009/?path=/story/everyday--s
 or [the same login in Web](http://127.0.0.1:6006/?path=/story/vault_everyday--studio-accounts).
 The Web manager prefixes the stable ID with `vault_`. Use the visible path **Items → Logins → Studio mail login**
 when directing a reviewer. The Vault guide opens standalone examples in new tabs.
+[Vault bookmark redirects](../../vault/.storybook/story-link-redirect.js) cover the split item, backup and
+setup stories in both managers and standalone canvases.
 
 - **Items** includes logins, saved recovery codes, folders and trash.
 - **Authenticator** separates rotating codes across vaults from a login’s linked account.

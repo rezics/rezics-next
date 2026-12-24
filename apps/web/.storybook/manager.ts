@@ -2,6 +2,19 @@ import './composed-globals';
 
 declare const CONFIG_TYPE: 'DEVELOPMENT' | 'PRODUCTION';
 
+if (CONFIG_TYPE === 'DEVELOPMENT') {
+  // Storybook probes each child only at server startup. A late child stays "unknown", so the manager
+  // sends credentials to its public wildcard-CORS index. Use the public fetch mode for local catalogues.
+  const { REFS } = window as Window & { REFS?: Record<string, { url: string; type: string }> };
+  for (const ref of Object.values(REFS ?? {})) {
+    if (ref.type !== 'unknown') continue;
+    const url = new URL(ref.url, window.location.href);
+    if (['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) && !url.username && !url.password) {
+      ref.type = 'server-checked';
+    }
+  }
+}
+
 if (CONFIG_TYPE === 'PRODUCTION') {
   void fetch('./build.json')
     .then((response) => {

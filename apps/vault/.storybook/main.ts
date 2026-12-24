@@ -1,7 +1,13 @@
+import { readFileSync } from 'node:fs';
 import type { StorybookConfig } from '@storybook/react-vite';
 import tailwindcss from '@tailwindcss/vite';
 
+const storyLinks = readFileSync(new URL('./story-link-redirect.js', import.meta.url), 'utf8');
+const preserveStoryLinks = (head = '') => `<script>${storyLinks}</script>${head}`;
+
 const config: StorybookConfig = {
+  managerHead: preserveStoryLinks,
+  previewHead: preserveStoryLinks,
   // The app's Vite config installs the offline shell and builds a separate extension.
   framework: { name: '@storybook/react-vite', options: { builder: { viteConfigPath: null } } },
   stories: ['../src/stories/**/*.stories.tsx', '../src/stories/**/*.mdx'],

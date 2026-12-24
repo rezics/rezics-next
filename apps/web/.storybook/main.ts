@@ -21,6 +21,7 @@ const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
 const achievementReview = process.argv[2] === 'dev' && process.env.STORYBOOK_PRIVATE_ACHIEVEMENTS === '1';
 const scopedReview = zonesReview || achievementReview;
 const storyLinkScript = readFileSync(new URL('./story-link-redirect.js', import.meta.url), 'utf8');
+const vaultLinks = readFileSync(new URL('../../vault/.storybook/story-link-redirect.js', import.meta.url), 'utf8');
 const componentRefs: Record<string, { title: string; url: string }> =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
@@ -38,7 +39,8 @@ const preserveStoryLinks = (head = '') => {
       return url ? ` data-${id}="${encodeURIComponent(url)}"` : '';
     })
     .join('');
-  return `<script${attribute}>${storyLinkScript}</script>${head}`;
+  const vault = componentRefs.vault ? `<script data-prefix="vault_">${vaultLinks}</script>` : '';
+  return `${vault}<script${attribute}>${storyLinkScript}</script>${head}`;
 };
 
 // A fresh pass also catches deletions/renames and never trusts ignored output after a failed generation.

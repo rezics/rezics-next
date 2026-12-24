@@ -346,6 +346,15 @@ describe('Storybook catalogue', () => {
     });
   }, 120_000);
 
+  test('the original Vault trash bookmark selects the moved note and keeps the theme', async () => {
+    await withPage(async (page) => {
+      await page.goto(`${server.url}index.html?path=/story/vault_everyday--deleted-note&globals=theme:dark`);
+      await page.waitForURL((url) => url.searchParams.get('path') === '/story/vault_items-trash--deleted-note');
+      const vaultFrame = page.frameLocator('#storybook-ref-vault');
+      await vaultFrame.locator('html.dark').getByRole('button', { name: 'Restore from trash' }).waitFor();
+    });
+  }, 120_000);
+
   test('opens Launcher from Overview and follows the original installation bookmark', async () => {
     await withPage(async (page) => {
       const docs = await overview(page);
