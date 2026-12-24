@@ -71,8 +71,9 @@ targets for confirmations, reader controls and other journeys that require them.
   a person or an icon-only action. A picture can be smaller than its trigger. Multiline fields keep their
   installed `rounded-xl` corners.
 - Apply the radius at the exposed boundary. Use straight seams inside a joined control. Keep full-width headers,
-  tables and edge-to-edge row bands straight. An inset navigation row uses a small corner (the Web rail uses
-  `rounded-md`). A content row uses the [ListRow overlay](#lists) only during interaction.
+  tables and edge-to-edge row bands straight. Use `shellNavigationLinkClass` for inset navigation in sidebars
+  and their phone drawers. Icons, disclosure rows and links share the same label inset and rounded ends
+  through hover, focus and selection. A content row uses the [ListRow overlay](#lists) only during interaction.
 - Keep standard popovers and standalone cards at `rounded-2xl` (18). In a menu with one spacing unit (4) of
   padding, `rounded-xl` (14) on the rows follows the panel's contour. Forms have their own spacing. Dialogs
   use the installed `rounded-4xl`. Preserve artwork ratios and the Cover frame.

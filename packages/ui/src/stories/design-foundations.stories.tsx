@@ -1,3 +1,4 @@
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { BellIcon, BookmarkIcon, LibraryIcon, PlusIcon, SearchIcon, TypeIcon, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -73,7 +74,7 @@ function Guide() {
             key={id}
             href={'#' + id}
             aria-current={current === '#' + id ? 'location' : undefined}
-            className="ui-touch-target flex min-h-10 items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring aria-[current=location]:bg-sidebar-accent aria-[current=location]:font-semibold"
+            className={shellNavigationLinkClass}
           >
             <span className={measure}>0{index + 1}</span>
             {title}

@@ -176,7 +176,7 @@ function LibraryStateSelect({
           className={
             bookLayout
               ? cn(
-                  'min-h-11 w-full min-w-0 justify-center rounded-lg px-2 py-2 text-center whitespace-normal wrap-anywhere data-[size=default]:h-auto',
+                  'min-h-11 w-full min-w-0 justify-center px-2 py-2 text-center whitespace-normal wrap-anywhere data-[size=default]:h-auto',
                   inCollections
                     ? 'border-border bg-background hover:bg-muted'
                     : 'border-primary bg-primary text-primary-foreground hover:bg-primary/85 data-placeholder:text-primary-foreground dark:hover:bg-primary/85 [&>svg:last-child]:text-current',

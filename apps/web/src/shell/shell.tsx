@@ -6,7 +6,7 @@ import './detail-layout.css';
 import { TopBar, ShellTopActions, MessagesLink } from './top-bar';
 import { SideNav, SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
-import { phoneTabClass } from '@rezics/ui/platform-bar';
+import { phoneTabClass, shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { PhoneNavigation, shellSignInHref } from './phone-navigation';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
 import { EconomyAccountMenuLink } from '../economy/account-menu-link';
@@ -163,7 +163,7 @@ function GlobalNavigationLinks({
         className="group/utilities has-[a[aria-current=page]]:[&>summary]:font-semibold has-[a[aria-current=page]]:[&:not([open])>summary]:bg-sidebar-accent"
         data-shell-utilities
       >
-        <summary className="ui-touch-target flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-md p-2 text-sm hover:bg-sidebar-accent [&::-webkit-details-marker]:hidden">
+        <summary className={cn(shellNavigationLinkClass, 'cursor-pointer list-none [&::-webkit-details-marker]:hidden')}>
           <Ellipsis aria-hidden className="size-4" />
           {m.disclosure_more()}
           <ChevronDown aria-hidden className="ms-auto size-4 -rotate-90 group-open/utilities:rotate-0" />

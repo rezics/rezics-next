@@ -1844,7 +1844,7 @@ function SubjectLibrarySlotView({
       onClick={reading.onClick}
       className={cn(
         primaryClass,
-        'h-auto min-h-11 w-full min-w-0 rounded-lg py-2 text-center whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
+        'h-auto min-h-11 w-full min-w-0 py-2 text-center whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
       )}
     >
       <BookOpen aria-hidden className="size-4" />
@@ -1941,7 +1941,7 @@ function SubjectLibrarySlotView({
           variant="outline"
           className={cn(
             bookLayout && 'w-full',
-            'h-auto min-h-11 min-w-0 justify-center gap-2 rounded-lg border-border bg-background px-3 py-2 text-center whitespace-normal',
+            'h-auto min-h-11 min-w-0 justify-center gap-2 border-border bg-background px-3 py-2 text-center whitespace-normal',
           )}
         >
           <Library aria-hidden className="size-4" />
@@ -2366,7 +2366,7 @@ function SubjectLibrarySlotView({
                   data-library-sign-in
                   className={cn(
                     reading ? buttonClass : primaryClass,
-                    bookLayout && 'h-auto min-h-11 w-full rounded-lg py-2 text-center whitespace-normal wrap-anywhere',
+                    bookLayout && 'h-auto min-h-11 w-full py-2 text-center whitespace-normal wrap-anywhere',
                   )}
                   href={websiteSignInHref(returnTo)}
                 >

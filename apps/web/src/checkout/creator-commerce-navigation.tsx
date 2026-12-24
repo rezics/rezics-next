@@ -1,3 +1,4 @@
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { createContext, useContext } from 'react';
 import { m } from '../paraglide/messages.js';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
@@ -31,8 +32,6 @@ export function CreatorCommerceNavigation({
     ['sales', m.creator_sales_heading()],
     ['statements', m.statements_heading()],
   ] as const;
-  const linkClass =
-    'ui-touch-target flex min-h-10 items-center rounded-md px-2 py-2 text-sm wrap-anywhere hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring';
   return (
     <ShellContextNavigation workspace label={m.creator_sales_navigation()}>
       <div className="grid min-w-0 gap-1">
@@ -44,7 +43,7 @@ export function CreatorCommerceNavigation({
               key={key}
               href={href}
               aria-current={key === section ? (detail ? 'location' : 'page') : undefined}
-              className={key === section ? `${linkClass} bg-sidebar-accent font-semibold` : linkClass}
+              className={shellNavigationLinkClass}
               onClick={(event) => {
                 if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
                 if (key !== section && prepareDeparture && !prepareDeparture(href)) event.preventDefault();

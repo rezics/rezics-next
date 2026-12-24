@@ -1,3 +1,4 @@
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { ListRow } from '@rezics/ui/list-row';
@@ -140,7 +141,9 @@ export function RealmManagement({
       title.current?.focus({ preventScroll: true });
   }, [connected, requested, lifetime]);
 
-  const sectionLink = (section: Section, detail?: ReactNode, variant?: 'return') => {
+  const overviewLink =
+    'flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring ui-touch-target';
+  const sectionLink = (section: Section, detail?: ReactNode, variant?: 'return' | 'sidebar') => {
     const asReturn = variant === 'return';
     const Icon = asReturn ? ArrowLeftIcon : icons[section];
     const current = selected === section;
@@ -152,12 +155,16 @@ export function RealmManagement({
         preload={false}
         activeOptions={{ exact: true }}
         aria-current={current ? 'page' : undefined}
-        className={cn(
-          'flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring ui-touch-target',
-          asReturn && 'w-fit gap-2 px-0 text-muted-foreground hover:text-foreground hover:underline',
-          current && 'bg-sidebar-accent text-sidebar-accent-foreground',
-          detail && 'gap-4 px-0 py-3 text-base',
-        )}
+        className={
+          variant === 'sidebar'
+            ? shellNavigationLinkClass
+            : cn(
+                overviewLink,
+                asReturn && 'w-fit gap-2 px-0 text-muted-foreground hover:text-foreground hover:underline',
+                current && 'bg-sidebar-accent text-sidebar-accent-foreground',
+                detail && 'gap-4 px-0 py-3 text-base',
+              )
+        }
         onClick={(event) => {
           if (!authority.isCurrent()) {
             event.preventDefault();
@@ -204,61 +211,63 @@ export function RealmManagement({
     ['publishing', 'schedule'],
     ['settings', 'appearance', 'lifecycle'],
   ];
-  const insightLink =
-    'flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring ui-touch-target';
-  const insights = (
-    <ul className="grid gap-1">
-      {manage && (
-        <ListRow>
-          <Link
-            className={insightLink}
-            to="/insights/participation/$realmId"
-            params={{ realmId: realm.id }}
-            search={from ? { from } : {}}
-            preload={false}
-            onClick={(event) => {
-              if (!authority.isCurrent()) event.preventDefault();
-            }}
-          >
-            <MessagesSquareIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            {m.rw_activity_title()}
-          </Link>
-        </ListRow>
-      )}
-      {manage && (
-        <ListRow>
-          <Link
-            className={insightLink}
-            to="/library/follow-counts"
-            search={{ targetType: 'realm', targetId: realm.id }}
-            preload={false}
-            onClick={(event) => {
-              if (!authority.isCurrent()) event.preventDefault();
-            }}
-          >
-            <UserRoundCheckIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            {m.rwrealmcounts_followers()}
-          </Link>
-        </ListRow>
-      )}
-      {discussions && (
-        <ListRow>
-          <Link
-            className={insightLink}
-            to="/insights/realms/$realmId"
-            params={{ realmId: realm.id }}
-            preload={false}
-            onClick={(event) => {
-              if (!authority.isCurrent()) event.preventDefault();
-            }}
-          >
-            <ChartNoAxesColumnIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-            {manage ? m.rw_activity_reports() : m.rw_insights_title()}
-          </Link>
-        </ListRow>
-      )}
-    </ul>
-  );
+  const insights = (placement: 'sidebar' | 'overview') => {
+    const Row = placement === 'sidebar' ? 'li' : ListRow;
+    const insightLink = placement === 'sidebar' ? shellNavigationLinkClass : overviewLink;
+    return (
+      <ul className="grid gap-1">
+        {manage && (
+          <Row>
+            <Link
+              className={insightLink}
+              to="/insights/participation/$realmId"
+              params={{ realmId: realm.id }}
+              search={from ? { from } : {}}
+              preload={false}
+              onClick={(event) => {
+                if (!authority.isCurrent()) event.preventDefault();
+              }}
+            >
+              <MessagesSquareIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              {m.rw_activity_title()}
+            </Link>
+          </Row>
+        )}
+        {manage && (
+          <Row>
+            <Link
+              className={insightLink}
+              to="/library/follow-counts"
+              search={{ targetType: 'realm', targetId: realm.id }}
+              preload={false}
+              onClick={(event) => {
+                if (!authority.isCurrent()) event.preventDefault();
+              }}
+            >
+              <UserRoundCheckIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              {m.rwrealmcounts_followers()}
+            </Link>
+          </Row>
+        )}
+        {discussions && (
+          <Row>
+            <Link
+              className={insightLink}
+              to="/insights/realms/$realmId"
+              params={{ realmId: realm.id }}
+              preload={false}
+              onClick={(event) => {
+                if (!authority.isCurrent()) event.preventDefault();
+              }}
+            >
+              <ChartNoAxesColumnIcon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              {manage ? m.rw_activity_reports() : m.rw_insights_title()}
+            </Link>
+          </Row>
+        )}
+      </ul>
+    );
+  };
   const details = next ? (
     <>
       <time dateTime={next.date} className="mt-1 block font-medium text-foreground">
@@ -355,7 +364,7 @@ export function RealmManagement({
                 links.length > 0 && (
                   <ul key={group[0]} className="grid gap-1 border-sidebar-border not-first:border-t not-first:pt-3">
                     {links.map((section) => (
-                      <ListRow key={section}>{sectionLink(section)}</ListRow>
+                      <li key={section}>{sectionLink(section, undefined, 'sidebar')}</li>
                     ))}
                   </ul>
                 )
@@ -364,9 +373,9 @@ export function RealmManagement({
             {(manage || discussions) && (
               <div className="border-t border-sidebar-border pt-3">
                 {manage && (
-                  <h3 className="mb-1 px-2 text-xs font-semibold text-muted-foreground">{m.rw_insights_title()}</h3>
+                  <h3 className="mb-1 px-3 text-xs font-semibold text-muted-foreground">{m.rw_insights_title()}</h3>
                 )}
-                {insights}
+                {insights('sidebar')}
               </div>
             )}
           </div>
@@ -439,7 +448,7 @@ export function RealmManagement({
               {(manage || discussions) && (
                 <section className="space-y-2">
                   <h2 className="text-lg font-semibold tracking-tight">{m.rw_insights_title()}</h2>
-                  {insights}
+                  {insights('overview')}
                 </section>
               )}
               {(reports || discussions || bans) && (
