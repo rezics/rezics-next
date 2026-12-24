@@ -595,8 +595,8 @@ The Game overview keeps its personal rating in the review section.
 
 `SubjectCommunityRegion` binds one `WriteReviewLink` to the same Subject, place and reading as the reviews.
 A public Global read can supply sign-in advice for a signed-in visitor. The browser session determines
-navigation and the composer checks current publishing rights. A matching community identity supplies the
-reader’s portrait without a profile request. Keep denial and retry guidance by the list.
+navigation and the composer checks current publishing rights. On Overview, the section heading groups the personal
+score and the writing action. Show author identity with actual reviews. Keep denial and retry guidance by the list.
 The full Reviews view places the link beside its heading. Both visits open the dedicated composer with
 `subjectPublicationHref` and preserve `communityRegionReturnTo` through sign-in and the published Thread,
 including the mounted list query, cursor and region. In the composer, page through joined Realms even

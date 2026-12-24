@@ -124,8 +124,6 @@ test('guests can sign in to rate or review the displayed Book', () => {
   }
   const section = document.querySelector('#book-ratings-and-reviews')!;
   expect(section.querySelector('h2')?.textContent).toBe('Ratings & Reviews');
-  expect(section.querySelector('h3')?.textContent).toBe('What do you think?');
-  expect(section.querySelector('[data-slot=avatar-fallback] svg')).not.toBeNull();
   const invitation = section.querySelector('[data-slot=book-ratings-actions]')!;
   expect(invitation.querySelectorAll('[data-slot=book-rating-star]')).toHaveLength(5);
   const link = invitation.querySelector('[data-slot=book-write-review]')!;

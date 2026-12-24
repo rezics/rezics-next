@@ -605,10 +605,10 @@ submission. Ratings and Reviews shares the saved value, pending state and recove
 return to the same work after signing in.
 
 Ratings and Reviews uses the same width, heading and spacing as the surrounding Book Overview sections.
-Name the book at the review invitation. Label the audience for each Library state, rating and author
-follow independently. Center the portrait, prompt and actions within the section. Place the
-same personal rating action beside **Write a Review** under **What do you think?** Open the editor from
-either placement and save explicitly. Only a confirmed change updates both scores. Show the reader’s available portrait or a reading illustration.
+Place the personal rating and **Write a Review** beside the heading, wrapping below it on small screens.
+The editor identifies the work. Reserve portraits for authored reviews. Label the audience for each Library
+state, rating and author follow independently. The cover and review section open the same editor and require
+an explicit save. Only a confirmed change updates both scores.
 The link opens the dedicated review page for the displayed Subject and the place admitted by the review list.
 Guests sign in on the way to that page. Returning restores the review section of the same Book visit.
 The standalone Reviews page places the same link by the list heading and preserves its search, filters and cursor.

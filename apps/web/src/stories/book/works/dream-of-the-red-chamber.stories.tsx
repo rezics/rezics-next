@@ -45,7 +45,6 @@ export const Home: Story = {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
     const invitation = within(await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() }));
-    await expect(invitation.getByRole('heading', { name: m.subject_book_review_prompt() })).toBeVisible();
     const write = await invitation.findByRole('link', { name: m.subject_book_review_write() });
     await expect(write).toBeVisible();
     const composer = new URL(write.getAttribute('href')!, 'https://rezics.invalid');

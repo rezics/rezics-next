@@ -70,8 +70,10 @@ export function WorkRatings({
   realm,
   reviewsHref,
   linkedReviewPlace,
+  underReviewHeading,
 }: WorkRatingVisit & {
   anchor?: string;
+  underReviewHeading?: boolean;
   reviewsHref?: string | undefined;
   /** The adjacent feed heading already opens this place. */
   linkedReviewPlace?: string | undefined;
@@ -143,9 +145,12 @@ export function WorkRatings({
       data-slot="work-ratings"
       headingId="work-ratings-title"
       title={m.subject_ratings({}, options)}
-      headingClassName="leading-tight sm:text-3xl"
-      className="@container/ratings flex scroll-mt-24 flex-col gap-2 space-y-0 border-t border-border pt-3"
-      href={comparison || linkedReviewPlace === GLOBAL ? undefined : reviewsHref}
+      headingClassName={underReviewHeading ? 'sr-only' : 'leading-tight sm:text-3xl'}
+      className={cn(
+        '@container/ratings flex scroll-mt-24 flex-col gap-2 space-y-0',
+        !underReviewHeading && 'border-t border-border pt-3',
+      )}
+      href={underReviewHeading || comparison || linkedReviewPlace === GLOBAL ? undefined : reviewsHref}
     >
       <Tabs
         value={active.key}
@@ -247,7 +252,9 @@ export function WorkRatings({
                     : m.rating_public_insufficient({}, options)}
                 </p>
               ) : null}
-              {activeQuestion && comparison && <p className="text-sm text-muted-foreground">{activeQuestion.label}</p>}
+              {activeQuestion && members.length > 0 && (
+                <p className="text-sm text-muted-foreground">{activeQuestion.label}</p>
+              )}
               {chosen && date && (
                 <p className="text-xs text-muted-foreground">{m.rating_population_as_of({ date }, options)}</p>
               )}

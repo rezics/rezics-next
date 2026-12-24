@@ -22,9 +22,12 @@ function coverActions({ canvasElement }: { canvasElement: HTMLElement }) {
   return within(canvasElement.querySelector<HTMLElement>('[data-slot="subject-primary-actions"]')!);
 }
 
-async function openRating({ canvasElement }: { canvasElement: HTMLElement }) {
+async function openRating({ canvasElement }: { canvasElement: HTMLElement }, fromReviews = false) {
   const trigger = await waitFor(() => {
-    const button = canvasElement.querySelector<HTMLElement>('[data-slot="personal-rating-trigger"]');
+    const region = fromReviews
+      ? within(canvasElement).getByRole('region', { name: m.subject_book_ratings_authoring() })
+      : canvasElement;
+    const button = region.querySelector<HTMLElement>('[data-slot="personal-rating-trigger"]');
     if (!button) throw new Error('Waiting for the personal rating');
     return button;
   });
@@ -121,17 +124,12 @@ export const ReviewInvitation: Story = {
   play: async (context) => {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
-    const section = await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() });
-    const invitation = within(section);
-    const title = canvas.getByRole('heading', { level: 1 }).textContent!;
-    await expect(invitation.getByText(title)).toBeVisible();
-    await expect(invitation.getByRole('heading', { name: m.subject_book_review_prompt() })).toBeVisible();
-    await expect(invitation.queryByRole('group', { name: m.subject_book_rate_label() })).toBeNull();
-    const { editor } = await openRating({ canvasElement: section });
+    const { editor } = await openRating(context, true);
     const stars = await editor.findByRole('group', { name: m.subject_book_rate_label() });
     await expect(within(stars).getAllByRole('button', { pressed: false })).toHaveLength(5);
     await userEvent.keyboard('{Escape}');
-    await expect(await invitation.findByRole('link', { name: m.subject_book_review_write() })).toBeVisible();
+    const section = await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() });
+    await expect(await within(section).findByRole('link', { name: m.subject_book_review_write() })).toBeVisible();
     await expect(section.querySelector('textarea, [contenteditable=true]')).toBeNull();
     section.scrollIntoView({ block: 'start', behavior: 'instant' });
   },
@@ -212,10 +210,12 @@ export const RateBook: Story = {
   play: async (context) => {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
-    const section = await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() });
-    const rating = within(section);
-    const actions = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-primary-actions"]')!;
-    const cover = within(actions);
+    const expectBothRatings = (name: string) =>
+      waitFor(() => {
+        const invitation = within(canvas.getByRole('region', { name: m.subject_book_ratings_authoring() }));
+        expect(invitation.getByRole('button', { name })).toBeVisible();
+        expect(coverActions(context).getByRole('button', { name })).toBeVisible();
+      });
     const number = new Intl.NumberFormat(getLocale());
     const { trigger, editor } = await openRating(context);
     await userEvent.click(
@@ -226,13 +226,9 @@ export const RateBook: Story = {
     );
     await userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_save() }));
     await waitFor(() => expect(trigger).toHaveFocus());
-    const saved = async (stars: number) => {
-      const name = bookRatingText(stars * 2, getLocale());
-      await expect(await rating.findByText(name, { exact: true })).toBeVisible();
-      await expect(await cover.findByText(name, { exact: true })).toBeVisible();
-    };
+    const saved = (stars: number) => expectBothRatings(bookRatingText(stars * 2, getLocale()));
     await saved(4);
-    const review = await openRating({ canvasElement: section });
+    const review = await openRating(context, true);
     const two = review.editor.getByRole('button', { name: m.subject_book_rate_stars({ stars: number.format(2) }) });
     two.focus();
     await userEvent.keyboard('{Enter}');
@@ -243,9 +239,8 @@ export const RateBook: Story = {
     await saved(2);
     const next = await openRating(context);
     await userEvent.click(next.editor.getByRole('button', { name: m.subject_rating_control_clear() }));
-    await waitFor(() => expect(trigger).toHaveFocus());
-    await expect(await rating.findByText(m.subject_book_rate_label(), { exact: true })).toBeVisible();
-    await expect(await cover.findByText(m.subject_book_rate_label(), { exact: true })).toBeVisible();
+    await waitFor(() => expect(next.trigger).toHaveFocus());
+    await expectBothRatings(m.subject_book_rate_label());
   },
 };
 

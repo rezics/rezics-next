@@ -1473,14 +1473,12 @@ export function SubjectCommunityRegion({
     </section>
   );
   if (!subjectReviews || paged) return list;
-  const author = invitation && community?.reader ? authors?.[community.reader] : undefined;
   return (
     <SubjectRatingsAndReviews
       subjectId={subject.id}
       linkedReviewPlace={region.state === 'ready' ? region.context.place.id : undefined}
       locale={locale}
       invitation={invitation}
-      author={author && author.state !== 'deleted' && author.id === community?.reader ? author : undefined}
     >
       {list}
     </SubjectRatingsAndReviews>
