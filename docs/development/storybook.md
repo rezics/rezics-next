@@ -19,6 +19,10 @@ for visual review. [Test value](verification.md#test-value)
 
 Regression stories carry the `!dev` tag. Use `exposure` for cross-cutting exposure views on their page.
 
+The composed desktop manager starts with the addon panel closed. Use **Show addon panel** or
+**Alt+A** to inspect Controls, Actions, Interactions or Accessibility. On a phone, use **Open addon panel**
+in the bottom bar. Drag the sidebar divider to read longer names or give the preview more room.
+
 Use the toolbar to review each canonical ID at `phone390` and `desktop1280`. Leave viewport, theme and locale
 free for global controls in stories and the runner. Set project defaults in `initialGlobals`. Add a locale fixture
 only for a distinct interaction or supplied data. Use Controls for layout options independent of width.
