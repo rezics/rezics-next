@@ -5286,6 +5286,7 @@
   "home_feed_following": "Following",
   "home_feed_kind_review": "Review",
   "home_feed_loading": "Loading feed…",
+  "home_feed_older": "Older activity",
   "home_feed_request": "This feed request is invalid.",
   "home_feed_restart": "Start again",
   "home_feed_review_cited_units": "Cited value: {units} units",

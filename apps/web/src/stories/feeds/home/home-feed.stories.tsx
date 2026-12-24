@@ -154,7 +154,12 @@ export const MemberStreamReturn: Story = {
     const switchStream = async (from: HTMLElement, to: HTMLElement, stream: 'home' | 'following') => {
       const rows = () => [...canvasElement.querySelectorAll('[data-feed-id]')];
       const previous = rows();
-      const sort = canvas.getByRole('button', { name: `${m.sort_page()} ${m.sort_default()}` });
+      const sort = canvas.getByRole('button', {
+        name:
+          stream === 'following'
+            ? `${m.sort_page()} ${m.sort_default()}`
+            : `${m.feeds_activity()} ${m.library_sort_newest()}`,
+      });
       const outline = canvasElement.querySelector('[data-home-outline]');
       const held = holdHomeFeedRequest();
       try {

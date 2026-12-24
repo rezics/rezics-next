@@ -5286,6 +5286,7 @@
   "home_feed_following": "追蹤",
   "home_feed_kind_review": "評論",
   "home_feed_loading": "正在載入動態…",
+  "home_feed_older": "更早的動態",
   "home_feed_request": "動態請求無效。",
   "home_feed_restart": "重新開始",
   "home_feed_review_cited_units": "引用值：{units} 個單位",

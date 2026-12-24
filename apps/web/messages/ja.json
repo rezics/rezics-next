@@ -5286,6 +5286,7 @@
   "home_feed_following": "フォロー中",
   "home_feed_kind_review": "レビュー",
   "home_feed_loading": "フィードを読み込み中…",
+  "home_feed_older": "以前のアクティビティ",
   "home_feed_request": "フィードのリクエストが無効です。",
   "home_feed_restart": "最初から",
   "home_feed_review_cited_units": "引用値：{units}単位",

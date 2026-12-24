@@ -214,7 +214,7 @@ async function journey({ canvasElement }: { canvasElement: HTMLElement }) {
   await expect(reads.textContent).toBe(retainedReads);
 
   await userEvent.click(canvas.getByRole('button', { name: m.home_feed_following() }));
-  await userEvent.click(canvas.getByRole('button', { name: m.library_next_page() }));
+  await userEvent.click(canvas.getByRole('button', { name: m.home_feed_older() }));
   await waitFor(() => expect(request).toHaveTextContent('prepared-feed-next'));
   await expect(request).toHaveTextContent(kind.id);
   await expect(request).toHaveTextContent(question.id);
