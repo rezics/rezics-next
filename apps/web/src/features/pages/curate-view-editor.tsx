@@ -96,6 +96,7 @@ import {
   type KeyedTemplateRemoval,
 } from './curation-template-removal';
 import { CurationCompanionViews } from './curation-companion-views';
+import { DraftBasisContext } from './presentation-preview-view';
 import { DraftPreviewPanel } from './draft-preview-view';
 import type { DraftPreviewRead } from './draft-preview';
 
@@ -1639,7 +1640,7 @@ function AdmittedPresentationViewEditor({
           tabIndex={-1}
           className="min-w-0 scroll-mt-24 border-t pt-6 focus-visible:outline-2 focus-visible:outline-ring"
         >
-          {preview}
+          <DraftBasisContext.Provider value={saved.head}>{preview}</DraftBasisContext.Provider>
         </div>
       )}
       <AlertDialog

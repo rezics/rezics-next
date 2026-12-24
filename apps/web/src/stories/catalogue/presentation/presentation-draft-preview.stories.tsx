@@ -13,6 +13,7 @@ import {
 } from '@rezics/composition';
 import { CurationView } from '../../../features/pages/curate-view';
 import { PresentationPreviewContext } from '../../../features/pages/presentation-preview-view';
+import type { PresentationPreviewRead } from '../../../features/pages/presentation-preview';
 import type { DraftPreviewInput, DraftPreviewResult } from '../../../features/pages/draft-preview';
 import type { CurationEditorTransport } from '../../../features/pages/curate-view-editor';
 import recorded from '../../../kernel/recorded/subject.json';
@@ -73,6 +74,15 @@ function answer(input: DraftPreviewInput, state: State): DraftPreviewResult {
     },
   };
 }
+// Another curator has activated a different overview since the editor loaded version 7.
+const published: PresentationProfile = { ...profile, generic: { views: { overview: document('Published overview') } } };
+const inspect: PresentationPreviewRead = async ({ target, locale }) => {
+  if (!('subject' in target) || target.subject !== recorded.subject.id || target.realm)
+    return { ok: false, reason: 'missing' };
+  const result = answer({ expectedReader: reader, profile: published, target, locale }, 'success');
+  if (!result.ok) return { ok: false, reason: 'unavailable' };
+  return { ok: true, head: 8, target, locale, page: result.page };
+};
 function Connected({
   state = 'success',
   admissionReplacement = false,
@@ -107,7 +117,7 @@ function Connected({
   return (
     <PatternStory visitor="Signed In" path="/curate/presentation">
       <QueryClientProvider client={client}>
-        <PresentationPreviewContext.Provider value={{ read: async () => ({ ok: false, reason: 'unavailable' }) }}>
+        <PresentationPreviewContext.Provider value={{ read: inspect }}>
           <AppShell>
             {admissionReplacement && (
               <Button
@@ -144,8 +154,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component:
-          'Preview the whole draft as an anonymous reader, then return to the editor without publishing.',
+        component: 'Preview the whole draft as an anonymous reader, then return to the editor without publishing.',
       },
     },
   },
@@ -196,6 +205,15 @@ export const PreviewAndReturn: Story = {
       await expect(preview.parentElement).toHaveFocus();
     }
     const controls = await capture(canvasElement);
+    const active = within(canvas.getByRole('region', { name: m.presentation_preview_title() }));
+    await userEvent.type(active.getByRole('textbox', { name: m.draft_preview_subject_id() }), recorded.subject.id);
+    const inspect = active.getByRole('button', { name: m.presentation_preview_inspect() });
+    await userEvent.click(inspect);
+    await expect(await active.findByText('Published overview')).toBeVisible();
+    const close = active.getByRole('button', { name: m.presentation_preview_close() });
+    close.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(inspect).toHaveFocus();
     await userEvent.click(controls.getByRole('button', { name: m.draft_preview_return_editor() }));
     await expect(templates).toHaveFocus();
     await expect(canvas.getByRole('button', { name: m.curation_publish() })).toBeDisabled();

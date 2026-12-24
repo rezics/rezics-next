@@ -59,6 +59,7 @@ export function usePreviewCloseFocus(current: PreviewCloseFocusOwner, enabled: b
   }
 
   useEffect(() => () => clear(), []);
+  // Closing a completed result leaves Inspect enabled, so its enabled state cannot signal the handoff.
   useFocusLayoutEffect(() => {
     const request = pending.current;
     if (!request) return;
@@ -76,7 +77,7 @@ export function usePreviewCloseFocus(current: PreviewCloseFocusOwner, enabled: b
     });
     clear();
     target?.focus();
-  }, [current.locale, current.read, enabled]);
+  });
 
   return {
     inspectRef,
