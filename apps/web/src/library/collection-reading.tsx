@@ -7,9 +7,9 @@ import { CollectionMemberFinder } from './collection-member-finder';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight, Check, X } from 'lucide-react';
 import { ResourceMoreActions } from '../report/content-actions';
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { pageText } from '../features/pages/shared';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -101,6 +101,8 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   viewerProjection,
   collection,
   shareMembers,
+  editItem,
+  savedItem,
   onCopy,
 }: {
   members: readonly Member[];
@@ -131,6 +133,8 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   viewerProjection?: CollectionViewerProjection;
   collection?: { builtinKind?: string | null };
   shareMembers?: CollectionMemberShare | undefined;
+  editItem?: ((id: string) => void) | undefined;
+  savedItem?: { id: string; viewPublic?: (() => void) | undefined } | undefined;
   onCopy: (member: Member) => void | Promise<void>;
 }) {
   const locale = getLocale();
@@ -186,6 +190,12 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
       )
     : -1;
   const selected = selectedIndex >= 0 ? members[selectedIndex] : undefined;
+  useLayoutEffect(() => {
+    if (!selectionCurrent || !selection) return;
+    // Keep the opener and the start of the inspection together above the phone navigation.
+    if (selection.opener.getBoundingClientRect().bottom > window.innerHeight * 0.6)
+      selection.opener.scrollIntoView?.({ block: 'center' });
+  }, [selection, selectionCurrent]);
   useEffect(() => {
     if (!selectionCurrent) {
       // Replacement retires only focus still owned by the previous inspection.
@@ -265,6 +275,11 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           opener={selection.opener}
           onClose={() => setSelection(undefined)}
         >
+          {editItem && selected.id && selected.subject ? (
+            <Button type="button" variant="outline" className="ui-control" onClick={() => editItem(selected.id!)}>
+              {m.collection_reading_edit_item()}
+            </Button>
+          ) : null}
           <CollectionMemberOccurrenceDetails
             member={selected}
             currentHref={occurrenceHref}
@@ -311,13 +326,33 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           />
         }
         evidence={
-          viewerProjection?.state === 'current' ? (
-            <CollectionMemberViewerDetails
-              member={member}
-              projection={viewerProjection}
-              liked={collection?.builtinKind === 'liked'}
-            />
-          ) : null
+          <>
+            {savedItem && savedItem.id === member.id ? (
+              <div className="flex flex-wrap items-center gap-x-3 text-sm font-medium">
+                <span role="status" className="inline-flex items-center gap-1">
+                  <Check className="size-4" aria-hidden="true" />
+                  {m.collection_reading_saved()}
+                </span>
+                {savedItem.viewPublic && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="ui-control px-0 underline"
+                    onClick={savedItem.viewPublic}
+                  >
+                    {m.collection_reading_public_order()}
+                  </Button>
+                )}
+              </div>
+            ) : null}
+            {viewerProjection?.state === 'current' ? (
+              <CollectionMemberViewerDetails
+                member={member}
+                projection={viewerProjection}
+                liked={collection?.builtinKind === 'liked'}
+              />
+            ) : null}
+          </>
         }
         detail={
           sharedNote ? (

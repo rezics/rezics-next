@@ -15,10 +15,8 @@ import {
 import { admittedCatalogueWorkId } from '../features/feed/home-work-library/contract';
 import { WorkLibraryAction } from '../features/feed/home-work-library/action';
 import { SearchResultRow } from '@rezics/ui/search-result';
-import { MetaLine } from '@rezics/ui/meta-line';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { MetaLine, metaText } from '@rezics/ui/meta-line';
 import { ItemDescription } from '@rezics/ui/shadcn/item';
-import { cn } from '@rezics/ui/utils';
 import { PublicRatingFigure } from '../features/pages/public-rating-figure';
 import { coverSrc } from '../media/cover-src';
 import { coverOf, coverSubject, type SubjectSummary } from '../media/summary';
@@ -198,9 +196,21 @@ function MatchReasons({
   );
 }
 
+/** Compare only the labels a reader actually sees in this window. Never merge hits by name. */
+export function repeatedResultTitles(titles: readonly string[]) {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const title of titles) {
+    if (title && seen.has(title)) repeated.add(title);
+    seen.add(title);
+  }
+  return repeated;
+}
+
 /** Supplies localized subject data and destinations to the shared Search result layout. */
 export function ResultRow({
   as = 'li',
+  repeatedTitles,
   librarySignedIn,
   entry,
   hit,
@@ -212,6 +222,7 @@ export function ResultRow({
   listPresentationFor,
   subjectHrefFor,
 }: ResultPresentation & {
+  repeatedTitles?: ReadonlySet<string>;
   entry?: 'present' | 'absent' | 'unavailable' | undefined;
   hit: ResultHit;
   as?: 'li' | 'div';
@@ -227,6 +238,17 @@ export function ResultRow({
   const dateFact = resultDateFact(hit.facts, yearProperties);
   const date = dateFact?.date;
   const dateLabel = dateFact && resultFactLabel(dateFact.property, factDefinitions, locale);
+  const distinguish = repeatedTitles?.has(title) && Boolean(typeName.text || date);
+  const identity = (
+    <SubjectMeta
+      className="min-w-0"
+      type={typeName}
+      year={date?.year}
+      date={date}
+      dateLabel={dateLabel}
+      locale={locale}
+    />
+  );
   const subject = coverSubject(hit.id, title, hit.summary, hit.type);
   const cover = coverOf(hit.summary);
   const releasedPresentation =
@@ -240,6 +262,12 @@ export function ResultRow({
       (hit.facts?.[property] ?? []).slice(0, 3).flatMap((value) =>
         listKeyFacts({ [property]: [value] }, [property], yearProperties, locale).map((formatted) => ({
           ...formatted,
+          sameWorkTitle:
+            property === 'schema:exampleOfWork' &&
+            hit.facts?.[property]?.length === 1 &&
+            value.kind === 'item' &&
+            value.id !== hit.id &&
+            formatted.text === title,
           propertyLabel: resultFactLabel(property, factDefinitions, locale),
           ...(value.kind === 'item' ? { id: value.id } : {}),
         })),
@@ -279,7 +307,16 @@ export function ResultRow({
     <SearchResultRow
       as={as}
       title={titleMatch ? highlight(titleMatch) : title}
-      titleLabel={titleMatch ? title : undefined}
+      titleLabel={
+        distinguish
+          ? metaText([title, typeName.text, date && releaseDateText(date, locale)])
+          : titleMatch
+            ? title
+            : undefined
+      }
+      titleContext={
+        distinguish ? <div className="mb-1 text-sm font-medium text-muted-foreground">{identity}</div> : null
+      }
       titleLang={label.lang}
       href={subjectLink}
       forceOverlay={hit.storyOverlay ?? false}
@@ -297,17 +334,10 @@ export function ResultRow({
         ) : null
       }
       metadata={
-        typeName.text || date !== undefined || details || aliases?.length || facts.length > 0 ? (
+        (!distinguish && (typeName.text || date !== undefined)) || details || aliases?.length || facts.length > 0 ? (
           <>
             <div className="flex min-w-0 items-center gap-x-2 empty:hidden">
-              <SubjectMeta
-                className="min-w-0"
-                type={typeName}
-                year={date?.year}
-                date={date}
-                dateLabel={dateLabel}
-                locale={locale}
-              />
+              {!distinguish && identity}
               {details?.(
                 <div className="flex min-w-0 items-center gap-3 border-b pb-3">
                   {cover && <div className="w-16 shrink-0">{artwork}</div>}
@@ -336,7 +366,7 @@ export function ResultRow({
                   items={facts.map((fact, index) => (
                     <span
                       key={index}
-                      lang={fact.lang}
+                      lang={fact.sameWorkTitle ? locale : fact.lang}
                       dir="auto"
                       data-property={fact.property}
                       className={
@@ -345,22 +375,28 @@ export function ResultRow({
                           : undefined
                       }
                     >
-                      {facts.findIndex((value) => value.property === fact.property) === index &&
+                      {!fact.sameWorkTitle &&
+                      facts.findIndex((value) => value.property === fact.property) === index &&
                       fact.propertyLabel.text ? (
                         <span lang={fact.propertyLabel.lang}>{fact.propertyLabel.text}: </span>
                       ) : null}
                       {fact.id ? (
                         <a
-                          className={cn(
-                            buttonVariants({ variant: 'link', size: 'sm' }),
-                            'ui-touch-target h-auto min-h-8 max-w-full justify-start px-0 whitespace-normal text-start underline',
-                          )}
+                          data-result-subject={hit.id}
+                          aria-label={
+                            fact.sameWorkTitle
+                              ? m.library_entry_reading_open_work_named({ title }, { locale: locale as never })
+                              : undefined
+                          }
+                          className="ui-touch-target inline-flex min-h-8 max-w-full items-center rounded-sm text-start font-medium wrap-anywhere text-destination underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           href={
                             subjectHrefFor?.({ id: fact.id, label: fact.text }) ??
                             subjectHref({ id: fact.id, label: fact.text }, locale).href
                           }
                         >
-                          {fact.text}
+                          {fact.sameWorkTitle
+                            ? m.library_entry_reading_open_work({}, { locale: locale as never })
+                            : fact.text}
                         </a>
                       ) : (
                         fact.text
@@ -414,10 +450,11 @@ export function ResultRow({
 }
 
 export function ResultList({ hits, ...presentation }: ResultPresentation & { hits: readonly ResultHit[] }) {
+  const repeatedTitles = repeatedResultTitles(hits.map((hit) => localizedLabel(hit.labels, presentation.locale).text));
   return (
     <ul role="list" className="space-y-1">
       {hits.map((hit) => (
-        <ResultRow key={`${hit.type}:${hit.id}`} hit={hit} {...presentation} />
+        <ResultRow key={`${hit.type}:${hit.id}`} hit={hit} {...presentation} repeatedTitles={repeatedTitles} />
       ))}
     </ul>
   );

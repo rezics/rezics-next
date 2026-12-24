@@ -1,6 +1,7 @@
 import { useSelectionIdentity } from './selection-identity';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { TagsIcon } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -178,6 +179,7 @@ type MemberVisit = { controls: HTMLElement; opener: HTMLButtonElement };
 const actionClass = 'ui-control';
 
 type FilterProps = {
+  compact?: boolean;
   collectionId: string;
   titles: ReadonlyMap<string, string>;
   positions: ReadonlyMap<string, number>;
@@ -187,7 +189,7 @@ export function CollectionApplicationFilter(props: FilterProps) {
   return <ApplicationFilter key={props.collectionId} {...props} />;
 }
 
-function ApplicationFilter({ collectionId, titles, positions }: FilterProps) {
+function ApplicationFilter({ collectionId, titles, positions, compact }: FilterProps) {
   const filter = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [value, setValue] = useState<EntityPickerSubject[]>([]);
@@ -198,18 +200,24 @@ function ApplicationFilter({ collectionId, titles, positions }: FilterProps) {
     setPicking(true);
   }
   return (
-    <div ref={filter} className="grid min-w-0 gap-3">
+    <div
+      ref={filter}
+      className={selected && compact ? 'order-last grid min-w-0 basis-full gap-3' : 'grid min-w-0 gap-3'}
+    >
       {!selected ? (
         <Button
           type="button"
           variant="outline"
-          className="ui-control justify-self-start"
+          className={compact ? 'ui-touch-target justify-self-start' : 'ui-control justify-self-start'}
+          size={compact ? 'icon' : 'default'}
+          aria-label={m.collection_application_filter()}
+          title={m.collection_application_filter()}
           ref={trigger}
           aria-haspopup="dialog"
           aria-expanded={picking}
           onClick={focusFilter}
         >
-          {m.collection_application_filter()}
+          {compact ? <TagsIcon aria-hidden="true" /> : m.collection_application_filter()}
         </Button>
       ) : null}
       <ResponsiveDialog
@@ -313,10 +321,7 @@ function CollectionApplicationResults({
     void readCollectionAppliedMembers({
       data: { collectionId, appliedSubjectId, ...(cursor ? { cursor } : {}) },
       signal: controller.signal,
-    }).then(
-      settle,
-      () => settle(null),
-    );
+    }).then(settle, () => settle(null));
     return () => controller.abort();
   }, [collectionId, appliedSubjectId, path]);
 

@@ -10,6 +10,7 @@ export function buildCollectionMemberEditPlan(
   initial: readonly CollectionMember[],
   desired: readonly CollectionMember[],
   firstPage: boolean,
+  movedIds?: ReadonlySet<string>,
 ): CollectionMemberEditOperation[] {
   if (initial.length > 100 || desired.length > 100) throw new RangeError('Collection edit selection exceeds one page');
   const initialIds = new Set(initial.map((member) => member.id));
@@ -37,18 +38,21 @@ export function buildCollectionMemberEditPlan(
   }
 
   const working = initial.filter((member) => desiredIds.has(member.id));
-  const target = desired.filter((member) => initialById.has(member.id));
-  for (let index = 0; index < target.length; index++) {
-    if (working[index]?.id === target[index]!.id) continue;
-    if (index === 0 && !firstPage) continue;
-    const member = target[index]!;
-    const after = index === 0 ? null : target[index - 1]!.id;
-    operations.push({ kind: 'move', memberId: member.id, after });
+  if (working.every((item, index) => item.id === desired[index]?.id)) return operations;
+  // Place each moved row behind its settled predecessor in final order. A downward drag must write the
+  // selected occurrence once and leave the neighbours it passed untouched, even when titles repeat.
+  for (const [index, member] of desired.entries()) {
+    if (movedIds && !movedIds.has(member.id)) continue;
     const from = working.findIndex((item) => item.id === member.id);
-    if (from < 0) continue;
+    const after = desired[index - 1]?.id ?? null;
+    if ((working[from - 1]?.id ?? null) === after) continue;
+    operations.push({ kind: 'move', memberId: member.id, after });
     working.splice(from, 1);
-    working.splice(index, 0, member);
+    const anchor = after === null ? -1 : working.findIndex((item) => item.id === after);
+    working.splice(anchor + 1, 0, member);
   }
+  if (working.some((item, index) => item.id !== desired[index]?.id))
+    throw new RangeError('Collection order changed outside the selected moves');
   return operations;
 }
 
@@ -134,6 +138,7 @@ export type CollectionSaveReviewPlanInput = {
   firstPage: boolean;
   initial: readonly CollectionMember[];
   desired: readonly CollectionMember[];
+  movedIds?: ReadonlySet<string>;
   before: CollectionMetadataSnapshot;
   after: CollectionMetadataSnapshot;
   batchRemovalIds?: ReadonlySet<string>;
@@ -192,7 +197,7 @@ function reviewOperation(
  * Batch removal preserves its native first-CAS behavior; single removals follow the existing metadata step.
  */
 export function buildCollectionSaveReviewPlan(input: CollectionSaveReviewPlanInput): CollectionSaveReviewPlan {
-  const rawOperations = buildCollectionMemberEditPlan(input.initial, input.desired, input.firstPage);
+  const rawOperations = buildCollectionMemberEditPlan(input.initial, input.desired, input.firstPage, input.movedIds);
   const operations = rawOperations.map((operation) => reviewOperation(operation, input.initial, input.desired));
   const removals = operations.filter((entry) => entry.operation.kind === 'remove');
   const usesBatchRemoval =

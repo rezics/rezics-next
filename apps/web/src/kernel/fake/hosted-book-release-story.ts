@@ -2,13 +2,13 @@ import { documentVersion } from '@rezics/document';
 import { createIllustrativeBookBody } from '../../books/reader/illustrative-source';
 import type { BookChapterAddress } from '../../books/reader/source';
 import type { FakeRoute } from '../fake-modules';
-import { catalogueStressId } from '../fixtures/book-catalogue-stress';
+import { catalogueStressId, harborBook } from '../fixtures/book-catalogue-stress';
 
 const catalogueId = catalogueStressId(970_100);
 const occurrenceId = catalogueStressId(970_101);
 const threadId = catalogueStressId(970_102);
 const postId = catalogueStressId(970_103);
-const publicationTitle = 'The Harbor Lanterns';
+const publicationTitle = harborBook.label;
 export const releaseStoryChapterTitle = 'Les lanternes du port';
 
 const editions = {

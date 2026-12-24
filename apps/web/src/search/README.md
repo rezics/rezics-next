@@ -463,10 +463,14 @@ has its own destination. Next replaces the current set of results. A direct curs
 predecessor or absolute page number. An ancestor token cannot become a forward continuation. Return and browser traversal
 re-read one native address with no-store; a restart/refusal never replays the chain or falls back to Global. Opening
 an existing native result route uses normal browser return, which restores the address and re-reads current data.
-Opening a primary result link in the same tab by keyboard or pointer remembers its identity in memory. This
+When Subject titles repeat in a result window, lead with their known types and dates. A single
+same-named parent work keeps a direct link without repeating the whole title. Keep the full name
+available to assistive technology. The result and its related Subject each own a separate return.
+Opening a primary result or a linked fact in the same tab remembers its identity in memory. This
 applies to mixed and filtered page results from the first window onward. Back requires the original history
 entry, search, reader, locale and cursor. After a fresh read, focus returns once to the unique matching
-primary link and restores its previous viewport position. A missing or ambiguous match falls back to
+link and restores its previous viewport position. For a linked fact, match the result, property and
+destination together, even when the destination has its own result row. A missing or ambiguous match falls back to
 Results. Another interaction retires the handoff.
 
 Keep the first two applied filters beside the edit controls. Expand the remainder in place. Number duplicate

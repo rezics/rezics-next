@@ -188,19 +188,21 @@ extra reads, lookup, refill or enrichment authority.
 
 ## Saved hosted Book chapters
 
-The unfiltered first shelf page and Continue each mount one private chapter window. The shelf previews the
-newest window as a horizontally scrollable row. Omit an exhausted preview unless a deliberate retry needs
-feedback. Keep the route to Continue on sparse previews. Continue owns full paging. Neither requires tracked entries or
-a progress session. Keep the saved language alongside the title and open the admitted chapter directly.
+The unfiltered first shelf page previews the three newest saved chapters. Stack them on phones so a reader
+can compare books with the same chapter title. The heading links to Continue for multiple chapters or a
+continuation, including a sparse first page. Omit an exhausted empty preview unless a deliberate retry needs
+feedback. Continue owns full paging. Neither requires tracked entries or a progress session. Lead with the
+current work title and show the saved chapter and language beneath it. If a work title is missing, show the
+admitted chapter and its save time. Each link opens the exact chapter.
 Never join a chapter to a session based on work identity. An active session and a saved chapter can identify
 different versions, languages and positions. A session card opens its own record, and the Progress directory
 remains reachable even when Continue has no active works. For a multi-measure session the card uses the primary
 unit's supplied meaning and leaves the other measures in the record.
 
 Continue keeps chapter paging independent of active works, replacing at most 20 native
-checkpoint rows with at most eight accepted predecessor cursors. Books paging is local to the mounted visit and
-never changes the Entry cursor, URL, persistent storage or QueryClient page cache. Retry repeats the failed cursor;
-Refresh rereads the accepted page; opening the newest page deliberately starts without a cursor. A sparse or empty
+checkpoint rows with at most eight accepted predecessor cursors. Books paging never changes the Entry cursor,
+URL, persistent storage or QueryClient page cache. Retry repeats the failed cursor. Refresh rereads the
+accepted page. Opening the newest page deliberately starts without a cursor. A sparse or empty
 page retains its native continuation. Native order is preserved without sorting, deduplication or per-row reads.
 
 The BFF prepares the private no-store session and matches its subject to the requesting viewer. Browser receiving
@@ -214,8 +216,9 @@ focus returns to the same action if available or to the first enabled action. Un
 stale reads focus the newest-page action. Pointer activation leaves natural browser focus. Moving focus away or
 replacing the reader, authorization, locale or route visit cancels the pending handoff.
 
-Available metadata supplies chapter titles. Withheld metadata becomes a neutral unavailable row without a title,
-address or open action. Available links use the hosted reader's public `hostedBookHref` with the exact saved Subject,
+Available metadata supplies chapter titles. Withheld rows cross the BFF boundary as an unavailable indicator
+alone, without an identity, timestamp, title, address or open action. Available links use the hosted reader's
+public `hostedBookHref` with the exact saved Subject,
 Catalogue, publication revision, occurrence and saved language. The mounted reader independently rechecks access.
 An ordinary same-tab activation uses the mounted Router and the exact anchor address. The private
 window must still match the current recovery observation. Modified clicks and new tabs keep the native
@@ -224,6 +227,10 @@ or account data from the list. The Book loader reopens the chapter and the check
 position for that visit. The [reader](../books/reader/README.md) uses that release's chapter metadata to open
 Contents at the parent part. A first passage save can populate Saved chapters while tracked entries remain empty.
 Opening the Library or continuing a chapter never starts a Progress session.
+For Back from a chapter, keep one return page in router memory. Reuse the cursor and predecessors only
+for the original history entry, locale, client and reader observation. Reread the page under current
+admission. The shell can then restore focus and viewport position to the exact chapter link if still
+present and the reader has not moved focus elsewhere.
 [Timing and rejection criteria](../../../../docs/development/performance/web-visits.md#j2j4--edition-paragraph-and-return)
 
 A saved chapter and a Progress session identify either an original document in that Catalogue (`bodyDocument`)
@@ -235,11 +242,13 @@ The checkpoint carries the paragraph position. Progress omits it. Passage notebo
 address with a required block ID and a zero offset.
 
 The native owner is [hosted-reading](../../../../services/kernel/src/library/contract/hosted-reading.ts).
-Decision: saved Books use the installed generated `client.libraryHostedReading.checkpoints.get(options)` operation
-for one authenticated GET with limit 20, an unchanged opaque cursor and no-store/manual transport. Query and response
-types derive from that operation; `hosted-checkpoint-source.ts` owns strict external decoding and the injectable
-transport seam. Focused generated-fetch, link and retirement regressions run in the dev verifier; native, browser and
-Storybook acceptance remain deferred.
+The generated `client.libraryHostedReading.checkpoints.get(options)` operation reads at most three rows
+for a preview or 20 for Continue, preserving the opaque cursor. After strict decoding, the BFF requests
+work labels with at most one `client.subjects.previews.get` batch for the distinct available Subject IDs.
+Both calls use the same prepared credential, locale, abort signal and private no-store transport.
+Match each label to its original ID and require the summary ID to agree. A redirected, missing, duplicate
+or unreadable label leaves the original chapter available. Do not send artwork or unrequested metadata
+to the browser, guess work names from tracked entries or issue a series of individual lookups.
 
 Checkpoint metadata positions follow Content's nonnegative safe-integer read convention, including 512 and
 `Number.MAX_SAFE_INTEGER`; exact address/target checks and document-offset bounds stay unchanged. Library's server
@@ -785,6 +794,19 @@ Expose Edit beside Add items when the current reader can edit. Keep deletion in 
 the draft visibility beside Save, including the original audience when it changes. Each note stays beside
 its own item. The editor replaces its preview while open.
 
+Item details admit editing only from a current occurrence with a native ID. Match that ID again on the
+owner read and open its note beside the position control. Cancel and Back share the same dirty-draft
+guard. Restore the original row on discard and the latest edited row on confirmed readback. A missing
+occurrence never redirects focus to a different copy of the same work.
+
+The draft tracks the occurrence IDs the curator moved. The save plan places those rows in final order
+after their new predecessors. Moving one work to the end of a page sends one member move. Rebuilding a
+conflicted draft keeps only its remaining moves. The independent parent revision check still runs first.
+
+Only a public, unfiltered `publicMemberWindow` can supply Public view. Render the anonymous page as an
+ordered list with the shared reader. Keep viewer facts, private controls and draft data out of that list.
+Leave independent owner commands mounted while hidden so a pending outcome survives the round trip.
+
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.
 The current page alone supplies selection and positions. Repeated Subjects keep separate occurrence IDs and notes.
@@ -805,6 +827,8 @@ An interrupted Save focuses its results. Review against latest keeps the propose
 before another Save.
 
 The [Collection Editor stories](../stories/library/collections/collection-editor.stories.tsx) use local commands.
+Try CurateRepeats to move the second Snow Country after Kokoro. RepeatedItemReturn compares the result
+with a separate anonymous read and returns to the same item.
 Try Selection with long notes beside an unavailable work, SelectedRemoval to cancel or confirm,
 RemovalAndUndo to restore one repeat, ExpiredUndo for refusal and StaleNote to review concurrent edits.
 

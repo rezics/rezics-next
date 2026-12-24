@@ -512,6 +512,11 @@ test('presentation draft returns, cancels and hands off to the existing Save cap
         .find((button) => button.textContent === m.library_collection_cancel())!
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true })),
     );
+    await settle(() => {
+      [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')]
+        .find((button) => button.textContent === m.library_collection_draft_navigation_leave())!
+        .click();
+    });
     await begin();
     expect(presentation.kind).toBeNull();
     expect(unsaved()).toBe(false);

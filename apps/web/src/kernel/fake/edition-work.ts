@@ -50,7 +50,7 @@ function summary(id: string, label: string, type: string) {
     type,
     types: [type, ...(types[type]?.bases ?? [])],
     label: { value: label, language: 'en' },
-    cover: recording.summary?.cover ?? null,
+    cover: null,
   };
 }
 function statement(id: string, property: string, target: string) {

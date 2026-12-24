@@ -36,10 +36,8 @@ test('every directly entered position resolves to the same occurrence order as t
         const desired = page.filter((row) => row !== member);
         desired.splice(position - 1, 0, member);
         expect(after).toBe(desired[position - 2]?.id ?? null);
-        const plan = buildCollectionMemberEditPlan(page, desired, firstPage);
-        expect(plan.length).toBeGreaterThan(0);
-        expect(plan.every((operation) => operation.kind === 'move')).toBe(true);
-        if (!firstPage) expect(plan.some((operation) => operation.kind === 'move' && !operation.after)).toBe(false);
+        const plan = buildCollectionMemberEditPlan(page, desired, firstPage, new Set([member.id]));
+        expect(plan).toEqual([{ kind: 'move', memberId: member.id, after }]);
       }
     }
   }
