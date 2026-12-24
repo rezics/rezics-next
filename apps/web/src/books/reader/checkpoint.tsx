@@ -454,6 +454,7 @@ export function HostedBookCheckpoint({
       locale={locale}
       chapter={page.kind === 'chapter'}
       message={message}
+      passageSaved={outcome?.state === 'saved' && command?.kind === 'save' && !!command.address.documentPosition}
       saved={value?.state === 'saved'}
       withheld={withheldResume !== null}
       resume={resume}
