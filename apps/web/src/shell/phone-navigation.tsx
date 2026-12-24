@@ -135,7 +135,7 @@ export function PhoneNavigationView({
     <nav
       data-phone-navigation
       aria-label={m.shell_phone_tabs()}
-      className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-5 items-stretch gap-0.5 border-t border-border/60 bg-background/95 px-1 pt-1 pb-[max(.25rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 flex items-stretch gap-0.5 border-t border-border/60 bg-background/95 px-1 pt-1 pb-[max(.25rem,env(safe-area-inset-bottom))] backdrop-blur md:hidden"
     >
       <ShellPathLink
         className={phoneTabClass}

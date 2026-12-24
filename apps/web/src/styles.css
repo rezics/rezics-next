@@ -34,6 +34,21 @@ a:not([data-slot$='button'], .ui-button-states, .ui-menu-row):is(:hover, :focus-
   }
 }
 
+/* Give longer tab names spare space from shorter neighbors before wrapping. */
+[data-phone-navigation] :is(a, button) {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 2.75rem;
+}
+
+@media (width < 22rem) {
+  [data-phone-navigation] :is(a, button) {
+    /* Let a multiword destination wrap before it forces other labels apart. */
+    max-width: 29%;
+    padding-inline: 0;
+  }
+}
+
 /* Keep fixed selection surfaces clear of the phone bar before hydration measures it. */
 [data-phone-navigation-clearance] {
   --bottom-nav-height: calc(5rem + env(safe-area-inset-bottom, 0px));
