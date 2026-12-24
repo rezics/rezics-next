@@ -1,5 +1,6 @@
 import { nativeBodyTarget } from '@rezics/reader/languages';
 import { releaseStoryChapter } from './hosted-book-release-story';
+import { harborBook } from '../fixtures/book-catalogue-stress';
 import type { FakeRoute } from '../fake-modules';
 import detailRecording from '../recorded/library-progress-session.json';
 import listRecording from '../recorded/library-progress-sessions.json';
@@ -8,7 +9,8 @@ const stored = detailRecording.progressSession;
 const complete = {
   state: 'completed',
   completedAt: '2026-10-26T18:25:00.000Z',
-  subject: { ...stored.subject, label: 'The Harbor Lanterns' },
+  subjectId: harborBook.id,
+  subject: { ...stored.subject, ...harborBook },
 } as const;
 const actions = {
   open: { allowed: true, reason: null },
@@ -41,7 +43,7 @@ export const routes: FakeRoute[] = [
       const query = new URL(request.url).searchParams;
       const state = query.get('state');
       const subject = query.get('subjectId');
-      const selected = (!state || state === 'completed') && (!subject || subject === stored.subjectId);
+      const selected = (!state || state === 'completed') && (!subject || subject === complete.subjectId);
       return {
         status: 200,
         viewerState: 'signed_in',

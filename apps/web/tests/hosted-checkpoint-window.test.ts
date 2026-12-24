@@ -54,6 +54,7 @@ const loaded = (title: string, nextCursor: string | null = null): HostedCheckpoi
     {
       availability: 'available',
       subjectId: 'book',
+      activityAt: '2026-11-13T00:00:00Z',
       revision: '1',
       title,
       catalogueId: 'catalogue',

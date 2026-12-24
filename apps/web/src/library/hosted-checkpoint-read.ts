@@ -6,6 +6,7 @@ import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import {
+  HOSTED_CHECKPOINT_LIMIT,
   hostedCheckpointCursorSchema,
   hostedCheckpointViewerSchema,
   readHostedCheckpointPage,
@@ -18,6 +19,7 @@ const input = v.strictObject({
   viewer: hostedCheckpointViewerSchema,
   locale: v.picklist(locales),
   cursor: v.exactOptional(hostedCheckpointCursorSchema),
+  preview: v.exactOptional(v.literal(true)),
 });
 
 /** Owner-private BFF only. Entry progress keeps its existing endpoint and independent cursor. */
@@ -47,5 +49,56 @@ export async function loadHostedCheckpointState(
   if (sessionSubject(request) !== data.viewer) return { state: 'denied' };
   const client = connect(authorization);
   if (!client) return { state: 'unavailable' };
-  return readHostedCheckpointPage(client, authorization, data, request.signal, transport);
+  const page = await readHostedCheckpointPage(client, authorization, data, request.signal, transport);
+  if (page.state !== 'loaded') return page;
+  const ids = new Set(page.items.flatMap((item) => (item.availability === 'available' ? [item.subjectId] : [])));
+  if (!ids.size) return page;
+  const labels = await readWorkLabels(client, authorization, ids, request.signal);
+  request.signal.throwIfAborted();
+  return {
+    ...page,
+    items: page.items.map((item) => {
+      const work = item.availability === 'available' && labels.get(item.subjectId);
+      return work ? { ...item, work } : item;
+    }),
+  };
+}
+
+const preview = v.object({
+  original: hostedCheckpointViewerSchema,
+  summary: v.object({
+    id: hostedCheckpointViewerSchema,
+    label: v.object({
+      value: v.pipe(v.string(), v.trim(), v.minLength(1)),
+      language: v.pipe(v.string(), v.minLength(1)),
+    }),
+  }),
+});
+
+/** One optional Subject read for the admitted page. Never substitute a redirect for a pinned work. */
+async function readWorkLabels(client: KernelClient, authorization: string, ids: Set<string>, signal: AbortSignal) {
+  const labels = new Map<string, { value: string; language: string }>();
+  try {
+    const response = await client.subjects.previews.get({
+      query: { ids: [...ids].join(',') },
+      headers: { authorization },
+      fetch: { signal, cache: 'no-store', redirect: 'manual' },
+    });
+    const rows = response.data?.previews;
+    if (response.status !== 200 || response.error || !Array.isArray(rows) || rows.length > HOSTED_CHECKPOINT_LIMIT)
+      return labels;
+    const seen = new Set<string>();
+    for (const row of rows) {
+      const parsed = v.safeParse(preview, row);
+      if (!parsed.success) continue;
+      const { original, summary } = parsed.output;
+      if (!ids.has(original)) continue;
+      if (seen.has(original)) labels.delete(original);
+      else if (summary.id === original) labels.set(original, summary.label);
+      seen.add(original);
+    }
+  } catch {
+    signal.throwIfAborted();
+  }
+  return labels;
 }

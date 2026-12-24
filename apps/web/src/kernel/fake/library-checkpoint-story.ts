@@ -3,18 +3,25 @@ import { sameReadingTarget, type CheckpointAddress } from '../../books/reader/ch
 import type { HostedCheckpointPage } from '../../library/hosted-checkpoint-source';
 import type { FakeRoute } from '../fake-modules';
 import { releaseStoryChapter, type ReleaseStoryEdition } from './hosted-book-release-story';
-import { savedStoryChapter } from './book-catalogue-stress';
+import { prepareNumberedChapters, savedStoryChapter } from './book-catalogue-stress';
 import { storyAccountId } from './identities';
-import detail from '../recorded/library-progress-session.json';
+import {
+  catalogueStressVolumeSubject,
+  harborBook,
+  mangaCatalogueStress,
+  novelCatalogueStress,
+} from '../fixtures/book-catalogue-stress';
+import { bookSummary } from '../fixtures/book-showcase';
+import { classicBook, classicSummary } from '../fixtures/classic-books';
 import accounts from '../recorded/accounts.json';
 
 export const chapterReaderId = accounts.accounts[0]!.id;
 type Saved = HostedCheckpointPage['items'][number];
 type Visit = {
   unavailable: boolean;
-  subjectId: string;
   revision: number;
-  checkpoint: Promise<Saved | null>;
+  chapters: Map<string, Promise<Saved | null>>;
+  labelsUnavailable?: boolean;
 };
 let saved: Visit | undefined;
 
@@ -32,11 +39,10 @@ async function frenchChapter(edition: ReleaseStoryEdition) {
 }
 
 /** Use the reader's earlier French release even though a newer release is available. */
-export function prepareLibraryChapter(unavailable = false) {
-  const subjectId = detail.progressSession.subjectId;
-  const checkpoint = frenchChapter('earlier').then(({ publication, metadata }) => {
+function earlierCheckpoint(): Promise<Saved> {
+  return frenchChapter('earlier').then(({ publication, metadata }) => {
     return {
-      subjectId,
+      subjectId: harborBook.id,
       revision: '1',
       activityAt: '2026-11-12T10:30:00Z',
       address: {
@@ -50,11 +56,62 @@ export function prepareLibraryChapter(unavailable = false) {
       metadata,
     };
   });
-  return begin({ unavailable, subjectId, revision: 1, checkpoint });
+}
+
+export function prepareLibraryChapter(unavailable = false) {
+  return begin({ unavailable, revision: 1, chapters: new Map([[harborBook.id, earlierCheckpoint()]]) });
 }
 
 export function prepareFirstChapterSave(subjectId: string) {
-  return begin({ unavailable: false, subjectId, revision: 0, checkpoint: Promise.resolve(null) });
+  return begin({ unavailable: false, revision: 0, chapters: new Map([[subjectId, Promise.resolve(null)]]) });
+}
+
+const chamber = classicBook('dream-of-the-red-chamber');
+const volume = (n: number) => catalogueStressVolumeSubject(novelCatalogueStress, n);
+const withheld = volume(3).id;
+const missing = volume(4).id;
+
+async function numberedCheckpoint(subjectId: string, index: number): Promise<Saved> {
+  const publicationChapter = await savedStoryChapter(subjectId, 2, new Request('https://story.test'));
+  if (!publicationChapter) throw new Error('Missing hosted chapter fixture');
+  const { publication, metadata } = publicationChapter;
+  return {
+    subjectId,
+    revision: '1',
+    activityAt: new Date(Date.UTC(2026, 10, 15 - index, 10, 35)).toISOString(),
+    address: {
+      catalogueId: publication.catalogueId,
+      publicationRevisionId: publication.revisionId,
+      occurrenceId: metadata.occurrenceId,
+      ...nativeBodyTarget(metadata.target),
+      documentPosition: subjectId === volume(1).id ? { blockId: metadata.target.revisionId + '-7', offset: 0 } : null,
+    },
+    metadata:
+      subjectId === withheld
+        ? { availability: 'unavailable', kind: 'unknown', occurrenceId: metadata.occurrenceId }
+        : metadata,
+  };
+}
+
+export function prepareReadingShelf(labelsUnavailable = false) {
+  const release = prepareNumberedChapters();
+  const ids = [
+    mangaCatalogueStress.id,
+    volume(1).id,
+    chamber.id,
+    harborBook.id,
+    withheld,
+    missing,
+    ...Array.from({ length: 17 }, (_, i) => volume(i + 5).id),
+  ];
+  const chapters = new Map(
+    ids.map((id, index) => [id, id === harborBook.id ? earlierCheckpoint() : numberedCheckpoint(id, index)]),
+  );
+  const dispose = begin({ unavailable: false, revision: 1, chapters, labelsUnavailable });
+  return () => {
+    dispose();
+    release();
+  };
 }
 
 export function recoverLibraryChapters() {
@@ -68,8 +125,7 @@ function current(request: Request) {
 }
 
 async function resolveChapter(subjectId: string, address: CheckpointAddress, request: Request) {
-  if (subjectId !== detail.progressSession.subjectId)
-    return savedStoryChapter(subjectId, address.occurrenceId, request);
+  if (subjectId !== harborBook.id) return savedStoryChapter(subjectId, address.occurrenceId, request);
   const earlier = await frenchChapter('earlier');
   return address.publicationRevisionId === earlier.publication.revisionId ? earlier : frenchChapter('current');
 }
@@ -81,16 +137,20 @@ const write: NonNullable<FakeRoute['story']> = async ({ request }) => {
     subjectId: string;
     expectedRevision: string | null;
   };
-  if (subjectId !== visit.subjectId) return;
-  const observed = visit.checkpoint;
+  const observed = visit.chapters.get(subjectId);
+  if (!observed) return;
   const prior = await observed;
   const clear = request.method === 'POST';
   const source = clear ? null : await resolveChapter(subjectId, address, request);
-  if (current(request) !== visit || expectedRevision !== (prior?.revision ?? null) || observed !== visit.checkpoint)
+  if (
+    current(request) !== visit ||
+    expectedRevision !== (prior?.revision ?? null) ||
+    observed !== visit.chapters.get(subjectId)
+  )
     return { status: 409, code: 'conflict' };
   if (clear) {
     visit.revision++;
-    visit.checkpoint = Promise.resolve(null);
+    visit.chapters.set(subjectId, Promise.resolve(null));
     return { status: 200, subjectId, cleared: true };
   }
   if (
@@ -104,11 +164,34 @@ const write: NonNullable<FakeRoute['story']> = async ({ request }) => {
     return { status: 404, code: 'not_found' };
   const { metadata } = source;
   const revision = String(++visit.revision);
-  visit.checkpoint = Promise.resolve({ subjectId, revision, address, activityAt: new Date().toISOString(), metadata });
+  visit.chapters.set(
+    subjectId,
+    Promise.resolve({ subjectId, revision, address, activityAt: new Date().toISOString(), metadata }),
+  );
   return { status: 200, __responseBody: { subjectId, revision, address } };
 };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects/previews',
+    story: ({ request }) => {
+      const visit = current(request);
+      const ids = new URL(request.url).searchParams.get('ids')?.split(',');
+      if (!visit || !ids?.length || !ids.every((id) => visit.chapters.has(id))) return;
+      if (visit.labelsUnavailable) return { status: 503, code: 'unavailable' };
+      const language = request.headers.get('accept-language')?.split(',')[0] ?? 'en';
+      const previews = ids
+        .filter((id) => id !== missing && id !== withheld)
+        .map((original) => ({
+          original,
+          summary: original === chamber.id ? classicSummary(original, language) : bookSummary(original, language),
+          typeLabel: '',
+          artwork: [],
+        }));
+      return { status: 200, previews: previews.reverse() };
+    },
+  },
   { method: 'PUT', path: '/v1/libraryHostedReading', story: write },
   { method: 'POST', path: '/v1/libraryHostedReading:clear', story: write },
   {
@@ -116,9 +199,10 @@ export const routes: FakeRoute[] = [
     path: '/v1/libraryHostedReading/metadata',
     story: async ({ request }) => {
       const visit = current(request);
-      if (!visit || new URL(request.url).searchParams.get('subjectId') !== visit.subjectId) return;
-      const checkpoint = await visit.checkpoint;
-      if (!checkpoint) return { status: 200, state: 'none', subjectId: visit.subjectId };
+      const subjectId = new URL(request.url).searchParams.get('subjectId');
+      if (!visit || !subjectId || !visit.chapters.has(subjectId)) return;
+      const checkpoint = await visit.chapters.get(subjectId);
+      if (!checkpoint) return { status: 200, state: 'none', subjectId };
       const { activityAt: _, ...item } = checkpoint;
       return { status: 200, __responseBody: { state: 'saved', ...item } };
     },
@@ -130,8 +214,20 @@ export const routes: FakeRoute[] = [
       if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
       const visit = current(request);
       if (visit?.unavailable) return { status: 503, code: 'unavailable' };
-      const item = await visit?.checkpoint;
-      return { status: 200, items: item ? [item] : [], nextCursor: null };
+      if (!visit) return { status: 200, items: [], nextCursor: null };
+      const query = new URL(request.url).searchParams;
+      const cursor = query.get('cursor');
+      const limit = Number(query.get('limit') ?? 20);
+      const start = cursor ? Number(cursor.slice('saved-after-'.length)) : 0;
+      if (cursor && (!cursor.startsWith('saved-after-') || start !== limit)) return { status: 409, code: 'stale' };
+      const rows = (await Promise.all(visit.chapters.values()))
+        .filter((item): item is Saved => item !== null)
+        .sort((a, b) => b.activityAt.localeCompare(a.activityAt));
+      return {
+        status: 200,
+        items: rows.slice(start, start + limit),
+        nextCursor: rows.length > start + limit ? `saved-after-${start + limit}` : null,
+      };
     },
   },
 ];

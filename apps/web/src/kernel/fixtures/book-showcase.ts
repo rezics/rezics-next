@@ -3,7 +3,7 @@ import type { Release } from '@rezics/definitions';
 import { discoveryArtwork } from './manga-anime-discovery-artwork';
 import synopsis from './book-synopsis.json';
 import history from './book-history.json';
-import { catalogueStressSubjects, isCatalogueStressSubject } from './book-catalogue-stress';
+import { catalogueStressSubjects, harborBook, isCatalogueStressSubject } from './book-catalogue-stress';
 import { atlasAuthorBiography, atlasAuthorBookCount, atlasSimilarBooks } from './book-overview-atlas';
 import recordedDefinitions from '../recorded/definitions-release.json';
 
@@ -436,6 +436,7 @@ for (let index = authoredBooks.length; index < atlasAuthorBookCount; index += 1)
 bookSubjects.push(
   subject(bookId(94), 'schema:Place', 'Lantern Harbour'),
   subject(bookId(95), 'skos:Concept', 'North Pier Illustration Prize'),
+  subject(harborBook.id, 'schema:Book', harborBook.label),
 );
 primary.statements['wdt:P840'] = [bookStatement('wdt:P840', bookId(94))];
 primary.statements['wdt:P166'] = [bookStatement('wdt:P166', bookId(95), [snak('wdt:P585', date('2015-01-01', 9))])];

@@ -1,5 +1,6 @@
 import { documentVersion, fromMarkdown, serializeDocument } from '@rezics/document';
 import { createIllustrativeBookBody, registerChapters } from '../../books/reader/illustrative-source';
+import { releaseStoryChapter } from './hosted-book-release-story';
 import type { HostedDiscoveryPage } from '../../books/reader/discovery';
 import type { HostedOccurrence, HostedResolution, HostedRevision } from '../../books/reader/native-api';
 import {
@@ -9,6 +10,7 @@ import {
   catalogueStressSeries,
   catalogueStressVolume,
   catalogueStressVolumeSubject,
+  harborBook,
   novelCatalogueStress,
   type CatalogueStressSeries,
 } from '../fixtures/book-catalogue-stress';
@@ -70,11 +72,23 @@ const catalogues = [...catalogueStressSeries, chamber].flatMap((series, seriesIn
 const catalogueBySubject = new Map(catalogues.map((catalogue) => [catalogue.subject, catalogue]));
 const catalogueById = new Map(catalogues.map((catalogue) => [catalogue.revision.catalogueId, catalogue]));
 
+let chapterNumbers: object | undefined;
+/** In the mixed Library, several different books simply call the second chapter “Chapter 2”. */
+export function prepareNumberedChapters() {
+  const visit = {};
+  chapterNumbers = visit;
+  return () => {
+    if (chapterNumbers === visit) chapterNumbers = undefined;
+  };
+}
+
 /** The reader and Library fixtures disclose the same placement in the same publication. */
-export async function savedStoryChapter(subject: string, occurrenceId: string, request: Request) {
+export async function savedStoryChapter(subject: string, occurrenceId: string | number, request: Request) {
   const catalogue = catalogueBySubject.get(subject);
   if (!catalogue) return;
-  const placement = cataloguePlacements(catalogue).byId.get(occurrenceId);
+  const placements = cataloguePlacements(catalogue);
+  const placement =
+    typeof occurrenceId === 'number' ? placements.chapters[occurrenceId - 1] : placements.byId.get(occurrenceId);
   if (placement?.kind !== 'chapter') return;
   const metadata = await occurrence(catalogue, placement, request);
   if (metadata.availability !== 'available' || metadata.kind !== 'chapter') return;
@@ -225,9 +239,11 @@ async function occurrence(catalogue: Catalogue, placement: Placement, request: R
         ...slot,
         kind: 'chapter',
         title:
-          catalogue.series.kind === 'classic'
-            ? classicSummary(classicFixtureId(chamberId, 600 + placement.chapter - 1), language(request)).label.value
-            : catalogueStressChapterTitle(catalogue.series, placement.chapter),
+          chapterNumbers && placement.chapter === 2
+            ? 'Chapter 2'
+            : catalogue.series.kind === 'classic'
+              ? classicSummary(classicFixtureId(chamberId, 600 + placement.chapter - 1), language(request)).label.value
+              : catalogueStressChapterTitle(catalogue.series, placement.chapter),
         target: (await chapterBody(catalogue.series, placement.chapter)).target,
         availability: 'available',
       };
@@ -253,8 +269,17 @@ function revisionFor(catalogue: Catalogue, request: Request) {
     : catalogue.revision;
 }
 
-const discovery: NonNullable<FakeRoute['story']> = ({ match, request }) => {
+const discovery: NonNullable<FakeRoute['story']> = async ({ match, request }) => {
   const subjectId = match?.[1];
+  if (subjectId === harborBook.id) {
+    const { identity, occurrence } = await releaseStoryChapter('current');
+    return {
+      status: 200,
+      subjectId,
+      items: [{ ...identity, title: harborBook.label, threadId: occurrence.target.threadId }],
+      nextCursor: null,
+    };
+  }
   if (!subjectId || (!isBookShowcase(subjectId) && !isClassicBookSubject(subjectId))) return;
   const catalogue = catalogueBySubject.get(subjectId);
   const items: HostedDiscoveryPage['items'] = catalogue
