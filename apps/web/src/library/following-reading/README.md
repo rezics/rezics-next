@@ -15,8 +15,12 @@ change count or review grant. Account attribution and missing or mismatched rows
 
 ## Choosing who can see a follow
 
-Choose Private or Public beside Follow, or select Follow in the target menu and confirm the audience.
-An uncertain retry retains the original choice. Open Manage visibility in Following to filter existing
+Follow and its audience share one button group. The selector explains who can see the follow on the profile.
+Choosing an audience does not change access to the target. Follow submits the choice. Menu actions confirm it in a dialog.
+The saved default can update an untouched control. Focus, pointer down or opening the choice dialog holds the
+displayed audience until the reader selects another or the command succeeds. An uncertain retry shows the captured
+choice and resends the original command. Menu actions expose that retry beside the trigger.
+Open Manage visibility in Following to filter existing
 records and change one audience without reordering or resubscribing. A hidden target can still be
 made private. A visitor gets the [public projection](../../../../../services/kernel/src/library/README.md#following-visibility)
 with the visitor's current access. Private lists, counts, feed selection and Realm membership are independent.
@@ -138,7 +142,8 @@ the browser keeps the requested cursor address. Ordinary left-click on a supplie
 and target on this Following history entry (`followingReturn` in `history.state`) for the current session; modified
 clicks leave no private frontier. Page hide retires inspection, and a restored browser document
 requests a current page reread before a new inspection, then focuses the original row when that frontier still
-matches. Return focus locates the inspection control by its stable row marker, independently of its translated
+matches. A fresh list can replace shell focus on the main region while leaving deliberate focus on any control alone.
+Return focus locates the inspection control by its stable row marker, independently of its translated
 accessible name. Until a fresh page arrives, inspection and target links stay
 suspended, with a readable updating state; the current trigger remains focusable. Retry focuses the inspection heading
 before replacing its button with the preparing state. Collection exposure withdrawal also retires existing inspection

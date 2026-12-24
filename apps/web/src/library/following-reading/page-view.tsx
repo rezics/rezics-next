@@ -31,7 +31,7 @@ export function FollowingPageTools({
           maxLength={128}
           className="ui-touch-target min-w-0 flex-[1_1_10rem]"
           aria-label={m.following_search_page()}
-          placeholder={m.following_search_page()}
+          placeholder={m.rw_collections_find()}
           disabled={disabled}
           value={view.query}
           onChange={(event) => change({ ...view, query: event.currentTarget.value })}

@@ -34,7 +34,7 @@ function CountOutcome({
     return (
       <p
         data-follow-count={value.count}
-        className="text-3xl leading-tight font-semibold tracking-tight tabular-nums sm:text-4xl"
+        className={`leading-tight font-semibold tracking-tight tabular-nums ${value.count >= 1_000_000_000_000 ? 'text-xl' : 'text-3xl sm:text-4xl'}`}
       >
         {new Intl.NumberFormat(getLocale()).format(value.count)}
       </p>

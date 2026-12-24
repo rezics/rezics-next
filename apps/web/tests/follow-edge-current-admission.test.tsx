@@ -342,7 +342,7 @@ test('closed or revoked read admission retains independently admitted DELETE and
   await replace(() => {
     admitted = ['follow.delete'];
   });
-  expect(button(m.library_follow_unfollow()).disabled).toBe(true);
+  expect(button(m.library_follow_unfollow()).getAttribute('aria-disabled')).toBe('true');
   await replace(() => {
     admitted = ['follow.get', 'follow.delete'];
   });

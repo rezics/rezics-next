@@ -1,9 +1,10 @@
+import { ButtonGroup } from '@rezics/ui/shadcn/button-group';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { RecordAudienceField, useRecordDefault, type RecordAudience } from './record-audience';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { EllipsisIcon } from 'lucide-react';
+import { EllipsisIcon, RotateCwIcon } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { locales } from '../paraglide/runtime.js';
 export type { FollowState, FollowWriteInput, FollowWriteResult } from './follow-records';
@@ -275,7 +276,12 @@ function FollowControlState({
     } else setReviewState('failed');
   }
   const audience = intent.current?.audience ?? selected ?? preferred;
+  // A preference arriving after interaction must not change what this action will submit.
+  function holdAudience() {
+    if (action === 'follow' && !intent.current) setSelected((choice) => choice ?? audience);
+  }
   function choose() {
+    holdAudience();
     if (action === 'follow' && !intent.current) setChoosing(true);
     else void submit();
   }
@@ -345,37 +351,68 @@ function FollowControlState({
     }
   }
   const label = action === 'follow' ? m.library_follow({}, options) : m.library_follow_unfollow({}, options);
+  const unconfirmed = failure === 'unavailable' && !!action && !!intent.current;
   const error =
     failure === 'conflict'
       ? m.library_follow_conflict({}, options)
       : failure === 'forbidden' || failure === 'unauthorized' || failure === 'closed'
         ? m.library_follow_forbidden({}, options)
-        : failure
-          ? m.error_message({}, options)
-          : '';
+        : unconfirmed
+          ? m.library_follow_unconfirmed({ action: label }, options)
+          : failure
+            ? m.error_message({}, options)
+            : '';
+  const descriptions = {
+    private: m.library_follow_private_help({}, options),
+    public: m.library_follow_public_help({}, options),
+  };
+  const field = (
+    <RecordAudienceField
+      value={audience}
+      label={accessibleLabel(m.library_follow_visibility({}, options))}
+      descriptions={descriptions}
+      onChange={setSelected}
+      disabled={disabled || !!intent.current}
+    />
+  );
+  const directButton = (
+    <Button
+      className="ui-control"
+      type="button"
+      variant="outline"
+      disabled={disabled}
+      aria-label={accessibleLabel(label)}
+      focusableWhenDisabled={pending}
+      aria-description={action === 'follow' ? descriptions[audience] : undefined}
+      onClick={() => void submit()}
+    >
+      {unconfirmed && <RotateCwIcon aria-hidden="true" />}
+      {label}
+    </Button>
+  );
   return (
     <div
       data-slot="follow-control"
+      onFocusCapture={holdAudience}
+      onPointerDownCapture={holdAudience}
       className="flex min-w-0 flex-wrap items-center gap-2"
       aria-busy={pending || reviewing || current.state === 'pending'}
     >
       {current.state === 'ready' && current.following && !menuTitle && !renderAction ? (
         <span className="text-sm text-muted-foreground">{m.library_following({}, options)}</span>
       ) : null}
-      {action === 'follow' &&
-        (renderAction || menuTitle ? (
-          <Dialog open={choosing} onOpenChange={setChoosing}>
-            <DialogContent className="max-w-sm">
-              <DialogTitle>{accessibleLabel(label)}</DialogTitle>
-              <RecordAudienceField value={audience} onChange={setSelected} disabled={disabled} />
-              <Button disabled={disabled} onClick={() => void submit()}>
-                {label}
-              </Button>
-            </DialogContent>
-          </Dialog>
-        ) : (
-          <RecordAudienceField value={audience} onChange={setSelected} disabled={disabled || !!intent.current} />
-        ))}
+      {action === 'follow' && (renderAction || menuTitle) && (
+        <Dialog open={choosing} onOpenChange={setChoosing}>
+          <DialogContent className="max-w-sm">
+            <DialogTitle>{accessibleLabel(label)}</DialogTitle>
+            {field}
+            <p className="text-sm text-muted-foreground">{descriptions[audience]}</p>
+            <Button disabled={disabled} onClick={() => void submit()}>
+              {label}
+            </Button>
+          </DialogContent>
+        </Dialog>
+      )}
       {renderAction ? (
         renderAction({
           following: current.state === 'ready' && current.following,
@@ -399,17 +436,34 @@ function FollowControlState({
             entries={[{ type: 'item', label, disabled, onSelect: choose }]}
           />
         ) : (
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            disabled={disabled}
-            aria-label={accessibleLabel(label)}
-            onClick={() => void submit()}
+          <ButtonGroup
+            className="max-w-full"
+            aria-label={accessibleLabel(action === 'follow' ? m.library_follow_visibility({}, options) : label)}
           >
-            {label}
-          </Button>
+            {directButton}
+            {action === 'follow' && field}
+          </ButtonGroup>
         )
+      ) : null}
+      {unconfirmed && (renderAction || menuTitle) ? (
+        <Button
+          className="ui-control max-w-full whitespace-normal"
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => void submit()}
+          aria-description={action === 'follow' ? descriptions[audience] : undefined}
+        >
+          <RotateCwIcon aria-hidden="true" />
+          {label}
+          {action === 'follow' && (
+            <span className="text-muted-foreground">
+              {audience === 'private'
+                ? m.library_visibility_private({}, options)
+                : m.library_visibility_public({}, options)}
+            </span>
+          )}
+        </Button>
       ) : null}
       {pending ? (
         <p role="status" className="text-sm">

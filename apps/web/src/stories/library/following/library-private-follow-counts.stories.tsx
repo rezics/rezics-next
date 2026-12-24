@@ -395,10 +395,18 @@ function LocalCounts() {
   const client = useQueryClient();
   const [journey, setJourney] = useState<ReturnType<typeof createJourney>>();
   useEffect(() => {
-    const prepared = createJourney(client);
-    mountedJourney = prepared;
-    setJourney(prepared);
+    // Let the host finish its initial session read before installing the controlled count reader.
+    let current = true;
+    let prepared: ReturnType<typeof createJourney> | undefined;
+    void client.ensureQueryData(sessionQuery).then(() => {
+      if (!current) return;
+      prepared = createJourney(client);
+      mountedJourney = prepared;
+      setJourney(prepared);
+    });
     return () => {
+      current = false;
+      if (!prepared) return;
       prepared.releases.splice(0).forEach((release) => release());
       prepared.releaseAdmission();
       if (mountedJourney === prepared) mountedJourney = undefined;

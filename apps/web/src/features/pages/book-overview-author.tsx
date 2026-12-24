@@ -1,3 +1,4 @@
+import { LockKeyholeIcon } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { useQuery } from '@tanstack/react-query';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
@@ -104,12 +105,13 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
                 </span>
               )}
               {counts.books && counts.followers !== undefined && (
-                <span aria-hidden="true" className="max-[360px]:hidden">
+                <span aria-hidden="true" className="hidden sm:inline">
                   ·
                 </span>
               )}
               {counts.followers !== undefined && (
-                <span>
+                <span title={m.library_follow_counts_description({}, o)}>
+                  <LockKeyholeIcon aria-label={m.library_visibility_private({}, o)} className="me-1 inline size-3" />
                   {(counts.followers === 1 ? m.book_overview_author_follower : m.book_overview_author_followers)(
                     { count: new Intl.NumberFormat(value.locale).format(counts.followers) },
                     o,
@@ -122,13 +124,10 @@ function AuthorSection({ author, node, value }: { author: Item; node: string; va
         <div
           data-slot="book-author-follow"
           className={cn(
-            'max-w-28 shrink-0 empty:hidden has-[>span[hidden]]:hidden sm:max-w-32 [&_[data-slot=follow-control]]:justify-end',
-            '[&_button]:min-h-11 [&_button]:min-w-22 sm:[&_button]:min-w-28 sm:[&_[data-slot=skeleton]]:w-28',
+            'max-w-[55%] empty:hidden has-[>span[hidden]]:hidden [&_[data-slot=follow-control]]:justify-end',
+            '[&_button]:min-h-11 max-sm:[&_button]:px-2 max-sm:[&_[role=combobox]>svg:first-child]:hidden sm:[&_[data-slot=skeleton]]:w-28',
           )}
         >
-          <span className="hidden text-end text-xs text-muted-foreground wrap-anywhere in-[[data-slot=book-author-follow]:has([role=combobox])]:block">
-            {m.library_follow_visibility({}, o)}
-          </span>
           <FollowTargetControl targetId={author.id} />
         </div>
       </div>
