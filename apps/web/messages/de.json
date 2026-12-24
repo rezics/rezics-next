@@ -11288,7 +11288,7 @@
   "prq_return_to_queue": "Zurück zur Importprüfung",
   "prq_return_unavailable": "Diese gespeicherte Seite ist abgelaufen. Beginne von vorn, um die aktuellen Ergebnisse zu sehen.",
   "prq_revision": "Quellrevision",
-  "prq_selection_not_allowed": "Die Auswahl ist in diesem Kontext derzeit nicht erlaubt.",
+  "prq_selection_not_allowed": "In diesem Kontext kannst du den öffentlichen Wert nicht ändern.",
   "prq_selection_separate": "Die öffentliche Anzeige wird separat ausgewählt.",
   "prq_source": "Anbieter",
   "prq_start": "Zum Start Anbieter und Kontext wählen.",

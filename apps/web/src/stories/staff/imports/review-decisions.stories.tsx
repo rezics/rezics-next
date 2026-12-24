@@ -142,7 +142,7 @@ export const Evidence: Story = {
     const item = within(row.closest('li')!);
     expect(item.getByRole('heading', { level: 3, name: m.context_selected_values() })).toBeVisible();
     expect(item.getByRole('heading', { level: 3, name: m.candidate_proposed() })).toBeVisible();
-    const disclosure = item.getByText(m.prq_identifiers());
+    const disclosure = item.getByText(m.candidate_provenance());
     await userEvent.click(disclosure);
     expect(disclosure.closest('details')).toHaveAttribute('open');
   },
@@ -209,7 +209,7 @@ export const RetryOneDecision: Story = {
     expect(entry).toHaveFocus();
     expect(entry).toHaveTextContent(m.candidate_reject());
     expect(entry).toHaveTextContent(m.prq_uncertain());
-    const evidence = within(entry).getByText(m.prq_identifiers());
+    const evidence = within(entry).getByText(m.candidate_provenance());
     await userEvent.click(evidence);
     expect(evidence.closest('details')).toHaveAttribute('open');
     const retry = within(entry).getByRole('button', { name: m.rwdecisionretry_retry({ number: 5 }) });

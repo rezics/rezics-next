@@ -11288,7 +11288,7 @@
   "prq_return_to_queue": "インポート審査に戻る",
   "prq_return_unavailable": "この保存したページは期限切れです。現在の結果を見るには、最初からやり直してください。",
   "prq_revision": "提供元の版",
-  "prq_selection_not_allowed": "このコンテキストでは、現在、採用は許可されていません。",
+  "prq_selection_not_allowed": "このコンテキストでは公開値を変更できません。",
   "prq_selection_separate": "公開する内容は別の手順で選択します。",
   "prq_source": "提供元",
   "prq_start": "提供元とコンテキストを選んでください。",

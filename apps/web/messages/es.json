@@ -11288,7 +11288,7 @@
   "prq_return_to_queue": "Volver a revisar importaciones",
   "prq_return_unavailable": "Esta página guardada ha caducado. Empieza de nuevo para ver los resultados actuales.",
   "prq_revision": "Revisión de origen",
-  "prq_selection_not_allowed": "La selección no está permitida actualmente en este contexto.",
+  "prq_selection_not_allowed": "No puedes cambiar el valor público en este contexto.",
   "prq_selection_separate": "Los valores públicos se eligen por separado.",
   "prq_source": "Proveedor",
   "prq_start": "Elige un proveedor y un contexto para empezar.",

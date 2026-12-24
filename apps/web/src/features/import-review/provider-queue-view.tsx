@@ -203,7 +203,9 @@ export function ProviderQueue({
         }}
       >
         <fieldset disabled={actionHeld} className="min-w-0">
-          <FieldGroup className={`grid min-w-0 items-start gap-x-4 gap-y-3 @min-[35rem]/queue:grid-cols-2 @min-[56rem]/queue:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] ${load ? '@min-[22rem]/queue:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}`}>
+          <FieldGroup
+            className={`grid min-w-0 items-start gap-x-4 gap-y-3 @min-[35rem]/queue:grid-cols-2 @min-[56rem]/queue:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)] ${load ? '@min-[22rem]/queue:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}`}
+          >
             <Field data-invalid={invalidSource}>
               <FieldLabel htmlFor={`${id}-source`}>{m.prq_source()}</FieldLabel>
               <Input
@@ -388,6 +390,7 @@ function ProviderQueueResults({
 }) {
   const visit = useProviderVisit(current, transport);
   const results = useRef<HTMLDivElement>(null);
+  const scopeHeading = useRef<HTMLHeadingElement>(null);
   const jumpList = useRef<HTMLDetailsElement>(null);
   const [page, setPage] = useState(initial);
   const [choice, setChoice] = useState(originalChoice);
@@ -395,6 +398,18 @@ function ProviderQueueResults({
   const historyRef = useRef(history);
   const [returnCandidate, setReturnCandidate] = useState(initialReturn?.candidate);
   const [busy, setBusy] = useState(false);
+  const focusOnRead = useRef(false);
+  useEffect(() => {
+    if (!busy && focusOnRead.current) {
+      focusOnRead.current = false;
+      focusQueue();
+    }
+  }, [busy, page]);
+  function focusQueue() {
+    if (!visit.live()) return;
+    scopeHeading.current?.focus({ preventScroll: true });
+    scopeHeading.current?.scrollIntoView?.({ block: 'start' });
+  }
   useLoadingFeedback(busy);
   const refreshed = useRef(new WeakMap<ProviderQueueRead, QueueState>());
   const running = useRef(false);
@@ -466,7 +481,10 @@ function ProviderQueueResults({
       rowsLive.current = true;
       if (!actionOwned.current) setActionEpoch((value) => value + 1);
       setPage(result);
-      if (result.state === 'ready') session.current = result.session;
+      if (result.state === 'ready') {
+        session.current = result.session;
+        focusOnRead.current = !actionOwned.current;
+      }
     } catch {
       if (visit.live()) setPage({ state: 'unavailable' });
     } finally {
@@ -662,13 +680,9 @@ function ProviderQueueResults({
   const hasRecovery = canRetry || page.state === 'idle' || history.index > 0;
   if (!visit.live()) return null;
   return (
-    <div
-      ref={results}
-      className="flex min-w-0 flex-col gap-3 [&_li[data-slot=list-row]]:scroll-mt-24"
-      aria-busy={busy}
-    >
+    <div ref={results} className="flex min-w-0 flex-col gap-3 [&_li[data-slot=list-row]]:scroll-mt-24" aria-busy={busy}>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-xl font-semibold">
+        <h2 ref={scopeHeading} tabIndex={-1} className="scroll-mt-20 text-xl font-semibold">
           {providerSourceLabel(scope.source)} · {choice.label}
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -768,7 +782,13 @@ function ProviderQueueResults({
               </Button>
             )}
             {(!page.page.candidates.length || providerQueueCursor(history) !== undefined || returnCandidate) && (
-              <Button className="ui-control" type="button" variant="ghost" disabled={busy || custodyLocked || actionHeld} onClick={startOver}>
+              <Button
+                className="ui-control"
+                type="button"
+                variant="ghost"
+                disabled={busy || custodyLocked || actionHeld}
+                onClick={startOver}
+              >
                 {page.page.candidates.length ? m.prq_start_over() : m.prq_refresh()}
               </Button>
             )}
@@ -784,7 +804,13 @@ function ProviderQueueResults({
               </Button>
             )}
             {page.page.next && (
-              <Button className="ui-control" type="button" variant="outline" disabled={busy || custodyLocked || actionHeld} onClick={nextPage}>
+              <Button
+                className="ui-control"
+                type="button"
+                variant="outline"
+                disabled={busy || custodyLocked || actionHeld}
+                onClick={nextPage}
+              >
                 {m.prq_next()}
               </Button>
             )}
@@ -931,6 +957,7 @@ function ProviderQueueResults({
         }}
         concealRows={page.state === 'denied' || page.state === 'missing'}
         transport={reviewTransport}
+        onFinish={focusQueue}
         onRefresh={(queue) => {
           if (!visit.live()) return;
           const next = refreshed.current.get(queue) ?? { state: 'unavailable' as const };
@@ -956,6 +983,7 @@ export function ProviderQueueView({
   onRead: (read: ProviderQueueRead) => void;
 }) {
   const o = { locale: locale as never };
+  const heading = useRef<HTMLHeadingElement>(null);
   const current = result;
   const visit = useProviderVisit(providerAlwaysCurrent, transport);
   const [busy, setBusy] = useState(false);
@@ -973,7 +1001,9 @@ export function ProviderQueueView({
   }
   return (
     <article className="mx-auto w-full max-w-5xl flex flex-col gap-6 p-4 sm:p-8">
-      <h1 className="text-2xl font-semibold sm:text-3xl">{m.provider_title({}, o)}</h1>
+      <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold sm:text-3xl">
+        {m.provider_title({}, o)}
+      </h1>
       {current.ok ? (
         <>
           <p>
@@ -1001,6 +1031,7 @@ export function ProviderQueueView({
         locale={locale}
         transport={transport}
         current={visit.live}
+        onFinish={() => heading.current?.focus()}
         onRefresh={(next) => {
           if (visit.live()) onRead(next);
         }}

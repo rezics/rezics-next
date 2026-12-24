@@ -11288,7 +11288,7 @@
   "prq_return_to_queue": "返回导入审核",
   "prq_return_unavailable": "保存的这一页已过期。请从头开始，以查看当前结果。",
   "prq_revision": "来源版本",
-  "prq_selection_not_allowed": "此上下文目前不允许选用。",
+  "prq_selection_not_allowed": "你无法在此上下文中更改公开值。",
   "prq_selection_separate": "公开显示哪些内容需另行选择。",
   "prq_source": "提供方",
   "prq_start": "选择提供方和上下文以开始。",

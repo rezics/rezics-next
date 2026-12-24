@@ -16,6 +16,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
 } from '@rezics/ui/shadcn/alert-dialog';
+import { ReadingDate } from '../pages/reading-date';
 import { CandidateValue, pageText } from '../pages/data';
 import { pickText } from '@rezics/composition';
 import { subjectHref } from '../../subject/subject-href';
@@ -69,16 +70,39 @@ function retryableDecision({ result }: ProviderAttempt) {
 /** The queue and its sealed confirmation share the exact statement and provenance presentation. */
 export function ProviderStatement({
   statement,
+  comparison,
   row,
   locale,
 }: {
+  comparison?: boolean;
   statement: SubjectRead['subject']['statements'][string][number];
   row: Pick<ProviderDecisionRow, 'subject' | 'related'>;
   locale: string;
 }) {
   const o = { locale: locale as never };
-  const value = (snak: (typeof statement.qualifiers)[number]) => (
+  const exactValue = (snak: (typeof statement.qualifiers)[number]) => (
     <CandidateValue snak={snak} related={row.related} locale={locale} subject={row.subject} />
+  );
+  const value = (snak: (typeof statement.qualifiers)[number]) =>
+    comparison && snak.property.data_type === 'time' && snak.value.type === 'value' ? (
+      <ReadingDate value={snak.value.content} locale={locale} />
+    ) : (
+      exactValue(snak)
+    );
+  const rank =
+    statement.rank === 'preferred'
+      ? m.candidate_rank_preferred({}, o)
+      : statement.rank === 'deprecated'
+        ? m.changes_rank_deprecated({}, o)
+        : m.candidate_rank_normal({}, o);
+  const references = statement.references.length > 0 && (
+    <StatementReferenceGroups
+      references={statement.references}
+      locale={locale}
+      label={(id) => pageText(row.related[id]?.labels, locale)}
+      value={exactValue}
+      emptyGroup={m.value_reference_unavailable({}, o)}
+    />
   );
   return (
     <div className="space-y-2">
@@ -93,41 +117,66 @@ export function ProviderStatement({
           ))}
         </div>
       )}
-      {!!statement.references.length && (
-        <details className="text-sm">
-          <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center text-primary">
-            {m.subject_sources({}, o)}
-          </NativeDisclosureSummary>
-          <StatementReferenceGroups
-            references={statement.references}
-            locale={locale}
-            label={(id) => pageText(row.related[id]?.labels, locale)}
-            value={value}
-            emptyGroup={m.value_reference_unavailable({}, o)}
-          />
-        </details>
+      {comparison ? (
+        <>
+          {statement.rank !== 'normal' && <p className="text-sm font-medium">{rank}</p>}
+          <details className="text-sm">
+            <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center text-primary">
+              {m.subject_details({}, o)}
+              {statement.references.length > 0 && ` · ${m.subject_sources({}, o)}`}
+            </NativeDisclosureSummary>
+            <div className="space-y-2 pb-2">
+              <p>
+                {m.candidate_rank({}, o)}: {rank}
+              </p>
+              <p className="select-all break-all font-mono text-xs">{statement.id}</p>
+              {[statement, ...statement.qualifiers].map((snak, index) =>
+                snak.property.data_type === 'time' && snak.value.type === 'value' ? (
+                  <div key={index}>
+                    <p>{pageText(row.related[snak.property.id]?.labels, locale).text || snak.property.id}</p>
+                    <code className="select-all text-xs wrap-anywhere">{JSON.stringify(snak.value.content)}</code>
+                  </div>
+                ) : null,
+              )}
+              {references}
+            </div>
+          </details>
+        </>
+      ) : (
+        <>
+          {!!statement.references.length && (
+            <details className="text-sm">
+              <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center text-primary">
+                {m.subject_sources({}, o)}
+              </NativeDisclosureSummary>
+              {references}
+            </details>
+          )}
+          <details className="min-w-0 text-xs text-muted-foreground">
+            <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center">
+              {m.candidate_rank({}, o)}: {rank}
+            </NativeDisclosureSummary>
+            <p className="select-all break-all font-mono">{statement.id}</p>
+          </details>
+        </>
       )}
-      <details className="min-w-0 text-xs text-muted-foreground">
-        <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center">
-          {m.candidate_rank({}, o)}:{' '}
-          {statement.rank === 'preferred'
-            ? m.candidate_rank_preferred({}, o)
-            : statement.rank === 'deprecated'
-              ? m.changes_rank_deprecated({}, o)
-              : m.candidate_rank_normal({}, o)}
-        </NativeDisclosureSummary>
-        <p className="select-all break-all font-mono">{statement.id}</p>
-      </details>
     </div>
   );
 }
 
-function ProviderProposal({ row, locale }: { row: ProviderDecisionRow; locale: string }) {
+function ProviderProvenance({ row, locale }: { row: ProviderDecisionRow; locale: string }) {
   const o = { locale: locale as never };
   const source = row.candidate.source;
   return (
-    <div className="space-y-2">
-      <ProviderStatement statement={row.candidate.statement} row={row} locale={locale} />
+    <details className="text-sm">
+      <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center text-primary">
+        {m.candidate_provenance({}, o)}
+        {source && 'source' in source && (
+          <span className="ms-2 text-xs text-muted-foreground">
+            {source.external_id} · {source.record_revision} · {source.converter_revision}
+          </span>
+        )}
+      </NativeDisclosureSummary>
       {source && 'source' in source && (
         <dl className="grid min-w-0 grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 gap-y-1 text-sm wrap-anywhere [&_dt]:text-muted-foreground">
           <dt>{m.prq_source({}, o)}</dt>
@@ -140,15 +189,11 @@ function ProviderProposal({ row, locale }: { row: ProviderDecisionRow; locale: s
           <dd className="break-words">{source.converter_revision}</dd>
         </dl>
       )}
-      <details className="text-xs text-muted-foreground">
-        <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center">
-          {m.prq_identifiers({}, o)}
-        </NativeDisclosureSummary>
-        <p className="break-all">
-          {row.subject} · {row.candidate.id} · {row.candidate.statement.property.id}
-        </p>
-      </details>
-    </div>
+      <p className="mt-2 text-muted-foreground">{m.prq_identifiers({}, o)}</p>
+      <p className="break-all">
+        {row.subject} · {row.candidate.id} · {row.candidate.statement.property.id}
+      </p>
+    </details>
   );
 }
 
@@ -161,26 +206,29 @@ function ProviderComparison({ row, locale }: { row: ProviderDecisionRow; locale:
       )
     : [];
   return (
-    <ImportComparison>
-      <ImportComparisonSide heading={m.context_selected_values({}, o)}>
-        {!reading?.ok ? (
-          <p role="status">{m.prq_comparison_unavailable({}, o)}</p>
-        ) : selected.length ? (
-          <ul className="space-y-3">
-            {selected.map((statement) => (
-              <li key={statement.id}>
-                <ProviderStatement statement={statement} row={row} locale={locale} />
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>{m.context_no_values({}, o)}</p>
-        )}
-      </ImportComparisonSide>
-      <ImportComparisonSide heading={m.candidate_proposed({}, o)}>
-        <ProviderProposal row={row} locale={locale} />
-      </ImportComparisonSide>
-    </ImportComparison>
+    <div className="space-y-2">
+      <ImportComparison compact={selected.length === 1 && row.candidate.statement.property.data_type === 'time'}>
+        <ImportComparisonSide heading={m.context_selected_values({}, o)}>
+          {!reading?.ok ? (
+            <p role="status">{m.prq_comparison_unavailable({}, o)}</p>
+          ) : selected.length ? (
+            <ul className="space-y-3">
+              {selected.map((statement) => (
+                <li key={statement.id}>
+                  <ProviderStatement comparison statement={statement} row={row} locale={locale} />
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p>{m.context_no_values({}, o)}</p>
+          )}
+        </ImportComparisonSide>
+        <ImportComparisonSide heading={m.candidate_proposed({}, o)}>
+          <ProviderStatement comparison statement={row.candidate.statement} row={row} locale={locale} />
+        </ImportComparisonSide>
+      </ImportComparison>
+      <ProviderProvenance row={row} locale={locale} />
+    </div>
   );
 }
 
@@ -190,6 +238,7 @@ export function ProviderReviewActions({
   locale,
   transport,
   onRefresh,
+  onFinish,
   concealRows = false,
   disabled = false,
   renderDetails,
@@ -200,6 +249,7 @@ export function ProviderReviewActions({
   page?: ProviderQueuePage | undefined;
   locale: string;
   transport: ProviderReviewTransport;
+  onFinish?: () => void;
   onRefresh: (read: ProviderQueueRead) => void;
   concealRows?: boolean;
   disabled?: boolean;
@@ -475,7 +525,9 @@ export function ProviderReviewActions({
                       disabled={
                         locked ||
                         !selected.length ||
-                        visible.some((row) => selected.includes(providerRowKey(row)) && !providerRowAllows(row, 'accept'))
+                        visible.some(
+                          (row) => selected.includes(providerRowKey(row)) && !providerRowAllows(row, 'accept'),
+                        )
                       }
                       onClick={() => review('accept')}
                     >
@@ -487,7 +539,9 @@ export function ProviderReviewActions({
                       disabled={
                         locked ||
                         !selected.length ||
-                        visible.some((row) => selected.includes(providerRowKey(row)) && !providerRowAllows(row, 'reject'))
+                        visible.some(
+                          (row) => selected.includes(providerRowKey(row)) && !providerRowAllows(row, 'reject'),
+                        )
                       }
                       onClick={() => review('reject')}
                     >
@@ -507,9 +561,11 @@ export function ProviderReviewActions({
                     </Button>
                   </>
                 )}
-                <p className="min-w-0 text-sm text-muted-foreground">
-                  {m.provider_visible_only({ limit: providerSelectionLimit }, o)}
-                </p>
+                {selected.length > 0 && (
+                  <p className="min-w-0 text-sm text-muted-foreground">
+                    {m.provider_visible_only({ limit: providerSelectionLimit }, o)}
+                  </p>
+                )}
               </div>
             </>
           )}
@@ -530,68 +586,74 @@ export function ProviderReviewActions({
                   className={
                     returned
                       ? 'scroll-mt-24 py-5 ring-2 ring-primary ring-offset-2 ring-offset-background'
-                      : checked ? 'bg-muted/50 py-5' : 'py-5'
+                      : checked
+                        ? 'bg-muted/50 py-5'
+                        : 'py-5'
                   }
                   aria-current={returned ? 'location' : undefined}
+                  headingLevel={3}
                   title={row.label}
                   {...(href ? { href } : {})}
                   context={row.propertyLabel}
                   metadata={
-                    <>
-                      <div className="w-full min-w-0 text-sm text-foreground">
-                        <ProviderComparison row={row} locale={locale} />
-                      </div>
-                      {renderDetails?.(row, locked || selected.length > 0)}
-                    </>
+                    <div className="w-full min-w-0 text-sm text-foreground">
+                      <ProviderComparison row={row} locale={locale} />
+                    </div>
                   }
                   railPlacement="below"
                   actions={
-                    <Field className="w-auto min-w-0">
-                      <FieldLabel className="min-w-0 cursor-pointer whitespace-normal wrap-anywhere">
-                        <span className="flex min-h-11 min-w-0 items-center gap-2">
-                          <Checkbox
-                            checked={checked}
-                            disabled={
-                              locked ||
-                              !canSelect(row) ||
-                              (!checked && selected.length >= providerSelectionLimit)
-                            }
-                            onCheckedChange={(value) => {
-                              if (!visit.live() || !enabled.current || locked) return;
-                              setSelection((previous) => {
-                                const ids = providerSelectionInScope(previous, scope);
-                                if (value && !ids.includes(key) && ids.length >= providerSelectionLimit) return previous;
-                                return {
-                                  scope,
-                                  page: pageAddress,
-                                  ids: value ? [...new Set([...ids, key])] : ids.filter((id) => id !== key),
-                                };
-                              });
-                            }}
-                          />
-                          <span className="min-w-0">
-                            {m.provider_select_row({ number: index + 1, label: row.label }, o)} · {row.propertyLabel}
+                    <div className="flex w-full min-w-0 flex-wrap items-center gap-x-4">
+                      <Field className="w-auto min-w-0">
+                        <FieldLabel className="min-w-0 cursor-pointer whitespace-normal wrap-anywhere">
+                          <span className="flex min-h-11 min-w-0 items-center gap-2">
+                            <Checkbox
+                              checked={checked}
+                              disabled={
+                                locked || !canSelect(row) || (!checked && selected.length >= providerSelectionLimit)
+                              }
+                              onCheckedChange={(value) => {
+                                if (!visit.live() || !enabled.current || locked) return;
+                                setSelection((previous) => {
+                                  const ids = providerSelectionInScope(previous, scope);
+                                  if (value && !ids.includes(key) && ids.length >= providerSelectionLimit)
+                                    return previous;
+                                  return {
+                                    scope,
+                                    page: pageAddress,
+                                    ids: value ? [...new Set([...ids, key])] : ids.filter((id) => id !== key),
+                                  };
+                                });
+                              }}
+                            />
+                            <span className="min-w-0">
+                              {m.favorites_batch_select({ number: index + 1 }, o)}
+                              <span className="sr-only">
+                                {' '}
+                                · {row.label} · {row.propertyLabel}
+                              </span>
+                            </span>
                           </span>
-                        </span>
-                      </FieldLabel>
-                    </Field>
+                        </FieldLabel>
+                      </Field>
+                      {checked && !locked && hasChoices && (
+                        <Button
+                          className="ui-control"
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            if (visit.live()) selectionHeading.current?.focus();
+                          }}
+                        >
+                          {m.rw_editions_review_selection({}, o)}
+                        </Button>
+                      )}
+                      {renderDetails?.(row, locked || selected.length > 0)}
+                    </div>
                   }
                 />
               );
             })}
           </ul>
-          {selected.length > 0 && !locked && hasChoices && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              onClick={() => {
-                if (visit.live()) selectionHeading.current?.focus();
-              }}
-            >
-              {m.rw_editions_review_selection({}, o)}
-            </Button>
-          )}
         </>
       )}
       <AlertDialog
@@ -605,12 +667,15 @@ export function ProviderReviewActions({
         }}
       >
         <AlertDialogContent
-          initialFocus={() => (visit.live() ? confirmationHeading.current ?? true : false)}
+          initialFocus={() => (visit.live() ? (confirmationHeading.current ?? true) : false)}
           finalFocus={() => (visit.live() ? true : false)}
           className="max-h-[92dvh] gap-4 overflow-y-auto wrap-anywhere data-[size=default]:max-w-[calc(100%-1.5rem)] data-[size=default]:sm:max-w-2xl"
         >
           <AlertDialogHeader className="justify-items-start text-start">
-            <AlertDialogTitle render={<h2 ref={confirmationHeading} tabIndex={-1} />} className="text-lg font-medium outline-none">
+            <AlertDialogTitle
+              render={<h2 ref={confirmationHeading} tabIndex={-1} />}
+              className="text-lg font-medium outline-none"
+            >
               {confirmation?.attempts[0]?.command.operation === 'reject'
                 ? m.provider_confirm_reject({}, o)
                 : m.provider_confirm_accept({}, o)}
@@ -731,7 +796,10 @@ export function ProviderReviewActions({
                   aria-label={number}
                   aria-describedby={`${resultsId}-title-${index} ${description}`}
                   title={
-                    <span id={`${resultsId}-title-${index}`} role={rowConcealed && missingOutcome ? 'status' : undefined}>
+                    <span
+                      id={`${resultsId}-title-${index}`}
+                      role={rowConcealed && missingOutcome ? 'status' : undefined}
+                    >
                       {title}
                     </span>
                   }
@@ -743,7 +811,9 @@ export function ProviderReviewActions({
                         <>
                           {' · '}
                           {attempt.row.propertyLabel} ·{' '}
-                          {attempt.command.operation === 'reject' ? m.candidate_reject({}, o) : m.candidate_accept({}, o)}
+                          {attempt.command.operation === 'reject'
+                            ? m.candidate_reject({}, o)
+                            : m.candidate_accept({}, o)}
                         </>
                       )}
                     </p>
@@ -757,7 +827,17 @@ export function ProviderReviewActions({
                       </p>
                     )}
                   </div>
-                  {!rowConcealed && <ProviderProposal row={attempt.row} locale={locale} />}
+                  {!rowConcealed && (
+                    <div className="space-y-2">
+                      <ProviderStatement
+                        comparison
+                        statement={attempt.row.candidate.statement}
+                        row={attempt.row}
+                        locale={locale}
+                      />
+                      <ProviderProvenance row={attempt.row} locale={locale} />
+                    </div>
+                  )}
                   {!rowConcealed &&
                     reading &&
                     (reading.ok ? (
@@ -806,7 +886,9 @@ export function ProviderReviewActions({
             })}
           </ImportBatchList>
           {refreshFailed && (
-            <p role="alert">{unresolved.length ? m.provider_reading_failed({}, o) : m.provider_refresh_failed({}, o)}</p>
+            <p role="alert">
+              {unresolved.length ? m.provider_reading_failed({}, o) : m.provider_refresh_failed({}, o)}
+            </p>
           )}
           {unresolved.length > 0 && (
             <p className="text-sm" id={`${resultsId}-retry`}>
@@ -829,7 +911,12 @@ export function ProviderReviewActions({
               </Button>
             )}
             {attempted && (
-              <Button className="ui-control" variant="outline" disabled={disabled || busy || !ownsBatch} onClick={() => void refresh(batch)}>
+              <Button
+                className="ui-control"
+                variant="outline"
+                disabled={disabled || busy || !ownsBatch}
+                onClick={() => void refresh(batch)}
+              >
                 {m.provider_refresh({}, o)}
               </Button>
             )}
@@ -845,6 +932,11 @@ export function ProviderReviewActions({
                   setBatch(undefined);
                   setReadings([]);
                   setAttentionOnly(false);
+                  requestAnimationFrame(() => {
+                    if (!visit.live()) return;
+                    if (onFinish) onFinish();
+                    else selectionHeading.current?.focus();
+                  });
                 }}
               >
                 {m.provider_finish({}, o)}
