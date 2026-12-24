@@ -39,6 +39,21 @@ Look inside existing pages for products that have no independent route. For exam
 [a software release](../../apps/web/src/open-source-market) has its own project view. Check the
 entry, the user's recurring task and recovery before deciding whether it needs separate navigation.
 
+## Products inside another page
+
+Look for a second job that a person can start, leave and return to. Its entry can stay close to the
+object that prompted it. Its controls and recovery belong to that job.
+
+| Starting point | What someone comes back to do | A revealing case |
+| --- | --- | --- |
+| [Following](../../apps/web/src/library/following-reading/mixed-reading.md) | Read discussions across a personal selection of Realms. | Choose four Realms. Return after one becomes private. A saved selection can identify the set, while current access determines what can be read. |
+| [Series](https://storybook.rezics.com/?path=/story/pages-subjects-literary-work--series) | Compare translations and formats within one volume. | Pick the first volume, find an English paperback among twelve editions, open it and return first to that selection and then to the volume. |
+| [Catalogue corrections](../../docs/catalogue-editing.md) | Create a missing work while documenting a relationship. | [Return with a new candidate](https://storybook.rezics.com/?path=/story/catalogue-missing-related-work--create-and-return). The editor can decline it without losing the citation or submitting the relation. |
+| [Account activity](../../apps/web/src/inbox/README.md) | Understand which contributions earned a particular achievement. | [Open a notice](https://storybook.rezics.com/?path=/story/account-activity--inbox) from Unread, inspect the exact achievement version and return with the filter intact. |
+| [Uploaded media](../../apps/web/src/media/own-inventory/README.md) | Identify an upload by its use before removing it. | [Open the discussion](https://storybook.rezics.com/?path=/story/library-private-data-my-uploaded-media--browse-uploads) for the second of two similar files. Return to that exact file. After an interrupted removal the next attempt must still refer to it. |
+
+Storybook links open fictional examples. The product questions extend beyond the data those examples supply.
+
 ## Where to start a review
 
 Follow a reader from search through two similar editions to a chapter. Save a passage and leave.
