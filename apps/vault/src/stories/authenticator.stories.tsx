@@ -2,13 +2,14 @@ import type { Meta } from '@storybook/react-vite';
 import { VaultPreview, type Story } from './preview';
 
 export default {
-  title: 'Authenticator',
+  title: 'Authenticator/Rotating codes',
+  id: 'authenticator',
   component: VaultPreview,
   args: { page: 'totp', scenario: 'codes' },
 } satisfies Meta<typeof VaultPreview>;
 
 export const AllVaults: Story = {
-  name: 'All vaults',
+  name: 'Accounts across vaults',
   parameters: {
     docs: {
       description: {
@@ -18,7 +19,7 @@ export const AllVaults: Story = {
     },
   },
 };
-export const SharedCodes: Story = { name: 'Read-only book club', args: { scenario: 'codeReader' } };
-export const NewAccount: Story = { name: 'First code', args: { scenario: 'noCodes' } };
-export const TwoVersions: Story = { name: 'Conflicting setups', args: { scenario: 'codeConflict' } };
-export const ManyAccounts: Story = { name: 'More than one page', args: { scenario: 'manyCodes' } };
+export const SharedCodes: Story = { name: 'Read-only codes', args: { scenario: 'codeReader' } };
+export const NewAccount: Story = { name: 'No codes yet', args: { scenario: 'noCodes' } };
+export const TwoVersions: Story = { name: 'Conflicting code setups', args: { scenario: 'codeConflict' } };
+export const ManyAccounts: Story = { name: 'Paginated accounts', args: { scenario: 'manyCodes' } };

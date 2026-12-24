@@ -180,7 +180,7 @@ Use the same fixture for related destinations and link to the shared component f
 | Book     | `Book/Works/Complete Book Overview`, `Book/Reader/Hosted Book Reader`                                                                         | Reader tasks across editions, series, ratings and reading formats.             |
 | Feeds    | `Feeds/Home/Home Feed`, `Feeds/Items/Content Cards`                                                                                  | An evolving stream and its source, order, actions and page boundaries.                |
 | Lists    | `Lists/Type Lists/Configured Preview and Continuation`, `Lists/Member Lists/Composed Members`, `Lists/Collections/Collection Page` | Configured result windows and ordered or curated occurrences.                         |
-| Discover | `Discover/Browse by Type`, `Discover/Search/Header Results`, `Discover/Components/Discovery Card`                                                            | Search, matching evidence, query recovery and the shared directory card.              |
+| Discover | `Discover/Browse by Type`, `Discover/Search/Results`, `Discover/Components/Discovery Card`                                                            | Search, matching evidence, query recovery and the shared directory card.              |
 | Realms   | `Realms/Realm - Readers Across Languages`, `Realms/Realm - Little Prince Readers`                                                        | Community visits, membership and reader destinations.                          |
 | Staff    | `Staff/Workspace/Overview`, `Staff/Moderation/My Tasks`, `Staff/Platform/Activity Log` | Authorized review, account intervention, catalogue operations, grants and platform changes. |
 | Library  | `Library/Collections/My Collections`, `Library/Reading/Book Library Visit`                                                         | Collection ownership and authoring, personal shelves, saved queries and reader state. |
@@ -242,6 +242,26 @@ Give each component one location and use its recognizable name in the leaf label
 `UI Library → Editor → Reading → Document Body`.
 [Storybook's organization survey](https://storybook.js.org/blog/structuring-your-storybook/#by-functionality),
 [Amsterdam Design System's component categories](https://github.com/Amsterdam/design-system/blob/develop/storybook/AGENTS.md#story-files).
+
+### Finding a composed story locally
+
+Start Web and the child catalogues in either order. If Web is already open when a local child starts,
+reload the Web tab to include that child in **Find components**. Search for “Studio mail login” and
+select the result under **Vault → Items → Logins**. Check the standalone sidebar if the child is missing.
+
+### Vault
+
+Start with [Studio mail in Vault](http://127.0.0.1:6009/?path=/story/everyday--studio-accounts)
+or [the same login in Web](http://127.0.0.1:6006/?path=/story/vault_everyday--studio-accounts).
+The Web manager prefixes the stable ID with `vault_`. Use the visible path **Items → Logins → Studio mail login**
+when directing a reviewer. The Vault guide opens standalone examples in new tabs.
+[Vault bookmark redirects](../../vault/.storybook/story-link-redirect.js) cover the split item, backup and
+setup stories in both managers and standalone canvases.
+
+- **Items** includes logins, saved recovery codes, folders and trash.
+- **Authenticator** separates rotating codes across vaults from a login’s linked account.
+- **Devices** includes sync conflicts, revision history and scheduled backup failures.
+- **Access** separates sharing, profile setup, profile recovery and device approval.
 
 ### Sidebar changes
 

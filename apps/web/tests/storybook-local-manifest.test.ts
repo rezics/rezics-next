@@ -66,8 +66,8 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
     },
     {
       workspace: 'apps/vault',
-      title: 'Everyday',
-      source: '/stories/everyday.stories.tsx',
+      title: 'Items/Logins',
+      source: '/stories/logins.stories.tsx',
       overviewHeading: 'Explore Vault',
       prop: 'scenario',
       port: await unusedPort(),
