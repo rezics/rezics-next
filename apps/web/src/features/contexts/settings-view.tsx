@@ -5,7 +5,7 @@ import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Field, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
@@ -41,7 +41,6 @@ export function ContextLabelRows({
   control,
   languageLabel,
   nameLabel,
-  nameHelp,
 }: {
   locale: string;
   rows: readonly LabelRow[];
@@ -51,7 +50,6 @@ export function ContextLabelRows({
   control?: string;
   languageLabel?: string;
   nameLabel?: string;
-  nameHelp?: string;
 }) {
   const o = options(locale);
   const addedField = useRef<string | null>(null);
@@ -67,6 +65,7 @@ export function ContextLabelRows({
     <div className="space-y-4" data-context-labels>
       {rows.map((row, index) => {
         const issue = labelRowIssue(rows, row);
+        const textInvalid = invalidId === `${row.id}-text` || (issue === 'text' && row.text.length > 0);
         const languageId = `${row.id}-language`;
         const textId = `${row.id}-text`;
         return (
@@ -113,7 +112,7 @@ export function ContextLabelRows({
                   <FieldError>{m.ctxw_invalid({}, o)}</FieldError>
                 ) : null}
               </Field>
-              <Field data-invalid={invalidId === textId || issue === 'text' || undefined}>
+              <Field data-invalid={textInvalid || undefined}>
                 <FieldLabel htmlFor={textId}>{nameText}</FieldLabel>
                 <Input
                   id={textId}
@@ -124,8 +123,7 @@ export function ContextLabelRows({
                   required
                   maxLength={250}
                   disabled={disabled}
-                  aria-invalid={invalidId === textId || issue === 'text' || undefined}
-                  aria-describedby={nameHelp ? `${textId}-help` : undefined}
+                  aria-invalid={textInvalid || undefined}
                   onChange={(event) =>
                     onChange(
                       rows.map((entry) => (entry.id === row.id ? { ...entry, text: event.target.value } : entry)),
@@ -134,7 +132,6 @@ export function ContextLabelRows({
                 />
               </Field>
             </div>
-            {nameHelp && <FieldDescription id={`${textId}-help`}>{nameHelp}</FieldDescription>}
             {rows.length > 1 ? (
               <Button
                 type="button"
@@ -343,12 +340,12 @@ export function SettingsDefaultsList({
       {entries.map(([property, mode], index) => {
         const caption = propertyCaption(snapshot, property, locale);
         return (
-          <div key={property} className="min-w-0 space-y-1 py-3">
+          <div key={property} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 pt-3">
             <dt className="font-medium">
               {caption.missing ? m.ctx_reader_rule({ number: index + 1 }, o) : caption.text}
             </dt>
-            <dd className="space-y-1">
-              <p>{mode === 'suppress' ? m.ctxw_suppress({}, o) : m.ctxw_inherit({}, o)}</p>
+            <dd className="text-end">{mode === 'suppress' ? m.ctxw_suppress({}, o) : m.ctxw_inherit({}, o)}</dd>
+            <dd className="col-span-full">
               {caption.missing ? (
                 <p className="text-sm text-muted-foreground">{m.ctxw_property_unlabelled({}, o)}</p>
               ) : null}

@@ -1911,7 +1911,9 @@ the generated native Context creation method. No-setting creation remains the de
 by native create as `{id,release}` plus the released inherit/suppress defaults; the returned Context DTO is not an
 Item.
 
-Search narrows the Active or Deleted list in the same directory. Each row opens the named Context and identifies Global or
+The mounted header searches the Active or Deleted directory by prefix. Keep a local form until the scoped
+field mounts. A new query keeps the selected list and starts on its first page. Recover an expired cursor
+with First page while keeping both query and list. Each row opens the named Context and identifies Global or
 community scope. Deleted rows show the supplied purge date when disclosed. Empty pages with continuation use
 page-local copy. Exhausted later pages offer restart with the same search and filter. Clearing an empty search
 keeps the selected filter and drops the cursor. Only an exhausted first page can report an empty directory.
@@ -1928,6 +1930,8 @@ that Context. Only a matching Subject and Context with a current label restore t
 changed session, failed read or redirect leaves the picker empty. Typing or choosing another Subject takes
 precedence over a late response. No previous label, suggestion list or permission is reused.
 
+Both creation entries explain the private review and unchanged Global selection before submission.
+The standalone workspace identifies the reread Context in its page heading after creation.
 Names, policy selection and review share one creation draft across widths. The form shows pending or denied
 creation access before the name fields. A confirmed response uses the returned name when available and
 offers an explicit link to the Context before the captured policy. Opening it checks current access again.

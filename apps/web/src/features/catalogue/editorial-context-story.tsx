@@ -7,9 +7,7 @@ import { editorialContextFixture, type EditorialScenario } from '../../kernel/fa
 import { CandidateReview } from '../../subject/candidate-review';
 import { subjectHref } from '../../subject/subject-href';
 import { getLocale } from '../../paraglide/runtime';
-import { m } from '../../paraglide/messages.js';
 import { AppShell } from '../../shell/shell';
-import { PageHeading } from '../../shell/page-heading';
 import { PatternStory } from '../../stories/page';
 
 export function EditorialContextStory({
@@ -29,10 +27,10 @@ export function EditorialContextStory({
   return (
     <PatternStory path={path} visitor="Signed In">
       <AppShell>
-        <article className="mx-auto w-full max-w-4xl space-y-8">
+        <article className="mx-auto w-full max-w-4xl space-y-3">
           <ContextReturnLink locale={locale} subject={subject} slug={slug} />
-          <PageHeading>{create ? m.editorial_create() : m.editorial_title()}</PageHeading>
           <EditorialContextWorkspace
+            standalone
             key={`${scenario}:${locale}`}
             locale={locale}
             transport={fixture.transport}

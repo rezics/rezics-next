@@ -41,13 +41,16 @@ const allActions: Actions = ['create', 'delete', 'restore'].map((operation) => (
 }));
 
 /** Synthetic contract responses for ordinary story review and focused client tests; no native authority claim. */
-export function contextFixture(scenario: Scenario = 'directory') {
+export function contextFixture(
+  scenario: Scenario = 'directory',
+  identity?: { id?: string; labels: Record<string, string> },
+) {
   let deleted = scenario === 'deleted' || scenario === 'expired' || scenario === 'hold';
   let denied = scenario === 'revoked';
   let unknown = scenario === 'unknown';
   let readUnavailable = false;
-  let labels = { en: 'Readers’ selections', ja: '読者の選択' } as Record<string, string>;
-  const id = scenario === 'global' ? PAGE_GLOBAL_CONTEXT : fixtureId;
+  let labels: Record<string, string> = identity?.labels ?? { en: 'Readers’ selections', ja: '読者の選択' };
+  const id = scenario === 'global' ? PAGE_GLOBAL_CONTEXT : (identity?.id ?? fixtureId);
   const calls: Call[] = [];
   const writes = new Map<string, unknown>();
   let createdPolicy: { settings: ContextDto['settings']; defaults: ContextDto['defaults'] } | undefined;
@@ -72,23 +75,23 @@ export function contextFixture(scenario: Scenario = 'directory') {
       : {
           kind: 'ready',
           value:
-            scenario === 'read-only' || scenario === 'directory-review' || scenario === 'create-denied' ? [] : allActions,
+            scenario === 'read-only' || scenario === 'directory-review' || scenario === 'create-denied'
+              ? []
+              : allActions,
         };
   const page = (input: DirectoryInput): Result<DirectoryPage> => {
     if (denied) return { kind: 'missing' };
     if (scenario === 'unavailable') return unavailable;
-    if (scenario === 'stale') return { kind: 'stale' };
+    if (scenario === 'stale' && input.cursor) return { kind: 'stale' };
     const onPage = scenario === 'directory-review' ? input.cursor === 'opaque+/page==' : !input.cursor;
     const matches =
       !input.query ||
-      Object.values(labels).some((label) => label.toLocaleLowerCase().includes(input.query!.toLocaleLowerCase()));
+      Object.values(labels).some((label) => label.toLocaleLowerCase().startsWith(input.query!.toLocaleLowerCase()));
     return {
       kind: 'ready',
       value: {
         contexts:
-          (scenario === 'empty' && !createdPolicy) || !matches || input.deleted !== deleted || !onPage
-            ? []
-            : [entry()],
+          (scenario === 'empty' && !createdPolicy) || !matches || input.deleted !== deleted || !onPage ? [] : [entry()],
         next: (scenario === 'directory' || scenario === 'directory-review') && !input.cursor ? 'opaque+/page==' : null,
       },
     };
