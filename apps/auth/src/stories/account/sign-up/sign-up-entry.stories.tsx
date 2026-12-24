@@ -169,7 +169,10 @@ export const CreationPending = {
   },
 };
 
+export const CheckUnavailable = { render: () => <SignupEntry scenario="verification-failure" /> };
+
 export const VerificationFailure = {
+  tags: ['!dev'],
   render: () => <SignupEntry scenario="verification-failure" />,
   play: async ({ canvasElement }: Interaction) => {
     const email = await credential(canvasElement, 'email');
@@ -177,7 +180,7 @@ export const VerificationFailure = {
     fill(email, syntheticSignup.email);
     retry.click();
     await waitFor(() => observed(canvasElement).verificationReady);
-    await waitFor(() => !button(canvasElement, m.auth_signup_turnstile_retry()));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_signup_turnstile_complete()));
     if (email.value !== syntheticSignup.email || observed(canvasElement).registrations.length !== 0)
       throw new Error('Verification retry must retain the draft and leave registration unsent.');
   },

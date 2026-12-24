@@ -1,3 +1,4 @@
+import { CircleCheck } from 'lucide-react';
 import { PasskeyBootstrap } from '../passkey-bootstrap';
 import { authPostBounded } from '../api';
 import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
@@ -715,18 +716,25 @@ function SignupForm({
   const alert = useRef<HTMLDivElement>(null);
   const emailInput = useRef<HTMLInputElement>(null);
   const submitting = useRef(false);
+  const [verified, setVerified] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
   const [challengeStatus, setChallengeStatus] = useState<TurnstileStatus>('loading');
   const [errors, setErrors] = useState<SignupCredentialErrors>(emptyErrors);
   const [turnstileError, setTurnstileError] = useState('');
   const [retryClock, setRetryClock] = useState(Date.now());
   const [passwordMode, setPasswordMode] = useState(false);
   const [starting, setStarting] = useState(false);
+  const returningFromCode = useRef(false);
   const [signup, setSignup] = useState<{ registration_id: string; email: string } | null>(null);
   const passkeyRequest = useRef<{ identity: string; key: string } | null>(null);
   const draftForm = phase.kind === 'draft' || phase.kind === 'handle-unavailable' || phase.kind === 'dispatched';
 
   useLayoutEffect(() => {
     if (!draftForm || signup) return;
+    if (returningFromCode.current) {
+      returningFromCode.current = false;
+      emailInput.current?.focus();
+    }
     const ownedInputs = [...form.current!.querySelectorAll('input')];
     return () => {
       for (const input of ownedInputs) input.value = '';
@@ -762,9 +770,10 @@ function SignupForm({
     else if (errors.email) emailInput.current?.focus();
     else if (errors.password) document.getElementById(passwordId)?.focus();
     else if (errors.confirmation) document.getElementById(confirmationId)?.focus();
+    else if (startFailed) alert.current?.focus();
     else if (turnstileError) document.getElementById('signup-turnstile')?.focus();
     else if (phase.kind === 'uncertain') alert.current?.focus();
-  }, [errors, phase, turnstileError]);
+  }, [errors, phase, turnstileError, startFailed]);
 
   function follow(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -773,6 +782,7 @@ function SignupForm({
   }
 
   function clearErrors() {
+    setStartFailed(false);
     setErrors(emptyErrors());
     setTurnstileError('');
   }
@@ -864,7 +874,7 @@ function SignupForm({
           body.error === 'handle_unavailable'
         )
           setErrors({ ...emptyErrors(), handle: m.auth_signup_handle_unavailable() });
-        else setTurnstileError(m.auth_kit_failed());
+        else setStartFailed(true);
       });
       return;
     }
@@ -912,6 +922,7 @@ function SignupForm({
         done={() => controller.passkeyCreated()}
         cancel={() => {
           passkeyRequest.current = null;
+          returningFromCode.current = true;
           setSignup(null);
         }}
       />
@@ -972,13 +983,16 @@ function SignupForm({
             <SignupUncertainty phase={phase} />
           </div>
         ) : null}
-        <section aria-label={m.auth_signup_turnstile_required()} className="grid min-w-0 gap-3">
+        <section className="grid min-w-0 gap-3">
           <Field className="min-w-0 gap-3" data-invalid={Boolean(turnstileError) || challengeStatus === 'failed'}>
             <div
               id="signup-turnstile"
               tabIndex={-1}
               className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-              aria-describedby={['signup-verification-hint', turnstileError ? turnstileErrorId : null]
+              aria-describedby={[
+                challengeStatus === 'failed' || turnstileError ? null : 'signup-verification-hint',
+                turnstileError ? turnstileErrorId : null,
+              ]
                 .filter(Boolean)
                 .join(' ')}
             >
@@ -992,14 +1006,25 @@ function SignupForm({
                 }}
                 onToken={(value) => {
                   if (!journey.active) return;
+                  setVerified(Boolean(value));
                   if (value) setTurnstileError('');
                 }}
               />
             </div>
-            <p id="signup-verification-hint" className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-              {m.auth_signup_turnstile_required()}
-            </p>
-            {challengeStatus === 'loading' ? <p role="status">{m.auth_signup_turnstile_loading()}</p> : null}
+            {challengeStatus !== 'failed' && !turnstileError && (
+              <p
+                id="signup-verification-hint"
+                role="status"
+                className="flex items-center gap-2 text-sm text-muted-foreground"
+              >
+                {verified && <CircleCheck aria-hidden="true" className="size-4 shrink-0" />}
+                {verified
+                  ? m.auth_signup_turnstile_complete()
+                  : challengeStatus === 'loading'
+                    ? m.auth_signup_turnstile_loading()
+                    : m.auth_signup_turnstile_required()}
+              </p>
+            )}
             {challengeStatus === 'failed' ? (
               <div className="grid min-w-0 gap-3 sm:max-w-prose">
                 <ErrorAlert>
@@ -1022,19 +1047,28 @@ function SignupForm({
             {turnstileError ? <FieldError id={turnstileErrorId}>{turnstileError}</FieldError> : null}
           </Field>
         </section>
+        {startFailed && (
+          <ErrorAlert ref={alert} tabIndex={-1}>
+            {m.auth_kit_start_failed()}
+          </ErrorAlert>
+        )}
         {phase.kind === 'dispatched' ? (
           <p role="status" aria-busy="true">
             {m.auth_signup_creating()}
           </p>
         ) : phase.kind === 'uncertain' ? (
           <AuthActions>
-            <Button size="lg" disabled={retryWait} onClick={() => void sendAttempt(true)}>
+            <Button
+              size="lg"
+              disabled={retryWait || challengeStatus === 'failed'}
+              onClick={() => void sendAttempt(true)}
+            >
               {m.auth_signup_retry_original()}
             </Button>
           </AuthActions>
         ) : phase.kind === 'draft' ? (
           <AuthActions>
-            <Button type="submit" size="lg" aria-busy={starting} disabled={starting}>
+            <Button type="submit" size="lg" aria-busy={starting} disabled={starting || challengeStatus === 'failed'}>
               {passwordMode ? m.auth_signup_heading() : m.auth_kit_start()}
             </Button>
             <Button

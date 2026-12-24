@@ -105,6 +105,17 @@ function installIssuer(scenario: SignupScenario, observation: SignupObservation)
         return Response.json({ error: 'unavailable' }, { status: 503 });
       return Response.json(scenario === 'already-signed-in' ? alreadySignedInAdvice : registrationAdvice);
     }
+    if (url.pathname.startsWith('/signup/passkey/') && method === 'POST') {
+      const registration = 's'.repeat(32);
+      const body = await new Request(input instanceof Request ? input : url, init).json();
+      if (url.origin === window.location.origin) {
+        if (url.pathname === '/signup/passkey/start' && body.turnstile_token === syntheticToken)
+          return Response.json({ registration_id: registration });
+        if (url.pathname === '/signup/passkey/cancel' && body.registration_id === registration)
+          return Response.json({ cancelled: true });
+      }
+      return Response.json({ error: 'registration_denied' }, { status: 400 });
+    }
     if (url.pathname === '/signup' && method === 'POST') {
       if (url.origin !== window.location.origin) return new Response(null, { status: 403 });
       const request = new Request(input instanceof Request ? input : url, init);

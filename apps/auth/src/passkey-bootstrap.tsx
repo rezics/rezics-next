@@ -298,8 +298,14 @@ export function PasskeyBootstrap({
       {mail && (
         <Field>
           <FieldLabel htmlFor="account-mail-code">{m.auth_kit_code()}</FieldLabel>
+          {signup && (
+            <bdi dir="ltr" className="font-medium wrap-anywhere">
+              {signup.email}
+            </bdi>
+          )}
           <Input
             id="account-mail-code"
+            autoFocus
             autoComplete="one-time-code"
             autoCapitalize="none"
             spellCheck={false}
