@@ -1405,8 +1405,12 @@ refill, polling, per-row authorization or automatic command on restoration, Retr
 
 ## Operator transfer
 
-Entry forms lead the visit; the general walkthrough follows in an accessible disclosure. Local-file,
-untrusted-file, approval, responsibility and unknown-outcome warnings remain beside their corresponding actions.
+The two roles have independent entry forms. Keep the walkthrough after both forms. Put imported provenance
+before the three account IDs and show the relationship version that participants confirm. Keep local-file,
+approval, responsibility and unknown-outcome warnings beside their corresponding actions. Replacing a file
+clears the local selection and confirmation, even if the replacement fails. It never replaces a saved command.
+After an acceptance import, check source authority before focusing the unchecked confirmation. Show current
+observations separately from the original request and any unresolved earlier outcome.
 This source-present hierarchy does not establish native or browser acceptance.
 
 Imported data follows the [Accounts operator contract](../../docs/accounts.md#2-operators-and-automated-accounts).

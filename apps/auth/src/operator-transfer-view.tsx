@@ -120,7 +120,7 @@ export function OperatorTransferPage({
   const [invalidContinuation, setInvalidContinuation] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [fileFeedback, setFileFeedback] = useState<{ error: boolean; text: string } | null>(null);
+  const [fileFeedback, setFileFeedback] = useState<{ error: boolean; text: string; local?: boolean } | null>(null);
   const [uncertain, setUncertain] = useState(false);
   const [nativeReady, setNativeReady] = useState(false);
   const [attemptReviewed, setAttemptReviewed] = useState(false);
@@ -132,6 +132,9 @@ export function OperatorTransferPage({
   const fileRead = useRef(0);
   const liveAttempt = useRef<TransferAttempt | null>(null);
   const busy = useRef(false);
+  const confirmInput = useRef<HTMLInputElement>(null);
+  const focusConfirmation = useRef(false);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
   const notice = useRef<HTMLDivElement>(null);
 
   const retired = useRef(false);
@@ -354,9 +357,11 @@ export function OperatorTransferPage({
     readPage(() => loadPageSession(reload === 0 ? initial : undefined, reload > 0));
   }, [initial, reload]);
   useLayoutEffect(() => {
-    if (result || reconfirmed || fileFeedback || readRecovery || (recovery !== 'none' && !nativeReady))
-      notice.current?.focus();
-  }, [result, reconfirmed, fileFeedback, readRecovery, recovery, nativeReady]);
+    if (result || reconfirmed || readRecovery || (recovery !== 'none' && !nativeReady)) notice.current?.focus();
+  }, [result, reconfirmed, readRecovery, recovery, nativeReady]);
+  useLayoutEffect(() => {
+    if (fileFeedback && !fileFeedback.local) notice.current?.focus();
+  }, [fileFeedback]);
 
   useLayoutEffect(() => {
     if (history.length) historyFocus.current?.focus();
@@ -625,6 +630,9 @@ export function OperatorTransferPage({
     }
     setResult(value);
   }
+  useLayoutEffect(() => {
+    if (attempt && unsent.current === attempt) reviewHeading.current?.focus();
+  }, [attempt]);
   function install(value: TransferAttempt) {
     if (JSON.stringify(restoreTransferAttempt()) !== JSON.stringify(liveAttempt.current)) {
       setFileFeedback({ error: true, text: m.auth_transfer_handoff_preserved() });
@@ -736,10 +744,19 @@ export function OperatorTransferPage({
       const started = view.current;
       const failure = await refreshTransferAdvice(selected, lifetime.current.signal);
       if (started !== view.current) return;
-      if (!failure) setNativeAdvice(selected.side);
+      if (!failure) {
+        focusConfirmation.current = true;
+        setNativeAdvice(selected.side);
+      }
       return failure ?? undefined;
     });
   }
+  useLayoutEffect(() => {
+    if (!pending && focusConfirmation.current) {
+      focusConfirmation.current = false;
+      if (nativeAdvice) confirmInput.current?.focus();
+    }
+  }, [nativeAdvice, pending]);
   async function retryAttemptRead(value: TransferAttempt): Promise<TransferFailure | void> {
     if (value.phase === 'execute' || value.phase === 'readback') return readCurrent(value);
     if (value.phase === 'accepted') return reviewRecovery(value);
@@ -757,6 +774,7 @@ export function OperatorTransferPage({
     if (
       !attempt ||
       !confirmed ||
+      (attempt.side === 'source' && !acceptance) ||
       !nativeReady ||
       needsProof ||
       invalidContinuation ||
@@ -952,6 +970,12 @@ export function OperatorTransferPage({
       setFileFeedback({ error: true, text: m.auth_transfer_handoff_preserved() });
       return;
     }
+    // A replacement must never leave the previous file ready to submit.
+    setConfirmed(false);
+    setNativeAdvice(null);
+    setFileFeedback(null);
+    if (kind === 'request') setRequestText('');
+    else setAcceptance('');
     const imported = await readTransferHandoff(files, kind);
     if (started !== view.current || reading !== fileRead.current) return;
     if (saved !== JSON.stringify(restoreTransferAttempt()) || (kind === 'request' && saved !== 'null')) {
@@ -959,14 +983,13 @@ export function OperatorTransferPage({
       return;
     }
     if (imported.kind === 'failure') {
-      setFileFeedback({ error: true, text: fileError(imported.reason) });
+      setFileFeedback({ local: true, error: true, text: fileError(imported.reason) });
       return;
     }
-    setConfirmed(false);
-    setNativeAdvice(null);
     if (imported.kind === 'request') setRequestText(imported.text);
     else setAcceptance(imported.text);
     setFileFeedback({
+      local: true,
       error: false,
       text: kind === 'request' ? m.auth_transfer_handoff_request_loaded() : m.auth_transfer_handoff_acceptance_loaded(),
     });
@@ -988,9 +1011,6 @@ export function OperatorTransferPage({
         <FieldLabel htmlFor={id}>
           {kind === 'request' ? m.auth_transfer_handoff_select_request() : m.auth_transfer_handoff_select_acceptance()}
         </FieldLabel>
-        <p id="transfer-file-help">
-          {m.auth_transfer_guide_file_formats()} {m.auth_transfer_handoff_file_help()}
-        </p>
         <Input
           id={id}
           type="file"
@@ -1002,6 +1022,20 @@ export function OperatorTransferPage({
             void importFile(files, kind);
           }}
         />
+        <p className="text-sm leading-relaxed text-muted-foreground" id="transfer-file-help">
+          {m.auth_transfer_guide_file_formats()} {m.auth_transfer_handoff_file_help()}
+        </p>
+        <div
+          id="transfer-file-feedback"
+          role={fileFeedback?.local && fileFeedback.error ? 'alert' : 'status'}
+          className={
+            fileFeedback?.error
+              ? 'text-sm font-medium text-destructive empty:hidden'
+              : 'text-sm font-medium empty:hidden'
+          }
+        >
+          {fileFeedback?.local ? fileFeedback.text : null}
+        </div>
       </Field>
     );
   }
@@ -1023,7 +1057,7 @@ export function OperatorTransferPage({
           }
         />
       ) : null}
-      <div className="auth-login-form min-w-0 text-start wrap-anywhere">
+      <div className="auth-login-form min-w-0 text-start wrap-anywhere [&_h2]:text-lg [&_h2]:font-semibold [&_dt]:text-sm [&_dt]:text-muted-foreground [&_dd]:font-mono [&_dd]:text-sm [&_dd]:font-medium [&_button]:h-auto [&_button]:min-h-11 [&_button]:whitespace-normal">
         <OperatorTransferReturnView
           entries={history}
           focusRef={historyFocus}
@@ -1040,27 +1074,22 @@ export function OperatorTransferPage({
           </p>
         ) : null}
         {session?.kind === 'failure' ? <ErrorAlert>{m.auth_transfer_unavailable()}</ErrorAlert> : null}
-        {canDisclose ? <p>{m.auth_transfer_acting_as({ account: session.accountId })}</p> : null}
-        <div id="transfer-notice" ref={notice} tabIndex={-1} aria-live="polite">
-          <div id="transfer-file-feedback" role={fileFeedback?.error ? 'alert' : 'status'}>
-            {fileFeedback ? <p>{fileFeedback.text}</p> : null}
-          </div>
-          {reconfirmed ? <p>{m.auth_transfer_reconfirm()}</p> : null}
-          {readRecovery && !recoveryVisible ? (
-            <Button
-              disabled={pending}
-              aria-busy={pending}
-              onClick={() => {
-                if (retired.current) {
-                  restartRead();
-                  return;
-                }
-                readPage(retryRead.current ?? (() => loadPageSession()));
-              }}
-            >
-              {recovery === 'none' ? m.auth_account_delete_retry() : m.auth_transfer_recovery_retry()}
-            </Button>
+        {canDisclose ? (
+          <p className="text-sm text-muted-foreground">{m.auth_transfer_acting_as({ account: session.accountId })}</p>
+        ) : null}
+        <div
+          className="space-y-3 empty:-my-2 rounded-lg outline-offset-4"
+          id="transfer-notice"
+          ref={notice}
+          tabIndex={-1}
+          aria-live="polite"
+        >
+          {fileFeedback && !fileFeedback.local ? (
+            <div role={fileFeedback.error ? 'alert' : 'status'}>
+              <p>{fileFeedback.text}</p>
+            </div>
           ) : null}
+          {reconfirmed ? <p>{m.auth_transfer_reconfirm()}</p> : null}
           {pending && !recoveryVisible ? <p role="status">{m.auth_transfer_pending()}</p> : null}
           {recoveryVisible ? (
             <OperatorTransferRecoveryView
@@ -1086,6 +1115,21 @@ export function OperatorTransferPage({
                 </details>
               ) : null}
             </ErrorAlert>
+          ) : null}
+          {readRecovery && !recoveryVisible ? (
+            <Button
+              disabled={pending}
+              aria-busy={pending}
+              onClick={() => {
+                if (retired.current) {
+                  restartRead();
+                  return;
+                }
+                readPage(retryRead.current ?? (() => loadPageSession()));
+              }}
+            >
+              {recovery === 'none' ? m.auth_account_delete_retry() : m.auth_transfer_recovery_retry()}
+            </Button>
           ) : null}
           {canDiscloseAttempt &&
           attempt?.side === 'destination' &&
@@ -1124,6 +1168,26 @@ export function OperatorTransferPage({
             </div>
           ) : null}
         </div>
+        {canDisclose && current ? (
+          <div role="status" className="space-y-2 border-s-2 ps-4">
+            <h2>{m.auth_transfer_current()}</h2>
+            <dl>
+              <dt>{m.auth_transfer_source()}</dt>
+              <dd>{current.previous.operatorAccountId}</dd>
+            </dl>
+            <details>
+              <NativeDisclosureSummary className="auth-disclosure">
+                {m.auth_transfer_handoff_technical()}
+              </NativeDisclosureSummary>
+              <dl>
+                <dt>{m.auth_transfer_version()}</dt>
+                <dd>{current.expectedVersion}</dd>
+                <dt>{m.auth_transfer_handoff_reservation()}</dt>
+                <dd>{current.previous.reservationId}</dd>
+              </dl>
+            </details>
+          </div>
+        ) : null}
         {needsProof && !invalidContinuation && factor.challenge ? (
           <AuthenticatorChallengeView
             pending={pending}
@@ -1190,7 +1254,7 @@ export function OperatorTransferPage({
               </Button>
             </form>
             <form
-              className="auth-login-form"
+              className="auth-login-form border-t pt-5"
               method="post"
               action="/account-management/operators/relation"
               onSubmit={review}
@@ -1225,21 +1289,35 @@ export function OperatorTransferPage({
         ) : null}
         {canDiscloseAttempt && attempt ? (
           <>
-            <h2>
-              {attempt.side === 'source'
-                ? m.auth_transfer_handoff_send_heading()
-                : m.auth_transfer_handoff_accept_heading()}
+            <h2 ref={reviewHeading} tabIndex={-1} className="scroll-mt-6">
+              {attempt.phase !== 'approve'
+                ? m.auth_transfer_handoff_original()
+                : attempt.side === 'source'
+                  ? m.auth_transfer_handoff_send_heading()
+                  : m.auth_transfer_handoff_accept_heading()}
             </h2>
-            <dl>
-              <dt>{m.auth_transfer_handoff_subject()}</dt>
-              <dd>{attempt.request.previous.subjectAccountId}</dd>
-              <dt>{m.auth_transfer_source()}</dt>
-              <dd>{attempt.request.previous.operatorAccountId}</dd>
-              <dt>{m.auth_transfer_handoff_destination()}</dt>
-              <dd>{attempt.request.operatorAccountId}</dd>
+            {attempt.side === 'destination' ? (
+              <p className="text-sm">{m.auth_transfer_imported_request_provenance()}</p>
+            ) : null}
+            <dl className="grid gap-3 rounded-xl bg-muted/60 p-4">
+              <div>
+                <dt>{m.auth_transfer_handoff_subject()}</dt>
+                <dd>{attempt.request.previous.subjectAccountId}</dd>
+              </div>
+              <div>
+                <dt>{m.auth_transfer_source()}</dt>
+                <dd>{attempt.request.previous.operatorAccountId}</dd>
+              </div>
+              <div>
+                <dt>{m.auth_transfer_handoff_destination()}</dt>
+                <dd>{attempt.request.operatorAccountId}</dd>
+              </div>
+              <div>
+                <dt>{m.auth_transfer_version()}</dt>
+                <dd>{attempt.request.expectedVersion}</dd>
+              </div>
             </dl>
-            <p>{m.auth_transfer_handoff_consequences()}</p>
-            {attempt.side === 'destination' ? <p>{m.auth_transfer_imported_request_provenance()}</p> : null}
+            <p className="text-sm leading-relaxed">{m.auth_transfer_handoff_consequences()}</p>
             {attempt.side === 'source' ? (
               <>
                 <p>
@@ -1257,8 +1335,6 @@ export function OperatorTransferPage({
                 {m.auth_transfer_handoff_technical()}
               </NativeDisclosureSummary>
               <dl>
-                <dt>{m.auth_transfer_version()}</dt>
-                <dd>{attempt.request.expectedVersion}</dd>
                 <dt>{m.auth_transfer_handoff_reservation()}</dt>
                 <dd>{attempt.request.previous.reservationId}</dd>
                 <dt>{m.auth_transfer_handoff_key()}</dt>
@@ -1269,42 +1345,24 @@ export function OperatorTransferPage({
                 <Textarea id="transfer-request" value={JSON.stringify(attempt.request)} readOnly />
               </Field>
             </details>
-            {attempt.phase === 'approve' && nativeAdvice !== attempt.side ? (
-              <Button variant="outline" disabled={locked || Boolean(attempt.reference)} onClick={reviewAttempt}>
-                {attempt.side === 'source' ? m.auth_transfer_review_same_person() : m.auth_transfer_native_review()}
-              </Button>
-            ) : null}
-            {attempt.side === 'destination' ? (
-              <Button
-                variant="outline"
-                disabled={locked || uncertain}
-                onClick={() => {
-                  const reference = attempt.phase === 'accepted' ? attempt.reference : undefined;
-                  install({
-                    accountId: attempt.accountId,
-                    request: attempt.request,
-                    side: 'source',
-                    ...(reference ? { acceptance: reference } : {}),
-                    phase: 'approve',
-                  });
-                }}
-              >
-                {m.auth_transfer_continue_source()}
-              </Button>
-            ) : null}
             {attempt.phase !== 'accepted' &&
             attempt.phase !== 'readback' &&
             (attempt.phase !== 'execute' || recoveryReviewed) &&
             result?.kind !== 'current' &&
             result?.kind !== 'acknowledged' ? (
-              <form className="auth-login-form" method="post" action="/account-operations/approve" onSubmit={submit}>
+              <form
+                className="auth-login-form border-t pt-5"
+                method="post"
+                action="/account-operations/approve"
+                onSubmit={submit}
+              >
                 {attempt.side === 'source' ? (
                   <>
-                    <p>
-                      {acceptanceEditable
-                        ? m.auth_transfer_handoff_import_response()
-                        : m.auth_transfer_handoff_preserved()}
-                    </p>
+                    {acceptanceEditable ? (
+                      <p>{m.auth_transfer_handoff_import_response()}</p>
+                    ) : attempt.phase === 'approve' && !uncertain ? (
+                      <p>{m.auth_transfer_handoff_preserved()}</p>
+                    ) : null}
                     {fileField('acceptance')}
                     <details>
                       <NativeDisclosureSummary className="auth-disclosure">
@@ -1329,15 +1387,28 @@ export function OperatorTransferPage({
                     </details>
                   </>
                 ) : null}
+                {attempt.phase === 'approve' && nativeAdvice !== attempt.side ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={locked || Boolean(attempt.reference) || (attempt.side === 'source' && !acceptance)}
+                    onClick={reviewAttempt}
+                  >
+                    {attempt.side === 'source' ? m.auth_transfer_review_same_person() : m.auth_transfer_native_review()}
+                  </Button>
+                ) : null}
                 <Field>
                   <FieldLabel htmlFor="transfer-confirm">
                     <input
+                      ref={confirmInput}
                       id="transfer-confirm"
+                      className="size-5 shrink-0"
                       type="checkbox"
                       checked={confirmed}
                       onChange={(event) => setConfirmed(event.target.checked)}
                       disabled={
                         pending ||
+                        (attempt.side === 'source' && !acceptance) ||
                         !nativeReady ||
                         needsProof ||
                         invalidContinuation ||
@@ -1374,32 +1445,30 @@ export function OperatorTransferPage({
                 </Button>
               </form>
             ) : null}
+            {attempt.side === 'destination' ? (
+              <Button
+                variant="outline"
+                disabled={locked || uncertain}
+                onClick={() => {
+                  const reference = attempt.phase === 'accepted' ? attempt.reference : undefined;
+                  install({
+                    accountId: attempt.accountId,
+                    request: attempt.request,
+                    side: 'source',
+                    ...(reference ? { acceptance: reference } : {}),
+                    phase: 'approve',
+                  });
+                }}
+              >
+                {m.auth_transfer_continue_source()}
+              </Button>
+            ) : null}
             {attempt.phase !== 'execute' && attempt.phase !== 'readback' ? (
               <Button variant="outline" disabled={locked} onClick={() => readPage(() => readCurrent(attempt))}>
                 {m.auth_transfer_readback()}
               </Button>
             ) : null}
           </>
-        ) : null}
-        {canDisclose && current ? (
-          <div role="status">
-            <h2>{m.auth_transfer_current()}</h2>
-            <dl>
-              <dt>{m.auth_transfer_source()}</dt>
-              <dd>{current.previous.operatorAccountId}</dd>
-            </dl>
-            <details>
-              <NativeDisclosureSummary className="auth-disclosure">
-                {m.auth_transfer_handoff_technical()}
-              </NativeDisclosureSummary>
-              <dl>
-                <dt>{m.auth_transfer_version()}</dt>
-                <dd>{current.expectedVersion}</dd>
-                <dt>{m.auth_transfer_handoff_reservation()}</dt>
-                <dd>{current.previous.reservationId}</dd>
-              </dl>
-            </details>
-          </div>
         ) : null}
         <details>
           <NativeDisclosureSummary className="auth-disclosure">

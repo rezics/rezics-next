@@ -30,7 +30,11 @@ export function OperatorTransferRecoveryView({
 }) {
   if (kind === 'none') return null;
   return (
-    <section aria-labelledby="transfer-recovery-heading" className="space-y-2" role="status">
+    <section
+      aria-labelledby="transfer-recovery-heading"
+      className="space-y-2 rounded-xl bg-muted/60 p-4 text-sm leading-relaxed"
+      role="status"
+    >
       <h2 id="transfer-recovery-heading">{m.auth_transfer_recovery_heading()}</h2>
       <p>{descriptions[kind]()}</p>
       {authorityRetired ? <p>{m.auth_transfer_recovery_authority()}</p> : null}
@@ -38,12 +42,19 @@ export function OperatorTransferRecoveryView({
       {readUnavailable ? <p role="alert">{m.auth_transfer_recovery_unavailable()}</p> : null}
       {observed ? <p>{m.auth_transfer_recovery_observed()}</p> : null}
       {canReview ? (
-        <Button variant="outline" disabled={pending} aria-busy={pending} onClick={onReview}>
+        <Button
+          variant={readUnavailable || (!observed && kind !== 'destination-accepted') ? 'default' : 'outline'}
+          disabled={pending}
+          aria-busy={pending}
+          onClick={onReview}
+        >
           {readUnavailable ? m.auth_transfer_recovery_retry() : m.auth_transfer_recovery_review()}
         </Button>
       ) : null}
       <p>
-        <a href="/security">{m.auth_transfer_recovery_return()}</a>
+        <a className="inline-flex min-h-11 items-center underline underline-offset-4" href="/security">
+          {m.auth_transfer_recovery_return()}
+        </a>
       </p>
     </section>
   );

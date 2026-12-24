@@ -23,20 +23,25 @@ export function OperatorTransferReturnView({
 }) {
   if (!entries.length) return null;
   return (
-    <section aria-labelledby="transfer-return-heading" className="space-y-3">
+    <section
+      aria-labelledby="transfer-return-heading"
+      className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 border-b pb-4 text-sm"
+    >
       <h2
         id="transfer-return-heading"
         ref={focusRef}
         tabIndex={-1}
-        className="outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+        className="min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
       >
         {m.auth_transfer_return_heading()}
       </h2>
       {entries.map((entry) => (
-        <p key={entry}>{descriptions[entry]()}</p>
+        <p className="col-span-full" key={entry}>
+          {descriptions[entry]()}
+        </p>
       ))}
-      <p>{m.auth_transfer_return_separate()}</p>
-      <Button type="button" variant="outline" onClick={onDismiss}>
+      <p className="col-span-full text-muted-foreground">{m.auth_transfer_return_separate()}</p>
+      <Button className="col-start-2 row-start-1 max-w-36" type="button" variant="outline" onClick={onDismiss}>
         {m.auth_transfer_return_dismiss()}
       </Button>
     </section>

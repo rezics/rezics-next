@@ -1,3 +1,4 @@
+import { preparePrivateAuthStoryRequest } from '../../support/private-auth-request';
 import { useLayoutEffect, useState } from 'react';
 import { AuthShell } from '../../../frame';
 import { OperatorTransferPage } from '../../../routes/operators.transfer';
@@ -13,7 +14,7 @@ const owner = {
   kind: 'ready' as const,
   accountId: 'story-human',
   clientId: OPERATOR_MANAGEMENT_PROFILE.client_id,
-  scopes: ['account:manage'],
+  scopes: [...OPERATOR_MANAGEMENT_PROFILE.scope],
 };
 const saved: TransferAttempt = {
   accountId: owner.accountId,
@@ -23,9 +24,13 @@ const saved: TransferAttempt = {
   acceptance: 'story-acceptance',
   request: {
     version: 1,
-    previous: { subjectAccountId: 'story-subject', operatorAccountId: 'story-source', reservationId: 'story-slot' },
+    previous: {
+      subjectAccountId: '00000000-0000-7000-8000-000000000001',
+      operatorAccountId: '00000000-0000-7000-8000-000000000002',
+      reservationId: '00000000-0000-7000-8000-000000000003',
+    },
     expectedVersion: '12',
-    operatorAccountId: 'story-destination',
+    operatorAccountId: '00000000-0000-7000-8000-000000000004',
     sourceOperationKey: 'story-key',
   },
 };
@@ -39,11 +44,13 @@ function ReturnStory({
 }) {
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
+    const release = preparePrivateAuthStoryRequest('/operators/transfer');
     const previous = window.sessionStorage.getItem('rezics.operator-transfer.attempt');
     const fetch = globalThis.fetch;
-    storeTransferAttempt({ ...saved, side: phase === 'accepted' ? 'destination' : 'source', phase });
+    const base = { accountId: saved.accountId, request: saved.request, reference: 'story-reference' };
+    storeTransferAttempt(phase === 'accepted' ? { ...base, side: 'destination', phase } : { ...saved, phase });
     globalThis.fetch = (async (input, init) => {
-      if (String(input) === '/session')
+      if (String(input) === window.location.origin + '/session')
         return Response.json({ account_id: owner.accountId, client_id: owner.clientId, scope: owner.scopes });
       if (String(input) !== '/account-management/operators/transfer-review')
         throw new Error(`Unexpected story request: ${input}`);
@@ -61,16 +68,21 @@ function ReturnStory({
                 relation: {
                   previous: {
                     ...saved.request.previous,
-                    operatorAccountId: saved.request.operatorAccountId,
-                    reservationId: 'new-slot',
+                    operatorAccountId:
+                      phase === 'approve' ? saved.request.previous.operatorAccountId : saved.request.operatorAccountId,
+                    reservationId:
+                      phase === 'approve'
+                        ? saved.request.previous.reservationId
+                        : '00000000-0000-7000-8000-000000000005',
                   },
-                  expectedVersion: '13',
+                  expectedVersion: phase === 'approve' ? saved.request.expectedVersion : '13',
                 },
               },
       });
     }) as typeof fetch;
     setReady(true);
     return () => {
+      release();
       globalThis.fetch = fetch;
       if (previous === null) window.sessionStorage.removeItem('rezics.operator-transfer.attempt');
       else window.sessionStorage.setItem('rezics.operator-transfer.attempt', previous);
@@ -88,6 +100,7 @@ function ReturnStory({
 }
 async function review({ canvasElement }: { canvasElement: HTMLElement }) {
   const action = await waitFor(() => button(canvasElement, m.auth_transfer_recovery_review()));
+  await waitFor(() => !action.disabled);
   action.click();
 }
 
