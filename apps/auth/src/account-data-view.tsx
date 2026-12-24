@@ -16,6 +16,7 @@ import {
   LockKeyhole,
   RotateCcw,
 } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import type { DataCategory } from './account-data';
 import { accountDataMessages } from './account-data-messages';
 import { useAccountData, type AccountDataPorts } from './account-data-session';
@@ -44,6 +45,17 @@ export function AccountData(ports: AccountDataPorts) {
   const t = accountDataMessages(locale);
   const session = useAccountData(ports);
   const { page } = session;
+  const identity = useRef<HTMLElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  const retrying = useRef(false);
+  useLayoutEffect(() => {
+    if (page.kind === 'loading') return;
+    if (document.activeElement === document.body) {
+      if (page.kind === 'changed') retry.current?.focus();
+      else if (retrying.current) identity.current?.focus();
+    }
+    retrying.current = false;
+  }, [page.kind]);
   const origin = websiteOrigin(import.meta.env.PUBLIC_ORIGIN ?? 'https://rezics.com');
   return (
     <AuthPage heading={t.heading}>
@@ -58,7 +70,12 @@ export function AccountData(ports: AccountDataPorts) {
         <div className="grid items-start gap-6 lg:grid-cols-[19rem_minmax(0,1fr)] lg:gap-x-12">
           {page.kind === 'ready' ? (
             <>
-              <section aria-labelledby="account-data-identity" className="grid gap-3 rounded-2xl bg-muted/50 p-5">
+              <section
+                ref={identity}
+                tabIndex={-1}
+                aria-labelledby="account-data-identity"
+                className={authFocusClass + ' grid gap-3 rounded-2xl bg-muted/50 p-5'}
+              >
                 <h2 id="account-data-identity" className="flex items-center gap-2 text-sm font-semibold">
                   <CircleUserRound size={18} aria-hidden="true" />
                   {m.auth_account_identity_heading()}
@@ -112,7 +129,15 @@ export function AccountData(ports: AccountDataPorts) {
                     {m.auth_login_switch_account()}
                   </a>
                 ) : (
-                  <AuthButton onClick={session.refresh}>{m.auth_home_identity_retry()}</AuthButton>
+                  <AuthButton
+                    ref={retry}
+                    onClick={() => {
+                      retrying.current = true;
+                      void session.refresh();
+                    }}
+                  >
+                    {m.auth_home_identity_retry()}
+                  </AuthButton>
                 )
               }
             />
@@ -129,6 +154,9 @@ export function AccountData(ports: AccountDataPorts) {
                 <ArrowUpRight size={16} aria-hidden="true" />
               </a>
             ) : null}
+            <a className={linkClass + ' w-fit underline'} href="/privacy-contact">
+              {m.auth_privacy_contact_heading()}
+            </a>
           </aside>
         </div>
       </div>
@@ -158,13 +186,20 @@ function Files({ session, locale }: { session: Session; locale: Locale }) {
           const part = category === 'connections' ? page.next : null;
           const busy = page.pending === category;
           const outcome = page.outcomes[category];
-          const status = busy
-            ? t.pending
-            : outcome === 'limited'
-              ? m.auth_failure_rate_limited()
-              : outcome
-                ? t[outcome]
-                : null;
+          const status = busy ? (
+            t.pending
+          ) : typeof outcome === 'object' ? (
+            <>
+              <code dir="ltr" className="font-medium select-all">
+                {outcome.filename}
+              </code>
+              {t.requested}
+            </>
+          ) : outcome === 'limited' ? (
+            m.auth_failure_rate_limited()
+          ) : outcome ? (
+            t[outcome]
+          ) : null;
           return (
             <Item role="listitem" key={category} className="gap-3 py-4">
               <ItemContent className="basis-64 gap-1">
@@ -205,7 +240,7 @@ function Files({ session, locale }: { session: Session; locale: Locale }) {
                   </AuthButton>
                 ) : null}
               </div>
-              <AuthNotice className="basis-full" role={busy || outcome === 'requested' ? 'status' : 'alert'}>
+              <AuthNotice className="basis-full" role={busy || typeof outcome === 'object' ? 'status' : 'alert'}>
                 {status}
               </AuthNotice>
             </Item>

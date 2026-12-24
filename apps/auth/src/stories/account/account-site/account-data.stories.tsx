@@ -9,11 +9,17 @@ const viewer = { kind: 'ready', accountId: 'sample-account', email: 'reader@exam
 const at = '2026-12-18T10:00:00.000Z';
 
 function Example({ scenario }: { scenario: Scenario }) {
-  const ports = useMemo<AccountDataPorts>(
-    () => ({
-      identity: async () => (scenario === 'signed-out' || scenario === 'denied' ? { kind: scenario } : viewer),
+  const ports = useMemo<AccountDataPorts>(() => {
+    let accountChanged = false;
+    const other = { ...viewer, accountId: 'second-account', email: 'second.reader@example.test' };
+    return {
+      identity: async () =>
+        scenario === 'signed-out' || scenario === 'denied' ? { kind: scenario } : accountChanged ? other : viewer,
       request: async (input) => {
-        if (scenario === 'changed') return { kind: 'changed' };
+        if (scenario === 'changed' && !accountChanged) {
+          accountChanged = true;
+          return { kind: 'changed' };
+        }
         if (scenario === 'expired' && input.cursor) return { kind: 'expired' };
         const next = input.category === 'connections' && !input.cursor ? 'a'.repeat(64) : null;
         const items = {
@@ -46,7 +52,7 @@ function Example({ scenario }: { scenario: Scenario }) {
           file: {
             format: 'rezics-auth',
             version: 1,
-            account_id: viewer.accountId,
+            account_id: accountChanged ? other.accountId : viewer.accountId,
             exported_at: at,
             category: input.category,
             has_more: !!next,
@@ -56,9 +62,8 @@ function Example({ scenario }: { scenario: Scenario }) {
         });
       },
       download: () => scenario !== 'blocked',
-    }),
-    [scenario],
-  );
+    };
+  }, [scenario]);
   return (
     <AuthShell>
       <AccountData key={scenario} {...ports} />

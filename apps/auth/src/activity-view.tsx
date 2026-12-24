@@ -1,10 +1,11 @@
 import { EmptyState } from '@rezics/ui/empty-state';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { Item, ItemContent, ItemGroup, ItemMedia } from '@rezics/ui/shadcn/item';
+import { Item, ItemGroup, ItemMedia } from '@rezics/ui/shadcn/item';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import {
   ArrowLeft,
   CircleHelp,
+  CircleCheck,
   Fingerprint,
   History,
   KeyRound,
@@ -18,6 +19,7 @@ import {
   Unlink,
   type LucideIcon,
 } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import { AccountTaskLink } from './account-task-link';
 import { connectClaimMessages } from './connect-claim-messages';
 import { activityMessages } from './activity-messages';
@@ -56,6 +58,13 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
   const locale = useInterfaceLocale();
   const t = activityMessages(locale);
   const { view, pending, reload, markReviewed } = useActivity(source, review);
+  const reviewStarted = useRef(false);
+  const feedback = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (pending || !reviewStarted.current) return;
+    reviewStarted.current = false;
+    feedback.current?.focus();
+  }, [pending, view]);
   const requiresSignIn = view.kind === 'signedOut' || view.kind === 'denied';
   return (
     <AuthPage heading={t.heading}>
@@ -116,12 +125,13 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
                   <Skeleton className="h-12 w-full" />
                 </div>
               ) : view.kind === 'unavailable' || view.kind === 'changed' || view.kind === 'unconfirmed' ? (
-                <EmptyState role="alert" tone="attention" title={t[view.kind]} icon={<History />} />
+                <div tabIndex={-1} ref={feedback} className={authFocusClass}>
+                  <EmptyState role="alert" tone="attention" title={t[view.kind]} icon={<History />} />
+                </div>
               ) : view.kind === 'ready' ? (
-                <div key={view.accountId} className="grid gap-4">
-                  <div className="flex flex-wrap items-center justify-between gap-x-3 text-sm text-muted-foreground">
-                    <p>{t.description}</p>
-                    <details>
+                <div key={view.accountId} className="grid gap-3">
+                  <div className="flex flex-wrap items-center gap-x-5 text-sm text-muted-foreground">
+                    <details className="min-w-0 wrap-anywhere">
                       <NativeDisclosureSummary className="auth-disclosure">
                         {m.auth_home_account_id()}
                       </NativeDisclosureSummary>
@@ -129,12 +139,21 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
                         {view.accountId}
                       </code>
                     </details>
+                    <a
+                      className={authFocusClass + ' inline-flex min-h-11 items-center underline underline-offset-4'}
+                      href={login + '&prompt=select_account'}
+                    >
+                      {m.auth_login_switch_account()}
+                    </a>
                   </div>
+                  <p className="text-sm text-muted-foreground">{t.description}</p>
                   {view.events.length ? (
                     <>
-                      <AuthNotice role="status" id="activity-review-status" className="font-medium">
-                        {view.unreviewed ? t.unreviewed : t.reviewed}
-                      </AuthNotice>
+                      {view.unreviewed ? (
+                        <AuthNotice role="status" id="activity-review-status" className="font-medium">
+                          {t.unreviewed}
+                        </AuthNotice>
+                      ) : null}
                       <EventList events={view.events} locale={locale} />
                       {view.unreviewed && view.revision ? (
                         <AuthButton
@@ -142,11 +161,24 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
                           aria-describedby="activity-review-status"
                           disabled={pending !== null}
                           aria-busy={pending === 'review'}
-                          onClick={markReviewed}
+                          onClick={() => {
+                            reviewStarted.current = true;
+                            void markReviewed();
+                          }}
                         >
                           {t.markReviewed}
                         </AuthButton>
-                      ) : null}
+                      ) : (
+                        <AuthNotice
+                          role="status"
+                          ref={feedback}
+                          tabIndex={-1}
+                          className={authFocusClass + ' flex items-center gap-2 font-medium'}
+                        >
+                          <CircleCheck size={18} aria-hidden="true" />
+                          {t.reviewed}
+                        </AuthNotice>
+                      )}
                     </>
                   ) : (
                     <EmptyState role="status" title={t.empty} icon={<History />} />
@@ -165,38 +197,46 @@ export function SecurityActivity({ source, review }: { source?: ActivitySource; 
 function EventList({ events, locale }: { events: SecurityEvent[]; locale: Locale }) {
   const t = activityMessages(locale);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long' });
-  const time = new Intl.DateTimeFormat(locale, {
+  const clock = {
     hour: 'numeric',
     minute: '2-digit',
     second: '2-digit',
-    timeZoneName: 'short',
-  });
+  } as const;
+  const time = new Intl.DateTimeFormat(locale, clock);
+  const zonedTime = new Intl.DateTimeFormat(locale, { ...clock, timeZoneName: 'shortOffset' });
+  const zone = (at: string) =>
+    zonedTime.formatToParts(new Date(at)).find((part) => part.type === 'timeZoneName')?.value;
   const days = Map.groupBy(events, (event) => date.format(new Date(event.at)));
   return (
     <>
-      {[...days].map(([day, rows]) => (
-        <section key={day}>
-          <h2 className="border-b pb-2 text-base font-semibold tracking-tight">{day}</h2>
-          <ItemGroup className="auth-inventory-rows" aria-label={day}>
-            {rows.map(({ kind, at }, index) => {
-              const Icon = icons[kind];
-              return (
-                <Item key={index} render={<li />} size="sm" className="flex-nowrap">
-                  <ItemMedia className="text-muted-foreground">
-                    <Icon size={18} aria-hidden="true" />
-                  </ItemMedia>
-                  <ItemContent className="flex-wrap gap-x-4 sm:flex-row sm:items-baseline sm:justify-between">
-                    <span className="font-medium">{t[kind]}</span>
+      {[...days].map(([day, rows]) => {
+        // Keep both offsets beside their instants when clocks change within a day.
+        const firstZone = zone(rows[0]!.at);
+        const commonZone = rows.every((row) => zone(row.at) === firstZone) ? firstZone : null;
+        return (
+          <section key={day}>
+            <h2 className="border-b pb-2 text-base font-semibold tracking-tight">
+              {day} {commonZone && <span className="ms-2 text-sm font-normal text-muted-foreground">{commonZone}</span>}
+            </h2>
+            <ItemGroup className="auth-inventory-rows activity-day" aria-label={[day, commonZone].join(' ')}>
+              {rows.map(({ kind, at }, index) => {
+                const Icon = icons[kind];
+                return (
+                  <Item key={index} render={<li />} size="sm" className="wrap-anywhere">
                     <time dateTime={at} className="text-sm text-muted-foreground tabular-nums">
-                      {time.format(new Date(at))}
+                      {(commonZone ? time : zonedTime).format(new Date(at))}
                     </time>
-                  </ItemContent>
-                </Item>
-              );
-            })}
-          </ItemGroup>
-        </section>
-      ))}
+                    <ItemMedia className="hidden text-muted-foreground min-[360px]:flex">
+                      <Icon size={18} aria-hidden="true" />
+                    </ItemMedia>
+                    <span className="font-medium">{t[kind]}</span>
+                  </Item>
+                );
+              })}
+            </ItemGroup>
+          </section>
+        );
+      })}
     </>
   );
 }
@@ -213,7 +253,7 @@ function SecurityActions({ events }: { events: SecurityEvent[] }) {
       >
         {m.auth_security_checkup()}
       </h2>
-      <p className="text-sm/relaxed text-muted-foreground">{activityMessages().help}</p>
+      <p className="text-sm/relaxed text-muted-foreground">{activityMessages(locale).help}</p>
       <nav aria-labelledby="activity-security" className="grid gap-1">
         <AccountTaskLink href="/security#devices" icon={Laptop} title={m.auth_security_devices()} />
         <AccountTaskLink href="/security#connections" icon={Link2} title={m.auth_security_connections()} />

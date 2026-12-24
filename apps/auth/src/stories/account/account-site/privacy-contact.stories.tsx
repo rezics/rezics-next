@@ -5,14 +5,19 @@ export default {
   title: 'Account/Account Site/Privacy Contact',
   id: 'account-site-privacy-contact',
   parameters: {
-    docs: { description: { component: 'The public Auth page when the preview has no configured contact address.' } },
+    docs: { description: { component: 'Public contact destinations use reserved example addresses.' } },
   },
 };
 
-export const PublicPreview = {
-  render: () => (
-    <AuthShell>
-      <PrivacyContactContent contact={null} />
-    </AuthShell>
-  ),
-};
+function example(contact: string | null) {
+  return {
+    render: () => (
+      <AuthShell>
+        <PrivacyContactContent contact={contact} />
+      </AuthShell>
+    ),
+  };
+}
+export const PublicPreview = example(null);
+export const Email = example('mailto:privacy@example.test');
+export const Website = example('https://privacy.example.test/requests/personal-account-data-access-and-retention');
