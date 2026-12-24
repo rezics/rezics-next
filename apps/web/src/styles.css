@@ -6,16 +6,6 @@
 @source "./**/*.{ts,tsx}";
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
 
-/* Interface links are plain at rest and underline on hover and focus. Controls drawn as buttons keep their own states,
-   and links inside prose keep their underline. These rules are unlayered, so they decide over utilities in components. */
-a:not([data-slot$='button']) {
-  text-decoration-line: none;
-}
-
-a:not([data-slot$='button'], .ui-button-states, .ui-menu-row):is(:hover, :focus-visible) {
-  text-decoration-line: underline;
-}
-
 /* Inputs remain readable without iOS zoom. Use real hit areas so adjacent actions cannot overlap. */
 @media (pointer: coarse) {
   :is(main, [data-search-advanced-panel])
@@ -75,11 +65,15 @@ a:not([data-slot$='button'], .ui-button-states, .ui-menu-row):is(:hover, :focus-
     .prose,
     [data-slot='field-description'],
     [data-slot='empty-description'],
-    [data-slot='subject-sources'],
-    [data-slot='subject-creators']
+    [data-slot='subject-sources']
   )
   a:not([data-slot$='button']) {
   text-decoration-line: underline;
+}
+
+/* Contributor names are destinations alongside roles and titles. */
+[data-slot='subject-creators'] a {
+  color: var(--destination);
 }
 
 /* Only the writing surface scrolls. Keep the tools and upload recovery in normal page flow. */

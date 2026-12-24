@@ -51,8 +51,8 @@ Let readers predict the result before touching a target. Compare the same contro
 [Edition identifiers](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--edition-identifiers)
 and [Inline review](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--inline-review).
 
-- Underline a link inside a sentence, a credit or a help message at rest. Keep the line clear of the glyphs.
-  Use `text-destination` to separate a destination from surrounding facts. Avoid global anchor rules.
+- Underline links inside prose and help messages at rest. Keep the line clear of the glyphs.
+  Use `text-destination` for linked names in structured credits. Avoid global anchor rules.
 - Link a section heading with `ContentSectionTitleLink`. Its end chevron signals another destination.
   For a linked title in a table, pair weight with destination color. A selectable row uses its checkbox
   and selection state. Use the shared overlay on a whole clickable row. Keep independent actions above it.
