@@ -1,4 +1,4 @@
-import { RefreshCwIcon } from 'lucide-react';
+import { ArrowDownIcon, RefreshCwIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { QueryKey } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -11,12 +11,14 @@ import { useThreadActivityCurrent } from './current';
 /** Presentation only: the existing page reader owns admission, session retirement and refresh. */
 export function ThreadActivity({
   activity,
+  firstAnchor,
   current,
   onRetry,
   isCurrent,
   queryKey,
   publication,
 }: {
+  firstAnchor?: string | undefined;
   activity: ConversationActivityDisplay | undefined;
   current: boolean;
   onRetry: () => Promise<unknown>;
@@ -58,6 +60,33 @@ export function ThreadActivity({
     }
   }
 
+  const count = visible?.state === 'current' ? visible.count : undefined;
+  const label = count ? (
+    <>
+      <span aria-hidden={count.kind === 'lower-bound'}>
+        {m.board_thread_replies({ count: formatConversationReplyCount(count, locale) }, options)}
+      </span>
+      {count.kind === 'lower-bound' && (
+        <span className="sr-only">
+          {m.board_thread_replies_lower_bound({ count: new Intl.NumberFormat(locale).format(count.value) }, options)}
+        </span>
+      )}
+    </>
+  ) : (
+    m.thread_posts_heading()
+  );
+  const jump =
+    firstAnchor && current ? (
+      <a
+        className="ui-touch-target inline-flex items-center gap-1 rounded-sm text-base font-semibold text-foreground tabular-nums underline-offset-4 hover:underline"
+        href={`#${firstAnchor}`}
+        aria-description={m.rw_discussion_first_reply()}
+        title={m.rw_discussion_first_reply()}
+      >
+        {label}
+        <ArrowDownIcon className="size-4" aria-hidden />
+      </a>
+    ) : null;
   return (
     <div
       data-slot="thread-activity"
@@ -69,20 +98,7 @@ export function ThreadActivity({
           m.thread_activity_refreshing({}, options)
         ) : visible?.state === 'current' ? (
           <>
-            <span
-              className="text-base font-semibold text-foreground tabular-nums"
-              aria-hidden={visible.count.kind === 'lower-bound'}
-            >
-              {m.board_thread_replies({ count: formatConversationReplyCount(visible.count, locale) }, options)}
-            </span>
-            {visible.count.kind === 'lower-bound' ? (
-              <span className="sr-only">
-                {m.board_thread_replies_lower_bound(
-                  { count: new Intl.NumberFormat(locale).format(visible.count.value) },
-                  options,
-                )}
-              </span>
-            ) : null}
+            {jump ?? <span className="text-base font-semibold text-foreground tabular-nums">{label}</span>}
             {visible.lastActivityAt !== null ? (
               <time dateTime={visible.lastActivityAt} className="sr-only">
                 {m.board_thread_last_activity(
@@ -99,7 +115,10 @@ export function ThreadActivity({
             ) : null}
           </>
         ) : (
-          m.board_thread_activity_unavailable({}, options)
+          <>
+            {jump}
+            {m.board_thread_activity_unavailable({}, options)}
+          </>
         )}
       </div>
       {visible?.state !== 'current' || canRecheckPage ? (

@@ -345,7 +345,7 @@ export function OpeningPostReply({ disabled, onReply }: { disabled: boolean; onR
       onClick={onReply}
     >
       <ReplyIcon aria-hidden className="size-4" />
-      {m.thread_reply_label()}
+      <span className="@max-[21rem]/feed-actions:sr-only">{m.thread_reply_label()}</span>
     </Button>
   );
 }

@@ -73,6 +73,37 @@ export const SavePost: Story = {
     },
   },
 };
+export const VoteAndRead: Story = {
+  tags: ['interaction'],
+  args: participant,
+  play: async ({ canvasElement }) => {
+    const up = await waitFor(
+      () => {
+        const button = canvasElement.querySelector<HTMLButtonElement>(
+          '[data-slot="conversation-opening"] [data-slot="reaction-vote-button"]',
+        );
+        if (!button || button.disabled) throw new Error('Waiting for voting');
+        return button;
+      },
+      { timeout: 10000 },
+    );
+    await userEvent.click(up);
+    await waitFor(() => {
+      expect(up).toHaveAttribute('aria-pressed', 'true');
+      expect(up.closest('[data-slot="reactions"]')).toHaveAttribute('aria-busy', 'false');
+    });
+    const activity = canvasElement.querySelector<HTMLElement>('[data-slot="thread-activity"]')!;
+    await expect(activity).toHaveTextContent(m.board_thread_replies({ count: '5+' }));
+    const jump = within(activity).getByRole('link');
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() =>
+      expect(canvasElement.querySelector(`#post-${conversationDiscussionReplies[0]!.id}`)).toHaveFocus(),
+    );
+    await userEvent.click(within(canvasElement).getByRole('button', { name: m.thread_branch_return({ position: 1 }) }));
+    await expect(jump).toHaveFocus();
+  },
+};
 export const LikedRecovery: Story = {
   args: {
     ...participant,
@@ -223,7 +254,9 @@ export const AnswerReturnInteraction: Story = {
     await expect(canvasElement.querySelector('[data-slot="thread-activity"]')).toHaveTextContent(
       m.board_thread_replies({ count: new Intl.NumberFormat(getLocale()).format(questionReplies.length) }),
     );
-    const activity = canvas.getByRole('link', { name: m.thread_posts_heading() });
+    const activity = within(canvasElement.querySelector<HTMLElement>('[data-slot="thread-activity"]')!).getByRole(
+      'link',
+    );
     activity.focus();
     await userEvent.keyboard('{Enter}');
     const first = canvasElement.querySelector<HTMLElement>(`#post-${questionReplies[0]!.id}`)!;

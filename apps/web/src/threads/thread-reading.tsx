@@ -784,7 +784,7 @@ export function ThreadReading({
     ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.realm?.id ?? null })
     : undefined;
 
-  const commentHeader = (
+  const commentHeader = (firstAnchor?: string) => (
     <div
       ref={postsRegion}
       tabIndex={-1}
@@ -798,6 +798,7 @@ export function ThreadReading({
       ) : null}
       <ThreadActivity
         key={pageCallbackRevision}
+        firstAnchor={firstAnchor}
         activity={page.conversationActivity}
         publication={page}
         queryKey={activityQueryKey}
@@ -905,7 +906,7 @@ export function ThreadReading({
                 isCurrent={() => isPageCallbackCurrent() && (parentReader?.current() ?? true)}
                 hash={location.hash}
                 listRef={postList}
-                renderPost={(row, firstReply) => {
+                renderPost={(row) => {
                   const post = posts.posts[row.index]!;
                   const firstPost = post.id === thread.firstPost.id;
                   const reply =
@@ -966,7 +967,6 @@ export function ThreadReading({
                       personalReady={commandPersonalReady}
                       onChange={updatePost}
                       target={firstPost ? { kind: 'thread', id: thread.id } : { kind: 'post', id: post.id }}
-                      firstReplyAnchor={firstPost ? firstReply?.anchorId : undefined}
                       counts={firstPost ? (thread.reactions ?? {}) : 'reactions' in post ? (post.reactions ?? {}) : {}}
                       value={reactionKinds.find((kind) => kind === reactionValue) ?? null}
                       signedIn={commandSession === 'signed-in'}
@@ -1048,7 +1048,7 @@ export function ThreadReading({
               />
             ) : (
               <>
-                {commentHeader}
+                {commentHeader()}
                 <p role="status" className="py-4 text-muted-foreground">
                   {posts.next ? m.thread_reading_empty_page() : m.thread_posts_empty()}
                 </p>

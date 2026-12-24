@@ -141,7 +141,7 @@ detail. Its Storybook entry is `Feeds/Items/Reaction Bar` with the existing `pat
 feed supplies it in `ContentItem.actions`. Direct contribution votes reuse the same `ThreadReactions` controls.
 
 Replies in a thread use a flat, compact row with a labelled Reply action below the text.
-Feed cards and the opening post use 32 px pills, 16 px icons, and 12 px gaps. Upvote, score, and downvote share one pill. The comments
+Feed cards use 32 px pills, 16 px icons and 12 px gaps. Detail groups actions with 4 px gaps. Upvote, score, and downvote share one pill. The comments
 pill shows a bubble and the available numeric count. Save uses the bookmark icon. The book icon opens Library controls for a work.
 Vote, comments and Save extend their hit areas for coarse pointers. Library, watch, moderation and the composer
 retain their own controls and destinations.
@@ -163,8 +163,8 @@ Home offers vote controls for an admitted target with a native reaction projecti
 Library's Liked inventory and Rating retain their own read and write contracts.
 
 `VoteControl` delegates to `ThreadReactions` and the shared queue. Fresh feed votes reconcile by one bounded point
-read. The next queued vote starts from that readback and the controls keep their focus. A detail owner can supply
-its existing refresh callback with `settleWithRead: false`. Unknown writes retain
+read. The next queued vote starts from that readback and the controls keep their focus. Discussion detail uses
+`settleWithRead: false` and the existing queue without invalidating the page on vote acknowledgement. Unknown writes retain
 their immutable current-visit command and an explicit retry. A refused change restores the last projection and
 announces the native failure. Commands run only on user activation. A replaced source, account or token retires
 its pending vote and share feedback.
@@ -172,8 +172,8 @@ its pending vote and share feedback.
 `reply: { href, public: true }` opens the admitted conversation without sign-in, using the Replies heading
 fragment for a whole thread and the exact post destination for a feed reply. The count is a locale-formatted
 exact value or lower bound with a trailing `+`. A known zero displays `0`. An unknown count leaves the bubble
-by itself. Visible labels contain no Reply or Replies text. The opening post uses the same comments link and
-keeps its composer intent as a separate icon button. Exact replies can pass the existing composer callback.
+by itself. Visible labels contain no Reply or Replies text. On detail the count above replies owns the jump. The opening post
+keeps its own Reply button. Exact replies can pass the existing composer callback.
 
 `publicShareHref` admits the canonical link to guests. `shareUnavailable` withholds Share and its built-in
 copy action when the source has no shareable destination. The active Share control uses the browser sheet,
@@ -267,7 +267,7 @@ The title opens the full conversation.
 | Priority | Mounted caller                                                                                                     | Installed behavior and owner action                                                                                                                                                                                                                                                                              |
 | -------- | ------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1        | Home `routes/index.tsx` via `HomeFeed`; Realm Home via `RealmDiscussionFeed`                              | Both use the shared list, preview and Reaction Bar. Their comments links preserve the admitted navigation and show only the native numeric count beside the bubble.                                                                                                                                              |
-| 2        | Thread `routes/threads/$id_.$slug.tsx` via `PostReadingFrame`                                                      | The opening post uses the shared comments and vote controls, with composition using the existing reply callback. Its full document, exact revisions and rating provenance belong to the detail view.                                                                                                             |
+| 2        | Thread `routes/threads/$id_.$slug.tsx` via `PostReadingFrame`                                                      | The opening uses shared vote controls and a targeted reply callback. The reply count owns the jump. Its full document, exact revisions and rating provenance belong to the detail view.                                                                                                             |
 | 3        | Book overview and Reviews tab via `subject-review-row.tsx` and `subject-community-interactions.tsx`                | Book (#05) has installed the engagement layout with native citations and a public reply link. In `SubjectReviewBody`, `ContentPreviewDisclosure` can take the permitted teaser and admitted rich body or truncation link within the existing spoiler gate. Keep the units and scale tied to the native citation. |
 | 3        | Book Discussion tab via `subject-community-card-view.tsx` and `subject-community-interactions.tsx`                 | The Reaction Bar owns counts, selection and allowed operations. The card supplies the admitted comments destination, watch advice, and retry destination.                                                                                                                                     |
 | 4        | Public contributions via `accounts/public-profile/contributions/row.tsx`; review results via `search/discovery.ts` | Accounts owns public contribution summaries and their contextual actions. Search owns result navigation. Both can adopt the shared text preview when their rows supply an admitted expandable excerpt.                                                                                                           |

@@ -192,8 +192,11 @@ retains the filters. Changing either restarts the native cursor. A sparse page c
 Global keeps the committed rows and selection together while loading. Its anonymous page supplies at most five
 first-page pins and twenty ordinary results with one batched identity read. Ranking time belongs to Active and
 Hot. A supplied answer status identifies a question in the row. A repeated title adds no excerpt.
-Thread activity gives the public reply count once, including zero and lower bounds. The opening post's
-discussion link still jumps to the first readable reply or the conversation heading.
+Thread activity gives the public reply count once, including zero and lower bounds. The count links to the
+first readable reply in the current order and restores focus on return. When activity is withheld, keep
+the jump without a count. Opening Reply addresses the opening post. Join the conversation starts or resumes
+the page draft. A confirmed vote stays in its target's queue until a new page takes ownership. It leaves
+the conversation activity observation and unrelated reader actions current.
 
 Global, Realm and Subject discussion rows offer Save and Watch from the current reading window. The
 first personal read belongs to opening the corresponding control. Save opens the same collection picker

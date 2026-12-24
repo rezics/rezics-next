@@ -124,11 +124,11 @@ export function ConversationBranches({
   isCurrent: () => boolean;
   hash: string;
   listRef: RefObject<HTMLOListElement | null>;
-  renderPost: (row: ConversationRow, firstReply: ConversationRow | undefined) => ReactNode;
+  renderPost: (row: ConversationRow) => ReactNode;
   placeReturn?: string | undefined;
   openingPostId?: string | undefined;
   afterOpening?: ReactNode;
-  commentHeader?: ReactNode;
+  commentHeader?: (firstAnchor?: string) => ReactNode;
   acceptedPostId?: string | undefined;
   pollReturn?: string | undefined;
   subjectReturn?: string | undefined;
@@ -175,7 +175,7 @@ export function ConversationBranches({
     if (!target) return;
     const wrapper = target.closest<HTMLElement>('[data-conversation-row]');
     // On a long opening the originating answer link may be several screens below the post's start.
-    if (origin?.isConnected && wrapper?.contains(origin)) {
+    if (origin?.isConnected && listRef.current?.contains(origin)) {
       origin.scrollIntoView?.({ block: 'center' });
       origin.focus({ preventScroll: true });
     } else {
@@ -353,9 +353,10 @@ export function ConversationBranches({
     <li
       role="presentation"
       data-slot="conversation-comments"
+      onClick={(event) => follow(event, openingRow)}
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 border-t pt-2 pb-1"
     >
-      {commentHeader}
+      {commentHeader?.(first?.anchorId)}
       <div className="comment-tools">
         {readableReplies.length > 1 && findPage ? (
           <PageSort<PageOrder>
@@ -560,7 +561,7 @@ export function ConversationBranches({
                       <ol role="presentation" className="min-w-0 list-none">
                         <ConversationPostVisible.Provider value={current && !hidden}>
                           <ConversationRowControls.Provider value={opening ? null : replyControls(row)}>
-                            {renderPost(row, first)}
+                            {renderPost(row)}
                           </ConversationRowControls.Provider>
                         </ConversationPostVisible.Provider>
                       </ol>
