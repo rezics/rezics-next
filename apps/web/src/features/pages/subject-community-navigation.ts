@@ -154,6 +154,7 @@ export function followReviewLink(
   router: AnyRouter | undefined,
   resetScroll: boolean,
   event: MouseEvent<HTMLAnchorElement>,
+  navigation?: ReturnType<typeof import('./followed-reviews').reviewFilterNavigation>,
 ) {
   if (
     !router ||
@@ -168,5 +169,5 @@ export function followReviewLink(
   const href = event.currentTarget.getAttribute('href');
   if (!href) return;
   event.preventDefault();
-  return router.navigate({ href, resetScroll });
+  return router.navigate({ href, resetScroll, ...navigation });
 }

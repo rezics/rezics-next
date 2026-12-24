@@ -379,6 +379,7 @@ const people = [
 
 export const atlasShowcaseReviewer = people[1]!;
 export const harbourShowcaseReviewer = people[2]!;
+export const atlasReviewEditor = { ...people[4]!, avatar: null };
 
 export function bookReviewReaderAuthor(id: string) {
   const person = people.find((entry) => entry.id === id);

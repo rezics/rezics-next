@@ -239,7 +239,9 @@ export function useSubjectCommunityReading(input: {
     return now.state === 'signed-in' && now.observation.subject === binding.reader;
   };
 
+  const session = observationStore?.getSnapshot();
   return {
+    viewer: session?.state === 'signed-in' && session.observation.id === revision ? session.observation : null,
     signedIn: typeof revision === 'number',
     available: !binding.retired && identityMatches && environment.sourceCurrent(),
     key: String(binding.generation),

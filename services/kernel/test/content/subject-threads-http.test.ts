@@ -184,6 +184,9 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
     },
   });
   expect(empty.body).not.toHaveProperty('reviewTotal');
+  const privatePage = await get(path(readable, { place: GLOBAL_CONTEXT, kind: 'review', following: '1' }));
+  expect(privatePage.response.status).toBe(401);
+  expect(privatePage.body).not.toHaveProperty('threads');
   const countedEmpty = await get(path(readable, { place: GLOBAL_CONTEXT, kind: 'review', reviewTotal: '1' }));
   expect(countedEmpty.response.status).toBe(200);
   expect(countedEmpty.body.reviewTotal).toEqual({ state: 'exact', value: 0 });
@@ -197,6 +200,7 @@ test('subject thread listing is mounted as a subject read and conceals unknown o
     { place: GLOBAL_CONTEXT, kind: 'discussion', limit: '0' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', q: 'title' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', reviewTotal: '1' },
+    { place: GLOBAL_CONTEXT, kind: 'discussion', following: '1' },
     { place: GLOBAL_CONTEXT, kind: 'discussion', stars: '4' },
     { place: GLOBAL_CONTEXT, kind: 'review', stars: '6' },
     { place: GLOBAL_CONTEXT, kind: 'review', stars: '4.5' },

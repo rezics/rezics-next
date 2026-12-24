@@ -14,13 +14,15 @@ import { ProblemError } from '../http/problem-error.ts';
 import { readReviewConcepts } from './review-tags.ts';
 import { revisionCitations } from './review-citations.ts';
 import { assertCurrentRatingQuestionSelection, resolveRatingQuestionSelection } from './review-context-eligibility.ts';
-import { accessCheck } from './access-port.ts';
+import { accessCheck, admitGroup, readAccountDiscoverySummaries } from './access-port.ts';
 import type { AccessCheck, Actor } from '../request/access.ts';
 import { classifyUnavailability } from '../access/unavailable.ts';
 import { CommandUnavailableError } from '../command/command.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
+import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
+import { accountAgentId } from '../semantic/agents.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
@@ -59,6 +61,7 @@ export type SubjectThreadPageInput = {
   sort?: SubjectThreadSort;
   reviewQuery?: SubjectReviewQuery | undefined;
   includeReviewTotal?: true;
+  following?: true;
   cursor?: string;
   limit?: number;
 };
@@ -66,6 +69,7 @@ export type SubjectThreadPage = {
   context: SubjectThreadContext;
   sort?: SubjectThreadSort;
   reviewQuery?: SubjectReviewQuery;
+  following?: true;
   reviewTotal?: SubjectReviewTotal;
   reviewTags?: ReviewTheme[];
   selectedReviewTagName?: string;
@@ -79,6 +83,12 @@ export type SubjectThreadPage = {
 export type SubjectReviewTotal = Readonly<{ state: 'exact'; value: number } | { state: 'incomplete' }>;
 export type SubjectThreadDependencies = SubjectThreadCardDependencies &
   Pick<ContentCommandDependencies, 'realmParticipation'> & {
+    readFollowedAccounts?: (
+      pool: SubjectThreadCardDependencies['pool'],
+      actor: Actor,
+      accounts: readonly { id: string; subject: string; original?: string; kind: 'actor' | 'organization' }[],
+      deadline: number,
+    ) => Promise<ReadonlySet<string>>;
     /** Trusted service configuration, independent of authentication's wall clock. */
     cursorNow: () => number;
   };
@@ -124,6 +134,7 @@ function binding(subjectId: string, input: SubjectThreadPageInput, actor: Actor)
       viewer: actor.kind === 'account' ? actor.accountId : null,
       sort: input.sort ?? 'active',
       ...input.reviewQuery,
+      ...(input.following ? { following: true } : {}),
       ...(input.reviewQuery?.q === undefined ? {} : { reviewText: 1 }),
     },
   };
@@ -197,7 +208,7 @@ async function pageCandidates(
             input.cursor,
             partition.epoch,
             now,
-            !!input.reviewQuery,
+            !!input.reviewQuery || !!input.following,
             questionRevision,
           );
     return { partition, candidates: await readCandidateRange(client, route, subjectId, input, after, limit) };
@@ -344,6 +355,54 @@ async function currentReviewTotal(
   }
 }
 
+// Use the same reciprocal, currently readable account targets as the Follow control.
+// Never compare account IDs directly to Subject keys or infer a relationship from Realm membership.
+async function followedReviewers(dependencies: SubjectThreadDependencies, context: ReadContext, ids: string[]) {
+  const { actor, deadline } = context;
+  if (actor.kind !== 'account') throw new ProblemError('authentication_required');
+  if (!actor.scopes.includes('follow:list')) throw new ProblemError('forbidden');
+  if (!dependencies.readFollowedAccounts) throw new ProblemError('dependency_unavailable');
+  await admitGroup({
+    pool: dependencies.pool,
+    access: () => dependencies.access,
+    clock: dependencies.clock,
+    actor,
+    deadline,
+    group: 'personal_library',
+    clientAction: 'follow:list',
+  });
+  const reader = {
+    pool: dependencies.pool,
+    access: dependencies.access,
+    routeKey: dependencies.routeKey,
+    actor,
+    deadline,
+  };
+  const accounts = ids.length
+    ? await readAccountDiscoverySummaries(reader, [...new Set(ids)], { context: true })
+    : undefined;
+  const targets = [...(accounts?.values() ?? [])].flatMap((account) => {
+    const target = account?.context?.followTarget;
+    return account && target?.state === 'available'
+      ? [{ id: account.id, kind: account.accountKind, subject: target.id, original: accountAgentId(account.id) }]
+      : [];
+  });
+  if (!targets.length) return dependencies.readFollowedAccounts(dependencies.pool, actor, [], deadline);
+  // A verified account can retain follows at its original key. Require both the original
+  // and its terminal to resolve to the same currently readable account for this viewer.
+  const visible = await readCurrentSubjectSummaries(reader, [
+    ...new Set(targets.flatMap(({ subject, original }) => [subject, original])),
+  ]);
+  const admitted = targets.flatMap(({ original, subject, id, kind }) => {
+    if (visible.summaries.get(subject)?.id !== subject) return [];
+    const oldKey = original !== subject && visible.summaries.get(original)?.id === subject;
+    return [{ id, kind, subject, ...(oldKey ? { original } : {}) }];
+  });
+  const matched = await dependencies.readFollowedAccounts(dependencies.pool, actor, admitted, deadline);
+  if (matched.size) await visible.verify();
+  return matched;
+}
+
 /** Pages a bounded subject/place/kind index range and discloses every candidate before returning it. */
 export async function listSubjectThreads(
   dependencies: SubjectThreadDependencies,
@@ -364,7 +423,9 @@ export async function listSubjectThreads(
   } catch {
     throw new ProblemError('invalid_request');
   }
-  if ((reviewQuery || input.includeReviewTotal) && input.kind !== 'review') throw new ProblemError('invalid_request');
+  if ((reviewQuery || input.includeReviewTotal || input.following) && input.kind !== 'review')
+    throw new ProblemError('invalid_request');
+  if (input.following) await followedReviewers(dependencies, context, []);
 
   const now = dependencies.cursorNow();
   if (!Number.isSafeInteger(now)) throw new TypeError('Invalid content cursor');
@@ -374,7 +435,7 @@ export async function listSubjectThreads(
   // token before disclosure so it cannot be reported as a missing subject.
   if (input.cursor !== undefined) {
     const decoded = decodeCursor(dependencies.tokens, scope, input.cursor, now);
-    if (!decoded.ok) invalidCursor(!!reviewQuery);
+    if (!decoded.ok) invalidCursor(!!reviewQuery || !!input.following);
   }
   const pageContext = await prepareSubjectThreadContext(dependencies, subjectId, input.place, input.kind, context);
   const entryPage = await prepareSubjectThreadEntry(dependencies, pageContext.initial, context);
@@ -411,28 +472,42 @@ export async function listSubjectThreads(
       input.place,
       context,
     );
+    const matches = results.map(({ value }) =>
+      value && (!(reviewQuery || input.following) || matchesReview(value, reviewQuery ?? {}, selectedReviewTagName))
+        ? value
+        : null,
+    );
+    const authors = input.following
+      ? await followedReviewers(
+          dependencies,
+          context,
+          matches.flatMap((thread) => (thread ? [thread.authorId] : [])),
+        )
+      : undefined;
     for (const [index, result] of results.entries()) {
       scanned++;
       lastScanned = batch[index]!;
       anchors.push(result.anchor);
-      if (result.value && (!reviewQuery || matchesReview(result.value, reviewQuery, selectedReviewTagName)))
-        entries.push(result.value);
+      const thread = matches[index];
+      if (thread && (!authors || authors.has(thread.authorId))) entries.push(thread);
     }
   }
 
   const hasMore = scanned < candidates.candidates.length || candidates.candidates.length === rawLimit;
-  const reviewTotal = input.includeReviewTotal
-    ? await currentReviewTotal(
-        dependencies,
-        subjectId,
-        subjectRoute,
-        request,
-        context,
-        candidates,
-        entries,
-        selectedReviewTagName,
-      )
-    : undefined;
+  // The optional population pass cannot certify a viewer's Follow snapshot. Never mix in public totals or themes.
+  const reviewTotal =
+    input.includeReviewTotal && !input.following
+      ? await currentReviewTotal(
+          dependencies,
+          subjectId,
+          subjectRoute,
+          request,
+          context,
+          candidates,
+          entries,
+          selectedReviewTagName,
+        )
+      : undefined;
   const conversationActivity = await selectSubjectThreadConversationActivity(
     dependencies.pool,
     entries.map((entry) => entry.id),
@@ -485,11 +560,21 @@ export async function listSubjectThreads(
       } else finalContext = await pageContext.finish();
     },
   );
+  if (input.following) {
+    const current = await followedReviewers(
+      dependencies,
+      context,
+      composed.entries.map((thread) => thread.authorId),
+    );
+    if (composed.entries.some((thread) => !current.has(thread.authorId)))
+      throw new ProblemError('dependency_unavailable');
+  }
   anchors.push(...composed.anchors);
   return {
     context: finalContext!,
     ...(input.sort ? { sort: input.sort } : {}),
     ...(reviewQuery ? { reviewQuery } : {}),
+    ...(input.following ? { following: true as const } : {}),
     ...(selectedReviewTagName ? { selectedReviewTagName } : {}),
     ...(reviewTotal
       ? composed.entries.length === entries.length && reviewTotal.state === 'exact'

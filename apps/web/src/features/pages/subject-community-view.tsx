@@ -61,6 +61,7 @@ import { CommunityCardPresentation } from './subject-community-card-view';
 import { CommunityNativeByline, CommunityNativePresentation } from './subject-community-card-view';
 import type { VerificationConfig } from '../../report/turnstile';
 import { SubjectRatingsAndReviews } from './subject-ratings-and-reviews';
+import { FollowedReviewFilter, reviewFilterNavigation, useFollowedReviews } from './followed-reviews';
 import { ReviewThemes } from './subject-review-themes';
 import { ActiveReviewCriterion, ReviewCriteria } from './subject-review-criteria';
 import { SubjectReviewRow } from './subject-review-row';
@@ -569,10 +570,11 @@ function ReviewSearch({
     next.set('stars', String(stars));
     return queryHref(next);
   };
-  const navigate = (destination: string) => router?.navigate({ href: destination, resetScroll: !paged });
+  const navigate = (destination: string) =>
+    router?.navigate({ href: destination, resetScroll: !paged, ...reviewFilterNavigation(router) });
   const followFilter = (event: MouseEvent<HTMLAnchorElement>) => {
     const details = event.currentTarget.closest('details');
-    followReviewLink(router, !paged, event);
+    followReviewLink(router, !paged, event, reviewFilterNavigation(router));
     if (details && event.defaultPrevented) {
       details.open = false;
       details.querySelector('summary')?.focus({ preventScroll: true });
@@ -623,7 +625,11 @@ function ReviewSearch({
       if (text) query.set('q', text);
       if (key && value) query.set(key, value);
       else if (key) query.delete(key);
-      void router.navigate({ href: query.size ? `${pathname}?${query}` : pathname, resetScroll: false });
+      void router.navigate({
+        href: query.size ? `${pathname}?${query}` : pathname,
+        resetScroll: false,
+        ...reviewFilterNavigation(router),
+      });
     };
     const condition = (key: string, label: string, value?: string) => ({
       id: value ? `${key}:${value}` : key,
@@ -900,6 +906,26 @@ export function SubjectCommunityRegion({
     source?.status === 'success' &&
     source.data?.kind === 'page';
   if (!reading.available && !retainPublicRows) region = { ...region, state: 'unavailable' };
+  const publicRegion = region;
+  const following = useFollowedReviews(
+    subjectReviews &&
+      reading.available &&
+      !updatingReading &&
+      region.state === 'ready' &&
+      region.context.subjectId === subject.id
+      ? reading.viewer
+      : null,
+    region.request,
+    locale,
+    currentHref,
+    reading.key,
+    previewLimit,
+  );
+  if (following.region) {
+    // The mounted Subject request owns every shareable address. The private page owns rows only.
+    region = { ...following.region, ...(publicRegion.request ? { request: publicRegion.request } : {}) };
+    authors = following.authors ?? null;
+  }
   const viewerActionsCurrent = reading.available && (community?.reader == null || reading.privateActionsCurrent());
   if (!viewerActionsCurrent && region.state === 'ready') {
     region = {
@@ -911,6 +937,7 @@ export function SubjectCommunityRegion({
     id,
     subject.id,
     subjectReviews &&
+      !following.active &&
       reading.available &&
       !updatingReading &&
       region.state === 'ready' &&
@@ -966,10 +993,10 @@ export function SubjectCommunityRegion({
   const literary = useLiteraryReviews();
   const personal = control?.subjectId === subject.id && control.locale === locale ? control : undefined;
   const signedIn = personal ? personal.session === 'signed-in' : reading.signedIn;
-  const entry = subjectReviews ? reviewEntry(region, community?.reader, signedIn) : undefined;
+  const entry = subjectReviews ? reviewEntry(publicRegion, community?.reader, signedIn) : undefined;
   const reviewPlaceName =
-    subjectReviews && region.state === 'ready' && region.context?.place.kind === 'realm'
-      ? region.context.place.title
+    subjectReviews && publicRegion.state === 'ready' && publicRegion.context?.place.kind === 'realm'
+      ? publicRegion.context.place.title
       : undefined;
   const title = reviewPlaceName
     ? m.work_reviews_in({ place: reviewPlaceName }, options)
@@ -994,7 +1021,7 @@ export function SubjectCommunityRegion({
   const citedQuestion = threads.find((thread) => thread.card?.citation.state === 'available')?.card?.citation;
   const reviewQuestion = pageQuestion ?? (citedQuestion?.state === 'available' ? citedQuestion.question : undefined);
   const total =
-    subjectReviews && region.state === 'ready' && !region.request?.cursor
+    subjectReviews && !following.active && region.state === 'ready' && !region.request?.cursor
       ? communityWindowCount(threads.length, next, region.reviewTotal)
       : undefined;
   const count = threads.length > 0 ? total : undefined;
@@ -1017,7 +1044,7 @@ export function SubjectCommunityRegion({
         kind,
         paged,
         ...(node ? { node } : {}),
-        region,
+        region: publicRegion,
       })
     : undefined;
   const invitation = entry &&
@@ -1039,7 +1066,7 @@ export function SubjectCommunityRegion({
       </div>
     );
   const state = empty ? (next ? 'continuation' : 'empty') : region.state === 'ready' ? 'populated' : region.state;
-  const links = communityRegionLinks({ href, paged, ...(node ? { node } : {}), region });
+  const links = communityRegionLinks({ href, paged, ...(node ? { node } : {}), region: publicRegion });
   const order = region.request?.sort ?? 'active';
   const labels = {
     active: m.subject_sort_activity({}, options),
@@ -1055,7 +1082,7 @@ export function SubjectCommunityRegion({
   function followOrder(event: MouseEvent<HTMLAnchorElement>) {
     const regionId = section.current?.id;
     const destination = event.currentTarget.getAttribute('href');
-    const navigation = followReviewLink(router, !paged, event);
+    const navigation = followReviewLink(router, !paged, event, reviewFilterNavigation(router));
     if (!orderBesideFilters || !navigation || event.detail !== 0 || !regionId) return;
     // Sorting can remount the whole region before the menu returns keyboard focus.
     void navigation.then(() => {
@@ -1093,6 +1120,7 @@ export function SubjectCommunityRegion({
     />
   );
   const themes = review &&
+    !following.active &&
     reading.available &&
     !updatingReading &&
     region.state === 'ready' &&
@@ -1102,7 +1130,7 @@ export function SubjectCommunityRegion({
         region={region}
         locale={locale}
         href={links.ordered(region.request.sort ?? 'active')}
-        follow={(event) => followReviewLink(router, !paged, event)}
+        follow={(event) => followReviewLink(router, !paged, event, reviewFilterNavigation(router))}
       />
     );
   const list = (
@@ -1169,6 +1197,7 @@ export function SubjectCommunityRegion({
             </a>
           )}
           {!orderBesideFilters && orderControl}
+          <FollowedReviewFilter filter={following} locale={locale} />
         </div>
         {paged && invitation}
         {!paged && !review && questionsHref && region.state === 'ready' && (
@@ -1177,11 +1206,11 @@ export function SubjectCommunityRegion({
           </a>
         )}
       </div>
-      {subjectReviews && region.state === 'ready' ? (
+      {subjectReviews && publicRegion.state === 'ready' ? (
         <ReviewControls
           key={region.request?.reviewQuery?.q ?? ''}
           href={href}
-          region={region}
+          region={publicRegion}
           summary={article}
           themes={themes}
           question={reviewQuestion?.lifecycle?.state !== 'retired' ? reviewQuestion : undefined}
@@ -1248,9 +1277,15 @@ export function SubjectCommunityRegion({
           <p role="status" className="text-sm text-muted-foreground">
             {m.subject_community_frontier_expired({}, options)}
           </p>
-          <a data-slot="community-restart" className={actionClass} href={links.restart}>
-            {m.subject_relation_restart({}, options)}
-          </a>
+          {following.active ? (
+            <Button type="button" variant="link" onClick={() => following.load()}>
+              {m.subject_relation_restart({}, options)}
+            </Button>
+          ) : (
+            <a data-slot="community-restart" className={actionClass} href={links.restart}>
+              {m.subject_relation_restart({}, options)}
+            </a>
+          )}
         </div>
       )}
       {region.state === 'unavailable' && (
@@ -1258,9 +1293,15 @@ export function SubjectCommunityRegion({
           <p role="status" className="text-sm text-muted-foreground">
             {m.subject_section_failed({}, options)}
           </p>
-          <a data-slot="retry" className={actionClass} href={retryHref}>
-            {m.subject_section_retry({}, options)}
-          </a>
+          {following.active ? (
+            <Button type="button" variant="link" onClick={() => following.load(following.cursor)}>
+              {m.subject_section_retry({}, options)}
+            </Button>
+          ) : (
+            <a data-slot="retry" className={actionClass} href={retryHref}>
+              {m.subject_section_retry({}, options)}
+            </a>
+          )}
         </div>
       )}
       {empty && (
@@ -1268,9 +1309,9 @@ export function SubjectCommunityRegion({
           <p>
             {next
               ? m.subject_community_continue({}, options)
-              : subjectReviews && region.request?.cursor
+              : subjectReviews && (following.active ? following.cursor : region.request?.cursor)
                 ? m.subject_book_review_end({}, options)
-                : subjectReviews && region.request?.reviewQuery
+                : subjectReviews && (following.active || region.request?.reviewQuery)
                   ? m.search_no_results({}, options)
                   : review
                     ? m.subject_reviews_empty({}, options)
@@ -1396,12 +1437,22 @@ export function SubjectCommunityRegion({
           retryHref={retryHref}
         />
       )}
-      {subjectReviews && !paged && next && (
+      {following.cursor && region.state === 'ready' && (
+        <Button type="button" variant="link" onClick={() => following.load()}>
+          {m.subject_book_review_first({}, options)}
+        </Button>
+      )}
+      {following.active && next && (
+        <Button type="button" variant="link" onClick={() => following.load(next)}>
+          {m.work_reviews_more({}, options)}
+        </Button>
+      )}
+      {subjectReviews && !following.active && !paged && next && (
         <a className={actionClass} href={href} onClick={(event) => followReviewLink(router, true, event)}>
           {literary ? m.subject_book_more_reviews({}, options) : m.work_reviews_more({}, options)}
         </a>
       )}
-      {next && !compact && (
+      {next && !following.active && !compact && (
         <a
           data-slot="community-next"
           className={actionClass}

@@ -318,6 +318,25 @@ test('only public available summaries and one author batch leave the reader; cur
   expect(first.sourceKey).not.toBe(second.sourceKey);
 });
 
+test('a private review response cannot populate ordinary rows or inherit public counts', () => {
+  const request = {
+    kind: 'subjectThreads',
+    id: communitySubject.id,
+    place: GLOBAL,
+    threadKind: 'review',
+    limit: 5,
+  } as const;
+  const page = communityThreadPage('review', communitySubject, [communityThread('review')], null);
+  const following = { ...page, following: true };
+  const read = (body: unknown, scope: true | 'following') =>
+    composedCommunityRegion({ status: 200, body }, request, scope).state;
+  expect(read(following, 'following')).toBe('ready');
+  expect(read(following, true)).toBe('unavailable');
+  expect(read(page, 'following')).toBe('unavailable');
+  expect(read({ ...following, reviewTotal: { state: 'exact', value: 1 } }, 'following')).toBe('unavailable');
+  expect(read({ ...following, reviewTags: [] }, 'following')).toBe('unavailable');
+});
+
 test('native community identity uses the public identity batch: live, unknown, and deletion stay distinct', () => {
   const thread = communityThread('discussion');
   const region = composedCommunityRegion(

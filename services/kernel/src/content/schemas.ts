@@ -1430,6 +1430,7 @@ export const SubjectThreadsQuerySchema = t.Object(
     ratingQuestionId: t.Optional(ContentIdSchema),
     stars: t.Optional(t.Numeric({ minimum: 1, maximum: 5, multipleOf: 1 })),
     sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+    following: t.Optional(t.Literal('1')),
     reviewTotal: t.Optional(t.Literal('1')),
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 20, multipleOf: 1 })),
@@ -1700,6 +1701,7 @@ export function SubjectThreadsResponseSchema() {
     t.Object(
       {
         sort: SubjectThreadsQuerySchema.properties.sort,
+        following: t.Optional(t.Literal(true)),
         reviewTags: t.Optional(
           t.Array(
             t.Object(
