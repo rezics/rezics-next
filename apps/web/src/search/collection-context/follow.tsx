@@ -44,6 +44,7 @@ export function CollectionFollowControl({
         canRemove={row.actions.unfollow}
         ready={!denied && current()}
         locale={options.locale}
+        panelTarget={title}
         labelContext={`${title} (${row.targetId})`}
         onAccepted={() => {
           void refresh(true);

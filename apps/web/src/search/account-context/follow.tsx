@@ -16,6 +16,7 @@ export function AccountFollowControl({
   locale,
   write,
   rowKey,
+  title,
 }: {
   row: Extract<InferOutput<typeof collectionFollows>, { state: 'current' }>['rows'][number];
   binding: ExpectedReader;
@@ -24,12 +25,14 @@ export function AccountFollowControl({
   locale: string;
   write: (input: FollowWriteInput & ExpectedReader) => Promise<FollowWriteResult>;
   rowKey: string;
+  title: string;
 }) {
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   return (
     <div data-slot="account-follow" data-discovery-personal-row={rowKey}>
       <FollowControl
         targetId={row.targetId}
+        labelContext={title}
         initial={{ state: 'ready', following: row.following }}
         locale={options.locale}
         canFollow={row.actions.follow}

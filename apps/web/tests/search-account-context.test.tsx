@@ -166,7 +166,7 @@ test('mounted mixed Search retries original uncertain operands and permanently r
   const button = () => host.querySelector<HTMLButtonElement>('[data-slot=account-follow] button')!;
   try {
     await act(async () => render());
-    expect(host.querySelectorAll('[data-slot=account-follow] button')).toHaveLength(1);
+    expect(host.querySelectorAll('[data-slot=account-follow]')).toHaveLength(1);
     await act(async () => button().click());
     await act(async () => pending.resolve({ ok: false, reason: 'unavailable' }));
     pending = deferred();
@@ -174,6 +174,7 @@ test('mounted mixed Search retries original uncertain operands and permanently r
     expect(commands[1]).toEqual(commands[0]);
     expect(commands[0]).toMatchObject({
       targetId: subject,
+      audience: 'private',
       following: true,
       expectedReader: reader,
       expectedCredential: 'credential',
@@ -196,7 +197,7 @@ test('mounted mixed Search retries original uncertain operands and permanently r
     ]) {
       pending = deferred();
       await act(async () => button().click());
-      expect(button().disabled).toBe(true);
+      expect(button().getAttribute('aria-disabled')).toBe('true');
       const old = pending;
       await act(async () => {
         replace();

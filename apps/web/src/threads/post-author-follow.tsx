@@ -128,6 +128,7 @@ function AuthorPopover({ authorId, handle, viewerId, isCurrent }: Props) {
             <Suspense fallback={loading}>
               <FollowTargetControl
                 targetId={visible.targetId}
+                panelTarget={handle}
                 origin={{ lifetime: visible.request, isCurrent: visible.isCurrent }}
                 intentOwner={intent}
               />

@@ -257,15 +257,16 @@ test('mounted Search uses one aggregate read, native command results and termina
         <Live />
       </QueryClientProvider>,
     );
-  const button = () => host.querySelector<HTMLButtonElement>('[data-slot=collection-follow] button')!;
+  const controls = () => host.querySelectorAll('[data-slot=collection-follow]');
+  const button = (index = 0) => controls()[index]!.querySelector<HTMLButtonElement>('button')!;
   try {
     await act(async () => render());
     expect(reads).toBe(1);
-    expect(host.querySelectorAll('[data-slot=collection-follow] button')).toHaveLength(2);
+    expect(controls()).toHaveLength(2);
     expect(button().textContent).toContain('Follow');
     await act(async () => button().click());
-    expect(button().disabled).toBe(true);
-    expect(host.querySelectorAll<HTMLButtonElement>('[data-slot=collection-follow] button')[1]!.disabled).toBe(false);
+    expect(button().getAttribute('aria-disabled')).toBe('true');
+    expect(button(1).disabled).toBe(false);
     expect(host.textContent).not.toContain('Following');
     // No refresh or invented state after the first uncertain dispatch.
     await act(async () => write.resolve({ ok: false, reason: 'unavailable' }));
@@ -282,7 +283,7 @@ test('mounted Search uses one aggregate read, native command results and termina
     // Only aggregate native observation is installed, even if the command response differs.
     expect(reads).toBe(2);
     expect(button().textContent).toContain('Unfollow');
-    expect(host.querySelectorAll('[data-slot=collection-follow] button')[1]!.textContent).not.toContain('Unfollow');
+    expect(button(1).textContent).not.toContain('Unfollow');
     expect(commands).toMatchObject([
       { targetId: collection, following: true, expectedReader: reader, expectedCredential: 'credential' },
       { targetId: collection, following: true, expectedReader: reader, expectedCredential: 'credential' },
@@ -312,10 +313,7 @@ test('mounted Search uses one aggregate read, native command results and termina
     )!;
     nextReview.focus();
     await act(async () => nextReview.click());
-    const otherAction = host.querySelectorAll<HTMLButtonElement>(
-      '[data-slot=collection-follow] > [data-slot=follow-control] > button',
-    )[2]!;
-    otherAction.focus();
+    button(1).focus();
     const reviewed = bound(source);
     if (reviewed.state.status === 'ready' && reviewed.state.page.collectionFollows?.state === 'current')
       reviewed.state.page.collectionFollows.rows[0]!.following = true;

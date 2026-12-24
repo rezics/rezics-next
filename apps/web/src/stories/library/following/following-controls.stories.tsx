@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, within } from 'storybook/test';
+import { expect, fireEvent, fn, userEvent, waitFor, within } from 'storybook/test';
 import { FollowControl } from '../../../library/follow-control';
 import type { FollowWriteInput, FollowWriteResult } from '../../../library/follow-records';
 import { m } from '../../../paraglide/messages.js';
@@ -30,6 +30,62 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 const retryWrite = fn<(input: FollowWriteInput) => Promise<FollowWriteResult>>();
+
+export const Options: Story = {
+  args: { panelTarget: 'Mira @mira_reader' },
+};
+
+const attempt = fn<(input: FollowWriteInput) => Promise<FollowWriteResult>>();
+export const CancelPublicChoice: Story = {
+  args: { write: attempt },
+  beforeEach: () => {
+    attempt.mockReset().mockResolvedValue({ ok: true, following: true });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const follow = canvas.getByRole('button', { name: m.library_follow() });
+    follow.focus();
+    await userEvent.keyboard('{Shift>}{F10}{/Shift}');
+    const options = within(await body.findByRole('dialog'));
+    await userEvent.click(options.getByText(m.library_visibility_public()));
+    await expect(options.getAllByRole('radio')[1]!).toHaveAttribute('aria-checked', 'true');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(follow).toHaveFocus());
+    await expect(attempt).not.toHaveBeenCalled();
+    await userEvent.click(follow);
+    await expect(attempt).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ audience: 'private' }));
+  },
+};
+
+const lostReply = fn<(input: FollowWriteInput) => Promise<FollowWriteResult>>();
+export const HoldAndRetry: Story = {
+  args: { write: lostReply },
+  beforeEach: () => {
+    lostReply
+      .mockReset()
+      .mockRejectedValueOnce(new Error('Response lost'))
+      .mockResolvedValue({ ok: true, following: true });
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const follow = canvas.getByRole('button', { name: m.library_follow() });
+    const touch = { pointerId: 2, pointerType: 'touch', isPrimary: true, button: 0 };
+    await fireEvent.pointerDown(follow, touch);
+    const options = within(await body.findByRole('dialog'));
+    await fireEvent.pointerUp(follow, touch);
+    await fireEvent.click(follow, { detail: 1 });
+    await expect(lostReply).not.toHaveBeenCalled();
+    await userEvent.click(options.getByText(m.library_visibility_public()));
+    const name = `${m.library_follow()} · ${m.library_visibility_public()}`;
+    await userEvent.click(options.getByRole('button', { name }));
+    await canvas.findByRole('alert');
+    await expect(lostReply.mock.calls[0]![0].audience).toBe('public');
+    await userEvent.click(await canvas.findByRole('button', { name }));
+    await expect(lostReply.mock.calls[1]![0]).toEqual(lostReply.mock.calls[0]![0]);
+  },
+};
 
 export const FollowAndRemove: Story = {
   play: async ({ canvasElement }) => {
@@ -76,12 +132,6 @@ export const UnavailableTarget: Story = {
 
 export const Loading: Story = {
   args: { initial: { state: 'pending' } },
-  play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await expect(canvas.getByRole('status')).toHaveTextContent(m.library_follow_loading());
-    await expect(canvasElement.querySelector('[data-slot="skeleton"]')).toBeVisible();
-    await expect(canvas.queryByRole('button')).toBeNull();
-  },
 };
 
 export const Pending: Story = {

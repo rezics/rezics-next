@@ -77,7 +77,12 @@ function TaggedDiscussions({
             <bdi>{selected.name}</bdi>
           </h2>
         </div>
-        <FollowTargetControl key={selected.id} targetId={selected.id} disabled={!current()} />
+        <FollowTargetControl
+          key={selected.id}
+          targetId={selected.id}
+          panelTarget={selected.name}
+          disabled={!current()}
+        />
         <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-4 gap-y-2">
           <a
             className="inline-flex ui-control items-center gap-1 rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"

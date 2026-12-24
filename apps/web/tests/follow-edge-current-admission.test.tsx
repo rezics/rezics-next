@@ -438,7 +438,7 @@ test('read recovery never renews an uncertain command or replaces its original c
     await tick();
   });
   await settle(reads[1]!, page());
-  await click(m.library_follow());
+  await click(`${m.library_follow()} · ${m.library_visibility_private()}`);
   expect(writes[1]!.input).toBe(original.input);
   expect(writes[1]!.csrfToken).toBe(original.csrfToken);
   await settle(writes[1]!, { ok: true, following: true });

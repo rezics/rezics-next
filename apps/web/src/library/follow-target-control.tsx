@@ -66,6 +66,7 @@ const followOperations = ['follow.get', 'follow.put', 'follow.delete'] as const;
 /** Supplied edges retain their parent's authority; unsupplied targets use one current BASIC edge read. */
 export function FollowTargetControl({
   targetId,
+  panelTarget,
   following,
   idempotencyKey,
   menuTitle,
@@ -78,6 +79,7 @@ export function FollowTargetControl({
   intentOwner: retainedIntent,
 }: {
   targetId: string;
+  panelTarget?: string;
   following?: boolean | null;
   idempotencyKey?: string;
   menuTitle?: string;
@@ -169,6 +171,7 @@ export function FollowTargetControl({
       <FollowControl
         key={identity}
         targetId={targetId}
+        {...(panelTarget ? { panelTarget } : {})}
         initial={initial}
         readLifetime={following === undefined ? readLifetime.key : identity}
         isCurrent={isCurrent}

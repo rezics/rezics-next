@@ -15,11 +15,18 @@ change count or review grant. Account attribution and missing or mismatched rows
 
 ## Choosing who can see a follow
 
-Follow and its audience share one button group. The selector explains who can see the follow on the profile.
-Choosing an audience does not change access to the target. Follow submits the choice. Menu actions confirm it in a dialog.
-The saved default can update an untouched control. Focus, pointer down or opening the choice dialog holds the
-displayed audience until the reader selects another or the command succeeds. An uncertain retry shows the captured
-choice and resends the original command. Menu actions expose that retry beside the trigger.
+The direct Follow button submits the displayed starting audience. A lock means private. An explicit
+public default shows a globe and the word Public. A missing or unresolved preference starts private.
+Focus or pointer down holds that choice so a late preference cannot change the action under the reader.
+
+The chevron, [secondary shortcuts](../../../../../packages/ui/secondary-actions.md) and a new Follow
+from a menu open the same panel. It identifies the target when supplied, explains both audiences and
+names the chosen one on the confirmation button. Selection alone makes no change. Escape or Cancel
+discards the draft and returns to the opener. An uncertain retry shows the captured audience and
+resends the original command. Menu actions expose that retry beside the trigger.
+
+For an existing follow the direct control offers Unfollow. Its options link to Manage visibility.
+Never infer an existing audience from a new-record preference or repeat Follow to change visibility.
 Open Manage visibility in Following to filter existing
 records and change one audience without reordering or resubscribing. A hidden target can still be
 made private. A visitor gets the [public projection](../../../../../services/kernel/src/library/README.md#following-visibility)

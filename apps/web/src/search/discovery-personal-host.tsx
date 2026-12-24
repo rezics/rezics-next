@@ -496,6 +496,7 @@ export function useDiscoveryPersonalResults(input: {
         <RealmEntryControls
           key={`${value?.observation.scope.page ?? episode.id}:${hit.key.id}`}
           id={hit.key.id}
+          title={title}
           row={row}
           locale={input.locale}
           returnTo={input.returnTo}
@@ -547,7 +548,11 @@ export function useDiscoveryPersonalResults(input: {
                 unfollow: row.actions.unfollow && operationIsAdmitted('follow.delete', admitted?.admitted),
               },
             }}
-            title={title}
+            title={
+              hit.summary.kind === 'account' && hit.summary.value.handle
+                ? [hit.summary.value.displayName, `@${hit.summary.value.handle}`].filter(Boolean).join(' ')
+                : title
+            }
             reviewed={value.reviewedRow === discoveryKey(hit)}
             refresh={(suppress: boolean) => value.refresh(suppress, discoveryKey(hit))}
             rowKey={discoveryKey(hit)}
