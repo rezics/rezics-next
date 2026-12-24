@@ -1377,7 +1377,7 @@ export async function runCaptureLifecycle(options: Options, runtime: ScreenshotR
 }
 
 async function captureScreenshots(options: Options): Promise<number> {
-  if (!options.origin) return runCaptureLifecycle(options, productionRuntime);
+  if (!options.origin || process.platform !== 'linux') return runCaptureLifecycle(options, productionRuntime);
 
   // Linux abstract sockets are shared across worktrees and released even on SIGKILL.
   // Only admission is shared. Each command reads the live index and owns a fresh browser.
