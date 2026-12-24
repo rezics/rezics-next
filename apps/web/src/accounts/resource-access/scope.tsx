@@ -54,9 +54,14 @@ export function AccessScope({
         </>
       )}
       {page && (
-        <section aria-label={m.access_resource()} className="min-w-0 space-y-1">
+        <section aria-label={m.access_resource()} className="min-w-0 space-y-1 wrap-anywhere">
           <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1">
-            <h2 className="text-lg font-semibold">{resourceName(page)}</h2>
+            <div className="min-w-0">
+              <h2 className="text-lg font-semibold">{resourceName(page)}</h2>
+              <p className="text-xs text-muted-foreground">
+                {m.access_identity_resource_id()} <code className="select-all break-all">{page.resource.id}</code>
+              </p>
+            </div>
             <p className="text-sm">
               {m.access_acting_as({
                 name: identityName(page.identities.find((item) => item.id === page.authority.accountId)),

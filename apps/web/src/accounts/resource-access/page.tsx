@@ -5,12 +5,12 @@ import { PendingAccessIntent } from './pending-intent';
 import { AccessDraftStore, accessAuthority, grantReference } from './draft';
 import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { recipientRequest } from './request';
-import { OwnerTransferForm, resourceName, IdentityDetails, identityLabel } from './owner-transfer.tsx';
+import { OwnerTransferForm, resourceName, identityLabel } from './owner-transfer.tsx';
 import { realmOwnerRole, transferableOwner } from './owner-transfer.ts';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { AccessScope } from './scope';
-import { GrantList, identityName, subjectIdentity, subjectTitle, mayChangeGrant } from './grant-list';
+import { GrantList, subjectIdentity, subjectTitle, mayChangeGrant } from './grant-list';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -52,7 +52,15 @@ function canAdd(page: AccessSnapshot) {
 }
 
 function SubjectName({ subject, page }: { subject: Subject; page: AccessSnapshot }) {
-  return <>{subjectTitle(subject, subjectIdentity(page, subject))}</>;
+  const identity = subjectIdentity(page, subject);
+  return (
+    <>
+      <bdi>{subjectTitle(subject, identity)}</bdi>
+      {identity?.state === 'active' && identity.displayName && identity.handle && (
+        <bdi className="ms-2 font-normal text-muted-foreground">@{identity.handle}</bdi>
+      )}
+    </>
+  );
 }
 
 function localDate(value: string | null) {
@@ -163,7 +171,11 @@ function GrantForm({
   const [role, setRole] = useState(
     retained?.role ?? grant?.role ?? (staff ? '' : (page.roles.find((role) => role.delegable)?.id ?? '')),
   );
-  const [action, setAction] = useState(retained?.action ?? grant?.actions[0] ?? (staff ? '' : (page.actions[0] ?? '')));
+  const bundle = grant?.kind === 'direct' && grant.actions.length > 1 ? grant.actions : null;
+  const bundleLabel = bundle ? `${m.access_review_current()} (${bundle.length})` : '';
+  const [action, setAction] = useState(
+    retained?.action ?? (bundle ? 'current' : grant?.actions[0]) ?? (staff ? '' : (page.actions[0] ?? '')),
+  );
   const { recipient, handle, identity, finding, error, setError, lookup, retire, changeHandle, changeRecipient } =
     useRecipientLookup(
       io,
@@ -244,7 +256,8 @@ function GrantForm({
   if (page.actions.includes(action) && !actions.includes(action)) actions.unshift(action);
   const oldRole = grant?.kind === 'role' && grant.role === role ? grant.actions : null;
   const roleActions = selectedRole?.actions ?? oldRole ?? [];
-  const selectedActionIsAvailable = page.actions.includes(action);
+  const selectedActions = bundle && action === 'current' ? bundle : [action];
+  const selectedActionIsAvailable = selectedActions.every((item) => page.actions.includes(item));
   const currentReview = review?.signature === signature && review.advice === advice ? review : null;
 
   useLayoutEffect(() => {
@@ -280,7 +293,7 @@ function GrantForm({
         ? !canOffer(page, template)
         : kind === 'role'
           ? !page.roles.some((item) => item.id === role && item.delegable)
-          : !page.actions.includes(action))
+          : !selectedActionIsAvailable)
     ) {
       setError(m.access_form_invalid());
       return;
@@ -291,7 +304,7 @@ function GrantForm({
       kind,
       subject,
       role: kind === 'role' ? role : null,
-      actions: template ? [...template.actions] : kind === 'direct' ? [action] : [],
+      actions: template ? [...template.actions] : kind === 'direct' ? selectedActions : [],
       valid,
       ...(grant ? { previous: { role: grant.role, actions: grant.actions, valid: grant.valid } } : {}),
     };
@@ -501,6 +514,7 @@ function GrantForm({
                   <Select
                     items={[
                       { value: '', label: m.access_choose() },
+                      ...(bundle ? [{ value: 'current', label: bundleLabel }] : []),
                       ...(kind === 'role'
                         ? page.roles.map((item) => {
                             const presented = rolePresentation(item.id);
@@ -526,6 +540,7 @@ function GrantForm({
                         <SelectItem value="" disabled>
                           {m.access_choose()}
                         </SelectItem>
+                        {bundle && <SelectItem value="current">{bundleLabel}</SelectItem>}
                         {kind === 'role'
                           ? roles.map((item) => {
                               const presented = rolePresentation(item.id);
@@ -586,8 +601,11 @@ function GrantForm({
                         </details>
                       ) : null}
                     </div>
-                  ) : selectedActionIsAvailable ? (
-                    <PermissionExpansion actions={[action]} />
+                  ) : selectedActionIsAvailable || bundle ? (
+                    <>
+                      <PermissionExpansion actions={selectedActions} />
+                      {!selectedActionIsAvailable && <p>{m.access_selection_unavailable()}</p>}
+                    </>
                   ) : null}
                 </Field>
               </div>
@@ -1043,7 +1061,7 @@ function ResourceAccessEditor({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="ui-control-sm min-w-0"
+                          className="min-h-11 min-w-0"
                           disabled={!!state.pending}
                           aria-disabled={state.busy || !!state.pending}
                           onClick={(event) =>
@@ -1062,7 +1080,7 @@ function ResourceAccessEditor({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="ui-control-sm min-w-0"
+                          className="min-h-11 min-w-0"
                           disabled={!!state.pending}
                           aria-disabled={state.busy || !!state.pending}
                           onClick={(event) =>
@@ -1081,7 +1099,7 @@ function ResourceAccessEditor({
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="ui-control-sm min-w-0"
+                          className="min-h-11 min-w-0"
                           disabled={!!state.pending}
                           aria-disabled={state.busy || !!state.pending}
                           onClick={(event) =>
@@ -1133,16 +1151,19 @@ function ResourceAccessEditor({
                   <div className="space-y-1">
                     <p className="text-sm text-muted-foreground">{m.access_resource()}</p>
                     <p className="font-semibold">{resourceName(page)}</p>
+                    <code className="select-all break-all text-xs">{page.resource.id}</code>
                     <p className="text-sm">
                       {m.access_acting_as({
-                        name: identityName(page.identities.find((item) => item.id === page.authority.accountId)),
+                        name: identityLabel(page.identities.find((item) => item.id === page.authority.accountId)),
                       })}
                     </p>
+                    <code className="block select-all break-all text-xs">{page.authority.accountId}</code>
                     {page.authority.principalId && (
                       <p className="text-sm">
                         {m.access_delegated_by({
-                          name: identityName(page.identities.find((item) => item.id === page.authority.principalId)),
+                          name: identityLabel(page.identities.find((item) => item.id === page.authority.principalId)),
                         })}
+                        <code className="block select-all break-all text-xs">{page.authority.principalId}</code>
                       </p>
                     )}
                   </div>
@@ -1152,6 +1173,9 @@ function ResourceAccessEditor({
                       <SubjectName subject={removalReview.subject} page={page} />
                     </p>
                   </div>
+                  {removalReview.subject.kind !== 'active_accounts' && (
+                    <code className="block select-all break-all text-xs">{removalReview.subject.id}</code>
+                  )}
                   {removalReview.role === realmOwnerRole &&
                     removalReview.subject.kind === 'account' &&
                     removalReview.state === 'active' && (
@@ -1159,19 +1183,9 @@ function ResourceAccessEditor({
                     )}
                   <GrantContents kind={removalReview.kind} role={removalReview.role} actions={removalReview.actions} />
                   <p className="text-sm text-muted-foreground">{grantInterval(removalReview)}</p>
-                  <IdentityDetails
-                    entries={[
-                      [m.access_identity_resource_id(), page.resource.id],
-                      [m.access_identity_acting_id(), page.authority.accountId],
-                      ...(page.authority.principalId
-                        ? [[m.access_identity_principal_id(), page.authority.principalId] as const]
-                        : []),
-                      ...(removalReview.subject.kind === 'active_accounts'
-                        ? []
-                        : [[m.access_identity_subject_id(), removalReview.subject.id] as const]),
-                      [m.access_identity_valid(), removalReview.valid],
-                    ]}
-                  />
+                  <p className="text-xs text-muted-foreground">
+                    {m.access_identity_valid()} <code className="select-all break-all">{removalReview.valid}</code>
+                  </p>
                 </div>
               ) : null}
             </AccountConfirmationDialog>
