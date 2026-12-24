@@ -9,9 +9,8 @@ import { identify, type Summary, type RecordItem } from './library-store';
 import { useConversations } from './conversation-services';
 import { formats } from './bundle';
 import { Check, Choice, Pager, Warnings, toggle } from './controls';
-import { Review, type ReviewStart } from './review';
+import { Comparison, Review, type ReviewStart } from './review';
 import { WebLinks } from './providers';
-import { Compare } from './research';
 
 type Visit =
   | { type: 'review'; item: ConversationImport; start?: ReviewStart }
@@ -281,7 +280,11 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
     );
   if (visit?.type === 'compare')
     return (
-      <Compare review={(item) => open({ type: 'review', item })} items={visit.items} back={() => open(undefined)} />
+      <Comparison
+        items={visit.items}
+        back={() => open(undefined)}
+        save={async (item) => save([await identify(item)])}
+      />
     );
   return (
     <div className="stack">

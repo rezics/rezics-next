@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { documentText } from '@rezics/document';
 import type { Conversation, ConversationMessage } from '@rezics/document/conversation';
 import { conversationContext } from '@rezics/document/conversation-context';
@@ -15,11 +15,11 @@ import { useConversations } from './conversation-services';
 export function speaker(record: Conversation, message: ConversationMessage) {
   return record.participants.find((p) => p.id === message.participantId)!.displayName;
 }
-function turnLabels(record: Conversation) {
+function turnLabels(record: Conversation, sourceNumbers?: number[]) {
   return Object.fromEntries(
     record.messages.map((m, i) => [
       m.id,
-      '#' + (i + 1) + ' · ' + speaker(record, m) + ' · ' + documentText(m.body).slice(0, 46),
+      '#' + (sourceNumbers?.[i] ?? i + 1) + ' · ' + speaker(record, m) + ' · ' + documentText(m.body).slice(0, 46),
     ]),
   );
 }
@@ -60,10 +60,12 @@ export function KnowledgeCopy({ text }: { text: string }) {
 export function Context({
   record,
   current,
+  sourceNumbers,
   open,
 }: {
   record: Conversation;
   current?: string;
+  sourceNumbers?: number[];
   open?: boolean;
 }) {
   const [turn, select] = useState(current ?? record.messages.at(-1)!.id);
@@ -99,7 +101,7 @@ export function Context({
   return (
     <NativeDisclosure label="Continue in another AI" open={open}>
       <div className="stack">
-        <Choice label="Continue from" value={id} set={select} options={turnLabels(record)} />
+        <Choice label="Continue from" value={id} set={select} options={turnLabels(record, sourceNumbers)} />
         <label className="field">
           Message text budget (1–64,000 characters)
           <Input type="number" min="1" max="64000" value={budget} onChange={(e) => setBudget(Number(e.target.value))} />
@@ -130,23 +132,35 @@ export function Compare({
   items,
   back,
   review,
+  sourceNumbers,
 }: {
   items: ConversationImport[];
+  sourceNumbers?: number[];
   back: () => void;
-  review: (item: ConversationImport) => void;
+  review: (item: ConversationImport, back: () => void) => ReactNode;
 }) {
   const { download } = useConversations();
   const [problem, fail] = useState('');
   const [ids, set] = useState(() =>
-    items.map(({ conversation: c }, i) => {
+    items.map(({ conversation: c, currentId }, i) => {
       const agents = new Set(c.participants.filter((p) => p.kind === 'agent').map((p) => p.id));
       const answers = c.messages.filter((m) => agents.has(m.participantId));
-      const offset = items[0] === items[1] ? -1 - i : -1;
-      return answers.at(offset)?.id ?? c.messages.at(offset)?.id ?? c.messages.at(-1)!.id;
+      const first = answers.find((m) => m.id === currentId) ?? answers.at(-1) ?? c.messages.at(-1)!;
+      if (i === 0 || items[0] !== items[1]) return first.id;
+      const other = (message: ConversationMessage) => message.id !== first.id;
+      const sibling = first.parentId && answers.findLast((m) => other(m) && m.parentId === first.parentId);
+      return (sibling || answers.findLast(other) || c.messages.findLast(other) || first).id;
     }),
   );
   const [notes, edit] = useState('');
-  const [turns] = useState(() => items.map(({ conversation }) => turnLabels(conversation)));
+  const [copy, showCopy] = useState<ConversationImport>();
+  const [returning, setReturning] = useState(false);
+  const [turns] = useState(() => items.map(({ conversation }) => turnLabels(conversation, sourceNumbers)));
+  if (copy)
+    return review(copy, () => {
+      setReturning(true);
+      showCopy(undefined);
+    });
   const blocks = items.map(({ conversation: c }, i) => {
     const m = c.messages.find((x) => x.id === ids[i])!;
     const p = c.messages.find((x) => x.id === m.parentId);
@@ -156,7 +170,7 @@ export function Compare({
       title:
         c.title +
         ' · #' +
-        (c.messages.indexOf(m) + 1) +
+        (sourceNumbers?.[c.messages.indexOf(m)] ?? c.messages.indexOf(m) + 1) +
         ' · ' +
         speaker(c, m) +
         (m.generation?.sourceModelName ? ' · ' + m.generation.sourceModelName : ''),
@@ -177,14 +191,12 @@ export function Compare({
     markdownText(notes);
   return (
     <section className="stack">
-      <Button className="self-start" variant="ghost" onClick={back}>
+      <Button autoFocus={!returning} className="self-start" variant="ghost" onClick={back}>
         <ArrowLeft />
         Back
       </Button>
       <h1>Compare messages</h1>
-      <p>
-        Check the parent prompts before comparing answers. These are local source labels, not verified model identities.
-      </p>
+      <p>Compare each message with its own prompt. Model labels come from the source and may be unverified.</p>
       <div className="pair">
         {blocks.map(({ m, p, title }, i) => (
           <div key={i} className="stack box">
@@ -196,7 +208,7 @@ export function Compare({
             />
             <h3>{title}</h3>
             {p && (
-              <NativeDisclosure label="Parent">
+              <NativeDisclosure label="Parent message" open>
                 <pre>{documentText(p.body)}</pre>
               </NativeDisclosure>
             )}
@@ -209,16 +221,17 @@ export function Compare({
         <Textarea rows={4} value={notes} onChange={(e) => edit(e.target.value)} />
       </label>
       <Button
+        autoFocus={returning}
         onClick={() => {
           try {
             const conversation = comparison(
               blocks.map(({ m }, i) => ({ record: items[i]!.conversation, message: m })),
               notes,
             );
-            review({
+            showCopy({
               conversation,
               warnings: [
-                'Edited comparison. Each selected message keeps its own parent if available. Other context and original files are excluded.',
+                'Each message keeps its own parent when available. Other context and original files are excluded.',
               ],
             });
           } catch {

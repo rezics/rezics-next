@@ -22,9 +22,13 @@ export type Plan = {
   replacements: Array<{ find: string; replace: string }>;
 };
 export function plan(item: ConversationImport): Plan {
+  const messages = item.conversation.messages;
+  const current = messages.find((m) => m.id === item.currentId);
+  // A provider's visible path can omit other replies and their attachments.
+  const partial = current && branchIds(messages, current.id).length < messages.length;
   return {
-    scope: 'all',
-    focus: item.conversation.messages.find((m) => m.id === item.currentId)?.id ?? item.conversation.messages.at(-1)!.id,
+    scope: partial ? 'branch' : 'all',
+    focus: current?.id ?? messages.at(-1)!.id,
     chosen: new Set(),
     title: item.conversation.title,
     anonymous: false,
