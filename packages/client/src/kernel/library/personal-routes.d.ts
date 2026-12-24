@@ -8724,6 +8724,22 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                                 revision: number;
                                 startedAt: string;
                                 completedAt: string | null;
+                                presentation: Readonly<{
+                                    meaning: 'known' | 'unknown' | 'unavailable';
+                                    unitLabel?: string;
+                                    unitLabelLanguage?: string;
+                                    unitCountForms?: Readonly<{
+                                        other: string;
+                                        zero?: string;
+                                        one?: string;
+                                        two?: string;
+                                        few?: string;
+                                        many?: string;
+                                    }>;
+                                    dimension?: string;
+                                    structure: 'unverified';
+                                    recording: import("./contract/continue.ts").ContinueProgressRecording;
+                                }>;
                             } | null;
                             facts?: Record<string, ({
                                 kind: "item";

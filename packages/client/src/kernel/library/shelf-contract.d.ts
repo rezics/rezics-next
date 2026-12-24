@@ -10,7 +10,8 @@ import type { CursorResult } from '../tokens/cursor.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { Access, Actor } from '../request/access.ts';
 import type { EntryState } from './entry-model.ts';
-import type { ProgressSession } from './progress-model.ts';
+import type { LibraryProfilePin } from './profile.ts';
+import type { ProgressPresentation, ProgressSession } from './progress-model.ts';
 import type { ShelfMaintenanceCheckpoint, ShelfMaintenanceOps } from './shelf-maintenance-ops-contract.ts';
 /**
  * Types and independently implementable signatures for the private Library shelf reads. The prose contract is
@@ -30,8 +31,10 @@ export type ShelfSeek = {
     key: string;
     subjectId: string;
 };
-/** The exact BASIC per-session shape of `GET /v1/progressSessions`. No account or transaction id. */
-export type ShelfSession = Omit<ProgressSession, 'accountId' | 'transactionId'>;
+/** Ordered shelves add historical meaning after releasing the owning snapshot. Pins stay private. */
+export type ShelfSession = Omit<ProgressSession, 'accountId' | 'transactionId'> & {
+    presentation?: ProgressPresentation;
+};
 /** Existing BASIC entry fields plus the shelf additions. FULL adds `subject` at the transport layer. */
 export type ShelfEntry = {
     subjectId: string;
@@ -195,6 +198,7 @@ export interface ShelfTypeKeys {
 export declare function createShelfTypeKeys(options?: ShelfTypeKeysOptions): ShelfTypeKeys;
 /** One bounded statement set: at most `limit + 1` entry rows and one active-session probe per returned entry. */
 export type ShelfRows = {
+    sessionPins?: Map<string, LibraryProfilePin>;
     entries: ShelfEntry[];
     more: boolean;
     after?: ShelfSeek;
@@ -219,7 +223,7 @@ export interface ShelfPriorityReader {
     page(client: Client, route: number, accountId: string, query: ShelfQuery, after: ShelfSeek | null): Promise<ShelfPriorityRows>;
 }
 export interface ShelfActiveReader {
-    sessions(client: Client, route: number, accountId: string, subjectIds: readonly string[]): Promise<Map<string, ShelfSession>>;
+    sessions(client: Client, route: number, accountId: string, subjectIds: readonly string[], sessionPins?: Map<string, LibraryProfilePin>): Promise<Map<string, ShelfSession>>;
 }
 export interface ShelfPageReader {
     /** Same RR client and effective predicate as binding. Never counts/sorts beyond the bounded page. */
@@ -239,8 +243,16 @@ export interface ShelfFacetReader {
 }
 export interface ShelfReader extends ShelfPageReader, ShelfSummaryReader, ShelfFacetReader {
 }
+/** Private to one ordered HTTP response and its sequential currentness checks. */
+export type ShelfProgressObservation = {
+    pin: LibraryProfilePin | null;
+    presentation: ProgressPresentation;
+};
+export type ShelfProgressWindow = {
+    observed?: ReadonlyMap<string, ShelfProgressObservation>;
+};
 export type ShelfReads = {
-    listShelf(actor: Actor, query: unknown): Promise<ShelfPage>;
+    listShelf(actor: Actor, query: unknown, progressWindow?: ShelfProgressWindow): Promise<ShelfPage>;
     summary(actor: Actor, input: {
         type?: string;
     }): Promise<ShelfSummary>;
