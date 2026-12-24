@@ -86,14 +86,19 @@ function operation(phase: BulkOperation['phase'], counts: BulkOperation['counts'
   };
 }
 
-function outcome(state: LibraryBulkOutcome['state'], ordinal: string, subjectId: string): LibraryBulkOutcome {
+function outcome(
+  state: LibraryBulkOutcome['state'],
+  ordinal: string,
+  subjectId: string,
+  reason: LibraryBulkOutcome['reason'] = null,
+): LibraryBulkOutcome {
   return {
     ordinal,
     subjectId,
     memberId: null,
     resultingMemberId: null,
     state,
-    reason: null,
+    reason,
     deletion: null,
     memberDeletion: null,
   };
@@ -134,9 +139,9 @@ export const WorkingAdmittedOperation = fixture({
     state: 'available',
     operation: operation('applying'),
     outcomes: [
-      outcome('applied', '0', 'fixture-subject-one'),
-      outcome('pending', '1', 'fixture-subject-two'),
-      outcome('reconciling', '2', 'fixture-subject-three'),
+      outcome('applied', '0', '0192f3a0-6c1e-7b2a-9d4e-000000000001'),
+      outcome('pending', '1', '0192f3a0-6c1e-7b2a-9d4e-000000000002'),
+      outcome('reconciling', '2', '0192f3a0-6c1e-7b2a-9d4e-000000000003'),
     ],
     next: null,
   },
@@ -148,9 +153,9 @@ export const CompletedMixedResults = fixture({
     state: 'available',
     operation: operation('completed_with_errors', mixedCounts),
     outcomes: [
-      outcome('applied', '0', 'fixture-subject-one'),
-      outcome('conflict', '1', 'fixture-subject-two'),
-      outcome('failed', '2', 'fixture-subject-three'),
+      outcome('applied', '0', '0192f3a0-6c1e-7b2a-9d4e-000000000001'),
+      outcome('conflict', '1', '0192f3a0-6c1e-7b2a-9d4e-000000000002', 'missing_target'),
+      outcome('failed', '2', '0192f3a0-6c1e-7b2a-9d4e-000000000003', 'dependency_unavailable'),
     ],
     next: null,
   },
@@ -172,7 +177,7 @@ export const RetiredAddress = fixture({
   read: {
     state: 'available',
     operation: operation('completed', oneCompletedCount),
-    outcomes: [outcome('applied', '0', 'fixture-subject-one')],
+    outcomes: [outcome('applied', '0', '0192f3a0-6c1e-7b2a-9d4e-000000000001')],
     next: null,
   },
   addressOperationId: retiredAddressId,
@@ -189,7 +194,7 @@ export const PagedResults = fixture({
     state: 'available',
     operation: operation('completed', pagedCounts),
     outcomes: Array.from({ length: 20 }, (_, index) =>
-      outcome('applied', String(index), `fixture-subject-${String(index + 1).padStart(2, '0')}`),
+      outcome('applied', String(index), `0192f3a0-6c1e-7b2a-9d4e-${String(index + 1).padStart(12, '0')}`),
     ),
     next: 'native-cursor-fixture',
   },
@@ -254,11 +259,12 @@ export const MixedPageReview: Story = {
       await userEvent.click(await page.findByRole('option', { name }));
     };
     await click(m.rwmultiresult_first_issue());
-    await expect(canvas.getByText('missing_target').closest('li')).toHaveFocus();
+    await expect(canvas.getByText(m.library_bulk_recovery_reason_missing()).closest('li')).toHaveFocus();
     await click(m.rwmultiresult_window());
     await expect(canvas.getByRole('heading', { name: m.bulk_operation_results() })).toHaveFocus();
     await filter(m.library_bulk_status_denied());
     await expect(canvas.getByText(m.rwmultiresult_shown({ shown: 1, total: 20 }))).toBeVisible();
+    await userEvent.click(canvas.getByText(m.library_archive_present_item({ number: 16 })));
     await expect(canvas.getByText('denied', { selector: 'code' })).toBeVisible();
     await expect(canvas.getByText(m.rwmultiresult_no_reason())).toBeVisible();
     await click(m.rwmultiresult_reset());
@@ -268,11 +274,14 @@ export const MixedPageReview: Story = {
     await click(m.library_bulk_recovery_read_more());
     await expect(canvas.getByText(m.rwshelfoperation_read_retry())).toBeVisible();
     await expect(canvas.getAllByRole('listitem')).toHaveLength(1);
+    await expect(canvas.getByText(m.library_bulk_recovery_reason_missing())).toBeVisible();
+    await userEvent.click(canvas.getByText(m.library_archive_present_item({ number: 13 })));
     await expect(canvas.getByText('missing_target')).toBeVisible();
     await click(m.library_bulk_recovery_read_again());
     await expect(canvas.getByText(m.public_read_sparse())).toBeVisible();
     await expect(canvas.queryByRole('combobox', { name: m.rwmultiresult_filter() })).toBeNull();
     await click(m.library_bulk_recovery_read_more());
+    await userEvent.click(canvas.getByText(m.library_archive_present_item({ number: 21 })));
     await expect(canvas.getByText('0192f3a0-6c1e-7b2a-9d4e-000000000021')).toBeVisible();
     await click(m.library_window_first());
     await expect(canvas.getAllByRole('listitem')).toHaveLength(20);
@@ -293,9 +302,9 @@ function CancellationJourney() {
         state: 'available',
         operation: { ...operation(stopped ? 'cancelled' : 'applying', counts), cancelRequested: stage !== 'uncertain' },
         outcomes: [
-          outcome('applied', '0', 'fixture-subject-one'),
-          outcome(stopped ? 'cancelled' : 'pending', '1', 'fixture-subject-two'),
-          outcome(stopped ? 'applied' : 'reconciling', '2', 'fixture-subject-three'),
+          outcome('applied', '0', '0192f3a0-6c1e-7b2a-9d4e-000000000001'),
+          outcome(stopped ? 'cancelled' : 'pending', '1', '0192f3a0-6c1e-7b2a-9d4e-000000000002'),
+          outcome(stopped ? 'applied' : 'reconciling', '2', '0192f3a0-6c1e-7b2a-9d4e-000000000003'),
         ],
         next: null,
       }}
@@ -342,8 +351,8 @@ export const RemovalReport: Story = {
           next: null,
           outcomes: [
             outcome('applied', '0', '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa'),
-            outcome('conflict', '1', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb'),
-            outcome('failed', '2', '0192f3a0-6c1e-7b2a-9d4e-00000000cccc'),
+            outcome('conflict', '1', '0192f3a0-6c1e-7b2a-9d4e-00000000bbbb', 'revision_mismatch'),
+            outcome('failed', '2', '0192f3a0-6c1e-7b2a-9d4e-00000000cccc', 'dependency_unavailable'),
           ],
         }}
         readAgain={fn()}
@@ -353,6 +362,7 @@ export const RemovalReport: Story = {
   ),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByText(m.catalogue_technical_details()));
     await expect(await canvas.findByText(operationId)).toBeVisible();
     const source = canvas.getByRole('link', { name: m.library_filtered_add_source({ id: sourceId }) });
     await expect(source).toHaveAttribute('href', `/${getLocale()}/collections/${sourceId}`);

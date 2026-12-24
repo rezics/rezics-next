@@ -1,0 +1,95 @@
+import { m } from '../paraglide/messages.js';
+import type { LibraryBulkOutcome } from './bulk-operation-recovery';
+
+type OutcomeState = LibraryBulkOutcome['state'];
+
+export const stateLabels: Record<OutcomeState, () => string> = {
+  failed: m.library_bulk_recovery_outcome_failed,
+  denied: m.library_bulk_status_denied,
+  conflict: m.library_bulk_status_conflict,
+  pending: m.library_bulk_recovery_outcome_unattempted,
+  reconciling: m.library_bulk_recovery_outcome_running,
+  cancelled: m.library_bulk_status_cancelled,
+  no_effect: m.library_bulk_status_no_change,
+  applied: m.library_bulk_recovery_outcome_success,
+};
+
+export function isIssue({ state }: LibraryBulkOutcome) {
+  return state === 'failed' || state === 'denied' || state === 'conflict';
+}
+
+function reasonLabel(outcome: LibraryBulkOutcome) {
+  switch (outcome.reason) {
+    case 'revision_mismatch':
+    case 'incarnation_mismatch':
+      return m.library_bulk_recovery_reason_changed();
+    case 'missing_target':
+      return m.library_bulk_recovery_reason_missing();
+    case 'authority_lost':
+    case 'target_denied':
+      return m.library_filtered_add_authority();
+    case 'collection_full':
+      return m.library_filtered_add_full();
+    case 'invalid_subject':
+      return m.library_bulk_recovery_reason_invalid();
+    case 'dependency_unavailable':
+      return m.library_bulk_recovery_reason_dependency();
+    case 'deadline':
+    case 'execution_expired':
+      return m.library_bulk_recovery_reason_timeout();
+    case 'cancel_requested':
+      return outcome.state === 'cancelled' ? null : m.bulk_operation_cancelled();
+    case 'evidence_missing':
+      return m.library_bulk_recovery_reason_evidence();
+    default:
+      return !outcome.reason && isIssue(outcome) ? m.rwmultiresult_no_reason() : null;
+  }
+}
+
+export function itemLabel(ordinal: string) {
+  // The native position is a decimal string and survives page changes and filtering.
+  const number = /^\d+$/.test(ordinal) ? String(BigInt(ordinal) + 1n) : ordinal;
+  return m.library_archive_present_item({ number });
+}
+
+export function OperationItem({
+  outcome,
+  labelId,
+  appliedLabel,
+}: {
+  outcome: LibraryBulkOutcome;
+  labelId?: string;
+  appliedLabel?: string;
+}) {
+  const reason = reasonLabel(outcome);
+  return (
+    <details className="min-w-0 text-sm">
+      <summary className="ui-control cursor-pointer py-3" id={labelId}>
+        <span className="inline-flex w-[calc(100%-1.5rem)] items-baseline gap-3 align-top">
+          <span className="w-1/4 shrink-0 font-medium tabular-nums">{itemLabel(outcome.ordinal)}</span>
+          <span className="flex min-w-0 flex-col items-baseline gap-x-3 sm:flex-row sm:flex-wrap">
+            <span className={isIssue(outcome) ? 'font-semibold text-destructive' : 'font-medium'}>
+              {outcome.state === 'applied' && appliedLabel ? appliedLabel : stateLabels[outcome.state]()}
+            </span>
+            {reason && <span className="text-muted-foreground">{reason}</span>}
+          </span>
+        </span>
+      </summary>
+      <div className="space-y-1 pb-3 pl-4 text-muted-foreground">
+        <p>
+          {m.draft_preview_subject_id()} <code>{outcome.subjectId}</code>
+        </p>
+        {outcome.memberId && <p>{m.bulk_operation_member({ id: outcome.memberId })}</p>}
+        <p>
+          <code>ordinal={outcome.ordinal}</code> · <code>{outcome.state}</code>
+          {outcome.reason && (
+            <>
+              {' '}
+              · <code>{outcome.reason}</code>
+            </>
+          )}
+        </p>
+      </div>
+    </details>
+  );
+}

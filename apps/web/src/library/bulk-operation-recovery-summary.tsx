@@ -20,6 +20,15 @@ function actionLabel(action: string): string {
 
 export function OperationSummary({ operation, canLeave }: { operation: BulkOperation; canLeave: boolean }) {
   const { action, collectionId, selectionSource, state } = operation;
+  const knownStates = {
+    planned: m.library_state_planned,
+    in_progress: m.library_state_in_progress,
+    completed: m.library_state_completed,
+    paused: m.library_state_paused,
+    dropped: m.library_state_dropped,
+  };
+  const statusLabel =
+    state && Object.hasOwn(knownStates, state) ? knownStates[state as keyof typeof knownStates]() : null;
   const source = selectionSource?.id ?? (action === 'remove_from_collection' ? collectionId : null);
   const sourceLabel = source ? m.library_filtered_add_source({ id: source }) : null;
   return (
@@ -40,15 +49,23 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
         </dd>
       </dl>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
-        <span className="text-muted-foreground">
-          {m.bulk_operation_identity()} <code className="text-xs">{operation.id}</code>
-        </span>
         {operation.selectionKind === 'explicit' ? <span>{m.rwshelfoperation_explicit()}</span> : null}
         {action === 'set_status' && state ? (
           <span>
-            {m.library_filtered_status_state()} <code>{state}</code>
+            {m.library_bulk_recovery_requested_status()} · <strong>{statusLabel ?? state}</strong>
           </span>
         ) : null}
+        <details className="min-w-0 text-muted-foreground">
+          <summary className="ui-control-sm cursor-pointer py-2">{m.catalogue_technical_details()}</summary>
+          <p>
+            {m.bulk_operation_identity()} <code className="text-xs">{operation.id}</code>
+          </p>
+          {action === 'set_status' && state && (
+            <p>
+              {m.library_filtered_status_state()} <code>{state}</code>
+            </p>
+          )}
+        </details>
         {action === 'add_to_collection' && collectionId ? (
           <span>
             {m.bulk_operation_collection()} <code>{collectionId}</code>

@@ -152,14 +152,15 @@ test('reopened page reads without CSRF, offers explicit eligible targets, and re
     await move(m.managed_refresh(), { ...ready, page: { outcomes: [], next: null } });
     expect(reads.at(-1)!.data.cursor).toBe('replacement-next');
     const form = host.querySelector('form')!;
-    const jump = m.rwshelfoperation_restore_jump({ ordinal: '0' });
+    const jump = m.rwshelfoperation_restore_jump({ ordinal: m.library_archive_present_item({ number: 1 }) });
     const [review] = buttons(jump);
     const beforeReview = reads.length;
     expect(host.querySelector('a[href="/en/library"]')).toBeNull();
     await act(async () => review!.click());
     expect(document.activeElement?.id).toBe(review!.getAttribute('aria-controls'));
     expect(document.activeElement?.closest('section')?.querySelector('form')).toBe(form);
-    expect(document.activeElement?.textContent).toContain('one');
+    expect(document.activeElement?.textContent).toContain(m.library_archive_present_item({ number: 1 }));
+    expect(document.activeElement?.closest('section')?.querySelector('details')?.textContent).toContain('one');
     expect(reads).toHaveLength(beforeReview);
     expect(preparations).toHaveLength(1);
     expect(sends).toHaveLength(1);

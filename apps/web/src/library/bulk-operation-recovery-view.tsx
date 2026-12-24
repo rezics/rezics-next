@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { PageHeading } from '../shell/page-heading';
 import { bulkOperationUndoHref } from './bulk-operation-undo';
 import { operationAction, OperationDates, operationLayout, OperationReturn } from './bulk-operation-presentation';
+import { OperationItem, stateLabels, isIssue } from './bulk-operation-item';
 import { OperationSummary } from './bulk-operation-recovery-summary';
 import { searchWindowFocus } from '../search/search-window/focus';
 import {
@@ -35,23 +36,6 @@ type Props = {
   readFailed?: boolean;
 };
 
-type OutcomeState = LibraryBulkOutcome['state'];
-
-const stateLabels: Record<OutcomeState, () => string> = {
-  failed: m.library_bulk_recovery_outcome_failed,
-  denied: m.library_bulk_status_denied,
-  conflict: m.library_bulk_status_conflict,
-  pending: m.library_bulk_recovery_outcome_unattempted,
-  reconciling: m.library_bulk_recovery_outcome_running,
-  cancelled: m.library_bulk_status_cancelled,
-  no_effect: m.library_bulk_status_no_change,
-  applied: m.library_bulk_recovery_outcome_success,
-};
-
-function isIssue({ state }: LibraryBulkOutcome) {
-  return state === 'failed' || state === 'denied' || state === 'conflict';
-}
-
 function recordedCount(...parts: Array<number | null | undefined>) {
   let total = 0;
   for (const part of parts) {
@@ -62,12 +46,12 @@ function recordedCount(...parts: Array<number | null | undefined>) {
 }
 
 function OutcomePage({ outcomes, focusOwner }: { outcomes: LibraryBulkOutcome[]; focusOwner: string }) {
-  const [status, setStatus] = useState<OutcomeState | 'all'>('all');
+  const [status, setStatus] = useState<LibraryBulkOutcome['state'] | 'all'>('all');
   const trigger = useRef<HTMLButtonElement>(null);
   const issue = useRef<HTMLLIElement>(null);
   // Replacing a page clears the local filter. A failed read retains the same admitted rows.
   useLayoutEffect(() => setStatus('all'), [focusOwner, outcomes]);
-  const counts = new Map<OutcomeState, number>();
+  const counts = new Map<LibraryBulkOutcome['state'], number>();
   for (const { state } of outcomes) counts.set(state, (counts.get(state) ?? 0) + 1);
   const states = [...counts].map(([value, count]) => ({
     value,
@@ -137,22 +121,9 @@ function OutcomePage({ outcomes, focusOwner }: { outcomes: LibraryBulkOutcome[];
             key={outcome.ordinal}
             ref={outcome === firstIssue ? issue : null}
             tabIndex={outcome === firstIssue ? -1 : undefined}
-            className="grid min-w-0 scroll-mt-24 grid-cols-[2.5rem_minmax(0,1fr)] gap-x-3 gap-y-1 py-3 focus-visible:outline-2 sm:grid-cols-[3rem_minmax(0,1fr)_minmax(0,0.55fr)]"
+            className="min-w-0 scroll-mt-24 focus-visible:outline-2"
           >
-            <span className="text-sm text-muted-foreground tabular-nums">{outcome.ordinal}</span>
-            <code className="text-sm">{outcome.subjectId}</code>
-            <div className="col-start-2 min-w-0 text-sm sm:col-start-3">
-              <span className={isIssue(outcome) ? 'font-semibold text-destructive' : 'font-medium'}>
-                {stateLabels[outcome.state]()}
-              </span>
-              <code className="ml-2 text-xs text-muted-foreground">{outcome.state}</code>
-              {outcome.memberId ? (
-                <p className="text-muted-foreground">{m.bulk_operation_member({ id: outcome.memberId })}</p>
-              ) : null}
-              {outcome.reason || isIssue(outcome) ? (
-                <p className="text-muted-foreground">{outcome.reason || m.rwmultiresult_no_reason()}</p>
-              ) : null}
-            </div>
+            <OperationItem outcome={outcome} />
           </li>
         ))}
       </ol>
