@@ -187,7 +187,9 @@ export function InboxNoticeDetailView({
             ) : null}
             {reason ? (
               <section className="max-w-prose text-sm">
-                <h2 className="font-semibold">{m.inbox_notice_reason_heading()}</h2>
+                <h2 className="font-semibold">
+                  {reason.preference ? m.inbox_notification_preferences() : m.inbox_notice_reason_heading()}
+                </h2>
                 <div className="mt-1 leading-relaxed text-muted-foreground">
                   <InboxNoticeReason reason={reason} />
                 </div>

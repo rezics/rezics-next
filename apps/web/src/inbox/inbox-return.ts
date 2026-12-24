@@ -57,11 +57,17 @@ function routePath(pathname: string) {
   return pathname.replace(localePrefix, '').replace(/\/$/, '') || '/';
 }
 
-function historyKey(location: ReturnLocation | undefined): string | null {
+function entryKey(location: ReturnLocation | undefined): string | null {
   if (!location?.state || typeof location.state !== 'object') return null;
   const state = location.state as { key?: unknown; __TSR_key?: unknown };
   const key = typeof state.key === 'string' ? state.key : state.__TSR_key;
-  if (typeof key === 'string' && key.length > 0) return key;
+  return typeof key === 'string' && key.length > 0 ? key : null;
+}
+
+function historyKey(location: ReturnLocation | undefined): string | null {
+  if (!location?.state || typeof location.state !== 'object') return null;
+  const key = entryKey(location);
+  if (key) return key;
   return typeof location.href === 'string' && location.href.length > 0 ? location.href : null;
 }
 
@@ -82,7 +88,10 @@ function clear(slot: ReturnSlot, id?: string) {
 }
 
 /** Keep one private, same-tab return receipt; it never enters a URL or persistent browser store. */
-export function armInboxReturn(routerObject: object, input: Omit<InboxReturnReceipt, 'id' | 'phase' | 'intentVersion'>) {
+export function armInboxReturn(
+  routerObject: object,
+  input: Omit<InboxReturnReceipt, 'id' | 'phase' | 'intentVersion'>,
+) {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   const router = routerObject as ReturnRouter;
   const slot = slotFor(routerObject);
@@ -98,6 +107,9 @@ export function armInboxReturn(routerObject: object, input: Omit<InboxReturnRece
     slot.intentVersion += 1;
   };
   for (const event of intentEvents) document.addEventListener(event, slot.onIntent, { capture: true, passive: true });
+  // A source or preference can open one level below Details. Only the same
+  // history entry can resume that visit, even if another notice has the same URL.
+  let detailKey: string | null = null;
   slot.stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
     const current = slot.receipt;
     if (!current) return;
@@ -117,6 +129,22 @@ export function armInboxReturn(routerObject: object, input: Omit<InboxReturnRece
       return;
     }
     if (current.phase === 'departed') {
+      if (current.source === 'detail' && current.owner.isCurrent()) {
+        if (detailKey !== null) {
+          if (routePath(toLocation.pathname) !== '/inbox/notice' || entryKey(toLocation) !== detailKey)
+            clear(slot, current.id);
+          detailKey = null;
+          return;
+        }
+        if (
+          fromLocation &&
+          routePath(fromLocation.pathname) === '/inbox/notice' &&
+          !['/inbox', '/inbox/notice'].includes(routePath(toLocation.pathname))
+        ) {
+          detailKey = entryKey(fromLocation);
+          if (detailKey !== null) return;
+        }
+      }
       if (
         routePath(toLocation.pathname) === '/inbox' &&
         historyKey(toLocation) === current.historyKey &&

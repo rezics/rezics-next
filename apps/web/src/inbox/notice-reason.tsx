@@ -63,9 +63,9 @@ export function inboxNoticeReason(
 export function InboxNoticeReason({ reason, children }: { reason: NoticeReason; children?: ReactNode }) {
   return (
     <div className="min-w-0 wrap-anywhere">
-      <p>{reason.text}</p>
+      {reason.preference ? null : <p>{reason.text}</p>}
       {reason.preference || children ? (
-        <div className="mt-1 flex min-w-0 flex-wrap items-start gap-x-3 text-foreground">
+        <div className="flex min-w-0 flex-wrap items-start gap-x-3 text-foreground">
           {reason.preference ? (
             <a
               href={reason.preference.href}

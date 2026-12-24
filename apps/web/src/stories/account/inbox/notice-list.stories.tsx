@@ -1,3 +1,5 @@
+import { recordedReply } from '../../../kernel/fake/notifications';
+import recordedThread from '../../../kernel/recorded/thread.json';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -292,9 +294,10 @@ export const NativeRows: Story = {
     const list = within(await view.findByRole('list', { name: m.inbox_heading() }));
     await expect(list.getAllByRole('listitem')).toHaveLength(3);
     const first = list.getByRole('link', { name: /A useful update summary/ });
+    const { id, title } = recordedThread.thread;
     await expect(first).toHaveAttribute(
       'href',
-      `/${getLocale()}/threads/01a17a3b-0884-721b-91ef-d7ffd7bb58f1/current-discussion?post=01a17a3b-0884-721b-91ef-d7ffd7bb58f2#post-01a17a3b-0884-721b-91ef-d7ffd7bb58f2`,
+      inboxContent.threadHref(getLocale(), { id, title, postId: recordedReply.id }),
     );
     view.getByRole('button', { name: m.inbox_triage_mark() }).focus();
     await userEvent.tab();

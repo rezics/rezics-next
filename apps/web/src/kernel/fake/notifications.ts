@@ -2,6 +2,8 @@ import { fromPlainText } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules.ts';
 import { INBOX_PAGE_SIZE } from '../../inbox/inbox-work';
 import type { ReporterStatus } from '../../moderation/reporter-status-model';
+import recordedAccounts from '../recorded/accounts.json';
+import recordedPosts from '../recorded/thread-posts.json';
 import recordedThread from '../recorded/thread.json';
 
 function storyFixture(request: Request): string | null {
@@ -29,11 +31,12 @@ const ownReport: ReporterStatus = {
   targetAvailability: 'available',
 };
 function availableActor(accountId: string) {
+  const actor = recordedAccounts.accounts.find((account) => account.id === accountId);
   return {
     state: 'available' as const,
     accountId,
-    displayName: 'Momo',
-    handle: 'momo',
+    displayName: actor?.displayName ?? 'Momo',
+    handle: actor?.handle ?? 'momo',
     avatar: null,
     avatarUrl: null,
     automated: false,
@@ -151,15 +154,21 @@ const largeInboxRows = Array.from(
 );
 const largeInboxUnread = largeInboxRows.filter((row) => row.unread);
 
+export const recordedReply = recordedPosts.posts.find((post) => post.parentId === recordedThread.thread.firstPost.id)!;
+const replyTarget = {
+  actorId: recordedReply.authorId,
+  threadId: recordedReply.threadId,
+  threadTitle: recordedThread.thread.title,
+  postId: recordedReply.id,
+};
+
 const fixtureRows = {
   mixed: [
     {
       id: '01a17a3b-0884-721b-91ef-d7ffd7bb5801',
       kind: 'reply' as const,
       createdAt: '2026-10-29T09:45:00.000Z',
-      actorId: storyActor,
-      threadId: storyThread,
-      postId: storyPost,
+      ...replyTarget,
       decisionId: null,
       reportId: null,
       unread: true,
@@ -265,9 +274,7 @@ const fixtureRows = {
       id: '01a17a3b-0884-721b-91ef-d7ffd7bb5806',
       kind: 'reply' as const,
       createdAt: '2026-10-29T09:45:00.000Z',
-      actorId: storyActor,
-      threadId: storyThread,
-      postId: storyPost,
+      ...replyTarget,
       decisionId: null,
       reportId: null,
       unread: true,
@@ -369,15 +376,20 @@ const list: FakeRoute = {
           retryable: true,
           request_id: 'story-inbox-count-observation',
         };
-      return fixture === 'many' || fixture === 'mixed' || fixture === 'large-inbox'
+      const count =
+        fixture === 'large-inbox'
+          ? largeInboxUnread.length
+          : fixture === 'many'
+            ? 100
+            : fixture === 'withheld-watch'
+              ? 2
+              : fixture && Object.hasOwn(fixtureRows, fixture)
+                ? fixtureRows[fixture as keyof typeof fixtureRows].filter((item) => item.unread).length
+                : undefined;
+      return count !== undefined
         ? {
             status: 200,
-            count:
-              fixture === 'large-inbox'
-                ? largeInboxUnread.length
-                : fixture === 'mixed'
-                  ? fixtureRows.mixed.filter((item) => item.unread).length
-                  : 100,
+            count,
             capped: false,
             basis: 'current-visible-unread',
             witness: { kind: 'current-disclosure', at: '2026-11-04T00:00:00.000Z' },
@@ -523,6 +535,11 @@ const list: FakeRoute = {
 };
 
 const storyTargets: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/threads/${recordedReply.threadId}/posts/${recordedReply.id}/location`,
+    story: () => ({ status: 200, cursor: null }),
+  },
   {
     method: 'GET',
     path: new RegExp(`^/v1/posts/${storyPost}$`),
