@@ -6,12 +6,19 @@ export interface SavedClip extends Clipping {
   note: string;
   tags: string;
   subjectId: string;
+  // Recognition cue from the suggestion the reader chose. Only subjectId determines a destination.
+  subjectHint?: string;
 }
 
+export const clipPageSize = 20;
+
 export interface Entry {
+  matchedNote: boolean;
   id: string;
   title: string;
   site: string;
+  mode: Clipping['mode'];
+  subjectHint?: string;
   captured: string;
   passage: string;
   tags: string;
@@ -86,20 +93,33 @@ export function updateClip(clip: SavedClip, remove = false) {
 }
 
 export function matchingEntry(item: SavedClip, term: string): Entry | undefined {
-  const { id, title, site, captured, tags } = item;
+  const { id, title, site, captured, tags, mode, subjectHint } = item;
+  const matchedNote = !!term && item.note.toLowerCase().includes(term);
   if (
     !term ||
-    [title, site, tags, item.url, item.note, item.quote?.exact ?? '', item.markdown, item.author].some((value) =>
-      value.toLowerCase().includes(term),
-    )
+    matchedNote ||
+    [
+      title,
+      site,
+      tags,
+      item.url,
+      item.quote?.exact ?? '',
+      item.markdown,
+      item.author,
+      subjectHint ?? '',
+      item.subjectId,
+    ].some((value) => value.toLowerCase().includes(term))
   )
     return {
       id,
       title,
       site: site.trim() || new URL(item.url).host,
       captured,
+      mode,
+      subjectHint,
+      matchedNote,
       tags,
-      passage: item.quote?.exact.slice(0, 126) ?? '',
+      passage: item.quote ? item.quote.exact.slice(0, 126) + (item.quote.exact.length > 126 ? '…' : '') : '',
     };
 }
 
@@ -115,7 +135,7 @@ export function listClips(query: string, start: number) {
       const item = row.value as SavedClip;
       const entry = matchingEntry(item, term);
       if (entry && offset++ >= start) {
-        if (entries.length === 20) return done({ entries, more: true });
+        if (entries.length === clipPageSize) return done({ entries, more: true });
         entries.push(entry);
       }
       row.continue();

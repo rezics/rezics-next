@@ -76,6 +76,7 @@ export const annotated: SavedClip = {
   note: 'Compare the two harbor clocks with the first chapter of Tides. Which station did the artist use?',
   tags: 'Field notes, navigation',
   subjectId: geography.id,
+  subjectHint: geography.label + ' · ' + geography.details,
 };
 
 export const saved: SavedClip[] = [
@@ -140,4 +141,21 @@ export const discussions: [DiscussionPage, DiscussionPage] = [
     ],
     next: null,
   },
+];
+
+// A set of daily field observations pushes the reference passage onto the next page of a filtered search.
+export const fieldJournal: SavedClip[] = [
+  ...Array.from({ length: 21 }, (_, day) => ({
+    ...clip(
+      { ...reading(wiki), title: 'North pier tide log', site: 'Coast survey', author: 'Mina Park', published: '' },
+      'https://survey.example/north-pier/' + (day + 1),
+      new Date(Date.UTC(2026, 5, day + 1, 8)).toISOString(),
+    ),
+    id: 'north-pier-' + day,
+    revision: 1,
+    tags: 'Field notes',
+    note: '',
+    subjectId: '',
+  })),
+  ...saved,
 ];

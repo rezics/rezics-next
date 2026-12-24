@@ -18,7 +18,7 @@
 }
 .clipper mark {
   background: var(--wash);
-  color: var(--accent);
+  color: var(--primary);
 }
 .clipper textarea {
   max-height: 40vh;
@@ -26,11 +26,11 @@
 }
 .clipper .clip-subtle {
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .clipper .clip-passage {
   background: var(--wash);
-  border-inline-start: 3px solid var(--accent);
+  border-inline-start: 3px solid var(--primary);
   padding: 12px 16px;
   border-radius: 0 12px 12px 0;
   max-height: 42vh;
@@ -52,19 +52,19 @@
 .clipper .clip-choice span {
   display: block;
   font-size: 12px;
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 .clipper .clip-choice a:hover strong {
   text-decoration: underline;
 }
 .clipper .clip-status {
+  margin-block-start: -8px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--line);
   position: sticky;
   top: 0;
   background: var(--surface);
   z-index: 1;
-}
-.clipper .clip-status:empty {
-  display: none;
 }
 .clipper .clip-status p {
   padding-block: 8px;
@@ -73,4 +73,78 @@
   width: 14px;
   height: 14px;
   flex-shrink: 0;
+}
+
+.clipper .listing .clip-action {
+  gap: 12px;
+  padding-block: 12px;
+}
+.clipper .listing .clip-action svg,
+.clipper .clip-saved {
+  color: var(--primary);
+}
+.clipper .clip-action[data-preferred='true'] {
+  background: var(--wash);
+}
+.clipper .clip-action small,
+.clipper .clip-summary small {
+  font-weight: 500;
+}
+.clipper .clip-excerpt {
+  display: block;
+  margin-block-start: 6px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.clipper .clip-saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.clipper .clip-editor :is(a, button, input, textarea, summary) {
+  scroll-margin-block-start: 80px;
+}
+.clipper .clip-source {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.clipper .clip-source svg {
+  display: inline;
+}
+.clipper .clip-find {
+  padding-top: 8px;
+  gap: 16px;
+}
+.clipper .clip-find details {
+  border: 0;
+}
+.clipper .clip-find details[open] {
+  flex-basis: 100%;
+}
+.clipper .clip-sections > details:last-of-type {
+  border-bottom: 1px solid var(--line);
+}
+.clipper .clip-sections > small {
+  padding-block-start: 6px;
+}
+.clipper .clip-sections > details {
+  scroll-margin-block-start: 80px;
+}
+.clipper .clip-sections > details[open] + small {
+  display: none;
+}
+.clipper .clip-destinations {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(134px, 100%), 1fr));
+  gap: 8px;
+}
+.clipper .clip-destinations a {
+  font-size: 13px;
+  white-space: normal;
+  height: auto;
+  min-height: 36px;
+  padding: 6px 8px;
+  text-align: center;
 }

@@ -81,17 +81,23 @@ use the pinned message or passage link from the public reader.
 
 ## Clip the web and return
 
-Open Connect on the intended page. Preview a selection, article, citation or site template.
-Check the source URL, quote and proposed metadata. A saved clip and its annotation are private
-to this browser profile. Markdown shares the note only on request. **Find passage** rechecks
-the address and quote. Context helps distinguish repeated passages. Ambiguity leaves the page
-unchanged. See [capture and templates](../packages/web-clipper/README.md).
+Open Connect on the intended page and choose **Web clipper → New clip**. Highlight text on
+the page and choose **Selected passage**, or preview an article, citation or site template.
+A context menu request selects the next action. An open clip stays in place until you close it.
+Check the source address and words, edit the citation or add a private annotation. **Save on
+device** keeps them in this browser profile. **Saved clips** returns to that entry.
+Search **Saved** by title, source, passage, note, tag or linked Subject. **Find passage**
+rechecks the address and quote. Context helps distinguish repeated passages. Ambiguity leaves
+the page unchanged. Use **Copy, share or download** to review Markdown and choose whether to
+include your annotation. See [capture and templates](../packages/web-clipper/README.md).
 
 Use **Web clipper → Subjects → Use this page** to propose a query from the Google Search
-address, first recognized work identifier or title. You can also choose a clue on a clip.
+address, first recognized work identifier or title. Use **Link a Subject** to choose a clue on
+a clip. Verify the work and edition before linking. Saving the clip keeps the Subject ID and
+the identifying text you chose for offline recognition. The ID controls where links open.
 **Search this device** looks for saved conversation titles, sources, notes and clips without a
-network request. **Look up** sends the reviewed query to REZICS. Confirm the Subject and edition before following a link to Library, Knowledge,
-the general forum or a Realm. The destination applies its own access rules. Choose **Read
+network request. **Look up** sends the reviewed query to REZICS. Links to Library, Knowledge,
+the general forum or a Realm leave the clip on your device. Each destination applies its own access rules. Choose **Read
 public discussions** to read one anonymous Subject page at a time. A short quotation followed
 by its source address can offer **Find quoted passage**. Matching happens on the device. The
 server receives the Subject, publication place and optional cursor. It never needs the visited URL.

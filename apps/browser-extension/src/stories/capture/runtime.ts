@@ -1,5 +1,5 @@
 import type { ClipTemplate } from '@rezics/web-clipper';
-import { matchingEntry, type SavedClip } from '../../capture/saved';
+import { clipPageSize, matchingEntry, type SavedClip } from '../../capture/saved';
 import type { CaptureServices } from '../../capture/services';
 import { annotated, discussions, saved, subjects, template } from './fixtures';
 import { createTab } from './tab';
@@ -29,7 +29,7 @@ export function createCapture(record: (message: string) => void, options: Option
       const results = [...clips.values()]
         .sort((a, b) => b.captured.localeCompare(a.captured))
         .flatMap((clip) => matchingEntry(clip, term) ?? []);
-      return { entries: results.slice(start, start + 20), more: results.length > start + 20 };
+      return { entries: results.slice(start, start + clipPageSize), more: results.length > start + clipPageSize };
     },
     async getClip(id) {
       const item = clips.get(id);
@@ -42,7 +42,6 @@ export function createCapture(record: (message: string) => void, options: Option
       const next = { ...clip, revision: clip.revision + 1 };
       if (remove) clips.delete(clip.id);
       else clips.set(clip.id, next);
-      record((remove ? 'Deleted ' : 'Saved ') + clip.title);
       return next;
     },
     selectTemplate() {

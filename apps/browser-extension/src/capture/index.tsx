@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
-import type { CaptureMode, ClipTemplate } from '@rezics/web-clipper';
+import { useEffect, useRef, useState } from 'react';
+import type { CaptureMode } from '@rezics/web-clipper';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
-import { Bookmark, ChevronRight, FileText, RefreshCw, Search } from 'lucide-react';
-import { Choice } from '../controls';
+import { ArrowRight, BookOpen, Highlighter, PanelsTopLeft, Quote } from 'lucide-react';
+import type { Intent } from '../connect';
 import { useCapture } from './services';
 import { Editor } from './editor';
 import { draft, type SavedClip } from './saved';
+import { Saved } from './list';
 import { Subjects } from './subjects';
 import { Templates } from './templates';
 import './styles.css';
@@ -16,33 +16,58 @@ type Props = {
   webOrigin: string;
   initialAction?: CaptureMode | 'saved' | 'subjects';
   initialClip?: SavedClip;
-  tabId?: number;
+  request?: Intent;
+  onHandled?: () => void;
 };
 
-const modes: Record<CaptureMode, string> = {
-  selection: 'Selected passage',
-  article: 'Article',
-  citation: 'Citation only',
-  template: 'Site template',
-};
+const choices = [
+  { mode: 'selection', icon: Highlighter, label: 'Selected passage', hint: 'Highlight text on the page first.' },
+  { mode: 'article', icon: BookOpen, label: 'Article', hint: 'Keep the text and links for offline reading.' },
+  { mode: 'citation', icon: Quote, label: 'Citation only', hint: 'Keep the source details without the text.' },
+  { mode: 'template', icon: PanelsTopLeft, label: 'Site template', hint: 'Choose which parts of a site to capture.' },
+] as const;
 
-export function Capture({ webOrigin, initialAction = 'article', initialClip, tabId }: Props) {
+export function Capture({ webOrigin, initialAction, initialClip, request, onHandled }: Props) {
   const { readPage } = useCapture();
-  const destination = initialAction === 'saved' || initialAction === 'subjects';
-  const [view, show] = useState<View>(destination ? initialAction : 'new');
-  const [mode, setMode] = useState<CaptureMode>(destination ? 'article' : initialAction);
-  const [current, open] = useState<SavedClip | undefined>(initialClip);
+  const [view, show] = useState<View>(
+    initialAction === 'saved' || initialAction === 'subjects' ? initialAction : 'new',
+  );
+  const [preferred, prefer] = useState(initialAction);
+  const [tabId, target] = useState<number>();
+  const [current, open] = useState(initialClip);
+  const [returnId, setReturnId] = useState(initialClip?.id);
+  const opener = useRef<HTMLButtonElement | null>(null);
   const [error, fail] = useState('');
   const [busy, setBusy] = useState(false);
+  const [template, configure] = useState<boolean | undefined>(initialAction === 'template' || undefined);
+  const templateHeading = useRef<HTMLHeadingElement>(null);
+  const warning = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) warning.current?.scrollIntoView({ block: 'nearest' });
+  }, [error]);
 
-  async function preview(template?: ClipTemplate) {
+  // A context-menu request chooses the next action. It cannot replace an open draft or read the page.
+  useEffect(() => {
+    if (!request || current || busy) return;
+    show(request.action === 'saved' ? 'saved' : 'new');
+    setReturnId(undefined);
+    target(request.action === 'saved' ? undefined : request.tabId);
+    prefer(request.action);
+    if (request.action === 'template') configure(true);
+    else if (template) configure(false);
+    fail('');
+    onHandled?.();
+    window.scrollTo({ top: 0 });
+  }, [busy, current, request, template, onHandled]);
+
+  async function preview(command: Parameters<typeof readPage>[0]) {
+    opener.current = document.activeElement instanceof HTMLButtonElement ? document.activeElement : null;
     setBusy(true);
     fail('');
     try {
-      const command = template ? { kind: 'template' as const, template } : mode === 'template' ? null : { kind: mode };
-      if (!command) throw Error('Choose a site template first.');
       const reading = await readPage(command, tabId);
       open(draft(reading));
+      target(undefined);
       window.scrollTo({ top: 0 });
     } catch (error) {
       fail(error instanceof Error ? error.message : 'Could not read this page.');
@@ -53,6 +78,14 @@ export function Capture({ webOrigin, initialAction = 'article', initialClip, tab
 
   return (
     <div className="clipper">
+      {current && request && (
+        <div className="notice stack mb-4" role="status">
+          <p>Close this clip to continue with the new menu request.</p>
+          <Button variant="outline" size="sm" onClick={onHandled}>
+            Dismiss request
+          </Button>
+        </div>
+      )}
       <div hidden={!!current} className="stack">
         <nav className="row justify-between" aria-label="Clipper tools">
           {(['new', 'saved', 'subjects'] as const).map((id) => (
@@ -64,6 +97,10 @@ export function Capture({ webOrigin, initialAction = 'article', initialClip, tab
               aria-pressed={view === id}
               onClick={() => {
                 show(id);
+                setReturnId(undefined);
+                target(undefined);
+                prefer(undefined);
+                if (template) configure(false);
                 fail('');
               }}
             >
@@ -73,40 +110,79 @@ export function Capture({ webOrigin, initialAction = 'article', initialClip, tab
         </nav>
 
         <section className="stack" hidden={view !== 'new'}>
-          <h1>Clip this page</h1>
-          <Choice
-            label="Capture"
-            value={mode}
-            set={(next) => {
-              setMode(next);
-              fail('');
-            }}
-            options={modes}
-          />
-          {mode === 'template' ? (
-            <Templates tabId={tabId} preview={preview} />
-          ) : (
+          {template !== undefined && (
+            <div className="stack" hidden={!template}>
+              <div className="row justify-between">
+                <h1 ref={templateHeading} tabIndex={-1}>
+                  Site template
+                </h1>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => {
+                    configure(false);
+                    fail('');
+                  }}
+                >
+                  All options
+                </Button>
+              </div>
+              <Templates tabId={tabId} preview={(value) => preview({ kind: 'template', template: value })} />
+              {template && error && (
+                <div ref={warning} role="alert">
+                  {error}
+                </div>
+              )}
+            </div>
+          )}
+          {!template && (
             <>
-              <p>
-                {mode === 'selection'
-                  ? 'Select text in the page, then preview the passage and its citation.'
-                  : mode === 'citation'
-                    ? 'Review the title, author, source address and identifiers.'
-                    : 'Preview the article and citation as Markdown. Save a local copy to read offline.'}
-              </p>
-              <Button disabled={busy} onClick={() => void preview()}>
-                <FileText aria-hidden />
-                {busy ? 'Reading…' : 'Preview clip'}
-              </Button>
+              <div>
+                <h1>Preview a clip</h1>
+                <p>Review the source before saving on this device.</p>
+              </div>
+              <div>
+                {choices.map(({ mode, icon: Icon, label, hint }) => (
+                  <div key={mode}>
+                    <div className="listing">
+                      <Button
+                        className="entry clip-action"
+                        variant="ghost"
+                        disabled={busy}
+                        data-preferred={preferred === mode}
+                        onClick={() => {
+                          prefer(mode);
+                          if (mode === 'template') {
+                            configure(true);
+                            requestAnimationFrame(() => templateHeading.current?.focus());
+                            fail('');
+                          } else void preview({ kind: mode });
+                        }}
+                      >
+                        <Icon aria-hidden />
+                        <span className="flex-1">
+                          <strong>{label}</strong>
+                          <small>{hint}</small>
+                        </span>
+                        <ArrowRight aria-hidden />
+                      </Button>
+                    </div>
+                    {preferred === mode && error && (
+                      <div ref={warning} role="alert">
+                        {error}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+              {busy && <p role="status">Reading page…</p>}
             </>
           )}
-          {error && <p role="alert">{error}</p>}
-          <small>
-            Connect reads the active page only when you request it. Use archive import for ChatGPT and Gemini.
-          </small>
+          <small>Connect reads the active page only when you request it.</small>
         </section>
 
-        {view === 'saved' && <Saved editing={!!current} open={open} />}
+        {view === 'saved' && <Saved editing={!!current} returnId={returnId} open={open} />}
         <section className="stack" hidden={view !== 'subjects'}>
           <h1>Find a Subject</h1>
           <Subjects webOrigin={webOrigin} />
@@ -117,134 +193,17 @@ export function Capture({ webOrigin, initialAction = 'article', initialClip, tab
           key={current.id}
           initial={current}
           webOrigin={webOrigin}
-          close={() => {
+          close={(saved) => {
             open(undefined);
-            window.scrollTo({ top: 0 });
+            if (saved) {
+              setReturnId(saved.id);
+              show('saved');
+            } else if (!request) {
+              requestAnimationFrame(() => opener.current?.focus());
+            }
           }}
         />
       )}
     </div>
-  );
-}
-
-function Saved({ open, editing }: { editing: boolean; open: (item: SavedClip) => void }) {
-  const { listClips, getClip } = useCapture();
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
-  const [returnId, setReturnId] = useState('');
-  const [version, refresh] = useState(0);
-  const [start, setStart] = useState(0);
-  const [result, setResult] = useState<Awaited<ReturnType<typeof listClips>>>();
-  const [error, fail] = useState('');
-  useEffect(() => {
-    setResult(undefined);
-    if (editing) return;
-    let active = true;
-
-    fail('');
-    void listClips(query, start)
-      .then((next) => {
-        if (active) setResult(next);
-      })
-      .catch((error) => {
-        if (active) fail(error.message);
-      });
-    return () => {
-      active = false;
-    };
-  }, [editing, listClips, query, start, version]);
-  useEffect(() => {
-    if (result) setReturnId('');
-  }, [result]);
-  return (
-    <section className="stack">
-      <div className="row justify-between">
-        <h1>On this device</h1>
-        <Button size="icon-sm" variant="ghost" aria-label="Refresh saved clips" onClick={() => refresh(version + 1)}>
-          <RefreshCw />
-        </Button>
-      </div>
-      <form
-        className="flex items-center gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setQuery(search);
-          setStart(0);
-        }}
-      >
-        <Input
-          type="search"
-          aria-label="Search saved clips"
-          placeholder="Title, passage, note or tag"
-          value={search}
-          onChange={(e) => {
-            setSearch(e.currentTarget.value);
-            if (!e.currentTarget.value) {
-              setQuery('');
-              setStart(0);
-            }
-          }}
-        />
-        <Button type="submit" size="icon" aria-label="Search">
-          <Search />
-        </Button>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      {!result && !error && <p role="status">Loading clips…</p>}
-      {result && !result.entries.length && (
-        <div className="box stack">
-          <Bookmark aria-hidden />
-          <p>
-            {query
-              ? 'No clips match this search.'
-              : start
-                ? 'End of saved clips.'
-                : 'Save a passage or article to read it here offline.'}
-          </p>
-        </div>
-      )}
-      {result && (
-        <div>
-          {result.entries.map((item) => (
-            <div key={item.id} className="listing">
-              <Button
-                variant="ghost"
-                className="entry"
-                autoFocus={returnId === item.id}
-                onClick={() =>
-                  void getClip(item.id)
-                    .then((value) => {
-                      setReturnId(item.id);
-                      open(value);
-                      window.scrollTo({ top: 0 });
-                    })
-                    .catch((error) => fail(error.message))
-                }
-              >
-                <span className="min-w-0">
-                  <strong dir="auto">{item.title.trim() || 'Untitled clip'}</strong>
-                  {item.passage && <small>“{item.passage}”</small>}
-                  <small>
-                    {item.site} · {new Date(item.captured).toLocaleDateString()}
-                    {item.tags && ' · ' + item.tags}
-                  </small>
-                </span>
-                <ChevronRight aria-hidden />
-              </Button>
-            </div>
-          ))}
-        </div>
-      )}
-      {(start > 0 || result?.more) && (
-        <div className="row justify-between">
-          <Button variant="outline" size="sm" disabled={!start} onClick={() => setStart(start - 20)}>
-            Previous
-          </Button>
-          <Button variant="outline" size="sm" disabled={!result?.more} onClick={() => setStart(start + 20)}>
-            Next
-          </Button>
-        </div>
-      )}
-    </section>
   );
 }

@@ -1,8 +1,10 @@
+import { ChevronDown } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useConversations } from '../conversation-services';
 import type { Summary } from '../library-store';
 import type { Entry, SavedClip } from './saved';
+import { ClipSummary } from './list';
 import { useCapture } from './services';
 
 export function Related({ term }: { term: string }) {
@@ -48,15 +50,18 @@ export function Related({ term }: { term: string }) {
           ))}
           {rows.clips.map((item) => (
             <article className="stack" key={item.id}>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => (clip?.id === item.id ? select(undefined) : void read(item.id))}
-                aria-expanded={clip?.id === item.id}
-              >
-                {item.title}
-              </Button>
+              <div className="listing">
+                <Button
+                  className="entry"
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => (clip?.id === item.id ? select(undefined) : void read(item.id))}
+                  aria-expanded={clip?.id === item.id}
+                >
+                  <ClipSummary item={item} />
+                  <ChevronDown aria-hidden className={clip?.id === item.id ? 'rotate-180' : undefined} />
+                </Button>
+              </div>
               {clip?.id === item.id && (
                 <>
                   <a href={clip.url} target="_blank" rel="noreferrer">

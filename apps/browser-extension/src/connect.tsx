@@ -32,7 +32,6 @@ export function Connect({
 }: ConnectProps) {
   const [section, show] = useState(initial);
   const [pending, queue] = useState<Intent>();
-  const [intent, setIntent] = useState<Intent>();
   useEffect(() => {
     if (full || !subscribe) return;
     return subscribe((value) => {
@@ -92,31 +91,12 @@ export function Connect({
           <Library {...library} />
         </main>
         <main hidden={section !== 'clip'}>
-          {pending && (
-            <section className="notice stack mb-4">
-              <p>Start a new clipper view for this tab? Save open edits first.</p>
-              <div className="row">
-                <Button
-                  onClick={() => {
-                    setIntent(pending);
-                    queue(undefined);
-                  }}
-                >
-                  Open {pending.action}
-                </Button>
-                <Button variant="outline" onClick={() => queue(undefined)}>
-                  Keep current
-                </Button>
-              </div>
-            </section>
-          )}
           {!full && (
             <Capture
-              key={intent?.time}
-              {...(intent ? {} : capture)}
+              {...capture}
               webOrigin={import.meta.env.REZICS_WEB_ORIGIN}
-              initialAction={intent?.action ?? capture?.initialAction}
-              tabId={intent?.tabId ?? capture?.tabId}
+              request={pending}
+              onHandled={() => queue(undefined)}
             />
           )}
         </main>
