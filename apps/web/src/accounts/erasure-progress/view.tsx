@@ -41,7 +41,13 @@ function participantLabel(name: string) {
     'shared-history': m.erasure_participant_history,
     delivery: m.erasure_participant_delivery,
   };
-  return (Object.hasOwn(labels, name) ? labels[name]! : m.erasure_participant_other)();
+  return Object.hasOwn(labels, name) ? (
+    labels[name]!()
+  ) : (
+    <>
+      {m.erasure_participant_other()} <code className="text-sm">{name}</code>
+    </>
+  );
 }
 
 function statusText(status: Page['status']) {
@@ -95,6 +101,12 @@ export function ErasureProgressView({
     <article className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-6 pb-8 [overflow-wrap:anywhere]">
       <header className="flex flex-col gap-3">
         <PageHeading id={titleId}>{m.erasure_title()}</PageHeading>
+        {page.status === 'ready' && (
+          <dl className="flex flex-wrap gap-x-3 text-sm">
+            <dt className="text-muted-foreground">{m.erasure_account()}</dt>
+            <dd className="select-all break-all font-mono">{page.value.accountId}</dd>
+          </dl>
+        )}
         {page.status !== 'signed-out' ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <a
@@ -127,14 +139,13 @@ export function ErasureProgressView({
         aria-labelledby={titleId}
         aria-live="polite"
         aria-busy={page.status === 'loading'}
-        className="flex scroll-mt-6 flex-col gap-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        className="flex scroll-mt-24 flex-col gap-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       >
         {value ? (
           <ContentSection>
             <ContentSectionHeader>
-              <p className="font-medium">{m.erasure_accepted()}</p>
               <ContentSectionTitle>
-                <h2>
+                <h2 className="text-xl">
                   {value.state === 'complete'
                     ? m.erasure_complete()
                     : value.state === 'retention-outstanding'
@@ -149,6 +160,9 @@ export function ErasureProgressView({
                     ? m.erasure_complete_help()
                     : m.erasure_pending_help()}
               </ContentSectionDescription>
+              {value.state === 'pending' && !value.pendingParticipants.length && (
+                <p className="text-sm">{m.erasure_no_pending_names()}</p>
+              )}
             </ContentSectionHeader>
             <ContentSectionBody className="flex flex-col gap-5">
               <dl className="grid gap-4 border-b pb-4 sm:grid-cols-2">
@@ -162,21 +176,7 @@ export function ErasureProgressView({
                   <dd>{value.completedAt ? date(value.completedAt) : m.erasure_not_reported()}</dd>
                 </div>
               </dl>
-              <div className="grid gap-4 md:grid-cols-2">
-                <section aria-labelledby={participantsId} className="flex min-w-0 flex-col gap-2">
-                  <h3 id={participantsId} className="font-medium">
-                    {m.erasure_participants()}
-                  </h3>
-                  {value.pendingParticipants.length ? (
-                    <ul className="flex list-disc flex-col gap-2 pl-5">
-                      {value.pendingParticipants.map((name) => (
-                        <li key={name}>{participantLabel(name)}</li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p>{m.erasure_no_pending_names()}</p>
-                  )}
-                </section>
+              <div className="grid gap-5 md:grid-cols-2">
                 <section aria-labelledby={remainingId} className="flex min-w-0 flex-col gap-2">
                   <h3 id={remainingId} className="font-medium">
                     {m.erasure_remaining_work()}
@@ -186,12 +186,25 @@ export function ErasureProgressView({
                     <li>{value.effectsFrontier ? m.erasure_frontier_yes() : m.erasure_frontier_no()}</li>
                   </ul>
                 </section>
-                <section aria-labelledby={retainedId} className="flex min-w-0 flex-col gap-2 md:col-span-2">
+                <section aria-labelledby={retainedId} className="flex min-w-0 flex-col gap-2">
                   <h3 id={retainedId} className="font-medium">
                     {m.erasure_retained_heading()}
                   </h3>
                   <p>{value.retentionOutstanding ? m.erasure_retained_yes() : m.erasure_retained_no()}</p>
                 </section>
+                {value.pendingParticipants.length > 0 && (
+                  <section aria-labelledby={participantsId} className="flex min-w-0 flex-col gap-2 md:col-span-2">
+                    <h3 id={participantsId} className="font-medium">
+                      {m.erasure_participants()}
+                    </h3>
+
+                    <ul className="grid list-disc gap-x-8 gap-y-2 pl-5 sm:grid-cols-2">
+                      {value.pendingParticipants.map((name) => (
+                        <li key={name}>{participantLabel(name)}</li>
+                      ))}
+                    </ul>
+                  </section>
+                )}
               </div>
               <ResourceDetails label={m.erasure_details()}>
                 <dl className="mt-4 grid gap-2">
@@ -206,7 +219,7 @@ export function ErasureProgressView({
                         <ul className="flex flex-col gap-2">
                           {value.pendingParticipants.map((name) => (
                             <li key={name}>
-                              {participantLabel(name)}: <code className="break-all">{name}</code>
+                              <code className="break-all">{name}</code>
                             </li>
                           ))}
                         </ul>
@@ -245,10 +258,7 @@ export function ErasureProgressView({
             </ContentSectionHeader>
             {page.status === 'signed-out' ? (
               <ContentSectionBody>
-                <a
-                  className={cn(buttonVariants(), 'ui-control self-start')}
-                  href={erasureSignInHref(returnTo)}
-                >
+                <a className={cn(buttonVariants(), 'ui-control self-start')} href={erasureSignInHref(returnTo)}>
                   {m.erasure_sign_in()}
                 </a>
               </ContentSectionBody>

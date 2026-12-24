@@ -16,6 +16,9 @@ original barrier and native completion timestamp are preserved, never calculated
 observation may carry the actual cleanup completion timestamp while permitted retained material remains.
 False flags and an empty pending list never override pending state or prove completion.
 
+Show the exact selectable account ID only with a current observation. Lead with the reported state,
+then both timestamps and the remaining work and retention observations. Keep unknown participant codes
+visible beside their fallback label so distinct services remain distinguishable.
 Keep the progress jump and explicit refresh together above the result. Show the deletion and routine
 cleanup times before the participant list so a long list cannot push the distinction out of reach.
 The jump moves focus locally. Only the refresh asks for a fresh observation.

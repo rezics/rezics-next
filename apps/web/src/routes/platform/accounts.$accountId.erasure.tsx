@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { AccountErasurePage } from '../../accounts/erasure-progress/page';
 import { m } from '../../paraglide/messages.js';
-import { PlatformReturn } from '../../platform/return-link';
+import { InterventionReturn } from '../../accounts/intervention-return';
 import { requireSignedIn } from '../../session/guard';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
@@ -16,7 +16,7 @@ function ErasureRoute() {
   const { accountId } = Route.useParams();
   return (
     <div className="mx-auto w-full min-w-0 max-w-4xl space-y-3">
-      <PlatformReturn to="accounts" />
+      <InterventionReturn accountId={accountId} />
       <AccountErasurePage key={accountId} accountId={accountId} />
     </div>
   );

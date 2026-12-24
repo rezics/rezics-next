@@ -413,8 +413,7 @@ accountLifecycleFixture(
       );
       const label = identity.displayName || (identity.handle ? `@${identity.handle}` : m.lifecycle_unnamed_account());
       expect(html).toContain(label);
-      expect(html).toContain(m.lifecycle_identity_details());
-      expect(html).not.toContain(account.id);
+      expect(html).toContain(account.id);
       expect(html).toContain(m.lifecycle_state_unavailable());
       expect(html).toContain(m.lifecycle_capability_unavailable());
       expect(html).toContain(m.lifecycle_technical_details());

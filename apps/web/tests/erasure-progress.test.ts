@@ -78,11 +78,11 @@ test('private platform erasure progress shows exact native pending retention and
   expect(retained).toEqual(ready(retention));
   expect(html(retained)).toContain(m.erasure_retention_help());
   expect(html(retained)).toContain(`dateTime="${completedAt}"`);
-  expect(html(retained)).not.toContain(`<h2>${m.erasure_complete()}</h2>`);
+  expect(html(retained)).not.toContain(m.erasure_complete());
   body = { ...retention, state: 'complete', retentionOutstanding: false };
   const complete = await read();
   expect(complete.status).toBe('ready');
-  expect(html(complete)).toContain(`<h2>${m.erasure_complete()}</h2>`);
+  expect(html(complete)).toContain(m.erasure_complete());
   expect(html(complete)).toContain(m.erasure_complete_help());
 
   // No names, no queued work and false flags never upgrade a native pending observation.
@@ -103,7 +103,7 @@ test('private platform erasure progress shows exact native pending retention and
     expect(html(failure)).not.toContain(accountId);
     expect(html(failure)).not.toContain('shared-history');
     expect(html(failure)).not.toContain('private reason');
-    expect(html(failure)).not.toContain(`<h2>${m.erasure_complete()}</h2>`);
+    expect(html(failure)).not.toContain(m.erasure_complete());
   }
   for (const request of requests) {
     expect(request.method).toBe('GET');
@@ -393,7 +393,7 @@ test('Default erasure page recovers an unavailable session through explicit read
     expect(panel.textContent).toContain(accountId);
     expect(panel.querySelector('code')?.textContent).toBe('auth');
     await closeResourceDetails(panel);
-    expect(host.querySelector('section ul')?.textContent).toContain(m.erasure_participant_auth());
+    expect(host.textContent).toContain(m.erasure_participant_auth());
 
     await act(async () => {
       button().click();
@@ -583,9 +583,16 @@ test('Default erasure progress explains accepted deletion, ongoing removal and r
         const mounted = document.body.appendChild(document.createElement('div'));
         const root = createRoot(mounted);
         try {
-          await act(async () => root.render(
-            createElement(ErasureProgressView, { page: ready(observation), returnTo, sessionRecovery: false, reload() {} }),
-          ));
+          await act(async () =>
+            root.render(
+              createElement(ErasureProgressView, {
+                page: ready(observation),
+                returnTo,
+                sessionRecovery: false,
+                reload() {},
+              }),
+            ),
+          );
           const details = await openResourceDetails(mounted, m.erasure_details());
           expect(details.textContent).toContain(accountId);
           // Preserve native values independently, including false flags and the absent completion date.
@@ -608,12 +615,10 @@ test('Default erasure progress explains accepted deletion, ongoing removal and r
         }
         const primary = host.textContent;
         expect(host.querySelector('h1')?.textContent).toBe(m.erasure_title());
-        expect(primary).toContain(m.erasure_accepted());
+        expect(primary).toContain(m.erasure_barrier());
         expect(primary).toContain(m.erasure_barrier_help());
-        expect(primary).not.toContain(accountId);
-        expect(primary).not.toMatch(
-          /effectsFrontier|retentionOutstanding|pendingParticipants|shared-history|future-service/,
-        );
+        expect(primary).toContain(accountId);
+        expect(primary).not.toMatch(/effectsFrontier|retentionOutstanding|pendingParticipants|shared-history/);
         expect(host.querySelector('time')?.getAttribute('dateTime')).toBe(at);
         expect(host.querySelectorAll('time')).toHaveLength(observation.completedAt ? 2 : 1);
         expect(primary).toContain(
@@ -648,7 +653,7 @@ test('Default erasure progress explains accepted deletion, ongoing removal and r
       ] as const) {
         const host = render({ status });
         expect(host.querySelector('[role="status"]')?.textContent).toBe(message);
-        expect(host.textContent).not.toContain(m.erasure_accepted());
+        expect(host.textContent).not.toContain(m.erasure_barrier());
         expect(host.textContent).not.toContain(accountId);
         expect(host.querySelector('[data-slot="resource-details"]')).toBeNull();
         if (status === 'signed-out') {

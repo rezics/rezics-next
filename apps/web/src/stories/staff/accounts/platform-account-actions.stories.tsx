@@ -1,6 +1,6 @@
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
+import { expect, fn, mocked, userEvent, waitFor, within } from 'storybook/test';
 import { AccountLifecyclePage } from '../../../accounts/lifecycle-controls/page';
 import type { Intent, Outcome, Page } from '../../../accounts/lifecycle-controls/data';
 import { m } from '../../../paraglide/messages.js';
@@ -17,7 +17,7 @@ const ready: Extract<Page, { status: 'ready' }> = {
   offered: ['suspend'],
   currentState: 'active',
 };
-const privateReason = '  Private review reason\nKeep this exact wording.  ';
+const privateReason = '  Repeated impersonation\nWarning issued on 14 May.  ';
 const receiptId = '01a1a000-0000-7000-8000-000000000102';
 const meta = {
   title: 'Staff/Accounts/Platform Account Actions',
@@ -33,6 +33,7 @@ const meta = {
     },
   },
   args: {
+    viewerId: '0192f3a0-6c1e-7b2a-9d4e-000000000411',
     initial: ready,
     io: {
       read: fn(async (): Promise<Page> => ready),
@@ -52,24 +53,17 @@ async function review(canvasElement: HTMLElement) {
   await expect(confirmation.getByText('Avery Reader')).toBeVisible();
   await expect(confirmation.getByText('@avery')).toBeVisible();
   await expect(confirmation.getByText(m.lifecycle_reason()).nextElementSibling).toHaveTextContent(
-    /Private review reason/,
+    /Repeated impersonation/,
   );
   expect(confirmation.getByText(m.lifecycle_reason()).nextElementSibling?.textContent).toBe(privateReason);
-  await expect(confirmation.queryByText(ready.account.id)).toBeNull();
-  const details = await openResourceDetails(
-    canvas.getByRole('region', { name: m.lifecycle_confirmation() }),
-    m.lifecycle_identity_details(),
-  );
-  await expect(details.getByText(m.lifecycle_account_id())).toBeVisible();
-  await expect(details.getByText(ready.account.id)).toBeVisible();
-  await userEvent.keyboard('{Escape}');
+  await expect(confirmation.getByText(ready.account.id)).toBeVisible();
   return { canvas, confirmation };
 }
 
 export const ReviewConfirmation: Story = {
   play: async ({ canvasElement, args }) => {
     const { canvas, confirmation } = await review(canvasElement);
-    await expect(confirmation.getByText(m.lifecycle_suspend())).toBeVisible();
+    await expect(confirmation.getByRole('button', { name: m.lifecycle_suspend() })).toBeVisible();
     await expect(confirmation.getByText(m.lifecycle_suspend_effect())).toBeVisible();
     expect(args.io.change).not.toHaveBeenCalled();
     await userEvent.click(confirmation.getByRole('button', { name: m.lifecycle_cancel() }));
@@ -89,14 +83,17 @@ export const ReviewReinstatement: Story = {
   args: { initial: { ...ready, offered: ['reinstate'], currentState: 'suspended' } },
   play: async ({ canvasElement }) => {
     const { confirmation } = await review(canvasElement);
-    await expect(confirmation.getByText(m.lifecycle_reinstate())).toBeVisible();
+    await expect(confirmation.getByRole('button', { name: m.lifecycle_reinstate() })).toBeVisible();
     await expect(confirmation.getByText(m.lifecycle_reinstate_effect())).toBeVisible();
   },
 };
 export const RecordedRequest: Story = {
+  beforeEach: ({ args }) => {
+    mocked(args.io.read).mockResolvedValueOnce({ status: 'unavailable' });
+  },
   args: {
     io: {
-      read: fn(async (): Promise<Page> => ({ status: 'missing' })).mockResolvedValueOnce({ status: 'unavailable' }),
+      read: fn(async (): Promise<Page> => ({ status: 'missing' })),
       change: fn(async (_intent: Intent): Promise<Outcome> => ({
         status: 'recorded',
         receiptId,
@@ -115,14 +112,14 @@ export const RecordedRequest: Story = {
   },
   play: async ({ canvasElement, args }) => {
     const { canvas, confirmation } = await review(canvasElement);
-    await userEvent.click(confirmation.getByRole('button', { name: m.lifecycle_confirm() }));
+    await userEvent.click(confirmation.getByRole('button', { name: m.lifecycle_suspend() }));
     await expect(await canvas.findByText(m.lifecycle_recorded())).toBeVisible();
     await expect(canvas.getByText(m.lifecycle_pending())).toBeVisible();
     await expect(confirmation.getByRole('heading', { name: m.rwaccountstop_request() })).toBeVisible();
     await expect(canvas.getByText(m.rwaccountstop_suspended())).toBeVisible();
     await expect(canvas.queryByText(m.lifecycle_state_unavailable())).toBeNull();
     await expect(confirmation.getByText(m.lifecycle_locked())).toBeVisible();
-    expect(canvas.queryByRole('button', { name: m.lifecycle_confirm() })).toBeNull();
+    expect(canvas.queryByRole('button', { name: m.lifecycle_suspend() })).toBeNull();
     expect(canvas.queryByRole('button', { name: m.lifecycle_retry_same() })).toBeNull();
     const details = await openResourceDetails(canvasElement, m.lifecycle_operation_details());
     await expect(details.getByText(receiptId)).toBeVisible();
@@ -140,6 +137,9 @@ export const RecordedRequest: Story = {
   },
 };
 export const UnknownResponse: Story = {
+  beforeEach: ({ args }) => {
+    mocked(args.io.change).mockResolvedValueOnce({ status: 'uncertain', current: { status: 'unavailable' } });
+  },
   args: {
     io: {
       read: fn(async (): Promise<Page> => ({
@@ -149,12 +149,12 @@ export const UnknownResponse: Story = {
       change: fn(async (_intent: Intent): Promise<Outcome> => ({
         status: 'denied',
         current: { status: 'denied' },
-      })).mockResolvedValueOnce({ status: 'uncertain', current: { status: 'unavailable' } }),
+      })),
     },
   },
   play: async ({ canvasElement, args }) => {
     const { canvas, confirmation } = await review(canvasElement);
-    await userEvent.click(confirmation.getByRole('button', { name: m.lifecycle_confirm() }));
+    await userEvent.click(confirmation.getByRole('button', { name: m.lifecycle_suspend() }));
     await expect(await canvas.findByText(m.lifecycle_uncertain())).toBeVisible();
     const retry = canvas.getByRole('button', { name: m.lifecycle_retry_same() });
     await expect(retry).toBeDisabled();
@@ -203,7 +203,7 @@ export const RequestNotApplied: Story = {
   },
   play: async ({ canvasElement }) => {
     const { canvas, confirmation } = await review(canvasElement);
-    await userEvent.click(confirmation.getByRole('button', { name: m.lifecycle_confirm() }));
+    await userEvent.click(confirmation.getByRole('button', { name: m.lifecycle_suspend() }));
     await expect(await canvas.findByRole('heading', { name: m.lifecycle_not_applied() })).toBeVisible();
     await expect(canvas.getByText(m.lifecycle_conflict())).toBeVisible();
     await expect(canvas.getByLabelText(m.lifecycle_reason())).toHaveValue(privateReason);
@@ -220,7 +220,7 @@ export const PendingEffects: Story = {
   },
   play: async ({ canvasElement }) => {
     const { canvas, confirmation } = await review(canvasElement);
-    await userEvent.click(confirmation.getByRole('button', { name: m.lifecycle_confirm() }));
+    await userEvent.click(confirmation.getByRole('button', { name: m.lifecycle_suspend() }));
     await expect(await canvas.findByText(m.lifecycle_pending())).toBeVisible();
     await expect(confirmation.getByText(m.lifecycle_locked())).toBeVisible();
     expect(canvas.queryByRole('button', { name: m.lifecycle_retry_same() })).toBeNull();
@@ -237,7 +237,7 @@ export const NoAdvertisedAction: Story = {
     await expect(canvas.getByText(m.rwaccountstop_pending())).toBeVisible();
     await expect(canvas.getByText(m.lifecycle_capability_unavailable())).toBeVisible();
     expect(canvas.queryByRole('button', { name: m.lifecycle_review() })).toBeNull();
-    expect(canvas.queryByRole('button', { name: m.lifecycle_confirm() })).toBeNull();
+    expect(canvas.queryByRole('button', { name: m.lifecycle_suspend() })).toBeNull();
     expect(args.io.change).not.toHaveBeenCalled();
   },
 };

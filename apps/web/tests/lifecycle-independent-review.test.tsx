@@ -80,20 +80,20 @@ test('independent lifecycle reviews retire confirmations and reconcile the exact
       const section = review.querySelector('section[aria-labelledby]')!;
       expect(section.contains(document.getElementById(section.getAttribute('aria-labelledby')!))).toBe(true);
     }
-    const cancelled = retained(button(1, m.lifecycle_confirm()));
+    const cancelled = retained(button(1, m.lifecycle_suspend()));
     await click(1, m.lifecycle_cancel());
     expect(document.activeElement).toBe(panel(1).querySelector('textarea'));
-    expect(button(0, m.lifecycle_confirm()).disabled).toBe(false);
+    expect(button(0, m.lifecycle_suspend()).disabled).toBe(false);
     await click(1, m.lifecycle_review());
     await act(async () => cancelled());
     expect(commands).toHaveLength(0);
-    const replaced = retained(button(1, m.lifecycle_confirm()));
+    const replaced = retained(button(1, m.lifecycle_suspend()));
     await paint('3');
     await act(async () => replaced());
     expect(commands).toHaveLength(0);
     await paint();
     await click(1, m.lifecycle_review());
-    const confirm = retained(button(1, m.lifecycle_confirm()));
+    const confirm = retained(button(1, m.lifecycle_suspend()));
     let expire!: () => void;
     const schedule = globalThis.setTimeout;
     const timer = spyOn(globalThis, 'setTimeout').mockImplementation(((fn, ms, ...args) => {
@@ -131,7 +131,7 @@ test('independent lifecycle reviews retire confirmations and reconcile the exact
     expect(commands[1]).toBe(commands[0]);
     await act(async () => complete({ status: 'recorded', receiptId: 'receipt', current: ready('2') }));
     expect(panel(1).textContent).toContain(m.lifecycle_recorded());
-    const closed = retained(button(0, m.lifecycle_confirm()));
+    const closed = retained(button(0, m.lifecycle_suspend()));
     await act(async () => root.render(null));
     await act(async () => closed());
     expect(commands).toHaveLength(2);

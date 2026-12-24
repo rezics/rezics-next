@@ -12,7 +12,6 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
-import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   ContentSection,
@@ -37,18 +36,16 @@ const identityLabel = (identity: DisplayIdentity) =>
 
 function AccountDetails({ accountId }: { accountId: string }) {
   return (
-    <ResourceDetails label={m.lifecycle_identity_details()}>
-      <dl className="mt-2 flex flex-col gap-1">
-        <dt className="text-sm text-muted-foreground">{m.lifecycle_account_id()}</dt>
-        <dd className="select-all break-all font-mono text-sm">{accountId}</dd>
-      </dl>
-    </ResourceDetails>
+    <dl className="flex flex-wrap gap-x-3 text-sm">
+      <dt className="text-muted-foreground">{m.lifecycle_account_id()}</dt>
+      <dd className="select-all break-all font-mono">{accountId}</dd>
+    </dl>
   );
 }
 
 type IO = { read(signal: AbortSignal): Promise<Page>; change(intent: Intent, signal: AbortSignal): Promise<Outcome> };
 const actionLabel = (action: Action) => (action === 'suspend' ? m.lifecycle_suspend() : m.lifecycle_reinstate());
-const reviewButton = 'ui-control w-full sm:w-fit';
+const reviewButton = 'ui-control h-auto min-h-11 w-full whitespace-normal wrap-anywhere sm:w-fit';
 const focusTarget =
   'scroll-mt-24 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring';
 
@@ -75,14 +72,15 @@ function statusText(status: Page['status'] | Outcome['status']) {
   }
 }
 
-export function AccountLifecyclePage({ initial, io }: { initial: Page; io: IO }) {
+type ReviewProps = { initial: Page; io: IO; viewerId?: string | null };
+export function AccountLifecyclePage({ initial, io, viewerId = null }: ReviewProps) {
   const resource = useRef(initial.status === 'ready' ? initial.account.id : 'unavailable');
   if (initial.status === 'ready') resource.current = initial.account.id;
   // A replacement resource starts a fresh review and retires the previous resource's callbacks.
   // A failed selection refresh does not discard a command whose result is still uncertain.
   return (
     <AuthoringDepartureBoundary sessionBound={false}>
-      <LifecycleReview key={resource.current} initial={initial} io={io} />
+      <LifecycleReview key={resource.current} initial={initial} io={io} viewerId={viewerId} />
     </AuthoringDepartureBoundary>
   );
 }
@@ -116,7 +114,7 @@ function useReviewCaller() {
 const authorityLost = (page: { status: string }): page is { status: 'denied' | 'signed-out' | 'missing' } =>
   ['denied', 'signed-out', 'missing'].includes(page.status);
 
-function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
+function LifecycleReview({ initial, io, viewerId }: ReviewProps) {
   const id = useId();
   const actionId = `${id}-action`;
   const reasonId = `${id}-reason`;
@@ -125,6 +123,8 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
   const statusId = `${id}-current`;
   const status = useRef<HTMLDivElement>(null);
   const reviewTitle = useRef<HTMLHeadingElement>(null);
+  const resultPanel = useRef<HTMLDivElement>(null);
+  const revokedStatus = useRef<HTMLParagraphElement>(null);
   const reasonField = useRef<HTMLTextAreaElement>(null);
   const focusAfterReview = useRef<'review' | 'edit' | null>(null);
   const [page, setPage] = useState(initial);
@@ -137,6 +137,9 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
   const [reason, setReason] = useState('');
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  useLayoutEffect(() => {
+    if (outcome) resultPanel.current?.focus();
+  }, [outcome]);
   const [busy, setBusy] = useState(false);
   const [locked, setLocked] = useState(false);
   // Synchronous exclusion prevents two clicks from starting two effects before React re-renders.
@@ -191,6 +194,7 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
   const authorized = current();
   useLayoutEffect(() => {
     if (!authorized) {
+      if (inFlight.current) revokedStatus.current?.focus();
       retire();
       departure.release();
     }
@@ -202,7 +206,8 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
   }
   function updatePage(value: Page) {
     currentPage.current = value;
-    if (value.status === 'ready' && accountId.current !== null && value.account.id !== accountId.current) {
+    if (value.status === 'ready') accountId.current ??= value.account.id;
+    if (value.status === 'ready' && value.account.id !== accountId.current) {
       retire();
       setRetired(true);
     }
@@ -305,17 +310,16 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
   if (retired || !authorized) {
     const revoked = authorityLost(initial) ? initial : page;
     return (
-      <article className="mx-auto flex w-full max-w-2xl flex-col gap-8 pb-8 sm:gap-10">
+      <article className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-8 wrap-anywhere">
         <header className="flex flex-col gap-3">
           <PageHeading>{m.lifecycle_title()}</PageHeading>
-          <p className="text-muted-foreground">{m.lifecycle_intro()}</p>
         </header>
         <ContentSection>
           <ContentSectionHeader>
             <ContentSectionTitle>{m.lifecycle_target()}</ContentSectionTitle>
           </ContentSectionHeader>
           <ContentSectionBody className="flex flex-col gap-4 sm:gap-5">
-            <p role="status">
+            <p ref={revokedStatus} role="status" tabIndex={-1} className={focusTarget}>
               {authorityLost(revoked) ? statusText(revoked.status) : m.thread_authoring_session_changed()}
             </p>
             <Button className={reviewButton} variant="outline" onClick={() => window.location.reload()}>
@@ -328,22 +332,24 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
   }
 
   return (
-    <article className="mx-auto flex w-full max-w-2xl flex-col gap-8 pb-8 sm:gap-10">
+    <article className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-8 wrap-anywhere">
       <header className="flex flex-col gap-3">
         <PageHeading>{m.lifecycle_title()}</PageHeading>
-        <p className="text-muted-foreground">{m.lifecycle_intro()}</p>
+        {viewerId && <p className="text-sm text-muted-foreground">{m.access_acting_as({ name: viewerId })}</p>}
       </header>
       <ContentSection>
         <ContentSectionHeader>
-          <ContentSectionTitle className="break-words [overflow-wrap:anywhere]">
-            {contextIdentity ? identityLabel(contextIdentity) : m.lifecycle_target()}
+          <ContentSectionTitle>
+            <h2 className="flex flex-wrap items-baseline gap-x-3 text-xl">
+              <bdi>{contextIdentity ? identityLabel(contextIdentity) : m.lifecycle_target()}</bdi>
+              {contextIdentity?.displayName && contextIdentity.handle && (
+                <bdi className="text-base font-normal text-muted-foreground">@{contextIdentity.handle}</bdi>
+              )}
+            </h2>
           </ContentSectionTitle>
+          {accountId.current && <AccountDetails accountId={accountId.current} />}
         </ContentSectionHeader>
-        <ContentSectionBody className="flex flex-col gap-4 sm:gap-5">
-          {contextIdentity?.displayName && contextIdentity.handle && (
-            <p className="break-words [overflow-wrap:anywhere]">@{contextIdentity.handle}</p>
-          )}
-          {accountId.current !== null && <AccountDetails accountId={accountId.current} />}
+        <ContentSectionBody>
           <div
             ref={status}
             id={statusId}
@@ -351,14 +357,14 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
             role="group"
             aria-label={m.rwaccountstop_current()}
             aria-describedby={`${statusId}-value`}
-            className={focusTarget}
+            className={`${focusTarget} flex flex-wrap items-center gap-x-3 gap-y-2`}
           >
             <h2 className="text-sm font-medium text-muted-foreground">{m.rwaccountstop_current()}</h2>
             <p id={`${statusId}-value`} role="status" aria-busy={busy} className="font-medium">
               {page.status === 'ready' ? accountStatus(page.currentState) : statusText(page.status)}
             </p>
             <Button
-              className={`${reviewButton} mt-2`}
+              className={`${reviewButton} sm:ml-auto`}
               variant="outline"
               disabled={busy}
               onClick={() => void read()}
@@ -366,26 +372,29 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
               {m.lifecycle_read_current()}
             </Button>
           </div>
-          {page.status === 'ready' && (
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <p className="text-sm font-semibold">{m.lifecycle_action()}</p>
-              {offered.length > 0 ? (
-                <ul className="flex min-w-0 flex-wrap gap-2">
-                  {offered.map((item) => (
-                    <li key={item}>
-                      <Badge variant="outline" className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere">
-                        {actionLabel(item)}
-                      </Badge>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p>{m.lifecycle_capability_unavailable()}</p>
-              )}
-            </div>
-          )}
+          {page.status === 'ready' &&
+            !locked &&
+            (!offered.length || (confirmation && !offered.includes(confirmation.intent.action))) && (
+              <p className="mt-3">{m.lifecycle_capability_unavailable()}</p>
+            )}
         </ContentSectionBody>
       </ContentSection>
+      {outcome && (
+        <div
+          ref={resultPanel}
+          tabIndex={-1}
+          role="status"
+          aria-live="polite"
+          className={`${focusTarget} flex flex-col gap-2 border-l-2 border-primary pl-4`}
+        >
+          {!['recorded', 'uncertain', 'pending'].includes(outcome.status) && (
+            <h2 className="font-semibold">{m.lifecycle_not_applied()}</h2>
+          )}
+          <p>{statusText(outcome.status)}</p>
+          {outcome.status === 'recorded' && outcome.effects?.state === 'pending' && <p>{m.lifecycle_pending()}</p>}
+        </div>
+      )}
+      {outcome && <p className="text-sm text-muted-foreground">{m.rwaccountstop_check_help()}</p>}
       {page.status === 'ready' && !confirmation && (offered.length > 0 || reason !== '') && (
         <form
           className="min-w-0 border-t border-border pt-4"
@@ -418,35 +427,41 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
           }}
         >
           <fieldset disabled={!canChoose} className="flex flex-col gap-4 sm:gap-5">
-            <legend className="mb-3 font-semibold">{m.lifecycle_action()}</legend>
+            <legend className={offered.length === 1 ? 'mb-3 text-xl font-semibold' : 'sr-only'}>
+              {offered.length === 1 ? actionLabel(offered[0]!) : m.lifecycle_action()}
+            </legend>
             <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor={actionId}>{m.lifecycle_action()}</FieldLabel>
-                <Select
-                  disabled={!canChoose}
-                  items={
-                    offered.length
-                      ? offered.map((value) => ({ value, label: actionLabel(value) }))
-                      : [{ value: '', label: m.lifecycle_capability_unavailable() }]
-                  }
-                  value={selected ?? ''}
-                  onValueChange={(value) => setAction(value! as Action)}
-                >
-                  <SelectTrigger id={actionId} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectGroup>
-                      {offered.length === 0 && <SelectItem value="">{m.lifecycle_capability_unavailable()}</SelectItem>}
-                      {offered.map((item) => (
-                        <SelectItem key={item} value={item}>
-                          {actionLabel(item)}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </Field>
+              {offered.length !== 1 && (
+                <Field>
+                  <FieldLabel htmlFor={actionId}>{m.lifecycle_action()}</FieldLabel>
+                  <Select
+                    disabled={!canChoose}
+                    items={
+                      offered.length
+                        ? offered.map((value) => ({ value, label: actionLabel(value) }))
+                        : [{ value: '', label: m.lifecycle_capability_unavailable() }]
+                    }
+                    value={selected ?? ''}
+                    onValueChange={(value) => setAction(value! as Action)}
+                  >
+                    <SelectTrigger id={actionId} className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {offered.length === 0 && (
+                          <SelectItem value="">{m.lifecycle_capability_unavailable()}</SelectItem>
+                        )}
+                        {offered.map((item) => (
+                          <SelectItem key={item} value={item}>
+                            {actionLabel(item)}
+                          </SelectItem>
+                        ))}
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              )}
               <Field>
                 <FieldLabel htmlFor={reasonId}>{m.lifecycle_reason()}</FieldLabel>
                 <Textarea
@@ -477,10 +492,15 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
             backToDraft(confirmation);
           }}
         >
-          <h2 ref={reviewTitle} id={titleId} tabIndex={-1} className={`${focusTarget} text-lg font-semibold sm:text-xl`}>
+          <h2
+            ref={reviewTitle}
+            id={titleId}
+            tabIndex={-1}
+            className={`${focusTarget} text-lg font-semibold sm:text-xl`}
+          >
             {locked ? m.rwaccountstop_request() : m.lifecycle_confirmation()}
           </h2>
-          <dl className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[minmax(7rem,auto)_minmax(0,1fr)] sm:gap-y-3">
+          <dl className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-y-3 [&_dt:not(:first-child)]:mt-3 sm:[&_dt:not(:first-child)]:mt-0">
             <dt className="font-semibold">{m.lifecycle_target()}</dt>
             <dd className="flex min-w-0 flex-col gap-1">
               <p className="break-words font-semibold [overflow-wrap:anywhere]">
@@ -494,11 +514,11 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
             <dt className="font-semibold">{m.lifecycle_action()}</dt>
             <dd className="break-words [overflow-wrap:anywhere]">{actionLabel(confirmation.intent.action)}</dd>
             <dt className="font-semibold">{m.lifecycle_reason()}</dt>
-            <dd className="min-w-0 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+            <dd className="min-w-0 whitespace-pre-wrap [unicode-bidi:plaintext] break-words [overflow-wrap:anywhere]">
               {confirmation.intent.reason ?? m.lifecycle_no_reason()}
             </dd>
           </dl>
-          <p className="rounded-md bg-muted/40 p-3 text-sm leading-relaxed sm:p-4 sm:text-base">
+          <p className="border-t pt-4 leading-relaxed">
             {confirmation.intent.action === 'suspend' ? m.lifecycle_suspend_effect() : m.lifecycle_reinstate_effect()}
           </p>
           {!locked && (
@@ -513,10 +533,11 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
               </Button>
               <Button
                 className={reviewButton}
+                variant={confirmation.intent.action === 'suspend' ? 'destructive' : 'default'}
                 disabled={busy || !offered.includes(confirmation.intent.action)}
                 onClick={() => void send(confirmation)}
               >
-                {m.lifecycle_confirm()}
+                {actionLabel(confirmation.intent.action)}
               </Button>
             </div>
           )}
@@ -539,16 +560,6 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
         </section>
       )}
       <div className="flex flex-col gap-4 empty:hidden sm:gap-5">
-        {outcome && (
-          <div role="status" aria-live="polite" className="flex flex-col gap-2">
-            {!['recorded', 'uncertain', 'pending'].includes(outcome.status) && (
-              <h2 className="font-semibold">{m.lifecycle_not_applied()}</h2>
-            )}
-            <p>{statusText(outcome.status)}</p>
-            {outcome.status === 'recorded' && outcome.effects?.state === 'pending' && <p>{m.lifecycle_pending()}</p>}
-          </div>
-        )}
-        {outcome && <p className="text-sm text-muted-foreground">{m.rwaccountstop_check_help()}</p>}
         {(confirmation || outcome || (!selected && reason !== '')) && (
           <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:flex-wrap">
             <Button

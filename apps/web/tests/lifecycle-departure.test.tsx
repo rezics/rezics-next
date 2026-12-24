@@ -122,7 +122,7 @@ test('lifecycle departure preserves review on Stay, retires local work on Leave 
     expect(reason.value).toBe('  private reason  ');
     expect(host.querySelector('[role=combobox]')!.textContent).toContain(m.lifecycle_reinstate());
     await click(m.lifecycle_review());
-    await click(m.lifecycle_confirm());
+    await click(m.lifecycle_reinstate());
     await navigate();
     expect(dialog()!.textContent).toContain(m.container_lifecycle_leave_pending());
     await click(m.thread_authoring_stay());
@@ -140,7 +140,7 @@ test('lifecycle departure preserves review on Stay, retires local work on Leave 
     expect(host.querySelector('textarea')!.value).toBe('  private reason  ');
     expect(host.textContent).not.toContain('late');
     await click(m.lifecycle_review());
-    await click(m.lifecycle_confirm());
+    await click(m.lifecycle_suspend());
     await act(async () =>
       finish({
         status: 'recorded',
