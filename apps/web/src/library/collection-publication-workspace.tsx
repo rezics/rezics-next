@@ -66,7 +66,7 @@ export function CollectionPublicationWorkspace({
   const hasSelection = selection !== undefined && review !== undefined;
   return (
     <article
-      className="mx-auto w-full min-w-0 max-w-6xl space-y-6 px-4 py-6 text-foreground sm:py-8"
+      className="mx-auto w-full min-w-0 max-w-6xl space-y-4 py-2 text-foreground sm:space-y-6 sm:px-4 sm:py-5"
       aria-busy={mode === 'selected' ? busy : undefined}
       data-publication-workspace
       data-publication-mode={mode}
@@ -78,14 +78,15 @@ export function CollectionPublicationWorkspace({
           {sourceIdentity}
           {help ? <div className="max-w-prose text-sm leading-relaxed text-muted-foreground">{help}</div> : null}
         </header>
-      ) : sourceIdentity ? (
-        <header className="space-y-3">{sourceIdentity}</header>
       ) : null}
       {modeNavigation}
 
       {mode === 'query' ? (
-        <div className="min-w-0 space-y-5" data-publication-query-action>
-          {queryAction}
+        <div className="grid min-w-0 items-start gap-6 lg:grid-cols-2" data-publication-query-action>
+          {sourceIdentity}
+          <div className="min-w-0 border-t border-border pt-5 lg:border-t-0 lg:border-s lg:pt-0 lg:ps-6">
+            {queryAction}
+          </div>
         </div>
       ) : unavailable !== undefined ? (
         <section className="min-w-0 space-y-4" aria-labelledby="publication-source-state">
@@ -126,7 +127,12 @@ export function CollectionPublicationWorkspace({
               className={`min-w-0 space-y-4 lg:sticky lg:top-4 lg:border-s lg:border-border lg:ps-5 ${mobileReview ? 'block' : 'hidden lg:block'}`}
               data-publication-confirmation
             >
-              <h2 id="publication-review-heading" ref={reviewHeading} tabIndex={-1} className="text-lg font-semibold">
+              <h2
+                id="publication-review-heading"
+                ref={reviewHeading}
+                tabIndex={-1}
+                className="scroll-mt-20 text-lg font-semibold"
+              >
                 {m.collection_workbench_review()}
               </h2>
               <Button
@@ -145,11 +151,7 @@ export function CollectionPublicationWorkspace({
       ) : null}
 
       {result ? (
-        <section
-          className="min-w-0 space-y-4 border-t border-border pt-4"
-          aria-label={m.library_publication_output()}
-          data-publication-result
-        >
+        <section className="min-w-0 space-y-4 border-t border-border pt-4" data-publication-result>
           {result}
         </section>
       ) : null}

@@ -7012,6 +7012,8 @@
   "library_collection_create": "Sammlung erstellen",
   "library_collection_create_departure_description": "Deine ungespeicherten Sammlungsdetails gehen verloren. Beim Verlassen wird keine Sammlung erstellt.",
   "library_collection_create_departure_unknown": "Diese Anfrage hat die Sammlung möglicherweise bereits erstellt. Bleibe hier, um die ursprüngliche Anfrage erneut zu senden. Beim Verlassen geht die Wiederherstellungsanfrage dieser Seite verloren; eine erstellte Sammlung wird nicht rückgängig gemacht.",
+  "library_collection_create_retry": "Anfrage erneut senden",
+  "library_collection_create_unknown": "Die Sammlung wurde möglicherweise bereits erstellt. Lass diese Seite offen und sende dieselbe Anfrage erneut, um das Ergebnis zu prüfen.",
   "library_collection_current_cover": "Aktuelles Cover",
   "library_collection_delete": "Löschen",
   "library_collection_delete_confirm": "Sammlung löschen",

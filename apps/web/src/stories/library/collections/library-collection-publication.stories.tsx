@@ -1,7 +1,7 @@
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { publicationStoryIds } from '../../../kernel/fake/collection-publication';
+import { builtinPublicationId, publicationStoryIds } from '../../../kernel/fake/collection-publication';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, pageReady } from '../../page';
@@ -14,7 +14,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Actual `/collections/$id/publish` PageStory coverage using the existing reader, session and story kernel refusals. Named SelectedEmpty, SelectedNonempty, Denied, Stale, SourceUnavailable and Retry stories enter that route. No positive publication provider. Ordinary 390/1280 Web review, native publication and promoted-main proof remain pending.',
+          'Actual `/collections/$id/publish` PageStory coverage using the existing reader, session and story kernel refusals. Named SelectedEmpty, SelectedNonempty, Denied, Stale, SourceUnavailable and Retry stories enter that route. No positive publication provider. Native publication and promoted-main proof remain pending.',
       },
     },
   },
@@ -36,15 +36,20 @@ async function publicationCanvas(canvasElement: HTMLElement) {
 
 async function readyPublication(canvasElement: HTMLElement) {
   const canvas = await publicationCanvas(canvasElement);
-  await canvas.findByText('Selected reading');
+  await canvas.findByText('Selected reading', { selector: '[data-publication-source]' });
   return canvas;
+}
+
+async function openReview(canvasElement: HTMLElement) {
+  const review = within(canvasElement).queryByRole('button', { name: m.collection_workbench_review() });
+  if (review) await userEvent.click(review);
 }
 
 async function chooseAndConfirm(canvasElement: HTMLElement) {
   const canvas = await readyPublication(canvasElement);
-  const checkboxes = canvas.getAllByRole('checkbox');
-  await userEvent.click(checkboxes[0]!);
-  await userEvent.click(checkboxes[checkboxes.length - 1]!);
+  await userEvent.click(canvas.getAllByRole('checkbox')[0]!);
+  await openReview(canvasElement);
+  await userEvent.click(canvas.getByRole('checkbox', { name: m.library_publication_confirm_one({ count: '1' }) }));
   return canvas;
 }
 
@@ -52,6 +57,7 @@ export const SelectedEmpty: Story = {
   render: () => publishRoute(publicationStoryIds.ready),
   play: async ({ canvasElement }) => {
     const canvas = await readyPublication(canvasElement);
+    await openReview(canvasElement);
     const publish = canvas.getByRole('button', { name: m.library_publication_publish() });
     const zero =
       new Intl.PluralRules(getLocale()).select(0) === 'one'
@@ -59,15 +65,33 @@ export const SelectedEmpty: Story = {
         : m.library_publication_count({ count: '0' });
     await expect(canvas.getByText(zero)).toBeVisible();
     const confirmation = canvas.getByRole('checkbox', { name: m.library_publication_confirm_empty() });
-    const decision = within(confirmation.closest('[role="group"]') as HTMLElement);
+    const decision = within(confirmation.closest('[data-publication-confirmation]') as HTMLElement);
     await expect(decision.getByText(m.library_publication_page_only())).toBeVisible();
     await expect(decision.getByText(m.library_publication_previous())).toBeVisible();
     await expect(decision.getByText(m.library_publication_privacy())).toBeVisible();
-    await expect(canvas.queryByRole('region', { name: m.library_publication_output() })).toBeNull();
+    await expect(canvas.queryByRole('heading', { name: m.library_publication_output() })).toBeNull();
     await expect(publish).toBeDisabled();
     await userEvent.click(canvas.getByRole('checkbox', { name: m.library_publication_confirm_empty() }));
     await expect(publish).toBeEnabled();
     await expect(canvas.queryByText(m.library_publication_no_disclosed())).toBeNull();
+  },
+};
+
+export const BuiltinReview: Story = {
+  render: () => publishRoute(builtinPublicationId),
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const canvas = within(within(canvasElement).getByRole('main'));
+    await expect(await canvas.findByText(m.library_dynamic_everything())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.library_publication_choose() })).toBeNull();
+    const publish = canvas.getByRole('button', { name: m.library_query_publication_publish() });
+    await expect(publish).toBeDisabled();
+    await userEvent.click(canvas.getByRole('checkbox'));
+    await userEvent.click(publish);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_publication_stale());
+    await expect(canvas.queryByRole('button', { name: m.library_publication_retry() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.library_collection_reload() }));
+    await expect(await canvas.findByRole('checkbox')).not.toBeChecked();
   },
 };
 
@@ -76,14 +100,19 @@ export const WholeQueryReview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await readyPublication(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.library_query_publication_heading() }));
-    await expect(canvas.getByRole('heading', { name: m.library_query_publication_heading() })).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Selected reading' })).toBeVisible();
     const publish = canvas.getByRole('button', { name: m.library_query_publication_publish() });
     await expect(publish).toBeDisabled();
     await userEvent.click(canvas.getByRole('checkbox', { name: m.library_query_publication_confirm() }));
     await expect(publish).toBeEnabled();
-    await expect(canvas.getByRole('combobox', { name: m.library_query_publication_visibility() })).toHaveValue(
-      'unlisted',
-    );
+    const visibility = within(canvas.getByRole('radiogroup', { name: m.library_query_publication_visibility() }));
+    const choices = visibility.getAllByRole('radio');
+    await expect(choices).toHaveLength(2);
+    await expect(choices[0]).toBeChecked();
+    await userEvent.click(choices[1]!);
+    await expect(choices[1]).toBeChecked();
+    await expect(canvas.getByRole('checkbox')).not.toBeChecked();
+    await expect(publish).toBeDisabled();
     await expect(canvas.getByRole('link', { name: m.library_publication_back() })).toBeVisible();
   },
 };
@@ -97,7 +126,7 @@ export const SelectedNonempty: Story = {
       canvas.getByRole('checkbox', { name: m.library_publication_confirm_one({ count: '1' }) }),
     ).toBeChecked();
     await expect(canvas.getByRole('button', { name: m.library_publication_publish() })).toBeEnabled();
-    const candidates = canvasElement.querySelector('[data-publication-canvas]')!;
+    const candidates = canvasElement.querySelector('[data-publication-candidates]')!;
     const decision = canvasElement.querySelector<HTMLElement>('[data-publication-confirmation]')!;
     await expect(candidates.compareDocumentPosition(decision) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const review = within(decision.querySelector<HTMLElement>('[data-publication-review]')!);
@@ -109,7 +138,10 @@ export const SelectedNonempty: Story = {
     await expect(details.getByText(m.library_publication_canonical())).toBeVisible();
     await expect(details.getByText(m.library_publication_description())).toBeVisible();
     await userEvent.keyboard('{Escape}');
+    const choose = within(decision).queryByRole('button', { name: m.library_publication_choose() });
+    if (choose) await userEvent.click(choose);
     await userEvent.click(canvas.getAllByRole('checkbox')[1]!);
+    await openReview(canvasElement);
     await expect(canvas.getByText(m.library_publication_count({ count: '2' }))).toBeVisible();
     const confirmation = canvas.getByRole('checkbox', { name: m.library_publication_confirm({ count: '2' }) });
     await expect(confirmation).not.toBeChecked();
@@ -157,11 +189,11 @@ export const Retry: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.library_publication_publish() }));
     await canvas.findByText(m.library_publication_unknown());
     const retry = canvas.getByRole('button', { name: m.library_publication_retry() });
-    const decision = within(retry.closest('[role="group"]') as HTMLElement);
+    const decision = within(retry.closest('[data-publication-confirmation]') as HTMLElement);
     await expect(decision.getByRole('alert')).toHaveTextContent(m.library_publication_unknown());
     await expect(decision.getByText(m.library_publication_previous())).toBeVisible();
     await expect(decision.getByText(m.library_publication_privacy())).toBeVisible();
-    await expect(canvas.queryByRole('region', { name: m.library_publication_output() })).toBeNull();
+    await expect(canvas.queryByRole('heading', { name: m.library_publication_output() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.library_publication_retry() }));
     await expect(canvas.getAllByRole('checkbox')[0]!).toBeDisabled();
     await expect(canvas.queryByRole('link', { name: m.library_publication_next() })).toBeNull();

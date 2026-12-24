@@ -15,25 +15,40 @@ export function VisibilityField({
   value,
   onChange,
   disabled = false,
+  publication = false,
 }: {
   value: CollectionVisibility | '';
   onChange: (value: CollectionVisibility) => void;
   disabled?: boolean;
+  publication?: boolean;
 }) {
+  const legend = publication ? m.library_query_publication_visibility() : m.library_collection_visibility();
   return (
     <FieldSet className="gap-2" disabled={disabled}>
-      <FieldLegend variant="label">{m.library_collection_visibility()}</FieldLegend>
-      <RadioGroup value={value} onValueChange={(next) => onChange(next as CollectionVisibility)} className="gap-2">
-        {visibilities.map((option) => (
-          <Field key={option} orientation="horizontal" className="items-start">
-            <RadioGroupItem id={`collection-visibility-${option}`} value={option} />
-            <FieldLabel htmlFor={`collection-visibility-${option}`} className="items-start">
-              <span>
-                <strong className="font-medium">{visibilityLabel(option)}</strong> {visibilityNote(option)}
-              </span>
-            </FieldLabel>
-          </Field>
-        ))}
+      <FieldLegend variant="label">{legend}</FieldLegend>
+      <RadioGroup
+        aria-label={legend}
+        disabled={disabled}
+        value={value}
+        onValueChange={(next) => onChange(next as CollectionVisibility)}
+        className="gap-0"
+      >
+        {visibilities
+          .filter((option) => !publication || option !== 'private')
+          .map((option) => (
+            <Field key={option} orientation="horizontal" className="min-h-11 items-center">
+              <RadioGroupItem id={`collection-visibility-${option}`} value={option} />
+              <FieldLabel
+                htmlFor={`collection-visibility-${option}`}
+                className="min-h-11 cursor-pointer items-center py-1"
+              >
+                <span className="grid gap-x-4 gap-y-0.5 sm:grid-cols-[minmax(6rem,auto)_1fr]">
+                  <strong className="font-semibold">{visibilityLabel(option)}</strong>{' '}
+                  <span className="font-normal text-muted-foreground">{visibilityNote(option)}</span>
+                </span>
+              </FieldLabel>
+            </Field>
+          ))}
       </RadioGroup>
     </FieldSet>
   );

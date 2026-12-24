@@ -7012,6 +7012,8 @@
   "library_collection_create": "コレクションを作成",
   "library_collection_create_departure_description": "保存していないコレクションの詳細は失われます。離れてもコレクションは作成されません。",
   "library_collection_create_departure_unknown": "このリクエストですでにコレクションが作成されている可能性があります。元のリクエストを再試行するには、このページに留まってください。離れると、このページの復旧用リクエストは破棄されます。作成済みのコレクションは取り消されません。",
+  "library_collection_create_retry": "同じリクエストを再送",
+  "library_collection_create_unknown": "コレクションはすでに作成されている可能性があります。このページを開いたまま、同じリクエストを再送して確認してください。",
   "library_collection_current_cover": "現在の表紙",
   "library_collection_delete": "削除",
   "library_collection_delete_confirm": "コレクションを削除",

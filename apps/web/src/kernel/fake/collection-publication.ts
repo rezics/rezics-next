@@ -4,6 +4,8 @@ import type { PublicationPage, PublicationResult } from '../../library/collectio
 import type { FakeRoute } from '../fake-modules';
 
 /** Consumer render examples from recorded summaries, not a native ready/empty/publication provider. */
+export const builtinPublicationId = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7be9';
+
 export const publicationStoryIds = {
   ready: 'publication-example',
   denied: 'publication-denied',
@@ -76,6 +78,21 @@ function publicationMembers() {
 
 /** Story kernel refusals only. No complete publication body or native generation. */
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/collections/' + builtinPublicationId,
+    story: () => ({
+      status: 200,
+      collection: {
+        ...publicationCollection(builtinPublicationId).collection,
+        builtinKind: 'everything',
+        title: null,
+        visibility: 'private',
+      },
+    }),
+  },
+  { method: 'GET', path: '/v1/collections/' + builtinPublicationId + '/members', story: publicationMembers },
+  { method: 'POST', path: '/v1/collections/' + builtinPublicationId + ':publish', story: () => ({ status: 409 }) },
   {
     method: 'GET',
     path: /^\/v1\/collections\/(publication-(?:example|denied|stale|unavailable|retry))(\/members)?$/,

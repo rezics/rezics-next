@@ -472,8 +472,8 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
         expect(page.action().getAttribute('aria-busy')).toBe('true');
         await page.settle(0, unknown);
         expect(page.locked()).toBe(true);
-        expect(page.action().textContent).toBe(page.m.library_publication_retry());
-        expect(page.host.querySelector('[role="alert"]')!.textContent).toBe(page.m.library_publication_unknown());
+        expect(page.action().textContent).toBe(page.m.library_collection_create_retry());
+        expect(page.host.querySelector('[role="alert"]')!.textContent).toBe(page.m.library_collection_create_unknown());
         await page.render({ session: viewer('viewer-one', 'csrf-three'), page: loader() });
         // Even forced DOM mutation cannot replace the already dispatched payload on an explicit retry.
         page.title().value = 'Unsent replacement title';

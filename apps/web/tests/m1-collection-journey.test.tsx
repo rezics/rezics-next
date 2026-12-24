@@ -268,7 +268,7 @@ test('current native actions govern create/add/reorder; review precedes sending 
     });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.data.presentationKind).toBe('work');
-    await click(button(m.library_publication_retry()));
+    await click(button(m.library_collection_create_retry()));
     expect(calls).toHaveLength(2);
     expect(calls[1]).toEqual(calls[0]);
     function PageHost() {

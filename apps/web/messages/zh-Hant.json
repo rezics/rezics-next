@@ -7012,6 +7012,8 @@
   "library_collection_create": "建立收藏集",
   "library_collection_create_departure_description": "未儲存的收藏集詳細資料將遺失。離開不會建立收藏集。",
   "library_collection_create_departure_unknown": "此請求可能已經建立了收藏集。留在此頁可重試原始請求。離開會捨棄本頁用於恢復結果的請求，但不會撤銷已完成的建立。",
+  "library_collection_create_retry": "重試原始請求",
+  "library_collection_create_unknown": "收藏集可能已經建立。請保持此頁面開啟，並重試原始請求以確認結果。",
   "library_collection_current_cover": "目前封面",
   "library_collection_delete": "刪除",
   "library_collection_delete_confirm": "刪除收藏集",

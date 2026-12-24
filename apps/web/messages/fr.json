@@ -7012,6 +7012,8 @@
   "library_collection_create": "Créer la collection",
   "library_collection_create_departure_description": "Les détails non enregistrés de votre collection seront perdus. Quitter ne crée pas de collection.",
   "library_collection_create_departure_unknown": "Cette demande a peut-être déjà créé la collection. Restez pour réessayer la demande initiale. Quitter abandonne la demande de récupération de cette page et n’annule pas une création.",
+  "library_collection_create_retry": "Renvoyer la même demande",
+  "library_collection_create_unknown": "La collection a peut-être déjà été créée. Gardez cette page ouverte et renvoyez la demande initiale pour le vérifier.",
   "library_collection_current_cover": "Couverture actuelle",
   "library_collection_delete": "Supprimer",
   "library_collection_delete_confirm": "Supprimer la collection",

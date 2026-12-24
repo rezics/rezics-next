@@ -1,7 +1,6 @@
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { VisibilityField, visibilityLabel } from '../collection-visibility-field';
 import { useId, useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { publicationReadWithin } from '../collection-publication';
@@ -31,6 +30,7 @@ export function QueryPublicationView({
   capture,
   isCurrent,
   canBegin,
+  onReload,
 }: {
   subject: string;
   collectionId: string;
@@ -39,8 +39,9 @@ export function QueryPublicationView({
   capture(): Transport | null;
   isCurrent(): boolean;
   canBegin(): boolean;
+  onReload?(): void;
 }) {
-  const visibilitySelectId = useId();
+  const warningId = useId();
   const storageKey = JSON.stringify(['collection-query-publication', subject, collectionId]);
   const collectionHref = `/${getLocale()}/collections/${encodeURIComponent(collectionId)}`;
   const [attempt, setAttempt] = useState<Attempt | null>(null);
@@ -101,7 +102,7 @@ export function QueryPublicationView({
     persist(current);
   }
 
-  async function run(current: Attempt) {
+  async function run(current: Attempt, firstDispatch = false) {
     if (running.current || !isCurrent()) return;
     running.current = true;
     setBusy(true);
@@ -116,7 +117,15 @@ export function QueryPublicationView({
       });
       if (!live.current || !isCurrent()) return;
       if (!result.ok) {
-        setFailure(result.reason);
+        // A refusal after a lost acknowledgement cannot settle the original command.
+        if (result.reason === 'stale' && firstDispatch) {
+          try {
+            sessionStorage.removeItem(storageKey);
+          } catch {
+            setRetentionProblem(true);
+          }
+        }
+        setFailure(result.reason === 'stale' && !firstDispatch ? 'unknown' : result.reason);
         return;
       }
       const accepted = { ...current, id: result.status.id };
@@ -151,62 +160,39 @@ export function QueryPublicationView({
       transport,
     };
     retain(current);
-    void run(current);
+    void run(current, true);
   }
 
   const complete = status?.phase === 'complete';
   const refused = status?.phase === 'refused';
-  const visibilityOptions = [
-    { value: 'unlisted', label: m.library_visibility_unlisted() },
-    { value: 'public', label: m.library_visibility_public() },
-  ];
   return (
-    <section className="min-w-0 space-y-4" aria-labelledby="query-publication-heading">
-      <h1 id="query-publication-heading" className="text-xl font-semibold">
-        {m.library_query_publication_heading()}
-      </h1>
-      <p className="text-muted-foreground">{m.library_query_publication_description()}</p>
-      <p>{m.library_publication_privacy()}</p>
+    <section className="min-w-0 space-y-4" aria-label={m.library_query_publication_visibility()}>
       {retentionProblem ? <p role="alert">{m.library_query_publication_unknown()}</p> : null}
       {!attempt ? (
         <>
-          <Field className="min-w-0 flex-row flex-wrap items-center gap-3">
-            <FieldLabel id={`${visibilitySelectId}-label`} htmlFor={visibilitySelectId}>
-              {m.library_query_publication_visibility()}
-            </FieldLabel>
-            <Select<string, false>
-              items={visibilityOptions}
-              disabled={busy}
-              value={target}
-              onValueChange={(value) => {
-                if (value === 'public' || value === 'unlisted') setTarget(value);
-              }}
-            >
-              <SelectTrigger id={visibilitySelectId} aria-labelledby={`${visibilitySelectId}-label`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent alignItemWithTrigger={false}>
-                <SelectGroup>
-                  {visibilityOptions.map(({ value, label, ...itemProps }) => (
-                    <SelectItem key={value ?? ''} value={value} {...itemProps}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
-          <label className="flex items-start gap-3">
+          <VisibilityField
+            publication
+            value={target}
+            disabled={busy}
+            onChange={(value) => {
+              if (value !== 'private' && value !== target) {
+                setTarget(value);
+                setConfirmed(false);
+              }
+            }}
+          />
+          <p id={warningId} className="border-s-2 border-primary ps-3 text-sm leading-relaxed">
+            {m.library_record_snapshot_warning()}
+          </p>
+          <label className="flex cursor-pointer items-start gap-3">
             <NativeCheckbox
+              aria-describedby={warningId}
               checked={confirmed}
               onChange={(event) => setConfirmed(event.target.checked)}
               className="mt-1 shrink-0"
               disabled={busy}
             />
-            <span>
-              {m.library_query_publication_confirm()}{' '}
-              <strong className="block mt-1 font-medium">{m.library_record_snapshot_warning()}</strong>
-            </span>
+            <span>{m.library_query_publication_confirm()}</span>
           </label>
           <Button className="ui-control" disabled={!loaded || !confirmed || busy || !canBegin()} onClick={begin}>
             {m.library_query_publication_publish()}
@@ -214,7 +200,13 @@ export function QueryPublicationView({
         </>
       ) : (
         <>
-          {!retentionProblem ? <p>{m.library_query_publication_recovery()}</p> : null}
+          <p className="font-medium">{visibilityLabel(status?.visibility ?? attempt.input.visibility)}</p>
+          <p className="text-sm text-muted-foreground">
+            {m.library_publication_revision({ revision: String(attempt.input.revision) })}
+          </p>
+          {!complete && !refused && failure !== 'stale' && !retentionProblem ? (
+            <p>{m.library_query_publication_recovery()}</p>
+          ) : null}
           {status && !complete && !refused ? <p role="status">{m.library_publication_pending()}</p> : null}
           {refused ? <p role="alert">{m.library_publication_denied()}</p> : null}
           {complete ? (
@@ -227,7 +219,7 @@ export function QueryPublicationView({
                 {m.library_publication_view()}
               </a>
             </div>
-          ) : (
+          ) : failure === 'stale' ? null : (
             <Button className="ui-control" disabled={busy || !isCurrent() || refused} onClick={() => void run(attempt)}>
               {attempt.id ? m.library_query_publication_status() : m.library_publication_retry()}
             </Button>
@@ -246,9 +238,16 @@ export function QueryPublicationView({
                 : m.library_query_publication_unknown()}
         </p>
       ) : null}
-      <a className={buttonVariants({ variant: 'link' })} href={collectionHref}>
-        {m.library_publication_back()}
-      </a>
+      {failure === 'stale' && onReload ? (
+        <Button className="ui-control" disabled={busy || !isCurrent()} onClick={onReload}>
+          {m.library_collection_reload()}
+        </Button>
+      ) : null}
+      {!complete ? (
+        <a className={buttonVariants({ variant: 'link' })} href={collectionHref}>
+          {m.library_publication_back()}
+        </a>
+      ) : null}
     </section>
   );
 }
