@@ -621,5 +621,13 @@ export function useSubjectPersonalReader(input: {
           },
         }
       : undefined;
-  return { reader: preferences as Reader, ownRating, ownRatingRetry, binding: currentLease, sessionReady, readerId: reader };
+  return {
+    reader: preferences as Reader,
+    preferencesLoading: enabled && preferencesQuery.isLoading,
+    ownRating,
+    ownRatingRetry,
+    binding: currentLease,
+    sessionReady,
+    readerId: reader,
+  };
 }

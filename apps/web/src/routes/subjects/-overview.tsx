@@ -171,6 +171,7 @@ export function SubjectOverview({
           >
             <RatingsContext.Provider value={ratings}>
               <SubjectPage
+                reviewSummaryPending={personal.preferencesLoading}
                 communityQueryKey={data.communityQueryKey}
                 page={page}
                 selectedNode={node}

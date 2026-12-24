@@ -181,7 +181,7 @@ export const CreditsAndReviewActions: Story = {
     await expect(bar.querySelector('[data-view="overview"]')).toHaveAttribute('aria-selected', 'true');
     const author = canvas.getByRole('region', { name: m.subject_about_author() });
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
-    const rows = within(community).getAllByRole('article');
+    const rows = Array.from(community.querySelectorAll<HTMLElement>('[data-slot="subject-review"]'));
     await expect(rows).toHaveLength(10);
     await expect(within(community).queryByRole('searchbox')).toBeNull();
     await expect(community.querySelector('[data-slot="book-review-window"]')).toHaveTextContent(
@@ -708,6 +708,6 @@ export const SectionRetryInteraction: Story = {
     await userEvent.click(await canvas.findByRole('link', { name: m.subject_section_retry() }));
     await expect(await canvas.findByRole('link', { name: bookEditions[0]!.labels.en! })).toBeVisible();
     await visit(context, 'reviews');
-    await expect(await canvas.findByRole('link', { name: 'A city worth getting lost in' })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { name: 'A city worth getting lost in' })).toBeVisible();
   },
 };

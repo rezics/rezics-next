@@ -1,4 +1,14 @@
-import { useCallback, useContext, useId, useLayoutEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import {
+  useCallback,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
@@ -16,6 +26,8 @@ type ReadingProps = Omit<ComponentProps<typeof DocumentBody>, 'footnoteNavigatio
   documentDirection?: 'ltr' | 'rtl' | 'auto';
   /** A host with its own pinned reading-position controls can keep document tools in flow. */
   pinDocumentTools?: boolean;
+  /** Place a host heading beside the outline and references in a compact reading region. */
+  toolsHeading?: ReactNode;
   /** The supplied source/viewer/route visit; replacing it retires equal document bytes as well. */
   readerIdentity?: unknown;
   isReaderCurrent?: () => boolean;
@@ -76,6 +88,7 @@ function ReadingVisit({
   documentLanguage,
   documentDirection,
   pinDocumentTools = true,
+  toolsHeading,
   returnFromFootnotes = false,
   locale = getLocale(),
   headingAttributes: callerAttributes,
@@ -202,10 +215,15 @@ function ReadingVisit({
       <div
         ref={(element) => position.setControls(element)}
         data-slot="post-reading-controls"
-        className={`mb-3 w-fit max-w-full rounded-xl bg-background p-1${pinDocumentTools ? ' sticky top-24 z-10' : ''}`}
+        className={
+          toolsHeading
+            ? 'mb-2'
+            : `mb-3 w-fit max-w-full rounded-xl bg-background p-1${pinDocumentTools ? ' sticky top-24 z-10' : ''}`
+        }
         lang={locale}
       >
         <div className="flex max-w-full flex-wrap items-center gap-1">
+          {toolsHeading}
           <PostReadingOutlineView outline={outline} position={position} locale={locale} />
           <PostReferenceView references={projection.references} position={position} locale={locale} />
         </div>
