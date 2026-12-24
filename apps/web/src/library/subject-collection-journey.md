@@ -7,20 +7,29 @@ managers, discovery feeds and publication remain their own journeys.
 
 ## Placement on Subject pages
 
-The shared Library slot groups the state control with Add to collection. On Subject overviews the two
-stacked controls fill the width of their column. A Read or Resume link and its attached state dropdown
-share that width. Keep the confirmed state visible below the split control on a return visit.
-A guest can open readable content directly and sign in separately to save the work. The surrounding column and collection chooser size independently.
+The shared Library slot pairs the work’s primary action with one **Collections** trigger. Keep a genuine
+Read or Resume action accessible to guests. The surrounding overview owns the width and ordering of
+the controls. The panel names the exact Subject, including on compact pages and in a Zone.
 
-Activating a different status saves once and shows a brief confirmation. Choosing the saved status sends
-nothing. The final option opens [status management](README.md#manage-one-subjects-status). Keep history,
-export and removal off the public page. The explicit external Save to REZICS visit retains its own review
-before saving.
+Open [status management](README.md#manage-one-subjects-status) from the status control for progress and
+copies. Each destination has its own admission. Keep the Subject filter and pass the validated reader
+address to Progress. If there is no status management path, expose the links under More library options
+in the panel or directly on the page when the panel is unavailable. Public Collections can still open
+inline in the panel or independently for visitors.
 
-Inside the chooser, show the admitted progress and copies links together with the public Collections disclosure.
-Open it inline so paging works on the same scroll surface. The links keep the exact Subject and return context.
-When the private chooser is unavailable, keep independently admitted destinations accessible on the page.
-A visitor can still browse the public list without signing in.
+## Like
+
+On non-account Subjects a signed-in reader can open Collections even when the owner list is unavailable.
+Read the current viewer’s exact Subject Like on opening. A filled heart and the saved audience identify an
+existing Like. The row opens a separate step for changing audience, removing the Like or cancelling.
+Explain what a public Like can disclose before saving. Use the reader’s default for a new reaction only.
+Cancel returns to the row without writing. A lost acknowledgement requires a fresh read before another
+edit. Closing the panel does not discard a pending write. An unresolved read cannot authorize a new Like.
+
+Both audiences feed the private [Liked view](../../../../docs/library-liked.md). Like uses the existing
+Content commands and readback independently of votes, ratings, status and curated visibility. Neither
+changing an audience nor removing the reaction edits a curated occurrence. Thread, Post and saved Like
+management retain their own popovers.
 
 ## Public list
 
@@ -43,7 +52,7 @@ callbacks before reading and allows one request at a time, independently of priv
 
 ## Private chooser
 
-Opening Add to collection starts the first owner read when the hydrated panel has no supplied page or
+Opening Collections starts the first owner read when the hydrated panel has no supplied page or
 failure. Keep the GET form before hydration and require explicit recovery on failure. Show the supplied
 visibility beside each choice and carry it into the review, including an unknown state when absent.
 Freeze other choices during a write or uncertain outcome so the visible destination matches the retry. It keeps the current viewer, exact
@@ -53,7 +62,12 @@ or a present `builtinKind` is refused; `membershipKind === 'curated'` is selecta
 numeric `memberCount` is treated as curated because dynamic DTOs omit that field. Titles are never used as
 discriminants, and occurrence IDs are never synthesized.
 
-Selecting a row captures its id, title and permitted identity for review. Paging, refresh or a later page response
+Show existing occurrences only for a matching public row with a supplied multiplicity or a confirmed
+add on this visit. The owner list alone establishes no membership. An unchecked box would imply absence
+and a toggle would obscure the ability to add twice. Selecting a row captures its id, title and visibility
+for review. Show the new occurrence consequence before confirmation. Cancel returns to the initiating row.
+After success, show the receipt and destination link. A second add needs a new selection and confirmation.
+Paging, refresh or a later page response
 cannot change that captured target or mint a replacement command key. Previous steps back once; Restart rereads page
 one; Next consumes the opaque frontier. Closing the chooser returns focus to its trigger. Next and Restart expose the
 list heading and do not move focus into an add action.
@@ -90,7 +104,9 @@ frontier that is no longer accepted offers explicit restart.
 
 ## Cost
 
-Each public or chooser page uses one native list request. A confirmed add uses the existing one member command plus
+Each public or chooser page uses one native list request. The Like row separately uses one targeted
+Content read per opening, with one readback after a confirmed write. Reopening starts a fresh chooser visit.
+A confirmed add uses the existing one member command plus
 at most one explicit bounded current-page refresh. There is no per-row hydration, total scan, automatic refill,
 prefetch of all pages or accumulation of the account catalogue. Retention is the current public page, the current
 private page and a bounded navigation descriptor: **O(L+T+C)** projected data, independent of total public or owned

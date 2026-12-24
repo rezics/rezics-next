@@ -50,10 +50,10 @@ test('the site renders its subject controls after the primary heading inside Sub
   const inputs: SubjectActionsInput[] = [];
   const actions = (subject: SubjectActionsInput) => {
     inputs.push(subject);
-    return createElement('button', { type: 'button', 'data-test': 'collect' }, 'Add to collection');
+    return createElement('button', { type: 'button', 'data-test': 'collect' }, 'Collections');
   };
   const html = renderToString(createElement(SubjectPage, { page, locale: 'en', messages, actions }));
-  expect(inputs).toEqual([{ id: kokoro, type: 'schema:Book', locale: 'en' }]);
+  expect(inputs).toEqual([{ id: kokoro, type: 'schema:Book', locale: 'en', allowLike: true }]);
   expect(html.match(/data-test="collect"/g)).toHaveLength(1);
   const header = subjectHeader(html);
   const heading = header.indexOf('<h1');

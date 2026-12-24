@@ -92,7 +92,6 @@ import { BookOverviewSimilar } from './book-overview-similar';
 import { LiterarySeriesPreview } from '../catalogue/literary-reader/series-preview';
 import { BookRatingProvider } from './book-ratings-authoring';
 import { SubjectRatingsAndReviews } from './subject-ratings-and-reviews';
-import { LikeAction } from '../../threads/like-action';
 import { SubjectMoreActions } from './subject-reactions-view';
 import { catalogueCoverReport } from '../../moderation/cover-evidence';
 import {
@@ -230,7 +229,7 @@ import { pageContext } from './page-model';
 export { pageContext } from './page-model';
 export type { SubjectPageLoad } from './subject-page-load';
 
-export type SubjectActionsInput = { id: string; type: string; locale: string };
+export type SubjectActionsInput = { id: string; type: string; locale: string; allowLike: boolean };
 
 import { subjectPageJsonLd, subjectPageRealm, subjectPageTitle } from './subject-page-summary';
 export {
@@ -677,12 +676,9 @@ export function SubjectPage({
     : undefined;
   const returnSource = catalogueFileSourceId(fileSource);
   const existingActions =
-    read && actions ? (
-      <>
-        {!page.account && !read.account && <LikeAction target={{ kind: 'subject', id: read.subject.id }} />}
-        {actions({ id: read.subject.id, type: read.subject.type, locale })}
-      </>
-    ) : null;
+    read && actions
+      ? actions({ id: read.subject.id, type: read.subject.type, locale, allowLike: !page.account && !read.account })
+      : null;
   const realm = subjectPageRealm(page);
   const currentAddress = currentHref
     ? (() => {

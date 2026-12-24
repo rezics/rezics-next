@@ -2,11 +2,12 @@ import { useCallback, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
 import { likeVisit } from '../../support/like-visit';
 import { openReadingStatus } from '../../support/book-showcase-story';
 import { m } from '../../../paraglide/messages.js';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
-import { SubjectPage, subjectBody, type SubjectPageData } from '../../../features/pages/subject';
+import { SubjectPage, subjectBody, subjectPageTitle, type SubjectPageData } from '../../../features/pages/subject';
 import { fromMarkdown } from '@rezics/document';
 import { RatingsView } from '../../../features/pages/subject-ratings-view';
 import { subjectPageMessages, viewTabLabels } from '../../../features/pages/route-support';
@@ -82,7 +83,10 @@ function bookStateLabel(index: number): string {
 async function subjectReady(context: { canvasElement: HTMLElement }) {
   await pageReady(context);
   const canvas = within(context.canvasElement);
-  await canvas.findByRole('heading', { level: 1, name: 'The Little Prince' });
+  await canvas.findByRole('heading', {
+    level: 1,
+    name: subjectPageTitle(subjectPageRecording as unknown as SubjectPageData, getLocale()),
+  });
   const covers = context.canvasElement.querySelectorAll('[data-slot="subject-header"] [data-slot="cover"]');
   if (covers.length === 0) throw new Error('The recorded subject header cover did not render.');
   for (const cover of covers) await expect(cover).toHaveAttribute('data-state', 'placeholder');
@@ -170,18 +174,53 @@ export const SpoilerLongSummary: Story = {
   render: () => <ReadingPassageStory rich />,
 };
 
+const currentLike = likeVisit(true);
+function prepareCollectionVisit() {
+  const releaseLike = currentLike.prepareFixture();
+  const releaseCollections = prepareSubjectCollections();
+  return () => {
+    releaseCollections();
+    releaseLike();
+  };
+}
+export const LikeWithoutCollections: Story = {
+  parameters: { admitted: [] },
+  render: () => <PageStory visitor="Signed In" {...member} path={pagePaths.subject} />,
+  play: async (context) => {
+    await subjectReady(context);
+    const trigger = await within(context.canvasElement).findByRole('button', {
+      name: m.library_subject_add_collection(),
+      exact: true,
+    });
+    await userEvent.click(trigger);
+    const panel = await within(document.body).findByRole('dialog', { name: m.library_subject_add_collection() });
+    const like = await within(panel).findByRole('button', { name: m.reaction_like(), exact: true });
+    await waitFor(() => expect(like).toHaveAttribute('aria-disabled', 'false'));
+    await expect(panel.querySelector('[data-collection-rows]')).toBeNull();
+  },
+};
 export const CollectionMenuOpen: Story = {
   play: async (context) => {
     await subjectReady(context);
     const canvas = within(context.canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.library_subject_add_collection() }));
+    const trigger = await canvas.findByRole('button', { name: m.library_subject_add_collection(), exact: true });
+    await waitFor(() => expect(trigger).toHaveAttribute('data-add-to-collection'));
+    await userEvent.click(trigger);
     const sheet = await within(document.body).findByRole('dialog', { name: m.library_subject_add_collection() });
-    await expect(sheet).toBeVisible();
-    await expect(
-      within(sheet as HTMLElement).getByRole('heading', { name: m.library_subject_chooser_heading() }),
-    ).toBeVisible();
+    await waitFor(() => expect(sheet).toBeVisible());
+    await within(sheet).findByRole('button', {
+      name: `${m.library_dynamic_liked()} ${m.library_visibility_private()}`,
+    });
+    await within(sheet).findByRole('heading', { name: m.library_subject_chooser_heading() });
+    await waitFor(() =>
+      expect(sheet.querySelector('[data-collection-rows]')).toHaveTextContent(
+        m.library_subject_multiplicity({ count: 1 }),
+      ),
+    );
   },
-  render: () => <PageStory visitor="Signed In" path={pagePaths.subject} />,
+  render: () => (
+    <PageStory visitor="Signed In" {...currentLike} prepareFixture={prepareCollectionVisit} path={pagePaths.subject} />
+  ),
 };
 
 /** The signed-out subject page with its cover viewer open, for review of the original image and credit. */

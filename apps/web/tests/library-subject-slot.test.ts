@@ -517,8 +517,8 @@ test(
     reset();
     const { page } = await open(`/en/subjects/${subjectId}`);
     try {
-      await page.getByRole('button', { name: /add to collection/i }).click();
-      const menu = page.getByRole('dialog', { name: /add to collection/i });
+      await page.getByRole('button', { name: 'Collections', exact: true }).click();
+      const menu = page.getByRole('dialog', { name: 'Collections', exact: true });
       await menu.getByRole('button', { name: /^Inspect my shelf$/i }).click();
       await menu.getByRole('button', { name: 'Choose this collection', exact: true }).click();
       await menu.getByRole('button', { name: 'Add to this collection', exact: true }).click();
@@ -564,24 +564,28 @@ test(
 );
 
 test(
-  'the collection chooser holds progress, copies and the public list together',
+  'the chooser keeps public lists separate from progress and copies in status management',
   async () => {
     reset();
     const { page, origin } = await open(`/en/subjects/${subjectId}`);
     try {
       expect(await page.locator('[data-library-subject-links], [data-slot="subject-library-options"]').count()).toBe(0);
-      await page.getByRole('button', { name: /add to collection/i }).click();
-      const chooser = page.getByRole('dialog', { name: /add to collection/i });
-      const links = chooser.locator('[data-library-subject-links]');
+      await page.getByRole('button', { name: 'Collections', exact: true }).click();
+      const chooser = page.getByRole('dialog', { name: 'Collections', exact: true });
+      expect(await chooser.locator('[data-library-subject-links]').count()).toBe(0);
+      const publicList = chooser.locator('[data-public-collections]');
+      await publicList.locator('summary').click();
+      expect(await publicList.innerText()).toContain('Shared shelf');
+      await page.keyboard.press('Escape');
+      const slot = librarySlot(page);
+      await pick(page, stateControl(slot), 'Manage viewing status');
+      const links = page.locator('[data-library-subject-links]');
       expect(await links.getByRole('link', { name: /start progress/i }).getAttribute('href')).toBe(
         `/library/progress?subjectId=${subjectId}`,
       );
       expect(await links.getByRole('link', { name: /your copies/i }).getAttribute('href')).toBe(
         `/library/copies?subjectId=${subjectId}`,
       );
-      const publicList = chooser.locator('[data-public-collections]');
-      await publicList.locator('summary').click();
-      expect(await publicList.innerText()).toContain('Shared shelf');
       expect(new URL(page.url()).origin).toBe(origin);
     } finally {
       await closeContext(page.context());

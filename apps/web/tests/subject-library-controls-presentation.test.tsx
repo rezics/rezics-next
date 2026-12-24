@@ -453,13 +453,12 @@ test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
   },
 );
 
-test('Complete Collection names, native order, literal zero and exact button text survive render and focus without loading or writing', async () => {
+test('Complete Collection names, native order and literal zero survive focus, and retry keeps the original destination', async () => {
   await ready();
   expect([entries.length, labels.length, pickers.length, prefixes.length]).toEqual([0, 0, 0, 0]);
   await focusOnly([retained(host.querySelector('[data-add-to-collection]'))]);
   await openCollections();
-  expect(pickers).toHaveLength(0);
-  await submit('form:has(input[name="slot"])');
+  expect(pickers).toHaveLength(1);
   expect(pickers[0]!.data).toEqual({ subjectId: subject.id });
   await act(async () =>
     pickers[0]!.resolve({
@@ -468,21 +467,13 @@ test('Complete Collection names, native order, literal zero and exact button tex
       provenance: { viewer: 'A', csrfToken: 'csrf-A' },
     }),
   );
-  const buttons = choices().map((row) => button(row.title + row.memberCount));
-  expect(buttons.map((node) => node.textContent)).toEqual([
-    multiwordCollection + '2',
-    longCollection + '0',
-    'A private Collection2',
-  ]);
-  expect(buttons.map((node) => node.parentElement)).toEqual([...buttons[0]!.closest('ul')!.children]);
-  for (const node of buttons) {
-    expect(node.tagName).toBe('BUTTON');
-    expect(node.getAttribute('type')).toBe('button');
-    expect(node.querySelector('a')).toBeNull();
-    expect(node.querySelector('[title], [aria-hidden="true"]')).toBeNull();
-  }
+  const buttons = [...window.document.querySelectorAll('[data-collection-rows] [aria-pressed]')].map(retained);
+  expect(buttons.map((node) => node.querySelector('[data-collection-title]')?.textContent)).toEqual(
+    choices().map((row) => row.title),
+  );
+  expect(buttons[1]?.textContent).toContain(m.library_collection_item_count({ count: '0' }));
   await focusOnly(buttons);
-  await click(longCollection + '0');
+  await act(async () => buttons[1]!.click());
   await click(m.library_subject_add_confirm());
   const original = entries[0]!.data;
   expect(original).toEqual({
@@ -493,12 +484,12 @@ test('Complete Collection names, native order, literal zero and exact button tex
   });
   expect(entries[0]!.csrf).toBe('csrf-A');
   await act(async () => entries[0]!.reject(new Error('Unknown member outcome')));
-  expect(host.textContent).toContain(m.library_subject_unavailable());
+  expect(window.document.body.textContent).toContain(m.library_subject_unavailable());
   await focusOnly([button(m.library_selection_retry())]);
   await click(m.library_selection_retry());
   expect(entries[1]!.data).toEqual(original);
   await act(async () => entries[1]!.resolve({ result: 'added' }));
-  expect(host.textContent).toContain(m.library_subject_collection_added());
+  expect(window.document.body.textContent).toContain(m.library_subject_collection_added());
 });
 
 test('Two long Label identities keep their anchors while one exact assignment is reviewed, kept or removed with native Undo revision', async () => {
@@ -940,8 +931,8 @@ test('Uncertain Label removal retries only its original request and credential, 
 test('Viewer replacement and admission/address ABA retire held choices, remove and Undo without incidental dispatch or late invalidation', async () => {
   await ready({ ...baseline(), collectionsLoaded: true, collections: choices() });
   await openCollections();
-  const oldChoice = button(longCollection + '0');
-  await click(longCollection + '0');
+  const oldChoice = retained(window.document.querySelectorAll('[data-collection-rows] [aria-pressed]')[1]);
+  await act(async () => oldChoice.click());
   await click(m.library_subject_add_confirm());
   await submit('[data-subject-label-remove]');
   await click(m.library_subject_label_review_remove());

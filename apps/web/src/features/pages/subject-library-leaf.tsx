@@ -101,7 +101,8 @@ export function SubjectLibraryLeaf({
 }) {
   const entryAdmitted = useOperation('library_entry.get');
   const observation = useSubjectLibraryObservation({ id: frame.id, type: frame.type, label: frame.title.text }, locale);
-  const admitted = entryAdmitted && observation.value.entryAdmitted;
+  const entryReady = entryAdmitted && observation.value.entryAdmitted;
+  const admitted = entryReady || (!saveOnly && observation.value.collectionsAdmitted);
   const currentHref = useLocation({ select: (location) => location.publicHref });
   const returnTo = subjectSlotReturnTo(currentHref, { id: frame.id, label: frame.title.text }, locale);
   const addressScope = JSON.stringify([
@@ -144,7 +145,7 @@ export function SubjectLibraryLeaf({
       current.sessionReady &&
       current.viewer === session.subject &&
       current.credential === session.csrfToken &&
-      current.entryAdmitted &&
+      (current.entryAdmitted || (!saveOnly && current.collectionsAdmitted)) &&
       credential.current === session.csrfToken &&
       current.scope === observation.value.scope &&
       current.entry === observation.value.entry &&
@@ -222,6 +223,7 @@ export function SubjectLibraryLeaf({
   return (
     <div className="min-h-9">
       <SubjectLibrarySlot
+        allowLike={!!frame.allowLike}
         presentation={frame.type === 'schema:Book' || frame.type === 'schema:BookSeries' ? 'book' : 'detail'}
         subject={{ id: frame.id, type: frame.type, label: frame.title.text }}
         locale={locale}
@@ -230,7 +232,7 @@ export function SubjectLibraryLeaf({
       <RichPrivateEntry
         subject={{ id: frame.id, label: frame.title.text }}
         session={session}
-        admitted={admitted && query.enabled === true}
+        admitted={entryReady && query.enabled === true}
         returnTo={returnTo}
         entryGuard={
           current.entry?.incarnationId && current.entry.subjectId === frame.id
@@ -268,7 +270,7 @@ export function SubjectLibraryLeaf({
       (isError ||
         (data &&
           (data.session !== 'signed-in' ||
-            !data.entryAvailable ||
+            (entryReady && !data.entryAvailable) ||
             (data.labels === null && observation.value.labelsAdmitted)))) ? (
         <Button
           type="button"

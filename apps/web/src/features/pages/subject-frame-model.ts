@@ -20,6 +20,7 @@ import { bestRank, isRecord, pageText, spoilerLevel, type Stmt } from './shared'
 const DATE_PROPERTIES = ['schema:datePublished', 'schema:startDate', 'schema:dateCreated'];
 
 export type SubjectFrameData = {
+  allowLike?: boolean;
   id: string;
   type: string;
   /** Exact current Context from the same native subject/page read. */
@@ -32,14 +33,16 @@ export type SubjectFrameData = {
   summary: SubjectSummary | null;
 };
 
-function subjectRead(page: SubjectPageData): { subject: Subject; summary: SubjectSummary | null } | undefined {
+function subjectRead(
+  page: SubjectPageData,
+): { subject: Subject; summary: SubjectSummary | null; account: boolean } | undefined {
   const planned = Object.entries(
     planReads(platformRegistry, page.document as CompositionDocument, pageContext(page)).reads,
   ).find(([, read]) => read.kind === 'subject' && read.id === page.subject);
   const result = planned ? page.reads[planned[0]] : undefined;
   if (result?.status !== 200 || !isRecord(result.body) || !isRecord(result.body.subject)) return;
   const summary = isRecord(result.body.summary) ? (result.body.summary as unknown as SubjectSummary) : null;
-  return { subject: result.body.subject as unknown as Subject, summary };
+  return { subject: result.body.subject as unknown as Subject, summary, account: !!result.body.account };
 }
 
 /** The first date the subject states, at its own precision, in the reader's language. */
@@ -65,6 +68,7 @@ export function subjectFrame(overview: SubjectPageData, locale: string): Subject
   const date = dateOf(subject, locale);
   return {
     id: subject.id,
+    allowLike: !overview.account && !read.account,
     type: subject.type,
     context: overview.context?.id ?? subject.context,
     title: label,

@@ -482,7 +482,6 @@ test('Quick status, prefix, collection and label results from A cannot replace B
   await submit('[data-subject-label-remove]');
   await click(m.library_subject_label_review_remove());
   await openCollections();
-  await submit('form:has(input[name="slot"])');
   expect(entries[0]!.data).toEqual({
     subjectId: subject.id,
     intent: 'entry',
@@ -687,7 +686,6 @@ test('Subject labels, picker and collection actions retire old continuations whe
   });
   expect(host.textContent).toContain('New current label');
   await openCollections();
-  await submit('form:has(input[name="slot"])');
   await act(async () => {
     pickers[0]!.resolve({
       state: 'loaded',
@@ -695,7 +693,9 @@ test('Subject labels, picker and collection actions retire old continuations whe
       provenance: { viewer: 'A', csrfToken: 'rotated' },
     });
   });
-  await click('A private Collection2');
+  await act(async () =>
+    window.document.querySelector<HTMLButtonElement>('[data-collection-rows] [aria-pressed]')!.click(),
+  );
   await click(m.library_subject_add_confirm());
   expect(entries[0]!.data).toEqual({
     intent: 'member',
@@ -706,8 +706,10 @@ test('Subject labels, picker and collection actions retire old continuations whe
   await act(async () => {
     entries[0]!.resolve({ result: 'added' });
   });
-  expect(host.textContent).toContain(m.library_subject_collection_added());
-  await click('A private Collection2');
+  expect(window.document.body.textContent).toContain(m.library_subject_collection_added());
+  await act(async () =>
+    window.document.querySelector<HTMLButtonElement>('[data-collection-rows] [aria-pressed]')!.click(),
+  );
   await click(m.library_subject_add_confirm());
   await openLabels();
   await act(async () => {
@@ -972,7 +974,9 @@ test('A tokenless reader sees current native slot facts and can retry reads; tok
   expect(selectTrigger(host).disabled).toBe(true);
   await submit('[data-subject-label-remove]');
   await openCollections();
-  expect(button('A private Collection2').disabled).toBe(true);
+  expect(window.document.querySelector<HTMLButtonElement>('[data-collection-rows] [aria-pressed]')!.disabled).toBe(
+    true,
+  );
   expect(entries).toHaveLength(0);
   expect(labels).toHaveLength(0);
   await act(async () => {

@@ -10,6 +10,7 @@ import { undoToast } from '@rezics/ui/undo-toast';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useQueryClient } from '@tanstack/react-query';
+import { LikeAction } from '../threads/like-action';
 import { Menu } from '@rezics/ui/menu';
 import {
   useContext,
@@ -20,6 +21,7 @@ import {
   useState,
   useSyncExternalStore,
   type FormEvent,
+  type ReactNode,
 } from 'react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
@@ -95,7 +97,7 @@ import { ReadingStatusTransfer } from './reading-status-transfer';
 import { EntryStateHistory } from './entry-state-history/view';
 import { WishList } from './wish-list';
 import { RelativeTime } from '@rezics/ui/relative-time';
-import { Settings2, Trash2 } from 'lucide-react';
+import { ChevronDown, Library, Plus, Settings2, Trash2 } from 'lucide-react';
 import { libraryEntryTitle } from './entry-title';
 export { useSubjectLibraryObservation } from './subject-library-current-origin';
 
@@ -104,6 +106,7 @@ type SubjectSlotProps = {
   locale: string;
   data: SubjectLibrarySlotData;
   documentLabels?: SubjectLabelDocument | undefined;
+  allowLike?: boolean;
   presentation?: 'book' | 'detail' | 'save' | 'manage';
 };
 
@@ -294,6 +297,7 @@ export function SubjectLibrarySlot(props: SubjectSlotProps) {
       key={scopeSequence.current.value}
       {...props}
       data={current}
+      allowLike={!!props.allowLike && browser && observation.value.sessionReady && !!session.csrfToken}
       documentLabelOperations={documentLabels?.admitted}
       entryIdentity={scope}
       entryObservation={observation.value.entry}
@@ -316,6 +320,7 @@ function SubjectLibrarySlotView({
   locale,
   data,
   presentation,
+  allowLike,
   documentLabelOperations,
   entryLifetime,
   entryHistoryAdmissions,
@@ -342,7 +347,8 @@ function SubjectLibrarySlotView({
   const queryClient = useQueryClient();
   const action = subjectHref({ id: subject.id, label: subject.label }, locale).href;
   const currentHref = useLocation({ select: (location) => location.publicHref });
-  const returnTo = subjectSlotReturnTo(currentHref, subject, locale);
+  const managementReturn = useLocation({ select: (location) => location.state.librarySubjectReturnTo });
+  const returnTo = subjectSlotReturnTo(managing ? managementReturn : currentHref, subject, locale);
   const router = useRouter();
   const [hydrated, setHydrated] = useState(false);
   const [pending, setPending] = useState(false);
@@ -352,6 +358,7 @@ function SubjectLibrarySlotView({
   const [memberResult, setMemberResult] = useState<SubjectLibrarySlotData['result']>();
   const entryFlight = useRef(false);
   const memberFlight = useRef(false);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [memberPending, setMemberPending] = useState(false);
   const pickerVisit = useRef(0);
   const labelFlight = useRef(false);
@@ -561,6 +568,7 @@ function SubjectLibrarySlotView({
   const labelActionBlocked = labelPending || !!labelOperation;
   const [entryOrigin, setEntryOrigin] = useState(entryLifetime);
   const [labelOrigin, setLabelOrigin] = useState(labelLifetime);
+  const [collectionVisit, setCollectionVisit] = useState(0);
   const [collectionOrigin, setCollectionOrigin] = useState(collectionLifetime);
   // Render-time retirement prevents a stale private value from surviving even one committed replacement render.
   if (entryOrigin !== entryLifetime) {
@@ -620,13 +628,14 @@ function SubjectLibrarySlotView({
     if (collectionOrigin.seed !== collectionLifetime.seed) {
       setChooserTarget(null);
       chooserTargetRef.current = null;
+      setMemberResult(undefined);
     }
+    setCollectionVisit(collectionVisit + 1);
     setCollectionOrigin(collectionLifetime);
     setCollections(data.collections);
     setCollectionsLoaded(data.collectionsLoaded);
     setCollectionsNext(data.collectionsNext ?? null);
     setCollectionsProblem(null);
-    setMemberResult(undefined);
     memberFlight.current = false;
     setMemberPending(false);
     pickerVisit.current++;
@@ -1286,7 +1295,11 @@ function SubjectLibrarySlotView({
       });
       if (visit !== pickerVisit.current || !collectionLifetime.current())
         return { state: 'unavailable' as const, collections: null, next: null };
-      if (!response.provenance || response.provenance.viewer !== data.provenance?.viewer) {
+      if (
+        !response.provenance ||
+        response.provenance.viewer !== data.provenance?.viewer ||
+        response.provenance.csrfToken !== data.csrfToken
+      ) {
         setCollections(null);
         setCollectionsLoaded(false);
         setCollectionsNext(null);
@@ -1826,42 +1839,46 @@ function SubjectLibrarySlotView({
   );
   const showChooser =
     quick && data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
-  const libraryOptions = (
-    <>
-      {data.session === 'signed-in' ? (
-        <nav
-          data-library-subject-links
-          aria-label={m.library_subject_more_options()}
-          className="flex min-w-0 max-w-full flex-wrap items-stretch gap-2 empty:hidden max-sm:w-full"
+  const showPanel = quick && (showChooser || allowLike);
+  const hasManagement = canChooseState || (data.entryAvailable && !!entry);
+  const progress = useOperation('progress_session.create');
+  const copies = useOperation('copy.list');
+  const shelfLinks = (data.session === 'signed-in' || allowLike) && (progress || copies) && (
+    <nav
+      data-library-subject-links
+      aria-label={m.library_subject_more_options()}
+      className="flex min-w-0 max-w-full flex-wrap items-stretch gap-2 empty:hidden max-sm:w-full"
+    >
+      {progress && (
+        <Link
+          to="/library/progress"
+          search={{ subjectId: subject.id }}
+          state={subjectProgressEntryLocationState(returnTo) as never}
+          className={personalLinkClass}
+          aria-description={subject.label}
         >
-          <Exposure operation="progress_session.create">
-            <Link
-              to="/library/progress"
-              search={{ subjectId: subject.id }}
-              state={subjectProgressEntryLocationState(returnTo) as never}
-              className={personalLinkClass}
-              aria-description={subject.label}
-            >
-              {m.library_subject_start_progress()}
-            </Link>
-          </Exposure>
-          <Exposure operation="copy.list">
-            <Link
-              to="/library/copies"
-              search={{ subjectId: subject.id }}
-              preload={false}
-              className={personalLinkClass}
-              aria-description={subject.label}
-            >
-              {m.library_subject_your_copies()}
-            </Link>
-          </Exposure>
-        </nav>
-      ) : null}
+          {m.library_subject_start_progress()}
+        </Link>
+      )}
+      {copies && (
+        <Link
+          to="/library/copies"
+          search={{ subjectId: subject.id }}
+          preload={false}
+          className={personalLinkClass}
+          aria-description={subject.label}
+        >
+          {m.library_subject_your_copies()}
+        </Link>
+      )}
+    </nav>
+  );
+  const publicCollections = (
+    <>
       {data.publicCollections !== null || data.publicCollectionsCount ? (
         <Exposure operation="subject_collection.list">
           <PublicCollectionsPanel
-            inline={showChooser}
+            inline={!!showPanel}
             key={`${subject.id}:${locale}`}
             locale={locale}
             collections={data.publicCollections}
@@ -1873,6 +1890,110 @@ function SubjectLibrarySlotView({
         </Exposure>
       ) : null}
     </>
+  );
+  const collectionPanel = (like: ReactNode, onOpenChange?: (open: boolean) => void, editing = false) => (
+    <Menu
+      title={m.library_subject_add_collection()}
+      closeOnNavigation
+      navigationAddress={currentHref}
+      onOpenChange={(open) => {
+        onOpenChange?.(open);
+        setPanelOpen(open);
+        if (!open) {
+          pickerVisit.current++;
+          setCollectionsLoaded(false);
+          setCollections(null);
+          setCollectionsNext(null);
+          setCollectionsProblem(null);
+          if (!uncertainMember.current && memberResult !== 'added') {
+            setChooserTarget(null);
+            chooserTargetRef.current = null;
+            setMemberResult(undefined);
+          }
+        }
+      }}
+      trigger={
+        <Button
+          data-add-to-collection={showChooser ? '' : undefined}
+          data-book-action={bookLayout ? 'collection' : undefined}
+          type="button"
+          variant="outline"
+          className={cn(
+            bookLayout && libraryActionWidth,
+            'h-auto min-h-11 min-w-0 justify-center gap-2 rounded-lg border-border bg-background px-3 py-2 text-center whitespace-normal',
+          )}
+        >
+          <Library aria-hidden className="size-4" />
+          <span className="min-w-0 wrap-anywhere">{m.library_subject_add_collection()}</span>
+        </Button>
+      }
+      content={
+        <div className="max-h-[70dvh] w-full min-w-0 overflow-y-auto px-1 py-1 text-sm wrap-anywhere sm:w-96 sm:py-0">
+          <p className="mb-1 text-base font-semibold">{subject.label}</p>
+          {like}
+          <div hidden={editing}>
+            {showChooser && (
+              <Exposure operation="collection.list">
+                <CollectionChooserPanel
+                  key={collectionVisit}
+                  subject={subject}
+                  locale={locale}
+                  action={action}
+                  readerHref={returnTo}
+                  csrfToken={data.csrfToken}
+                  admitted={memberCreateAdmitted}
+                  hydrated={hydrated}
+                  loaded={collectionsLoaded}
+                  collections={collections}
+                  next={collectionsNext}
+                  problem={collectionsProblem}
+                  pending={memberPending}
+                  retry={uncertainMember.current && !memberPending ? retryMember : undefined}
+                  addedId={memberResult === 'added' ? (chooserTarget?.id ?? null) : null}
+                  receipt={chooserTarget}
+                  publicRows={data.publicCollections}
+                  notice={memberResult && memberResult !== 'added' ? resultText : null}
+                  current={() => panelOpen && collectionLifetime.current('collection.list')}
+                  readPage={readChooserPage}
+                  onSelect={(target) => {
+                    if (uncertainMember.current) return;
+                    setMemberResult(undefined);
+                    chooserTargetRef.current = target;
+                    setChooserTarget(target);
+                  }}
+                  onConfirm={(collectionId) => void addToCollection(collectionId)}
+                />
+
+                <Exposure operation="collection.create">
+                  <a
+                    href={`/${encodeURIComponent(locale)}/collections/new`}
+                    className="flex min-h-11 items-center gap-3 px-1 font-medium text-primary"
+                  >
+                    <Plus aria-hidden className="size-5" />
+                    {m.library_collection_new()}
+                  </a>
+                </Exposure>
+              </Exposure>
+            )}
+            <div
+              data-slot="subject-library-options"
+              className="mt-2 grid min-w-0 border-t pt-2 empty:hidden sm:mt-0 sm:pt-0"
+            >
+              {publicCollections}
+              {!hasManagement && shelfLinks && (
+                <details className="group/options">
+                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-1 text-muted-foreground">
+                    {m.library_subject_more_options()}
+                    <ChevronDown aria-hidden className="size-4 group-open/options:rotate-180" />
+                  </summary>
+                  {shelfLinks}
+                </details>
+              )}
+            </div>
+          </div>
+        </div>
+      }
+    />
   );
 
   function openManagement() {
@@ -2044,6 +2165,7 @@ function SubjectLibrarySlotView({
   const otherActions = (
     <section className="min-w-0 space-y-3 border-t pt-6 [&:has(>h2:only-child)]:hidden">
       <h2 className="text-lg font-semibold">{m.library_entry_management_other()}</h2>
+      {shelfLinks}
       {statusTransfer}
       {entry && entryDeleteAdmitted && (
         <Button
@@ -2186,7 +2308,7 @@ function SubjectLibrarySlotView({
         <>
           <div
             data-slot="library-primary-actions"
-            className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-3 empty:hidden' : 'contents'}
+            className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-2 empty:hidden' : 'contents'}
           >
             {stateControl(false)}
             {reading && canChooseState && !uncertainEntry.current && !needsRefresh && (
@@ -2209,65 +2331,12 @@ function SubjectLibrarySlotView({
                 {manageLink}
               </div>
             )}
-            {showChooser ? (
-              <Exposure operation="collection.list">
-                <Menu
-                  title={m.library_subject_add_collection()}
-                  closeOnNavigation
-                  trigger={
-                    <Button
-                      data-add-to-collection
-                      data-book-action={bookLayout ? 'collection' : undefined}
-                      type="button"
-                      variant="outline"
-                      className={
-                        bookLayout
-                          ? cn(
-                              libraryActionWidth,
-                              'h-auto min-h-11 min-w-0 justify-center rounded-full border-2 border-primary bg-background px-3 py-2 text-center whitespace-normal text-primary hover:bg-primary/5 aria-expanded:bg-primary/5',
-                            )
-                          : 'ui-control'
-                      }
-                    >
-                      {bookLayout ? (
-                        <span className="min-w-0 wrap-anywhere">{m.library_subject_add_collection()}</span>
-                      ) : (
-                        m.library_subject_add_collection()
-                      )}
-                    </Button>
-                  }
-                  entries={[]}
-                  content={
-                    <CollectionChooserPanel
-                      key={collectionLifetime.seed}
-                      shelfOptions={libraryOptions}
-                      subject={subject}
-                      locale={locale}
-                      action={action}
-                      readerHref={returnTo}
-                      csrfToken={data.csrfToken}
-                      admitted={memberCreateAdmitted}
-                      hydrated={hydrated}
-                      loaded={collectionsLoaded}
-                      collections={collections}
-                      next={collectionsNext}
-                      problem={collectionsProblem}
-                      pending={memberPending}
-                      retry={uncertainMember.current && !memberPending ? retryMember : undefined}
-                      addedId={memberResult === 'added' ? (chooserTarget?.id ?? null) : null}
-                      current={() => collectionLifetime.current('collection.list')}
-                      readPage={readChooserPage}
-                      onSelect={(target) => {
-                        if (uncertainMember.current) return;
-                        setMemberResult(undefined);
-                        chooserTargetRef.current = target;
-                        setChooserTarget(target);
-                      }}
-                      onConfirm={(collectionId) => void addToCollection(collectionId)}
-                    />
-                  }
-                />
-              </Exposure>
+            {showPanel ? (
+              allowLike ? (
+                <LikeAction target={{ kind: 'subject', id: subject.id }} collectionPanel={collectionPanel} />
+              ) : (
+                collectionPanel(null)
+              )
             ) : data.session === 'signed-out' ? (
               <Exposure operation="library_entry.put">
                 <a
@@ -2286,13 +2355,18 @@ function SubjectLibrarySlotView({
           {feedback}
         </>
       )}
-      {hydrated && !memberPending && collectionLifetime.current() && uncertainMember.current ? (
+      {hydrated && !panelOpen && !memberPending && collectionLifetime.current() && uncertainMember.current ? (
         <Button className="ui-control" type="button" variant="outline" onClick={retryMember}>
           {m.library_selection_retry()}
         </Button>
       ) : null}
 
-      {quick && !showChooser && libraryOptions}
+      {quick && !showPanel && (
+        <>
+          {!hasManagement && shelfLinks}
+          {publicCollections}
+        </>
+      )}
       {quick && data.session === 'signed-in' && data.labels === null ? (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
           <p role="alert" className="basis-full text-sm text-muted-foreground">
@@ -2713,7 +2787,12 @@ function SubjectLibrarySlotView({
           {entryRemovalMessage}
         </p>
       ) : null}
-      {!savedState && !entryRemovalMessage && resultText && result !== 'cleared' && result !== 'conflict' ? (
+      {!savedState &&
+      !entryRemovalMessage &&
+      !(panelOpen && memberResult) &&
+      resultText &&
+      result !== 'cleared' &&
+      result !== 'conflict' ? (
         <p role="alert" className="basis-full text-sm text-muted-foreground">
           {resultText}
         </p>

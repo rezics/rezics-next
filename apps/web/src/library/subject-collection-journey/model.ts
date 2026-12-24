@@ -41,7 +41,11 @@ export type BoundCollectionPage<T> = Readonly<{
   generation: number;
 }>;
 
-export type CapturedChooserTarget = Readonly<{ id: string; title: string }>;
+export type CapturedChooserTarget = Readonly<{
+  id: string;
+  title: string;
+  visibility?: ChooserCollectionRow['visibility'];
+}>;
 
 export function firstCollectionVisit(): SubjectCollectionVisit {
   return { cursor: undefined, previousCursor: undefined, page: 1, canGoPrevious: false };

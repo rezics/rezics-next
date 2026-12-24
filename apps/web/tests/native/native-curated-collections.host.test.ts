@@ -122,7 +122,7 @@ async function addSubjectFromSubjectPage(
   for (let index = 0; index < times; index++) {
     await page.goto(new URL(subject.href, fixture.stack.web).href, { waitUntil: 'domcontentloaded' });
     await pageReady(page);
-    await page.getByRole('button', { name: 'Add to collection', exact: true }).click();
+    await page.getByRole('button', { name: 'Collections', exact: true }).click();
     await browserExpect(page.getByRole('heading', { name: 'Your collections', exact: true })).toBeVisible();
     await page
       .locator('[data-collection-rows]')
@@ -130,8 +130,7 @@ async function addSubjectFromSubjectPage(
       .click();
     await page.getByRole('button', { name: 'Choose this collection', exact: true }).click();
     const review = page.locator('[data-add-collection-review]');
-    await browserExpect(review).toContainText(`Selected collection: ${collectionTitle}`);
-    // Watch the receipt while the chooser is open. A subsequent private read can retire it.
+    await browserExpect(review).toContainText(collectionTitle);
     await Promise.all([
       page.getByText('Added to collection.', { exact: true }).waitFor({ state: 'visible' }),
       review.getByRole('button', { name: 'Add to this collection', exact: true }).click(),

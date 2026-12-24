@@ -67,7 +67,7 @@ wish, review or rating supplies none of these figures.
 - **Film, television and animation.** Present production credits, release facts, synopsis and any admitted
   media beside the cover. Keep cast, seasons and episodes easy to scan. A clip is identified as a clip.
 - **Games and visual novels.** Below the title, put the cover, studio, public score, short description, tags
-  and publication facts in the narrow left column. Stack Library state above Add to collection in that column.
+  and publication facts in the narrow left column. Group Library state and Collections in that column.
   Put the mixed gallery on the right, with playing and wish-list counts in one strip directly beneath it.
   Preserve the reader's desktop navigation setting. Keep personal ratings and the invitation to write a
   review in the shared community section. Below the tabs, preview the contents and show the long introduction
@@ -467,7 +467,7 @@ A readable book puts **Read** beside the shelf-state arrow. Show **Continue read
 or a saved reading position when there is no shelf entry. Open the saved chapter when available, otherwise
 open the first unambiguous chapter. If a choice is needed, select Web in the book's Contents panel. Read
 only publication, checkpoint and first-window metadata before the reader opens a chapter. Without readable
-content, keep the shelf-state control. Place a single Add to collection button below it, followed by the reader’s rating.
+content, keep the shelf-state control. Group it with Collections and the reader’s rating.
 
 More → Book language offers admitted synopsis languages and updates the displayed title
 and synopsis without changing the interface locale. Book Overview shows the first ten admitted community reviews in
@@ -2300,10 +2300,9 @@ Decision: render the existing composition-owned header and primary actions once 
 1. **Identity and next action.** Cover; title in the reader's language with the original title quietly beside it;
    type and date; principal creators, linked; the headline score with its population and count; the reader's own
    status, progress and rating with one primary action (Continue, Start, Add). On phones the cover is a thumbnail
-   beside the title. The primary action area follows that row on phones. Both Library controls fill the
-   available column width. The collection chooser includes progress and copies. Follow and Contribute retain
-   their own controls. The Like control appears beside the Library actions. Its popover shows the current
-   audience and lets the reader change it or remove the Like independently of votes and ratings.
+   beside the title. The primary action area follows that row on phones. The [Collections panel](../apps/web/src/library/subject-collection-journey.md#like)
+   holds the Subject Like, its audience and the reader’s curated destinations. Progress and copies belong
+   in status management. Follow and Contribute retain their own controls.
    Public reaction counts include both audiences. The overflow menu carries copy link and report.
    Signed-in readers can retry a failed own-reaction read from the header; each retry starts a fresh
    page-scoped observation, stays disabled while pending and keeps public counts visible.
