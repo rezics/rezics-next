@@ -1,11 +1,20 @@
 import { PageContent } from '../../shell/page-content';
 import { Link } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ChevronDownIcon, FileImageIcon } from 'lucide-react';
+import {
+  ChevronDownIcon,
+  FileImageIcon,
+  UserRoundIcon,
+  BookOpenIcon,
+  FlagIcon,
+  ImageIcon,
+  ArrowUpRightIcon,
+} from 'lucide-react';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../../resource-identifier';
 import { PageHeading } from '../../shell/page-heading';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
 import { executeOwnMediaErase, type OwnMediaEraseResult, type OwnMediaRead } from './actions';
 import { useOwnMediaCurrentOrigin } from './current-origin';
 import {
@@ -19,25 +28,68 @@ import type { OwnMediaInventoryEntry, OwnMediaInventoryPage } from './wire';
 
 type EraseCall = (input: { data: OwnMediaEraseIntent }) => Promise<OwnMediaEraseResult>;
 type Props = {
-  initial: OwnMediaRead;
+  initial: OwnMediaRead | null;
   cursor: string | null;
   invalidAddress?: boolean;
 };
 
 export function CurrentViewerOwnMediaPage({ initial, cursor, invalidAddress = false }: Props) {
   const origin = useOwnMediaCurrentOrigin(initial, cursor, invalidAddress);
+  return <OwnMediaVisit key={origin.visitKey} origin={origin} onErase={executeOwnMediaErase} />;
+}
+
+type Cursor = string | null;
+type Movement = { from: Cursor; target: Cursor; keyboard: boolean };
+
+/** Only coordinates survive a cursor change. The current address and response still own every row. */
+export function OwnMediaVisit({
+  origin,
+  onErase,
+}: {
+  origin: ReturnType<typeof useOwnMediaCurrentOrigin>;
+  onErase: EraseCall;
+}) {
+  const path = useRef<Cursor[]>([]);
+  const staged = useRef<Movement | null>(null);
+  const { cursor, state, page, isCurrent } = origin;
+  const movement = staged.current;
+  const index = path.current.indexOf(cursor);
+  const accepted =
+    index >= 0
+      ? path.current.slice(0, index + 1)
+      : movement?.target === cursor && movement.from === path.current.at(-1) && cursor !== null
+        ? [...path.current.slice(-8), cursor]
+        : [cursor];
+  const focus = movement?.target === cursor && movement.keyboard;
+  useLayoutEffect(() => {
+    if (state === 'denied' || state === 'signed-out' || state === 'invalid-cursor') {
+      path.current = [];
+      staged.current = null;
+      return;
+    }
+    if (movement && cursor !== movement.target && cursor !== movement.from) staged.current = null;
+    if (!page || state !== 'ready' || !isCurrent()) return;
+    path.current = accepted;
+    if (movement?.target === cursor) staged.current = null;
+  });
   return (
     <OwnMediaInventoryWorkspace
       key={origin.viewKey}
-      state={origin.state}
-      page={origin.page}
-      cursor={origin.cursor}
+      state={state}
+      page={page}
+      cursor={cursor}
       subject={origin.subject}
       locale={origin.locale}
       viewKey={origin.viewKey}
-      isCurrent={origin.isCurrent}
+      isCurrent={isCurrent}
       onRefresh={origin.refresh}
-      onErase={executeOwnMediaErase}
+      canRefresh={origin.canRefresh}
+      onErase={onErase}
+      previous={accepted.at(-2)}
+      focusAfterMove={focus}
+      onMove={(target, keyboard) => {
+        staged.current = { from: cursor, target, keyboard };
+      }}
     />
   );
 }
@@ -52,7 +104,12 @@ type RemovalEpisode = {
 };
 
 type Selection = { id: string; identity: string; viewKey: string };
-type Feedback = { kind: 'acknowledged' | 'uncertain' | 'denied' | 'concealed' | 'stale' | 'signed-out'; id: string };
+type Feedback = {
+  kind: 'acknowledged' | 'uncertain' | 'denied' | 'concealed' | 'stale' | 'signed-out';
+  id: string;
+  purpose: OwnMediaInventoryEntry['purpose'];
+  short: string;
+};
 const returnStateKey = '__ownMediaInventoryReturn';
 const emptyRows = new Map<string, OwnMediaInventoryEntry>();
 
@@ -100,6 +157,43 @@ function purposeText(purpose: OwnMediaInventoryEntry['purpose']): string | undef
   }
 }
 
+function fileIcon(purpose: OwnMediaInventoryEntry['purpose']) {
+  switch (purpose) {
+    case 'avatar':
+    case 'zone-avatar':
+      return UserRoundIcon;
+    case 'realm-icon':
+    case 'realm-banner':
+    case 'zone-header-artwork':
+      return FlagIcon;
+    case 'cover':
+    case 'knowledge-image':
+    case 'manuscript-image':
+      return BookOpenIcon;
+    case 'post-image':
+      return ImageIcon;
+    default:
+      return FileImageIcon;
+  }
+}
+
+function stateDot(state: OwnMediaInventoryEntry['state']) {
+  const color =
+    state === 'available'
+      ? 'bg-success'
+      : state === 'rejected'
+        ? 'bg-destructive'
+        : state === 'uploaded'
+          ? 'bg-destination'
+          : 'bg-muted-foreground';
+  return 'size-2 shrink-0 rounded-full ' + color;
+}
+
+function variantLabel(variant: string, locale: string) {
+  const [encoding, width] = variant.split('-');
+  return (encoding === 'webp' ? 'WebP' : 'AVIF') + ' · ' + new Intl.NumberFormat(locale).format(Number(width)) + ' px';
+}
+
 function stateText(state: OwnMediaInventoryEntry['state']): string {
   switch (state) {
     case 'reserved':
@@ -115,11 +209,14 @@ function stateText(state: OwnMediaInventoryEntry['state']): string {
   }
 }
 
-function dateText(value: string | null, locale: string): string | null {
+function dateText(value: string | null, locale: string, brief = false): string | null {
   if (!value) return null;
   const date = new Date(value);
   return Number.isFinite(date.getTime())
-    ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+    ? new Intl.DateTimeFormat(
+        locale,
+        brief ? { year: 'numeric', month: 'numeric', day: 'numeric' } : { dateStyle: 'medium', timeStyle: 'short' },
+      ).format(date)
     : null;
 }
 
@@ -182,6 +279,10 @@ export function OwnMediaInventoryWorkspace({
   viewKey,
   isCurrent,
   onRefresh,
+  canRefresh = isCurrent,
+  previous,
+  onMove,
+  focusAfterMove,
   onErase,
 }: {
   state: OwnMediaRead['state'];
@@ -192,10 +293,17 @@ export function OwnMediaInventoryWorkspace({
   viewKey: string;
   isCurrent: () => boolean;
   onRefresh: () => Promise<unknown>;
+  canRefresh?: () => boolean;
+  previous?: Cursor;
+  onMove?: (target: Cursor, keyboard: boolean) => void;
+  focusAfterMove?: boolean;
   onErase: EraseCall;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const group = useId();
+  const outcome = useRef<HTMLDivElement>(null);
+  const focusOutcome = useRef(false);
+  const retryFocus = useRef(false);
   const cancelRemoval = useRef<HTMLButtonElement>(null);
   const removeButton = useRef<HTMLButtonElement>(null);
   const restoreRemove = useRef(false);
@@ -207,7 +315,6 @@ export function OwnMediaInventoryWorkspace({
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [busy, setBusy] = useState(false);
   const pendingCommands = useRef(new Set<string>());
-  const localeNow = getLocale();
   let indexed: ReturnType<typeof indexOwnMediaPage> | null = null;
   let invalidPage = false;
   if (page) {
@@ -218,6 +325,7 @@ export function OwnMediaInventoryWorkspace({
     }
   }
   const rows = indexed?.entries ?? emptyRows;
+  const ids = [...rows.keys()];
   const selectedEntry = selection ? (rows.get(selection.id) ?? null) : null;
   const selectedCurrent = Boolean(
     selection &&
@@ -233,6 +341,19 @@ export function OwnMediaInventoryWorkspace({
     else if (restoreRemove.current) removeButton.current?.focus();
     restoreRemove.current = false;
   }, [confirmingId]);
+
+  useLayoutEffect(() => {
+    if (!focusOutcome.current || !outcome.current) return;
+    focusOutcome.current = false;
+    outcome.current.focus();
+  }, [episode, feedback]);
+
+  useLayoutEffect(() => {
+    if (state === 'preparing' || !(focusAfterMove || retryFocus.current)) return;
+    retryFocus.current = false;
+    if (document.activeElement === document.body || document.activeElement?.id === 'main-content')
+      heading.current?.focus();
+  }, [state, focusAfterMove]);
 
   useEffect(() => {
     if (!selection || selectedCurrent) return;
@@ -255,9 +376,13 @@ export function OwnMediaInventoryWorkspace({
         ? candidate.id
         : null;
     if (!isCurrent()) return;
+    if (document.activeElement !== document.body && document.activeElement?.id !== 'main-content') return;
     const row = target ? rowButtons.current.get(target) : null;
-    if (row) row.focus();
-    else heading.current?.focus();
+    if (row && target) {
+      const entry = rows.get(target)!;
+      setSelection({ id: target, identity: mediaIdentity(entry), viewKey });
+      row.focus();
+    } else heading.current?.focus();
   }, [state, page, subject, cursor, locale, viewKey, isCurrent, rows]);
 
   const choose = (entry: OwnMediaInventoryEntry) => {
@@ -319,7 +444,7 @@ export function OwnMediaInventoryWorkspace({
     }
     if (episodeRef.current !== original || original.retired || !original.current() || !isCurrent()) return;
     setBusy(false);
-    setFeedback({ kind: result, id: next.mediaId });
+    setFeedback({ kind: result, id: next.mediaId, purpose: row.purpose, short: shortenIdentifier(row.id, ids) });
     if (result !== 'uncertain') {
       episodeRef.current = null;
       setEpisode(null);
@@ -339,6 +464,7 @@ export function OwnMediaInventoryWorkspace({
       send: onErase,
     };
     episodeRef.current = original;
+    focusOutcome.current = true;
     setEpisode(original);
     setConfirmingId(null);
     setFeedback(null);
@@ -346,16 +472,35 @@ export function OwnMediaInventoryWorkspace({
   };
 
   const retryErase = () => {
-    if (episode && retryAdmitted && feedback?.kind === 'uncertain') void runErase(episode);
+    if (episode && retryAdmitted && feedback?.kind === 'uncertain' && !busy) {
+      outcome.current?.focus();
+      void runErase(episode);
+    }
   };
 
   // Read the ref at activation: confirmation can precede React's next render.
   // An unresolved original command must stay mounted for its existing recovery.
-  const admitPageMovement = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (episodeRef.current || (state === 'ready' && !isCurrent())) event.preventDefault();
+  const admitPageMovement = (event: MouseEvent<HTMLAnchorElement>, target: Cursor) => {
+    if (episodeRef.current || (state === 'ready' && !isCurrent())) {
+      event.preventDefault();
+      return;
+    }
+    if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey)
+      onMove?.(target, event.detail === 0);
   };
+  const move = (target: Cursor, label: string) => (
+    <Link
+      to="/library/media"
+      search={target === null ? {} : { cursor: target }}
+      preload={false}
+      onClick={(event) => admitPageMovement(event, target)}
+      aria-disabled={!!episode}
+      className={buttonVariants({ variant: 'outline', className: 'ui-control aria-disabled:opacity-50' })}
+    >
+      {label}
+    </Link>
+  );
 
-  const format = locale || localeNow;
   const invalidPageState = state === 'ready' && invalidPage;
   const status = invalidPageState ? 'unavailable' : state;
 
@@ -365,47 +510,60 @@ export function OwnMediaInventoryWorkspace({
         <PageHeading ref={heading} tabIndex={-1}>
           {m.own_media_heading()}
         </PageHeading>
-        <p className="max-w-3xl text-sm text-muted-foreground">{m.own_media_intro()}</p>
       </header>
 
-      {episode ? (
-        <section role="alert" className="grid min-w-0 gap-3 border-s-2 border-warning ps-4">
-          <h2 className="font-medium">{m.own_media_recovery_heading()}</h2>
-          {episodeAuthority && episodeRow ? (
-            <p className="break-words text-sm">
-              {purposeText(episodeRow.purpose)} · <span className="break-all">{episodeRow.id}</span>
+      {episode || feedback ? (
+        <div
+          ref={outcome}
+          tabIndex={-1}
+          role={feedback?.kind === 'acknowledged' ? 'status' : 'alert'}
+          className="grid min-w-0 scroll-mt-24 gap-2 border-s-2 border-current ps-4 text-sm outline-offset-4"
+        >
+          {episode ? (
+            <>
+              <h2 className="font-semibold">
+                {busy && episodeAuthority ? m.own_media_removing() : m.own_media_removal_uncertain()}
+              </h2>
+              {episodeAuthority && episodeRow ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  {purposeText(episodeRow.purpose)}
+                  <ResourceIdentifier value={episodeRow.id} peers={ids} locale={locale} />
+                </div>
+              ) : null}
+              <p className="text-muted-foreground">{m.own_media_movement_withheld()}</p>
+              {!busy && retryAdmitted ? <p>{m.own_media_removal_uncertain_detail()}</p> : null}
+              {!retryAdmitted ? <p>{m.own_media_recovery_withheld()}</p> : null}
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  className="ui-control"
+                  variant="outline"
+                  disabled={!episodeAuthority || !episodeRow}
+                  onClick={() => {
+                    if (!episodeRow || !episodeAuthority || !isCurrent()) return;
+                    setSelection({ id: episodeRow.id, identity: mediaIdentity(episodeRow), viewKey });
+                    rowButtons.current.get(episodeRow.id)?.focus();
+                  }}
+                >
+                  {m.own_media_recovery_return()}
+                </Button>
+                <Button
+                  className="ui-control"
+                  variant="outline"
+                  onClick={retryErase}
+                  disabled={busy || !retryAdmitted || feedback?.kind !== 'uncertain'}
+                >
+                  {m.own_media_retry_removal()}
+                </Button>
+              </div>
+            </>
+          ) : feedback && subject && state === 'ready' ? (
+            <p>
+              <strong>{purposeText(feedback.purpose)}</strong> <bdi className="font-mono">{feedback.short}</bdi>
+              {' · '}
+              {feedback.kind === 'acknowledged' ? m.own_media_removed() : m.own_media_removal_refused()}
             </p>
           ) : null}
-          <p className="text-sm text-muted-foreground">
-            {busy && episodeAuthority ? m.own_media_removing() : m.own_media_removal_uncertain()}
-          </p>
-          <p className="text-sm text-muted-foreground">{m.own_media_recovery_browsing()}</p>
-          <p className="text-sm text-muted-foreground">{m.own_media_movement_withheld()}</p>
-          {!busy && retryAdmitted ? <p className="text-sm">{m.own_media_removal_uncertain_detail()}</p> : null}
-          {!retryAdmitted ? <p>{m.own_media_recovery_withheld()}</p> : null}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              className="ui-control"
-              variant="outline"
-              disabled={!episodeAuthority || !episodeRow}
-              onClick={() => {
-                if (!episodeRow || !episodeAuthority || !isCurrent()) return;
-                setSelection({ id: episodeRow.id, identity: mediaIdentity(episodeRow), viewKey });
-                rowButtons.current.get(episodeRow.id)?.focus();
-              }}
-            >
-              {m.own_media_recovery_return()}
-            </Button>
-            <Button
-              className="ui-control"
-              variant="outline"
-              onClick={retryErase}
-              disabled={busy || !retryAdmitted || feedback?.kind !== 'uncertain'}
-            >
-              {m.own_media_retry_removal()}
-            </Button>
-          </div>
-        </section>
+        </div>
       ) : null}
 
       {status !== 'ready' ? (
@@ -415,36 +573,26 @@ export function OwnMediaInventoryWorkspace({
           ) : null}
           <p className="max-w-3xl text-sm text-muted-foreground">{statusText(status)}</p>
           {status === 'unavailable' ? (
-            <Button className="ui-control" variant="outline" onClick={() => void onRefresh()} disabled={!isCurrent()}>
+            <Button
+              className="ui-control justify-self-start"
+              variant="outline"
+              onClick={(event) => {
+                retryFocus.current = event.detail === 0;
+                void onRefresh();
+              }}
+              disabled={!canRefresh()}
+            >
               {m.own_media_retry()}
             </Button>
           ) : null}
-          {status === 'invalid-cursor' ? (
-            <Link
-              to="/library/media"
-              onClick={admitPageMovement}
-              aria-disabled={!!episode}
-              className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-            >
-              {m.own_media_restart_action()}
-            </Link>
-          ) : null}
+          {status === 'invalid-cursor' ? <div>{move(null, m.own_media_restart_action())}</div> : null}
         </section>
       ) : page ? (
         <>
-          {feedback?.kind === 'acknowledged' ? (
-            <p role="status" className="text-sm">
-              {m.own_media_removed()} <span className="break-all">{feedback.id}</span>
-            </p>
-          ) : null}
-          {feedback && !['uncertain', 'acknowledged'].includes(feedback.kind) ? (
-            <p role="alert" className="text-sm">
-              {m.own_media_removal_refused()} <span className="break-all">{feedback.id}</span>
-            </p>
-          ) : null}
-
           {page.entries.length === 0 ? (
-            page.nextCursor === null ? (
+            page.nextCursor === null && cursor !== null ? (
+              <p role="status">{m.own_media_page_end()}</p>
+            ) : page.nextCursor === null ? (
               <section className="grid gap-2">
                 <h2 className="text-lg font-medium">{m.own_media_empty_heading()}</h2>
                 <p className="text-sm text-muted-foreground">{m.own_media_empty_body()}</p>
@@ -460,15 +608,35 @@ export function OwnMediaInventoryWorkspace({
               {page.entries.map((entry, index) => {
                 const detailsId = `${group}-media-${index}`;
                 const expanded = activeEntry?.id === entry.id;
-                const claimed = dateText(entry.claimedAt, format);
-                const created = dateText(entry.createdAt, format);
-                const declaredSize = sizeText(entry.declaredByteCount, format);
-                const actualSize = sizeText(entry.actualByteCount, format);
+                const claimed = dateText(entry.claimedAt, locale);
+                const created = dateText(entry.createdAt, locale);
+                const declaredSize = sizeText(entry.declaredByteCount, locale);
+                const actualSize = sizeText(entry.actualByteCount, locale);
                 const destinations = advisedMediaDestinations(entry);
+                const Icon = fileIcon(entry.purpose);
+                const short = shortenIdentifier(entry.id, ids);
+                const unavailable = entry.collectionPending || entry.takenDown;
+                const linked = !unavailable && entry.container;
+                const usage = linked ? containerText(linked.kind) : null;
+                const linkProps = {
+                  className:
+                    'inline-flex min-h-10 items-center gap-1 max-w-full text-sm font-medium text-destination hover:text-foreground aria-disabled:opacity-50',
+                  preload: false as const,
+                  'aria-label': usage + ' · ' + short,
+                  'aria-disabled': !!episode,
+                  onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+                    if (!subject || episodeRef.current || !isCurrent()) {
+                      event.preventDefault();
+                      return;
+                    }
+                    if (event.button === 0 && !event.metaKey && !event.shiftKey && !event.ctrlKey && !event.altKey)
+                      rememberReturn(entry, subject, cursor, locale);
+                  },
+                };
                 return (
-                  <li key={entry.id} className="min-w-0 py-3">
-                    <div className="grid min-w-0 items-center gap-x-6 gap-y-2 @min-[43rem]/media:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
-                      <h2 className="min-w-0">
+                  <li key={entry.id} className="min-w-0 py-1">
+                    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 @min-[42rem]/media:grid-cols-[1fr_7.5rem] @min-[42rem]/media:gap-x-4">
+                      <h2 className={linked ? 'min-w-0' : 'col-span-full min-w-0 @min-[42rem]/media:col-auto'}>
                         <Button
                           ref={(node) => {
                             if (node) rowButtons.current.set(entry.id, node);
@@ -476,87 +644,85 @@ export function OwnMediaInventoryWorkspace({
                           }}
                           type="button"
                           variant="ghost"
-                          className="ui-control w-full justify-start gap-3 px-1 text-start"
+                          className="ui-control h-auto w-full min-w-0 justify-start gap-2 rounded-lg px-1 py-2 text-start whitespace-normal aria-expanded:bg-muted"
                           aria-expanded={expanded}
                           aria-controls={expanded ? detailsId : undefined}
-                          aria-describedby={`${detailsId}-facts`}
                           onClick={() => choose(entry)}
                         >
-                          <FileImageIcon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-                          <span className="grid min-w-0 flex-1 gap-0.5">
-                            <span className="text-base font-semibold">{purposeText(entry.purpose)}</span>
-                            <span className="text-sm font-normal text-muted-foreground">{stateText(entry.state)}</span>
+                          <span className="hidden size-8 shrink-0 @min-[20rem]/media:flex items-center justify-center rounded-lg bg-accent text-accent-foreground">
+                            <Icon aria-hidden="true" className="size-5" />
+                          </span>
+                          <span className="grid min-w-0 flex-1 items-center gap-x-3 gap-y-1 @min-[42rem]/media:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,0.85fr)]">
+                            <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 @min-[42rem]/media:grid">
+                              <span className="text-base font-semibold">{purposeText(entry.purpose)}</span>
+                              <bdi className="font-mono text-xs font-normal text-muted-foreground">{short}</bdi>
+                            </span>
+                            <span className="flex items-center gap-1.5 text-sm">
+                              <span aria-hidden="true" className={stateDot(entry.state)} />
+                              {stateText(entry.state)}
+                            </span>
+                            <span className="flex min-w-0 flex-wrap gap-x-2 text-sm font-normal text-muted-foreground tabular-nums @min-[42rem]/media:grid">
+                              {created ? (
+                                <time dateTime={entry.createdAt} title={m.own_media_created({ date: created })}>
+                                  {dateText(entry.createdAt, locale, true)}
+                                </time>
+                              ) : null}
+                              {actualSize || declaredSize ? <span>{actualSize ?? declaredSize}</span> : null}
+                            </span>
                           </span>
                           <ChevronDownIcon aria-hidden="true" className={expanded ? 'rotate-180' : undefined} />
                         </Button>
                       </h2>
-                      <div id={`${detailsId}-facts`} className="grid min-w-0 gap-1 text-sm tabular-nums">
-                        {created ? <span>{m.own_media_created({ date: created })}</span> : null}
-                        {claimed ? <span>{m.own_media_claimed({ date: claimed })}</span> : null}
-                        {actualSize ? (
-                          <span className="text-muted-foreground">{m.own_media_actual_size({ size: actualSize })}</span>
-                        ) : declaredSize ? (
-                          <span className="text-muted-foreground">
-                            {m.own_media_declared_size({ size: declaredSize })}
-                          </span>
-                        ) : null}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2 text-sm">
-                        {entry.container ? (
-                          <>
-                            <span>{containerText(entry.container.kind)}</span>
-                            {entry.container.kind === 'thread' ? (
-                              <Link
-                                to="/threads/$id"
-                                params={{ id: entry.container.id }}
-                                className={buttonVariants({
-                                  variant: 'link',
-                                  size: 'sm',
-                                  className: 'ui-control-sm px-0',
-                                })}
-                                onClick={() => subject && rememberReturn(entry, subject, cursor, locale)}
-                              >
-                                {m.own_media_open_container()}
-                              </Link>
-                            ) : entry.container.kind === 'realm' ? (
-                              <Link
-                                to="/realms/$id"
-                                params={{ id: entry.container.id }}
-                                className={buttonVariants({
-                                  variant: 'link',
-                                  size: 'sm',
-                                  className: 'ui-control-sm px-0',
-                                })}
-                                onClick={() => subject && rememberReturn(entry, subject, cursor, locale)}
-                              >
-                                {m.own_media_open_container()}
-                              </Link>
-                            ) : null}
-                          </>
-                        ) : (
-                          <span className="text-muted-foreground">{m.own_media_container_withheld()}</span>
-                        )}
-                        {entry.collectionPending || entry.takenDown ? (
-                          <span className="text-muted-foreground">{m.own_media_container_unavailable()}</span>
-                        ) : null}
-                      </div>
+                      {linked ? (
+                        <div className="min-w-16 max-w-24 text-end text-sm @min-[42rem]/media:max-w-none @min-[42rem]/media:text-start">
+                          {linked.kind === 'thread' ? (
+                            <Link {...linkProps} to="/threads/$id" params={{ id: linked.id }}>
+                              {usage} <ArrowUpRightIcon className="size-4" aria-hidden="true" />
+                            </Link>
+                          ) : linked.kind === 'realm' ? (
+                            <Link {...linkProps} to="/realms/$id" params={{ id: linked.id }}>
+                              {usage} <ArrowUpRightIcon className="size-4" aria-hidden="true" />
+                            </Link>
+                          ) : (
+                            <span className="text-muted-foreground">{usage}</span>
+                          )}
+                        </div>
+                      ) : null}
                     </div>
                     {expanded ? (
-                      <div id={detailsId} className="mt-3 grid min-w-0 gap-3 border-t border-dashed py-4">
-                        <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-sm tabular-nums">
-                          {entry.declaredMediaType ? (
-                            <span className="min-w-0">{m.own_media_file_kind({ kind: entry.declaredMediaType })}</span>
+                      <div id={detailsId} className="grid min-w-0 gap-3 px-1 py-3 text-sm @min-[42rem]/media:ps-12">
+                        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 tabular-nums">
+                          <ResourceIdentifier value={entry.id} peers={ids} locale={locale} />
+                          {entry.actualMediaType || entry.declaredMediaType ? (
+                            <span className="min-w-0">
+                              {m.own_media_file_kind({ kind: entry.actualMediaType ?? entry.declaredMediaType! })}
+                            </span>
                           ) : null}
-                          {actualSize && declaredSize ? (
+                          {actualSize && entry.actualByteCount !== entry.declaredByteCount ? (
+                            <span>{m.own_media_actual_size({ size: actualSize })}</span>
+                          ) : null}
+                          {actualSize && declaredSize && entry.actualByteCount !== entry.declaredByteCount ? (
                             <span>{m.own_media_declared_size({ size: declaredSize })}</span>
                           ) : null}
+                          {declaredSize && !actualSize ? (
+                            <span>{m.own_media_declared_size({ size: declaredSize })}</span>
+                          ) : null}
+                          {created ? <span>{m.own_media_created({ date: created })}</span> : null}
+                          {claimed ? <span>{m.own_media_claimed({ date: claimed })}</span> : null}
                         </div>
+                        {!linked ? (
+                          <p className="text-muted-foreground">
+                            {unavailable ? m.own_media_container_unavailable() : m.own_media_container_withheld()}
+                          </p>
+                        ) : null}
                         {destinations.length > 0 ? (
                           <div className="flex flex-wrap gap-2">
                             {destinations.map(({ variant, href }) => (
                               <a
                                 key={variant}
                                 href={href}
+                                target="_blank"
+                                rel="noopener noreferrer"
                                 className={buttonVariants({
                                   variant: 'outline',
                                   size: 'sm',
@@ -569,7 +735,7 @@ export function OwnMediaInventoryWorkspace({
                               >
                                 {variant === 'original'
                                   ? m.own_media_open_original()
-                                  : m.own_media_open_variant({ variant })}
+                                  : m.own_media_open_variant({ variant: variantLabel(variant, locale) })}
                               </a>
                             ))}
                           </div>
@@ -580,7 +746,7 @@ export function OwnMediaInventoryWorkspace({
                         {entry.state === 'uploaded' ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_processing_note()}</p>
                         ) : null}
-                        {entry.state === 'available' ? (
+                        {entry.state === 'available' && !linked ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_available_note()}</p>
                         ) : null}
                         {entry.state === 'rejected' ? (
@@ -595,14 +761,26 @@ export function OwnMediaInventoryWorkspace({
                         {entry.actions.retry ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_retry_note()}</p>
                         ) : null}
-                        {entry.actions.read === null ? (
+                        {entry.actions.read === null && entry.state === 'available' ? (
                           <p className="text-sm text-muted-foreground">{m.own_media_no_read()}</p>
                         ) : null}
                         {entry.actions.remove?.operationId === 'media.erase' &&
                         entry.state !== 'erased' &&
                         !entry.collectionPending ? (
                           confirmingId === entry.id ? (
-                            <div className="flex flex-wrap gap-2">
+                            <div
+                              className="flex flex-wrap items-center gap-2"
+                              onKeyDown={(event) => {
+                                if (event.key !== 'Escape') return;
+                                event.preventDefault();
+                                event.stopPropagation();
+                                restoreRemove.current = true;
+                                setConfirmingId(null);
+                              }}
+                            >
+                              <strong className="w-full">
+                                {m.own_media_confirm_target({ name: purposeText(entry.purpose) ?? '', id: short })}
+                              </strong>
                               <Button
                                 className="ui-control"
                                 variant="destructive"
@@ -636,11 +814,6 @@ export function OwnMediaInventoryWorkspace({
                             </Button>
                           )
                         ) : null}
-                        {feedback?.id === entry.id && feedback.kind === 'concealed' ? (
-                          <p role="alert" className="text-sm">
-                            {m.own_media_removal_refused()}
-                          </p>
-                        ) : null}
                       </div>
                     ) : null}
                   </li>
@@ -649,24 +822,12 @@ export function OwnMediaInventoryWorkspace({
             </ul>
           )}
 
-          {page.nextCursor !== null ? (
-            <div className="flex flex-wrap items-center gap-3">
-              <Link
-                to="/library/media"
-                search={{ cursor: page.nextCursor }}
-                onClick={admitPageMovement}
-                aria-disabled={!!episode}
-                className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
-              >
-                {m.own_media_continue()}
-              </Link>
-              {!page.entries.length ? (
-                <span className="text-sm text-muted-foreground">{m.own_media_sparse_continue_note()}</span>
-              ) : null}
+          {cursor !== null || page.nextCursor !== null ? (
+            <div className="flex flex-wrap items-center gap-2">
+              {cursor !== null && previous !== null ? move(null, m.av_first_page()) : null}
+              {previous !== undefined ? move(previous, m.av_previous_page()) : null}
+              {page.nextCursor !== null ? move(page.nextCursor, m.av_next_page()) : null}
             </div>
-          ) : null}
-          {page.nextCursor === null && page.entries.length > 0 ? (
-            <p className="text-sm text-muted-foreground">{m.own_media_page_end()}</p>
           ) : null}
         </>
       ) : null}

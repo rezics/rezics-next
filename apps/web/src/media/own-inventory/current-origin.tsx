@@ -15,12 +15,15 @@ import type { OwnMediaInventoryPage } from './wire';
 
 const operations = [OWN_MEDIA_ADMISSION_OPERATION] as const;
 
+type ReadWindow = (input: { data: { cursor: string | null } }) => Promise<OwnMediaRead>;
+
 export function ownMediaQuery(
   subject: string,
   cursor: string | null,
   locale: string,
   originKey: string,
   current: () => boolean,
+  read: ReadWindow = readOwnMediaInventoryForViewer,
 ) {
   return queryOptions({
     ...personalRead,
@@ -37,7 +40,7 @@ export function ownMediaQuery(
     queryFn: async ({ signal }) => {
       assertHistoryCurrent(current, signal);
       try {
-        const result = await readOwnMediaInventoryForViewer({ data: { cursor } });
+        const result = await read({ data: { cursor } });
         assertHistoryCurrent(current, signal);
         return result;
       } catch (error) {
@@ -77,19 +80,24 @@ function isOwnMediaRead(value: unknown): value is OwnMediaRead {
 }
 
 export function useOwnMediaCurrentOrigin(
-  initial: OwnMediaRead,
+  initial: OwnMediaRead | null,
   requestedCursor: string | null,
   invalidAddress = false,
+  read?: ReadWindow,
 ) {
   const client = useQueryClient();
   const locale = getLocale();
   const cursor = requestedCursor;
   const address = useHistoryAddress('/library/media', cursor ?? undefined, locale);
-  const originAddress = invalidAddress ? `${address.key}:invalid` : address.key;
-  const origin = useHistoryCurrentOrigin(originAddress, operations, initial.subject);
+  // Observation numbers are local to one query client.
+  const clientVisit = useMemo(() => crypto.randomUUID(), [client]);
+  const originAddress = JSON.stringify([clientVisit, address.key, invalidAddress]);
+  const origin = useHistoryCurrentOrigin(originAddress, operations, initial?.subject);
   const admission = useLibraryWorkspaceAdmission(operations).value;
-  const current = () => address.isCurrent() && origin.current(0);
-  const options = ownMediaQuery(origin.subject ?? '', cursor, locale, origin.lifetime(0), current);
+  // The router can announce the new address while this component still has the old search.
+  const atTarget = () => address.cursor === cursor && address.isCurrent();
+  const current = () => atTarget() && origin.current(0);
+  const options = ownMediaQuery(origin.subject ?? '', cursor, locale, origin.lifetime(0), current, read);
   const query = useQuery(
     {
       ...options,
@@ -99,8 +107,12 @@ export function useOwnMediaCurrentOrigin(
         origin.hydrated &&
         !!origin.subject &&
         origin.allowed[0] === true &&
-        address.isCurrent(),
-      ...(origin.seed && !invalidAddress && origin.subject && matches(initial, origin.subject, cursor, locale)
+        atTarget(),
+      ...(initial &&
+      origin.seed &&
+      !invalidAddress &&
+      origin.subject &&
+      matches(initial, origin.subject, cursor, locale)
         ? { initialData: initial, initialDataUpdatedAt: Date.now() }
         : {}),
     },
@@ -132,10 +144,11 @@ export function useOwnMediaCurrentOrigin(
       if (origin.session.state === 'unavailable') return 'unavailable' as const;
       if (admission.rejected || (origin.authoritative && origin.retained[0] && !admission.allowed[0]))
         return 'denied' as const;
+      if (current() && query.isSuccess && !readIsCurrent()) return 'unavailable' as const;
       return 'preparing' as const;
     }
     return data?.state ?? 'preparing';
-  }, [invalidAddress, query.isError, data, origin, admission, readIsCurrent]);
+  }, [invalidAddress, query.isError, query.isSuccess, data, origin, admission, readIsCurrent]);
   const page = state === 'ready' && data?.state === 'ready' ? data.page : null;
   const viewKey = JSON.stringify([
     origin.boundary.lifetime,
@@ -154,7 +167,9 @@ export function useOwnMediaCurrentOrigin(
     cursor,
     locale,
     viewKey,
+    visitKey: JSON.stringify([clientVisit, origin.admissionKey(0), locale, OWN_MEDIA_SOURCE]),
     isCurrent,
+    canRefresh: () => current() && !invalidAddress && !query.isFetching,
     refresh: () => (current() && !invalidAddress ? query.refetch() : Promise.resolve(undefined)),
     updatePage: (update: (page: OwnMediaInventoryPage) => OwnMediaInventoryPage) => {
       if (!isCurrent() || !page) return;
