@@ -1,3 +1,4 @@
+import { m } from '../src/paraglide/messages.js';
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { creationFixture, button, dom, flush, leave, open, session } from './creation-page-fixture';
@@ -25,10 +26,10 @@ test('return and read Retry make bounded session reads but no approval or execut
   );
   expect(page.host.textContent).toContain('creation result is still unknown');
   expect(page.host.textContent).not.toContain('private-team');
-  expect(button(page.host, 'Check current status')).toBeDefined();
+  expect(button(page.host, m.auth_organization_return_read_retry())).toBeDefined();
   expect(button(page.host, 'Retry this creation')).toBeUndefined();
 
-  await flush(() => button(page.host, 'Check current status')!.click());
+  await flush(() => button(page.host, m.auth_organization_return_read_retry())!.click());
   expect(page.sessionReads).toHaveLength(1);
   expect(page.calls).toHaveLength(0);
   expect(page.host.querySelector<HTMLInputElement>('input')!.value).toBe('private-team');

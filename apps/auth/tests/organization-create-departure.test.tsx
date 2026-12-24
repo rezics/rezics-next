@@ -91,7 +91,7 @@ test('Stay retains unresolved command identity; Leave retires late approval and 
   expect(page.calls).toHaveLength(2);
   expect(readPendingAccountOperationStepUp()).toEqual({ ...original, submitted: true });
   await page.render(page.view({ ...initial }));
-  await flush(() => send(page.host));
+  await flush(() => button(page.host, 'Retry this creation')!.click());
   expect(page.calls[2]!.body.operationKey).toBe(original!.operationKey);
 });
 test('step-up continuation and completed destination bypass departure warnings', async () => {

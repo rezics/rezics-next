@@ -1,3 +1,4 @@
+import { useLayoutEffect, useState } from 'react';
 import { NewOrganizationPage } from '../../../routes/organizations.new';
 import { m } from '../../../paraglide/messages.js';
 import { AuthStory, session, button, fill, waitFor } from '../../support/auth-story';
@@ -7,9 +8,19 @@ export default {
   id: 'pages-account-create-organization',
 };
 const initial = session('organization');
-const page = (mode: 'success' | 'closed' | 'refused' | 'unknown' | 'unavailable' = 'success', returning = false) => (
+const readSession = async () => initial;
+// Install the mock continuation before the page inspects storage on mount.
+function CreationReview() {
+  const [ready, setReady] = useState(false);
+  useLayoutEffect(() => setReady(true), []);
+  return ready ? <NewOrganizationPage initial={initial} readSession={readSession} /> : null;
+}
+const page = (
+  mode: 'success' | 'execution-pending' | 'closed' | 'refused' | 'unknown-then-refused' | 'unavailable' = 'success',
+  returning = false,
+) => (
   <AuthStory mode={mode} {...(returning ? { returning: 'organization' as const } : {})}>
-    <NewOrganizationPage initial={initial} />
+    <CreationReview />
   </AuthStory>
 );
 async function submit(canvas: HTMLElement) {
@@ -19,11 +30,11 @@ async function submit(canvas: HTMLElement) {
   button(canvas, m.auth_organization_create())!.click();
 }
 export const Ready = { render: () => page() };
-export const Created = {
-  render: () => page(),
+export const PendingExecution = {
+  render: () => page('execution-pending'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await submit(canvasElement);
-    await waitFor(() => canvasElement.textContent?.includes(m.auth_organization_created({ handle: 'reading-group' })));
+    await waitFor(() => canvasElement.textContent?.includes(m.auth_organization_creation_sending()));
   },
 };
 export const PlatformClosed = {
@@ -41,7 +52,7 @@ export const Refused = {
   },
 };
 export const UnknownOutcome = {
-  render: () => page('unknown'),
+  render: () => page('unknown-then-refused'),
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await submit(canvasElement);
     await waitFor(() => canvasElement.textContent?.includes(m.auth_organization_creation_unknown()));

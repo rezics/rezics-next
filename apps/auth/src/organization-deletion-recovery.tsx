@@ -38,8 +38,8 @@ export function OrganizationDeletionRecovery({
                     ? m.auth_organization_delete_recovery_changed()
                     : m.auth_organization_delete_recovery_unavailable();
   return (
-    <section aria-labelledby="organization-delete-recovery-heading" className="auth-login-form min-w-0 break-words">
-      <h2 id="organization-delete-recovery-heading" tabIndex={-1} ref={headingRef}>
+    <section aria-labelledby="organization-delete-recovery-heading" className="grid gap-3 min-w-0 break-words">
+      <h2 className="text-xl font-semibold" id="organization-delete-recovery-heading" tabIndex={-1} ref={headingRef}>
         {m.auth_organization_delete_recovery_heading()}
       </h2>
       <p>{m.auth_organization_delete_unknown()}</p>

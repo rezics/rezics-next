@@ -1,3 +1,4 @@
+import { m } from '../src/paraglide/messages.js';
 import { expect, test } from 'bun:test';
 import {
   creationFixture,
@@ -74,9 +75,9 @@ test('acknowledgement precedes final advice; read recovery, dismissal and cached
   expect(readPendingOrganizationHandle()).toBe('');
   await flush(() => page.reads[0]!(Response.json({}, { status: 503 })));
   expect(page.host.textContent).toContain(acknowledged);
-  expect(button(page.host, 'Check current status')).toBeDefined();
+  expect(button(page.host, m.auth_organization_return_read_retry())).toBeDefined();
   expect(document.activeElement).toBe(page.host.querySelector('[data-organization-create-return]'));
-  await flush(() => button(page.host, 'Check current status')!.click());
+  await flush(() => button(page.host, m.auth_organization_return_read_retry())!.click());
   privateGone(page.host);
   expect(page.reads).toHaveLength(2);
   await flush(() => page.reads[1]!(Response.json(body)));

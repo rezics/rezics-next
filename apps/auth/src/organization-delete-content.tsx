@@ -112,6 +112,7 @@ export function OrganizationDeleteContent({
       ),
   );
   const recoveryHeading = useRef<HTMLHeadingElement>(null);
+  const identity = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const alert = useRef<HTMLDivElement>(null);
   const router = useRouter({ warn: false });
@@ -119,7 +120,7 @@ export function OrganizationDeleteContent({
   // Bind deliberate recovery of an interrupted review to its last verified viewer.
   const returnViewer = useRef<{ organizationId: string; humanAccountId: string } | null>(null);
   const nativeFlight = useRef<object | null>(null);
-  const focusIntent = useRef<'history' | 'retry' | 'sign-in' | 'confirmation' | null>(null);
+  const focusIntent = useRef<'history' | 'retry' | 'sign-in' | 'identity' | null>(null);
   const departureState = useRef({ confirmation, pending, loaded, organizationId, read });
   departureState.current = { confirmation, pending, loaded, organizationId, read };
 
@@ -277,7 +278,7 @@ export function OrganizationDeleteContent({
     }
     setLoaded(result);
     setNeedsReview(false);
-    focusIntent.current = result.kind === 'ready' ? 'confirmation' : null;
+    focusIntent.current = result.kind === 'ready' ? 'identity' : null;
   }
 
   function startInitialRead(current: OrganizationDeletionReviewGeneration) {
@@ -659,7 +660,7 @@ export function OrganizationDeleteContent({
     else if (focusIntent.current === 'history') recoveryHeading.current?.focus();
     else if (focusIntent.current === 'retry') document.getElementById('organization-delete-return-review')?.focus();
     else if (focusIntent.current === 'sign-in') document.getElementById('organization-delete-return-sign-in')?.focus();
-    else if (focusIntent.current === 'confirmation' && target) input.current?.focus();
+    else if (focusIntent.current === 'identity' && target) identity.current?.focus({ preventScroll: true });
     else if (message) alert.current?.focus();
     focusIntent.current = null;
   }, [confirmationError, message, target, loaded, pending, history]);
@@ -667,6 +668,22 @@ export function OrganizationDeleteContent({
   const [privacyBefore, privacyAfter] = privacyContact
     ? m.auth_account_delete_privacy_contact({ contact: privacyContact }).split(privacyContact)
     : [];
+  const privacy = (
+    <div className="grid gap-2 text-sm [overflow-wrap:anywhere]">
+      <p>{m.auth_account_delete_retention_limits()}</p>
+      {privacyContact ? (
+        <p>
+          {privacyBefore}
+          <a className="underline underline-offset-2" href={privacyContact}>
+            {privacyContact}
+          </a>
+          {privacyAfter}
+        </p>
+      ) : (
+        <ErrorAlert>{m.auth_account_delete_unavailable()}</ErrorAlert>
+      )}
+    </div>
+  );
   const departure = router ? (
     <OrganizationDeleteDeparture
       shouldWarn={shouldWarn}
@@ -684,21 +701,13 @@ export function OrganizationDeleteContent({
   ) : null;
 
   return (
-    <AuthPage heading={m.auth_organization_delete_heading()} returnToSecurity>
+    <AuthPage
+      heading={m.auth_organization_delete_heading()}
+      returnToSecurity
+      showLeaveNotice={pending && Boolean(target)}
+    >
       {departure}
-      <div className="auth-login-form">
-        <p>{m.auth_organization_delete_effect()}</p>
-        <p>{m.auth_organization_delete_remedies()}</p>
-        <p>{m.auth_account_delete_retention_limits()}</p>
-        {privacyContact ? (
-          <p>
-            {privacyBefore}
-            <a href={privacyContact}>{privacyContact}</a>
-            {privacyAfter}
-          </p>
-        ) : (
-          <ErrorAlert>{m.auth_account_delete_unavailable()}</ErrorAlert>
-        )}
+      <div className="auth-login-form [overflow-wrap:anywhere]">
         {message ? (
           <ErrorAlert tabIndex={-1} ref={alert}>
             {message}
@@ -749,7 +758,9 @@ export function OrganizationDeleteContent({
         ) : loaded.kind === 'authentication-required' ? (
           <>
             <p>{m.auth_transfer_acting_as({ account: loaded.humanAccountId })}</p>
-            <p className="break-all">{returns.current?.selected}</p>
+            <p>
+              {m.auth_members_organization_id()} {returns.current?.selected}
+            </p>
             <p>{m.auth_organization_delete_authentication_required()}</p>
             <Button type="button" onClick={() => authenticate(loaded.humanAccountId, returns.current?.selected ?? '')}>
               {m.auth_organization_delete_authenticate()}
@@ -784,14 +795,29 @@ export function OrganizationDeleteContent({
             action="/account-operations/approve"
             onSubmit={submit}
             noValidate
-            className="auth-login-form"
+            className="flex min-w-0 flex-col gap-4"
           >
-            <p className="break-all">{m.auth_transfer_acting_as({ account: target.humanAccountId })}</p>
-            <p>{m.auth_organization_delete_advice()}</p>
-            <p className="break-words">
-              {target.displayName || (target.handle ? `@${target.handle}` : target.organizationId)}
-            </p>
-            <p className="break-all">{target.organizationId}</p>
+            <div ref={identity} tabIndex={-1} className="grid gap-1 border-b pb-4 outline-none">
+              {target.displayName ? (
+                <h2 className="text-balance text-xl font-semibold">
+                  <bdi>{target.displayName}</bdi>
+                </h2>
+              ) : null}
+              {target.handle ? <p className="font-medium">@{target.handle}</p> : null}
+              <p className="text-sm">
+                <span className="font-medium">{m.auth_members_organization_id()}</span>{' '}
+                <bdi className="inline-block max-w-full">{target.organizationId}</bdi>
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {m.auth_transfer_acting_as({ account: target.humanAccountId })}
+              </p>
+            </div>
+            <p className="font-medium">{m.auth_organization_delete_effect()}</p>
+            <p>{m.auth_organization_delete_remedies()}</p>
+            <div className="grid gap-2 text-sm text-muted-foreground">
+              <p>{m.auth_organization_delete_advice()}</p>
+              {privacy}
+            </div>
             <DeletionConfirmationField
               errorId="organization-delete-confirmation-error"
               phrase={phrase}
@@ -811,6 +837,7 @@ export function OrganizationDeleteContent({
             </Button>
           </form>
         )}
+        {!target ? privacy : null}
       </div>
     </AuthPage>
   );

@@ -42,7 +42,7 @@ test('checking current status is separate from same-key command retry and a late
   expect(page.host.textContent).not.toContain('creation result is still unknown');
   const request = spyOn(globalThis, 'fetch');
   try {
-    await flush(() => button(page.host, 'Check current status')!.click());
+    await flush(() => button(page.host, m.auth_organization_return_read_retry())!.click());
     expect(request.mock.calls.map(([input, init]) => [String(input), init?.method ?? 'GET'])).toEqual([
       ['/session', 'GET'],
     ]);
@@ -82,7 +82,7 @@ test('refused generic key storage keeps the exact unknown creation descriptor an
   const descriptor = readPendingAccountOperationStepUp();
   const refusedBytes = '{';
   window.sessionStorage.setItem('rezics.account-operation.pending', refusedBytes);
-  await flush(() => button(page.host, 'Check current status')!.click());
+  await flush(() => button(page.host, m.auth_organization_return_read_retry())!.click());
   await flush(() => button(page.host, 'Retry this creation')!.click());
 
   expect(page.calls).toHaveLength(2);
@@ -134,7 +134,7 @@ for (const storageChange of ['replaced', 'missing', 'malformed'] as const)
     expect(page.host.textContent).not.toContain('team-alpha');
     expect(page.host.textContent).not.toContain('other-team');
     expect(button(page.host, 'Retry this creation')).toBeUndefined();
-    expect(button(page.host, 'Check current status')).toBeDefined();
+    expect(button(page.host, m.auth_organization_return_read_retry())).toBeDefined();
     if (storageChange === 'replaced')
       expect(readPendingAccountOperationStepUp()).toMatchObject({
         accountId: 'replacement-account',
