@@ -211,6 +211,7 @@
   "addon_base_current_unresolved": "이 읽기에서는 본편 작품이 선택되었는지 알 수 없습니다. 표시된 값은 확인된 소속이 아닙니다.",
   "addon_base_discard_draft": "보내지 않은 본편 작품 선택 버리기",
   "addon_base_draft_note": "이 선택은 추가 콘텐츠를 만들 때 함께 전송됩니다. 만들기가 성공하기 전에는 사실이 아닙니다.",
+  "addon_base_use": "이 작품 사용",
   "addon_base_withdrawn": "이 릴리스는 이 본편 작품 관계를 허용하지 않습니다. 초안은 유지됩니다. 보내지 않은 이 선택을 제거하거나 현재 정의를 다시 불러오세요.",
   "addon_base_workspace_title": "본편 작품 선택",
   "addon_choose_existing": "기존 추가 콘텐츠 선택",

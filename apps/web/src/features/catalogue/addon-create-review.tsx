@@ -3,6 +3,7 @@ import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { pageText } from '../pages/data';
@@ -74,19 +75,14 @@ export function AddonCreateReview({
           {m.addon_create_review_stale({}, o)}
         </p>
       )}
-      <div className="min-w-0 space-y-2">
-        <h3 className="text-sm font-semibold">{m.addon_create_review_type({}, o)}</h3>
-        <p lang={typeLabel.lang ?? undefined}>{typeLabel.text || item.type}</p>
+      <NativeDisclosure label={<span>{m.addon_create_review_type({}, o)} · <bdi lang={typeLabel.lang ?? undefined}>{typeLabel.text || item.type}</bdi></span>}>
         {typeMeaning.text && (
           <p className="text-sm text-muted-foreground" lang={typeMeaning.lang ?? undefined}>
             {typeMeaning.text}
           </p>
         )}
         {typeLabel.text && typeLabel.text !== item.type && <code className="break-all">{item.type}</code>}
-        <Button type="button" variant="outline" className={wrap} onClick={() => onJump('create-type')}>
-          {m.addon_create_review_open({}, o)}
-        </Button>
-      </div>
+      </NativeDisclosure>
       <CreateTermsReview
         terms={item}
         heading={m.addon_create_review_terms({}, o)}
@@ -98,18 +94,28 @@ export function AddonCreateReview({
         {included ? (
           <ContentItemFrame as="div" className="min-w-0 space-y-3 rounded-xl bg-muted/30 p-4">
             <p>{m.addon_create_review_base_included({}, o)}</p>
-            <p>
-              <code className="break-all">
-                {included.statement.value.type === 'value' ? String(included.statement.value.content) : ''}
-              </code>
-              {included.subject ? ` · ${included.subject.type}` : ''}
-            </p>
+            <StatementSummary
+              statement={included.statement}
+              read={context}
+              locale={locale}
+              primary={
+                included.subject ? (
+                  <p
+                    className="text-base font-medium"
+                    lang={pageText(included.subject.labels, locale).lang ?? undefined}
+                  >
+                    {pageText(included.subject.labels, locale).text || included.subject.id}
+                  </p>
+                ) : undefined
+              }
+            />
             {included.subject && (
-              <p lang={pageText(included.subject.labels, locale).lang ?? undefined}>
-                {pageText(included.subject.labels, locale).text || m.subject_value_unlabelled({}, o)}
-              </p>
+              <NativeDisclosure label={m.profile_work_reference_details({}, o)}>
+                <code className="break-all">
+                  {included.subject.id} · {included.subject.type}
+                </code>
+              </NativeDisclosure>
             )}
-            <StatementSummary statement={included.statement} read={context} locale={locale} />
             {!admitted.includes(addonBase) && (
               <p role="status" className="text-sm">
                 {m.addon_create_review_unsupported({}, o)}
@@ -131,9 +137,17 @@ export function AddonCreateReview({
           <p>{m.addon_create_review_base_omitted({}, o)}</p>
         )}
         {suggestionShown && (
-          <p className="text-sm text-muted-foreground">
-            {m.addon_create_review_suggestion({}, o)} <code className="break-all">{suggested.subject.id}</code>
-          </p>
+          <div className="text-sm text-muted-foreground">
+            <p>
+              {m.addon_create_review_suggestion({}, o)}{' '}
+              <bdi>{pageText(suggested.subject.labels, locale).text || suggested.subject.id}</bdi>
+            </p>
+            <NativeDisclosure label={m.profile_work_reference_details({}, o)}>
+              <code className="break-all">
+                {suggested.subject.id} · {suggested.subject.type}
+              </code>
+            </NativeDisclosure>
+          </div>
         )}
       </div>
       <div className="min-w-0 space-y-3">

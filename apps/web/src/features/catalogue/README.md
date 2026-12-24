@@ -102,6 +102,14 @@ Book publication actions belong to the signed-in literary editor. Reading placem
 to the book’s partition. A known Realm destination can be checked independently. Only the prepared publication
 controls can confirm a change or retry an uncertain command.
 
+## Add-on creation from a work
+
+A supplied work is a suggestion. Show it before the initial name and allow creation without it.
+Using it and searching for another work share the same exact target and current release checks.
+Only an explicit, checked choice contributes a base statement. Failure leaves the draft intact.
+Keep the checked work, evidence and original suggestion distinct through review and removal.
+The fixed add-on Type is inspectable. The base statement can be reopened from review.
+
 ## Catalogue reading and creation decisions
 
 Decision: Screen profile and episode continuation construct through the Semantic-owned reading application (`screen-reading-application.tsx`). Navigation descriptors in `screen-episode-reader/navigation.ts` are dependency-free values. Search installs the page-value, spoiler, href and visit-return port at `OverviewRoot` and `ScreenReadingBoundary`.

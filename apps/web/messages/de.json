@@ -211,6 +211,7 @@
   "addon_base_current_unresolved": "Diese Ansicht kann nicht zeigen, ob ein Grundwerk ausgewählt ist. Die angezeigten Werte sind keine bestätigte Zugehörigkeit.",
   "addon_base_discard_draft": "Ungesendete Grundwerk-Auswahl verwerfen",
   "addon_base_draft_note": "Diese Auswahl wird gesendet, wenn du das Add-on erstellst. Sie ist erst ein Fakt, wenn die Erstellung gelingt.",
+  "addon_base_use": "Dieses Werk verwenden",
   "addon_base_withdrawn": "Diese Version lässt diese Grundwerk-Beziehung nicht zu. Dein Entwurf bleibt erhalten. Entferne diese ungesendete Auswahl oder lade die aktuellen Definitionen neu.",
   "addon_base_workspace_title": "Grundwerk auswählen",
   "addon_choose_existing": "Vorhandenes Add-on wählen",

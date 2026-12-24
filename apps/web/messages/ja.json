@@ -211,6 +211,7 @@
   "addon_base_current_unresolved": "この閲覧では、本編作品が選択されているかを表示できません。表示されている値は、確定した所属ではありません。",
   "addon_base_discard_draft": "未送信の本編作品選択を破棄",
   "addon_base_draft_note": "この選択は、追加コンテンツを作成するときに送られます。作成が成功するまで、事実ではありません。",
+  "addon_base_use": "この作品を使う",
   "addon_base_withdrawn": "このリリースでは、この本編作品との関係は許可されていません。下書きは保持されます。未送信の選択を削除するか、現在の定義を再読み込みしてください。",
   "addon_base_workspace_title": "本編作品を選択",
   "addon_choose_existing": "既存の追加コンテンツを選択",

@@ -37,7 +37,7 @@ import { useConsentFocus } from '../statement-consent-focus';
 import { catalogueEntries } from '../catalogue-entry';
 import { CatalogueNavigationDecision } from '../catalogue-navigation-decision';
 import { useCatalogueEditorNavigation } from '../publication-editor-navigation';
-import { timePresentation } from '../../../subject/time-presentation';
+import { ReadingDate } from '../../pages/reading-date';
 import {
   fileProfileReleased,
   isReleaseType,
@@ -607,7 +607,6 @@ function ReleaseFidelityLive({
         (statement) => statement.id === read.date.statementId,
       )
     : undefined;
-  const datePresentation = dateStatement ? timePresentation(dateStatement.value, locale) : undefined;
   const href = subjectHref({ id, label: title.text }, locale).href;
   const subjectDestination = read ? destination(href, 'subject', 'related') : undefined;
   const workHref =
@@ -858,14 +857,8 @@ function ReleaseFidelityLive({
                       m.release_fidelity_date_tba({}, o)
                     ) : read.date.kind === 'absent' ? (
                       m.release_fidelity_date_absent({}, o)
-                    ) : datePresentation?.state === 'supported' ? (
-                      datePresentation.structuredDate ? (
-                        <time dateTime={datePresentation.structuredDate}>{datePresentation.text}</time>
-                      ) : (
-                        datePresentation.text
-                      )
-                    ) : datePresentation ? (
-                      datePresentation.text
+                    ) : dateStatement ? (
+                      <ReadingDate value={dateStatement.value} locale={locale} />
                     ) : read.date.kind === 'none' ? (
                       m.release_fidelity_date_none({}, o)
                     ) : read.date.kind === 'invalid' ? (

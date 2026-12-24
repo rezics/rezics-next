@@ -1,3 +1,4 @@
+import { ReadingDate } from '../../../pages/reading-date';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { SubjectRead } from '@rezics/client';
 import { cn } from '@rezics/ui/utils';
@@ -352,13 +353,5 @@ function ReleaseDateValue({ value, locale }: { value: unknown; locale: string })
   const o = { locale: locale as never };
   if (reading.state === 'somevalue') return m.release_fidelity_date_tba({}, o);
   if (reading.state === 'novalue') return m.release_fidelity_date_none({}, o);
-  return reading.state === 'supported' ? (
-    reading.structuredDate ? (
-      <time dateTime={reading.structuredDate}>{reading.text}</time>
-    ) : (
-      reading.text
-    )
-  ) : (
-    reading.text
-  );
+  return <ReadingDate value={value} locale={locale} />;
 }

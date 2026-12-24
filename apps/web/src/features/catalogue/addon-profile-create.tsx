@@ -33,13 +33,14 @@ function jump(id: string) {
   const focus = target.matches('input, select, textarea, button')
     ? target
     : target.querySelector<HTMLElement>(
-        'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
+        'input:not([type=hidden]):not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])',
       );
-  if (focus) focus.focus();
+  if (focus) focus.focus({ preventScroll: true });
   else {
     target.setAttribute('tabindex', '-1');
-    target.focus();
+    target.focus({ preventScroll: true });
   }
+  target.scrollIntoView?.({ block: 'center' });
 }
 
 /** Configures the existing game creation controls for the one admitted add-on Type. */
@@ -72,6 +73,27 @@ export function AddonProfileCreate({
   function admit(id: string, reader: CreatedReader) {
     return addonAdmitCreatedReader(reader, id);
   }
+  const baseWorkspace = (disabled: boolean, touch: () => void) => (
+    <AddonBaseWorkspace
+      read={{ ...read, release }}
+      locale={locale}
+      search={search}
+      load={(address) => transport.load(address)}
+      disabled={disabled}
+      draft={baseDraft}
+      change={(next, checked) => {
+        setBaseDraft(next);
+        if (checked || !next || next.statement.value.type !== 'value' || !next.statement.value.content)
+          setChosenBase(checked);
+        touch();
+      }}
+      releaseChanged={(next) => {
+        setRelease(next);
+        touch();
+      }}
+      checkingChanged={setBaseChecking}
+    />
+  );
   return (
     <CreateSubjectForm
       locale={locale}
@@ -105,6 +127,7 @@ export function AddonProfileCreate({
           types: createTypes(release, locale).filter((entry) => entry.id === addonType),
         },
         hideHeading: true,
+        beforeTerms: read.workId ? { dirty: !!baseDraft, render: baseWorkspace } : undefined,
         labelLanguage: (type) => pageText(release.types[type]?.labels, locale).lang,
         descriptionLanguage: (type) => pageText(release.types[type]?.descriptions, locale).lang,
         control: (pointer) => addonCreateControl(pointer, captured.current, facts, baseDraft, release, locale, factsId),
@@ -141,39 +164,7 @@ export function AddonProfileCreate({
               tabIndex={-1}
               className="min-w-0 max-w-full space-y-5 py-3 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:py-4"
             >
-              <AddonBaseWorkspace
-                read={{ ...read, release }}
-                locale={locale}
-                search={search}
-                load={async (address) => {
-                  const current = await transport.load(address);
-                  if (
-                    current.ok &&
-                    current.work &&
-                    !current.workIssue &&
-                    address.work &&
-                    current.work.subject.id === address.work
-                  )
-                    setChosenBase(current.work);
-                  return current;
-                }}
-                disabled={disabled || !canEdit()}
-                draft={baseDraft}
-                change={(next) => {
-                  setBaseDraft(next);
-                  const target =
-                    next?.statement.value.type === 'value' && typeof next.statement.value.content === 'string'
-                      ? next.statement.value.content
-                      : '';
-                  if (!next || !target) setChosenBase(undefined);
-                  touch();
-                }}
-                releaseChanged={(next) => {
-                  setRelease(next);
-                  touch();
-                }}
-                checkingChanged={setBaseChecking}
-              />
+              {!read.workId && baseWorkspace(disabled || !canEdit(), touch)}
               <GameInitialFacts
                 type={addonType}
                 release={release}

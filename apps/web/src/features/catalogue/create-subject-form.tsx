@@ -227,6 +227,13 @@ function CreateSubjectFormLive({
     descriptionLanguage?: (type: string) => string | undefined;
     identitySearch?: boolean;
     releaseDigest?: string;
+    /** A supplied parent can be checked before naming a new related subject. */
+    beforeTerms?:
+      | {
+          dirty: boolean;
+          render: (disabled: boolean, invalidate: () => void) => ReactNode;
+        }
+      | undefined;
     fields: (
       type: string,
       disabled: boolean,
@@ -668,7 +675,7 @@ function CreateSubjectFormLive({
     const intent =
       activation?.owner === lifetime
         ? beginOutcomeIntent(activation.opener)
-        : (directDirectory || boundConcept) && needsReview && submitter instanceof HTMLElement
+        : needsReview && submitter instanceof HTMLElement
           ? beginOutcomeIntent(submitter)
           : null;
     running.current = true;
@@ -850,6 +857,7 @@ function CreateSubjectFormLive({
     locale,
     dirty:
       profileDirty ||
+      !!profile?.beforeTerms?.dirty ||
       Object.values(genericFactsByType).some((facts) => facts.length > 0) ||
       hasInitialDraft(type, profile?.type ?? soleConcept ?? '', rows),
     pending: !created && request.current !== null,
@@ -1233,6 +1241,7 @@ function CreateSubjectFormLive({
                   <FieldError id="create-type-error">{guidance('create-type', 'type')}</FieldError>
                 )}
               </Field>
+              {profile?.beforeTerms?.render(disabled || !edit.active(), invalidateReview)}
               {showDraft && (
                 <div className="min-w-0 space-y-5 border-t pt-5 sm:pt-6">
                   {rows.map((row, index) => (

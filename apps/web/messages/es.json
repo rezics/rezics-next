@@ -211,6 +211,7 @@
   "addon_base_current_unresolved": "Esta lectura no puede mostrar si hay una obra base seleccionada. Los valores mostrados no confirman la pertenencia.",
   "addon_base_discard_draft": "Descartar la elección de obra base sin enviar",
   "addon_base_draft_note": "Esta elección se enviará al crear el complemento. No es un hecho hasta que la creación se complete correctamente.",
+  "addon_base_use": "Usar esta obra",
   "addon_base_withdrawn": "Esta versión no permite esta relación con la obra base. Se conserva tu borrador. Elimina esta elección sin enviar o vuelve a cargar las definiciones actuales.",
   "addon_base_workspace_title": "Elegir una obra base",
   "addon_choose_existing": "Elegir un complemento existente",
