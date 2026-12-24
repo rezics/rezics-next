@@ -1,5 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { SiteLogins as Panel } from '../autofill';
+import { SiteExceptions } from '../site-exceptions';
 import { ClientContext } from '../ui';
 import { previewClient } from './fixture';
 import type { Meta } from '@storybook/react-vite';
@@ -23,8 +24,8 @@ export const SimilarLogins: Story = {
   args: { scenario: 'similar' },
 };
 
-function Website() {
-  const [client] = useState(() => previewClient('similar'));
+function Website({ damaged = false }: { damaged?: boolean }) {
+  const [client] = useState(() => previewClient(damaged ? 'damagedSites' : 'similar'));
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [result, finish] = useState('');
   return (
@@ -41,8 +42,13 @@ function Website() {
           confirm={async () => finish('Simulated fill. No website received a login.')}
         />
       )}
+      <div className="mx-auto mt-6 max-w-2xl px-4">
+        <SiteExceptions state={state} />
+      </div>
     </ClientContext>
   );
 }
 
 export const SiteLogins: Story = { name: 'Website logins', render: () => <Website /> };
+
+export const UnreadableSites: Story = { name: 'Unavailable site exceptions', render: () => <Website damaged /> };

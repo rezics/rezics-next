@@ -98,6 +98,7 @@ export type State = {
   signingKey?: string;
   device: string;
   vaults: View[];
+  siteExceptions?: readonly string[] | null;
   server?: string;
   signedIn: boolean;
   setupAccount?: string;
@@ -174,6 +175,9 @@ export interface Client {
   // returns destruction code exactly once
   recoverUnsent(): Promise<{ id: string; code: string }>;
   createVault(name: string): Promise<{ id: string; code: string }>;
+  siteAllowed(origin: string): Promise<boolean>;
+  resetUnreadableSites(): Promise<void>;
+  setSiteException(origin: string, blocked: boolean): Promise<void>;
   // generated crypto.randomUUID() for new item, parents:[]; edits name observed head(s)
   save(vault: string, edits: Edit[]): Promise<void>;
   entries(vault: string, ids: string[]): Promise<Entry[]>;

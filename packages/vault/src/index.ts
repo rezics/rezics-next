@@ -1,3 +1,4 @@
+import { changeException, siteExceptions } from './site-exceptions';
 import { labelDevice, readDevices } from './devices';
 import { prepareTakeover, takeOver } from './takeover';
 import { verifyDirectory } from './attestation';
@@ -112,6 +113,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
   let transfer: State['transfer'];
   let cache: Summaries = new Map();
   let views: View[] = [];
+  let exceptions: { sealed: string; sites: readonly string[] | null } | undefined;
   let devices: KnownDevice[] = [];
   let status: State['status'] = store.state.server ? 'sign-in' : 'local';
   let error: string | undefined;
@@ -137,6 +139,12 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       signingKey: profile?.signingKey,
       device,
       vaults: views,
+      siteExceptions:
+        unlocked && store.state.siteExceptions !== undefined
+          ? exceptions?.sealed === store.state.siteExceptions
+            ? exceptions.sites
+            : null
+          : undefined,
       server,
       lastSync: observedSync ?? lastSync,
       refreshServer: refreshServer(),
@@ -215,6 +223,11 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         throw error;
       }
       if (started !== generation || store.state !== d) return;
+      if (d.siteExceptions !== undefined && exceptions?.sealed !== d.siteExceptions) {
+        const sites = await siteExceptions(host, d);
+        if (started !== generation || store.state !== d) return;
+        exceptions = { sealed: d.siteExceptions, sites };
+      } else if (d.siteExceptions === undefined) exceptions = undefined;
       views = next;
     }
     emit();
@@ -840,6 +853,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       unlocked = false;
       cache = new Map();
       views = [];
+      exceptions = undefined;
       devices = [];
       emit();
       await host.lock();
@@ -1161,6 +1175,35 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       await persist(source, { ...source, replicas: [...source.replicas, { ...replica, pending }] }, append);
       schedule(0);
       return { id, code };
+    },
+    async siteAllowed(origin) {
+      active();
+      const source = store.state;
+      const started = generation;
+      // A dormant manager may have missed a broadcast. Recheck durable state before disclosure.
+      if (await store.load()) {
+        await changedElsewhere(source);
+        return false;
+      }
+      if (started !== generation || source !== store.state) return false;
+      if (source.siteExceptions === undefined) return true;
+      return exceptions?.sealed === source.siteExceptions && !!exceptions.sites && !exceptions.sites.includes(origin);
+    },
+    async resetUnreadableSites() {
+      active();
+      const source = store.state;
+      if (source.delegation || !exceptions || exceptions.sealed !== source.siteExceptions || exceptions.sites !== null)
+        throw Error('Vault changed. Review blocked sites again.');
+      await persist(source, { ...source, siteExceptions: undefined });
+    },
+    async setSiteException(origin, blocked) {
+      active();
+      const source = store.state;
+      if (source.delegation) throw Error('Open your own profile to change site exceptions.');
+      const started = generation;
+      const sealed = await changeException(host, source, origin, blocked);
+      if (started !== generation || source !== store.state) throw Error('Vault changed. Try again.');
+      await persist(source, { ...source, siteExceptions: sealed });
     },
     save: mutate,
     async entries(id, ids) {
