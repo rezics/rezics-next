@@ -13,6 +13,7 @@ const fixtures = {
   placed: prepareManuscript('placed'),
   published: prepareManuscript('published'),
   release: prepareManuscript('release'),
+  endings: prepareManuscript('endings'),
   changed: prepareManuscript('changed-outline'),
 };
 
@@ -209,6 +210,11 @@ export const PublishOpening: Story = {
 export const ChapterRelease: Story = {
   name: 'Review or withdraw a chapter release',
   render: () => <ManuscriptPage scenario="release" />,
+};
+
+export const SameTitleDifferentEndings: Story = {
+  name: 'Same title, different endings',
+  render: () => <ManuscriptPage scenario="endings" />,
 };
 
 export const WithdrawOpening: Story = {

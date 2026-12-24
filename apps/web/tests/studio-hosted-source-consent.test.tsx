@@ -9,6 +9,7 @@ import type { HistoricalReaderObservation, HistoricalReaderSource } from '../src
 import { HostedSourceConsentVisit, type SourceConsentTransport } from '../src/studio/hosted-source-consent';
 import {
   sourceConsentRequest,
+  type SourceConsentLookup,
   type SourceConsentReceipt,
   type SourceConsentRequest,
 } from '../src/studio/hosted-source-consent-contract';
@@ -122,7 +123,7 @@ test('an author can recover and revoke the exact permission in a later visit wit
   visit.dispose();
 });
 
-function pointFixture() {
+function pointFixture(lookup?: SourceConsentLookup) {
   const s = session();
   const chapter = {
     occurrenceId: id(20),
@@ -133,7 +134,7 @@ function pointFixture() {
     title: 'A saved chapter',
     target,
   };
-  const consent = mock(answer);
+  const consent = Object.assign(mock(answer), lookup ? { lookup } : {});
   const publish = mock(async () => hostedFailure('denied', 'Native Book admission denied.'));
   const visit = new HostedPublicationPointVisit({
     owner: { ...owner, item: { ...owner.item, title: undefined } },
@@ -191,8 +192,12 @@ test('an interrupted permission write keeps the reviewed chapter available for e
 });
 
 // Mounted flow pins explicit user actions and leaves publication independently callable after source denial.
-test('point review makes no consent request; issue and exact revoke never publish, and native denial leaves Book admission independent', async () => {
-  const f = pointFixture();
+test('review looks up only the exact permission, keeps failed reads unknown and separates rights changes from publishing', async () => {
+  const lookup = mock(async (_input: Parameters<SourceConsentLookup>[0]) =>
+    ok({ state: 'none' as const, catalogueId: receipt.catalogueId }),
+  );
+  lookup.mockImplementationOnce(async () => hostedFailure('unavailable', 'Lookup unavailable'));
+  const f = pointFixture(lookup);
   await f.visit.refresh();
   f.visit.observeDraft(f.chapter.occurrenceId);
   await f.visit.readVersion();
@@ -206,9 +211,19 @@ test('point review makes no consent request; issue and exact revoke never publis
     expect(host.textContent).toContain('The exact saved bytes.');
     expect(host.textContent).toContain('Book: Untitled');
     expect(host.textContent).toContain(target.sha256);
-    expect(host.textContent).toContain('Permission state is unknown');
+    expect(lookup.mock.calls).toHaveLength(1);
+    expect(lookup.mock.calls[0]![0]).toEqual({
+      catalogueId: receipt.catalogueId,
+      target,
+      expectedViewer: owner.viewer,
+    });
+    expect(host.textContent).toContain('Its state is unknown');
+    expect(queryByRole(host, 'button', { name: 'Permit this version for this Book' })).toBeNull();
+    await act(async () => getByRole(host, 'button', { name: 'Check existing permission' }).click());
+    expect(host.textContent).toContain('No active permission');
+    expect(f.consent.mock.calls).toHaveLength(0);
     expect(host.textContent).toContain('Already-public sources do not need this permission');
-    expect(queryByRole(host, 'button', { name: 'Revoke permission for this version and Book' })).toBeNull();
+    expect(queryByRole(host, 'button', { name: 'Revoke this permission' })).toBeNull();
     const publication = f.visit.snapshot();
     await act(async () => {
       getByRole(host, 'button', { name: 'Permit this version for this Book' }).click();
@@ -225,7 +240,7 @@ test('point review makes no consent request; issue and exact revoke never publis
     expect(host.textContent).not.toContain(receipt.disclosureId);
     expect(host.innerHTML).not.toContain(receipt.durableInitiator!);
     await act(async () => {
-      getByRole(host, 'button', { name: 'Revoke permission for this version and Book' }).click();
+      getByRole(host, 'button', { name: 'Revoke this permission' }).click();
     });
     const revocation = f.consent.mock.calls[1]![0];
     expect(revocation).toMatchObject({
@@ -257,7 +272,8 @@ test('point review makes no consent request; issue and exact revoke never publis
     await act(async () => {
       f.visit.review();
     });
-    expect(f.visit.sourceConsent!.snapshot()).toMatchObject({ phase: 'unknown' });
+    expect(f.visit.sourceConsent!.snapshot()).toMatchObject({ phase: 'none' });
+    expect(lookup.mock.calls).toHaveLength(3);
     expect(f.consent.mock.calls).toHaveLength(3);
     await act(async () => f.change({ generation: 2 }));
     expect(f.visit.sourceConsent!.snapshot()).toEqual({ kind: 'ended' });

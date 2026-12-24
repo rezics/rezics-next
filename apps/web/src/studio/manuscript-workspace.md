@@ -82,8 +82,9 @@ saved revision you started from. Copying and saving leave the outline, visibilit
 
 An original chapter needs no Post. For a chapter that reuses a Post, choose **Permission for this saved
 version** in the draft outline. You can also open a saved Post translation in the language editor.
-Check the Book and text, then choose **Check existing permission**. This reads your permission for
-that version and Book without granting access or preparing a release.
+Studio checks permission for that version and Book when the controls open. Check the Book, text
+and result before granting or revoking permission. If the lookup fails, choose **Check existing permission**
+to retry. The check leaves access and publication unchanged.
 
 Only the Post author can grant or revoke permission. Revoking can make that version unavailable to
 readers of this Book. It leaves the original Post and other Books unchanged. If the result is unknown,
@@ -104,6 +105,12 @@ while retaining the draft and releases. Each confirmed visibility decision advan
 Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
 changing visibility to continue with Studio’s separate chapter release review.
 
+In **Prepare and publish**, select chapters and choose **Review publication**. Use **Inspect version**
+beside a title to read the saved words of that occurrence, even when another chapter has the same
+title. **Pinned version** shows the exact revision and digest. Cancel to change the selection.
+**Publish reviewed chapters** releases the reviewed versions. A release containing Posts requires
+a separate acknowledgement and leaves their visibility unchanged.
+
 If you leave after preparing a release, reopen the same Book on this device. **Resume preparation**
 checks the saved stage again under your current account. You can also reopen the private preparation
 link. Publication still requires your confirmation.
@@ -117,7 +124,8 @@ In the single-chapter review, check the Book, public placement and saved text. *
 shows the exact source and digest. A newer private draft does not replace these words. Choose
 **Edit review** to return to the selection. If the reply is lost, stay here and retry the same
 operation. Once Studio confirms a snapshot, a failed outline read can be retried separately.
-Use the confirmed reader links to check the release in another tab. The Book heading returns
+Use the confirmed reader links to check the release in another tab. Expand **Reviewed public placement**
+for the published snapshot ID and the previous public outline. The Book heading returns
 to Studio after publication.
 
 In **Publication history**, open the Book history and inspect the dated release or draft.

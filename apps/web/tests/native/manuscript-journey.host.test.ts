@@ -1,4 +1,3 @@
-import { inspectStudioDetails } from './studio-details.ts';
 import { expect } from 'bun:test';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { documentText, serializeDocument } from '@rezics/document';
@@ -122,12 +121,6 @@ async function review(page: Page, title: string) {
 }
 
 async function publish(region: Locator) {
-  await region
-    .getByRole('checkbox', {
-      name: 'I have reviewed these exact versions and want to publish this release.',
-      exact: true,
-    })
-    .click();
   await button(region, 'Publish reviewed chapters').click();
   await region
     .getByRole('status')
@@ -236,9 +229,14 @@ nativeTest(
       await publishOpening(page, id);
 
       const region = await review(page, title);
-      const frozen = region.getByRole('navigation', { name: 'Frozen release table of contents', exact: true });
-      expect(await frozen.getByRole('listitem').allTextContents()).toEqual([title]);
-      await inspectStudioDetails(frozen, Object.values(pin));
+      const frozen = region.getByRole('region', { name: 'Frozen release table of contents', exact: true });
+      expect(await frozen.locator('li > strong').allTextContents()).toEqual([title]);
+      await button(frozen, 'Inspect version').click();
+      await frozen.getByText(paragraph, { exact: true }).waitFor();
+      expect(await frozen.getByText(replacement, { exact: true }).count()).toBe(0);
+      await frozen.locator('summary').filter({ hasText: 'Pinned version' }).click();
+      for (const value of Object.values(pin)) await frozen.getByText(value, { exact: true }).waitFor();
+      await button(frozen, 'Close preview').click();
       expect((await stack.kernel(catalogue(id))).status, 'Review cannot publish a chapter').toBe(404);
       await publish(region);
       const { revisionId: release, items } = await read<Outline>(`${catalogue(id)}/children`, 'anonymous');
@@ -351,7 +349,15 @@ nativeTest(
       expect(placement.target).toEqual(target);
       expect(placement.title).toBe(title);
       await page.getByRole('link', { name: 'Book Studio', exact: true }).click();
-      await publish(await review(page, title));
+      const region = await review(page, title);
+      await button(region, 'Inspect version').click();
+      await region.getByText('A note about anemones.', { exact: true }).waitFor();
+      expect(await button(region, 'Publish reviewed chapters').isDisabled()).toBe(true);
+      await region.getByRole('checkbox', {
+        name: 'I have reviewed these exact versions and want to publish this release.',
+        exact: true,
+      }).click();
+      await publish(region);
 
       // Direct publication records a reference. Only the Post author can grant the selected bytes.
       const { revisionId: release } = await read<Outline>(`${catalogue(id)}/children`, 'anonymous');

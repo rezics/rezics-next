@@ -348,8 +348,12 @@ and the history toggle. It scrolls with the page on short screens. Book outline 
 Choosing Preview focuses the private reader. Escape from the reader or Write returns to the editor.
 When available, Publication opens and focuses the review area. It makes no selection or publication request.
 Chapters show their titles and inclusion choices. Their menus expose the exact revisions and digests.
-Publication still requires a separate review, confirmation and submit. The receipt keeps technical details
-available separately from its status. Return to documents hides the unsent composer. New draft reopens the same form.
+In a Book release review, **Inspect version** reads one pinned chapter at a time through the admitted
+Post revision or manuscript reader. Switching occurrences, replacing the review or leaving the visit retires
+the read. A failed read never substitutes another version. **Publish reviewed chapters** confirms an
+original manuscript release. Reused Posts, notices and withdrawal keep the separate acknowledgement.
+The receipt leads with admitted reader links and keeps revision IDs in details.
+Return to documents hides the unsent composer. New draft reopens the same form.
 During creation, the submitted title, destination and replay action stay together in the form. The workspace
 retains recovery when the form is hidden. Version history is a
 secondary disclosure opened only by an explicit action; it temporarily occupies the canvas and closes back to the
@@ -1391,8 +1395,9 @@ reload and narrow lost-batch recovery with the existing published release unchan
 
 The Post author can grant permission for one saved version and one Book. The draft outline, a saved
 language alternative and the publication review all allow the author to check that permission.
-Select the saved Post and choose **Check existing permission**. Studio asks Content for one exact disclosure.
-Only a confirmed active permission enables **Revoke permission for this version and Book**. An unsuccessful
+Opening the permission controls for a verified Post asks Content for one exact disclosure. The lookup
+does not run for outline rows. Retry an unknown result with **Check existing permission** before changing rights.
+Only a confirmed active permission enables **Revoke this permission**. An unsuccessful
 lookup leaves the status unknown. Checking never issues permission or publishes either resource.
 
 The thread, Post, revision, digest and Book stay fixed for a deliberate command. An uncertain reply

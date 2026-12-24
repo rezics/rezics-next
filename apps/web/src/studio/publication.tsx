@@ -1,5 +1,5 @@
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../paraglide/messages.js';
@@ -8,6 +8,8 @@ import { fullDateTime } from '../threads/byline-time';
 import { ExactVersionDetails } from './revisions';
 import { bookTocRows } from './book-toc';
 import { bookDocumentCopy } from './book-document-copy';
+import type { HostedOwnedBook } from './hosted-contract';
+import { PublicationChapter } from './publication-chapter';
 import { BookPublicationSelection } from './book-publication-selection';
 import type { StudioController, StudioState } from './controller';
 import {
@@ -49,14 +51,27 @@ export function StudioPublication({
   controller,
   state,
   articlePresentation,
+  bookOwner,
+  releaseLinks,
 }: {
   controller: StudioController;
   state: StudioState;
+  bookOwner?: HostedOwnedBook | undefined;
+  releaseLinks?: ReactNode;
   /** Supply only labels already admitted for the exact review; this callback performs no reads. */
   articlePresentation?: (review: PublicationReview) => ArticlePublicationPresentation;
 }) {
   const review = state.review;
   const withdrawal = review?.withdrawal;
+  const [inspection, setInspection] = useState<{ review: PublicationReview; occurrenceId: string } | null>(null);
+  const includesPosts = review?.target.kind === 'book' && review.entries.some(({ document }) => 'postId' in document);
+  const needsConfirmation =
+    !!withdrawal || review?.target.kind !== 'book' || review.notices.length > 0 || includesPosts;
+  const outlineId = useId();
+  const inspectedRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (inspection) inspectedRow.current?.scrollIntoView?.({ block: 'start' });
+  }, [inspection]);
   const reviewTitles = new Map(review?.entries.map((entry) => [entry.occurrenceId, entry.title] as const));
   const locale = getLocale();
   const options = { locale };
@@ -89,6 +104,7 @@ export function StudioPublication({
     }
   }, [review]);
   useEffect(() => {
+    setInspection(null);
     setConfirmed(false);
     setNow(Date.now());
     if (!review || review.authority === 'local') return;
@@ -138,6 +154,21 @@ export function StudioPublication({
           </span>
         ) : null}
       </div>
+      {state.published && !state.published.readbackSelection ? (
+        <div>
+          <p role="status">
+            {state.published.state === 'withdrawn'
+              ? m.studio_withdraw_done({}, options)
+              : m.studio_workspace_published({}, options)}
+          </p>
+          {releaseLinks}
+          <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
+            {state.published.state === 'withdrawn'
+              ? m.studio_withdraw_receipt({ revision: state.published.revision }, options)
+              : m.studio_release_receipt({ revision: state.published.revision }, options)}
+          </NativeDisclosure>
+        </div>
+      ) : null}
       {!withdrawal && !(book && review) ? (
         <p className="studio-help">
           {book ? m.studio_release_book_help({}, options) : m.studio_release_article_help({}, options)}
@@ -161,9 +192,7 @@ export function StudioPublication({
           className="studio-release-review"
           aria-label={withdrawal ? m.studio_withdraw_heading({}, options) : m.studio_release_review_label({}, options)}
         >
-          <h3>
-            {withdrawal ? m.studio_withdraw_heading({}, options) : m.studio_release_review_heading({}, options)}
-          </h3>
+          <h3>{withdrawal ? m.studio_withdraw_heading({}, options) : m.studio_release_review_heading({}, options)}</h3>
           {withdrawal ? (
             <WithdrawalDetails revision={withdrawal.revision} locale={locale} />
           ) : (
@@ -182,15 +211,47 @@ export function StudioPublication({
             <section aria-label={m.studio_release_frozen_outline({}, options)}>
               <h4 className="font-semibold">{m.studio_release_frozen_outline({}, options)}</h4>
               <ol className="studio-review-entries">
-                {bookTocRows({ ...review.bookOutline, canOrganize: false }).map(({ placement, depth }) => {
+                {bookTocRows({ ...review.bookOutline, canOrganize: false }).map(({ placement, depth }, index) => {
+                  const expanded = inspection?.review === review && inspection.occurrenceId === placement.occurrenceId;
                   const title = reviewTitles.get(placement.occurrenceId);
                   return (
-                    <li key={placement.occurrenceId} style={{ marginInlineStart: `${Math.min(depth, 8) * 0.75}rem` }}>
-                      <strong>{placement.title}</strong>
+                    <li
+                      ref={expanded ? inspectedRow : undefined}
+                      className="min-w-0 scroll-mt-20 wrap-anywhere"
+                      key={placement.occurrenceId}
+                      style={{ marginInlineStart: `${Math.min(depth, 8) * 0.75}rem` }}
+                    >
+                      <strong id={outlineId + index}>{placement.title}</strong>
                       {placement.target.kind === 'chapter' ? (
                         <>
                           {title && title !== placement.title ? <p>{title}</p> : null}
-                          <ExactVersionDetails exact={placement.target.document} />
+                          {bookOwner ? (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="ui-control ms-2"
+                              disabled={blocked}
+                              aria-expanded={expanded}
+                              aria-describedby={outlineId + index}
+                              onClick={() =>
+                                setInspection(expanded ? null : { review, occurrenceId: placement.occurrenceId })
+                              }
+                            >
+                              {expanded
+                                ? m.studio_workspace_preview_close({}, options)
+                                : m.studio_book_history_inspect({}, options)}
+                            </Button>
+                          ) : null}
+                          {expanded && bookOwner ? (
+                            <PublicationChapter
+                              owner={bookOwner}
+                              controller={controller}
+                              review={review}
+                              document={placement.target.document}
+                            />
+                          ) : !bookOwner ? (
+                            <ExactVersionDetails exact={placement.target.document} />
+                          ) : null}
                         </>
                       ) : null}
                     </li>
@@ -204,6 +265,7 @@ export function StudioPublication({
           {review.entries.some(({ document }) => 'documentId' in document) ? (
             <p>{bookDocumentCopy[locale].release}</p>
           ) : null}
+          {includesPosts ? <p>{bookDocumentCopy[locale].posts}</p> : null}
           {review.notices.map((notice, index) => (
             <p key={index}>{notice}</p>
           ))}
@@ -215,27 +277,29 @@ export function StudioPublication({
             </p>
           ) : null}
           {expired ? <p role="status">{m.studio_release_expired({}, options)}</p> : null}
-          <label className="studio-confirm" htmlFor={confirmationId}>
-            <Checkbox
-              id={confirmationId}
-              checked={confirmed}
-              disabled={blocked || expired}
-              onCheckedChange={(checked) => setConfirmed(checked)}
-            />
-            <span>
-              {withdrawal
-                ? m.studio_withdraw_confirm({}, options)
-                : review.authority === 'local'
-                  ? m.studio_account_confirm({}, options)
-                  : m.studio_release_confirm({}, options)}
-            </span>
-          </label>
+          {needsConfirmation ? (
+            <label className="studio-confirm" htmlFor={confirmationId}>
+              <Checkbox
+                id={confirmationId}
+                checked={confirmed}
+                disabled={blocked || expired}
+                onCheckedChange={(checked) => setConfirmed(checked)}
+              />
+              <span>
+                {withdrawal
+                  ? m.studio_withdraw_confirm({}, options)
+                  : review.authority === 'local'
+                    ? m.studio_account_confirm({}, options)
+                    : m.studio_release_confirm({}, options)}
+              </span>
+            </label>
+          ) : null}
           <div className="studio-action-row">
             <Button
               className="ui-control"
               type="button"
               variant={withdrawal ? 'destructive' : 'default'}
-              disabled={!confirmed || blocked || expired || Boolean(unsaved)}
+              disabled={(needsConfirmation && !confirmed) || blocked || expired || Boolean(unsaved)}
               onClick={() => void controller.publish()}
             >
               {withdrawal
@@ -283,22 +347,8 @@ export function StudioPublication({
           {withdrawal ? m.studio_release_refresh({}, options) : m.studio_withdraw_review({}, options)}
         </Button>
       ) : null}
-      {state.published?.readbackSelection ? (
-        <ArticlePublicationOutcome state={state} />
-      ) : state.published ? (
-        <div>
-          <p role="status">
-            {state.published.state === 'withdrawn'
-              ? m.studio_withdraw_done({}, options)
-              : m.studio_workspace_published({}, options)}
-          </p>
-          <NativeDisclosure label={m.catalogue_technical_details({}, options)}>
-            {state.published.state === 'withdrawn'
-              ? m.studio_withdraw_receipt({ revision: state.published.revision }, options)
-              : m.studio_release_receipt({ revision: state.published.revision }, options)}
-          </NativeDisclosure>
-        </div>
-      ) : null}
+      {state.published?.readbackSelection ? <ArticlePublicationOutcome state={state} /> : null}
+      {!state.published ? releaseLinks : null}
       <details className="studio-publication-history">
         <NativeDisclosureSummary>{m.studio_release_history({}, options)}</NativeDisclosureSummary>
         {state.publications.items.length ? (
@@ -335,7 +385,13 @@ export function StudioPublication({
           <p>{m.studio_release_history_empty({}, options)}</p>
         )}
         {state.publications.nextCursor ? (
-          <Button className="ui-control" type="button" variant="outline" disabled={blocked} onClick={() => void controller.loadPublications()}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={blocked}
+            onClick={() => void controller.loadPublications()}
+          >
             {m.studio_release_next({}, options)}
           </Button>
         ) : null}

@@ -73,6 +73,15 @@ export function HostedPointVersion({ version, locale, current }: Props) {
       {'view' in version && version.view.headRevisionId !== exact.revisionId ? (
         <p role="status">{m.studio_point_manuscript_newer({}, options)}</p>
       ) : null}
+      {'view' in version ? (
+        <ManuscriptBody version={version} locale={locale} current={current} />
+      ) : (
+        <DocumentBody
+          renderExtension={previewBookAtlas}
+          document={version.body}
+          visitKey={JSON.stringify([exact, locale])}
+        />
+      )}
       <NativeDisclosure label={m.studio_book_history_pinned({}, options)}>
         <dl className="grid min-w-0 gap-2 break-all sm:grid-cols-[auto_minmax(0,1fr)]">
           {'postId' in exact ? (
@@ -113,15 +122,6 @@ export function HostedPointVersion({ version, locale, current }: Props) {
           </dd>
         </dl>
       ) : null}
-      {'view' in version ? (
-        <ManuscriptBody version={version} locale={locale} current={current} />
-      ) : (
-        <DocumentBody
-          renderExtension={previewBookAtlas}
-          document={version.body}
-          visitKey={JSON.stringify([exact, locale])}
-        />
-      )}
     </>
   );
 }
