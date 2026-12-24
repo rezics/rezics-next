@@ -46,11 +46,11 @@ export function WorkRatingHeadline({
         requestAnimationFrame(() => document.getElementById('book-ratings-and-reviews')?.scrollIntoView());
       }}
       className={cn(
-        '-mx-2 inline-flex min-h-8 max-w-[calc(100%+1rem)] flex-wrap items-center gap-x-3 gap-y-0.5 rounded-lg px-2 text-sm text-foreground transition-colors hover:bg-muted hover:no-underline focus-visible:outline-2 focus-visible:outline-ring',
+        '-mx-2 inline-flex min-h-8 max-w-[calc(100%+1rem)] flex-wrap items-center gap-x-2 gap-y-0.5 rounded-lg px-2 text-sm text-foreground transition-colors hover:bg-muted hover:no-underline focus-visible:outline-2 focus-visible:outline-ring',
         game && 'flex-col items-start gap-y-1',
       )}
     >
-      <BookRatingAverage mean={figure.mean} locale={locale} />
+      <BookRatingAverage single={!game} compact={!game} mean={figure.mean} locale={locale} />
       <span className="text-muted-foreground text-pretty">
         {m.work_rating_count({ count: number.format(figure.count) }, options)}
         {reviewCount}

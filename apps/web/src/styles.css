@@ -147,3 +147,55 @@ html[data-client-load-failed]:not([data-hydrated]) [data-client-load-recovery] {
 html[data-client-load-failed]:not([data-hydrated]) [data-session-pending] {
   display: none;
 }
+
+/* The Library owns the state and collection pair. Leave room for a separate personal score. */
+[data-detail-lead] [data-slot='subject-primary-actions'] {
+  & [data-slot='library-primary-actions'] {
+    @apply flex flex-wrap items-start gap-2;
+    & > :is(form, [data-add-to-collection], [data-library-sign-in], [data-book-action='read']) {
+      flex: 1 1 6rem;
+    }
+    & > :is(p, [data-library-entry]) {
+      @apply w-full basis-full;
+    }
+    @media (width < 64rem) {
+      & > p {
+        @apply order-last;
+      }
+    }
+    & > form:has([data-book-action='read']) {
+      flex-basis: 7.5rem;
+    }
+    & [data-book-action='read'],
+    & [data-library-sign-in] {
+      @apply rounded-lg;
+    }
+    & [data-entry-state-control]:has([data-book-action='read']) {
+      & [data-book-action='read'] {
+        @apply rounded-e-none px-1;
+      }
+      & [data-entry-state-trigger] {
+        @apply rounded-e-lg;
+      }
+    }
+    & [data-book-action='collection'] {
+      @apply rounded-lg border border-input px-2;
+    }
+  }
+
+  @media (width < 64rem) {
+    & > section:has([data-slot='library-primary-actions']) {
+      flex: 2 1 13rem;
+      &:has(form [data-book-action='read']) {
+        flex-basis: 14rem;
+      }
+    }
+    & > [data-slot='rating-source-status'] {
+      flex: 1 1 7.75rem;
+      min-width: 0;
+    }
+    & > [data-slot='subject-purchase']:not(:empty) {
+      @apply order-last w-full;
+    }
+  }
+}

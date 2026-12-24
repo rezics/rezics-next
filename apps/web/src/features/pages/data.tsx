@@ -442,7 +442,7 @@ function CreditList({ creators }: { creators: Creator[] }) {
     else groups.push({ role: creator.role, members: [creator] });
   }
   return (
-    <ul className="contents text-base font-medium sm:text-lg">
+    <ul className="contents text-sm font-medium sm:text-base">
       {groups.map(({ role, members }) => (
         <li key={members[0]!.id} className="min-w-0 wrap-anywhere">
           {members.map(({ id, node }, index) => (
@@ -597,7 +597,7 @@ function subjectHeader(
               lang={label.lang}
               className={cn(
                 'font-work-title leading-tight font-semibold tracking-tight text-balance wrap-anywhere',
-                title.length > 50 ? 'text-xl sm:text-3xl lg:text-4xl' : 'text-[1.75rem] sm:text-4xl lg:text-[2.625rem]',
+                title.length > 50 ? 'text-xl sm:text-3xl lg:text-4xl' : 'text-2xl sm:text-4xl lg:text-[2.625rem]',
               )}
             >
               {title}

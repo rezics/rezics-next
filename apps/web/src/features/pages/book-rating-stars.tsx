@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { ReadingDomainContext } from './reading-overview';
 import { CircleX, Star } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -7,6 +7,8 @@ import { m } from '../../paraglide/messages.js';
 import { websiteSignInHref } from '../../session/return-target';
 import type { RatingControlState } from './rating-control';
 import { displayRating, PUBLIC_RATING_SCALE, QUESTION, validRatingUnits, type RatingQuestion } from './subject-ratings';
+
+export const CoverRatingContext = createContext(false);
 
 const stars = [1, 2, 3, 4, 5] as const;
 
@@ -50,11 +52,14 @@ export function BookRatingAverage({
       )}
       className={cn(
         'inline-flex items-center tabular-nums',
-        single ? 'gap-1 sm:gap-2' : compact ? 'gap-2' : 'gap-3 sm:gap-[1.125rem]',
+        single && compact ? 'gap-1.5' : single ? 'gap-1 sm:gap-2' : compact ? 'gap-2' : 'gap-3 sm:gap-[1.125rem]',
       )}
     >
       {single ? (
-        <Star aria-hidden="true" className="size-5 shrink-0 fill-current text-brand sm:size-7" />
+        <Star
+          aria-hidden="true"
+          className={cn('shrink-0 fill-current text-brand', compact ? 'size-4 sm:size-5' : 'size-5 sm:size-7')}
+        />
       ) : (
         <BookRatingMarks
           value={bookStars(mean)}
@@ -64,9 +69,11 @@ export function BookRatingAverage({
       <strong
         className={cn(
           'font-semibold',
-          single
-            ? 'text-3xl leading-none tracking-tight whitespace-nowrap sm:text-5xl'
-            : !compact && 'font-work-title text-2xl sm:text-[1.875rem] sm:leading-[2.4375rem]',
+          single && compact
+            ? 'text-lg tracking-tight sm:text-xl'
+            : single
+              ? 'text-3xl leading-none tracking-tight whitespace-nowrap sm:text-5xl'
+              : !compact && 'font-work-title text-2xl sm:text-[1.875rem] sm:leading-[2.4375rem]',
         )}
       >
         {score}
@@ -138,6 +145,16 @@ export function BookRatingStars({
     useContext(ReadingDomainContext) === 'book'
       ? m.subject_book_rate_label({}, options)
       : m.work_rating_rate({}, options);
+  const cover = useContext(CoverRatingContext);
+  if (cover && (state.kind === 'unknown' || state.kind === 'unavailable')) {
+    return (
+      <p className="text-center text-sm text-muted-foreground wrap-anywhere" role="status">
+        {state.kind === 'unknown'
+          ? m.subject_rating_control_preparing({}, options)
+          : m.subject_rating_control_unavailable({}, options)}
+      </p>
+    );
+  }
   const marks = stars.map((star) => {
     const choice = choices?.[star - 1];
     const displayed = locked ? rated : (preview ?? rated);

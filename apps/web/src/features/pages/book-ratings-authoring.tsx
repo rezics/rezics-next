@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { BookRatingStars } from './book-rating-stars';
+import { BookRatingStars, CoverRatingContext } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
 import { suppliedRatingSources } from './subject-ratings';
 import {
@@ -80,5 +80,5 @@ export function BookRatingProvider({
 }
 
 export function BookPersonalRating() {
-  return useContext(SubjectRatingContext);
+  return <CoverRatingContext value>{useContext(SubjectRatingContext)}</CoverRatingContext>;
 }

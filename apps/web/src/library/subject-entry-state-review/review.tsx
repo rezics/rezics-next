@@ -1,3 +1,4 @@
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -8,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@rezics/ui/shadcn/select';
-import { Loader2Icon, SettingsIcon } from 'lucide-react';
+import { GlobeIcon, LockKeyholeIcon, Loader2Icon, Pencil, SettingsIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -20,13 +21,14 @@ import type { SlotLifetime } from '../subject-library-current-origin';
 import type { SubjectReference } from '../subject-ref';
 
 const unknownStateValue = '__library_unknown_received_state__';
+const visibilityValue = '__library_status_visibility__';
 const manageValue = '__library_manage_entry__';
 
 // Size the entire state control, including the optional reading link and dropdown.
 export const libraryActionWidth = 'w-full min-w-0';
 
 export const bookActionClassName =
-  'relative h-11 min-h-11 w-full min-w-0 justify-center rounded-full border-2 py-0 ps-3 pe-12 text-center after:pointer-events-none after:absolute after:inset-y-0 after:end-11 after:border-s after:border-current/20 [&>svg:last-child]:pointer-events-none [&>svg:last-child]:absolute [&>svg:last-child]:end-3.5 [&>svg:last-child]:text-current';
+  'min-h-11 w-full min-w-0 justify-center rounded-lg py-2 px-2 text-center whitespace-normal wrap-anywhere [&>svg:last-child]:text-current [&>[data-slot=select-value]]:flex-none [&>[data-slot=select-value]]:min-w-0 [&>[data-slot=select-value]]:max-w-[calc(100%-1.5rem)]';
 
 export type EntryStateBasis = {
   subjectId: string;
@@ -108,6 +110,7 @@ function LibraryStateSelect({
   draft,
   stateOptions,
   manageLabel,
+  audience,
   onChoose,
   control,
 }: {
@@ -120,6 +123,7 @@ function LibraryStateSelect({
   draft: ReviewedEntryState | null;
   stateOptions: readonly LibraryStateChoice[];
   manageLabel: string | undefined;
+  audience?: RecordAudience | undefined;
   onChoose: (value: string) => void;
   control: Ref<HTMLButtonElement>;
 }) {
@@ -160,7 +164,7 @@ function LibraryStateSelect({
                     ? 'min-h-11 w-11 shrink-0 justify-center self-stretch rounded-s-none rounded-e-full border-transparent border-s-primary-foreground/20 p-0 [&>svg:last-child]:text-current'
                     : cn(bookActionClassName, 'border-primary'),
                   'bg-primary text-primary-foreground hover:bg-primary/85 data-placeholder:text-primary-foreground dark:hover:bg-primary/85',
-                  readAction ? 'data-[size=default]:h-auto' : 'data-[size=default]:h-11',
+                  'data-[size=default]:h-auto',
                 )
               : 'max-w-full whitespace-normal wrap-anywhere data-[size=default]:h-auto data-[size=default]:min-h-9'
           }
@@ -174,10 +178,34 @@ function LibraryStateSelect({
         <SelectContent
           alignItemWithTrigger={false}
           align={readAction ? 'end' : 'center'}
-          className="w-max min-w-(--anchor-width) max-w-(--available-width)"
+          className={cn(
+            'w-max min-w-(--anchor-width) max-w-(--available-width)',
+            audience && 'p-1 [&_[data-slot=select-item]]:min-h-11',
+          )}
         >
+          {audience && (
+            <>
+              <SelectItem
+                value={visibilityValue}
+                className="sticky top-0 z-10 rounded-lg bg-popover pe-3 text-muted-foreground"
+              >
+                {audience === 'public' ? <GlobeIcon aria-hidden /> : <LockKeyholeIcon aria-hidden />}
+                <span className="min-w-0 whitespace-normal wrap-anywhere">{m.library_subject_entry_visibility()}</span>
+                <span className="ms-auto font-medium text-foreground">{audienceLabel(audience)}</span>
+                <Pencil aria-hidden />
+              </SelectItem>
+              <SelectSeparator />
+            </>
+          )}
           {choices.map((choice) => (
-            <SelectItem key={choice.value} disabled={choice.value === unknownStateValue} value={choice.value}>
+            <SelectItem
+              key={choice.value}
+              disabled={choice.value === unknownStateValue}
+              value={choice.value}
+              aria-description={
+                audience ? m.library_subject_entry_visibility() + ' · ' + audienceLabel(audience) : undefined
+              }
+            >
               <span className="min-w-0 whitespace-normal wrap-anywhere">{choice.label}</span>
             </SelectItem>
           ))}
@@ -287,6 +315,7 @@ function EntryStateEditor({
   const [firstAudience, setFirstAudience] = useState<RecordAudience | null>(null);
   if (entry && firstAudience !== null) setFirstAudience(null);
   const savedAudience = entry ? (entry.audience ?? 'private') : (firstAudience ?? preference);
+  const [editingVisibility, setEditingVisibility] = useState(false);
   const headingId = useId();
   const [draft, setDraft] = useState<ReviewedEntryState | null>(null);
   const [reviewing, setReviewing] = useState(false);
@@ -354,7 +383,9 @@ function EntryStateEditor({
       const response = await onSave(choice);
       if (savingFlight.current !== choice) return;
       // The slot owns the exact command and its retry once a write is uncertain.
-      if (!response || ['saved', 'conflict', 'closed', 'unavailable'].includes(response.result)) {
+      if (editingVisibility || !response || ['saved', 'conflict', 'closed', 'unavailable'].includes(response.result)) {
+        setEditingVisibility(false);
+        setFirstAudience(null);
         setDraft(null);
         setReviewing(false);
         focus.current = 'return';
@@ -369,6 +400,10 @@ function EntryStateEditor({
 
   function choose(value: string, audience: RecordAudience = draft?.audience ?? savedAudience) {
     if (!current()) return;
+    if (mode === 'quick' && value === visibilityValue) {
+      setEditingVisibility(true);
+      return;
+    }
     if (mode === 'quick' && value === manageValue) {
       onManage?.();
       return;
@@ -376,7 +411,10 @@ function EntryStateEditor({
     const option = stateOptions.find(({ id }) => id === value);
     if (!option) return;
     if (option.id === entry?.state && audience === savedAudience) {
-      if (draft) discard();
+      if (draft) {
+        if (editingVisibility) setDraft(null);
+        else discard();
+      }
       return;
     }
     const choice: ReviewedEntryState = {
@@ -390,7 +428,7 @@ function EntryStateEditor({
       originKey,
       lifetime,
     };
-    if (mode === 'quick') {
+    if (mode === 'quick' && !editingVisibility) {
       void save(choice);
       return;
     }
@@ -409,7 +447,9 @@ function EntryStateEditor({
 
   const audienceField = (
     <RecordAudienceField
-      {...(bookLayout && mode !== 'manage' ? { label: m.library_subject_entry_visibility() } : {})}
+      {...((bookLayout || editingVisibility) && mode !== 'manage'
+        ? { label: m.library_subject_entry_visibility() }
+        : {})}
       value={draft?.audience ?? savedAudience}
       disabled={locked}
       onChange={(value) => {
@@ -428,10 +468,14 @@ function EntryStateEditor({
       {m.library_entry_review_discard()}
     </Button>
   );
-  const saveButton = mode !== 'quick' && (
+  const saveButton = (mode !== 'quick' || editingVisibility) && (
     <Button type="button" className="ui-control" disabled={!draft || locked} onClick={() => draft && void save(draft)}>
       {busy || saving ? <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" /> : null}
-      {mode === 'manage' ? m.library_entry_management_save() : m.library_entry_review_save()}
+      {mode === 'save'
+        ? m.library_entry_review_save()
+        : editingVisibility && (draft?.audience ?? savedAudience) === 'public'
+          ? m.library_subject_entry_save_public()
+          : m.library_entry_management_save()}
     </Button>
   );
 
@@ -478,7 +522,8 @@ function EntryStateEditor({
             busy={mode === 'quick' && (busy || saving)}
             entry={entry}
             receivedLabel={receivedLabel}
-            draft={draft}
+            draft={mode === 'quick' ? null : draft}
+            audience={mode === 'quick' ? savedAudience : undefined}
             stateOptions={stateOptions}
             manageLabel={
               mode === 'quick' && onManage ? libraryEntryTitle(subject.type, locale ?? getLocale()) : undefined
@@ -486,7 +531,48 @@ function EntryStateEditor({
             onChoose={choose}
             control={control}
           />
-          {bookLayout && mode !== 'manage' ? (
+          {mode === 'quick' ? (
+            <ResponsiveDialog
+              open={editingVisibility}
+              onOpenChange={(open) => {
+                setEditingVisibility(open);
+                if (!open) {
+                  setFirstAudience(null);
+                  setDraft(null);
+                }
+              }}
+              title={m.library_subject_entry()}
+              description={subject.label}
+              closeLabel={m.library_entry_reading_close()}
+              finalFocus={() => control.current ?? false}
+              className="sm:max-w-sm"
+            >
+              {editingVisibility && (
+                <div className="grid gap-4 pb-2 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {m.library_subject_entry()}
+                    <LibraryStateSelect
+                      bookLayout={false}
+                      disabled={locked}
+                      busy={busy || saving}
+                      entry={entry}
+                      receivedLabel={receivedLabel}
+                      draft={draft}
+                      stateOptions={stateOptions}
+                      manageLabel={undefined}
+                      onChoose={choose}
+                      control={null}
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    {m.library_subject_entry_visibility()}
+                    {audienceField}
+                  </div>
+                  {saveButton}
+                </div>
+              )}
+            </ResponsiveDialog>
+          ) : bookLayout && mode !== 'manage' ? (
             <div className="flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
               {m.library_subject_entry_visibility()}
               {audienceField}
@@ -499,7 +585,7 @@ function EntryStateEditor({
               {saveButton}
               {discardButton}
             </>
-          ) : draft ? (
+          ) : mode === 'save' && draft ? (
             <div className="flex min-w-0 max-w-2xl basis-full flex-wrap items-center gap-2" data-entry-state-editing>
               <p className="m-0 min-w-0 text-sm wrap-anywhere">
                 <span className="font-medium">{m.library_entry_review_proposed()}: </span>
