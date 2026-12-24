@@ -16221,7 +16221,7 @@
   "tpl_post_cite": "Include a link to this version",
   "tpl_post_fill_json": "Fill from JSON",
   "tpl_post_fill_required": "Check the required fields and length limits to see your result.",
-  "tpl_post_independent": "You can edit the copy here. Future template changes won’t affect it.",
+  "tpl_post_independent": "Insert an editable copy. Only you can see it until you publish the post.",
   "tpl_post_input_schema": "Copy this input schema for an AI assistant",
   "tpl_post_insert": "Insert at cursor",
   "tpl_post_invalid_answers": "The answers don’t match the input schema. Check the keys, choices and Subject IDs.",

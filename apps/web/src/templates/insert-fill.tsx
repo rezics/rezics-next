@@ -224,7 +224,12 @@ export function TemplateFill({ definition, initial, disabled, onChange, onInputs
   );
   return (
     <PreviewScope>
-      <div className="grid min-w-0 gap-4 wrap-anywhere">
+      <div
+        className={
+          'grid min-w-0 items-start gap-5 wrap-anywhere' +
+          (definition.fields.length && !capacities.size ? ' md:grid-cols-2' : '')
+        }
+      >
         {definition.fields.length ? (
           <fieldset disabled={disabled} className="grid min-w-0 gap-3">
             {definition.fields.map((field) => (
@@ -239,8 +244,8 @@ export function TemplateFill({ definition, initial, disabled, onChange, onInputs
             <AnswerImport definition={definition} apply={change} />
           </fieldset>
         ) : null}
-        <section className="grid min-w-0 gap-2" aria-busy={pending}>
-          <h3 className="text-sm font-medium">{m.thread_inspection_reader()}</h3>
+        <section className="grid min-w-0 gap-2 md:sticky md:top-20" aria-busy={pending}>
+          <h3 className="text-sm font-medium">{m.authored_preview_step()}</h3>
           {!pending && !snapshot ? (
             <p role="status" className="text-sm text-muted-foreground">
               {m.tpl_post_fill_required()}

@@ -1,6 +1,7 @@
 import type { TemplateDetail, TemplateVisibility } from '@rezics/document/template-library';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Link } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, Copy, History, Pencil } from 'lucide-react';
 import { lazy, Suspense, useState } from 'react';
@@ -271,8 +272,16 @@ function Selection({ card, before }: { card: TemplateDetail; before: number | un
       <Metadata card={card} />
       {!enabled ? <p role="status">{m.tpl_gallery_disabled()}</p> : null}
       <div className="grid min-w-0 gap-4 border-t pt-4">
-        <div className="flex flex-wrap items-center gap-2">
+        <TemplateFill definition={card.definition} initial={inputs} onInputs={fill} onChange={() => {}} />
+        <div className="flex flex-wrap-reverse items-center gap-2">
           {active ? <TemplateUse id={card.id} revision={card.revision} inputs={inputs} /> : null}
+          {active && visit.writable ? (
+            <p className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground">{m.tpl_post_independent()}</p>
+          ) : null}
+        </div>
+      </div>
+      {canFork || (editable && active) ? (
+        <div className="flex flex-wrap gap-2 border-t pt-4">
           {canFork ? (
             <Button type="button" variant="outline" className={actionClass} onClick={() => open('fork')}>
               <Copy aria-hidden />
@@ -286,8 +295,7 @@ function Selection({ card, before }: { card: TemplateDetail; before: number | un
             </Button>
           ) : null}
         </div>
-        <TemplateFill definition={card.definition} initial={inputs} onInputs={fill} onChange={() => {}} />
-      </div>
+      ) : null}
       <PortableTools definition={card.definition} language={card.language} />
       {card.editable ? <Versions card={card} before={before} /> : null}
       {visit.writable && card.editable && (enabled || !card.retired) ? (
@@ -324,16 +332,31 @@ function LoadSelection({ id, address }: PageProps) {
   if (query.isError)
     return (
       <>
+        <Link to="/templates" search={{}} className="inline-flex w-fit items-center gap-1 text-sm">
+          <ChevronLeft aria-hidden />
+          {m.tpl_gallery_title()}
+        </Link>
+        {selection.revision ? (
+          <PageHeading>{m.tpl_gallery_revision({ revision: selection.revision })}</PageHeading>
+        ) : null}
         <ReadFailure error={query.error} retry={() => void query.refetch()} />
         {!visit.signedIn ? (
-          <a className={buttonVariants({ className: 'ui-control' })} href={websiteSignInHref(detailHref(locale, id, selection.revision))}>
+          <a
+            className={buttonVariants({ className: 'ui-control' })}
+            href={websiteSignInHref(detailHref(locale, id, selection.revision))}
+          >
             {m.account_sign_in()}
           </a>
         ) : null}
         {selection.revision ? (
-          <a className={anchor} href={detailHref(locale, id)}>
+          <Link
+            className={buttonVariants({ className: 'ui-control w-fit' })}
+            to="/templates/$id"
+            params={{ id }}
+            search={{}}
+          >
             {m.tpl_gallery_latest()}
-          </a>
+          </Link>
         ) : null}
       </>
     );

@@ -52,14 +52,15 @@ function checkReader<T extends Reader>(data: T) {
 async function clientFor({ locale, expectedReader }: Reader) {
   setResponseHeader('cache-control', 'private, no-store');
   const { kernelClient, prepareSession, viewerCredential } = await import('../kernel/client');
-  if (expectedReader === null) return kernelClient(locale);
+  // The route proxy also exposes a callable "then". Keep it out of promise resolution.
+  if (expectedReader === null) return { client: kernelClient(locale) };
   const { env } = await import('cloudflare:workers');
   const { sessionSubject } = await import('../session/request');
   const request = getRequest();
   await prepareSession(request, env);
   const credential = viewerCredential(request);
   if (!credential || sessionSubject(request) !== expectedReader) return null;
-  return kernelClient(locale, credential);
+  return { client: kernelClient(locale, credential) };
 }
 
 function reply(result: { status: number; data: unknown; error?: unknown }): Reply {
@@ -87,7 +88,7 @@ const read = createServerFn({ method: 'GET', strict: false })
     return input;
   })
   .handler(async ({ data }): Promise<Reply> => {
-    const client = await clientFor(data);
+    const client = (await clientFor(data))?.client;
     if (!client) return { status: 401, data: null };
     const fetch = { signal: getRequest().signal, cache: 'no-store' as const };
     switch (data.request) {
@@ -121,7 +122,7 @@ const change = createServerFn({ method: 'POST', strict: false })
     return input;
   })
   .handler(async ({ data }): Promise<Reply> => {
-    const client = await clientFor(data);
+    const client = (await clientFor(data))?.client;
     if (!client) return { status: 401, data: null };
     const headers = { 'idempotency-key': JSON.stringify(data.key) };
     return reply(
@@ -140,7 +141,7 @@ const preview = createServerFn({ method: 'POST', strict: false })
   })
   .handler(async ({ data }): Promise<Reply> => {
     const { locale, ...request } = data;
-    const client = (await clientFor({ locale, expectedReader: null }))!;
+    const { client } = (await clientFor({ locale, expectedReader: null }))!;
     return reply(
       await client.templates.$preview.post(request as Parameters<typeof client.templates.$preview.post>[0], {
         fetch: { signal: getRequest().signal },

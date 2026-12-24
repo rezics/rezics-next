@@ -16221,7 +16221,7 @@
   "tpl_post_cite": "附上這個版本的連結",
   "tpl_post_fill_json": "用 JSON 填寫",
   "tpl_post_fill_required": "請檢查必填欄位與長度限制，以預覽填寫結果。",
-  "tpl_post_independent": "插入後可以直接編輯。範本日後更動或下架都不會影響這份副本。",
+  "tpl_post_independent": "插入可編輯的副本。發佈貼文前，只有你能看到副本。",
   "tpl_post_input_schema": "複製這份輸入結構給 AI 助手",
   "tpl_post_insert": "在游標處插入",
   "tpl_post_invalid_answers": "答案與輸入結構不符。請檢查欄位鍵、選項和條目 ID。",

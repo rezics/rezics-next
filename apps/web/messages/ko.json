@@ -16221,7 +16221,7 @@
   "tpl_post_cite": "이 버전으로 연결되는 링크 포함",
   "tpl_post_fill_json": "JSON으로 채우기",
   "tpl_post_fill_required": "필수 입력란과 길이 제한을 확인하면 결과가 표시됩니다.",
-  "tpl_post_independent": "삽입한 사본을 편집할 수 있습니다. 원본 템플릿이 바뀌어도 사본은 그대로 유지됩니다.",
+  "tpl_post_independent": "편집 가능한 사본을 삽입합니다. 게시글을 공개하기 전까지는 나만 볼 수 있습니다.",
   "tpl_post_input_schema": "AI 도우미에게 전달할 입력 스키마 복사",
   "tpl_post_insert": "커서 위치에 삽입",
   "tpl_post_invalid_answers": "답변이 입력 스키마와 일치하지 않습니다. 키, 선택지, 항목 ID를 확인하세요.",

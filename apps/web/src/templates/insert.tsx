@@ -165,13 +165,13 @@ function FillVersion({
             onChange={show}
           />
           {enabled ? (
-            <div className="sticky bottom-0 grid gap-2 border-t bg-popover py-3">
+            <div className="grid gap-2 border-t bg-popover py-3">
               <label className="inline-flex min-h-9 w-fit items-center gap-2 text-sm">
                 <Checkbox disabled={command.busy} checked={cite} onCheckedChange={setCite} />
                 {m.tpl_post_cite()}
               </label>
               {!visible ? <p className="text-sm text-muted-foreground">{m.tpl_post_private()}</p> : null}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap-reverse items-center gap-2">
                 <Button type="button" className={actionClass} disabled={!preview || command.busy} onClick={apply}>
                   <Plus aria-hidden />
                   {command.busy ? m.candidate_loading() : m.tpl_post_insert()}
@@ -295,7 +295,7 @@ function Contents(props: Props) {
           onClick={() => select(null)}
         >
           <ArrowLeft aria-hidden />
-          {m.tpl_gallery_title()}
+          {m.tpl_gallery_search()}
         </Button>
         <Selected
           source={selection}
