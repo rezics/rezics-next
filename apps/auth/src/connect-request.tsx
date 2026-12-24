@@ -27,10 +27,7 @@ async function send(path: '/connect/review' | '/connect/decision', body: object,
 }
 
 export function ConnectRequest({ query }: { query: string }) {
-  const locale = useInterfaceLocale();
-  const [state, setState] = useState<
-    ConnectReview | 'loading' | 'login' | 'invalid' | 'unavailable' | 'stale' | 'unknown'
-  >('loading');
+  const [state, setState] = useState<ConnectReview | RequestStatus>('loading');
   const [busy, setBusy] = useState(false);
   const [attempt, retry] = useState(0);
   const operation = useRef<AbortController | null>(null);
@@ -134,43 +131,7 @@ export function ConnectRequest({ query }: { query: string }) {
   };
 
   if (typeof state === 'string')
-    return (
-      <AuthTask>
-        <p role="status">
-          {state === 'loading'
-            ? m.auth_consent_loading()
-            : state === 'login'
-              ? m.auth_consent_sign_in_required()
-              : state === 'invalid'
-                ? m.auth_consent_not_found()
-                : state === 'stale'
-                  ? m.auth_consent_stale_review()
-                  : state === 'unknown'
-                    ? m.auth_consent_history_unknown()
-                    : m.auth_failure_unavailable()}
-        </p>
-        {state === 'login' ? (
-          <a href={login} className={authLinkClass('default')}>
-            {m.auth_login_heading()}
-          </a>
-        ) : state === 'unknown' ? (
-          <>
-            <a href="/security#connections" referrerPolicy="no-referrer" className={authLinkClass()}>
-              {m.auth_consent_review_current()}
-            </a>
-            <a href="/sharing" referrerPolicy="no-referrer" className={authLinkClass('link')}>
-              {connectClaimMessages(locale).sharing}
-            </a>
-          </>
-        ) : state === 'invalid' ? (
-          <a href={login + '&prompt=select_account'} className={authLinkClass('link')}>
-            {m.auth_login_switch_account()}
-          </a>
-        ) : state !== 'loading' ? (
-          <AuthButton onClick={() => retry(attempt + 1)}>{m.auth_login_retry()}</AuthButton>
-        ) : null}
-      </AuthTask>
-    );
+    return <ConnectRequestStatus state={state} login={login} retry={() => retry(attempt + 1)} />;
   const stepUpHref = state.reading?.step_up
     ? readingStepUpTarget(query.startsWith('?') ? query.slice(1) : query)
     : undefined;
@@ -183,5 +144,56 @@ export function ConnectRequest({ query }: { query: string }) {
       stepUpHref={stepUpHref === '/security' ? undefined : stepUpHref}
       decide={(allow, choices) => void decide(state, allow, choices)}
     />
+  );
+}
+
+type RequestStatus = 'loading' | 'login' | 'invalid' | 'unavailable' | 'stale' | 'unknown';
+
+export function ConnectRequestStatus({
+  state,
+  login,
+  retry,
+}: {
+  state: RequestStatus;
+  login: string;
+  retry: () => void;
+}) {
+  const t = connectClaimMessages(useInterfaceLocale());
+  return (
+    <AuthTask>
+      <p role="status">
+        {state === 'loading'
+          ? m.auth_consent_loading()
+          : state === 'login'
+            ? m.auth_consent_sign_in_required()
+            : state === 'invalid'
+              ? t.invalid
+              : state === 'stale'
+                ? m.auth_consent_stale_review()
+                : state === 'unknown'
+                  ? m.auth_consent_history_unknown()
+                  : t.unavailable}
+      </p>
+      {state === 'login' ? (
+        <a href={login} className={authLinkClass('default')}>
+          {m.auth_login_heading()}
+        </a>
+      ) : state === 'unknown' ? (
+        <>
+          <a href="/security#connections" referrerPolicy="no-referrer" className={authLinkClass()}>
+            {m.auth_consent_review_current()}
+          </a>
+          <a href="/sharing" referrerPolicy="no-referrer" className={authLinkClass('link')}>
+            {t.sharing}
+          </a>
+        </>
+      ) : state === 'invalid' ? (
+        <a href={login + '&prompt=select_account'} referrerPolicy="no-referrer" className={authLinkClass()}>
+          {m.auth_login_switch_account()}
+        </a>
+      ) : state !== 'loading' ? (
+        <AuthButton onClick={retry}>{m.auth_login_retry()}</AuthButton>
+      ) : null}
+    </AuthTask>
   );
 }

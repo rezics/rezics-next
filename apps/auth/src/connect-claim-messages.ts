@@ -1,6 +1,9 @@
 import { getLocale, type Locale } from './paraglide/runtime.js';
 
 const en = {
+  destination: 'Both choices return you to this address. Declining leaves access unchanged.',
+  unavailable: 'REZICS couldn’t confirm this request. Try again to review it before you decide.',
+  invalid: 'This request is invalid or unavailable for this account. Check the account or start again from the app.',
   test: 'Test client · Owner only',
   organizationTest: 'Test client · Current organization members only',
   identity: 'When you sign in, REZICS gives this app its own identifier for you. The app can’t browse your Library.',
@@ -33,6 +36,11 @@ const en = {
 const messages: Record<Locale, typeof en> = {
   en,
   de: {
+    destination: 'Beide Optionen führen zu dieser Adresse zurück. Bei Ablehnung bleibt der Zugriff unverändert.',
+    unavailable:
+      'REZICS konnte diese Anfrage nicht bestätigen. Versuche es erneut, um sie vor deiner Entscheidung zu prüfen.',
+    invalid:
+      'Diese Anfrage ist ungültig oder für dieses Konto nicht verfügbar. Prüfe das Konto oder starte die Anfrage erneut in der App.',
     test: 'Testzugang · Nur für Eigentümer',
     organizationTest: 'Testzugang · Nur für aktuelle Mitglieder der Organisation',
     identity:
@@ -66,6 +74,10 @@ const messages: Record<Locale, typeof en> = {
     share: 'Anmelden und Auswahl teilen',
   },
   es: {
+    destination: 'Ambas opciones te llevan a esta dirección. Rechazar no cambia el acceso.',
+    unavailable: 'REZICS no pudo confirmar esta solicitud. Inténtalo de nuevo para revisarla antes de decidir.',
+    invalid:
+      'Esta solicitud no es válida o no está disponible para esta cuenta. Comprueba la cuenta o vuelve a empezar desde la aplicación.',
     test: 'En pruebas · Solo el propietario',
     organizationTest: 'En pruebas · Solo los miembros actuales de la organización',
     identity:
@@ -98,6 +110,10 @@ const messages: Record<Locale, typeof en> = {
     share: 'Iniciar sesión y compartir la selección',
   },
   fr: {
+    destination: 'Les deux choix vous ramènent à cette adresse. Un refus ne modifie pas les accès.',
+    unavailable: 'REZICS n’a pas pu confirmer cette demande. Réessayez pour la vérifier avant de vous décider.',
+    invalid:
+      'Cette demande est invalide ou indisponible pour ce compte. Vérifiez le compte ou recommencez depuis l’application.',
     test: 'Test · Propriétaire uniquement',
     organizationTest: 'Test · Réservé aux membres actuels de l’organisation',
     identity:
@@ -131,6 +147,10 @@ const messages: Record<Locale, typeof en> = {
     share: 'Se connecter et partager la sélection',
   },
   ja: {
+    destination: 'どちらを選んでもこのアドレスに戻ります。拒否してもアクセス権は変わりません。',
+    unavailable: 'リクエストを確認できませんでした。もう一度試して、内容を確認してから判断してください。',
+    invalid:
+      'このリクエストは無効か、このアカウントでは利用できません。アカウントを確認するか、アプリからやり直してください。',
     test: 'テスト中 · 所有者のみ',
     organizationTest: 'テスト中 · 組織の現メンバーのみ',
     identity: 'ログインすると、アプリにこのアプリ専用の識別子が渡されます。アプリはライブラリを閲覧できません。',
@@ -160,6 +180,9 @@ const messages: Record<Locale, typeof en> = {
     share: 'ログインして選択した情報を共有',
   },
   ko: {
+    destination: '어느 쪽을 선택해도 이 주소로 돌아갑니다. 거절해도 접근 권한은 바뀌지 않습니다.',
+    unavailable: '요청을 확인할 수 없습니다. 다시 시도하여 내용을 검토한 후 결정하세요.',
+    invalid: '요청이 유효하지 않거나 이 계정에서 사용할 수 없습니다. 계정을 확인하거나 앱에서 다시 시작하세요.',
     test: '테스트 중 · 소유자만',
     organizationTest: '테스트 중 · 현재 조직 구성원만',
     identity: '로그인하면 앱에 해당 앱 전용 식별자가 전달됩니다. 앱은 라이브러리를 둘러볼 수 없습니다.',
@@ -189,6 +212,9 @@ const messages: Record<Locale, typeof en> = {
     share: '로그인하고 선택한 정보 공유',
   },
   'zh-Hans': {
+    destination: '两种选择都会返回此地址。拒绝不会改变现有权限。',
+    unavailable: 'REZICS 无法确认此请求。请重试，查看请求内容后再决定。',
+    invalid: '请求无效或此账号无法使用。请检查账号或从应用重新发起请求。',
     test: '测试中 · 仅限所有者',
     organizationTest: '测试中 · 仅限该组织的现有成员',
     identity: '登录时，应用会收到该应用专用的标识符。应用无法浏览你的资料库。',
@@ -216,6 +242,9 @@ const messages: Record<Locale, typeof en> = {
     share: '登录并共享所选信息',
   },
   'zh-Hant': {
+    destination: '兩種選擇都會返回此網址。拒絕不會變更現有權限。',
+    unavailable: 'REZICS 無法確認此請求。請重試，查看請求內容後再決定。',
+    invalid: '請求無效或此帳號無法使用。請確認帳號或從應用程式重新發起請求。',
     test: '測試中 · 僅限擁有者',
     organizationTest: '測試中 · 僅限該組織的現有成員',
     identity: '登入時，應用程式會收到該程式專用的識別碼。應用程式無法瀏覽你的資料庫。',
