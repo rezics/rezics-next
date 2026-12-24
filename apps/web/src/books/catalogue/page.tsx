@@ -167,7 +167,7 @@ export function BookCataloguePage({
           ))}
           <li className="min-w-0">
             <a className={bookLinkClass} href={`/${locale}/library/continue`} target="_blank" rel="noopener">
-              {m.library_continue({}, options)}
+              <span className="underline underline-offset-4">{m.library_continue({}, options)}</span>
               <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
             </a>
           </li>

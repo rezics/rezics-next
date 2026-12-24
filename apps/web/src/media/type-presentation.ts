@@ -71,7 +71,7 @@ export function listKeyFacts(
             ) => string;
             text = format(amount);
           }
-          formatted = { text: `${text}${value.unit ? ` ${value.unit}` : ''}` };
+          formatted = { text: `${text}${value.unit && value.unit !== '1' ? ` ${value.unit}` : ''}` };
         }
       } else if (value.kind === 'code')
         formatted = { text: assetKindLabel(property, value.value, locale) ?? value.value };

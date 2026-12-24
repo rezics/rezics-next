@@ -226,6 +226,33 @@ test('Books offers an on-demand contribution only for the current complete empty
   );
 });
 
+test('closing ISBN lookup retires a late unique match and leaves the number ready to retry', async () => {
+  const response = deferred<Awaited<ReturnType<ReadBookIsbn>>>();
+  const read = mock<ReadBookIsbn>(() => response.promise);
+  await render(<BookCataloguePage locale="en" choices={readyChoices} readIsbn={read} />);
+  const user = userEvent.setup({ document });
+  const intake = host.querySelector('[data-slot="book-isbn-intake"]')!;
+  const toggle = intake.querySelector('summary')!;
+  const input = intake.querySelector<HTMLInputElement>('input')!;
+  const origin = window.location.href;
+  await act(async () => {
+    await user.click(toggle);
+    await user.type(input, '0-8044-2957-X{Enter}');
+    await user.click(toggle);
+  });
+  expect(read.mock.calls[0]![2].aborted).toBe(true);
+  const edition = bookEditions[0]!;
+  await act(async () => response.resolve({
+    state: 'ready',
+    complete: true,
+    editions: [{ id: edition.id, label: edition.labels.en! }],
+  }));
+  expect(window.location.href).toBe(origin);
+  await act(async () => user.click(toggle));
+  expect(input.value).toBe('0-8044-2957-X');
+  expect(intake.querySelector('form')?.getAttribute('aria-busy')).toBe('false');
+});
+
 test('Books Back rechecks the ISBN and focuses the exact Edition or the withdrawal status', async () => {
   const [first, second] = bookEditions;
   const chosen = { id: first!.id, label: first!.labels.en! };

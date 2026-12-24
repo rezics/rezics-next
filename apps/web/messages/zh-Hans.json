@@ -1474,7 +1474,7 @@
   "books_catalogue_new_tab": "在新标签页中打开",
   "books_catalogue_retry": "重新加载目录选项",
   "books_catalogue_shelf": "我的此类书架",
-  "books_catalogue_title": "图书馆",
+  "books_catalogue_title": "图书目录",
   "books_catalogue_unavailable": "此类型暂时不可用。",
   "bulk_operation_cancel_effect": "取消会尽可能停止剩余工作。已经做出的更改会保留。",
   "bulk_operation_cancelled": "已请求取消。请再次查看当前进度。",

@@ -1474,7 +1474,7 @@
   "books_catalogue_new_tab": "S’ouvre dans un nouvel onglet",
   "books_catalogue_retry": "Recharger les choix du catalogue",
   "books_catalogue_shelf": "Mon étagère pour ce type",
-  "books_catalogue_title": "Bibliothèque de livres",
+  "books_catalogue_title": "Catalogue de livres",
   "books_catalogue_unavailable": "Ce type est indisponible pour le moment.",
   "bulk_operation_cancel_effect": "L’annulation arrête le travail restant lorsque cela est possible. Les modifications déjà effectuées sont conservées.",
   "bulk_operation_cancelled": "Annulation demandée. Vérifiez à nouveau pour connaître la progression actuelle.",

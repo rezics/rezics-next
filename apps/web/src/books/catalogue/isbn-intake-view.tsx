@@ -52,6 +52,11 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
       const next = await lookUpBookIsbn(isbn, read, locale, operation.signal).catch(() => undefined);
       if (!next || operation.signal.aborted || active.current !== operation) return;
       active.current = null;
+      // The native toggle event may still be queued when the resolver settles.
+      if (!disclosure.current?.open) {
+        setResult({ state: 'idle' });
+        return;
+      }
       if (next.state === 'unique' && !bookmark) {
         writeBookIsbnReturn(window.history, { isbn, action: 'edition', editionId: next.edition.id });
         window.location.assign(subjectHref(next.edition, locale).href);
@@ -152,7 +157,17 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
   const contribution = result.state === 'unknown' ? catalogueEntries.publication({ locale, isbn: result.isbn }) : null;
 
   return (
-    <details ref={disclosure} data-slot="book-isbn-intake" className="group space-y-2">
+    <details
+      ref={disclosure}
+      data-slot="book-isbn-intake"
+      className="group space-y-2"
+      onToggle={(event) => {
+        if (event.currentTarget.open || !active.current) return;
+        active.current.abort();
+        active.current = null;
+        setResult({ state: 'idle' });
+      }}
+    >
       <NativeDisclosureSummary className="flex w-fit cursor-pointer items-center gap-1 text-sm font-medium hover:underline">
         ISBN-10 / ISBN-13 <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
       </NativeDisclosureSummary>

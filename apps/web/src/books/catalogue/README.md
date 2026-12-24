@@ -4,7 +4,7 @@ Decision: retain the installed canonical typed Search handoff and separate-tab e
 extend their native composition and currentness assertions, with native/browser acceptance in the dev verifier. Route
 composition imports the declared `route.tsx` facade, which re-exports the existing page and loader owners.
 
-`/{locale}/books` is the public Book Library entry. Its owner navigation contribution is installed in the shared
+`/{locale}/books` is the public Book catalogue entry. Its owner navigation contribution is installed in the shared
 shell, including phone navigation. Interface copy covers all eight launch locales. The entry offers Book,
 BookSeries and Edition separately, using the exact released `schema:Book`, `schema:BookSeries` and `bf:Instance`
 identities. Each choice reads its current descriptor through the existing definitions directory. Missing and
@@ -39,7 +39,7 @@ The ordinary Subject composition supplies covers, names, facts and admitted cont
 the actual work, series or Edition identity and directed bibliography windows. Semantic bibliography does not
 become Content's authored chapter table of contents. Missing creator or publication context is not hydrated here.
 
-The ISBN disclosure keeps the secondary form out of the title search. An explicit ISBN lookup checks the pasted number and sends its normalized ISBN-13 to the anonymous
+Closing the ISBN disclosure cancels any pending read and keeps the entered number for another attempt. The disclosure keeps the secondary form out of the title search. An explicit ISBN lookup checks the pasted number and sends its normalized ISBN-13 to the anonymous
 Semantic Edition resolver. A complete single match from an explicit submission opens the exact canonical
 Edition. Distinct matches remain selectable. A reader can send a deliberately chosen Edition to the existing
 private copy draft with only its Subject ID. The draft owns editing, cancellation and submission.

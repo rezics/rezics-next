@@ -12,7 +12,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Book Library entry opens the application Search, Subject and Library routes in the same preview. Book results use the shared public-domain classics with sourced artwork. The personal shelf uses recorded Library responses.',
+          'The Book catalogue opens the application Search, Subject and Library routes in the same preview. Book results use the shared public-domain classics with sourced artwork. The personal shelf uses recorded Library responses.',
       },
     },
   },

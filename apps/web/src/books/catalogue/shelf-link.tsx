@@ -23,7 +23,7 @@ export function BookShelfLink({
   const options = { locale: locale as never };
   return (
     <a className={bookLinkClass} href={shelfHref(locale, { type })} target="_blank" rel="noopener">
-      {label ? <bdi lang={language ?? undefined}>{label}</bdi> : null}
+      {label ? <bdi className="underline underline-offset-4" lang={language ?? undefined}>{label}</bdi> : null}
       <span className={label ? 'sr-only' : undefined}>{m.books_catalogue_shelf({}, options)}</span>
       <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
     </a>
