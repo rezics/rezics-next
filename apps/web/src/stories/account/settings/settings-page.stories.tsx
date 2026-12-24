@@ -1,4 +1,5 @@
-import { accountIdentityAndSafety } from './account-identity.interaction';
+import { AccountHandoffPreview } from '../security/account-example';
+import { accountHandoff, accountIdentityAndSafety, prepareSettingsAccount } from './account-identity.interaction';
 import { sharedVersionRecovery } from './notification-version.interaction';
 import { chooseVisibility, preferenceControls } from './preference-controls.interaction';
 import { savingBoundaries } from './saving-boundaries.interaction';
@@ -139,8 +140,9 @@ function verificationStory(state: 'none' | 'pending' | 'approved' | 'rejected') 
 
 export const SignedIn: Story = {
   name: 'Owner',
+  beforeEach: prepareSettingsAccount,
   play: settingsReady,
-  render: () => verificationStory('none'),
+  render: () => <AccountHandoffPreview>{verificationStory('none')}</AccountHandoffPreview>,
 };
 
 async function expectAvatarAdvice(canvasElement: HTMLElement, state: 'allowed' | 'denied' | 'unavailable') {
@@ -665,6 +667,8 @@ export const OrganizationWithAvatarAndFiveLinks: Story = {
   },
   render: () => <PageStory visitor="Signed In" path="/settings?profile=organization-extended" />,
 };
+
+export const AccountHandoff = { ...accountHandoff };
 
 export const AccountIdentityAndSafety = {
   ...accountIdentityAndSafety,

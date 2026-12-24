@@ -7,12 +7,14 @@ import {
 } from '../../../../.storybook/react-start';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
+import { prepareSettingsAccount } from './account-identity.interaction';
 import { selectSettingsCategory } from './category-navigation';
 
 const meta = {
   title: 'Account/Settings/Installed Settings Recovery',
   id: 'pages-account-settings-installed-recovery',
   tags: ['interaction'],
+  beforeEach: prepareSettingsAccount,
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
 export default meta;

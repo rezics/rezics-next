@@ -519,7 +519,7 @@ test('deliberate current recovery renders the native available destination once 
     await act(async () =>
       host
         .querySelector<HTMLButtonElement>(
-          `button[aria-label="${m.settings_reload()}: ${m.settings_account_rename_heading()}"]`,
+          `button[aria-label="${m.settings_account_rename_refresh()}"]`,
         )!
         .click(),
     );
