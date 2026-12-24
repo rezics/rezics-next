@@ -252,7 +252,7 @@ def build(src, args, pin, expected=None, stage=print):
     if args.command == "patch":
         return
     stage("components")
-    components(src / "chrome/browser/resources/rezics", args.android)
+    components(src / "chrome/browser/resources/rezics", args.android, engine=pin)
     out = "out/Rezics"
     android_cpu = None
     gn_args = (ROOT / "config/common.gn").read_text()
