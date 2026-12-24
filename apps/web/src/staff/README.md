@@ -20,6 +20,11 @@ its own deeper task navigation. Use the overview to switch duties. The applicati
   use its current exact permissions for lifecycle, verification and erasure. A duty template fills a grant draft.
   The editor checks the recipient, actions, resource and duration again at review and submission.
 
+My tasks puts the transfer offer before the current assignee. The report reference opens separately
+from the case so copying it never navigates. Inside the case, inspect the assignment and note authors
+before taking over. Back rereads the selected window for the same session and history entry. Keep
+continuations in memory and return focus only if the original case is still available.
+
 Press Control+K or Command+K to focus the shared search. The focus panel offers the exact account
 and report lookups admitted for this workspace. User accounts starts with the account scope and My tasks
 starts with the report ID. Remove that scope for a fresh public search. Switching lookups clears unsubmitted

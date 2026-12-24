@@ -1,15 +1,16 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { handoffNote } from './fixture';
 import { PageStory } from '../../page';
-import { prepareStaffFixture, staffViewer } from '../workspace/fixture';
+import { backToStaff, rememberStaffVisit, prepareStaffFixture, staffViewer } from '../workspace/fixture';
 
 const meta = {
   title: 'Staff/Moderation/My Tasks',
   parameters: { layout: 'fullscreen' },
-  render: () => (
+  render: (_, { canvasElement }) => (
     <PageStory
+      onReady={rememberStaffVisit(canvasElement)}
       path="/platform/staff?view=tasks"
       visitor="Signed In"
       accountId={staffViewer}
@@ -24,8 +25,15 @@ export const AssignmentsAndTransfers: StoryObj<typeof meta> = {};
 
 export const AcceptHandoff: StoryObj<typeof meta> = {
   tags: ['!dev', 'interaction'],
-  play: async ({ canvasElement }) => {
-    const view = within(await within(canvasElement).findByRole('main'));
+  play: async ({ canvasElement, userEvent }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.threads_next_page() }));
+    await waitFor(() => expect(view.getByText(m.staff_triage_urgent()).closest('a')).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await view.findByText(m.moderation_queue_submission());
+    backToStaff(canvasElement);
+    await waitFor(() => expect(view.getByText(m.staff_triage_urgent()).closest('a')).toHaveFocus());
+    await userEvent.click(view.getByRole('button', { name: m.moderation_workbench_previous() }));
     await userEvent.click(await view.findByText(m.staff_triage_incoming()));
     await expect(await view.findByText(handoffNote)).toBeVisible();
     await userEvent.click(view.getByRole('button', { name: m.staff_triage_accept() }));

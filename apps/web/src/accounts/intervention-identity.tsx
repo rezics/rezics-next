@@ -1,6 +1,6 @@
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
-import { ShortIdentifier } from '@rezics/ui/short-identifier';
+import { ResourceIdentifier } from '../resource-identifier';
 import { UserRoundX } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { Identity } from './management/data';
@@ -18,17 +18,7 @@ export function AccountReference({
     <dl className="flex min-w-0 flex-wrap items-center gap-x-1 text-sm">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 max-w-full">
-        <ShortIdentifier
-          value={id}
-          peers={otherId ? [otherId] : []}
-          labels={{
-            copy: m.classification_id_copy(),
-            copied: m.classification_id_copied(),
-            failed: m.classification_id_failed(),
-            inspect: m.classification_id_inspect(),
-            collapse: m.classification_id_hide(),
-          }}
-        />
+        <ResourceIdentifier value={id} peers={otherId ? [otherId] : []} />
       </dd>
     </dl>
   );

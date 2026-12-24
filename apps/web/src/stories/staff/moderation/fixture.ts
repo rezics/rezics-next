@@ -36,8 +36,9 @@ export function createModerationResponses(viewer: string) {
     if (url.pathname === '/v1/me/moderation-tasks') {
       const reportId = url.searchParams.get('reportId');
       const rows = reports.filter((row) => (reportId ? row.id === reportId : mine(row)));
-      const limit = Number(url.searchParams.get('limit') ?? '20');
-      const entries = rows.slice(0, limit).map(({ id, target, reason, createdAt, triage }) => ({
+      const limit = Math.min(3, Number(url.searchParams.get('limit') ?? '20'));
+      const offset = url.searchParams.get('cursor') === 'tasks-next' ? 3 : 0;
+      const entries = rows.slice(offset, offset + limit).map(({ id, target, reason, createdAt, triage }) => ({
         reportId: id,
         targetKind: target.kind,
         targetId: target.id,
@@ -48,7 +49,7 @@ export function createModerationResponses(viewer: string) {
         createdAt,
         triage,
       }));
-      return Response.json({ entries, next: rows.length > limit ? 'tasks-next' : null }, { headers });
+      return Response.json({ entries, next: rows.length > offset + limit ? 'tasks-next' : null }, { headers });
     }
     if (url.pathname === `/v1/publication-places/${placeId}/reports`) {
       const filter = url.searchParams.get('triage');

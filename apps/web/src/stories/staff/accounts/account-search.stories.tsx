@@ -2,11 +2,9 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
-import { PageStory, type PageStoryContext } from '../../page';
-import { prepareStaffFixture, staffViewer } from '../workspace/fixture';
+import { PageStory } from '../../page';
+import { backToStaff, rememberStaffVisit, prepareStaffFixture, staffViewer } from '../workspace/fixture';
 import { archive, deletedId, employee } from './responses';
-
-const visits = new WeakMap<HTMLElement, PageStoryContext>();
 
 const meta = {
   title: 'Staff/Accounts/Account Search',
@@ -14,12 +12,7 @@ const meta = {
   args: { query: `@${employee.handle}`, moderator: false },
   render: ({ query, moderator }, { canvasElement }) => (
     <PageStory
-      onReady={(visit) => {
-        visits.set(canvasElement, visit);
-        return () => {
-          if (visits.get(canvasElement) === visit) visits.delete(canvasElement);
-        };
-      }}
+      onReady={rememberStaffVisit(canvasElement)}
       visitor="Signed In"
       accountId={staffViewer}
       credentialMode="session"
@@ -51,9 +44,7 @@ export const ByHandle: Story = {
     await userEvent.keyboard('{Enter}');
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: m.lifecycle_title() });
-    const visit = visits.get(canvasElement);
-    if (!visit) throw new Error('Missing staff workspace');
-    visit.router.history.back();
+    backToStaff(canvasElement);
     await waitFor(() => expect(canvas.getByRole('link', access)).toHaveFocus());
   },
 };
