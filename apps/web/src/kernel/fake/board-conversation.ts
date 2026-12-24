@@ -30,10 +30,14 @@ export const conversationQuestionId = id(90);
 export const conversationSubjectId = recordedSubject.subject.id;
 const createdAt = '2026-11-04T10:00:00.000Z';
 const source = { epoch: 2, position: '18' };
+export const discussionAuthors = {
+  mira: { id: id(20), displayName: 'Mira Okabe', handle: 'mira', avatar: null },
+  jonas: { id: id(21), displayName: 'Jonas Lind', handle: 'jonas', avatar: null },
+};
 const authors = [
   { id: discussionReaderId, displayName: 'Casey Reader', handle: 'casey', avatar: null },
-  { id: id(20), displayName: 'Mira Okabe', handle: 'mira', avatar: null },
-  { id: id(21), displayName: 'Jonas Lind', handle: 'jonas', avatar: null },
+  discussionAuthors.mira,
+  discussionAuthors.jonas,
   {
     id: id(22),
     displayName: 'A reader with a long name who keeps detailed notes',
