@@ -1,7 +1,17 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { BookOpen, Grid3X3, LayoutGrid, ListOrdered, Map as MapIcon, Rows3, Table2, Upload } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronDown,
+  Grid3X3,
+  LayoutGrid,
+  ListOrdered,
+  Map as MapIcon,
+  Rows3,
+  Table2,
+  Upload,
+} from 'lucide-react';
 import type {
   DocumentExtensionOccurrence,
   EditorExtensionControls,
@@ -142,7 +152,12 @@ function Tools({ tools, upload }: { tools: EditorExtensionTools; upload: Preview
                   }
                 }}
               />
-              <Button type="button" variant="ghost" className="ui-control col-span-2" onClick={() => file.current?.click()}>
+              <Button
+                type="button"
+                variant="ghost"
+                className="ui-control col-span-2"
+                onClick={() => file.current?.click()}
+              >
                 <Upload aria-hidden />
                 {m.board_preview_import()}
               </Button>
@@ -354,11 +369,40 @@ function EditBoard({ board, controls, upload, templates }: EditProps & { board: 
   );
 }
 
+// Keep shortcut listeners and their portalled pickers mounted even with the phone controls closed.
+function PostInserts({ children }: { children: ReactNode }) {
+  const id = useId();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <>
+      <Button
+        type="button"
+        className="min-h-11 max-w-full whitespace-normal sm:hidden"
+        variant="ghost"
+        aria-expanded={expanded}
+        aria-controls={id}
+        onClick={() => setExpanded(!expanded)}
+      >
+        <BookOpen aria-hidden />
+        {m.board_preview_tools()}
+        <ChevronDown aria-hidden className={expanded ? 'rotate-180' : undefined} />
+      </Button>
+      <div id={id} className={expanded ? 'flex min-w-0 basis-full flex-wrap gap-1 sm:contents' : 'hidden sm:contents'}>
+        {children}
+      </div>
+    </>
+  );
+}
+
 const shortcuts = ['[[', '/subject'];
 // Template definitions also mount this editor, but only Posts support Atlas blocks.
 const postShortcuts = [...shortcuts, '/atlas'];
 const templateShortcuts = [...postShortcuts, '/template'];
-export function PostEditor({ templates = true, ...props }: RichTextEditorProps & { templates?: boolean }) {
+export function PostEditor({
+  templates = true,
+  groupInserts = false,
+  ...props
+}: RichTextEditorProps & { templates?: boolean; groupInserts?: boolean }) {
   const mode = useTemplateMode();
   return (
     <PreviewScope>
@@ -366,14 +410,17 @@ export function PostEditor({ templates = true, ...props }: RichTextEditorProps &
         {...props}
         extensionShortcuts={templates ? (mode === 'active' ? templateShortcuts : postShortcuts) : shortcuts}
         resolveExtensionPaste={pastedSubject}
-        renderExtensionTools={(tools) => (
-          <>
-            <Tools tools={tools} upload={props.upload} />
-            {templates ? <AtlasInsert tools={tools} /> : null}
-            {templates ? <TemplateLaunch tools={tools} /> : null}
-            {props.renderExtensionTools?.(tools)}
-          </>
-        )}
+        renderExtensionTools={(tools) => {
+          const inserts = (
+            <>
+              <Tools tools={tools} upload={props.upload} />
+              {templates ? <AtlasInsert tools={tools} /> : null}
+              {templates ? <TemplateLaunch tools={tools} /> : null}
+              {props.renderExtensionTools?.(tools)}
+            </>
+          );
+          return groupInserts ? <PostInserts>{inserts}</PostInserts> : inserts;
+        }}
         renderExtension={(occurrence, controls) => {
           const atlas = templates && readAtlasInput(occurrence);
           if (atlas) return <AtlasEdit view={atlas} controls={controls} />;

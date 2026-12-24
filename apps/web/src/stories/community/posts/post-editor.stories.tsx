@@ -124,7 +124,6 @@ const refusalPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await userEvent.click(editor);
   await userEvent.keyboard(response);
   await waitFor(() => expect(send).toBeEnabled());
-  await waitFor(() => expect(send).toBeEnabled());
   await userEvent.click(send);
   await expect(await composer.findByRole('alert')).toHaveTextContent(m.thread_write_unavailable());
   await expect(editor).toHaveTextContent(response);
@@ -132,12 +131,17 @@ const refusalPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
 };
 const longThreadPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const view = within(canvasElement);
+  await userEvent.type(
+    await view.findByLabelText(m.thread_title_label()),
+    'Why does the station clock stop at midnight?',
+  );
   const editor = await view.findByRole('textbox', { name: m.thread_new_body_label() });
   await userEvent.click(editor);
   await userEvent.keyboard(
-    'A long opening post with enough words to demonstrate how the editor grows as the author writes.\n\nIt continues in another paragraph to show the writing surface at a useful height.',
+    'The last train arrives just before dawn, long after the station closes. The clock above the ticket office still shows midnight.{Enter}{Enter}I found two different versions of this scene. In the first printing the clock has no hands. Has anyone seen a third version?',
   );
-  await expect(editor).toHaveTextContent('It continues in another paragraph');
+  await expect(editor).toHaveTextContent('The last train arrives');
+  await expect(editor).toHaveTextContent('Has anyone seen a third version?');
 };
 
 const pastedBody: DocumentSnapshot = {
@@ -300,6 +304,7 @@ export const NewThreadLong: Story = {
       await userEvent.click(view.getByRole('button', { name: m.editor_image() }));
       const dialog = await screen.findByRole('dialog', { name: m.editor_insert_image() });
       await userEvent.upload(within(dialog).getByLabelText(m.editor_upload_file()), imageFile(name));
+      await userEvent.type(within(dialog).getByLabelText(m.editor_image_alt()), 'Station clock detail');
       await userEvent.click(within(dialog).getByRole('button', { name: m.editor_insert_image() }));
     };
     await attach('first.png');
