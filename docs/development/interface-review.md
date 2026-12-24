@@ -11,15 +11,15 @@ shared controls, data contract and examples as far as its cause. Preserve curren
 
 Run `bun scripts/design-draw.ts 20` once per batch. Open the printed JSON for the deployed commit,
 catalogue, story ID and canvas link. Keep the numbered draws together in the primary checkout's ignored
-`.temp/design/direct/draw/`. They are the shared local history across worktrees. Resume an unfinished
+`.temp/design/draw/`. They are the shared local history across worktrees. Resume an unfinished
 batch from its file. The links follow the live deployment, so check the revision again at review time.
 
-Group stories by product and the first two sidebar levels. For example, every Web search result
-and state under `Discover/Search` shares a ticket. Within a batch, draw once from each available connected
-product first, then sample Web areas in random order before circling back. Shared UI examples belong
-with their callers. The last batch can be short. The next pass starts when every current ticket has been
-drawn equally often. New tickets catch up first. The first visit favors ordinary page examples in index
-order. Later passes sample unused stories within the ticket while any remain.
+Each pass gives one turn to each distinct product and sidebar title, regardless of how many
+stories share that title. The first two sidebar levels group related titles. Draw from the
+least sampled groups with titles left in this pass. Rotate products and Web areas, then pick one
+title per group. A batch can be short at a group boundary. New titles join the earliest open pass.
+The first visit favors an ordinary page. On later visits, try another state while any remain.
+Shared UI examples belong with their callers. Interaction-only checks stay out of the draw.
 
 Treat the grouping as a lead. A rename can create a fresh ticket, a broad section can hide multiple
 decisions and two sections can share a destination. Follow each pick to the mounted entry, action and

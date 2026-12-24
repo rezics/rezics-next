@@ -6,7 +6,7 @@ import { catalogueSources } from '../apps/web/.storybook/catalogues';
 const count = Number(process.argv[2] ?? 20);
 if (!Number.isSafeInteger(count) || count < 1) throw new Error('Expected a positive draw size');
 const git = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' });
-const dir = join(dirname(git.trim()), '.temp/design/direct/draw');
+const dir = join(dirname(git.trim()), '.temp/design/draw');
 mkdirSync(dir, { recursive: true });
 const origin = 'https://storybook.rezics.com/';
 async function load<T>(path: string): Promise<T> {
@@ -14,26 +14,32 @@ async function load<T>(path: string): Promise<T> {
   if (!response.ok) throw new Error(path + ' ' + response.status);
   return (await response.json()) as T;
 }
-type Story = { id: string; name: string; title: string; type: string };
+type Story = { id: string; name: string; title: string; type: string; tags?: string[] };
 type Picked = { catalogue: string; journey: string; id: string; title: string; name: string; url: string };
 const readBuild = () => load<{ commit: string }>('build.json');
 const build = await readBuild();
 if (!build.commit) throw new Error('Missing Storybook revision');
-const journeys = new Map<string, Picked[]>();
+const candidates: Picked[] = [];
 await Promise.all(
   catalogueSources
     .filter((c) => c.id !== 'ui')
     .map(async ({ id: catalogue }) => {
       const base = catalogue === 'web' ? '' : catalogue + '/';
       const index = await load<{ entries: Record<string, Story> }>(base + 'index.json');
-      const stories = Object.values(index.entries).filter((s) => s.type === 'story');
+      const stories = Object.values(index.entries).filter(
+        (s) => s.type === 'story' && !s.tags?.includes('interaction') && (!s.tags || s.tags.includes('dev')),
+      );
       if (!stories.length) throw new Error('Empty catalogue ' + catalogue);
       for (const { id, title, name } of stories) {
         const journey = catalogue + '/' + title.split('/').slice(0, 2).join('/');
-        if (!journeys.has(journey)) journeys.set(journey, []);
-        journeys
-          .get(journey)!
-          .push({ catalogue, journey, id, title, name, url: origin + base + 'iframe.html?viewMode=story&id=' + id });
+        candidates.push({
+          catalogue,
+          journey,
+          id,
+          title,
+          name,
+          url: origin + base + 'iframe.html?viewMode=story&id=' + id,
+        });
       }
     }),
 );
@@ -42,9 +48,18 @@ if ((await readBuild()).commit !== build.commit) throw new Error('Deployment cha
 // New groups of stories join the least-drawn set automatically.
 const files = readdirSync(dir).filter((f) => /^draw-\d+\.json$/.test(f));
 const history: Picked[] = files.flatMap((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')).draw);
-const visits = (key: string) => history.filter((p) => p.journey === key);
-const minimum = Math.min(...Array.from(journeys.keys(), (key) => visits(key).length));
-const pool = Array.from(journeys.keys()).filter((key) => visits(key).length === minimum);
+// First cover distinct page titles. A new state of one page should not displace an unseen page.
+const page = (item: Picked) => item.catalogue + '/' + item.title;
+const visits = Map.groupBy(history, page);
+const pages = Map.groupBy(candidates, page);
+const times = (key: string) => visits.get(key)?.length ?? 0;
+const pass = Math.min(...Array.from(pages.keys(), times));
+const unseen = Array.from(pages).filter(([key]) => times(key) === pass);
+const eligible = Map.groupBy(unseen, ([, stories]) => stories[0]!.journey);
+const picks = Map.groupBy(history, (item) => item.journey);
+const previousCount = (key: string) => picks.get(key)?.length ?? 0;
+const minimum = Math.min(...Array.from(eligible.keys(), previousCount));
+const pool = Array.from(eligible.keys()).filter((key) => previousCount(key) === minimum);
 
 const choose = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)]!;
 const group = (key: string) => (key.startsWith('web/') ? key.split('/')[1]! : key.split('/')[0]!);
@@ -59,8 +74,8 @@ while (pool.length && draw.length < count) {
   used.add(selected);
   const key = choose(pool.filter((k) => group(k) === selected));
   pool.splice(pool.indexOf(key), 1);
-  const stories = journeys.get(key)!;
-  const previous = visits(key);
+  const [title, stories] = choose(eligible.get(key)!);
+  const previous = visits.get(title) ?? [];
   if (previous.length) {
     const fresh = stories.filter((s) => !previous.some((p) => p.id === s.id));
     draw.push(choose(fresh.length ? fresh : stories));
@@ -73,9 +88,17 @@ while (pool.length && draw.length < count) {
         s.title + ' ' + s.name,
       ),
   );
-  const candidates = ordinary.length ? ordinary : stories;
-  draw.push(candidates.find((s) => s.id.startsWith('pages-')) ?? candidates[0]!);
+  const options = ordinary.length ? ordinary : stories;
+  draw.push(options.find((s) => s.id.startsWith('pages-')) ?? options[0]!);
 }
-const path = join(dir, 'draw-' + (files.length + 1) + '.json');
-writeFileSync(path, JSON.stringify({ build, remaining: pool.length, draw }, null, 2) + '\n', { flag: 'wx' });
+const path = join(dir, 'draw-' + (Math.max(0, ...files.map((file) => Number(file.slice(5, -5)))) + 1) + '.json');
+writeFileSync(
+  path,
+  JSON.stringify(
+    { build, pass: pass + 1, titles: pages.size, remainingTitles: unseen.length - draw.length, draw },
+    null,
+    2,
+  ) + '\n',
+  { flag: 'wx' },
+);
 console.log(path);
