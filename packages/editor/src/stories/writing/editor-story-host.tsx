@@ -169,26 +169,28 @@ export function EditorStoryHost({
         preferencesScope="session"
         onSave={() => save(onShortcutSave)}
         actions={
-          <Button type="submit" disabled={pending || invalid || readOnly}>
-            Save draft
-          </Button>
+          <div className="flex flex-wrap items-center gap-3">
+            {!readOnly ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {invalid
+                  ? 'Draft needs repair'
+                  : pending
+                    ? 'Preparing draft'
+                    : JSON.stringify(document) !== JSON.stringify(saved)
+                      ? 'Unsaved changes'
+                      : 'Draft saved'}
+              </p>
+            ) : null}
+            <Button type="submit" disabled={pending || invalid || readOnly}>
+              Save draft
+            </Button>
+          </div>
         }
       />
       {!readOnly ? (
-        <>
-          <p role="status" className="text-sm text-muted-foreground">
-            {invalid
-              ? 'Draft needs repair'
-              : pending
-                ? 'Preparing draft'
-                : document !== saved
-                  ? 'Unsaved changes'
-                  : 'Draft saved'}
-          </p>
-          <output className="sr-only" aria-label="Saved drafts">
-            {saves}
-          </output>
-        </>
+        <output className="sr-only" aria-label="Saved drafts">
+          {saves}
+        </output>
       ) : null}
     </form>
   );

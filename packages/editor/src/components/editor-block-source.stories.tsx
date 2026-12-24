@@ -1,7 +1,8 @@
-import { documentVersion, normalizeDocument } from '@rezics/document';
+import { documentVersion, fromMarkdown, normalizeDocument } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
+import { EditorStoryHost } from '../stories/writing/editor-story-host.tsx';
 import { DocumentBody } from './document-body.tsx';
 import { RichTextEditor } from './rich-text-editor.tsx';
 
@@ -44,7 +45,23 @@ const meta = { title: 'Editor/Writing/Block Markdown', render: () => <Demo /> } 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const fieldNotes = fromMarkdown(
+  [
+    '# Water samples',
+    'Each bottle holds 250 mL. Record the **sample depth** in metres.',
+    '```js\nconst litres = bottles * 0.25;\n```',
+    '> Label the bottle before opening it.',
+  ].join('\n\n'),
+  'blocks',
+);
+
+export const FieldNotes: Story = {
+  name: 'Edit a paragraph or code fence',
+  render: () => <EditorStoryHost preset="knowledge" initialDocument={fieldNotes} label="Water samples" />,
+};
+
 export const ExactSelectedBlock: Story = {
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const editor = within(canvas.getByRole('textbox', { name: 'Source review editor' }));
@@ -63,6 +80,7 @@ export const ExactSelectedBlock: Story = {
     await userEvent.click(dialog.getByRole('button', { name: 'Apply' }));
     await expect(dialog.getByRole('alert')).toHaveTextContent('No changes were applied.');
     await expect(field).toHaveValue('# Unsupported block type');
+    await expect(field).toHaveFocus();
     await expect(reader.getByText('Original passage x^2^')).toBeVisible();
     await expect(scripts).toHaveAttribute('aria-disabled', 'true');
     await userEvent.clear(field);
@@ -87,7 +105,7 @@ export const ExactSelectedBlock: Story = {
     await userEvent.click(optIn);
     const reopenedField = reopened.getByRole('textbox', { name: 'Block Markdown source' });
     await expect(reopenedField).toHaveValue('New **passage** x\\^2\\^ H~2~O y^3^');
-    await userEvent.click(within(reopenedField.closest('form')!).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(reopened.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit block Markdown' })).toBeNull());
     await userEvent.click(canvas.getByRole('button', { name: 'Undo' }));
     await expect(await reader.findByText('Original passage x^2^')).toBeVisible();
