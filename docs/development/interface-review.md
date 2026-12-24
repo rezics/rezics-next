@@ -7,6 +7,32 @@ shared controls, data contract and examples as far as its cause. Preserve curren
 
 ## Find the next journey
 
+### Draw a batch from deployed Storybook
+
+Run `bun scripts/design-draw.ts 20` once per batch. Open the printed JSON for the deployed commit,
+catalogue, story ID and canvas link. Keep the numbered draws together in the primary checkout's ignored
+`.temp/design/direct/draw/`. They are the shared local history across worktrees. Resume an unfinished
+batch from its file. The links follow the live deployment, so check the revision again at review time.
+
+Group stories by product and the first two sidebar levels. For example, every Web search result
+and state under `Discover/Search` shares a ticket. Within a batch, draw once from each available connected
+product first, then sample Web areas in random order before circling back. Shared UI examples belong
+with their callers. The last batch can be short. The next pass starts when every current ticket has been
+drawn equally often. New tickets catch up first. The first visit favors ordinary page examples in index
+order. Later passes sample unused stories within the ticket while any remain.
+
+Treat the grouping as a lead. A rename can create a fresh ticket, a broad section can hide multiple
+decisions and two sections can share a destination. Follow each pick to the mounted entry, action and
+return. Record overlaps and substitute a distinct path within the section when needed. Check the route
+inventory below for paths without stories, including redirects and native returns. Assign those directly.
+
+A **draw** records selection only. Mark a journey **reviewed** in its journal after observing the
+mounted flow and recording evidence and findings. Mark a finding **resolved** after observing the
+corrected behavior on an identified revision. Keep failed renders and open findings in the journal queue
+even after the lottery moves on.
+
+### Trace routes and callers
+
 Run `task design-inventory` in the checkout to inspect. Optionally supply saved Storybook indexes by
 catalogue ID (`web`, `account`, `ui`, `launcher`, `vault`, `browser`). Give parallel scans distinct names.
 
