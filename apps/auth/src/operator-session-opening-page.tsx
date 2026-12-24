@@ -1,3 +1,4 @@
+import { OperatedIdentity } from './operated-identity';
 import { operatorWebsiteHref } from './operator-opening-navigation';
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
@@ -112,7 +113,7 @@ export function OperatorSessionOpeningPage() {
   }, [history]);
   return (
     <AuthPage heading={m.auth_opening_heading()}>
-      <div id="opening-return-container" className="space-y-5" tabIndex={-1}>
+      <div id="opening-return-container" className="mt-6 space-y-5" tabIndex={-1}>
         <OpeningReturnHistoryView entries={entries} focusRef={historyFocus} dismiss={dismissHistory} />
         {page ? (
           <OpeningReview
@@ -411,6 +412,10 @@ function OpeningReview({
     if (status) feedback.current?.focus();
   }, [status]);
   useEffect(() => {
+    if (outcomeSource === 'session-readback' && outcome?.kind === 'opened')
+      document.getElementById('opening-current-state-heading')?.focus();
+  }, [outcome, outcomeSource]);
+  useEffect(() => {
     if (metadata) confirmation.current?.focus();
   }, [metadata]);
 
@@ -530,10 +535,12 @@ function OpeningReview({
             </a>
           </div>
         ) : null}
-        {!attempt ? (
+        {!attempt && accountId ? (
           <form className="auth-login-form" method="post" action="/automated/open" onSubmit={review}>
             <Field>
-              <FieldLabel htmlFor="opening-subject">{m.auth_opening_subject()}</FieldLabel>
+              <FieldLabel htmlFor="opening-subject">
+                {m.auth_opening_subject()} · {m.auth_opening_account_id()}
+              </FieldLabel>
               <Input
                 id="opening-subject"
                 value={subjectId}
@@ -543,7 +550,9 @@ function OpeningReview({
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="opening-operator">{m.auth_opening_operator()}</FieldLabel>
+              <FieldLabel htmlFor="opening-operator">
+                {m.auth_opening_operator()} · {m.auth_opening_account_id()}
+              </FieldLabel>
               <Input
                 id="opening-operator"
                 value={operatorId}
@@ -559,46 +568,37 @@ function OpeningReview({
         ) : null}
         {metadata && !terminal ? (
           <form className="auth-login-form" method="post" action="/operator-sessions/open" onSubmit={submit}>
-            <h2 id="opening-confirmation" ref={confirmation} tabIndex={-1}>
+            <h2
+              className="text-lg font-semibold outline-offset-4"
+              id="opening-confirmation"
+              ref={confirmation}
+              tabIndex={-1}
+            >
               {m.auth_opening_confirmation()}
             </h2>
+            <div>
+              <p className="text-sm text-muted-foreground">{m.auth_opening_identity_undisclosed()}</p>
+              <dl className="divide-y">
+                <OperatedIdentity label={m.auth_opening_human()} id={metadata.viewer.accountId} />
+                <OperatedIdentity label={m.auth_opening_subject()} id={metadata.subject.id} />
+                <OperatedIdentity label={m.auth_opening_operator()} id={metadata.operator.id}>
+                  {metadata.operator.kind === 'organization'
+                    ? m.auth_opening_operator_organization()
+                    : m.auth_opening_operator_actor()}
+                </OperatedIdentity>
+              </dl>
+            </div>
             <section aria-labelledby="opening-consequences">
-              <h3 id="opening-consequences">{m.auth_opening_consequences_heading()}</h3>
+              <h3 className="font-semibold" id="opening-consequences">
+                {m.auth_opening_consequences_heading()}
+              </h3>
               <p>{m.auth_opening_consequences()}</p>
             </section>
-            <dl>
-              <dt>{m.auth_opening_human()}</dt>
-              <dd>
-                {m.auth_opening_identity_undisclosed()}
-                <br />
-                <small>
-                  {m.auth_opening_account_id()}: <code className="break-all">{metadata.viewer.accountId}</code>
-                </small>
-              </dd>
-              <dt>{m.auth_opening_subject()}</dt>
-              <dd>
-                {m.auth_opening_identity_undisclosed()}
-                <br />
-                <small>
-                  {m.auth_opening_account_id()}: <code className="break-all">{metadata.subject.id}</code>
-                </small>
-              </dd>
-              <dt>{m.auth_opening_operator()}</dt>
-              <dd>
-                {m.auth_opening_identity_undisclosed()} ·{' '}
-                {metadata.operator.kind === 'organization'
-                  ? m.auth_opening_operator_organization()
-                  : m.auth_opening_operator_actor()}
-                <br />
-                <small>
-                  {m.auth_opening_account_id()}: <code className="break-all">{metadata.operator.id}</code>
-                </small>
-              </dd>
-            </dl>
             <Field>
               <FieldLabel htmlFor="opening-confirm">
                 <input
                   id="opening-confirm"
+                  className="mt-0.5 size-4 shrink-0"
                   type="checkbox"
                   checked={confirmed}
                   onChange={(event) => setConfirmed(event.target.checked)}
@@ -618,10 +618,17 @@ function OpeningReview({
             {m.auth_opening_authenticate()}
           </Button>
         ) : null}
+        {outcome?.kind === 'opened' && outcomeSource ? (
+          <OpeningCurrentSessionView
+            session={outcome.session}
+            source={outcomeSource}
+            continueHref={websiteHref('/', true)}
+          />
+        ) : null}
         {terminal && attempt ? (
-          <>
+          <div className="flex flex-wrap gap-3">
             <Button
-              variant="outline"
+              variant={outcome?.kind === 'opened' ? 'outline' : 'default'}
               disabled={busy}
               onClick={async () => {
                 if (!isCurrent() || lock.current) return;
@@ -644,14 +651,12 @@ function OpeningReview({
             <Button id="opening-restart" variant="outline" disabled={busy} onClick={() => stepUp(true)}>
               {m.auth_opening_restart()}
             </Button>
-          </>
+          </div>
         ) : null}
-        {outcome?.kind === 'opened' && outcomeSource ? (
-          <OpeningCurrentSessionView
-            session={outcome.session}
-            source={outcomeSource}
-            continueHref={websiteHref('/', true)}
-          />
+        {!accountId && !attempt && status && status !== 'unavailable' ? (
+          <a href="/" className="underline underline-offset-4">
+            {m.auth_home_heading()}
+          </a>
         ) : null}
       </div>
     </>

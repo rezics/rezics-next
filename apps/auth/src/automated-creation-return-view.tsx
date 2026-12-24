@@ -30,17 +30,12 @@ export function AutomatedCreationReturnView({
   if (!history.length && !dismissed) return null;
   return (
     <section className="space-y-3" aria-labelledby="automated-return-heading">
-      <h2
-        id="automated-return-heading"
-        ref={heading}
-        tabIndex={-1}
-        className="outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
-      >
+      <h2 id="automated-return-heading" ref={heading} tabIndex={-1} className="font-semibold outline-offset-4">
         {m.auth_automated_history_heading()}
       </h2>
       {history.length ? (
         <>
-          <ul className="space-y-2">
+          <ul className="space-y-2 text-sm text-muted-foreground">
             {history.map((fact) => (
               <li key={fact}>
                 <p role="status" aria-live="polite">
@@ -49,7 +44,7 @@ export function AutomatedCreationReturnView({
               </li>
             ))}
           </ul>
-          <Button type="button" onClick={onDismiss}>
+          <Button variant="outline" type="button" onClick={onDismiss}>
             {m.auth_automated_history_dismiss()}
           </Button>
         </>
@@ -59,7 +54,7 @@ export function AutomatedCreationReturnView({
           id="automated-return-dismissed"
           role="status"
           tabIndex={-1}
-          className="outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+          className="font-semibold outline-offset-4"
         >
           {m.auth_automated_history_dismissed()}
         </p>

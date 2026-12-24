@@ -11,11 +11,11 @@ import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { Route } from '../../../routes/automated.open';
 import { button, fill, waitFor } from '../../support/auth-story';
-import { installOpeningFixture, openingIdentity, type OpeningObservation } from './opening-fixture';
+import { installOpeningFixture, openingIdentity, type OpeningMode, type OpeningObservation } from './opening-fixture';
 
 const observations = new WeakMap<Element, OpeningObservation>();
 
-function OpeningEntry({ failFirstReview = false }: { failFirstReview?: boolean }) {
+function OpeningEntry({ mode = 'open' }: { mode?: OpeningMode }) {
   const frame = useRef<HTMLDivElement>(null);
   const [installed, setInstalled] = useState(false);
   const [router] = useState(() => {
@@ -45,13 +45,13 @@ function OpeningEntry({ failFirstReview = false }: { failFirstReview?: boolean }
       issuanceRequests: 0,
     };
     observations.set(element, observation);
-    const release = installOpeningFixture(observation, failFirstReview);
+    const release = installOpeningFixture(observation, mode);
     setInstalled(true);
     return () => {
       release();
       observations.delete(element);
     };
-  }, [failFirstReview]);
+  }, [mode]);
 
   return (
     <div ref={frame} data-opening-fixture>
@@ -124,6 +124,13 @@ async function privateConfirmation(canvas: HTMLElement) {
 
 export const Ready = {
   render: () => <OpeningEntry />,
+  parameters: {
+    docs: {
+      description: {
+        story: `Operated account ID: ${openingIdentity.subject}. Operator account ID: ${openingIdentity.operator}.`,
+      },
+    },
+  },
   play: async ({ canvasElement }: Interaction) => {
     await ready(canvasElement);
     if (!observed(canvasElement).sessionReads || observed(canvasElement).reviewedSelection.length)
@@ -141,8 +148,7 @@ export const PrivateReview = {
 };
 
 export const ReviewRetry = {
-  tags: ['!dev'],
-  render: () => <OpeningEntry failFirstReview />,
+  render: () => <OpeningEntry mode="retry" />,
   play: async ({ canvasElement }: Interaction) => {
     await reviewSelection(canvasElement);
     await waitFor(() => canvasElement.textContent?.includes(m.auth_opening_unavailable()));
@@ -158,8 +164,7 @@ export const ReviewRetry = {
 };
 
 export const ApprovalRefused = {
-  tags: ['!dev'],
-  render: () => <OpeningEntry />,
+  render: () => <OpeningEntry mode="refused" />,
   play: async ({ canvasElement }: Interaction) => {
     await reviewSelection(canvasElement);
     const { confirm, submit } = await privateConfirmation(canvasElement);
@@ -179,5 +184,30 @@ export const ApprovalRefused = {
       throw new Error(
         'Confirming must reread and request approval for the reviewed identities without issuing a refused session.',
       );
+  },
+};
+
+async function loseOpening({ canvasElement }: Interaction) {
+  await reviewSelection(canvasElement);
+  const { confirm, submit } = await privateConfirmation(canvasElement);
+  confirm.click();
+  await waitFor(() => !submit.disabled);
+  submit.click();
+  return waitFor(() => button(canvasElement, m.auth_opening_readback()));
+}
+
+export const LostOpeningResponse = {
+  render: () => <OpeningEntry mode="lost" />,
+  play: async (context: Interaction) => {
+    await loseOpening(context);
+  },
+};
+
+export const CurrentSessionAfterLostResponse = {
+  render: () => <OpeningEntry mode="lost" />,
+  play: async (context: Interaction) => {
+    (await loseOpening(context)).click();
+    await waitFor(() => context.canvasElement.querySelector('#opening-current-state-heading'));
+    if (observed(context.canvasElement).issuanceRequests !== 1) throw new Error('Readback repeated opening.');
   },
 };

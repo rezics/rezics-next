@@ -68,7 +68,7 @@ if (!runManagementTestsInChild(import.meta.path)) {
     for (const call of page.calls.filter((call) => call.path.startsWith('/account-operations/'))) {
       expect(call.body).toMatchObject({ operationKey: attempt.operationKey, operation: attempt.operation });
     }
-    expect(page.host.textContent).toContain('Creation returned account');
+    expect(page.host.querySelector('#automated-result code')?.textContent).toBe(operator.id);
     expect(page.host.querySelector<HTMLAnchorElement>('a[href="/security"]')).not.toBeNull();
   });
   for (const stage of ['review', 'approval', 'signin'] as const)
@@ -207,7 +207,7 @@ if (!runManagementTestsInChild(import.meta.path)) {
       automatedAccountOperationRequestByteBudgets.execute,
     );
     await flush(() => execute.resolve(Response.json({ accountId: operator.id })));
-    expect(page.host.textContent).toContain(`Creation returned account ${operator.id}`);
+    expect(page.host.querySelector('#automated-result code')?.textContent).toBe(operator.id);
   });
 
   test('approval overflow is rejected before JSON parsing even with a lying small Content-Length', async () => {
@@ -257,7 +257,7 @@ if (!runManagementTestsInChild(import.meta.path)) {
       reference: 'opaque/é',
     });
     await flush(() => execute.resolve(Response.json({ accountId: operator.id })));
-    expect(page.host.textContent).toContain(`Creation returned account ${operator.id}`);
+    expect(page.host.querySelector('#automated-result code')?.textContent).toBe(operator.id);
   });
 
   test('an expired approval and malformed execution replies keep the original unknown command', async () => {
@@ -288,7 +288,7 @@ if (!runManagementTestsInChild(import.meta.path)) {
     const execute = page.calls.at(-1)!;
     await flush(() => execute.resolve(Response.json({ accountId: operator.id, extra: 'unbound' })));
     expect(page.host.textContent).toContain('Its result is still unknown.');
-    expect(page.host.textContent).not.toContain(`Creation returned account ${operator.id}`);
+    expect(page.host.querySelector('#automated-result')).toBeNull();
     expect(restoreAutomatedAttempt()).toMatchObject({
       accountId: original.accountId,
       operationKey: original.operationKey,
@@ -311,7 +311,7 @@ if (!runManagementTestsInChild(import.meta.path)) {
       ),
     );
     expect(page.host.textContent).toContain('Its result is still unknown.');
-    expect(page.host.textContent).not.toContain(`Creation returned account ${operator.id}`);
+    expect(page.host.querySelector('#automated-result')).toBeNull();
     expect(restoreAutomatedAttempt()).toMatchObject({
       accountId: original.accountId,
       operationKey: original.operationKey,
@@ -396,7 +396,7 @@ if (!runManagementTestsInChild(import.meta.path)) {
     await flush(() => page.calls[0]!.resolve(approval()));
     session.authn_epoch++;
     await flush(() => page.calls[1]!.resolve(Response.json({ accountId: operator.id })));
-    expect(page.host.textContent).not.toContain('Creation returned account');
+    expect(page.host.querySelector('#automated-result')).toBeNull();
     expect(page.host.textContent).toContain('The creation workflow acknowledged completion.');
     expect(page.host.textContent).not.toContain('The result is uncertain');
     expect(restoreAutomatedAttempt()).toMatchObject({ submitted: true });
