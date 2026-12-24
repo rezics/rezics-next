@@ -1,3 +1,4 @@
+import { ClientIdentifier, PermissionAccount } from '../permission-identity';
 import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthButton as Button } from '../button';
 import {
@@ -42,9 +43,13 @@ function ConsentPage() {
     clients.length !== 1 || scopes.length > 1 || Array.isArray(operands.client_id) || Array.isArray(operands.scope);
   const clientId = invalid ? '' : (clients[0] ?? '');
   const scope = invalid ? '' : (scopes[0] ?? '');
+  const historyFirst = !!notices.first || notices.latest?.outcome === 'refused';
+  const notice = (
+    <ConsentRequestReturnView key="history" notices={notices} dismiss={outcomes.dismiss} current={current} />
+  );
   return (
     <AuthPage heading={m.auth_consent_heading()}>
-      <ConsentRequestReturnView notices={notices} dismiss={outcomes.dismiss} current={current} />
+      {historyFirst ? notice : null}
       <ConsentRequest
         key={JSON.stringify([clientId, scope, invalid])}
         clientId={clientId}
@@ -53,6 +58,7 @@ function ConsentPage() {
         outcome={outcomes.remember}
         summary={current}
       />
+      {!historyFirst ? notice : null}
     </AuthPage>
   );
 }
@@ -186,19 +192,8 @@ function ConsentRequest({
         tabIndex={-1}
         aria-label={m.auth_consent_heading()}
       >
-        {history !== 'none' ? <h2 className="font-semibold">{m.auth_consent_current_request()}</h2> : null}
-        {!invalid &&
-        !pending &&
-        state !== 'loading' &&
-        (history !== 'none' ||
-          uncertain ||
-          unattributedUncertain ||
-          state === 'failed' ||
-          state === 'not-found' ||
-          state === 'signed-out') ? (
-          <Button ref={readRetry} type="button" variant="outline" onClick={retry}>
-            {m.auth_consent_review_current()}
-          </Button>
+        {history !== 'none' && state !== 'approved' && state !== 'declined' ? (
+          <h2 className="font-semibold">{m.auth_consent_current_request()}</h2>
         ) : null}
         {state === 'loading' ? <p role="status">{m.auth_consent_loading()}</p> : null}
         {state === 'signed-out' ? (
@@ -214,26 +209,20 @@ function ConsentRequest({
           <>
             <div className="grid gap-1 wrap-anywhere">
               <h2 className="text-xl font-semibold">
-                <bdi>{consent.display_name?.trim() || consent.client_id}</bdi>
+                {consent.display_name?.trim() ? (
+                  <bdi>{consent.display_name}</bdi>
+                ) : (
+                  <ClientIdentifier id={consent.client_id} />
+                )}
               </h2>
               {consent.display_name?.trim() ? (
                 <p className="text-sm text-muted-foreground">
-                  {m.auth_owned_identifier()}{' '}
-                  <code>
-                    <bdi>{consent.client_id}</bdi>
-                  </code>
+                  <ClientIdentifier id={consent.client_id} />
                 </p>
               ) : null}
-              <p>
-                {m.auth_login_current_account({
-                  account: consent.acting_account.email ?? m.auth_security_rezics_account(),
-                })}
-              </p>
-              {!consent.acting_account.email ? (
-                <p className="text-sm">
-                  {m.auth_account_identity_account_id({ accountId: consent.acting_account.account_id })}
-                </p>
-              ) : null}
+              <PermissionAccount
+                account={{ email: consent.acting_account.email, accountId: consent.acting_account.account_id }}
+              />
               {state === 'ready' && consent.decisions.switch_account ? (
                 <a className="w-fit py-2 text-sm underline underline-offset-4" href={signIn} onClick={navigate}>
                   {m.auth_login_switch_account()}
@@ -284,6 +273,19 @@ function ConsentRequest({
               </>
             ) : null}
           </>
+        ) : null}
+        {!invalid &&
+        !pending &&
+        state !== 'loading' &&
+        (history !== 'none' ||
+          uncertain ||
+          unattributedUncertain ||
+          state === 'failed' ||
+          state === 'not-found' ||
+          state === 'signed-out') ? (
+          <Button ref={readRetry} type="button" variant="outline" onClick={retry}>
+            {m.auth_consent_review_current()}
+          </Button>
         ) : null}
         {message ? (
           <ErrorAlert tabIndex={-1} ref={alert}>

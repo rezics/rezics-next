@@ -43,7 +43,7 @@ export const populatedInventory: InventorySource = async <V extends InventoryVie
             {
               client_id: 'third-party',
               display_name: 'Reading companion',
-              granted: ['subject:read'],
+              granted: ['openid', 'offline_access', 'subject:read'],
               status: 'current',
               reducible: true,
               pending_reduction: false,
@@ -97,11 +97,13 @@ export function AuthStory({
   children,
   mode = 'success',
   grants = defaultGrants,
+  onConsent,
   returning,
   returningSubmitted,
 }: {
   children: ReactNode;
   mode?: Mode;
+  onConsent?: (client: string, retained: string[]) => void;
   grants?: Pick<GrantedConsent, 'client_id' | 'display_name' | 'granted'>[];
   returning?: 'delete' | 'organization';
   returningSubmitted?: boolean;
@@ -188,6 +190,7 @@ export function AuthStory({
         });
       if (path === '/consent') {
         const body = JSON.parse(String(init?.body));
+        onConsent?.(body.client_id, body.scope);
         return Response.json({ client_id: body.client_id, scope: body.scope });
       }
       if (path === '/passkeys/remove') return Response.json({});
@@ -197,7 +200,7 @@ export function AuthStory({
     return () => {
       globalThis.fetch = originalFetch;
     };
-  }, [mode, returning, grants]);
+  }, [mode, returning, grants, onConsent]);
   return <AuthShell>{children}</AuthShell>;
 }
 

@@ -1,19 +1,25 @@
+import { useId } from 'react';
+import { ClientIdentifier, PermissionAccount } from './permission-identity';
+import { permissionDescription } from './permission-description';
 import type { Consent } from './consent';
 import { m } from './paraglide/messages.js';
 import { ConnectedPermissions } from './connected-permissions';
 import { PermissionLimits } from './permission-view';
 
-export function ConsentPermissions({ heading, scopes }: { heading: string; scopes: string[] }) {
+export function ConsentPermissions({ heading, scopes, id }: { heading: string; scopes: string[]; id?: string }) {
   if (!scopes.length) return null;
   return (
     <section className="grid gap-2 border-t pt-3">
-      <h3 className="font-semibold">{heading}</h3>
+      <h3 id={id} tabIndex={id ? -1 : undefined} className="font-semibold">
+        {heading}
+      </h3>
       <ConnectedPermissions scopes={scopes} label={heading} />
     </section>
   );
 }
 
 export function ConsentReviewGroups({ consent }: { consent: Consent }) {
+  const newAccess = useId();
   const requested = new Set(consent.requested);
   const granted = new Set(consent.granted);
   const registered = new Set(consent.scopes);
@@ -26,7 +32,7 @@ export function ConsentReviewGroups({ consent }: { consent: Consent }) {
         </p>
       ) : null}
       {!requested.size ? <p>{m.auth_consent_empty()}</p> : null}
-      <ConsentPermissions heading={m.auth_consent_new()} scopes={added} />
+      <ConsentPermissions id={newAccess} heading={m.auth_consent_new()} scopes={added} />
       <ConsentPermissions
         heading={m.auth_consent_already_granted()}
         scopes={consent.requested.filter((id) => granted.has(id))}
@@ -42,13 +48,36 @@ export function ConsentReviewGroups({ consent }: { consent: Consent }) {
       {requested.size ? <PermissionLimits /> : null}
       {consent.decisions.allow && (requested.size > 1 || granted.size > 0) ? (
         <div className="grid gap-1 rounded-lg bg-muted p-3 text-sm wrap-anywhere">
-          <p className="font-semibold">
-            <bdi>{consent.display_name?.trim() || consent.client_id}</bdi>
-          </p>
+          <PermissionAccount
+            account={{ email: consent.acting_account.email, accountId: consent.acting_account.account_id }}
+          />
+          {consent.display_name?.trim() ? (
+            <p className="font-semibold">
+              <bdi>{consent.display_name}</bdi>
+            </p>
+          ) : null}
           <p>
-            {m.auth_consent_new()} ({added.length})
+            <ClientIdentifier id={consent.client_id} />
           </p>
-          {added.length && added.length <= 5 ? <code dir="ltr">{added.join(' ')}</code> : null}
+          {added.length > 0 ? (
+            <a
+              className="w-fit py-2 font-semibold underline underline-offset-4"
+              href={`#${newAccess}`}
+              onClick={(event) => {
+                event.preventDefault();
+                document.getElementById(newAccess)?.focus();
+              }}
+            >
+              {m.auth_consent_new()} ({added.length})
+            </a>
+          ) : (
+            <p>{m.auth_consent_new()} (0)</p>
+          )}
+          {added.length <= 5
+            ? [...new Set(added.map((scope) => permissionDescription(scope).label))].map((label) => (
+                <p key={label}>{label}</p>
+              ))
+            : null}
         </div>
       ) : null}
     </>

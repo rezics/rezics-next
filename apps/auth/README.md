@@ -549,8 +549,11 @@ Uncertain writes remain unresolved and are never replayed automatically. Tab sto
 context for the admitted account, client and request. A legacy marker without an account remains visibly unattributed;
 a different account cannot inherit or resolve it from matching consent.
 
-Consent outcome explanations live above the keyed private request during the mounted `/consent` route lifetime.
-They retain only the first unresolved classification and the latest interruption, acknowledgement, refusal or local
+Keep the acting account, recipient and new access together by Approve. Label unnamed clients by identifier.
+Link the summary back to New access and keep literal permission codes in their respective groups.
+During the mounted `/consent` route lifetime, unresolved notices and refusals precede the keyed private
+request. Otherwise show the current decision before generic history.
+History retains only the first unresolved classification and the latest interruption, acknowledgement, refusal or local
 Decline, at most two generic records. Records carry no former account, client, scope, request key, payload, URL or
 timestamp. A new acknowledgement explains only its own result; neither it nor a refusal, Decline or current read can
 settle an earlier unknown. A fresh document makes no historical assertion without evidence; existing exact-request
@@ -913,7 +916,8 @@ and focused mounted tests describe presentation; native/browser and broader acce
 Decision: retain at most the last 32 accepted opaque previous-page targets in mounted memory; drop only the oldest
 at the bound, and clear history on an accepted explicit first-page restart or lifetime/source retirement.
 
-Connected applications show the admitted name and selectable client identifier. An unnamed application leads
+Connected applications show the admitted name. Show the selectable client identifier for ambiguous names,
+preflight and review. An unnamed application leads
 with its labelled identifier. Use the identifier to distinguish missing or duplicate names in action labels.
 Keep the current permission count or native exception beside the identity. Explain when permissions cannot be
 changed here, once for a wholly restricted page or with the relevant application on a mixed page. A restriction
@@ -925,6 +929,14 @@ action from part of a token. Deletion preflight keeps the same information witho
 [Unnamed applications](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--unnamed-applications)
 and [permission review](http://127.0.0.1:6010/?path=/story/pages-account-consent-permissions--review-unnamed-applications)
 share the same adverse data.
+
+Use one removal action for a single permission. Disconnecting developer sign-in keeps existing sessions
+and stops any current optional sharing with that app. Copies already received cannot be recalled.
+Stopping optional sharing alone keeps sign-in connected.
+Other reductions end sessions. Put the admitted Security account, exact application, count and session
+effect by confirmation. Omit empty retained lists. Keep ordinary restricted features distinct from
+[hosted Vault](../../services/kernel/src/access/gates/README.md#hosted-vault), which requires a direct
+grant. A client scope only describes what can be requested.
 
 The selected application's permission list becomes the review. Keep known details and all tokens expanded
 during editing and confirmation. Focus follows the exact token between the two lists.

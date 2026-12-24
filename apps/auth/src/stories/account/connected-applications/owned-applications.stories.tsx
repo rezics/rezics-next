@@ -16,7 +16,7 @@ const rows: OwnedClient[] = [
     client_id: 'reading-companion-A',
     display_name: 'Reading companion',
     disabled: false,
-    scopes: ['subject:read', 'unfamiliar:future'],
+    scopes: ['subject:read', 'organization:membership', 'archive:read'],
   },
   { client_id: 'reading-companion-B', display_name: 'Reading companion', disabled: false, scopes: [] },
   { client_id: 'unnamed-disabled', display_name: ' \t ', disabled: true, scopes: [] },

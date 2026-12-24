@@ -363,7 +363,12 @@ body {
   }
 }
 
-.auth-security-page section[id]:focus-visible {
+.auth-security-page #connections:focus-visible {
+  outline: none;
+}
+
+.auth-security-page #connections:focus-visible > h2,
+.auth-security-page section[id]:not(#connections):focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
 }

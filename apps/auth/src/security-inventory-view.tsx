@@ -1,3 +1,4 @@
+import type { PermissionActor } from './permission-identity';
 import { ChevronRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { authFocusClass } from './auth-task-view';
@@ -10,12 +11,14 @@ export type InventorySource = typeof loadInventory;
 
 /** One bounded page per independent native inventory; ownership never follows consent. */
 export function SecurityInventory({
+  account,
   source = loadInventory,
   preflight = false,
   operation,
   onSessionEnded,
   lifetime,
 }: {
+  account?: PermissionActor;
   source?: InventorySource;
   preflight?: boolean;
   operation?: ConsentOperationBoundary;
@@ -24,6 +27,7 @@ export function SecurityInventory({
 }) {
   const permissions = (
     <ConnectedApplicationReview
+      account={account}
       source={source}
       preflight={preflight}
       {...(operation ? { operation } : {})}
