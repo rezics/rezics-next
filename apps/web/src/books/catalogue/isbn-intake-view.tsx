@@ -169,7 +169,8 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
       }}
     >
       <NativeDisclosureSummary className="flex w-fit cursor-pointer items-center gap-1 text-sm font-medium hover:underline">
-        ISBN-10 / ISBN-13 <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
+        {m.books_catalogue_isbn({}, options)}{' '}
+        <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
       </NativeDisclosureSummary>
       <form
         className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:gap-3"
@@ -181,7 +182,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
         }}
       >
         <Field className="min-w-0 gap-1">
-          <FieldLabel className="sr-only" htmlFor={inputId}>ISBN-10 / ISBN-13</FieldLabel>
+          <FieldLabel htmlFor={inputId}>ISBN-10 / ISBN-13</FieldLabel>
           <Input
             id={inputId}
             value={input}

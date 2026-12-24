@@ -9,12 +9,13 @@ shell, including phone navigation. Interface copy covers all eight launch locale
 BookSeries and Edition separately, using the exact released `schema:Book`, `schema:BookSeries` and `bf:Instance`
 identities. Each choice reads its current descriptor through the existing definitions directory. Missing and
 unavailable descriptors remain visible without an actionable catalogue or shelf destination; a failed read can
-reload the same three choices. Supplied labels and descriptions retain their language. A missing or technical label
+reload the same three choices. Supplied labels retain their language. Short localized cues distinguish a work from its series and editions. A missing or technical label
 falls back to the localized display name for the type.
 
 Search comes first. Each ready type has one Browse link spanning the row. The supplied name keeps its own language inside the localized action.
-The private Library group below lists each ready type once and keeps Continue available even when
-all descriptors are unavailable. Search and Library links announce that they open a new tab.
+Guests get one Library link that explains sign-in. While session status is unknown the link uses the
+private Library label. Signed-in readers can open each ready shelf and Continue, even when only Continue
+is available. Search and Library links announce that they open a new tab.
 
 ## Discovery and reading
 
@@ -24,11 +25,11 @@ filtering, sorting or pagination is implemented here. Search owns admission, its
 page retry, explicit restart, sparse continuation, result rendering and its existing destination-return lifetime.
 The entry does not imply that an available definition makes Search's production source ready.
 
-The mounted header searches titles for the selected Type. Its scope follows the selector without clearing
-the title draft. The same GET form submits both fields to a separate tab and provides the local title
-input until the header takes ownership. ISBN lookup has its own disclosure. Only admitted ready Types enter the
-named form field. Replacing that finite choice set starts a new selector, so a previously selected unavailable Type
-cannot remain as a hidden form value.
+The mounted header owns the title draft. Its chip shows the selected type and the expanded header
+offers the other ready types as replacements. Changing the type keeps the title. A hidden GET form
+submits the query and exact type to a separate tab. Without a mounted header the form exposes its own
+input and selector. Replacing the ready set resets the selection. ISBN lookup has its own disclosure
+after the browse links.
 
 The installed Search recovery distinguishes a row-sparse page, whose native continuation remains usable, from an
 empty continuable page, which offers an explicit restart. That restart retains the admitted query, Type, filters and
@@ -86,7 +87,7 @@ the installed anonymous resolver. Keep the Book catalogue's browser and native r
 
 ## Personal Library handoff
 
-Each released choice offers its exact native type-filtered shelf through `shelfHref`. A current released literary
+For signed-in readers each released choice offers its exact native type-filtered shelf through `shelfHref`. A current released literary
 reader also offers the shelf for the actual Subject type, including a released descendant; an Edition never links
 to a guessed work's shelf. This link disappears with the existing retired reading. Unsupported shelf type syntax
 does not fall back to an unfiltered private list.
@@ -98,7 +99,7 @@ through its existing shelf command, and reads the new revision independently. Na
 Shelf links open separately so the originating entry or reader remains at its current window. The shelf receives
 only `type`: omitted state, order, layout, size and columns retain native URL/default-preference resolution. The
 destination's existing private route owns safe sign-in, session admission, private request retirement, entry actions,
-progress and readback. This entry stores no account state and starts no private requests. Closing the shelf tab
+progress and readback. The entry uses shell session status and never reads private shelf data. Closing the shelf tab
 returns to the initiating visit; existing owners still re-admit results when required.
 
 Continue links to its existing localized route without a type condition. A book shelf is not a replacement for

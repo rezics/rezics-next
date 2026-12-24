@@ -22,13 +22,17 @@ type Story = StoryObj<typeof meta>;
 
 export const PublicEntry: Story = {
   render: () => <BookListVisit key={getLocale()} />,
-  play: async ({ canvas }) => {
+  play: async ({ canvas, canvasElement }) => {
     const input = await canvas.findByRole('searchbox', {
       name: (name) => name.startsWith(m.book_curate_search()) && name.includes(m.books_catalogue_new_tab()),
     });
     await expect(input).toBeVisible();
-    const type = await canvas.findByRole('combobox', { name: m.books_catalogue_kind() });
-    const form = type.closest('form')!;
+    await expect(canvas.queryByRole('combobox', { name: m.books_catalogue_kind() })).toBeNull();
+    const form = canvasElement.querySelector<HTMLFormElement>('[data-slot="book-catalogue-search"]')!;
+    await expect(form).not.toBeVisible();
+    await expect(
+      await canvas.findByRole('link', { name: (name) => name.includes(m.library_sign_in()) }),
+    ).toHaveAttribute('href', `/${getLocale()}/library`);
     await expect(form).toHaveAttribute('action', `/${getLocale()}/search`);
     await expect(new FormData(form).get('type')).toBe('schema:Book');
   },
