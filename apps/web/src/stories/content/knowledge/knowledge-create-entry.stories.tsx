@@ -49,10 +49,7 @@ export const SignedOutHandoff: Story = {
       await within(canvasElement.ownerDocument.body).findByRole('listbox', { name: m.search_label() }),
     );
     await userEvent.click(await popup.findByRole('option', { name: (name) => name.includes(title) }));
-    await userEvent.click(main.getByRole('button', { name: m.knowledge_private_choose_notebook() }));
-
-    await expect(await main.findByText(m.knowledge_private_signed_out())).toBeVisible();
-    const signIn = await main.findByRole('link', { name: m.knowledge_private_sign_in() });
+    const signIn = await main.findByRole('link', { name: m.knowledge_private_choose_notebook() });
     const href = new URL(signIn.getAttribute('href')!, window.location.origin);
     const returnTo = new URL(href.searchParams.get('return_to')!, window.location.origin);
     await expect(returnTo.pathname).toMatch(/\/knowledge\/new$/);
@@ -150,7 +147,8 @@ export const FromChapter: Story = {
     const source = main.getByRole('link', { name: m.book_reader_return_chapter() });
     const preview = within(main.getByText(m.knowledge_private_review()).closest('details')!);
     await expect(preview.getByRole('link', { name: m.book_reader_open_chapter() })).toHaveAttribute(
-      'href', new URL(source.getAttribute('href')!, window.location.origin).href,
+      'href',
+      new URL(source.getAttribute('href')!, window.location.origin).href,
     );
     await expect(knowledgeCreateCalls()).toEqual(['create-notebook']);
   },

@@ -57,6 +57,7 @@ export function KnowledgeTransferEntry({
   const snapshot = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const heading = useId();
   const dates = useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }), [locale]);
+  const copyAction = useRef<HTMLButtonElement>(null);
   const region = useRef<HTMLElement>(null);
   const download = useRef<HTMLButtonElement>(null);
   const presentationFocus = useRef<HTMLElement | null>(null);
@@ -124,7 +125,7 @@ export function KnowledgeTransferEntry({
       presentationFocus.current = null;
       return;
     }
-    const result = region.current;
+    const result = snapshot.copyState === 'idle' ? copyAction.current : region.current;
     if (busy || !requesting || !result?.isConnected) return;
     const stillOwnsFocus = document.activeElement === requesting;
     const targetWasRemoved = !requesting.isConnected && document.activeElement === document.body;
@@ -133,7 +134,7 @@ export function KnowledgeTransferEntry({
       return;
     }
     presentationFocus.current = null;
-    result.focus({ preventScroll: true });
+    result.focus({ preventScroll: result !== copyAction.current });
   }, [snapshot, busy, blocked]);
   if (blocked)
     return (
@@ -151,9 +152,26 @@ export function KnowledgeTransferEntry({
       className="min-w-0 space-y-4 border-t border-border pt-6 [overflow-wrap:anywhere]"
     >
       <div className="min-w-0 space-y-1">
-        <h2 id={heading} className="text-lg font-semibold">
-          {m.knowledge_transfer_heading({}, options)}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id={heading} className="text-lg font-semibold">
+            {m.knowledge_transfer_heading({}, options)}
+          </h2>
+          {signInHref ? (
+            <a href={signInHref} className={buttonVariants({ className: control })}>
+              {m.knowledge_transfer_copy({}, options)}
+            </a>
+          ) : canCopy && snapshot.copyState === 'idle' ? (
+            <Button
+              ref={copyAction}
+              type="button"
+              className={control}
+              disabled={exporting}
+              onClick={(event) => destinationAction(event, () => void visit.openCopy())}
+            >
+              {m.knowledge_transfer_copy({}, options)}
+            </Button>
+          ) : null}
+        </div>
         {canCopy || canExport ? (
           <p className="font-medium" dir="auto">
             {title}
@@ -197,16 +215,14 @@ export function KnowledgeTransferEntry({
           ) : null}
         </KnowledgeDetails>
       ) : null}
-      <div className={showExport && canCopy ? 'grid min-w-0 gap-6 lg:grid-cols-2' : 'min-w-0 space-y-4'}>
-        {signInHref ? (
-          <div className="flex min-w-0 items-center gap-3">
-            <p className="max-w-prose text-sm leading-relaxed">{m.knowledge_transfer_sign_in_help({}, options)}</p>
-            <a href={signInHref} className={buttonVariants({ variant: 'outline', className: control })}>
-              {m.knowledge_private_sign_in({}, options)}
-            </a>
-          </div>
-        ) : null}
-        {canCopy ? (
+      <div
+        className={
+          showExport && canCopy && snapshot.copyState !== 'idle'
+            ? 'grid min-w-0 gap-6 lg:grid-cols-2'
+            : 'min-w-0 space-y-4'
+        }
+      >
+        {canCopy && snapshot.copyState !== 'idle' ? (
           <section
             ref={region}
             tabIndex={-1}
@@ -261,7 +277,7 @@ export function KnowledgeTransferEntry({
                 <p className="max-w-prose text-sm leading-relaxed">{m.knowledge_transfer_description({}, options)}</p>
               ) : null}
             </div>
-            {snapshot.copyState === 'idle' || (snapshot.copyState === 'unavailable' && !snapshot.receipt) ? (
+            {snapshot.copyState === 'unavailable' && !snapshot.receipt ? (
               <Button
                 type="button"
                 className={control}
@@ -271,243 +287,238 @@ export function KnowledgeTransferEntry({
                 {m.knowledge_transfer_copy({}, options)}
               </Button>
             ) : null}
-            {snapshot.copyState !== 'idle' ? (
-              <>
-                {snapshot.notebook && !locked && !snapshot.receipt ? (
-                  <div className="flex min-w-0 flex-wrap gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={control}
-                      disabled={busy}
-                      onClick={(event) => destinationAction(event, () => visit.owned())}
-                    >
-                      {m.knowledge_transfer_change_notebook({}, options)}
-                    </Button>
-                    {parent ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={control}
-                        disabled={busy}
-                        onClick={(event) => destinationAction(event, () => visit.up())}
-                      >
-                        {m.knowledge_private_return_destination({}, options)}
-                      </Button>
-                    ) : null}
-                    {parent ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={control}
-                        disabled={busy}
-                        onClick={(event) => destinationAction(event, () => visit.up(true))}
-                      >
-                        {m.knowledge_navigation_root({}, options)}
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
-                {canReview ? (
+            {snapshot.notebook && !locked && !snapshot.receipt ? (
+              <div className="flex min-w-0 flex-wrap gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={control}
+                  disabled={busy}
+                  onClick={(event) => destinationAction(event, () => visit.owned())}
+                >
+                  {m.knowledge_transfer_change_notebook({}, options)}
+                </Button>
+                {parent ? (
                   <Button
                     type="button"
+                    variant="outline"
                     className={control}
-                    onClick={(event) => destinationAction(event, () => visit.review())}
+                    disabled={busy}
+                    onClick={(event) => destinationAction(event, () => visit.up())}
                   >
-                    {m.knowledge_transfer_review({}, options)}
+                    {m.knowledge_private_return_destination({}, options)}
                   </Button>
                 ) : null}
-                {busy ? <p role="status">{m.knowledge_preparing({}, options)}</p> : null}
-                {snapshot.navigationState === 'unavailable' || snapshot.navigationState === 'changed' ? (
-                  <div className="space-y-3">
-                    <p role="status">
-                      {snapshot.navigationState === 'changed'
-                        ? m.knowledge_transfer_structure_changed({}, options)
-                        : m.knowledge_unavailable({}, options)}
-                    </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={control}
-                      onClick={(event) =>
-                        destinationAction(event, () =>
-                          snapshot.navigationState === 'changed' ? visit.refresh() : visit.retryNavigation(),
-                        )
-                      }
-                    >
-                      {snapshot.navigationState === 'changed'
-                        ? m.knowledge_transfer_refresh({}, options)
-                        : m.knowledge_navigation_retry({}, options)}
-                    </Button>
-                  </div>
-                ) : null}
-                {visiblePage ? (
-                  <>
-                    <ul className="min-w-0 divide-y divide-border">
-                      {visiblePage.kind === 'owned'
-                        ? notebookChoices(visiblePage.notebooks, locale).map(({ row, date, repeated, reference }) => (
-                            <li key={row.notebookId} className="py-2">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                className={`${control} h-auto min-w-0 max-w-full flex-col items-start gap-1 whitespace-normal`}
-                                onClick={(event) => destinationAction(event, () => visit.chooseNotebook(row))}
-                              >
-                                {row.title}
-                                {repeated ? (
-                                  <span className="text-xs font-normal text-muted-foreground">
-                                    {m.knowledge_organization_notebook_created({}, options)} ·{' '}
-                                    <time dateTime={row.createdAt}>{date}</time>
-                                    {reference ? (
-                                      <>
-                                        {' '}
-                                        · <bdi>{reference}</bdi>
-                                      </>
-                                    ) : null}
-                                  </span>
-                                ) : null}
-                              </Button>
-                            </li>
-                          ))
-                        : visiblePage.placements.map((row) => (
-                            <li key={row.placementId} className="py-2">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                className={control}
-                                onClick={(event) => destinationAction(event, () => visit.descend(row))}
-                              >
-                                {row.title}
-                              </Button>
-                            </li>
-                          ))}
-                    </ul>
-                    {(visiblePage.kind === 'owned' ? visiblePage.notebooks.length : visiblePage.placements.length) ===
-                    0 ? (
-                      <p className="text-sm text-muted-foreground">
-                        {visiblePage.kind === 'owned'
-                          ? m.knowledge_transfer_empty({}, options)
-                          : m.knowledge_navigation_empty_outline({}, options)}
-                      </p>
-                    ) : null}
-                    {visiblePage.next ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={control}
-                        disabled={busy}
-                        onClick={(event) => destinationAction(event, () => visit.more())}
-                      >
-                        {m.knowledge_navigation_more({}, options)}
-                      </Button>
-                    ) : null}
-                  </>
-                ) : null}
-                {scopePage ? (
-                  <div className="space-y-3 border-t border-border pt-4">
-                    {snapshot.copyState === 'review' ? (
-                      <Button
-                        type="button"
-                        className={control}
-                        disabled={exporting}
-                        onClick={(event) => destinationAction(event, () => visit.confirm())}
-                      >
-                        {m.knowledge_transfer_confirm({}, options)}
-                      </Button>
-                    ) : null}
-                    {snapshot.copyState === 'uncertain' ? (
-                      <div className="space-y-3">
-                        <p role="status">{m.knowledge_transfer_uncertain({}, options)}</p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className={control}
-                          onClick={(event) => destinationAction(event, () => visit.retryCopy())}
-                        >
-                          {m.knowledge_private_retry_exact({}, options)}
-                        </Button>
-                      </div>
-                    ) : null}
-                    {snapshot.copyState === 'conflict' ? (
-                      <div className="space-y-3">
-                        <p role="status">{m.knowledge_transfer_structure_changed({}, options)}</p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          className={control}
-                          onClick={(event) => destinationAction(event, () => visit.refresh())}
-                        >
-                          {m.knowledge_transfer_refresh({}, options)}
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-                {snapshot.copyState === 'unavailable' && !snapshot.receipt ? (
-                  <p role="status">{m.knowledge_unavailable({}, options)}</p>
-                ) : null}
-                {snapshot.receipt && snapshot.copyState === 'copied' ? (
-                  <div className="space-y-3 border-t border-border pt-4">
-                    <p role="status">{m.knowledge_transfer_copied({}, options)}</p>
-                    <a
-                      href={`/${encodeURIComponent(locale)}/knowledge/notebooks/${snapshot.receipt.notebookId}/documents/${snapshot.receipt.documentId}`}
-                      className={buttonVariants({ className: control })}
-                      onClick={(event) => {
-                        if (!operations.current()) {
-                          event.preventDefault();
-                          visit.retire();
-                        }
-                      }}
-                    >
-                      {m.knowledge_transfer_open({}, options)}
-                    </a>
-                  </div>
-                ) : null}
-                {snapshot.copyState === 'dismissed' ? (
-                  <p role="status">{m.knowledge_transfer_readback_dismissed({}, options)}</p>
-                ) : null}
-                {snapshot.receipt && snapshot.copyState === 'unavailable' ? (
-                  <div className="space-y-3 border-t border-border pt-4">
-                    <p role="status">
-                      {source.representation === 'authoring'
-                        ? m.knowledge_transfer_readback_failed({}, options)
-                        : m.knowledge_unavailable({}, options)}
-                    </p>
-                    <div className="flex flex-wrap gap-3">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className={control}
-                        onClick={(event) => destinationAction(event, () => void visit.readCopied())}
-                      >
-                        {source.representation === 'authoring'
-                          ? m.knowledge_transfer_readback_retry({}, options)
-                          : m.knowledge_private_retry({}, options)}
-                      </Button>
-                      {source.representation === 'authoring' ? (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className={control}
-                          onClick={(event) => destinationAction(event, () => visit.dismissReadback())}
-                        >
-                          {m.knowledge_transfer_readback_dismiss({}, options)}
-                        </Button>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : null}
-                {choosing && !locked ? (
+                {parent ? (
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="outline"
                     className={control}
-                    onClick={(event) => destinationAction(event, () => visit.cancelCopy())}
+                    disabled={busy}
+                    onClick={(event) => destinationAction(event, () => visit.up(true))}
                   >
-                    {m.knowledge_transfer_cancel({}, options)}
+                    {m.knowledge_navigation_root({}, options)}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            {canReview ? (
+              <Button
+                type="button"
+                className={control}
+                onClick={(event) => destinationAction(event, () => visit.review())}
+              >
+                {m.knowledge_transfer_review({}, options)}
+              </Button>
+            ) : null}
+            {busy ? <p role="status">{m.knowledge_preparing({}, options)}</p> : null}
+            {snapshot.navigationState === 'unavailable' || snapshot.navigationState === 'changed' ? (
+              <div className="space-y-3">
+                <p role="status">
+                  {snapshot.navigationState === 'changed'
+                    ? m.knowledge_transfer_structure_changed({}, options)
+                    : m.knowledge_unavailable({}, options)}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={control}
+                  onClick={(event) =>
+                    destinationAction(event, () =>
+                      snapshot.navigationState === 'changed' ? visit.refresh() : visit.retryNavigation(),
+                    )
+                  }
+                >
+                  {snapshot.navigationState === 'changed'
+                    ? m.knowledge_transfer_refresh({}, options)
+                    : m.knowledge_navigation_retry({}, options)}
+                </Button>
+              </div>
+            ) : null}
+            {visiblePage ? (
+              <>
+                <ul className="min-w-0 divide-y divide-border">
+                  {visiblePage.kind === 'owned'
+                    ? notebookChoices(visiblePage.notebooks, locale).map(({ row, date, repeated, reference }) => (
+                        <li key={row.notebookId} className="py-2">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className={`${control} h-auto min-w-0 max-w-full flex-col items-start gap-1 whitespace-normal`}
+                            onClick={(event) => destinationAction(event, () => visit.chooseNotebook(row))}
+                          >
+                            {row.title}
+                            {repeated ? (
+                              <span className="text-xs font-normal text-muted-foreground">
+                                {m.knowledge_organization_notebook_created({}, options)} ·{' '}
+                                <time dateTime={row.createdAt}>{date}</time>
+                                {reference ? (
+                                  <>
+                                    {' '}
+                                    · <bdi>{reference}</bdi>
+                                  </>
+                                ) : null}
+                              </span>
+                            ) : null}
+                          </Button>
+                        </li>
+                      ))
+                    : visiblePage.placements.map((row) => (
+                        <li key={row.placementId} className="py-2">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            className={control}
+                            onClick={(event) => destinationAction(event, () => visit.descend(row))}
+                          >
+                            {row.title}
+                          </Button>
+                        </li>
+                      ))}
+                </ul>
+                {(visiblePage.kind === 'owned' ? visiblePage.notebooks.length : visiblePage.placements.length) === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {visiblePage.kind === 'owned'
+                      ? m.knowledge_transfer_empty({}, options)
+                      : m.knowledge_navigation_empty_outline({}, options)}
+                  </p>
+                ) : null}
+                {visiblePage.next ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={control}
+                    disabled={busy}
+                    onClick={(event) => destinationAction(event, () => visit.more())}
+                  >
+                    {m.knowledge_navigation_more({}, options)}
                   </Button>
                 ) : null}
               </>
+            ) : null}
+            {scopePage ? (
+              <div className="space-y-3 border-t border-border pt-4">
+                {snapshot.copyState === 'review' ? (
+                  <Button
+                    type="button"
+                    className={control}
+                    disabled={exporting}
+                    onClick={(event) => destinationAction(event, () => visit.confirm())}
+                  >
+                    {m.knowledge_transfer_confirm({}, options)}
+                  </Button>
+                ) : null}
+                {snapshot.copyState === 'uncertain' ? (
+                  <div className="space-y-3">
+                    <p role="status">{m.knowledge_transfer_uncertain({}, options)}</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={control}
+                      onClick={(event) => destinationAction(event, () => visit.retryCopy())}
+                    >
+                      {m.knowledge_private_retry_exact({}, options)}
+                    </Button>
+                  </div>
+                ) : null}
+                {snapshot.copyState === 'conflict' ? (
+                  <div className="space-y-3">
+                    <p role="status">{m.knowledge_transfer_structure_changed({}, options)}</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className={control}
+                      onClick={(event) => destinationAction(event, () => visit.refresh())}
+                    >
+                      {m.knowledge_transfer_refresh({}, options)}
+                    </Button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+            {snapshot.copyState === 'unavailable' && !snapshot.receipt ? (
+              <p role="status">{m.knowledge_unavailable({}, options)}</p>
+            ) : null}
+            {snapshot.receipt && snapshot.copyState === 'copied' ? (
+              <div className="space-y-3 border-t border-border pt-4">
+                <p role="status">{m.knowledge_transfer_copied({}, options)}</p>
+                <a
+                  href={`/${encodeURIComponent(locale)}/knowledge/notebooks/${snapshot.receipt.notebookId}/documents/${snapshot.receipt.documentId}`}
+                  className={buttonVariants({ className: control })}
+                  onClick={(event) => {
+                    if (!operations.current()) {
+                      event.preventDefault();
+                      visit.retire();
+                    }
+                  }}
+                >
+                  {m.knowledge_transfer_open({}, options)}
+                </a>
+              </div>
+            ) : null}
+            {snapshot.copyState === 'dismissed' ? (
+              <p role="status">{m.knowledge_transfer_readback_dismissed({}, options)}</p>
+            ) : null}
+            {snapshot.receipt && snapshot.copyState === 'unavailable' ? (
+              <div className="space-y-3 border-t border-border pt-4">
+                <p role="status">
+                  {source.representation === 'authoring'
+                    ? m.knowledge_transfer_readback_failed({}, options)
+                    : m.knowledge_unavailable({}, options)}
+                </p>
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={control}
+                    onClick={(event) => destinationAction(event, () => void visit.readCopied())}
+                  >
+                    {source.representation === 'authoring'
+                      ? m.knowledge_transfer_readback_retry({}, options)
+                      : m.knowledge_private_retry({}, options)}
+                  </Button>
+                  {source.representation === 'authoring' ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className={control}
+                      onClick={(event) => destinationAction(event, () => visit.dismissReadback())}
+                    >
+                      {m.knowledge_transfer_readback_dismiss({}, options)}
+                    </Button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
+            {choosing && !locked ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className={control}
+                onClick={(event) => destinationAction(event, () => visit.cancelCopy())}
+              >
+                {m.knowledge_transfer_cancel({}, options)}
+              </Button>
             ) : null}
           </section>
         ) : null}

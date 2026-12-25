@@ -607,7 +607,6 @@ export function knowledgeJourneyCopy() {
     exactPublic: m.knowledge_publication_exact(),
     livePublic: m.knowledge_publication_live(),
     reuseHeading: m.knowledge_transfer_heading(),
-    reuseSignIn: m.knowledge_private_sign_in(),
     copy: m.knowledge_transfer_copy(),
     reviewDestination: m.knowledge_transfer_review(),
     confirmCopy: m.knowledge_transfer_confirm(),

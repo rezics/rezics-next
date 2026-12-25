@@ -205,11 +205,8 @@ export const SignedOutEntry: Story = {
   args: { scenario: 'signed-out' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const status = await canvas.findByRole('status');
-    await expect(status).toBeVisible();
-    await expect(status).toHaveTextContent(m.knowledge_private_signed_out());
     await expect(canvas.queryByRole('textbox')).not.toBeInTheDocument();
-    const signIn = await canvas.findByRole('link', { name: m.knowledge_private_sign_in() });
+    const signIn = await canvas.findByRole('link', { name: m.knowledge_private_choose_notebook() });
     await expect(signIn).toHaveAttribute(
       'href',
       '/auth/sign-in?return_to=%2Fknowledge%2Fnew%3FsubjectId%3D' + knowledgeSubjectId,
