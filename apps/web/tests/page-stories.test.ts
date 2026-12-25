@@ -299,7 +299,7 @@ test(
   async () => {
     await withPreviews('desktop1280', async (open) => {
       // Dream of the Red Chamber publishes this stable ID through its Home story.
-      const page = await open('pages-library-books--rich-member', 'en');
+      const page = await open('book-works-dream-of-the-red-chamber--home', 'en');
       const frame = page.url();
       const options = { locale: 'en' } as const;
       const reviews = page.getByRole('region', { name: m.subject_book_community_reviews({}, options) });

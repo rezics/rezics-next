@@ -61,6 +61,31 @@
   ]);
   moveStories('pages-book-catalogue-stress', 'book-works-after-the-last-tram', ['manga-chapters-and-volumes']);
 
+  // Atlas retains pages-library-books--home and its original tabs. Other works formerly
+  // borrowed this prefix, including two different contents visits.
+  const dream = 'book-works-dream-of-the-red-chamber';
+  const reviews = 'book-works-ratings-and-reviews';
+  moved.set('pages-library-books--rich-member', dream + '--home');
+  moved.set('pages-library-books--rich-signed-out', dream + '--signed-out');
+  moveStories('pages-library-books', dream, ['contents', 'characters', 'reviews']);
+  moved.set('pages-library-books--series-return', 'catalogue-series-reading-visit--contents');
+  moveStories('pages-library-books', 'catalogue-series-reading-visit', ['series-return-interaction']);
+  moved.set('pages-library-books--sparse-data', 'book-works-a-map-still-unfolding--home');
+  moved.set('pages-library-books--long-multilingual-text', 'book-works-long-multilingual-titles--home');
+  moveStories(dream, reviews, ['rate-book']);
+  moveStories('pages-library-books', reviews, [
+    'member-readback',
+    'permission-limited',
+    'public-rating-retry',
+    'community-review-disclosure',
+    'community-review-search',
+    'community-review-filter',
+    'signed-out-navigation-interaction',
+    'review-return-interaction',
+    'permission-limited-interaction',
+    'member-readback-interaction',
+  ]);
+
   // Map exact published locale links only. Some language names also identified different outcomes.
   const localeStories = new Map();
   function localeLinks(component, target, variants) {
