@@ -17,6 +17,7 @@ import {
   bookSummary,
   bookRealm,
   editionSpecs,
+  sideStories,
 } from '../../../kernel/fixtures/book-showcase';
 import { atlasSimilarBooks } from '../../../kernel/fixtures/book-overview-atlas';
 import { bookDiscussionTitles, bookReviewTitles, staleComparisonEdition } from '../../../kernel/fake/book-showcase';
@@ -89,6 +90,48 @@ async function pinnedArticle({ canvasElement }: Context) {
   );
   return within(canvasElement.querySelector<HTMLElement>('[data-slot="about-post"]')!);
 }
+
+export const SideStoryReturn: Story = {
+  name: 'Interaction · open a side story and return to the same title',
+  tags: ['!dev', 'interaction'],
+  render: () => <BookStory />,
+  play: async (context) => {
+    await bookReady(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    const side = (story: (typeof sideStories)[number]) =>
+      within(
+        canvasElement.querySelector<HTMLElement>(
+          '[data-slot="reading-overview-sections"] [data-slot="relation-groups"]',
+        )!,
+      ).getByRole('link', { name: story.labels.en! });
+    const first = sideStories[0]!;
+    const second = sideStories[1]!;
+    const link = side(first);
+    await expect(link).toBeVisible();
+    const destination = new URL(linkHref(link), window.location.origin);
+    await expect(destination.pathname.split('/')[3]).toBe(first.id);
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { level: 1, name: first.labels.en! });
+    const lead = canvasElement.querySelector<HTMLElement>('[data-slot="subject-header"]')!;
+    await expect(lead.querySelector('[data-slot="cover-placeholder-title"]')).toHaveTextContent(first.labels.en!);
+    await expect(lead.querySelector('[data-slot="subject-summary"]')).toHaveTextContent(first.descriptions.en!);
+    await expect(lead.querySelector('[data-slot="work-rating-headline"]')).toBeNull();
+    await expect(
+      within(lead).getByRole('link', { name: bookSummary(book.id, getLocale()).label.value }),
+    ).toHaveAttribute('href', expect.stringContaining(book.id));
+    const back = await canvas.findByRole('link', { name: m.recording_reader_return() });
+    await expect(back).toHaveAttribute('href', viaAddress(destination));
+    await userEvent.click(back);
+    await waitFor(() => expect(side(first)).toHaveFocus(), { timeout: 8000 });
+    // The newer browser visit must win over the first title still in the return URL.
+    await userEvent.click(side(second));
+    await canvas.findByRole('heading', { level: 1, name: second.labels.en! });
+    await historyTo(context, 'back', 'overview');
+    await waitFor(() => expect(side(second)).toHaveFocus(), { timeout: 8000 });
+  },
+};
 
 export const IntroductionSections: Story = {
   name: 'Interaction · inspect the introduction and return from a section',

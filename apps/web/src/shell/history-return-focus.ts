@@ -13,6 +13,7 @@ type ReturnScope =
   | 'atlas-gallery'
   | 'author-writing'
   | 'visual-novel'
+  | 'book-relations'
   | 'series-overview'
   | 'screen-series'
   | 'screen-season'
@@ -81,6 +82,7 @@ const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['atlas-gallery', new WeakMap()],
   ['author-writing', new WeakMap()],
   ['visual-novel', new WeakMap()],
+  ['book-relations', new WeakMap()],
   ['series-overview', new WeakMap()],
   ['screen-series', new WeakMap()],
   ['screen-season', new WeakMap()],
@@ -159,6 +161,7 @@ export function rememberHistoryReturnTarget(
         scope === 'author-writing' ||
         scope === 'subject-community' ||
         scope === 'subject-conversation' ||
+        scope === 'book-relations' ||
         scope === 'work-rating-band' ||
         scope === 'staff-tasks' ||
         scope === 'platform-overview' ||
@@ -200,7 +203,8 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
     node === document.getElementById('main-content');
   // Reader preferences can replace a Subject overview after its first public render.
   // Follow the same destination only until the next input or navigation.
-  const remounts = origin.scope === 'work-rating-band' || origin.scope === 'subject-community';
+  const remounts =
+    origin.scope === 'book-relations' || origin.scope === 'work-rating-band' || origin.scope === 'subject-community';
   let restoredLink: HTMLElement | undefined;
   let moved = false;
   const cancel = () => {

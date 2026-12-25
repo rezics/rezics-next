@@ -3,7 +3,7 @@ import type { Release } from '@rezics/definitions';
 import { discoveryArtwork } from './manga-anime-discovery-artwork';
 import synopsis from './book-synopsis.json';
 import history from './book-history.json';
-import { catalogueStressSubjects, harborBook, isCatalogueStressSubject } from './book-catalogue-stress';
+import { catalogueStressSubjects, harborBook } from './book-catalogue-stress';
 import { atlasAuthorBiography, atlasAuthorBookCount, atlasSimilarBooks } from './book-overview-atlas';
 import recordedDefinitions from '../recorded/definitions-release.json';
 
@@ -329,13 +329,29 @@ for (const [index, person] of people.slice(5).entries()) {
     ]),
   );
 }
-const sideStories = ['The Ferryman Before Dawn', 'An Atlas for Iona', 'Lanterns at the Edge of the Map'].map(
-  (title, index) =>
-    subject(bookId(600 + index), 'schema:Book', title, [
-      bookStatement('rezics:sideStoryOf', book.id),
-      bookStatement('schema:author', bookAuthor.id),
-    ]),
-);
+export const sideStories = (
+  [
+    [
+      'The Ferryman Before Dawn',
+      'Before the first ferry sails, a stranger asks the ferryman to take her back to a pier that vanished years ago.',
+    ],
+    [
+      'An Atlas for Iona',
+      'Iona finds a map folded inside a letter she wrote as a child. Every street on it bears the name of someone she has forgotten.',
+    ],
+    [
+      'Lanterns at the Edge of the Map',
+      'Every evening the lantern keeper lights one more lamp along a road that no longer appears on the city map.',
+    ],
+  ] as const
+).map(([title, synopsis], index) => {
+  const story = subject(bookId(600 + index), 'schema:Book', title, [
+    bookStatement('rezics:sideStoryOf', book.id),
+    bookStatement('schema:author', bookAuthor.id),
+  ]);
+  story.descriptions.en = synopsis;
+  return story;
+});
 const sparse = subject(bookSparse.id, 'schema:Book', bookSparse.label);
 const short = subject(bookShort.id, 'schema:Book', bookShort.label, [bookStatement('schema:author', bookAuthor.id)]);
 short.descriptions.en = bookShortSynopsis;
@@ -426,7 +442,6 @@ export const bookSubjects: Subject[] = [
   subject(letteringRole, 'skos:Concept', 'Lettering'),
   ...catalogueStressSubjects(digest),
 ];
-const similarIds = new Set(atlasSimilarBooks.map(({ ordinal }) => bookId(ordinal)));
 atlasSimilarBooks.forEach(({ ordinal, title }, index) => {
   bookSubjects.push(
     subject(bookId(ordinal), 'schema:Book', title, [bookStatement('schema:author', people[5 + (index % 10)]!.id)]),
@@ -481,6 +496,13 @@ for (const item of bookSubjects) {
   );
 }
 export const isBookShowcase = (id: string | undefined) => id !== undefined && bookSubjectMap.has(id);
+// The illustrations carry printed titles. A shared type or author conveys no artwork.
+const printedCovers = new Map([
+  [book.id, bookCover],
+  [bookLong.id, bookCover],
+  [bookSeries.id, bookId(72)],
+  ...bookEditions.flatMap(({ id }, index) => (editionSpecs[index]?.[1] === 'en' ? [[id, bookId(71)] as const] : [])),
+]);
 const sequelArtwork = new Map([
   [bookId(300), discoveryArtwork('0193c100-0001-7000-8000-000000000003', '#29485f')],
   [bookId(301), discoveryArtwork('0193c100-0001-7000-8000-000000000001', '#c3503c')],
@@ -489,6 +511,7 @@ const sequelArtwork = new Map([
 export function bookSummary(id: string, locale = 'en'): LabelledSummary {
   const item = bookSubjectMap.get(id)!;
   const language = item.labels[locale] ? locale : 'en';
+  const media = printedCovers.get(id);
   const creativeWork = [
     'schema:Book',
     'schema:BookSeries',
@@ -504,13 +527,9 @@ export function bookSummary(id: string, locale = 'en'): LabelledSummary {
     creativeWork,
     cover:
       sequelArtwork.get(id) ??
-      (creativeWork &&
-      !similarIds.has(id) &&
-      id !== bookSparse.id &&
-      id !== bookShort.id &&
-      !isCatalogueStressSubject(id)
+      (media
         ? {
-            media: bookId(70 + (item.type === 'bf:Instance' ? 1 : item.type === 'schema:BookSeries' ? 2 : 0)),
+            media,
             width: 640,
             height: 960,
             placeholder: { thumbhash: '3OcRJYB4d3h/iIeHeEh3eIhw+j3A', color: '#213c47' },
