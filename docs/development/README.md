@@ -47,7 +47,7 @@ task goal:cp-sync -- --dry-run
 
 Arguments after `--` pass through, including repeated screenshot selectors, locales, themes and widths.
 Screenshots default to `.temp/screenshots`. Set `--out` to a path relative to the repository root or an absolute
-path. Static builds include Web, UI, Launcher, Vault, Account Web and Browser Extensions catalogues and default to `apps/web/storybook-static`. Storybook
+path. Static builds include Web, UI, Launcher, Vault, Account Web and REZICS Browser catalogues and default to `apps/web/storybook-static`. Storybook
 binds to loopback.
 
 Storybook and screenshot tasks use local `--operator` mode, which rejects worker identities, test runtime and

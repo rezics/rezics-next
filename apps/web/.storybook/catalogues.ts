@@ -13,7 +13,7 @@ export const childCatalogues = [
   { id: 'account', title: 'Account Web', workspace: 'apps/auth', origin: 'STORYBOOK_ACCOUNT_URL', port: 6010 },
   {
     id: 'browser',
-    title: 'Browser Extensions',
+    title: 'REZICS Browser',
     workspace: 'apps/browser-extension',
     companions: ['apps/browser-scripts', 'apps/browser'],
     origin: 'STORYBOOK_BROWSER_URL',

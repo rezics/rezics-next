@@ -7,8 +7,9 @@ For the Chromium distribution, see [REZICS Browser](../browser/README.md).
 [Vault](vault.md) keeps separate storage, grants, runtime and credentials. These Chromium clients
 do not share account authority. [Goal and acceptance](goals/browser.md)
 
-Explore the [Browser Extensions Storybook](../apps/browser-extension/README.md#storybook) with
-sample conversations, web pages and scripts before installing either client. No account is required.
+Explore the [REZICS Browser Storybook](../apps/browser-extension/README.md#storybook) to try a workspace
+with sample sites, files, servers, notes and agent requests. The **Connect** and **Scripts** groups
+let you explore the extensions independently. No account or installation is required.
 
 ## Install
 

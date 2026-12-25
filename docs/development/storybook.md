@@ -3,7 +3,7 @@
 ## Catalogue and ownership
 
 See [sidebar organization](../../apps/web/.storybook/README.md#sidebar-organization) for browsing and display titles
-and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI, Editor, Launcher, Vault and Browser Extensions.
+and [source layout](../../apps/web/.storybook/README.md#source-layout) for story placement across Web, Auth, UI, Editor, Launcher, Vault and REZICS Browser.
 
 Lead with a populated, ordinary visit in the real shell. Reuse recordings and contract-shaped fakes across the
 journey. Vary records, images and relationships, including meaningful personal facts for signed-in readers.
@@ -357,7 +357,7 @@ CACHE_DIR="$PWD/.temp/storybook-cache/launcher" bun run --cwd apps/launcher stor
 CACHE_DIR="$PWD/.temp/storybook-cache/vault" bun run --cwd apps/vault storybook --port 16500 --exact-port --ci
 # Or inspect the standalone Account Web pages.
 CACHE_DIR="$PWD/.temp/storybook-cache/account" bun run --cwd apps/auth storybook --port 16501 --exact-port --ci
-# Or open Connect, Scripts and their local website examples.
+# Or explore REZICS Browser workspaces and the Connect and Scripts extensions.
 CACHE_DIR="$PWD/.temp/storybook-cache/browser" bun run --cwd apps/browser-extension storybook --port 16502 --exact-port --ci
 ```
 
