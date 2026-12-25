@@ -7,8 +7,9 @@ allocation. Execution units own implementation. [Brief schema](../../tools/goal/
 
 This is the default for development on `dev`. It takes precedence over routine development checklists.
 
-- Parallelize [complete user journeys](#parallel-ownership). The manager resolves routine decisions, handles
-  small shared edits and integrates ready commits manually while other owners continue.
+- [Discuss open outcomes](#before-assigning-work) and parallelize [independent journeys](#parallel-ownership).
+  The manager resolves routine decisions, handles small shared edits and integrates ready commits manually
+  while other owners continue.
 - [Reuse the decision](#reuse-a-decision) and investigate the uncertainty that could change the fix.
 - For interface design, rendering alternatives, inspecting the actual images and using the changed interaction
   are [part of authorship](interface-review.md). Schedule them with the journey. Keep unrelated browser sweeps
@@ -33,6 +34,24 @@ can carry the result. For example, the [Collection test](../../services/kernel/t
 removes one of two entries for the same Subject and checks which survives. Keep a non-obvious reason beside
 the code or, for a cross-product choice, in the owning document with the condition that would change it.
 Link to that source. Skip extra records when the change explains itself.
+
+## Before assigning work
+
+Assign directly only when the intended result is unambiguous. The owner can still choose how to get
+there. If two reasonable readings would solve different problems, discuss first.
+
+Ask the owner what they recommend and why. Share observations, constraints and the open question.
+Distinguish guesses from requirements. The owner investigates as needed, replies and stops.
+Hold edits, further delegation and Goal creation for that work. Independent work can continue.
+
+Wait for the full reply and read it. Reconsider the premise. Ask a follow-up in the same conversation
+if the answer could change the decision. Then stop, defer, investigate further or
+[assign the outcome](#visible-dispatch-and-continuity). A bounded change can finish in one turn.
+Use a [chat Goal](supermanager.md#scheduling-and-progress) when work needs to persist across turns.
+[Keep only the useful decision](#reuse-a-decision).
+
+For example, “Why is this Collection hard to browse on Home?” invites a discussion. “Back from a
+previewed book should restore that same occurrence in the feed” is ready to assign.
 
 ## Parallel ownership
 
