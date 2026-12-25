@@ -9,4 +9,4 @@ VNDB database contents in this fixture are made available under the
 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1.0/) and
 [Database Contents License 1.0](https://opendatacommons.org/licenses/dbcl/1.0/) as described by
 [VNDB](https://vndb.org/d17#4). The fixture contains only derived structured metadata. REZICS
-supplies the written summaries and portrait placeholders.
+supplies the written summaries. Portraits are omitted.

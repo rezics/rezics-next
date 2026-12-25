@@ -753,6 +753,14 @@ const letterWriter = subject(
   [],
   'She posts a letter on the first day of every month.',
 );
+const letterActor = subject(
+  504,
+  'schema:Person',
+  'Mei Lin',
+  [],
+  'Voice actor playing the ferry captain in The Ferryman’s Letters.',
+);
+letterActor.labels['zh-Hant'] = '林美';
 const appearance = (person: Subject, role: Subject, spoiler?: 1 | 2) =>
   gameStatement('schema:character', person.id, [
     gameSnak('wdt:P3831', role.id),
@@ -774,6 +782,14 @@ export const visualNovel = subject(
       ),
     gameStatement('schema:author', gameDirector.id),
     gameStatement('schema:musicBy', gameComposer.id),
+    gameStatement('wdt:P725', letterActor.id, [
+      gameSnak('wdt:P453', gameCharacters[1]!.id),
+      gameSnak('schema:inLanguage', 'zh-Hant'),
+    ]),
+    gameStatement('wdt:P725', gameId(9), [
+      gameSnak('wdt:P453', gameCharacters[0]!.id),
+      gameSnak('schema:inLanguage', 'en'),
+    ]),
     appearance(gameCharacters[1]!, appearanceRoles[0]!),
     appearance(gameCharacters[0]!, appearanceRoles[1]!),
     appearance(gameCharacters[2]!, appearanceRoles[2]!, 1),
@@ -820,6 +836,7 @@ export const gameSubjects = [
   ...letterReleases,
   ...appearanceRoles,
   letterWriter,
+  letterActor,
   ...gameAssets,
   subject(423, 'rezics:Platform', 'North Quay Store'),
   primary,

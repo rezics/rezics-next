@@ -39,7 +39,8 @@ const recordings = source.map((rows) =>
     href: `https://vndb.org/${row.id}`,
     portrait: row.portrait ? null : false,
     ...(row.portrait ? { portraitRatio: row.portrait as NonNullable<VisualNovelCharacter['portraitRatio']> } : {}),
-    facts: row.facts,
+    voices: row.facts.filter((fact) => fact.label === 'Voiced by').flatMap((fact) => fact.values),
+    facts: row.facts.filter((fact) => fact.label !== 'Voiced by'),
     description: { text: descriptions[row.id]!, lang: 'en' },
   })),
 );
@@ -63,7 +64,7 @@ export function Ever17Characters({ locale = getLocale() }: { locale?: string }) 
           <a className="underline" href="https://opendatacommons.org/licenses/dbcl/1.0/">
             DbCL 1.0
           </a>
-          . Descriptions are written for this demo. Portraits use local placeholders.
+          . Descriptions are written for this demo. Portraits are omitted.
         </p>
       }
     />

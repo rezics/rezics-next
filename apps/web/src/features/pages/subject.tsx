@@ -1746,7 +1746,7 @@ export function SubjectPage({
           documents={read.documents}
           release={page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined}
           link={ContextLink}
-          {...(reader ? { reader } : {})}
+          {...(reader && reader !== defaultReader ? { reader } : {})}
         />
       ) : null}
     </>

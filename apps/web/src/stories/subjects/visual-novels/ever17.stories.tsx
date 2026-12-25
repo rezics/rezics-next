@@ -28,7 +28,6 @@ function Ever17({ initial }: { initial: 'characters' | 'tags' }) {
           <TabsList variant="line" aria-label={m.subject_views()}>
             <TabsTrigger value="characters" className="px-3">
               {m.subject_characters()}
-              <span className="text-xs text-muted-foreground tabular-nums">{ever17CharacterCounts[2]}</span>
             </TabsTrigger>
             <TabsTrigger value="tags" className="px-3">
               {m.subject_tags()}
@@ -51,9 +50,13 @@ export const Ever17Characters: Story = {
   parameters: { __id: 'pages-library-visual-novels--ever17-characters' },
   render: () => <Ever17 key="characters" initial="characters" />,
   play: async ({ canvasElement }) => {
-    await expect(
-      within(canvasElement).getByRole('tab', { name: `${m.subject_characters()} ${ever17CharacterCounts[2]}` }),
-    ).toHaveAttribute('aria-selected', 'true');
+    await expect(within(canvasElement).getByRole('tab', { name: m.subject_characters() })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(canvasElement.querySelectorAll('[data-slot=visual-novel-character]')).toHaveLength(
+      ever17CharacterCounts[0],
+    );
   },
 };
 
