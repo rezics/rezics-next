@@ -132,6 +132,13 @@ function LikeControl({
         const page = await readLikes({ data: { subject, targetId: target.id }, signal: controller.signal });
         if (controller.signal.aborted || !stillCurrent()) return;
         const actual = readAudience(page, target);
+        // A management row may disappear or change on another device. Never offer to recreate it with a default.
+        if (managedAudience && actual !== managedAudience) {
+          pending.current = null;
+          setEditing(false);
+          recovered();
+          return;
+        }
         setSaved(actual);
         if (pending.current?.audience === actual) {
           pending.current = null;
@@ -143,7 +150,7 @@ function LikeControl({
     }
     void load();
     return () => controller.abort();
-  }, [shouldRead, subject, target.id, target.kind, reload]);
+  }, [shouldRead, subject, target.id, target.kind, managedAudience, reload]);
 
   async function change(audience: RecordAudience | null) {
     if (writing.current || !current() || saved === undefined || saved === audience) return;
@@ -236,7 +243,7 @@ function LikeControl({
       aria-expanded={savePanel ? editing : undefined}
       aria-busy={busy || (!display && !failure) || undefined}
       aria-disabled={disabled}
-      aria-description={hint}
+      aria-description={record ? record.title + ' · ' + hint : hint}
       title={hint}
       onClick={() => {
         if (editing) return;

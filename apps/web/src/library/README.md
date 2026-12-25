@@ -15,6 +15,15 @@ loads. An untouched suggestion alone never triggers a departure warning. Unliste
 an explicit choice. The Collection editor reads its actual visibility. Private copies and saved rules
 always start private.
 
+## Finding a Like
+
+The Liked collection only lists Subjects. Its owner can open the complete list of Likes on Subjects,
+discussions and posts, even when the Subject view is empty. Keep exact posts distinct from their
+discussion in both navigation and visibility edits. The owner list rechecks the selected record before
+editing. If it changed or disappeared, refresh the list without recreating the Like. A same-tab return
+to the same history entry and live reader restores the current page and selected row after a fresh
+read. Retain at most 20 previous cursors in memory. A fresh visit starts on the first page.
+
 ## Manage one Subject’s status
 
 On a book, open **Collections** to choose the shelf state. With no hosted chapters, show the saved

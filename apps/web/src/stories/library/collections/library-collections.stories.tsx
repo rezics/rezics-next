@@ -113,29 +113,56 @@ export const OneCollection: Story = {
   },
 };
 
-export const LikedOwner: Story = {
-  render: () => {
-    const reader = likeVisit(true);
-    const prepareFixture = () => {
-      setLibraryNavigationStoryState({
-        builtins: 'everything-liked',
-        collectionCount: 0,
-        likedVisit: { accountId: reader.accountId, subjectId: book.subject },
-      });
-      const release = reader.prepareFixture();
-      return () => {
-        release();
-        setLibraryNavigationStoryState({});
-      };
+function renderLikes(discussions = false) {
+  const reader = likeVisit(discussions ? 'discussions' : true);
+  const prepareFixture = () => {
+    setLibraryNavigationStoryState({
+      builtins: 'everything-liked',
+      collectionCount: 0,
+      likedVisit: { accountId: reader.accountId, subjectId: discussions ? '' : book.subject },
+    });
+    const release = reader.prepareFixture();
+    return () => {
+      release();
+      setLibraryNavigationStoryState({});
     };
-    return (
-      <PageStory
-        visitor="Signed In"
-        {...reader}
-        prepareFixture={prepareFixture}
-        path={pagePaths['library-collections']}
-      />
+  };
+  return (
+    <PageStory
+      visitor="Signed In"
+      {...reader}
+      prepareFixture={prepareFixture}
+      path={pagePaths['library-collections']}
+    />
+  );
+}
+
+export const LikedOwner: Story = { render: () => renderLikes() };
+export const LikedDiscussions: Story = { render: () => renderLikes(true) };
+
+export const ReturnToLikedPost: Story = {
+  ...LikedDiscussions,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await userEvent.click((await page.findAllByRole('link', { name: m.library_dynamic_liked() }))[0]!);
+    await userEvent.click(
+      await page.findByRole('link', { name: m.library_liked_all() + ' ' + m.library_manage_likes() }),
     );
+    await userEvent.click(await page.findByRole('button', { name: m.favorites_next() }));
+    const exact = () => page.getByRole('link', { name: 'Letters from B-612 · ' + m.own_drafts_post() });
+    await waitFor(() => expect(exact()).toBeVisible());
+    await expect(page.getByRole('link', { name: 'Letters from B-612 · ' + m.own_drafts_thread() })).not.toHaveAttribute(
+      'href',
+      exact().getAttribute('href'),
+    );
+    const fragment = new URL(exact().getAttribute('href')!, 'https://rezics.invalid').hash;
+    exact().focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(canvasElement.ownerDocument.getElementById(fragment.slice(1))).toBeVisible());
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await waitFor(() => expect(exact()).toHaveFocus());
+    await expect(page.getByRole('button', { name: m.favorites_previous() })).toBeVisible();
   },
 };
 
