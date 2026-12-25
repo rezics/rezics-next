@@ -5492,7 +5492,6 @@
   "inbox_check_access": "Vérifier l’accès aux notifications",
   "inbox_closed": "Votre boîte de réception est actuellement fermée. Réessayez plus tard.",
   "inbox_conversation_mute": "Mettre la discussion en sourdine",
-  "inbox_conversation_mute_help": "La mise en sourdine suspend les nouvelles notifications de cette discussion. Les avis de modération restent actifs.",
   "inbox_conversation_mute_loading": "Vérification des notifications de la discussion…",
   "inbox_conversation_mute_options": "Notifications de la discussion",
   "inbox_conversation_mute_unavailable": "Impossible de confirmer la mise en sourdine. Vérifiez à nouveau son état avant de le modifier.",

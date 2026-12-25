@@ -5492,7 +5492,6 @@
   "inbox_check_access": "檢查收件匣存取權限",
   "inbox_closed": "你的收件匣目前已關閉。請稍後再試。",
   "inbox_conversation_mute": "將討論靜音",
-  "inbox_conversation_mute_help": "靜音後將暫停這則討論的新通知。審核通知仍會送達。",
   "inbox_conversation_mute_loading": "正在檢查討論的通知設定…",
   "inbox_conversation_mute_options": "討論通知",
   "inbox_conversation_mute_unavailable": "無法確認靜音狀態。請重新檢查後再變更。",

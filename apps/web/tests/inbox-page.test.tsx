@@ -1230,17 +1230,17 @@ test('a grouped Inbox notice can read, set and clear the exact conversation mute
     action.focus();
     await act(async () => action.click());
     expect(status.textContent).toBe(m.rwmutevisit_updating());
-    expect(action.getAttribute('aria-disabled')).toBe('true');
+    expect(choice(m.thread_mute_check())?.getAttribute('aria-disabled')).toBe('true');
     expect(choice(m.inbox_conversation_unmute())).toBeNull();
     await act(async () => action.click());
     await act(async () => muteReceipt.resolve());
     await view.settle(() => !!choice(m.inbox_conversation_unmute()));
     expect(status.textContent).toBe(m.rwmutevisit_muted());
-    expect(document.activeElement).toBe(choice(m.inbox_conversation_unmute()));
+    expect(document.activeElement).toBe(choice(m.thread_mute_check()));
     await act(async () => choice(m.inbox_conversation_unmute())!.click());
     await view.settle(() => !!choice(m.inbox_conversation_mute()));
     expect(status.textContent).toBe(m.rwmutevisit_unmuted());
-    expect(document.activeElement).toBe(choice(m.inbox_conversation_mute()));
+    expect(document.activeElement).toBe(choice(m.thread_mute_check()));
 
     expect(requestMute.mock.calls.map(([request]) => request.data)).toEqual([
       { viewerId: 'alice', threadId },

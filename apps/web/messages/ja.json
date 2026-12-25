@@ -5492,7 +5492,6 @@
   "inbox_check_access": "受信箱へのアクセスを確認",
   "inbox_closed": "受信箱は現在閉じています。後でもう一度お試しください。",
   "inbox_conversation_mute": "ディスカッションをミュート",
-  "inbox_conversation_mute_help": "ミュートすると、このディスカッションの新着通知が停止します。モデレーション通知は引き続き届きます。",
   "inbox_conversation_mute_loading": "ディスカッションの通知設定を確認中…",
   "inbox_conversation_mute_options": "ディスカッションの通知",
   "inbox_conversation_mute_unavailable": "ミュート状態を確認できませんでした。変更する前に、もう一度確認してください。",
