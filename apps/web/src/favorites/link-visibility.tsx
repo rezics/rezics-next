@@ -1,3 +1,4 @@
+import { m } from '../paraglide/messages.js';
 import { useLayoutEffect, useRef } from 'react';
 import { SavedItemVisual } from './saved-item';
 import { audienceLabel, type RecordAudience } from '../library/record-audience';
@@ -7,13 +8,11 @@ import type { FavoriteEntry } from './contract';
 export function LinkVisibility({
   entry,
   title,
-  destination,
   busy,
   onChange,
 }: {
   entry: FavoriteEntry;
   title: string;
-  destination: string;
   busy: boolean;
   onChange?: ((audience: RecordAudience) => void) | undefined;
 }) {
@@ -39,7 +38,7 @@ export function LinkVisibility({
         id={entry.id}
         title={title}
         visual={<SavedItemVisual target={entry.target} />}
-        detail={destination}
+        detail={m.favorites_heading()}
         value={entry.audience}
         disabled={busy}
         onSave={(audience) => {

@@ -85,7 +85,7 @@ export function useLikeDefault() {
 }
 
 /** Resolve once per draft. A background refresh must never change the audience being reviewed. */
-export function useInitialRecordDefault(kind: 'collection' | 'favorite'): RecordAudience | undefined {
+export function useInitialRecordDefault(kind: 'collection'): RecordAudience | undefined {
   const { owner, loading } = useContext(Defaults);
   const preferred = useRecordDefault(kind);
   const [initial, setInitial] = useState<{ owner: number | undefined; value: RecordAudience }>();

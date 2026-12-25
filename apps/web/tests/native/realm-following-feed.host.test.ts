@@ -174,14 +174,14 @@ nativeTest(
     const picker = home.getByRole('dialog', { name: m.favorites_save_to({}, en), exact: true });
     const watch = home.getByRole('dialog', { name: 'Watch', exact: true });
     for (let attempt = 0; attempt < 2; attempt++) {
-      await save.press('Enter');
+      await cardMenu.press('Enter');
+      await home.getByRole('menuitem', { name: m.favorites_save_to({}, en), exact: true }).press('Enter');
       await browserExpect(picker).toBeVisible();
-      await browserExpect(picker.getByRole('radio', { name: m.favorites_heading({}, en) })).toBeChecked();
-      await browserExpect(picker.getByRole('button', { name: m.favorites_save({}, en), exact: true })).toBeEnabled();
+      await browserExpect(picker.getByRole('radio', { name: m.favorites_heading({}, en) })).toHaveCount(0);
       if (attempt === 0) await home.keyboard.press('Escape');
       else await picker.getByRole('button', { name: m.action_cancel({}, en) }).press('Enter');
       await browserExpect(picker).toBeHidden();
-      await browserExpect(save).toBeFocused();
+      await browserExpect(cardMenu).toBeFocused();
 
       await cardMenu.press('Enter');
       await home.getByRole('menuitem', { name: 'Watch', exact: true }).press('Enter');
@@ -193,9 +193,8 @@ nativeTest(
     }
 
     // The card saves the discussion. Its opening post remains a separate destination.
-    await save.click();
-    await picker.getByRole('button', { name: m.favorites_save({}, en), exact: true }).click();
-    await browserExpect(save).toBeFocused();
+    await save.press('Enter');
+    await browserExpect(save).toHaveAccessibleName(m.favorites_saved({}, en));
     const discussion = await journey.context.newPage();
     try {
       await discussion.goto(new URL(threadLocation('en', { id: thread.id, title }), stack.web).href);
@@ -206,9 +205,6 @@ nativeTest(
       const header = discussion.locator('[data-slot="thread-reader-actions"] [data-slot="thread-save"]');
       await browserExpect(header).toHaveAccessibleName(m.favorites_saved({}, en));
       await header.press('Enter');
-      const edit = discussion.getByRole('dialog', { name: m.favorites_save_to({}, en) });
-      await edit.getByRole('button', { name: m.favorites_unsave({}, en), exact: true }).click();
-      await browserExpect(header).toBeFocused();
       await browserExpect(header).toHaveAccessibleName(m.favorites_save({}, en));
     } finally {
       await discussion.close();

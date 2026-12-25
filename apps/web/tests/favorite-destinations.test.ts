@@ -37,7 +37,7 @@ function native(reply: () => Response) {
 
 const owned = { curatorAccountId: 'owner', membershipKind: 'curated', memberCount: 5, title: 'Reading group' };
 
-test('Save uses one native owner page, includes every visibility and returns no Collection contents', async () => {
+test('Add to collection uses one native owner page, includes every visibility and returns no Collection contents', async () => {
   const visibility = ['private', 'unlisted', 'public'];
   const { client, reads } = native(() =>
     Response.json({
@@ -47,7 +47,8 @@ test('Save uses one native owner page, includes every visibility and returns no 
         { ...owned, id: 'dynamic', membershipKind: 'dynamic' },
         { ...owned, id: 'builtin', builtinKind: 'state' },
         { ...owned, id: 'unknown', membershipKind: undefined },
-        { ...owned, id: 'blank', title: ' ' },
+        { ...owned, id: 'unknown-visibility' },
+        { ...owned, id: 'blank', visibility: 'private', title: ' ' },
       ],
       next: 'later',
     }),
@@ -66,7 +67,10 @@ test('Save uses one native owner page, includes every visibility and returns no 
   expect(result).toEqual({
     state: 'loaded',
     readerOrigin: { subject: 'owner', csrfFingerprint: await privateReaderFingerprint('credential') },
-    destinations: [...visibility.map((id) => ({ id, title: owned.title })), { id: 'blank', title: '' }],
+    destinations: [
+      ...visibility.map((id) => ({ id, visibility: id, title: owned.title })),
+      { id: 'blank', visibility: 'private', title: '' },
+    ],
     next: 'later',
   });
 });

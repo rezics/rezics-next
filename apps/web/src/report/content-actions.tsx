@@ -254,7 +254,7 @@ export function ResourceMoreActions({
   showCopyLink = true,
   commandLease,
   labels: actionLabels,
-  favoriteThreadId,
+  favoriteMode,
   sourceIsCurrent,
   waitingForReader = false,
   canStartReport = true,
@@ -277,7 +277,7 @@ export function ResourceMoreActions({
   /** Optional original native operation lease for a mounted contribution action. */
   commandLease?: OperationLease<'report'>;
   labels?: ReportActionLabels;
-  favoriteThreadId?: string;
+  favoriteMode?: 'collection' | 'none';
   sourceIsCurrent?: () => boolean;
   /** A read can show public content before its session-bound actions are admitted. */
   waitingForReader?: boolean;
@@ -305,7 +305,7 @@ export function ResourceMoreActions({
     authority.fingerprint,
     target.kind,
     target.id,
-    favoriteThreadId ?? null,
+    favoriteMode ?? null,
     revisionId ?? null,
     profileVersion ?? null,
     manuscript,
@@ -350,7 +350,7 @@ export function ResourceMoreActions({
       contentTitle={contentTitle}
       canStartReport={canStartReport}
       actionLabels={actionLabels}
-      favoriteThreadId={favoriteThreadId}
+      favoriteMode={favoriteMode}
       sourceIsCurrent={sourceIsCurrent}
       {...(commandLease ? { commandLease } : {})}
       {...(extraEntries ? { extraEntries } : {})}
@@ -382,7 +382,7 @@ function ReportActionsVisit({
   showCopyLink,
   commandLease,
   actionLabels,
-  favoriteThreadId,
+  favoriteMode,
   sourceIsCurrent,
 }: {
   activeOwner: MutableRefObject<OwnerToken | null>;
@@ -397,7 +397,7 @@ function ReportActionsVisit({
   verification: VerificationConfig | undefined;
   canStartReport: boolean;
   actionLabels: ReportActionLabels | undefined;
-  favoriteThreadId: string | undefined;
+  favoriteMode: 'collection' | 'none' | undefined;
   sourceIsCurrent: (() => boolean) | undefined;
   extraEntries?: MenuEntry[];
   triggerRef?: RefObject<HTMLButtonElement | null>;
@@ -889,7 +889,8 @@ function ReportActionsVisit({
         <FavoriteMenu
           target={target}
           triggerRef={copyTrigger}
-          threadId={favoriteThreadId}
+          mode={favoriteMode}
+          source={contentTitle ?? shareTitle}
           current={currentOwner}
           href={canonicalHref}
           session={currentAuthority.available ? currentAuthority.session?.state : undefined}
@@ -899,7 +900,7 @@ function ReportActionsVisit({
               key={ceremony}
               ownsContent={false}
               contentTitle={contentTitle}
-              extraEntries={favorite ? [favorite, ...entries] : entries}
+              extraEntries={favorite ? [...favorite, ...entries] : entries}
               onCopyLink={() => sendLink(false)}
               showCopyLink={showCopyLink}
               showReport={offerReport}

@@ -16,19 +16,20 @@ const entries: FavoriteEntry[] = [
     id: 'favorite-discussion',
     audience: 'public',
     note: null,
-    createdAt: '2026-11-17T01:00:00.000Z',
+    addedAt: '2026-11-17T01:00:00.000Z',
     updatedAt: '2026-11-17T01:00:00.000Z',
-    target: { threadId: 'discussion-1', postId: null, title: 'Reading Field Notes' },
+    target: { family: 'thread', id: 'discussion-1', title: 'Reading Field Notes' },
   },
   {
     id: 'favorite-post',
     audience: 'private',
     note: 'Return to the translation discussion.',
-    createdAt: '2026-11-18T01:00:00.000Z',
+    addedAt: '2026-11-18T01:00:00.000Z',
     updatedAt: '2026-11-18T01:00:00.000Z',
     target: {
       threadId: 'discussion-1',
-      postId: 'post-2',
+      family: 'post',
+      id: 'post-2',
       title: 'Reading Field Notes',
       post: { authorId: 'mira', createdAt: '2026-11-11T13:11:00Z', isReply: true },
       author: { id: 'mira', displayName: 'Mira Okabe', handle: 'mira', avatar: null },
@@ -38,11 +39,12 @@ const entries: FavoriteEntry[] = [
     id: 'favorite-reply',
     audience: 'public',
     note: null,
-    createdAt: '2026-11-18T01:00:00.000Z',
+    addedAt: '2026-11-18T01:00:00.000Z',
     updatedAt: '2026-11-18T01:00:00.000Z',
     target: {
       threadId: 'discussion-1',
-      postId: 'post-3',
+      family: 'post',
+      id: 'post-3',
       title: 'Reading Field Notes',
       post: { authorId: 'jonas', createdAt: '2026-11-11T14:24:00Z', isReply: true },
       author: { id: 'jonas', displayName: 'Jonas Lind', handle: 'jonas', avatar: null },
@@ -52,7 +54,7 @@ const entries: FavoriteEntry[] = [
     id: 'favorite-hidden',
     audience: 'private',
     note: 'Review my notes next week.',
-    createdAt: '2026-11-16T01:00:00.000Z',
+    addedAt: '2026-11-16T01:00:00.000Z',
     updatedAt: '2026-11-16T01:00:00.000Z',
     target: null,
   },
@@ -80,8 +82,8 @@ function PrivateFavoritesFixture({
               id: 'edition-discussion',
               note: 'Follow up with the revised translation and the editor’s footnotes. Compare the two printings before responding.',
               target: {
-                threadId: 'discussion-3',
-                postId: null,
+                family: 'thread' as const,
+                id: 'discussion-3',
                 title: 'How did the annotated edition change the final chapter of The Book of Lost Languages?',
               },
             },
@@ -93,9 +95,7 @@ function PrivateFavoritesFixture({
     sort === 'manual'
       ? saved
       : [...saved].sort((left, right) =>
-          sort === 'oldest'
-            ? left.createdAt.localeCompare(right.createdAt)
-            : right.createdAt.localeCompare(left.createdAt),
+          sort === 'oldest' ? left.addedAt.localeCompare(right.addedAt) : right.addedAt.localeCompare(left.addedAt),
         );
   return (
     <PatternStory path="/favorites" visitor="Signed In">
@@ -396,10 +396,15 @@ function CollectionPicker() {
       <SavedPagesContext.Provider
         value={{
           destinations: [
-            { id: 'club-autumn', title: 'Reading group' },
-            { id: 'club-spring', title: 'Reading group' },
-            { id: 'editions', title: 'Translation notes and annotated editions for the winter reading seminar' },
+            { id: 'club-autumn', visibility: 'public', title: 'Reading group' },
+            { id: 'club-spring', visibility: 'private', title: 'Reading group' },
+            {
+              id: 'editions',
+              visibility: 'unlisted',
+              title: 'Translation notes and annotated editions for the winter reading seminar',
+            },
           ],
+          add: () => {},
           saved,
           change: (key, audience) =>
             setSaved((previous) => {
@@ -411,18 +416,18 @@ function CollectionPicker() {
         }}
       >
         <Button ref={trigger} onClick={() => setOpen(true)}>
-          {m.favorites_save()}
+          {m.favorites_save_to()}
         </Button>
         <SaveDialog
           open={open}
           triggerRef={trigger}
           onOpenChange={setOpen}
           current={() => true}
-          save={{ kind: 'save', resource: { resourceKind: 'collection', resourceId: 'reading' } }}
+          target={{ family: 'collection', id: 'reading' }}
         />
       </SavedPagesContext.Provider>
     </PatternStory>
   );
 }
 
-export const SaveCollectionLink: Story = { render: () => <CollectionPicker /> };
+export const AddToCollection: Story = { render: () => <CollectionPicker /> };

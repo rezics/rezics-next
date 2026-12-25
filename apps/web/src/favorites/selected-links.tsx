@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { favoriteHref } from './destination';
+import { resourceHref } from '../shell/resource-href';
 import type { FavoriteEntry } from './contract';
 
 type Destination = NonNullable<FavoriteEntry['target']>;
@@ -29,7 +29,12 @@ export function SelectedFavoriteLinks({
 
   function links() {
     const locale = getLocale();
-    return targets.map((target) => new URL(favoriteHref(locale, target, true), window.location.origin).href).join('\n');
+    return targets
+      .flatMap((target) => {
+        const href = resourceHref(locale, target, true);
+        return href ? [new URL(href, window.location.origin).href] : [];
+      })
+      .join('\n');
   }
 
   async function copy() {

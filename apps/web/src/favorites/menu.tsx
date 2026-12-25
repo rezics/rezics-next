@@ -1,81 +1,115 @@
+import { isCollectionTarget, isCollectionTargetFamily, type CollectionTarget } from '@rezics/operations/resource';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { Bookmark } from 'lucide-react';
-import { useContext, useMemo, useState, type ReactNode, type RefObject } from 'react';
+import { Bookmark, FolderPlus } from 'lucide-react';
+import { useContext, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
-import { isZoneSubjectId } from '../zones/destinations';
 import { websiteSignInHref } from '../session/return-target';
-import type { FavoriteCommand } from './contract';
-import { useFavoriteAdmission } from './current';
 import { SaveDialog, SavedPagesContext } from './save-dialog';
+import { useBookmark } from './toggle';
+import { useOperationAdmission } from '../kernel/exposure';
 export { SavedPagesContext };
-
-type Save = Extract<FavoriteCommand, { kind: 'save' }>;
-type Target = { kind: string; id: string };
-type Menu = (entry?: MenuEntry) => ReactNode;
-
-function saveTarget({ kind, id }: Target, threadId?: string): Save | undefined {
-  if (kind === 'thread') return { kind: 'save', threadId: id };
-  if (kind === 'post' && threadId) return { kind: 'save', threadId, postId: id };
-  if (kind === 'zone' || kind === 'realm' || kind === 'subject' || kind === 'collection' || kind === 'conversation')
-    return { kind: 'save', resource: { resourceKind: kind, resourceId: id } };
-  return;
-}
 
 type Location = {
   current: () => boolean;
   triggerRef: RefObject<HTMLButtonElement | null>;
-  children: Menu;
+  children: (entries?: MenuEntry[]) => ReactNode;
+  source?: string | undefined;
 };
+type Props = Location & { target: CollectionTarget; listOnly: boolean };
 
 export function FavoriteMenu({
-  target,
-  threadId,
+  target: { kind, id },
+  mode,
   session,
   href,
   ...location
 }: Location & {
-  target: Target;
-  threadId?: string | undefined;
+  target: { kind: string; id: string };
+  mode?: 'collection' | 'none' | undefined;
   session: string | undefined;
   href: string | undefined;
 }) {
   const preview = useContext(SavedPagesContext);
-  const save = useMemo(() => saveTarget(target, threadId), [target.kind, target.id, threadId]);
-  if (!save || (!preview && target.kind === 'zone' && !isZoneSubjectId(target.id))) return location.children();
+  if (!isCollectionTargetFamily(kind)) return location.children();
+  if (!preview && !isCollectionTarget({ family: kind, id })) return location.children();
+  if (mode === 'none') return location.children();
+  const props = { ...location, target: { family: kind, id } as CollectionTarget, listOnly: mode === 'collection' };
   if (session === 'signed-out' && href)
-    return location.children({
-      type: 'link',
-      icon: <Bookmark />,
-      label: m.favorites_save(),
-      href: websiteSignInHref(href),
-    });
-  if (preview && 'resource' in save) return <PickerMenu {...location} save={save} />;
-  if (session !== 'signed-in') return location.children();
-  return <CurrentFavorite {...location} save={save} />;
+    return location.children(
+      props.listOnly
+        ? []
+        : [{ type: 'link', icon: <Bookmark />, label: m.favorites_save(), href: websiteSignInHref(href) }],
+    );
+  if (preview && kind !== 'thread' && kind !== 'post') {
+    const key = kind + ':' + id;
+    const saved = preview.saved.has(key);
+    return (
+      <Actions
+        {...props}
+        add
+        bookmark={{
+          saved,
+          available: true,
+          disabled: false,
+          label: saved ? m.favorites_saved() : m.favorites_save(),
+          toggle: () => {
+            if (location.current()) preview.change(key, saved ? undefined : 'private');
+          },
+        }}
+      />
+    );
+  }
+  return session === 'signed-in' ? <Current {...props} /> : location.children();
 }
 
-function CurrentFavorite(props: Location & { save: Save }) {
-  const canRead = useFavoriteAdmission('states') === 'available';
-  const canSave = useFavoriteAdmission('save') === 'available';
-  const canUpdate = useFavoriteAdmission('update') === 'available';
-  const canRemove = useFavoriteAdmission('remove') === 'available';
-  return canRead && (canSave || canRemove || canUpdate) ? <PickerMenu {...props} /> : props.children();
+function Current(props: Props) {
+  const add = useOperationAdmission('collection_member.create', undefined, true) === 'available';
+  return props.listOnly ? <Actions {...props} add={add} /> : <BookmarkActions {...props} add={add} />;
 }
-
-function PickerMenu({ save, current, children, triggerRef }: Location & { save: Save }) {
+function BookmarkActions(props: Props & { add: boolean }) {
+  const bookmark = useBookmark(props.target, props.current, { announce: true });
+  return <Actions {...props} bookmark={bookmark} />;
+}
+function Actions({
+  target,
+  current,
+  children,
+  triggerRef,
+  source,
+  bookmark,
+  add,
+}: Props & { bookmark?: ReturnType<typeof useBookmark>; add: boolean }) {
   const [open, setOpen] = useState<boolean>();
+  const entries: MenuEntry[] = [];
+  if (bookmark?.available)
+    entries.push({
+      type: 'item',
+      icon: <Bookmark fill={bookmark.saved ? 'currentColor' : 'none'} />,
+      label: bookmark.label,
+      disabled: bookmark.disabled,
+      onSelect: bookmark.toggle,
+    });
+  if (add)
+    entries.push({
+      type: 'item',
+      icon: <FolderPlus />,
+      label: m.favorites_save_to(),
+      onSelect: () => {
+        if (current()) setOpen(true);
+      },
+    });
   return (
     <>
-      {children({
-        type: 'item',
-        icon: <Bookmark />,
-        label: m.favorites_save(),
-        onSelect: () => {
-          if (current()) setOpen(true);
-        },
-      })}
+      {children(entries)}
       {open !== undefined && (
-        <SaveDialog open={open} onOpenChange={setOpen} save={save} current={current} triggerRef={triggerRef} />
+        <SaveDialog
+          source={source}
+          open={open}
+          onOpenChange={setOpen}
+          target={target}
+          current={current}
+          triggerRef={triggerRef}
+        />
       )}
     </>
   );

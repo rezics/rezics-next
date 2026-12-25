@@ -103,14 +103,15 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
                 target={
                   subjectTarget
                     ? {
-                        resourceKind: 'subject',
-                        resourceId: entry.targetId,
+                        family: 'subject',
+                        id: entry.targetId,
                         title: entry.title,
                         subject: entry.subject,
                       }
                     : {
                         threadId: entry.threadId!,
-                        postId: entry.targetKind === 'post' ? entry.targetId : null,
+                        family: entry.targetKind === 'post' ? 'post' : 'thread',
+                        id: entry.targetId,
                         title: entry.title,
                       }
                 }

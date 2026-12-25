@@ -3,11 +3,10 @@ import { useRef, useState } from 'react';
 import { useFavoritesReader } from '../favorites/current';
 import { SavedItem, savedIdentity, SavedItemVisual } from '../favorites/saved-item';
 import { RecordNavigation, useRecordPages } from './record-pages';
-import { favoriteHref } from '../favorites/destination';
+import { resourceHref } from '../shell/resource-href';
 import { useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { discoveryCollectionHref } from '../search/discovery-public-links';
 import { useSession } from '../session/query';
 import { followReferences } from './follow-references';
 import { readFollowVisibility } from './follow-visibility-server';
@@ -15,13 +14,13 @@ import { LibrarySignInLink } from './page-status';
 import { ChangedRecordLink, recordHref, recordKindLabel } from './record-links';
 import { RecordVisibility, useRecordReturn } from './record-visibility';
 import { audienceLabel, type RecordAudience } from './record-audience';
-import { changeSavedAudience, readSavedRecords, type SavedTarget, type SavedDestination } from './saved-record-actions';
+import { changeSavedAudience, readSavedRecords, type SavedTarget } from './saved-record-actions';
 
 type Selection = { kind: 'following' | 'favorites'; accountId?: string; audience: 'all' | RecordAudience };
 
 function savedLink(target: SavedTarget) {
   const locale = getLocale();
-  if ('resourceKind' in target && target.resourceKind === 'realm_category') {
+  if ('resourceKind' in target) {
     return {
       href: `/${locale}/realms/${encodeURIComponent(target.realmId)}?node=${target.category}#realm-${target.category}-heading`,
       title: m.rwcatfollow_name({
@@ -35,18 +34,13 @@ function savedLink(target: SavedTarget) {
       }),
     };
   }
-  const title = target.title || ('threadId' in target ? m.threads_untitled() : m.subject_value_unlabelled());
+  const title =
+    target.title ||
+    (target.family === 'thread' || target.family === 'post' ? m.threads_untitled() : m.subject_value_unlabelled());
   return {
-    href: favoriteHref(locale, target),
-    title: 'postId' in target && target.postId ? m.favorites_post_in({ title }) : title,
+    href: resourceHref(locale, target) ?? undefined,
+    title: target.family === 'post' ? m.favorites_post_in({ title }) : title,
   };
-}
-
-function destinationLabel(destination: SavedDestination, unavailable: string, duplicate: boolean) {
-  if (!destination) return m.favorites_destination_unavailable() + ' · ' + unavailable;
-  if (destination.kind === 'favorites') return m.favorites_heading();
-  const { id, title } = destination;
-  return m.favorites_destination_collection({ title: !title ? id : duplicate ? title + ' · ' + id : title });
 }
 
 export function SavedRecords({ kind, accountId, audience }: Selection) {
@@ -152,7 +146,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const items = entries.map(({ target, id, savedAt }) => ({
     id,
     savedAt,
-    target: target && 'resourceKind' in target && target.resourceKind === 'realm_category' ? null : target,
+    target: target && 'resourceKind' in target ? null : target,
   }));
   const savedDates = entries.map(({ savedAt }) =>
     savedAt ? new Date(savedAt).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : null,
@@ -189,28 +183,16 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
         </p>
       )}
       <ul className="divide-y">
-        {entries.map(({ id, audience: value, transactionId, destination, target }, index) => {
+        {entries.map(({ id, audience: value, transactionId, target }, index) => {
           const key = transactionId && id ? id + '/' + transactionId : id;
           const link = links[index];
           const reference = references[index];
           const item = items[index]!;
-          const category = target && 'resourceKind' in target && target.resourceKind === 'realm_category';
+          const category = target && 'resourceKind' in target;
           const identity = kind === 'favorites' ? savedIdentity(item, items) : undefined;
           const title = identity?.label ?? link?.title ?? m.favorites_content_unavailable();
           const name = reference ? title + ' · ' + reference : title;
-          const duplicate =
-            destination?.kind === 'collection' &&
-            entries.some(
-              ({ destination: other }) =>
-                other?.kind === 'collection' && other.id !== destination.id && other.title === destination.title,
-            );
           const date = savedDates[index];
-          const unavailable =
-            date && savedDates.indexOf(date) === savedDates.lastIndexOf(date) ? m.favorites_saved() + ' · ' + date : id;
-          const location =
-            !publicView && kind === 'favorites' && id
-              ? destinationLabel(destination ?? null, unavailable ?? id, duplicate)
-              : null;
           return (
             <li
               key={key ?? index}
@@ -223,27 +205,13 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
                   target={item.target}
                   onVisit={key && !publicView ? (event) => position.visit(event, key, index) : undefined}
                   detail={
-                    location && (
-                      <>
-                        {destination?.kind === 'collection' ? (
-                          <a
-                            data-saved-destination=""
-                            href={discoveryCollectionHref(destination.id, getLocale())}
-                            className="underline underline-offset-4 hover:text-foreground"
-                            onClick={key ? (event) => position.visit(event, key, index, true) : undefined}
-                          >
-                            <bdi>{location}</bdi>
-                          </a>
-                        ) : (
-                          <bdi>{location}</bdi>
-                        )}
-                        {destination && item.savedAt && date && !identity?.saved && (
-                          <time dateTime={item.savedAt} title={date} className="tabular-nums">
-                            {m.favorites_saved()} ·{' '}
-                            {new Date(item.savedAt).toLocaleDateString(getLocale(), { dateStyle: 'medium' })}
-                          </time>
-                        )}
-                      </>
+                    item.savedAt &&
+                    date &&
+                    !identity?.saved && (
+                      <time dateTime={item.savedAt} title={date} className="tabular-nums">
+                        {m.favorites_saved()} ·{' '}
+                        {new Date(item.savedAt).toLocaleDateString(getLocale(), { dateStyle: 'medium' })}
+                      </time>
                     )
                   }
                 />
@@ -265,13 +233,13 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
                   id={id}
                   title={name}
                   visual={!category && <SavedItemVisual target={item.target} />}
-                  detail={location ?? recordKindLabel(kind)}
+                  detail={recordKindLabel(kind)}
                   value={value}
                   disabled={
                     busy ||
                     !reader?.csrfToken ||
                     canEdit !== 'available' ||
-                    ((!link || (kind === 'favorites' && !destination)) && value === 'private') ||
+                    (!link && value === 'private') ||
                     (kind === 'following' && !transactionId)
                   }
                   onSave={(selected) => {
@@ -281,8 +249,7 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
               )}
               {result && result.id === id && (
                 <p role="status" tabIndex={-1} className="basis-full text-sm wrap-anywhere">
-                  {m.settings_saved()} · {audienceLabel(result.audience)} ·{' '}
-                  <bdi>{location ? name + ' · ' + location : name}</bdi>
+                  {m.settings_saved()} · {audienceLabel(result.audience)} · <bdi>{name}</bdi>
                 </p>
               )}
             </li>

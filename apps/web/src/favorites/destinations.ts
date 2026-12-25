@@ -26,7 +26,7 @@ const readSaveDestinations = createServerFn({ method: 'GET' })
   });
 
 type Destinations = {
-  destinations: { id: string; title: string }[];
+  destinations: { id: string; title: string; visibility: 'private' | 'public' | 'unlisted' }[];
   loading: boolean;
   failed: boolean;
   retry: () => void;
@@ -87,10 +87,17 @@ export function useSaveDestinations(reader: FavoritesReader | null, enabled: boo
     if (page?.visit.reader.current()) setPosition({ visit: page.visit, cursors });
   }
   const next = loaded?.next;
+  const destinations = useMemo(
+    () =>
+      loaded?.destinations.map(({ id, title, visibility }) => ({
+        id,
+        visibility,
+        title: title || m.library_archive_recovery_untitled(),
+      })) ?? [],
+    [loaded],
+  );
   return {
-    destinations:
-      loaded?.destinations.map(({ id, title }) => ({ id, title: title || m.library_archive_recovery_untitled() })) ??
-      [],
+    destinations,
     loading: page ? !response : !!currentReader && admission === 'unknown',
     failed: (!!currentReader && admission === 'unavailable') || (!!response && !loaded),
     restart: () => go([]),

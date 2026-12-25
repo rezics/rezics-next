@@ -1,40 +1,30 @@
 import type { PageAuthor } from '../identity/read';
 import type { LibrarySubject } from '../library/reads';
-import type {
-  FavoritePageKey,
-  FavoriteSort,
-  FavoriteEntry as NativeEntry,
-  FavoritePage as NativePage,
-} from '@rezics/client';
+import type { FavoriteSort, FavoriteEntry as NativeEntry, FavoritePage as NativePage } from '@rezics/client';
 
-export type { FavoritePageKey, FavoriteSort, FavoriteStates } from '@rezics/client';
-export type FavoriteTarget = NonNullable<NativeEntry['target']> & {
+import { isCollectionTarget, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
+export type { FavoriteSort, FavoriteStates } from '@rezics/client';
+export type FavoriteTarget = ResourceSummary & {
   subject?: LibrarySubject | undefined;
   author?: PageAuthor;
 };
-export type FavoriteEntry = Omit<NativeEntry, 'target'> & { target: FavoriteTarget | null };
+export type FavoriteEntry = Omit<NativeEntry, 'target' | 'resource' | 'subjectId'> & { target: FavoriteTarget | null };
 export type FavoritePage = Omit<NativePage, 'entries'> & { entries: FavoriteEntry[] };
 
 export const favoriteBatchLimit = 40;
 export const favoriteNoteLimit = 1_000;
 
-type SaveOptions = Destination & { audience?: 'public' | 'private' };
-type Destination = { collectionId?: string };
-export type FavoriteListRead = Destination & { subject: string; kind: 'list'; sort: FavoriteSort; cursor?: string };
-export type FavoriteStatesRead = Destination & {
-  subject: string;
-  kind: 'states';
-  copies?: string;
-  threadId: string;
-  postIds: string[];
-};
+export type FavoriteListRead = { subject: string; kind: 'list'; sort: FavoriteSort; cursor?: string };
 export type FavoriteRead =
   | FavoriteListRead
-  | FavoriteStatesRead
-  | (Destination & { subject: string; kind: 'resource'; copies?: string; resource: FavoritePageKey });
+  | {
+      subject: string;
+      kind: 'states';
+      target: CollectionTarget;
+      postIds?: string[];
+    };
 export type FavoriteCommand =
-  | (SaveOptions & { kind: 'save'; threadId: string; postId?: string })
-  | (SaveOptions & { kind: 'save'; resource: FavoritePageKey })
+  | { kind: 'save'; target: CollectionTarget }
   | { kind: 'annotate'; id: string; note: string | null; expectedNote: string | null }
   | { kind: 'visibility'; id: string; audience: 'public' | 'private' }
   | { kind: 'move'; id: string }
@@ -62,17 +52,9 @@ function id(value: unknown): string {
   return result;
 }
 
-function pageKey(value: unknown): FavoritePageKey {
-  const { resourceKind, resourceId } = object(value);
-  if (
-    resourceKind !== 'subject' &&
-    resourceKind !== 'zone' &&
-    resourceKind !== 'realm' &&
-    resourceKind !== 'conversation' &&
-    resourceKind !== 'collection'
-  )
-    throw new Error('Invalid favorite page');
-  return { resourceKind, resourceId: id(resourceId) };
+export function collectionTarget(value: unknown): CollectionTarget {
+  if (!isCollectionTarget(value)) throw new Error('Invalid target');
+  return { family: value.family, id: value.id };
 }
 
 export function isFavoriteNote(value: unknown): value is string | null {
@@ -93,27 +75,19 @@ export function parseFavoriteSort(value: unknown): FavoriteSort {
 export function validateFavoriteRead(value: unknown): FavoriteRead {
   const input = object(value);
   const subject = string(input.subject, 256);
-  const destination = input.collectionId === undefined ? {} : { collectionId: id(input.collectionId) };
-  const copies = input.copies === undefined ? {} : { copies: string(input.copies, 4096) };
-  if (input.kind === 'resource')
-    return { ...destination, ...copies, subject, kind: 'resource', resource: pageKey(input.resource) };
   if (input.kind === 'list')
     return {
-      ...destination,
       subject,
       kind: 'list',
       sort: parseFavoriteSort(input.sort),
       ...(input.cursor === undefined ? {} : { cursor: string(input.cursor, 4096) }),
     };
-  if (input.kind === 'states' && Array.isArray(input.postIds) && input.postIds.length <= favoriteBatchLimit)
-    return {
-      ...destination,
-      ...copies,
-      subject,
-      kind: 'states',
-      threadId: id(input.threadId),
-      postIds: input.postIds.map(id),
-    };
+  if (input.kind === 'states') {
+    const target = collectionTarget(input.target);
+    if (input.postIds === undefined) return { subject, kind: 'states', target };
+    if (target.family === 'thread' && Array.isArray(input.postIds) && input.postIds.length <= favoriteBatchLimit)
+      return { subject, kind: 'states', target, postIds: input.postIds.map(id) };
+  }
   throw new Error('Invalid favorite read');
 }
 
@@ -123,21 +97,11 @@ export function validateFavoriteWrite(value: unknown): FavoriteWrite {
   if (audience !== undefined && audience !== 'private' && audience !== 'public')
     throw new Error('Invalid favorite audience');
   const owner = {
-    ...(input.kind === 'save' && audience ? { audience: audience as 'public' | 'private' } : {}),
-    ...(input.kind === 'save' && input.collectionId !== undefined ? { collectionId: id(input.collectionId) } : {}),
     subject: string(input.subject, 256),
     csrfFingerprint: string(input.csrfFingerprint, 64),
     idempotencyKey: string(input.idempotencyKey, 36),
   };
-  if (input.kind === 'save' && 'resource' in input)
-    return { ...owner, kind: 'save', resource: pageKey(input.resource) };
-  if (input.kind === 'save')
-    return {
-      ...owner,
-      kind: 'save',
-      threadId: id(input.threadId),
-      ...(input.postId === undefined ? {} : { postId: id(input.postId) }),
-    };
+  if (input.kind === 'save') return { ...owner, kind: 'save', target: collectionTarget(input.target) };
   if (input.kind === 'visibility' && (audience === 'public' || audience === 'private'))
     return { ...owner, kind: 'visibility', id: id(input.id), audience };
   if (input.kind === 'move' && ('expectedNote' in input || 'note' in input)) throw new Error('Invalid favorite move');

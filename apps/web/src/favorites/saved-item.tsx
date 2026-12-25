@@ -7,10 +7,10 @@ import { SubjectCover } from '../library/subject-row';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { FavoriteTarget } from './contract';
-import { favoriteHref } from './destination';
+import { resourceHref } from '../shell/resource-href';
 
 type Target = FavoriteTarget;
-type Entry = { target: Target | null; id?: string | undefined; createdAt?: string; savedAt?: string | undefined };
+type Entry = { target: Target | null; id?: string | undefined; addedAt?: string; savedAt?: string | undefined };
 type Identity = {
   title: string;
   label: string;
@@ -18,7 +18,7 @@ type Identity = {
   post?: { thread: string; time: string; createdAt: string };
 };
 function savedTime(entry: Entry) {
-  const time = entry.createdAt ?? entry.savedAt;
+  const time = entry.addedAt ?? entry.savedAt;
   return time
     ? new Date(time).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }) + ' UTC'
     : null;
@@ -26,24 +26,24 @@ function savedTime(entry: Entry) {
 
 function name(target: Target | null) {
   if (!target) return m.favorites_content_unavailable();
-  if ('threadId' in target) {
+  if (target.family === 'post' || target.family === 'thread') {
     const title = target.title || m.threads_untitled();
-    return target.postId ? m.favorites_post_in({ title }) : title;
+    return target.family === 'post' ? m.favorites_post_in({ title }) : title;
   }
   return target.title || m.subject_value_unlabelled();
 }
 function source({ target, id }: Entry) {
   if (!target) return id;
-  return 'threadId' in target ? (target.postId ?? target.threadId) : target.resourceId;
+  return target.id;
 }
 
 function kind(target: Target | null) {
   if (!target) return { label: null, Icon: Unlink };
-  if ('threadId' in target)
-    return target.postId
+  if (target.family === 'post' || target.family === 'thread')
+    return target.family === 'post'
       ? { label: null, Icon: MessageCircle }
       : { label: m.own_drafts_thread(), Icon: MessagesSquare };
-  switch (target.resourceKind) {
+  switch (target.family) {
     case 'subject':
       return { label: target.subject?.typeLabel ?? m.library_entry_review_subject(), Icon: Notebook };
     case 'realm':
@@ -58,13 +58,13 @@ function kind(target: Target | null) {
 }
 
 function postIdentity(target: Target | null) {
-  if (!target || !('threadId' in target) || !target.postId || !target.post) return null;
+  if (!target || target.family !== 'post' || !target.post) return null;
   const { title, time } = savedPostByline(target.post, postAuthorName(target.author));
   const thread = target.title || m.threads_untitled();
   return { title, label: [title, thread, time].join(' · '), post: { thread, time, createdAt: target.post.createdAt } };
 }
 
-// Repeated placements keep the same source identity. Only collisions between different sources need a suffix.
+// Add a suffix only when two visible sources would otherwise be indistinguishable.
 export function savedIdentity(entry: Entry, rows: readonly Entry[]): Identity {
   const title = name(entry.target);
   const key = (value: string) => value.normalize().trim().replace(/\s+/gu, ' ').toLowerCase();
@@ -77,7 +77,7 @@ export function savedIdentity(entry: Entry, rows: readonly Entry[]): Identity {
       return (
         source(other) !== id &&
         target &&
-        'threadId' in target &&
+        target.family === 'post' &&
         target.post?.createdAt.slice(0, 19) === identity.post.createdAt.slice(0, 19) &&
         postIdentity(target)?.label === identity.label
       );
@@ -132,7 +132,7 @@ export function SavedItem({
           <a
             data-saved-source=""
             aria-label={saved ? identity.label : undefined}
-            href={favoriteHref(getLocale(), target)}
+            href={resourceHref(getLocale(), target) ?? undefined}
             onClick={onVisit}
             className="inline-block max-w-full rounded-sm font-semibold leading-6 underline-offset-4 hover:underline focus-visible:underline"
             dir="auto"
@@ -168,14 +168,14 @@ export function SavedItem({
 
 export function SavedItemVisual({ target }: { target: Target | null }) {
   const { Icon } = kind(target);
-  if (target && 'threadId' in target && target.post && target.author && postAuthorName(target.author))
+  if (target && target.family === 'post' && target.post && target.author && postAuthorName(target.author))
     return (
       <span className="flex w-12 shrink-0 justify-center">
         <BylinePortrait author={target.author} size="lg" />
       </span>
     );
   const subject = target?.subject;
-  return subject && target && 'resourceId' in target && subject.id === target.resourceId ? (
+  return subject && target && target.family === 'subject' && subject.id === target.id ? (
     <SubjectCover subject={subject} ratio="2:3" size="xs" />
   ) : (
     <span

@@ -41,7 +41,7 @@ export function FeedCardHeader({ children, menu }: { children?: ReactNode; menu:
   );
 }
 
-/** Load the personal slot only when the reader asks to save this exact post or thread. */
+/** The bookmark acts on the exact post or thread shown on the card. */
 export function ThreadCardSave({ threadId, postId, href, title, reader, origin, sourceIsCurrent }: Props) {
   const label = m.favorites_save();
   if (!reader)
@@ -108,7 +108,7 @@ export function ThreadCardMenu({
       <PostInspection key={origin.key} details={details}>
         {(inspection, triggerRef) => (
           <ResourceMoreActions
-            favoriteThreadId={threadId}
+            favoriteMode="collection"
             target={postId ? { kind: 'post', id: postId } : { kind: 'thread', id: threadId }}
             {...(revisionId ? { revisionId } : {})}
             verification={verification}

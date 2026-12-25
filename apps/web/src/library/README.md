@@ -8,9 +8,12 @@ profile view. The owner can change one record or visit the same kind under All, 
 action shares. The reader observation scopes private data and drafts. `RecordDefaultsProvider` loads starting
 choices on demand for a matching account. Failed or absent defaults fall back to private.
 
-**Save link** and **New collection** use the first settled suggestion for the current draft. Keep the
-choice visible and let the reader override it for this save. A late read or refresh cannot change a
-choice already made. On the new Collection form, the reader may select a visibility before the default
+**Save** always starts private. The owner can change an individual record’s audience in Favorites
+or Record visibility. Removing a bookmark also removes its private note and leaves curated entries intact.
+**Add to collection** lists the reader’s editable curated collections with their current audiences.
+Confirming adds a new occurrence with the reviewed visibility. Retry an uncertain result with the same key.
+
+**New collection** uses the first settled suggestion. A reader can choose a visibility before the default
 loads. An untouched suggestion alone never triggers a departure warning. Unlisted stays available as
 an explicit choice. The Collection editor reads its actual visibility. Private copies and saved rules
 always start private.

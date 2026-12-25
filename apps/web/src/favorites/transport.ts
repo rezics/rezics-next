@@ -1,3 +1,4 @@
+import { sameResource } from '@rezics/operations/resource';
 import { contentFavorites } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -9,6 +10,7 @@ import { preparedPrivateReaderOrigin, type PrivateReaderOrigin } from '../modera
 import type { SessionEnv } from '../session/client';
 import { discussionReaderSession } from '../threads/discussion-reader-session';
 import {
+  collectionTarget,
   isFavoriteNote,
   validateFavoriteRead,
   validateFavoriteWrite,
@@ -61,13 +63,11 @@ export const readFavorites = createServerFn({ method: 'GET' })
     if (reader.kind !== 'ready') return reader;
     const { readerOrigin, options } = reader;
     const client = contentFavorites(kernelClient());
-    const destination = data.collectionId ? { collectionId: data.collectionId } : {};
     try {
       if (data.kind === 'list') {
         const result = await client.get({
           ...options,
           query: {
-            ...destination,
             sort: data.sort,
             limit: 20,
             ...(data.cursor === undefined ? {} : { cursor: data.cursor }),
@@ -78,40 +78,28 @@ export const readFavorites = createServerFn({ method: 'GET' })
           result.status !== 200 ||
           result.error ||
           !page ||
-          page.collectionId !== data.collectionId ||
+          !page.collectionId ||
           !Array.isArray(page.entries) ||
           !page.entries.every(
             (entry) => (entry.audience === 'public' || entry.audience === 'private') && isFavoriteNote(entry.note),
           )
         )
           return failure(result.status);
-        await presentSavedTargets(page.entries, options.fetch.signal, options.headers.authorization);
-        return { kind: 'list', readerOrigin, page };
+        const entries = page.entries.map(({ target, resource, subjectId, ...entry }) => ({
+          ...entry,
+          target:
+            resource && sameResource(target, resource) && (resource.family !== 'post' || resource.threadId)
+              ? resource
+              : null,
+        }));
+        await presentSavedTargets(entries, options.fetch.signal, options.headers.authorization);
+        return { kind: 'list', readerOrigin, page: { ...page, entries } };
       }
-      const scope = data.copies ? { copies: data.copies } : {};
       const result = await client.states.get({
         ...options,
-        query:
-          data.kind === 'resource'
-            ? { ...destination, ...scope, ...data.resource }
-            : {
-                ...destination,
-                ...scope,
-                threadId: data.threadId,
-                ...(data.postIds.length ? { postIds: data.postIds.join(',') } : {}),
-              },
+        query: { ...data.target, ...(data.postIds?.length ? { postIds: data.postIds.join(',') } : {}) },
       });
-      return result.status === 200 &&
-        !result.error &&
-        result.data?.available &&
-        result.data.collectionId === data.collectionId &&
-        Array.isArray(result.data.posts) &&
-        (!data.copies ||
-          !result.data.copies ||
-          (Array.isArray(result.data.copies.entries) &&
-            [...result.data.copies.entries, result.data.copies.selected].every(
-              (copy) => copy === null || (!!copy.id && (copy.audience === 'public' || copy.audience === 'private')),
-            )))
+      return result.status === 200 && !result.error && result.data?.available && Array.isArray(result.data.posts)
         ? { kind: 'states', readerOrigin, states: result.data }
         : failure(result.status);
     } catch (error) {
@@ -126,13 +114,6 @@ export const writeFavorite = createServerFn({ method: 'POST' })
     if (reader.kind !== 'ready') return reader;
     if (reader.readerOrigin.csrfFingerprint !== data.csrfFingerprint) return { kind: 'closed' };
     const { readerOrigin, options } = reader;
-    const destination =
-      data.kind === 'save'
-        ? {
-            ...(data.collectionId ? { collectionId: data.collectionId } : {}),
-            ...(data.audience ? { audience: data.audience } : {}),
-          }
-        : {};
     const request = {
       ...options,
       headers: { ...options.headers, 'idempotency-key': JSON.stringify(data.idempotencyKey) },
@@ -141,16 +122,7 @@ export const writeFavorite = createServerFn({ method: 'POST' })
     try {
       const result =
         data.kind === 'save'
-          ? await client.target.put(
-              'resource' in data
-                ? { ...destination, ...data.resource }
-                : {
-                    ...destination,
-                    threadId: data.threadId,
-                    ...(data.postId === undefined ? {} : { postId: data.postId }),
-                  },
-              request,
-            )
+          ? await client.target.put({ target: data.target }, request)
           : data.kind === 'remove'
             ? await client({ id: data.id }).delete(undefined, request)
             : await client({ id: data.id }).patch(
@@ -177,4 +149,51 @@ export const writeFavorite = createServerFn({ method: 'POST' })
     } catch (error) {
       return transportFailure(error);
     }
+  });
+
+export const placeResource = createServerFn({ method: 'POST' })
+  .validator(
+    (input: {
+      subject: string;
+      csrfFingerprint: string;
+      idempotencyKey: string;
+      collectionId: string;
+      target: ReturnType<typeof collectionTarget>;
+      expectedVisibility: 'private' | 'public' | 'unlisted';
+    }) => {
+      if (
+        !input.subject ||
+        !input.csrfFingerprint ||
+        !input.collectionId ||
+        !input.idempotencyKey ||
+        !['private', 'public', 'unlisted'].includes(input.expectedVisibility)
+      )
+        throw new Error('Invalid placement');
+      return { ...input, target: collectionTarget(input.target) };
+    },
+  )
+  .handler(async ({ data }) => {
+    const reader = await prepareReader(data.subject);
+    if (reader.kind !== 'ready' || reader.readerOrigin.csrfFingerprint !== data.csrfFingerprint)
+      return 'closed' as const;
+    const result = await kernelClient()
+      .collections({ collectionId: data.collectionId })
+      .members.post(
+        { target: data.target, expectedVisibility: data.expectedVisibility },
+        {
+          ...reader.options,
+          headers: { ...reader.options.headers, 'idempotency-key': JSON.stringify(data.idempotencyKey) },
+        },
+      );
+    if (!result.error && result.data?.member.id && sameResource(result.data.member.target, data.target))
+      return 'added' as const;
+    const problem = result.error?.value;
+    if (problem && typeof problem === 'object') {
+      if ('effect_status' in problem && (problem.effect_status === 'unknown' || problem.effect_status === 'applied'))
+        return 'uncertain' as const;
+      if ('code' in problem && problem.code === 'collection_full') return 'full' as const;
+    }
+    if (result.status === 409 || result.status === 412) return 'changed' as const;
+    if ([400, 401, 403, 404, 410, 422].includes(result.status)) return 'closed' as const;
+    return 'uncertain' as const;
   });

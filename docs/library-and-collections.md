@@ -57,8 +57,8 @@ Reopen it under All to see the current audience. Shortcuts are optional.
 In a Subject’s Collections chooser, **Add to Liked** saves with the displayed preference.
 The filled heart removes the Like. The separate Public or Private button opens audience choices
 without changing membership. Choose an audience and confirm to override the default once or edit an
-existing Like. Right-click, hold or press Shift+F10 on the heart for the same choices. For discussions and Posts, use the reaction controls for the exact target.
-The bookmark control changes only Favorites.
+existing Like. Right-click, hold or press Shift+F10 on the heart for the same choices. On a discussion
+or post, open **Add to collection** and select **Add to Liked** or **Liked** to review that target’s Like.
 Public Likes can appear on the profile when Collections are shown and the target is public.
 **Record visibility → Liked** also offers the audience of each Like. If confirmation is lost, refresh
 the record before deciding whether to retry.
@@ -218,12 +218,14 @@ target. A Post can refer to any number of Subjects, including none. Its membersh
 
 **Save** ensures one private membership in the reader's built-in Favorites for that exact resource. Saving a
 reply and saving its discussion are independent choices. **Saved** indicates membership in Favorites only.
-Repeating a Save keeps its position, audience and note. Removing that membership leaves every separately
-curated occurrence intact. The [Favorites owner](../services/kernel/src/content/private-favorites.md)
+Repeating a Save keeps its position, audience and note. Selecting **Saved** removes that membership and its
+private note, leaving curated occurrences intact. An owner can share an individual save from Favorites or
+Record visibility. **Copy link** places the current resource address on the clipboard. The [Favorites owner](../services/kernel/src/content/private-favorites.md)
 controls private membership, disclosure and removal.
 
 **Add to collection** creates an ordered occurrence in the selected manual Collection. Each occurrence
-has an ID, a position and an optional curator note. Adding a reply twice with different notes creates two
+has an ID, a position and an optional curator note. Confirm the destination audience before adding it.
+Adding a reply twice with different notes creates two
 distinct placements. Retrying the same command recovers the original one. A delegated editor acts on those
 placements and receives no authority over the reader's private saves. A Collection can point to a different
 Collection as one item. This copies no members or grants and never expands its children automatically.

@@ -1,4 +1,4 @@
-import { savedDiscussionCopies } from './favorite-defaults';
+import { savedDiscussionEntries } from './favorite-defaults';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { isEnabledContentVote, type KernelClient, type ReadingPageResponse } from '@rezics/client';
 import { documentText, fromMarkdown, fromPlainText, type DocumentSnapshot } from '@rezics/document';
@@ -833,27 +833,34 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/contentFavorites',
     story: ({ request }) => {
-      const copies = savedDiscussionCopies(conversationDiscussion.id);
-      if (!copies || !request.headers.has('authorization') || storyAccountId() !== discussionReaderId) return;
-      const collectionId = new URL(request.url).searchParams.get('collectionId');
-      const entries = copies.reverse().flatMap(([key, copy]) => {
-        const [postId, destination] = key.split(':');
-        if (destination !== (collectionId ?? '')) return [];
+      const saved = savedDiscussionEntries(conversationDiscussion.id);
+      if (!saved || !request.headers.has('authorization') || storyAccountId() !== discussionReaderId) return;
+      const entries = saved.reverse().flatMap(([postId, entry]) => {
         const post = [conversationDiscussion.firstPost, ...conversationDiscussionReplies].find(
           (row) => row.id === postId,
         );
         const target = {
           threadId: conversationDiscussion.id,
           title: conversationDiscussion.title,
-          postId: postId || null,
+          family: postId ? 'post' : 'thread',
+          id: postId || conversationDiscussion.id,
           ...(post
             ? { post: { authorId: post.authorId, createdAt: post.createdAt, isReply: post.parentId !== null } }
             : {}),
         };
         const savedAt = '2026-11-08T15:41:20.000Z';
-        return [{ ...copy, target: postId && !post ? null : target, createdAt: savedAt, updatedAt: savedAt }];
+        return [
+          {
+            ...entry,
+            target: postId && !post ? null : target,
+            resource: postId && !post ? null : target,
+            subjectId: null,
+            addedAt: savedAt,
+            updatedAt: savedAt,
+          },
+        ];
       });
-      return { status: 200, ...(collectionId ? { collectionId } : {}), entries, nextCursor: null };
+      return { status: 200, collectionId: '01a17a3a-20f5-72aa-9f14-f4cc56678184', entries, nextCursor: null };
     },
   },
   {
@@ -866,7 +873,7 @@ export const routes: FakeRoute[] = [
       const author = profiles.find((profile) => profile.id === ids);
       if (author && (!request.headers.has('authorization') || position)) return { status: 200, accounts: [author] };
       if (storyAccountId() !== discussionReaderId) return;
-      if (ids && savedDiscussionCopies(conversationDiscussion.id)) {
+      if (ids && savedDiscussionEntries(conversationDiscussion.id)) {
         const requested = new Set(ids.split(','));
         const accounts = authors
           .filter(({ id }) => requested.has(id))

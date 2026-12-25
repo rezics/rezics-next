@@ -5,8 +5,8 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { interruptRecordRead, prepareSavedLinks, withholdSavedPost } from '../../../kernel/fake/favorite-records';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { settingsCurator, setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
-import { PageStory, pagePaths } from '../../page';
+import { settingsCurator } from '../../../kernel/fake/collection-page-stories';
+import { PageStory } from '../../page';
 
 function prepareFixture() {
   const release = prepareStoryServerRequests();
@@ -18,7 +18,7 @@ function prepareFixture() {
 }
 
 export default {
-  title: 'Library/Reading Activity/Saved links',
+  title: 'Library/Reading Activity/Favorites',
   id: 'pages-library-saved-links',
   parameters: {
     layout: 'fullscreen',
@@ -66,7 +66,7 @@ export const SavedItems: StoryObj = {
     />
   ),
 };
-export const ManageCopies: StoryObj = {
+export const ManageFavorites: StoryObj = {
   render: () => (
     <PageStory
       visitor="Signed In"
@@ -143,39 +143,7 @@ export const SharedLinks: StoryObj = {
   ),
 };
 
-function prepareCollection() {
-  setCollectionStoryMode('settings');
-  const release = prepareFixture();
-  return () => {
-    release();
-    setCollectionStoryMode('many');
-  };
-}
-
-export const InCollection: StoryObj = {
-  parameters: {
-    admitted: [
-      'personal_library',
-      'collections',
-      'content_favorite.list',
-      'content_favorite.update',
-      'content_favorite.remove',
-      'content_favorite.records',
-    ],
-  },
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      path={pagePaths['library-collection']}
-      credentialMode="session"
-      accountId={settingsCurator}
-      nativeFavorites
-      prepareFixture={prepareCollection}
-    />
-  ),
-};
-
-export const Destinations: StoryObj = {};
+export const Records: StoryObj = {};
 export const PublicLinks: StoryObj = {
   render: () => (
     <PageStory
@@ -188,28 +156,6 @@ export const PublicLinks: StoryObj = {
   ),
 };
 
-export const HideOneCopy: StoryObj = {
-  tags: ['!dev', 'interaction'],
-  async play({ canvasElement }) {
-    const canvas = within(canvasElement);
-    const body = within(canvasElement.ownerDocument.body);
-    const book = 'The Little Prince';
-    const collection = m.favorites_destination_collection({ title: 'Books I come back to' });
-    const visibility = (audience: string, location: string) =>
-      canvas.findByRole('button', { name: [audience, book, location, m.saved_manage_audience()].join(' · ') });
-    const first = () => visibility(m.library_visibility_public(), m.favorites_heading());
-    const initial = await first();
-    await waitFor(() => expect(initial).toBeEnabled());
-    await userEvent.click(canvas.getAllByRole('button', { name: m.favorites_next() })[0]!);
-    await userEvent.click(await visibility(m.library_visibility_public(), collection));
-    await userEvent.click(await body.findByRole('radio', { name: m.library_visibility_private() }));
-    await userEvent.click(body.getByRole('button', { name: m.library_subject_save() }));
-    await expect(await visibility(m.library_visibility_private(), collection)).toBeEnabled();
-    await expect(await canvas.findByText(book + ' · ' + collection)).toBeVisible();
-    await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() }), '1');
-    await expect(await first()).toBeEnabled();
-  },
-};
 export const EditOneReply: StoryObj = {
   ...SavedItems,
   tags: ['!dev', 'interaction'],
