@@ -197,15 +197,15 @@ test('Subject discussion and review summaries keep native read destinations and 
         m.subject_community_context_current({ subject: subject.label, place: m.prq_global({}, options) }, options),
       );
       expect(slot('see-all')?.getAttribute('href')).toBe(paged ? undefined : fullHref(kind));
-      const next = new URL(slot('community-next')!.href);
       if (paged) {
+        const next = new URL(slot('community-next')!.href);
         expect([...next.searchParams]).toEqual([
           ['context', 'public'],
           ['cursor', cursor],
           ['node', node],
         ]);
       } else {
-        expect(slot('community-next')!.getAttribute('href')).toBe(fullHref(kind));
+        expect(slot('community-next')).toBeNull();
       }
 
       const supplied = rows();

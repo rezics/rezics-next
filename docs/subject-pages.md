@@ -3023,6 +3023,13 @@ referenced content through the ordinary Subject index. Questions lists classifie
 Subject. A reader can ask from that Subject with the selected publication place and return to Questions
 after posting. Opening a question preserves its Subject, publication choice and cursor. The Thread return
 focuses that question’s primary link in the current window, or the Questions region if the row is gone.
+A discussion preview links its heading to the full list. A sparse page with a continuation still offers
+a way forward. Keep the opening licence with the author and date. For discussion, question and review
+cards, the reply count opens the readable conversation at Replies, including for guests. The mixed feed
+retains both cursors, order and place in this return. The thread must reference that Subject and match the
+requested row. Restore focus to the same reply link if still present, otherwise to the feed. Browser Back
+uses the original history entry and reader. A later choice of focus wins.
+
 The [Thread reader](../apps/web/src/threads/README.md#accepted-answers) owns the gated answer preview and
 announces selection after confirming the exact reply revision.
 

@@ -10,7 +10,6 @@ import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { DocumentBody } from '../../document-body';
 import { NativeDocumentImage } from '../../threads/document-media-image';
 import { m } from '../../paraglide/messages.js';
-import { conversationActivity, threadActivity } from '../../threads/activity';
 import { isMentionHandle } from '../../kernel/mention-handles';
 import { PostAuthorFollow } from '../../threads/post-author-follow';
 import { PostImageGallery } from '../../threads/post-image-gallery';
@@ -370,18 +369,4 @@ function SubjectReviewScore({ thread, locale }: { thread: CommunityThread; local
       </span>
     </span>
   );
-}
-
-function subjectCommunityActivity(thread: CommunityThread) {
-  const activity = conversationActivity(thread.nativeCard?.comments);
-  if (activity.state === 'current') return activity;
-  const legacy = thread.nativeCard || !thread.card?.activity ? null : threadActivity(thread.card.activity);
-  return {
-    count: legacy?.replyCount == null ? undefined : { kind: 'exact' as const, value: legacy.replyCount },
-    lastActivityAt: legacy?.lastActivityAt ?? null,
-  };
-}
-
-export function subjectReviewReplyCount(thread: CommunityThread) {
-  return subjectCommunityActivity(thread).count;
 }

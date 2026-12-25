@@ -146,6 +146,12 @@ pill shows a bubble and the available numeric count. Save uses the bookmark icon
 Vote, comments and Save extend their hit areas for coarse pointers. Library, watch, moderation and the composer
 retain their own controls and destinations.
 
+Let the engagement bar fill its row. Only detail needs inline size containment to adapt its labels.
+Forcing a content-sized bar under containment collapses it to zero and strands each action on a separate line.
+Subject cards use the same public replies link for placed and mixed threads. Mixed cards have no reaction
+watermark, so their available public count does not enable voting. Copy Link shares the canonical thread
+without the reader’s Subject filters or return window.
+
 Pass the admitted localized `href`, title and sign-in state. Reaction data supplies the native target, count map,
 viewer selection and permitted operations. The score is upvote minus downvote when both operands are known.
 A complete sparse count map treats omitted kinds as zero. A partial map requires both vote operands explicitly.

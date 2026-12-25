@@ -15,16 +15,12 @@ export function SubjectCommunityPreview({
   locale: string;
 }) {
   const options = { locale: locale as never };
+  if (kind === 'discussion' && !thread.parentContext) return null;
   const target = thread.reviewTarget;
   const citation = thread.voteCitation;
   const recorded = thread.card?.citation;
   return (
     <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]" data-slot="subject-community-preview">
-      {kind === 'discussion' && (
-        <p className="text-sm text-muted-foreground" data-slot="community-licence">
-          {m.thread_history_licence({}, options)}: <bdi>{thread.licence}</bdi>
-        </p>
-      )}
       {kind === 'review' ? (
         <>
           {target?.state === 'available' ? (

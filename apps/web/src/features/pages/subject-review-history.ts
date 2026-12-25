@@ -2,7 +2,7 @@ import { saveReadingEntry } from '../../shell/reading-history';
 
 const historyKey = 'rezicsBookReviewReturn';
 // A truncated passage may link to the same thread inside a collapsed disclosure.
-const titleLink = 'a[data-book-review-return=""][href]';
+const reviewLink = 'a[data-book-review-return=""][href], a[data-slot="community-activity"][href]';
 
 function entryState(window: Window): Record<string, unknown> {
   const state: unknown = window.history.state;
@@ -73,7 +73,7 @@ export function restoreBookReviewReturn(
     return;
   const matches =
     opener && 'href' in opener && typeof opener.href === 'string'
-      ? [...section.querySelectorAll<HTMLAnchorElement>(titleLink)].filter(
+      ? [...section.querySelectorAll<HTMLAnchorElement>(reviewLink)].filter(
           (link) => link.getAttribute('href') === opener.href,
         )
       : [];
@@ -81,7 +81,7 @@ export function restoreBookReviewReturn(
   const target = matches.length === 1 ? matches[0] : heading;
   target?.focus();
   if (target && target !== heading && document.activeElement === target)
-    followReplacedControl(target, section.id, titleLink);
+    followReplacedControl(target, section.id, reviewLink);
   return target;
 }
 
@@ -96,9 +96,9 @@ export function focusReviewOrder(region: string) {
 
 // Late reader preferences can replace the focused control during the same commit.
 // Transfer focus only to its exact replacement, and only if the reader did not move it.
-function followReplacedControl(target: HTMLElement, region: string, selector: typeof titleLink | typeof sortTrigger) {
+function followReplacedControl(target: HTMLElement, region: string, selector: typeof reviewLink | typeof sortTrigger) {
   const document = target.ownerDocument;
-  const attribute = selector === titleLink ? 'href' : 'aria-label';
+  const attribute = selector === reviewLink ? 'href' : 'aria-label';
   const identity = target.getAttribute(attribute);
   if (!region || !identity) return;
   target.addEventListener(

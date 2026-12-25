@@ -241,6 +241,14 @@ test('Questions restores only the originating link in a continued Realm window',
       expect(subjectPublicationReturn(origin, [quoteId], 'en', question.id)).toBeUndefined();
       expect(subjectPublicationReturn(origin, [subject.id], 'fr', question.id)).toBeUndefined();
       expect(subjectPublicationReturn(destination + '-extra', [subject.id], 'en', question.id)).toBeUndefined();
+      const replies = `#subject-replies-${question.id}`;
+      await render(replies);
+      const activity = host.querySelector<HTMLAnchorElement>(replies)!;
+      expect(document.activeElement === activity).toBe(true);
+      expect(activity.hash).toBe('#thread-posts-heading');
+      const replyReturn = new URL(activity.href).searchParams.get('subjectReturn');
+      expect(subjectPublicationReturn(replyReturn, [subject.id], 'en', question.id)).toBe(visitHref + replies);
+      expect(subjectPublicationReturn(replyReturn, [subject.id], 'en', direct.id)).toBeUndefined();
       await render(`#subject-question-${quoteId}`);
       expect(document.activeElement?.id).toBe('subject-community-feed');
     } finally {

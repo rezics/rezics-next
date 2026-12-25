@@ -4,14 +4,13 @@ import { m } from '../../paraglide/messages.js';
 import { normalizeSessionObservation } from '../../session/browser-state';
 import { browserObservation, type BrowserObservationSnapshot } from '../../session';
 import { SignInPrompt } from '../../threads/write-prompts';
-import { threadCommentsHref } from '../../threads/thread-href';
+import { threadCommentsHref, threadLocation } from '../../threads/thread-href';
 import type { ThreadReactionsProps } from '../../threads/thread-reactions';
 import { ThreadWatch, type ThreadWatchProps } from '../../threads/thread-watch';
-import type { CommunityReactionFreshness, CommunityThread } from './subject-community';
+import { subjectReplyCount, type CommunityReactionFreshness, type CommunityThread } from './subject-community';
 import { useSubjectCommunityLifetime } from './subject-community-lifetime';
 import { FeedActionBar } from '../feed/action-bar';
 import { ThreadCardMenu, ThreadCardSave } from '../feed/thread-card-menu';
-import { subjectReviewReplyCount } from './subject-review-row';
 import type { VerificationConfig } from '../../report/turnstile';
 
 // Standalone lists have no QueryClient. React requires the same snapshot until the store changes.
@@ -114,7 +113,7 @@ export function SubjectCommunityInteractions({
   const watchSignIn = !compact && advice?.watch?.state === 'sign_in_required' && reader === null;
   const showOverflow = advice?.overflow === true;
 
-  const replyCount = subjectReviewReplyCount(thread);
+  const replyCount = subjectReplyCount(thread);
   const target = { kind: 'thread' as const, id: thread.id };
   const reaction =
     counts === undefined
@@ -177,7 +176,7 @@ export function SubjectCommunityInteractions({
       threadId={thread.id}
       title={title}
       href={href}
-      shareHref={href}
+      shareHref={threadLocation(locale, thread)}
       origin={lifetime}
       reader={actionReader}
       watch={cardWatch}
@@ -188,10 +187,7 @@ export function SubjectCommunityInteractions({
 
   const privateControls = canReact || canWatch || canShowWatchAdvice;
   const actions = (
-    <div
-      className="flex w-full min-w-0 flex-wrap items-center gap-3 [&_[data-slot=feed-action-bar]]:w-auto"
-      data-slot={privateControls ? 'community-actions' : undefined}
-    >
+    <div className="w-full min-w-0" data-slot={privateControls ? 'community-actions' : undefined}>
       <FeedActionBar
         locale={locale}
         href={href}
@@ -206,13 +202,14 @@ export function SubjectCommunityInteractions({
         layout="engagement"
       >
         <ThreadCardSave threadId={thread.id} title={title} href={href} origin={lifetime} reader={actionReader} />
-        {review && (
+        {review ? (
           <div className="contents" data-slot="subject-review-overflow">
             {overflow}
           </div>
+        ) : (
+          watch
         )}
       </FeedActionBar>
-      {review ? null : watch}
     </div>
   );
   return children(actions, review ? null : overflow);
