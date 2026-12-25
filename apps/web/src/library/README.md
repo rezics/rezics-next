@@ -137,7 +137,18 @@ Put the Collection label, known extent and kind with the heading. Keep the curat
 together. On the unfiltered opening page a member-sourced cover can show the next two distinct, admitted
 covers behind it. The selected cover alone owns the viewer. Without a supplied cover the title leads
 on its own. Do not substitute a member image or a second copy of the title. The curator’s description and ordered notes
-explain why the works belong together.
+explain why the items belong together.
+
+The [mixed list example](../stories/library/collections/collection-editor.stories.tsx) puts Books and
+two visits to the same reply in one order. The occurrence ID owns position, note, selection and return.
+The target family and ID identify the resource. A Book keeps its cover and released catalogue facts.
+Other resources use a family icon, a current title and a direct link. Post links use the disclosed
+parent Thread and exact Post. Browser Back returns to the occurrence without sending a private
+collection address to the Thread. Shared links and exports never include the reader's local choices.
+
+Private copy and bulk removal compare the occurrence with its typed target. A withheld owner row can
+still be managed by occurrence but contributes no link or preview. Public lists omit withheld rows.
+Show a total only when disclosure establishes the full count. Favorites opens its own private page.
 
 A visitor can choose Follow and sign in for the named collection. Keep the reading address through that
 prompt. Members use the live Follow control. When opening a Subject from a collection, keep the validated
@@ -996,7 +1007,7 @@ Decision: put the ordered occurrence canvas before secondary metadata and presen
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.
 Only offer selection when the member can act on a selection. Show removal and transfer separately according
 to their admission and retain pending review even if the corresponding command becomes unavailable.
-The current page alone supplies selection and positions. Repeated Subjects keep separate occurrence IDs and notes.
+The current page alone supplies selection and positions. Repeated resources keep separate occurrence IDs and notes.
 Submitting a new position edits only the current draft, even with unsaved metadata or notes. Focus follows the
 moved occurrence's position control. Leaving the page still requires review until the draft is saved or discarded.
 Transfer tools are a labelled disclosure; the captured source/destination, revisions, exact anchor and every selected

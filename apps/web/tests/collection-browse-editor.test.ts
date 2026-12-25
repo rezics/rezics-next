@@ -314,7 +314,11 @@ test('a visitor total is withheld on partial or filtered pages and concealed sub
             ? Response.json({
                 members: [
                   { id: 'hidden', subjectId: 'concealed', note: 'Secret', subject: null, addedAt: stamp },
-                  ...members.map((member) => ({ ...member, subjectId: member.subject!.id })),
+                  ...members.map((member) => ({
+                    ...member,
+                    target: { family: 'subject', id: member.subject!.id },
+                    subjectId: member.subject!.id,
+                  })),
                 ],
                 next,
               })

@@ -162,7 +162,7 @@ test('admitted requests preserve exact revision and idempotency inputs, placemen
         'POST',
         '/v1/collections/collection/members',
         {},
-        JSON.stringify({ subjectId: 'subject', expectedVisibility: 'private' }),
+        JSON.stringify({ target: { family: 'subject', id: 'subject' }, expectedVisibility: 'private' }),
         JSON.stringify(idempotencyKey),
       ],
     ]);

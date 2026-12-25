@@ -4,10 +4,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { collectionSharedMemberAddress } from '../../subject/collection-return';
-import { subjectHref } from '../../subject/subject-href';
+import { copyCollectionMemberReference } from '../collection-member-details';
 import { CollectionReadMembers } from '../collection-reading';
-import { libraryTitleValue } from '../title';
-import { pageText } from '../../features/pages/shared';
 import type { SharedCollectionContext, SharedCollectionMember } from './guide-start-query';
 
 export function CollectionGuideStart({
@@ -92,12 +90,7 @@ export function CollectionGuideStart({
           : {})}
         returnSource={page}
         shareMembers={{ pageHref: collectionAddress, copy }}
-        onCopy={(member) => {
-          const subject = member.subject;
-          if (!subject) throw new Error('The shared Subject is unavailable');
-          const label = pageText(libraryTitleValue(subject.label), locale).text;
-          return copy(subjectHref({ id: subject.id, label }, locale).href);
-        }}
+        onCopy={copyCollectionMemberReference}
       />
     </div>
   );

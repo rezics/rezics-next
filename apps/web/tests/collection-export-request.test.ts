@@ -17,13 +17,15 @@ const context = { origin: 'https://rezics.com', locale: 'en' } as const;
 const request = new Request('https://rezics.com/collections/list');
 const members = ['one', 'two'].map((id) => ({
   id,
+  target: { family: 'subject', id: 'same-subject' },
+  subjectId: 'same-subject',
   note: `Note ${id}`,
   addedAt: '',
   subject: { id: 'same-subject', label: 'Book', type: 'schema:Book' },
 }));
-function native() {
+function native(initial: unknown[] = members) {
   const calls: URL[] = [];
-  const state = { denyAt: Infinity, next: null as string | null, revision: 1, members };
+  const state = { denyAt: Infinity, next: null as string | null, revision: 1, members: initial };
   const client = createKernelClient('https://kernel.test', {
     fetch: async (input, init) => {
       const url = new URL(new Request(input, init).url);
@@ -96,15 +98,47 @@ test('native completion revalidates FULL reads and retains occurrence notes, dup
   ).toBe(true);
 });
 
+test('export follows the current Post route for each occurrence and refuses a withdrawn reply', async () => {
+  const target = { family: 'post', id: '01a17a3b-09b4-77c2-ab59-12340efeb733' };
+  const threadId = '01a17a3b-09b4-77bf-a24b-1234ebeab5b2';
+  const replies = members.map(({ id, note, addedAt }) => ({
+    id,
+    note,
+    addedAt,
+    target,
+    subjectId: null,
+    resource: { ...target, threadId, title: 'Discussion' },
+  }));
+  const source = native([members[0], ...replies.map((item) => ({ ...item, id: 'reply-' + item.id }))]);
+  const capture = captureCollectionExport(await source.page())!;
+  const result = await loadCollectionExport(source.client, request, {}, capture, context);
+  if (result.state !== 'complete') throw new Error('Expected a mixed export');
+  const items = JSON.parse(result.file.text).itemListElement;
+  const url = `https://rezics.com/en/threads/${threadId}?post=${target.id}#post-${target.id}`;
+  expect(items.slice(1)).toMatchObject([
+    { identifier: 'reply-one', description: 'Note one', url },
+    { identifier: 'reply-two', description: 'Note two', url },
+  ]);
+  source.state.members = [members[0]];
+  expect(await loadCollectionExport(source.client, request, {}, capture, context)).toEqual({ state: 'changed' });
+});
+
 test('Markdown checklist uses terminal public Edition links in occurrence order with literal titles', async () => {
   const source = native();
   const first = {
     ...members[0]!,
+    target: { family: 'subject', id: 'edition-first' },
+    subjectId: 'edition-first',
     subject: { id: 'edition-first', label: 'Ed. [2] *hard*\nNext', type: 'schema:Book' },
   };
   source.state.members = [
     first,
-    { ...members[1]!, subject: { id: 'edition-other', label: 'Other', type: 'schema:Book' } },
+    {
+      ...members[1]!,
+      target: { family: 'subject', id: 'edition-other' },
+      subjectId: 'edition-other',
+      subject: { id: 'edition-other', label: 'Other', type: 'schema:Book' },
+    },
     { ...first, id: 'repeat' },
   ];
   const page = await source.page();
@@ -145,7 +179,12 @@ test('saved public ItemList and Markdown Edition links recover the current local
   const id = '0193c000-0000-7000-8000-000000000001';
   const locale = 'fr';
   const subject = { id, label: 'Reviews', type: 'bf:Instance' };
-  source.state.members = members.map((member) => ({ ...member, subject }));
+  source.state.members = members.map((member) => ({
+    ...member,
+    target: { family: 'subject', id },
+    subjectId: id,
+    subject,
+  }));
   const capture = captureCollectionExport(await source.page())!;
   const exportContext = { ...context, locale } as const;
   const itemList = await loadCollectionExport(source.client, request, {}, capture, exportContext);

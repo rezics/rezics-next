@@ -66,7 +66,15 @@ function outcome(
   state: BulkLibraryRemovalTargetOutcome['state'],
   reason: BulkLibraryRemovalTargetOutcome['reason'] = null,
 ): BulkLibraryRemovalTargetOutcome {
-  return { ordinal: String(ordinal), subjectId, memberId: null, state, reason, resultingMemberId: null };
+  return {
+    ordinal: String(ordinal),
+    target: { family: 'subject', id: subjectId },
+    subjectId,
+    memberId: null,
+    state,
+    reason,
+    resultingMemberId: null,
+  };
 }
 
 test('previews the exact loaded subjects and binds review to revision and incarnation', () => {

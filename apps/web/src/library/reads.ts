@@ -1,3 +1,4 @@
+import type { CollectionMembership, ResourceSummary } from '@rezics/operations/resource';
 import type { KernelClient } from '@rezics/client';
 import type { CoverSummary } from '@rezics/ui/cover';
 import { notFound } from '@tanstack/react-router';
@@ -43,6 +44,8 @@ export type CollectionViewerFacts = NonNullable<NativeMemberPage['viewerFacts']>
 export type CollectionMember = {
   facts?: Extract<Extract<NativeMembers, { members: unknown[] }>['members'][number], { id: string }>['facts'];
   id: string;
+  /** A live non-catalogue resource. Subject rows use their full native projection. */
+  resource?: ResourceSummary;
   /** Original admitted subject identity used by the native private row projection. */
   subjectId?: string;
   note: string | null;
@@ -54,7 +57,7 @@ export type CollectionPageData = {
   id: string;
   title: string;
   description: string | null;
-  memberCount: number;
+  memberCount: number | null;
   updatedAt: string;
   curator: LibraryAccount | null;
   visibility: CollectionVisibility | null;
@@ -79,18 +82,36 @@ type RawCollection = {
   title: string;
   description: string | null;
   visibility: CollectionVisibility;
-  memberCount: number;
+  memberCount: number | null;
   updatedAt: string;
   curator?: RawAccount | null;
 };
-type RawMember = {
-  id: string;
-  subjectId?: string;
-  note: string | null;
-  addedAt: string;
+export type RawMember = CollectionMembership & {
   facts?: CollectionMember['facts'];
   subject?: RawSubject | null;
 };
+
+/** Keep the occurrence even when the owner's source has been withheld. */
+export function collectionMemberOf(member: RawMember): CollectionMember {
+  const { id, addedAt, note, target, resource, subjectId } = member;
+  const subject = target?.family === 'subject' && target.id === subjectId ? subjectOf(member.subject) : null;
+  return {
+    id,
+    addedAt,
+    note,
+    subject,
+    ...(subject && subjectId ? { subjectId } : {}),
+    ...(subject && member.facts !== undefined ? { facts: member.facts } : {}),
+    ...(resource &&
+    resource.family !== 'subject' &&
+    resource.family === target?.family &&
+    resource.id === target.id &&
+    (resource.family !== 'post' || resource.threadId)
+      ? { resource }
+      : {}),
+  };
+}
+
 type RawMemberPage = { members: RawMember[]; next: string | null; viewerFacts?: CollectionViewerFacts };
 
 export class StaleCursorError extends Error {
@@ -172,6 +193,7 @@ async function readCollection(client: KernelClient, id: string): Promise<RawColl
   const result = await client.collections({ collectionId: id }).get({ query: libraryFullQuery() });
   const { collection } = readLibraryResult(result);
   // Dynamic membership uses collection-load's dedicated reader and has no curated count or timestamp.
+  if ('builtinKind' in collection) throw notFound();
   if (!('memberCount' in collection)) throw new Error('Dynamic collection requires dynamic membership reads');
   return collection;
 }
@@ -197,14 +219,7 @@ function present(identity: SessionIdentity, collection: RawCollection, members: 
     updatedAt: collection.updatedAt,
     curator: accountOf(collection.curator),
     visibility: owner ? collection.visibility : null,
-    members: members.members.map((member) => ({
-      id: member.id,
-      ...(member.subject && member.subjectId ? { subjectId: member.subjectId } : {}),
-      note: member.note,
-      addedAt: member.addedAt,
-      subject: subjectOf(member.subject),
-      ...(member.subject && member.facts !== undefined ? { facts: member.facts } : {}),
-    })),
+    members: members.members.map(collectionMemberOf).filter((member) => owner || member.subject || member.resource),
     ...(members.viewerFacts ? { viewerFacts: members.viewerFacts } : {}),
     next: members.next,
   };

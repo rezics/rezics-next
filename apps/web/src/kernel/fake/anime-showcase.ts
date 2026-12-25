@@ -861,6 +861,7 @@ export const routes: FakeRoute[] = [
         members: [
           {
             id: animeId(subject === animeSpecial.id ? 910 : 900),
+            target: { family: 'subject', id: subject },
             subjectId: subject,
             note:
               subject === animeSpecial.id

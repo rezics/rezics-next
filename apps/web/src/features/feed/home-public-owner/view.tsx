@@ -32,7 +32,10 @@ export function HomeCollectionPreview({ item, locale }: { item: FeedItem; locale
   const { preview } = item.summary.card;
   if (!href || preview.state !== 'available' || !preview.members.length) return null;
   // A Collection's chosen presentation does not constrain its members.
-  const mixed = preview.members.some(({ subject }) => subject.type !== preview.members[0]!.subject.type);
+  const first = preview.members[0]!;
+  const mixed = preview.members.some(
+    (member) => 'resource' in member || 'resource' in first || member.subject.type !== first.subject.type,
+  );
   const choices = mixed ? collectionPresentationChoices(locale) : [];
   return (
     <CollectionPreview

@@ -64,6 +64,7 @@ function operation(action: BulkOperation['action'] = 'remove_from_library', targ
 function outcome(ordinal: string, subjectId: string, deletion: BulkUndoOutcome['deletion'] = receipt): BulkUndoOutcome {
   return {
     ordinal,
+    target: { family: 'subject' as const, id: subjectId },
     subjectId,
     memberId: null,
     resultingMemberId: null,

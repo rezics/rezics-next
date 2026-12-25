@@ -55,6 +55,7 @@ const outcome = (
   reason: BulkLibraryRemovalTargetOutcome['reason'] = null,
 ): BulkLibraryRemovalTargetOutcome => ({
   ordinal: String(ordinal),
+  target: { family: 'subject' as const, id: subjectId },
   subjectId,
   memberId: null,
   state,

@@ -14,7 +14,7 @@ type ReadyCollection = Collection & Required<Pick<Collection, 'previewMembers' |
 type PreviewMember = ReadyCollection['previewMembers'][number];
 
 export function previewMember(subject = subjectSummary()): PreviewMember {
-  return { subjectId: subject.id, subject: structuredClone(subject) };
+  return { target: { family: 'subject', id: subject.id }, subjectId: subject.id, subject: structuredClone(subject) };
 }
 
 export function nativeCollection({
@@ -60,9 +60,12 @@ export function mineCollection(native = nativeCollection()): MineCollection {
     curator: native.curator ? { ...native.curator } : null,
     membershipKind: native.membershipKind,
     visibility: native.visibility,
-    memberCount: native.memberCount,
+    ...(native.memberCount === null ? {} : { memberCount: native.memberCount }),
     updatedAt: native.updatedAt,
-    preview: { state: 'loaded', members: native.previewMembers.map(({ subject }) => librarySubject(subject)) },
+    preview: {
+      state: 'loaded',
+      members: native.previewMembers.map(({ subject, resource }) => (subject ? librarySubject(subject) : resource!)),
+    },
   };
 }
 

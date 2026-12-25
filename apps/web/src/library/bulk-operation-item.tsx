@@ -1,3 +1,4 @@
+import { resourceKindLabel } from '../shell/resource-href';
 import { m } from '../paraglide/messages.js';
 import type { LibraryBulkOutcome } from './bulk-operation-recovery';
 
@@ -83,7 +84,8 @@ export function OperationItem({
       </summary>
       <div className="space-y-1 pb-3 pl-4 text-muted-foreground">
         <p>
-          {m.draft_preview_subject_id()} <code>{outcome.subjectId}</code>
+          {outcome.subjectId ? m.draft_preview_subject_id() : resourceKindLabel(outcome.target)}{' '}
+          <code>{outcome.target.id}</code>
         </p>
         {outcome.memberId && <p>{m.bulk_operation_member({ id: outcome.memberId })}</p>}
         <p>

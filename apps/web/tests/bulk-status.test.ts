@@ -115,6 +115,7 @@ test('an uncertain confirmation reuses the retained sender, headers, body, and i
 test('authoritative conflicts and skips stay separate from applied targets', () => {
   const outcome = (ordinal: number, subjectId: string, state: BulkStatusTargetOutcome['state']) => ({
     ordinal: String(ordinal),
+    target: { family: 'subject' as const, id: subjectId },
     subjectId,
     memberId: null,
     state,

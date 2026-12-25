@@ -1,3 +1,4 @@
+import { resourceKindLabel } from '../shell/resource-href';
 import { m } from '../paraglide/messages.js';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -16,9 +17,15 @@ export function BulkOccurrenceRemoveReview({ capture }: { capture: BulkOccurrenc
       <p className="break-all text-sm text-muted-foreground">{capture.source.id}</p>
       <p>{m.library_bulk_occurrence_remove_selection({ count: capture.targets.length })}</p>
       <ol className="space-y-2">
-        {capture.targets.map((target) => (
-          <li key={target.memberId} className="break-all text-sm">
-            {m.library_bulk_occurrence_remove_target({ memberId: target.memberId, subjectId: target.subjectId })}
+        {capture.targets.map(({ memberId, target }) => (
+          <li key={memberId} className="break-all text-sm">
+            {target.family === 'subject' ? (
+              m.library_bulk_occurrence_remove_target({ memberId, subjectId: target.id })
+            ) : (
+              <>
+                {m.bulk_operation_member({ id: memberId })} · {resourceKindLabel(target)} <code>{target.id}</code>
+              </>
+            )}
           </li>
         ))}
       </ol>
@@ -81,7 +88,13 @@ export function BulkOccurrenceRemoveJourneyControls({
       {state.phase === 'preview_uncertain' ? (
         <div className="space-y-2">
           <p role="status">{m.library_bulk_occurrence_remove_preview_uncertain()}</p>
-          <Button className="ui-control" type="button" variant="outline" disabled={!canWrite || busy} onClick={onRetryPreview}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={!canWrite || busy}
+            onClick={onRetryPreview}
+          >
             {m.library_bulk_occurrence_remove_retry_preview()}
           </Button>
         </div>
@@ -89,7 +102,13 @@ export function BulkOccurrenceRemoveJourneyControls({
       {state.phase === 'previewed' ? (
         <div className="space-y-2">
           <p role="status">{m.library_bulk_occurrence_remove_preview_ready()}</p>
-          <Button className="ui-control" type="button" variant="destructive" disabled={!canWrite || busy} onClick={onConfirm}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="destructive"
+            disabled={!canWrite || busy}
+            onClick={onConfirm}
+          >
             {m.library_bulk_occurrence_remove_confirm()}
           </Button>
         </div>
@@ -98,7 +117,13 @@ export function BulkOccurrenceRemoveJourneyControls({
       {state.phase === 'confirmation_uncertain' ? (
         <div className="space-y-2">
           <p role="status">{m.library_bulk_occurrence_remove_confirmation_uncertain()}</p>
-          <Button className="ui-control" type="button" variant="outline" disabled={!canWrite || busy} onClick={onRetryConfirm}>
+          <Button
+            className="ui-control"
+            type="button"
+            variant="outline"
+            disabled={!canWrite || busy}
+            onClick={onRetryConfirm}
+          >
             {m.library_bulk_occurrence_remove_retry_confirmation()}
           </Button>
         </div>
@@ -129,7 +154,7 @@ export function BulkOccurrenceRemoveJourneyControls({
               <li key={outcome.ordinal} className="break-all text-sm">
                 {outcome.memberId ? <code>{outcome.memberId}</code> : <span>#{outcome.ordinal}</span>}
                 {' · '}
-                <code>{outcome.subjectId}</code>
+                <code>{outcome.target.id}</code>
                 {' · '}
                 <span>{resultLabel(outcome)}</span>
               </li>
@@ -137,7 +162,13 @@ export function BulkOccurrenceRemoveJourneyControls({
           </ol>
           {outcomes.length === 0 ? <p>{m.library_bulk_recovery_empty()}</p> : null}
           {next ? (
-            <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={() => onReadMore(next)}>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => onReadMore(next)}
+            >
               {m.library_bulk_occurrence_remove_read_more()}
             </Button>
           ) : null}

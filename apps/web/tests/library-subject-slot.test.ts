@@ -195,7 +195,18 @@ const fake = Bun.serve({
     if (memberCollection && request.method === 'POST') {
       if (memberCollection === fullShelfId) return json(problem(409, 'collection_full'), 409);
       members.add(memberCollection);
-      return json({ member: { id: randomUUID(), subjectId, note: null, addedAt: stamp } }, 201);
+      return json(
+        {
+          member: {
+            id: randomUUID(),
+            target: { family: 'subject', id: subjectId },
+            subjectId,
+            note: null,
+            addedAt: stamp,
+          },
+        },
+        201,
+      );
     }
     if (url.pathname === `/v1/subjects/${subjectId}/collections` && request.method === 'GET')
       return json({
@@ -527,7 +538,7 @@ test(
         (call) => call.method === 'POST' && call.path.endsWith(`/collections/${shelfId}/members`),
       )!;
       expect(write.key).toMatch(/^"[0-9a-f-]{36}"$/i);
-      expect(write.body).toEqual({ subjectId, expectedVisibility: 'private' });
+      expect(write.body).toEqual({ target: { family: 'subject', id: subjectId }, expectedVisibility: 'private' });
       await menu.getByRole('button', { name: /^Inspect full shelf$/i }).click();
       await menu.getByRole('button', { name: 'Choose this collection', exact: true }).click();
       await menu.getByRole('button', { name: 'Add to this collection', exact: true }).click();

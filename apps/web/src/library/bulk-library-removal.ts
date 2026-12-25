@@ -29,7 +29,9 @@ export type BulkLibraryRemovalCandidate = Pick<
 type KernelRoutes = Kernel['~Routes']['v1'];
 type OperationRoute = KernelRoutes['libraryOperations'][':operationId'];
 export type BulkLibraryRemovalOperation = OperationRoute['get']['response'][200]['operation'];
-export type BulkLibraryRemovalTargetOutcome = OperationRoute['outcomes']['get']['response'][200]['outcomes'][number];
+export type BulkLibraryRemovalTargetOutcome = OperationRoute['outcomes']['get']['response'][200]['outcomes'][number] & {
+  subjectId: string;
+};
 export type BulkLibraryRemovalOutcomes = OperationRoute['outcomes']['get']['response'][200];
 export type BulkLibraryRemovalReadResult = Readonly<{
   operation: BulkLibraryRemovalOperation;
@@ -253,7 +255,10 @@ const readNativeBulkLibraryRemoval = createServerFn({ method: 'GET', strict: fal
           fetch: { cache: 'no-store', redirect: 'manual' },
         }),
       );
-      outcomes.push(...page.outcomes);
+      for (const outcome of page.outcomes) {
+        if (!outcome.subjectId) throw new Error('Expected a Subject outcome');
+        outcomes.push({ ...outcome, subjectId: outcome.subjectId });
+      }
       cursor = page.next;
       if (!cursor || seen.has(cursor)) break;
       seen.add(cursor);

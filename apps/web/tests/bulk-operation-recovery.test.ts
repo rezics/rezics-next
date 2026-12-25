@@ -46,6 +46,7 @@ const operation: BulkOperation = {
 };
 const outcome = {
   ordinal: '0',
+  target: { family: 'subject' as const, id: 'committed' },
   subjectId: 'committed',
   memberId: null,
   state: 'applied',

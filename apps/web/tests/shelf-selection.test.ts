@@ -31,9 +31,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     'library_operation.outcomes',
   ];
   let signedIn = true;
-  let sessionReads = 0;
   const credential = async () => {
-    sessionReads++;
     return signedIn
       ? { status: 'active', subject: id(700), accessToken: 'owner-token', csrfToken }
       : { status: 'absent' };
@@ -151,6 +149,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
     ['failed', 'dependency_unavailable'],
   ].map(([state, reason], index) => ({
     ordinal: String(index),
+    target: { family: 'subject' as const, id: id(index + 1) },
     subjectId: id(index + 1),
     memberId: null,
     state,
@@ -246,13 +245,7 @@ test('the selected shelf reviews a persisted native status operation, confirms i
   const render = async () => {
     await act(async () => {
       refreshView?.();
-      root.render(
-        createElement(
-          StrictMode,
-          null,
-          application.render(createElement(RouterProvider, { router })),
-        ),
-      );
+      root.render(createElement(StrictMode, null, application.render(createElement(RouterProvider, { router }))));
     });
   };
   const button = (text: string) =>

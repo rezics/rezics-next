@@ -184,6 +184,7 @@ test('changed predicates/status retire review; uncertain confirmation and paged 
         outcomes: [
           {
             ordinal: '0',
+            target: { family: 'subject' as const, id: 'changed' },
             subjectId: 'changed',
             memberId: null,
             state: 'conflict',

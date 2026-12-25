@@ -1,3 +1,4 @@
+import { memberType } from './collection-resource';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -35,7 +36,7 @@ export function CollectionMemberFinder({
   const fold = (value: string) => value.normalize().toLocaleLowerCase(locale);
   const needle = fold(query.trim());
   const numbered = /^#\s*(\d+)$/.exec(needle)?.[1];
-  const hasNotes = items.some(({ member }) => member.subject && member.note?.trim());
+  const hasNotes = items.some(({ member }) => (member.subject || member.resource) && member.note?.trim());
   const label = hasNotes ? m.rw_collections_query() : m.rw_collections_edit_query();
   const opener = useRef<HTMLElement | null>(null);
   const preset = useMemo(
@@ -65,9 +66,9 @@ export function CollectionMemberFinder({
     () =>
       open
         ? items.map(({ title, position, member }, index) => {
-            const note = member.subject ? member.note : null;
+            const note = member.subject || member.resource ? member.note : null;
             const facts = collectionComparisonFacts(member, listPresentations, comparisonDefinitions, locale);
-            const details = [member.subject?.typeLabel, ...facts.map(({ text }) => text)].filter(
+            const details = [memberType(member)?.label, ...facts.map(({ text }) => text)].filter(
               (value): value is string => !!value,
             );
             return { title, position, index, note, details };

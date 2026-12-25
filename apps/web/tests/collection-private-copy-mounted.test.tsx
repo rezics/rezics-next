@@ -42,7 +42,7 @@ mock.module('../src/library/collection-private-copy-server', () => ({
       state: 'ready',
       preview: {
         source,
-        members: [members[0]!, members[2]!].map(({ id }) => ({ id, subjectId: subject.id })),
+        members: [members[0]!, members[2]!].map(({ id }) => ({ id, target: { family: 'subject', id: subject.id } })),
         previewSha256: digest,
       },
       credential: 'original-sealed-bearer',

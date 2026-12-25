@@ -31,6 +31,7 @@ export async function loadCollectionDestination(
     collection.id !== id ||
     collection.curatorAccountId !== viewer ||
     collection.membershipKind !== 'curated' ||
+    'builtinKind' in collection ||
     (visibility !== undefined && collection.visibility !== visibility) ||
     !Number.isSafeInteger(collection.revision) ||
     collection.revision < 1

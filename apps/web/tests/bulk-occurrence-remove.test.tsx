@@ -61,6 +61,7 @@ const operation = (phase: BulkStatusOperation['phase'] = 'preview'): BulkStatusO
 function outcome(overrides: Partial<BulkUndoOutcome> = {}): BulkUndoOutcome {
   return {
     ordinal: '0',
+    target: { family: 'subject', id: members.members[0]!.subjectId },
     subjectId: members.members[0]!.subjectId,
     memberId: members.members[0]!.id,
     state: 'applied',
@@ -94,8 +95,8 @@ test('captures two selected occurrences of one Subject, retaining source and sel
   expect(JSON.stringify(loaded)).toBe(before);
   if (!capture.ok) throw new Error('Expected an exact occurrence capture');
   expect(capture.targets).toEqual([
-    { memberId: second.id, subjectId: first.subject.id },
-    { memberId: first.id, subjectId: first.subject.id },
+    { memberId: second.id, target: first.target },
+    { memberId: first.id, target: first.target },
   ]);
   const review = renderToStaticMarkup(<BulkOccurrenceRemoveReview capture={capture} />);
   expect(review).toContain(first.id);
@@ -312,12 +313,33 @@ test('stored outcomes show removed, changed, missing and failed targets inline',
   expect(view).toContain('Failed');
 });
 
+test('a receipt for a repeated reply is bound to both its selected occurrence and its resource family', () => {
+  const first = members.members[0]!,
+    second = members.members[1]!;
+  const target = { family: 'post' as const, id: first.subjectId };
+  const rows = [first, second].map(({ id }) => ({ id, subject: null, resource: { ...target, title: 'Discussion' } }));
+  const capture = captureBulkOccurrenceRemove(collection.collection, rows, new Set([second.id]));
+  if (!capture.ok) throw new Error('Expected a selected reply');
+  const result = outcome({
+    memberId: second.id,
+    subjectId: null,
+    target,
+    memberDeletion: { deletionId: first.id, revision: 2, purgeAfter: '2099-11-03T00:00:00.000Z' },
+  });
+  expect(bulkOccurrenceRemoveUndoReceipt(capture, operation(), result)?.memberId).toBe(second.id);
+  expect(bulkOccurrenceRemoveUndoReceipt(capture, operation(), { ...result, memberId: first.id })).toBeUndefined();
+  expect(
+    bulkOccurrenceRemoveUndoReceipt(capture, operation(), { ...result, target: { ...target, family: 'thread' } }),
+  ).toBeUndefined();
+});
+
 test('Undo requires an applied selected occurrence and its original unexpired native receipt', () => {
   const capture = captureSelection();
   const first = capture.targets[0]!;
   const native = outcome({
     memberId: first.memberId,
-    subjectId: first.subjectId,
+    subjectId: first.target.id,
+    target: first.target,
     memberDeletion: {
       deletionId: '0192f3a0-6c1e-7b2a-9d4e-000000000099',
       revision: 7,
@@ -399,6 +421,7 @@ test('the existing native result decoder preserves an installed member deletion 
   };
   const wireOutcome = {
     ordinal: '0',
+    target: { family: 'subject', id: members.members[0]!.subjectId },
     subjectId: members.members[0]!.subjectId,
     memberId: members.members[0]!.id,
     state: 'applied' as const,

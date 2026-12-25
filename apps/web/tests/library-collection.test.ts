@@ -28,7 +28,14 @@ const owner = { id: 'alice', handle: 'ada', displayName: 'Ada Lovelace' };
 type Visibility = 'private' | 'unlisted' | 'public';
 type Subject = { id: string; label: string; type: string } | null;
 type Curator = { id: string; handle: string | null; displayName: string | null } | null;
-type Member = { id: string; subjectId: string; note: string | null; addedAt: string; subject: Subject };
+type Member = {
+  id: string;
+  target: { family: 'subject'; id: string } | null;
+  subjectId: string | null;
+  note: string | null;
+  addedAt: string;
+  subject: Subject;
+};
 type Shelf = {
   id: string;
   curatorAccountId: string | null;
@@ -49,7 +56,14 @@ type Shelf = {
 };
 
 function member(n: number, subject: Subject, note: string | null, subjectId = subject?.id ?? hiddenSubjectId): Member {
-  return { id: id(3000 + n), subjectId, note, addedAt: stamp, subject };
+  return {
+    id: id(3000 + n),
+    target: subject ? { family: 'subject', id: subjectId } : null,
+    subjectId: subject ? subjectId : null,
+    note,
+    addedAt: stamp,
+    subject,
+  };
 }
 function shelf(
   n: number,

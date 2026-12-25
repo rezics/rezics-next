@@ -76,6 +76,7 @@ test('collection page stays within its bound as its member page grows', async ()
             return Response.json({
               members: Array.from({ length: size }, (_, index) => ({
                 id: `member-${index}`,
+                target: { family: 'subject', id: `subject-${index}` },
                 subjectId: `subject-${index}`,
                 note: `note-${index}`,
                 addedAt: stamp,

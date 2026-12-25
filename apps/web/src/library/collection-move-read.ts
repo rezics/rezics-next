@@ -1,3 +1,5 @@
+import type { ResourceSummary } from '@rezics/operations/resource';
+import { memberTitle } from './collection-resource';
 import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
@@ -36,12 +38,20 @@ function memberPageInput(input: MemberPageInput): MemberPageInput {
 }
 
 function projectMembers(page: {
-  members: readonly { id?: unknown; subject?: { id?: string; label?: unknown } | null }[];
+  members: readonly {
+    id?: unknown;
+    resource?: ResourceSummary | null;
+    subject?: { id?: string; label?: unknown } | null;
+  }[];
   next?: unknown;
 }): MovePlacements {
   return {
     members: page.members.flatMap((member) => {
-      if (typeof member.id !== 'string' || !member.subject) return [];
+      if (typeof member.id !== 'string') return [];
+      if (!member.subject)
+        return member.resource
+          ? [{ id: member.id, title: memberTitle({ subject: null, resource: member.resource }) }]
+          : [];
       const label = member.subject.label;
       return [
         {
@@ -82,7 +92,9 @@ export async function loadMoveChoices(
   );
   return {
     collections: page.collections.flatMap((collection) =>
-      collection.membershipKind === 'curated' ? [{ id: collection.id, title: collection.title ?? collection.id }] : [],
+      collection.membershipKind === 'curated' && !('builtinKind' in collection)
+        ? [{ id: collection.id, title: collection.title ?? collection.id }]
+        : [],
     ),
     next: frontier(page.next),
   };
@@ -128,6 +140,7 @@ export async function loadMovePlacements(
   if (
     collection.curatorAccountId !== owner ||
     collection.membershipKind !== 'curated' ||
+    'builtinKind' in collection ||
     collection.revision !== pageInput.revision
   )
     throw new Error('Move destination changed');

@@ -105,6 +105,7 @@ export const routes: FakeRoute[] = [
       const pending = operation.phase === 'preview';
       const outcomes = subjects.map((subjectId, i): BulkOutcomes['outcomes'][number] => ({
         ordinal: String(i),
+        target: { family: 'subject' as const, id: subjectId },
         subjectId,
         memberId: null,
         resultingMemberId: null,

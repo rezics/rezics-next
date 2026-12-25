@@ -293,7 +293,7 @@ export async function addCollectionMemberRecord(
     };
     const result = await client.collections({ collectionId: input.collectionId }).members.post(
       {
-        subjectId: input.subjectId,
+        target: { family: 'subject', id: input.subjectId },
         ...(expectedVisibility ? { expectedVisibility } : {}),
         ...(input.note === null ? {} : { note: input.note }),
       },

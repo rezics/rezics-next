@@ -196,6 +196,7 @@ test('result reads keep native per-target skips, capacity and denial on the orig
   const native = operation(3);
   const outcomes = (['no_effect', 'failed', 'denied'] as const).map((state, index) => ({
     ordinal: String(index),
+    target: { family: 'subject' as const, id: members.members[index]!.subjectId },
     subjectId: members.members[index]!.subjectId,
     memberId: null,
     state,

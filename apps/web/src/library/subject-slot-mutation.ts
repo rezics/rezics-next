@@ -80,7 +80,10 @@ export async function applySubjectLibraryMutation(
     const authorization = await prepareExpectedReader(request, sessionEnv, input);
     if (!authorization) return { result: 'unavailable' };
     const client = kernelClient();
-    const body = { subjectId: input.subjectId, expectedVisibility: input.expectedVisibility };
+    const body = {
+      target: { family: 'subject' as const, id: input.subjectId },
+      expectedVisibility: input.expectedVisibility,
+    };
     const added = await client.collections({ collectionId: input.collectionId }).members.post(body, {
       headers: kernelHeaders(authorization, input.idempotencyKey),
       fetch: { cache: 'no-store', redirect: 'manual' },

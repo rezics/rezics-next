@@ -81,6 +81,7 @@ function page(cursor?: string) {
       ? []
       : Array.from({ length: 20 }, (_, index) => ({
           ordinal: `${cursor ?? 'first'}-${index}`,
+          target: { family: 'subject' as const, id: `subject-${cursor ?? 'first'}-${index}` },
           subjectId: `subject-${cursor ?? 'first'}-${index}`,
           memberId: null,
           state: changed ? 'applied' : 'pending',

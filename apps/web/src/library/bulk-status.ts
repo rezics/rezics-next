@@ -44,7 +44,9 @@ type NativePreviewRequest = KernelRoutes['libraryOperations']['post']['body'];
 export type BulkStatusOperation =
   KernelRoutes['libraryOperations'][':operationId']['get']['response'][200]['operation'];
 export type BulkStatusTargetOutcome =
-  KernelRoutes['libraryOperations'][':operationId']['outcomes']['get']['response'][200]['outcomes'][number];
+  KernelRoutes['libraryOperations'][':operationId']['outcomes']['get']['response'][200]['outcomes'][number] & {
+    subjectId: string;
+  };
 
 export type BulkStatusPreviewCall = Readonly<{
   body: string;
@@ -236,7 +238,10 @@ const readNativeBulkStatus = createServerFn({ method: 'GET', strict: false })
       const page = responseData(
         await client.libraryOperations({ operationId: data.operationId }).outcomes.get({ query }),
       );
-      outcomes.push(...page.outcomes);
+      for (const outcome of page.outcomes) {
+        if (!outcome.subjectId) throw new Error('Expected a Subject outcome');
+        outcomes.push({ ...outcome, subjectId: outcome.subjectId });
+      }
       cursor = page.next;
       if (!cursor || seen.has(cursor)) break;
       seen.add(cursor);

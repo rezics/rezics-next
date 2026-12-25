@@ -381,6 +381,7 @@ function statusResponses(loseConfirmation = false) {
     ] as const
   ).map(([state, reason], index) => ({
     ordinal: String(index),
+    target: { family: 'subject' as const, id: selectionId(index + 1) },
     subjectId: selectionId(index + 1),
     memberId: null,
     resultingMemberId: null,

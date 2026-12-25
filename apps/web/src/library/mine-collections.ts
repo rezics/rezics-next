@@ -1,9 +1,10 @@
+import type { ResourceSummary } from '@rezics/operations/resource';
 import { admitMineCollectionsAddress, type MineCollectionsAddressError } from './mine-collections-address';
 import { collectionPresentationOf, type CollectionPresentationData } from './collection-presentation';
 import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
-import { LIBRARY_PAGE_LIMIT, libraryLabel, libraryListQuery, readLibraryResult, StaleCursorError } from './reads';
+import { LIBRARY_PAGE_LIMIT, subjectOf, libraryListQuery, readLibraryResult, StaleCursorError } from './reads';
 import type { LibraryAccount, CollectionVisibility, LibrarySubject } from './reads';
 import { isPlatformClosedError } from '../session/reading-policy';
 import { COLLECTION_PREVIEW_PAGE_LIMIT, type CollectionPreview } from './collection-preview';
@@ -17,7 +18,7 @@ type CollectionReadWithSavedQueryCapability = CollectionRead & { savedQueryCapab
 export type MineCollectionPreview =
   | { state: 'unavailable' }
   | { state: 'preparing' }
-  | { state: 'loaded'; members: readonly LibrarySubject[]; emptyConfirmed?: true };
+  | { state: 'loaded'; members: readonly (LibrarySubject | ResourceSummary)[]; emptyConfirmed?: true };
 
 export type MineCollection = CollectionPresentationData & {
   id: string;
@@ -91,25 +92,21 @@ async function readPage(
   }
 }
 
-/** Missing native fields stay unavailable until the producer and generated client are integrated. */
+/** A directory read may omit previews. Only an explicit ready result confirms an empty preview. */
 function previewOf(collection: Partial<CollectionPreview>): MineCollectionPreview {
   if (collection.previewStatus === 'pending') return { state: 'preparing' };
   if (collection.previewStatus !== 'ready' || !collection.previewMembers) return { state: 'unavailable' };
   return {
     state: 'loaded',
     ...(collection.previewMembers.length === 0 ? { emptyConfirmed: true } : {}),
-    members: collection.previewMembers.map(({ subject }) => ({
-      id: subject.id,
-      type: subject.type,
-      types: subject.types,
-      label: libraryLabel(subject.label, subject.id),
-      ...(subject.label ? { labelLanguage: subject.label.language } : {}),
-      cover: subject.cover,
-    })),
+    members: collection.previewMembers.flatMap<LibrarySubject | ResourceSummary>(({ subject, resource }) => {
+      const entry = subjectOf(subject) ?? resource;
+      return entry ? [entry] : [];
+    }),
   };
 }
 
-function present(collection: RawCollection & Partial<CollectionPreview>): MineCollection {
+function present(collection: RawCollection): MineCollection {
   const membershipKind: unknown = 'membershipKind' in collection ? collection.membershipKind : undefined;
   const builtinKind = 'builtinKind' in collection ? collection.builtinKind : undefined;
   const labels = 'builtinLabels' in collection ? collection.builtinLabels : undefined;
@@ -129,7 +126,9 @@ function present(collection: RawCollection & Partial<CollectionPreview>): MineCo
     ...(typeof builtinKind === 'string' ? { builtinKind } : {}),
     ...(builtinLabels ? { builtinLabels } : {}),
     visibility: collection.visibility,
-    ...('memberCount' in collection ? { memberCount: collection.memberCount } : {}),
+    ...('memberCount' in collection && typeof collection.memberCount === 'number'
+      ? { memberCount: collection.memberCount }
+      : {}),
     ...('updatedAt' in collection ? { updatedAt: collection.updatedAt } : {}),
     preview: previewOf(collection),
     curator: collection.curator

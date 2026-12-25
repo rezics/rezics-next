@@ -2,8 +2,8 @@
 
 The Collection editor moves selected curated occurrences through its existing native atomic transfer command. The
 chooser only captures a currently owned destination revision and, when selected, one disclosed occurrence ID as its
-`after` anchor. Subject identity is not used as an occurrence identity; repeated Subjects remain separate rows and
-separate transfer operands.
+`after` anchor. Each appearance of a resource has its own occurrence ID, note and position. Repeated appearances
+remain separate transfer operands.
 
 ## Bounded browsing
 
@@ -37,7 +37,7 @@ whole catalogue. The native command's indexed work, locks, capacity admission an
 
 ## Capture, confirmation and recovery
 
-Choosing an anchor captures its occurrence ID and disclosed label separately from any Subject ID. The label may
+Choosing an anchor captures its occurrence ID and disclosed label separately from its resource identity. The label may
 remain visible while another placement page is read, but the page replacement does not reauthorize it. A new
 selection must use a currently disclosed row. A destination revision mismatch retires the placement and parent
 review choice; the person must reread the destination and choose again. Concealed, missing or removed anchors cannot
@@ -47,7 +47,7 @@ capacity and eligibility.
 Review shows the source Collection, selected occurrence IDs and count, destination title/revision, exact anchor or
 native start placement, and that one atomic native command moves all captured occurrences together. Confirmation
 preserves the source page revision and selected IDs, destination revision and anchor ID. `transferCollectionMembers`
-is the only writer: the browser does not loop through remove/add or deduplicate by Subject.
+moves the selected occurrences in a single request, including repeated resources.
 
 The command capture retains the original viewer's credential, sender, key and body. An unavailable response keeps the
 review and exact command for explicit retry; browsing is disabled and cannot retarget it. A definitive refusal keeps

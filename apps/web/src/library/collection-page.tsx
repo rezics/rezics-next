@@ -37,7 +37,7 @@ import {
 } from './collection-member-details';
 import { CollectionMemberFinder } from './collection-member-finder';
 import { ResourceMoreActions } from '../report/content-actions';
-import { CollectionSavedLinks } from '../favorites/collection-links';
+import { memberHref, memberTitle, memberTarget } from './collection-resource';
 import { useCollectionReadingView } from './collection-reading-view';
 import { savedQueryReturnTo } from './saved-query-management/return-to';
 import { ArrowLeftIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon, ChevronsLeftIcon } from 'lucide-react';
@@ -76,7 +76,6 @@ import {
   type CollectionAdmission,
   type CollectionOperation,
 } from './collection-current-admission';
-import { subjectHref } from '../subject/subject-href';
 import { collectionFindTarget } from '../subject/collection-return';
 import { pageText } from '../features/pages/shared';
 import { libraryTitleValue } from './title';
@@ -105,6 +104,7 @@ import {
   bulkOccurrenceRemoveRestoreAvailable,
   bulkOccurrenceRemoveUndoReceipt,
   captureBulkOccurrenceRemove,
+  selectedOccurrence,
   createBulkOccurrenceRemoveManifest,
 } from './bulk-occurrence-remove';
 import { BulkOccurrenceRemoveJourneyControls, BulkOccurrenceRemoveReview } from './bulk-occurrence-remove-review';
@@ -240,7 +240,7 @@ function collectionSnapshot(page: EditableCollectionPage) {
     page.coverMediaId,
     page.visibility,
     page.memberState,
-    page.members.map((member) => [member.id, member.note, member.subject?.id ?? null]),
+    page.members.map((member) => [member.id, member.note, memberTarget(member), member.resource?.threadId]),
   ]);
 }
 
@@ -372,17 +372,6 @@ function CollectionPageLifetime({
     origin: navigation.pinsOrigin,
   });
   const [hydrated, setHydrated] = useState(false);
-  // The curated read projects visibility only when viewer === curatorAccountId.
-  // Saved links use this identity independently of permission to edit the member list.
-  const linksOwner =
-    hydrated &&
-    page.visibility != null &&
-    page.provenance?.mode === 'session' &&
-    page.provenance.viewerId === viewerId &&
-    !page.provenance.logicalBuiltin &&
-    isCurrent()
-      ? viewerId
-      : null;
   const [members, setMembers] = useState(page.members);
   const [movedIds, setMovedIds] = useState<ReadonlySet<string>>(new Set());
   const [savedNoteIds, setSavedNoteIds] = useState<ReadonlySet<string>>(new Set());
@@ -582,9 +571,7 @@ function CollectionPageLifetime({
     const offers: CollectionRestoreOffer[] = [];
     for (const outcome of result.page.outcomes) {
       if (outcome.state !== 'applied' || !outcome.memberId) continue;
-      const target = capture.targets.find(
-        (selected) => selected.memberId === outcome.memberId && selected.subjectId === outcome.subjectId,
-      );
+      const target = selectedOccurrence(capture, outcome);
       if (!target) continue;
       removeIds.add(target.memberId);
       const receipt = bulkOccurrenceRemoveUndoReceipt(capture, result.operation, outcome);
@@ -711,7 +698,7 @@ function CollectionPageLifetime({
       const id = editedMember;
       if (
         id &&
-        refreshed.members.some((member) => member.id === id && member.subject) &&
+        refreshed.members.some((member) => member.id === id && (member.subject || member.resource)) &&
         (document.activeElement === document.body || document.activeElement === readingHeading.current)
       )
         returnToMember.current = id;
@@ -879,14 +866,14 @@ function CollectionPageLifetime({
       (boundaryRef.current !== null && boundaryRef.current.phase !== 'done')
     )
       return;
-    const index = members.findIndex((member) => member.id === memberId && member.subject !== null);
+    const index = members.findIndex((member) => member.id === memberId && (member.subject || member.resource));
     const member = members[index];
-    if (!member?.subject) return;
+    if (!member) return;
     const intent = Object.freeze({
       context: boundaryContext,
       placement,
       title: m.library_member_occurrence({
-        title: pageText(libraryTitleValue(member.subject.label), getLocale()).text,
+        title: memberTitle(member),
         position: index + 1,
       }),
       data: Object.freeze({
@@ -922,7 +909,7 @@ function CollectionPageLifetime({
         !admitsCollectionOperation(editable.viewerActions, 'collection:update', 'collection.update') ||
         (editable.memberState ?? 'ready') !== 'ready' ||
         editable.filterStatus ||
-        (memberId && !editable.members.some((member) => member.id === memberId && member.subject))
+        (memberId && !editable.members.some((member) => member.id === memberId && (member.subject || member.resource)))
       )
         throw new Error('Collection members are not ready');
       editorPage.current = editable;
@@ -1719,7 +1706,7 @@ function CollectionPageLifetime({
     confirmedSave.desired.some(
       (item) =>
         item.id === recentId &&
-        page.members.some((row) => row.id === recentId && row.subject && row.note === item.note),
+        page.members.some((row) => row.id === recentId && (row.subject || row.resource) && row.note === item.note),
     )
       ? { id: recentId, viewPublic: hasPublicOrder ? () => viewPublicOrder(recentId) : undefined }
       : undefined;
@@ -1795,7 +1782,7 @@ function CollectionPageLifetime({
   function locateAddition(source: EditableCollectionPage, id: string) {
     const target = collectionFindTarget(`#find-member-${id}`);
     if (!target) return;
-    const here = source.members.some((member) => member.id === id && member.subject);
+    const here = source.members.some((member) => member.id === id && (member.subject || member.resource));
     const next = here ? cursor : collectionPageIsFiltered(source, search) ? undefined : (source.next ?? undefined);
     return { id: target.id, here, href: readingAddress(layout, next, !here, target) };
   }
@@ -2021,14 +2008,6 @@ function CollectionPageLifetime({
               }
             />
             <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} />
-            {linksOwner ? (
-              <CollectionSavedLinks
-                collectionTitle={page.title}
-                collectionId={page.id}
-                owner={linksOwner}
-                isCurrent={isCurrent}
-              />
-            ) : null}
           </>
         ) : null}
         {page.viewerActions?.state === 'unavailable' ? (
@@ -2377,10 +2356,7 @@ function CollectionPageLifetime({
                       items={members.map((member, index) => ({
                         position: index + 1,
                         member,
-                        title: member.subject
-                          ? pageText(libraryTitleValue(member.subject.label), getLocale()).text ||
-                            m.subject_value_unlabelled()
-                          : m.library_subject_unavailable(),
+                        title: memberTitle(member),
                       }))}
                       target={(index) => draftList.current?.querySelectorAll<HTMLElement>('[data-member]')[index]}
                     />
@@ -2544,9 +2520,10 @@ function CollectionPageLifetime({
                             }
                             const occurrences = selected.map((member) => ({
                               id: member.id,
-                              title: member.subject
-                                ? pageText(libraryTitleValue(member.subject.label), getLocale()).text
-                                : m.library_collection_move_occurrence_unavailable(),
+                              title:
+                                member.subject || member.resource
+                                  ? memberTitle(member)
+                                  : m.library_collection_move_occurrence_unavailable(),
                             }));
                             setTransfer({
                               ...moveChoice,
@@ -2770,14 +2747,9 @@ function CollectionPageLifetime({
                     setSelectedIds((current) => new Set([...current].filter((id) => id !== memberId)));
                   }}
                   onCopy={(memberId) => {
-                    const subject = members.find((member) => member.id === memberId)?.subject;
-                    if (subject)
-                      copyLink(
-                        subjectHref(
-                          { id: subject.id, label: pageText(libraryTitleValue(subject.label), getLocale()).text },
-                          getLocale(),
-                        ).href,
-                      );
+                    const member = members.find((row) => row.id === memberId);
+                    const href = member && memberHref(member, getLocale(), true);
+                    if (href) copyLink(href);
                   }}
                 />
               )}

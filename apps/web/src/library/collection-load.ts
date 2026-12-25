@@ -6,7 +6,7 @@ import {
   type CollectionTypeOption,
   type CollectionListPresentations,
 } from './collection-presentation';
-import { notFound } from '@tanstack/react-router';
+import { notFound, redirect } from '@tanstack/react-router';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../session/reading-policy';
 import type { KernelClient } from '@rezics/client';
 import type { SessionEnv } from '../session/client';
@@ -20,6 +20,8 @@ import { collectionCopyId } from './collection-private-copy';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { readCollectionFollow, readCollectionViewerActions, type CollectionViewerActions } from './collection-records';
 import {
+  collectionMemberOf,
+  type RawMember,
   libraryFullQuery,
   libraryListQuery,
   readLibraryResult,
@@ -102,14 +104,7 @@ export function collectionResultMatches(
   );
 }
 type CuratedMemberPage = {
-  members: {
-    id: string;
-    subjectId?: string;
-    note: string | null;
-    addedAt: string;
-    facts?: CollectionPageData['members'][number]['facts'];
-    subject?: Parameters<typeof subjectOf>[0] | null;
-  }[];
+  members: RawMember[];
   viewerFacts?: CollectionViewerFacts;
   next: string | null;
 };
@@ -309,7 +304,7 @@ export type CollectionPolicyPage = Partial<
     | 'firstPage'
     | 'next'
   >
-> & { preparing?: boolean };
+> & { preparing?: boolean; members?: CollectionPageResult['members'] };
 
 /** The native disclosure result, request variant and readiness jointly select HTTP/head policy. */
 export function collectionRenderPolicy(page: CollectionPolicyPage, laterPage = false) {
@@ -325,7 +320,10 @@ export function collectionRenderPolicy(page: CollectionPolicyPage, laterPage = f
     !page.filterStatus &&
     !page.filterIgnored?.length;
   return {
-    cache: indexable ? ('public' as const) : ('private' as const),
+    cache:
+      indexable && !page.members?.some((member) => 'resource' in member && member.resource)
+        ? ('public' as const)
+        : ('private' as const),
     indexable,
     completeItemList: indexable && page.publicExport === true && page.firstPage === true && page.next === null,
   };
@@ -413,9 +411,14 @@ export async function loadEditableCollectionPage(
   )
     throw notFound();
   const collectionEnvelope = readLibraryResult(collectionResult);
-  const collection: CuratedCollectionRead | DynamicCollectionRead = collectionEnvelope.collection;
-  if (collection.id !== input.id) throw notFound();
   const nativeCollection = collectionEnvelope.collection;
+  if (nativeCollection.id !== input.id) throw notFound();
+  if (nativeCollection.membershipKind === 'curated' && 'builtinKind' in nativeCollection) {
+    if (!viewer || nativeCollection.curatorAccountId !== viewer || nativeCollection.builtinKind !== 'favorites')
+      throw notFound();
+    throw redirect({ href: `/${getLocale()}/favorites`, replace: true });
+  }
+  const collection: CuratedCollectionRead | DynamicCollectionRead = nativeCollection;
   if ('builtin' in nativeCollection && nativeCollection.revision === 0) {
     provenance.logicalBuiltin = {
       id: nativeCollection.id,
@@ -621,10 +624,11 @@ export async function loadEditableCollectionPage(
     authorization && !owner && curatedCollection.visibility !== 'private'
       ? await readCollectionFollow(client, input.id, authorization)
       : null;
-  const visibleMembers =
-    owner && (!publicMembership || editor)
-      ? members.members
-      : members.members.filter((member) => member.subject != null);
+  const visibleMembers = canonical
+    ? []
+    : members.members
+        .map(collectionMemberOf)
+        .filter((member) => (owner && (!publicMembership || editor)) || member.subject || member.resource);
   const memberCount =
     memberState !== 'ready' || filterStatus || input.filter
       ? null
@@ -665,14 +669,7 @@ export async function loadEditableCollectionPage(
     ...(!owner && curatedCollection.visibility !== 'private'
       ? { disclosedVisibility: curatedCollection.visibility }
       : {}),
-    members: (canonical ? [] : visibleMembers).map((member) => ({
-      id: member.id,
-      ...(member.subject && member.subjectId ? { subjectId: member.subjectId } : {}),
-      note: member.note,
-      addedAt: member.addedAt,
-      subject: subjectOf(member.subject),
-      ...(member.subject && member.facts !== undefined ? { facts: member.facts } : {}),
-    })),
+    members: visibleMembers,
     ...(canonical
       ? {
           // Preserve the native row keys for viewer facts when a visitor cannot see every subject.

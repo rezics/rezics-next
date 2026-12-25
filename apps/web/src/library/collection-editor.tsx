@@ -1,3 +1,5 @@
+import { memberHref, memberLabel, memberTitle } from './collection-resource';
+import { ResourceVisual } from './collection-resource-visual';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import type { CollectionComparisonDefinitions } from './collection-comparison/model';
 import { collectionPageMoveAnchor } from './collection-page-order';
@@ -252,9 +254,7 @@ function PagePositionEditor({
       : anchor
         ? m.collection_review_after_anchor({
             anchor: m.library_member_occurrence({
-              title: anchor.subject
-                ? pageText(libraryTitleValue(anchor.subject.label), getLocale()).text || m.subject_value_unlabelled()
-                : m.library_subject_unavailable(),
+              title: memberTitle(anchor),
               position: position - 1,
             }),
           })
@@ -391,9 +391,9 @@ export function CollectionMemberList({
   return (
     <ul className="@container/rows min-w-0 divide-y divide-border" data-collection-members aria-busy={busy}>
       {members.map((member, index) => {
-        const localizedTitle = member.subject ? pageText(libraryTitleValue(member.subject.label), getLocale()) : null;
-        const title = localizedTitle?.text ?? m.library_subject_unavailable();
-        const href = member.subject ? subjectHref({ id: member.subject.id, label: title }, getLocale()) : null;
+        const localizedTitle = memberLabel(member);
+        const title = memberTitle(member);
+        const href = memberHref(member, getLocale());
         const actionContext = m.library_member_occurrence({ title, position: index + 1 });
         const actionLabel = (action: string) => `${action}: ${actionContext}`;
         const noteId = `collection-member-note-${member.id}`;
@@ -487,7 +487,11 @@ export function CollectionMemberList({
               </ListRowControl>
             ) : null}
             <div data-content-item-slot="visual" className="min-w-0 [&_button]:relative [&_button]:z-10">
-              <SubjectCover subject={member.subject} ratio={rowRatio} size="fill" />
+              {member.resource ? (
+                <ResourceVisual resource={member.resource} />
+              ) : (
+                <SubjectCover subject={member.subject} ratio={rowRatio} size="fill" />
+              )}
             </div>
             <div className="min-w-0 flex-1 space-y-1">
               <ContentItemHeading
@@ -497,7 +501,7 @@ export function CollectionMemberList({
               >
                 {href ? (
                   <ContentItemTitleLink
-                    href={href.href}
+                    href={href}
                     lang={localizedTitle?.lang}
                     data-slot="list-row-link"
                     className="rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
@@ -537,7 +541,7 @@ export function CollectionMemberList({
                 />
               </ListRowControl>
             ) : null}
-            {(!editing || !canEditNote) && member.subject && member.note ? (
+            {(!editing || !canEditNote) && href && member.note ? (
               <CollectionNoteReader
                 note={member.note}
                 occurrence={actionContext}
@@ -548,7 +552,7 @@ export function CollectionMemberList({
               data-content-item-slot="actions"
               className={`flex min-w-0 flex-wrap items-center gap-1 ${editing ? 'col-span-full @min-[44rem]/rows:not-has-[details[open]]:col-start-4 @min-[44rem]/rows:not-has-[details[open]]:row-start-1' : 'col-start-2'}`}
             >
-              {editing && canEditNote && member.subject ? (
+              {editing && canEditNote && href ? (
                 <details
                   className="min-w-0 open:basis-full"
                   data-collection-note-editor
@@ -580,7 +584,7 @@ export function CollectionMemberList({
                 </details>
               ) : null}
               {savedNoteIds.has(member.id) ? <CollectionMemberNoteSaved memberId={member.id} /> : null}
-              {member.subject && (onCopy || openApplications || (editing && onBoundaryMove)) ? (
+              {href && (onCopy || (member.subject && openApplications) || (editing && onBoundaryMove)) ? (
                 <Menu
                   title={actionLabel(m.library_collection_actions())}
                   trigger={
@@ -606,7 +610,7 @@ export function CollectionMemberList({
                           },
                         ]
                       : []),
-                    ...(openApplications
+                    ...(member.subject && openApplications
                       ? [
                           {
                             type: 'item' as const,

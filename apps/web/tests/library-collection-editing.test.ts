@@ -27,6 +27,7 @@ type Visibility = 'private' | 'unlisted' | 'public';
 type Subject = { id: string; label: string; type: string } | null;
 type Member = {
   id: string;
+  target: { family: 'subject'; id: string };
   subjectId: string;
   note: string | null;
   addedAt: string;
@@ -61,6 +62,7 @@ function member(n: number, label: string): Member {
   const subjectId = id(1000 + n);
   return {
     id: id(2000 + n),
+    target: { family: 'subject', id: subjectId },
     subjectId,
     note: null,
     addedAt: stamp,
@@ -392,6 +394,7 @@ const fake = Bun.serve({
         {
           member: {
             id: moved!.id,
+            target: moved!.target,
             subjectId: moved!.subjectId,
             note: moved!.note,
             addedAt: moved!.addedAt,
@@ -410,6 +413,7 @@ const fake = Bun.serve({
       const saved = remember(key, 200, {
         member: {
           id: current.id,
+          target: current.target,
           subjectId: current.subjectId,
           note: current.note,
           addedAt: current.addedAt,

@@ -1290,6 +1290,7 @@ export const routes: FakeRoute[] = [
         status: 200,
         members: [book.id, bookId(300), bookId(301), bookId(302)].map((id, index) => ({
           id: bookId(900 + index),
+          target: { family: 'subject', id: id },
           subjectId: id,
           note: index === 0 ? 'Begin here, before the other three volumes.' : null,
           addedAt: '2026-11-01T00:00:00.000Z',

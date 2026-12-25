@@ -132,6 +132,19 @@ export function useCollectionComparisonReturn(
       if (!occurrence || !current.members.some((member) => member.id === occurrence)) return;
       current.hash = `#collection-member-${occurrence}`;
       current.departure = anchor;
+      // A native Post or other resource has no Subject return parameter. Leave the exact
+      // occurrence on this history entry so Back restores it without disclosing the list.
+      const destination = new URL(anchor.href);
+      const source = new URL(current.address, window.location.origin);
+      if (
+        !destination.searchParams.has('via') &&
+        destination.origin === source.origin &&
+        source.pathname === window.location.pathname &&
+        source.search === window.location.search &&
+        window.location.hash !== current.hash
+      ) {
+        window.history.replaceState(window.history.state, '', current.hash);
+      }
       setMissing(undefined);
     },
   };
