@@ -22,6 +22,7 @@ export type AccountPage = {
   account: Identity | null;
   latest: ReadState<AgentVerificationRequest | null>;
   publication: Publication;
+  requestedType?: string | null;
   requestedLabel?: string | null;
   reviewer: boolean;
   operations: string[];
@@ -174,7 +175,7 @@ async function readSubject(client: KernelClient, authorization: string, id: stri
     const subject = result.data?.subject;
     if (!subject || subject.id !== id) return null;
     const name = Object.values(subject.labels).find((label) => label?.trim() && label !== id);
-    return name ? { id, name } : null;
+    return name ? { id, name, type: subject.type } : null;
   } catch {
     return null;
   }
@@ -242,11 +243,20 @@ export async function readAccount(
       try {
         const handle = account.handle;
         const result = await withVerificationDeadline(
-          (signal) => client.accounts.get({ headers: { authorization }, query: { handle }, fetch: { signal } }),
+          (signal) =>
+            client.accounts.get({ query: { handle }, fetch: { signal, cache: 'no-store', redirect: 'manual' } }),
           caller,
         );
-        const current = result.data?.accounts.find((identity) => identity.id === accountId);
-        if (current && 'verified' in current) {
+        const current = result.data?.accounts[0];
+        if (
+          result.status === 200 &&
+          !result.error &&
+          current?.id === accountId &&
+          current.state === 'active' &&
+          current.handle === handle &&
+          !('movedTo' in current && current.movedTo) &&
+          'verified' in current
+        ) {
           if (current.verified && current.subject) return { state: 'verified', subject: current.subject };
           if (current.verified === false) return { state: 'unverified' };
         }
@@ -267,6 +277,7 @@ export async function readAccount(
     latest,
     publication,
     reviewer,
+    requestedType: requested?.type ?? null,
     requestedLabel: requested?.name ?? null,
     operations: discovery.state === 'ready' ? discovery.value : [],
   };
