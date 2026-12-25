@@ -512,7 +512,7 @@
 }
 .shelf-heading h1 {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 10rem;
 }
 .shelf-heading [data-slot='button'],
 .shelf-back {

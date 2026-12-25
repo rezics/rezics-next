@@ -228,10 +228,18 @@ export function LocalLibrary({
               <CollectionMenu group={current} library={library} />
             </>
           ) : (
-            <Button variant="ghost" size="sm" onClick={archive}>
-              <Archive />
-              Archived instances
-            </Button>
+            <>
+              {data && !empty && (
+                <Button variant="outline" size="sm" onClick={() => create('local')}>
+                  <Upload />
+                  Import a game
+                </Button>
+              )}
+              <Button variant="ghost" size="sm" onClick={archive}>
+                <Archive />
+                Archived instances
+              </Button>
+            </>
           )}
         </div>
       </header>

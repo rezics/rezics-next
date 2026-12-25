@@ -1,3 +1,4 @@
+import { firstGame } from './first-game';
 import { presetFixture } from '../../plugins/visual-novel/presets.fixture';
 import type { OverlayPreferences, Session } from '@rezics/launcher-contract';
 import type { DesktopApi, OverlayStatus } from '../../shared/desktop';
@@ -20,6 +21,14 @@ function signal<T>() {
 
 function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
   let library = libraryFor(profile);
+  const installed = signal<readonly string[] | undefined>();
+  const imports =
+    profile === 'empty' || profile === 'welcome'
+      ? firstGame(
+          () => library,
+          () => installed.publish(undefined),
+        )
+      : undefined;
   const sessions = signal<Session | null>();
   const overlays = signal<OverlayStatus>();
   const preferences = signal<OverlayPreferences>();
@@ -61,8 +70,10 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
   }
 
   const api: Partial<DesktopApi> = {
-    ...journalsFor(library, false),
+    ...journalsFor(() => library, false),
     ...presetFixture(),
+    ...imports?.api,
+    onInstalledChanged: installed.subscribe,
     // A host read returns a fresh snapshot, even if only a journal changed.
     readGameLibrary: async () => structuredClone(library),
     searchInstallPlatforms: async (term) =>
@@ -77,31 +88,39 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     listInstances: async () => library.instances,
     listArchivedInstances: async () => [],
     async readLocalGameSettings(id) {
+      const input = imports?.paths.get(id);
       const { name, subjectId, installSource } = instance(id);
       return {
         name,
         ...(subjectId && { subjectId }),
         ...(installSource && { installSource }),
         revision: '1',
-        executable: 'D:/Games/' + id + '/play.exe',
-        workingDirectory: 'D:/Games/' + id,
-        defaultWorkingDirectory: true,
-        saveDirectory: 'D:/Games/' + id + '/saves',
-        defaultSaveDirectory: true,
+        executable: input?.executable ?? 'D:/Games/' + id + '/play.exe',
+        workingDirectory:
+          input?.workingDirectory ?? input?.executable.slice(0, input.executable.lastIndexOf('/')) ?? 'D:/Games/' + id,
+        defaultWorkingDirectory: !input?.workingDirectory,
+        saveDirectory:
+          input?.saveDirectory ??
+          (input ? input.executable.slice(0, input.executable.lastIndexOf('/')) : 'D:/Games/' + id) + '/saves',
+        defaultSaveDirectory: !input?.saveDirectory,
         launchArguments: [],
         issues: {},
       };
     },
     async readVisualNovelSettings(id) {
+      const input = imports?.paths.get(id);
       const { name, subjectId, installSource } = instance(id);
       return {
         name,
         ...(subjectId && { subjectId }),
         ...(installSource && { installSource }),
         revision: '1',
-        executable: 'D:/Novels/' + id + '/story.exe',
+        executable: input?.executable ?? 'D:/Novels/' + id + '/story.exe',
+        ...(input?.saveDirectory && { saveDirectory: input.saveDirectory }),
         ...(id === 'game-night-train' && { saveDirectory: 'D:/Novels/' + id + '/game/saves' }),
-        metadata: { title: name, engine: 'renpy', version: '1.2', gameSaveDirectory: 'game/saves' },
+        metadata: input
+          ? { engine: 'unknown' }
+          : { title: name, engine: 'renpy', version: '1.2', gameSaveDirectory: 'game/saves' },
       };
     },
     readTasks: async () => ({ revision: 0, persistent: true, tasks: [] }),
