@@ -102,7 +102,7 @@ async function runWorker(environment: 'development' | 'production', target: Econ
   }
 }
 
-test('a local worker recovers legacy intake and a lost claim while live and obsolete test work stay pending', async () => {
+test('a local worker settles queued intake and recovers a lost claim while live and obsolete test work stay pending', async () => {
   const { pool } = db;
   const target = {
     bookId: `test-funding-worker:${randomUUID()}`,
@@ -134,28 +134,14 @@ test('a local worker recovers legacy intake and a lost claim while live and obso
   const wallet = { accountId, assetId: target.assetId };
   success(await ledger.issue({ ...wallet, amount: '40', operationId: 'withdrawal-opening' }));
 
-  const migration = await Bun.file(
-    new URL('../../db/economy/migrations/20261121080500_economy_test_funding_lane.sql', import.meta.url),
-  ).text();
-  const [upgrade, downgrade] = migration.split('-- migrate:down') as [string, string];
-  await db.admin.query(downgrade);
   function digest(values: string[]) {
     return createHash('sha256').update(JSON.stringify(values)).digest('hex');
   }
-  const legacyDestination = digest(['test-funding-destination', target.bookId, target.namespace, accountId]);
-  const legacyIntentId = digest(['test-funding-intent', target.bookId, accountId, 'pre-upgrade']);
-  const legacy = {
-    bookId: target.bookId,
-    walletId: accountId,
-    assetId: target.assetId,
-    intentId: legacyIntentId,
-    direction: 'deposit' as const,
-    units: '7',
-    provider: { namespace: target.namespace, mode: 'test' as const, destinationRef: legacyDestination },
-  };
-  expect(success(await store.begin(legacy))).toMatchObject({ kind: 'created' });
-  expect(success(await store.prepare(legacyIntentId))).toMatchObject({ kind: 'queued' });
-
+  function deposit(operationId: string, amount: string) {
+    return { accountId, deadline: Date.now() + 2_000, operationId, direction: 'deposit' as const, amount };
+  }
+  const queued = await native.port.begin(deposit('queued', '7'));
+  const destination = digest(['test-funding-destination', target.bookId, target.namespace, accountId]);
   const unrelated: string[] = [];
   for (let index = 0; index < 19; index++) {
     const intentId = digest(['unrelated', String(index)]);
@@ -172,28 +158,24 @@ test('a local worker recovers legacy intake and a lost claim while live and obso
           provider: {
             namespace: target.namespace,
             mode: index ? 'live' : 'test',
-            destinationRef: index === 1 ? legacyDestination : 'foreign',
+            destinationRef: index === 1 ? destination : 'foreign',
           },
         }),
       ),
     ).toMatchObject({ kind: 'created' });
     expect(success(await store.prepare(intentId))).toMatchObject({ kind: 'queued' });
   }
-  await db.admin.query(upgrade);
   const lane = await db.admin.query(
     'SELECT intent_id, test_lane FROM economy.funding_dispatch WHERE book_id = $1 AND test_lane IS NOT NULL',
     [target.bookId],
   );
   expect(lane.rows).toEqual([
     {
-      intent_id: legacyIntentId,
+      intent_id: queued.intentId,
       test_lane: digest(['test-funding-lane', target.bookId, target.assetId, target.namespace]),
     },
   ]);
 
-  function deposit(operationId: string, amount: string) {
-    return { accountId, deadline: Date.now() + 2_000, operationId, direction: 'deposit' as const, amount };
-  }
   for (const other of [
     { ...target, assetId: 'different-asset' },
     { ...target, namespace: 'different-namespace' },
@@ -238,7 +220,7 @@ test('a local worker recovers legacy intake and a lost claim while live and obso
       phase: 'confirmed',
       confirmedMovementId: evidence.observation.movementId,
     });
-    expect(success(await store.read(legacyIntentId))).toMatchObject({ phase: 'confirmed' });
+    expect(success(await store.read(queued.intentId))).toMatchObject({ phase: 'confirmed' });
     expect(success(await store.read(withdrawal.intentId))).toMatchObject({ phase: 'confirmed' });
     const { entries } = success(await ledger.readStatement({ ...wallet, limit: 10 }));
     expect(entries.filter((entry) => entry.kind === 'withdrawal')).toMatchObject([

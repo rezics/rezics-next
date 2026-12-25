@@ -1134,7 +1134,7 @@ overlap. Table activity counters can lag. Neither measure is server CPU.
 
 On B at `fafc1c622d90d`, populate 3,500 signed Books and analyze once. Clone that
 database four times. Compare the old and new bodies of
-[original role capture](../../../services/kernel/db/semantic/migrations/20261214195215_address_original_role_witnesses.sql)
+[original role capture](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261214195215_address_original_role_witnesses.sql)
 in old / new / new / old order with identical ten-connection ordered writer pools.
 Retain the actor, label, keyword, word count, access denial, original receipt, sealed
 source, replay and conflicting-input checks. After 36 warmups, schedule 200 creates

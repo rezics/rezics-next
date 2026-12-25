@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { exportJWK, generateKeyPair } from 'jose';
 import { Pool } from 'pg';
 import { testDatabase } from '../scripts/database.ts';
@@ -32,18 +31,13 @@ beforeAll(async () => {
     keys: [{ ...(await exportJWK(pair.publicKey)), kid: 'website', alg: 'ES256', use: 'sig' }],
   } as PublicJwks;
 
-  // Exercise deployment from the supported previous schema using this migration's
-  // own down/up pair. No existing erasure/role/immutable guard is disabled, and
-  // no fixture-created role, custody, readiness or terminal proof is installed.
-  const migration = readFileSync(
-    new URL('../db/migrations/20261030235646_metadata_config_scrub.sql', import.meta.url),
-    'utf8',
-  );
-  const [up, down] = migration.split('-- migrate:down');
+  // Seed unsanitized fields on the current schema. Pause only the field guards
+  // for these inserts and restore them before any row becomes visible.
+  const tables = ['auth_client', '"oauthResource"', '"oauthClientResource"'];
   const connection = await database.connect();
   try {
     await connection.query('BEGIN');
-    await connection.query(down!);
+    for (const table of tables) await connection.query(`ALTER TABLE ${table} DISABLE TRIGGER configuration_fields`);
     await connection.query(
       `INSERT INTO auth_client (client_id,first_party,scopes,contacts,metadata,name,uri,icon,tos,policy,
         "softwareId","softwareVersion","softwareStatement",display_name)
@@ -78,7 +72,7 @@ beforeAll(async () => {
               ('b-link',$2,'https://shared.api.test',$1),('c-link',$2,$3,$1)`,
       [JSON.stringify(opaque), WEBSITE_CLIENT_ID, audience],
     );
-    await connection.query(up!);
+    for (const table of tables) await connection.query(`ALTER TABLE ${table} ENABLE TRIGGER configuration_fields`);
     await connection.query('COMMIT');
   } catch (error) {
     await connection.query('ROLLBACK');

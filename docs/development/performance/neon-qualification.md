@@ -3424,7 +3424,7 @@ The stock cursor path writes its existing durable rank close receipt and
 deletes the exact request reference in one statement. The observation and
 token must match before the rank can be marked. A failed close rolls back,
 and waiter notification still follows the confirmed commit.
-[Provenance authority](../../../services/kernel/db/semantic/migrations/20261208052700_selected_candidate_provenance.sql) ·
+[Provenance authority](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/semantic/migrations/20261208052700_selected_candidate_provenance.sql) ·
 [Candidate content](../../../services/kernel/src/semantic/search-candidate-content.sql) ·
 [Stock cursor custody](../../../services/kernel/src/search/stock-book-rank-window.ts)
 
@@ -3875,7 +3875,7 @@ each home epoch and command position. `17481685cd043` and `9147dfcc499c4`
 likewise combine Discovery's certified empty checkpoints. This closes
 the blanket watermark proposal and leaves exact catch-up available.
 [Source replay contract](../../../services/kernel/src/semantic/public-filter-source-contract.md#selected-native-binding-and-key-page-declarations) ·
-[Subject receiver proof](../../../services/kernel/db/search/migrations/20261120232800_subject_receiver_pages.sql)
+[Subject receiver proof](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/search/migrations/20261120232800_subject_receiver_pages.sql)
 
 The remaining duplicated traversal begins after writer
 drain. A retained first-pass proof would need the exhausted physical

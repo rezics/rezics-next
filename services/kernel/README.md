@@ -245,14 +245,12 @@ for imported-source fence checks. Other server credentials are not required; `up
 The worker replays the log into the new generation. A failed rebuild reports one of `timeout`, `mismatch`, `busy`,
 `running`, or `limit`. The previous generation is deleted 15 minutes after the switch.
 
-A ranked Book first page with a published Source cut has its own durable PIT-opening claim. Apply the Search
-claim migration before deploying these readers. Existing cursors continue through their retained observation.
+A ranked Book first page with a published Source cut has its own durable PIT-opening claim.
+Existing cursors continue through their retained observation.
 The opener stores its recovery work with the physical PIT receipt. Its original request then checks the current
 published population, stored registration, observation and Source definition while handing off the adopted cut.
 The worker retires expired unpublished claims using the original registration, bootstrap and physical PIT.
 A lost OpenSearch open response without a retained locator stays uncertain until its original deletion is confirmed.
-Before rolling the schema back, stop new independent captures and let their worker drain active claims.
-The down migration refuses outstanding or uncertain claims.
 
 ## Run the kernel
 
@@ -867,18 +865,27 @@ authoritative SQL statements in `src/<module>/`, its migrations in `db/<module>/
 `db/<module>/schema.sql`. A module exists when its migrations directory exists, and its tables live in the PostgreSQL
 schema with the module's name. The module owner edits `src/<module>/`, `db/<module>/`, and that module's tests.
 
-Migration versions use UTC timestamps in `YYYYMMDDHHMMSS_<name>.sql` form. At creation, obtain the version from the
-actual current UTC clock, for example with `date -u +%Y%m%d%H%M%S`; do not infer it from local wall time, a conversation
-date, or an assumed future time. If an unmerged filename collides, obtain a fresh current UTC value instead of
-inventing a later one. Versions are unique across all migration directories. `0001_core_partition.sql` keeps its name
-and sorts first. Dbmate applies pending migrations from every directory in version order, so a module migration may
-merge behind a newer migration from another directory. Once a migration is merged, never rename or edit it. Run
-`bun run derived schema` to regenerate every committed schema dump from a fresh database, or `bun run db dump` to
-refresh those files from the local development database.
+The initial dbmate migrations create the current schema on an empty database. Start with
+`0001_core_partition.sql`. The shared Core and Access baselines install common objects and initial
+rows. Shared bindings add the foreign keys and trigger that need both schemas. [Platform](../platform/README.md#persistence)
+selects those files and Application Data explicitly. Main adds its own objects, including separate
+account discovery hooks. Module bindings install cross-schema triggers, indexes, views and foreign
+keys after their dependencies exist. Do not start application writers between files.
 
-Decision: worker-check reads at most 512 header bytes from each inventoried migration for dbmate's `-- migrate:up`
-marker (including `transaction:false`) before check admission; the bounded local read shifts cost from remote setup,
-and all 653 current migration markers fit within 216 bytes.
+Treat the baseline as forward-only. A database with the previous pre-release history must be
+recreated. Follow the [local reset procedure](../../docs/development/local-stack.md#keys-and-reset)
+for a disposable development stack. Never mark a baseline applied by editing `schema_migrations`.
+
+Use `date -u +%Y%m%d%H%M%S` at creation for each new `YYYYMMDDHHMMSS_<name>.sql` file.
+Keep versions unique across all directories, including Auth, which shares a migration ledger with
+Kernel in the compiler database. Dbmate applies pending versions in order, including earlier
+timestamps merged later. Put `-- migrate:up` within the first 512 bytes for worker preflight.
+Only an explicit pre-release baseline replacement may rewrite merged migrations. Once a release
+uses a migration, keep it immutable and add subsequent changes as new versions.
+
+Run `bun run derived schema` to regenerate every committed schema dump from a fresh database.
+Keep installation data in the owning migration. The schema dumps omit rows, sequence positions
+and the SDK tables, including the repository's workflow retention index on `dbos.workflow_status`.
 
 Only kernel migrations create PostgreSQL extensions. A module that needs an extension asks the kernel to install it;
 module migrations may use extensions but must not create them.

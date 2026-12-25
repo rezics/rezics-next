@@ -791,7 +791,7 @@ Native receiving, restart and growth need acceptance.
 Its declarations retain the canonical Search Subject/mixed/prefix capture union and Search-owned queried
 observation. The bootstrap and original receipt types remain in the adjacent implementation.
 
-Migration `20261030222921_public_filter_binding.sql` owns Source tables in `semantic`:
+The Semantic baseline defines Source tables in `semantic`:
 `public_filter_source` has `(partition_no,source_id)` identity and an independently stored configuration,
 route fingerprint and owner epoch; `public_filter_read_definition` has
 `(partition_no,read_definition)` and immutable configuration/release/type/root/compiler keys.
@@ -801,7 +801,7 @@ foreign pool/Access/route key, unpublished meaning or substituted retained input
 This is metadata, not a current disclosure or permission result. Source's three privacy/projection
 readers retain their independent contracts and budgets.
 
-Migration `20261105090000_public_source_repair_custody.sql` adds the immutable publication job/observation/execution
+The baseline also binds the immutable publication job/observation/execution
 locators and a unique job lookup to that original bootstrap. It stores no Search engine receipts.
 
 `public_filter_bootstrap`, keyed by `(partition_no,bootstrap)`, owns pre-PIT native cuts and atomic
@@ -927,7 +927,7 @@ owner movement, stale original rows and uncertain results remain unavailable. A 
 verified original window chain and its terminal successor; reaching home 4096 or observing an empty page alone
 does not complete it.
 
-Migration `20261031235550_public_source_repair_custody.sql` stores each step's original input limit and receipt
+The baseline stores each step's original input limit and receipt
 protocol, each Source advancement's same-command transaction ID/native transaction provenance, and the ordered
 SHA-256 locator digests in a bounded packed field. It freezes the step and advancement rows and enforces the
 original advancement event at commit. Existing rows without that original provenance or digest list remain

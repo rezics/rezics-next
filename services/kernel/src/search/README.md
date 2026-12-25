@@ -1411,7 +1411,7 @@ the cancellation reply was lost, the retained row already excludes first
 absence. Multi-envelope births use positioned commands. Existing writers, ready-to-send retention, replays and repairs retain
 their ordinary custody rules.
 
-[Initial writer custody](../../db/search/migrations/20261215024231_subject_birth_open.sql)
+[Initial writer custody](../../db/search/migrations/20261225185303_search_baseline.sql)
 inserts the holder once. The reservation entry point reads and locks the exact
 pending checkpoint and ordered outbox slots before publication admission.
 Its insert carries the origin, position, reset revision and statement time.
@@ -1422,7 +1422,7 @@ token and transaction to its attempt. A conflict rolls back the gate too.
 
 Each phase retains its own serializable transaction, active owner fence and
 explicit commit. A still-pending reserved Book can
-[confirm visibility](../../db/search/migrations/20261215045951_subject_birth_confirmation.sql)
+[confirm visibility](../../db/search/migrations/20261225185303_search_baseline.sql)
 under the same reservation after the physical write. Confirmation reopens
 the complete original envelope, predecessor, reset revision, owner, writer
 and publication gates. It requires the same initial dispatch with no previous
@@ -1437,7 +1437,7 @@ update, outbox notification and its work across all consumers. There is no
 change to generation registration, the enrollment repair revision or the
 positive rank effect. See [interruption and recovery](identity-epoch-participant.md#native-ordering-and-non-resurrection).
 
-A physical Subject target has [16 repair revision rows](../../db/search/migrations/20261215011133_subject_writer_repair_lanes.sql).
+A physical Subject target has [16 repair revision rows](../../db/search/migrations/20261225185303_search_baseline.sql).
 Every enrollment, ordinary update, fence and recovery that invalidates a possible winner
 advances the revision at the original home modulo 16 in the same transaction. A new
 home gate and original writer each pay their own increment. Unrelated reservations
@@ -1934,7 +1934,7 @@ population completeness, or expand the existing preview's disclosure guarantees.
   Any consumer can raise the ceiling. An advance writes the single-home and grouped Search positions
   before folding a pending head in the same statement. Neighbouring homes share a group. A roster that
   folded the head after its first consumer could wait for the second consumer while a neighbour held
-  that group and waited for the head. [Order the changed slots](../../db/search/migrations/20261215165403_order_freshness_rosters.sql)
+  that group and waited for the head. [Order the changed slots](../../db/search/migrations/20261225185303_search_baseline.sql)
   by consumer in byte order and then by home. Fold each affected head once in ascending home order.
   With n updated checkpoints, compare only the n old and n new transition rows on their unique keys.
   A move can withdraw one slot and add another. At most 2n consumer slots and n heads need sorting.
@@ -2640,7 +2640,7 @@ parent for a qualifying compound capture. While Book still selects its predecess
 ordinary relay and erasure custody and is excluded from physical retirement. Retirement rechecks the pointer
 under physical custody before deletion. A continuation can resume on its own copy while the shared alias changes.
 Once Book moves, a continuation from the predecessor requires restart. [Discovery contract](discovery-request.ts) ·
-[Book publication](discovery-replacement.ts) · [Native coverage](../../db/semantic/migrations/20261201235220_discovery_book_view_admission.sql)
+[Book publication](discovery-replacement.ts) · [Native coverage](../../db/semantic/migrations/20261225185304_semantic_baseline.sql)
 
 After grace, [Discovery retirement](runner.ts) holds the physical writer lock through confirmation
 of removal and one ordered 100-key locator page. It locks the matching, still unbound retiring row
@@ -2659,7 +2659,7 @@ partial claim nor a fully consumed mixed page proves retirement. Retirement stil
 observation and a final transaction that proves no copies remain.
 [Mixed page evidence](../../../../docs/development/performance/shared-placement.md#retiring-mixed-pages-in-order)
 
-The [removal trigger](../../db/search/migrations/20261212183459_group_discovery_removal_cut.sql)
+The [removal trigger](../../db/search/migrations/20261225185303_search_baseline.sql)
 uses the deleted rows of **one statement**. Group by the exact physical index and the existing
 four repair lanes in target and lane order. Advance each general revision by its full row count.
 When a Book disappears the tip and floor both become the resulting general revision, including
@@ -2844,7 +2844,7 @@ several English names and the single bigram 東京 cannot meet the three distinc
 bigrams of 海風航誌. A matching alias or description contributes its own terms.
 Unknown prior images and malformed bounds cannot prove shortage.
 
-The [term position check](../../db/search/migrations/20261215232414_exclude_disjoint_book_terms.sql)
+The [term position check](../../db/search/migrations/20261225185303_search_baseline.sql)
 can distinguish two terms of the same family and length. Use the high twelve bits of
 SHA-256 on the UTF-8 bytes of each **analyzed token**. The reader needs one mandatory
 term. The writer records every distinct term's fingerprint for images with one to
@@ -2856,7 +2856,7 @@ candidate pairs for gaps inside those ranges. A third candidate still refuses th
 claim before any detailed checks. A fingerprint is never a positive match, a
 lexical score or a term supplied by the caller.
 
-The [indexed pending proof and fixed history](../../db/search/migrations/20261214153901_qualify_book_rank_term_bounds.sql)
+The [indexed pending proof and fixed history](../../db/search/migrations/20261225185303_search_baseline.sql)
 use the same upper bounds. The opening claim binds the counts and mandatory position to the exact
 canonical capture and carries the same demand through PIT retention, delta checks,
 enrolled first-page borrowers and FINAL. Each lane retains at most four pairs of bounds.
@@ -2866,21 +2866,21 @@ still blocks an opening. The engine executes the full original query and scores 
 PIT. The proof never selects a past reader, changes the corpus for scoring, settles a write,
 or waives current Source, Access, expiry, erasure or continuation checks.
 
-The [Source attachment](../../db/semantic/migrations/20261214162800_derive_named_book_rank_predicate.sql)
+The [Source attachment](../../db/semantic/migrations/20261225185304_semantic_baseline.sql)
 derives the keyword and word-count predicate from the immutable capture on INSERT.
 Reject a supplied or modified predicate. Clear it with the original capture on abort.
 A change to the meaning of the native grammar requires invalidating or deriving these
 values again in the same migration. The stored predicate omits text, language and rank.
 Predicates over 4 KiB and missing values use the original decoder.
 
-With writes in flight the [pending and history readers](../../db/search/migrations/20261214162801_read_current_book_rank_predicate.sql)
+With writes in flight the [pending and history readers](../../db/search/migrations/20261225185303_search_baseline.sql)
 seek the funded definition point by bootstrap ID and compare the entire capture.
 A locator from another visit cannot change the predicate. The rank decision still
 checks every current pending image and the complete intervening lane interval.
 Each page still pays for its own live parent, release, access and disclosure.
 [Concurrent visitors, changed meaning and cleanup](../../test/search/discovery-book-withdrawal-scope.test.ts)
 
-The [named PIT interval check](../../db/search/migrations/20261214190058_seal_continuous_book_rank.sql)
+The [named PIT interval check](../../db/search/migrations/20261225185303_search_baseline.sql)
 can cover a lane beyond the four detailed transitions through the same continuous
 term bounds as a public opening. This applies to PIT retention, the paid first
 window seal and roster members opening page one. It uses the original history
@@ -3131,7 +3131,7 @@ a third page or extends the signed lifetime. The original observation grants
 no permission to disclose a Book.
 
 For an independent opening the live registered cut checks pending images first.
-The [four lanes](../../db/search/migrations/20261214164500_book_rank_term_frontier.sql)
+The [four lanes](../../db/search/migrations/20261225185303_search_baseline.sql)
 each store up to 135 integers on the existing authority row. Beside the certified tip,
 each stores the last previous or new image capable of supplying at least 1, 2 or
 4 distinct required terms in either analyzer family. One required family above
@@ -3178,7 +3178,7 @@ bytes under the 1 MiB limit. Every independent opening checks the live Source
 parent, keyword identity and publication guards. No title, rank or parent row
 is retained by this optimization. [Shape and refusal cases](../../test/search/book-rank-window-reader.test.ts)
 
-The [protocol-zero ACK reader](../../db/semantic/migrations/20261214144601_seek_unsettled_home_keys.sql)
+The [protocol-zero ACK reader](../../db/semantic/migrations/20261225185304_semantic_baseline.sql)
 selects up to nine ordered keys from the pending-home index before retrieving
 the complete receipts in the same statement. Selecting whole rows first can make
 the planner visit every settled home to prove an empty pending set. A named

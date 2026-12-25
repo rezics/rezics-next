@@ -12,7 +12,7 @@ as `home:uuid`; every primary/foreign key starts with that home. Reads join only
 the current physical UUID; replacing the native name then registering invalidates earlier registrations without
 mutating their definitions, observations or executions. Lifecycle producers must register physical replacements.
 
-Migration `20261030090000_public_filter_custody.sql` creates `search.public_filter_target` keyed by
+The Search baseline creates `search.public_filter_target` keyed by
 `(partition_no,physical_target)`, `public_filter_registration` by `(partition_no,id)`,
 `public_filter_observation` by `(partition_no,observation)`, `public_filter_execution` by
 `(partition_no,observation,id)` and `public_filter_reference` by `(partition_no,observation,token)`.

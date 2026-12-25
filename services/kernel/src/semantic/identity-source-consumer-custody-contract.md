@@ -678,8 +678,7 @@ A supported positive handoff requires all of the following actual owner state:
    and cursor in one receiving COMMIT. The native receiving guard repeats Source/SDK,
    original association/roles, physical absence and minimized-locator checks.
 
-The original History migration
-[`20261101083500_agent_identity_history_closure.sql`](../../db/migrations/20261101083500_agent_identity_history_closure.sql)
+The [shared Core baseline](../../db/migrations/)
 persists authority on the original `agent_identity_work` association, rather than
 creating a new ledger. It installs `core.check_agent_identity_history` and the native
 readiness/closure/work/locator/receiving guards. The production call sites are

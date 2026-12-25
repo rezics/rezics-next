@@ -3,37 +3,9 @@ import pg from 'pg';
 import freshness from '../../src/search/freshness.sql';
 import { subjectConsumer } from '../../src/search/consumer-name.ts';
 
-const [fold, restoreGroups] = (
-  await Bun.file(
-    new URL('../../db/search/migrations/20261122023200_defer_freshness_head_group_writes.sql', import.meta.url),
-  ).text()
-).split('-- migrate:down');
-const [ordered, restoreRowTrigger] = (
-  await Bun.file(
-    new URL('../../db/search/migrations/20261215165403_order_freshness_rosters.sql', import.meta.url),
-  ).text()
-).split('-- migrate:down');
-const foldHeads = fold! + ordered!;
-const restoreHeadGroups = restoreRowTrigger! + restoreGroups!;
-
-test('whole-generation freshness follows native backfill, replay, retirement and rollback', async () => {
+test('whole-generation freshness follows checkpoint advances, replay, retirement and rollback', async () => {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
-  const [up, down] = (
-    await Bun.file(
-      new URL('../../db/search/migrations/20261121024000_freshness_home_lanes.sql', import.meta.url),
-    ).text()
-  ).split('-- migrate:down');
-  const [reconcile] = (
-    await Bun.file(
-      new URL('../../db/search/migrations/20261122012659_reconcile_freshness_home_history.sql', import.meta.url),
-    ).text()
-  ).split('-- migrate:down');
-  const [bound, restore] = (
-    await Bun.file(
-      new URL('../../db/search/migrations/20261122012700_bound_shared_freshness_writes.sql', import.meta.url),
-    ).text()
-  ).split('-- migrate:down');
   const first = subjectConsumer('positions-', 1);
   const next = subjectConsumer('positions-', 2);
   const generic = 'other_freshness_reader';
@@ -41,8 +13,6 @@ test('whole-generation freshness follows native backfill, replay, retirement and
   const cut = '9007199254740993';
   const earlier = new Date('2026-01-01T00:00:01Z');
   const later = new Date('2026-01-01T00:00:02Z');
-  const legacySql = await Bun.file(new URL('./freshness-original-reader.sql.txt', import.meta.url)).text();
-  const legacy = async (consumer: string) => (await db.query(legacySql, [consumer])).rows[0]!;
   const read = async (consumer: string) => {
     const row = await freshness.run(db, { consumer });
     if (!row) throw new Error('Expected a freshness observation');
@@ -61,22 +31,17 @@ test('whole-generation freshness follows native backfill, replay, retirement and
   await db.connect();
   try {
     await db.query('BEGIN');
-    await db.query(restoreHeadGroups);
-    await db.query(restore!);
-    await db.query(down!);
     const homes = (await db.query('SELECT count(*)::int AS homes FROM core.partition')).rows[0]!.homes;
     expect(homes).toBeGreaterThanOrEqual(4096);
     await db.query('UPDATE core.partition SET position = $1', [cut]);
     await db.query(
       `INSERT INTO core.consumer_checkpoint(partition_no, consumer, epoch, position)
-      SELECT p.partition_no, c, p.epoch, p.position FROM core.partition p CROSS JOIN unnest($1::text[]) c`,
-      [[first, next, generic]],
+      SELECT p.partition_no, c, p.epoch, CASE WHEN c=$2 THEN p.position-1 ELSE p.position END
+      FROM core.partition p CROSS JOIN unnest($1::text[]) c`,
+      [[first, next, generic], first],
     );
-    await db.query(up!);
-    await db.query(reconcile!);
-    expect(await legacy(first)).toMatchObject({ behind: 0, oldest: null });
-    await db.query(bound!);
-    await db.query(foldHeads);
+    // A real checkpoint advance folds the pending heads into the shared groups.
+    await db.query('UPDATE core.consumer_checkpoint SET position=$1 WHERE consumer=$2', [cut, first]);
     await db.query('ANALYZE search.freshness_groups, search.freshness_positions');
     const before = await tuples();
     expect(await read(first)).toMatchObject({ behind: 0, oldest: null });
@@ -91,7 +56,7 @@ test('whole-generation freshness follows native backfill, replay, retirement and
       FROM core.partition WHERE partition_no IN (0,4095)`,
       [earlier, later],
     );
-    // Both homes have changed since the last group write. The original query sees their real positions immediately.
+    // Pending heads must be visible before the next checkpoint folds them into their groups.
     expect(
       (
         await db.query(
@@ -105,7 +70,7 @@ test('whole-generation freshness follows native backfill, replay, retirement and
     expect(behindRows).toBeLessThan(512);
     console.info(JSON.stringify({ homes, caughtUpRows, twoBehindRows: behindRows }));
     expect(await read(generic)).toMatchObject({ behind: 2, oldest: earlier });
-    for (const consumer of [first, next, generic]) expect(await legacy(consumer)).toMatchObject(await read(consumer));
+    expect(await read(next)).toMatchObject({ behind: 2, oldest: earlier });
 
     const sharedUpdates = async () =>
       Number(
@@ -196,16 +161,6 @@ test('whole-generation freshness follows native backfill, replay, retirement and
     expect(await read(next)).toMatchObject({ behind: 2, oldest: earlier });
     await db.query('TRUNCATE core.consumer_checkpoint');
     expect(await read(next)).toMatchObject({ behind: homes, oldest: firstEnvelope });
-    await db.query(restoreHeadGroups);
-    await db.query(restore!);
-    const exact = await db.query(
-      "SELECT (positions->>'0')::bigint AS head FROM search.freshness_positions WHERE consumer='' AND shard=0",
-    );
-    expect(exact.rows[0]!.head).toBe(String(BigInt(cut) + 101n));
-    await db.query('UPDATE core.partition SET position=position+1 WHERE partition_no=0');
-    expect(await legacy(next)).toMatchObject({ behind: homes, oldest: firstEnvelope });
-    await db.query(bound!);
-    expect(await legacy(next)).toMatchObject({ behind: homes, oldest: firstEnvelope });
   } finally {
     try {
       await db.query('ROLLBACK');
@@ -347,31 +302,6 @@ test('a concurrent head and checkpoint preserve the same committed freshness com
       { consumer: other, slot: 28 },
     ]);
     await checkpoint.query('ROLLBACK');
-
-    const [, restore] = (
-      await Bun.file(
-        new URL('../../db/search/migrations/20261122012700_bound_shared_freshness_writes.sql', import.meta.url),
-      ).text()
-    ).split('-- migrate:down');
-    await head.query('BEGIN');
-    await head.query('UPDATE core.partition SET position=60 WHERE partition_no=$1', [home]);
-    await checkpoint.query('BEGIN');
-    const restoring = checkpoint.query(restoreHeadGroups + restore!);
-    try {
-      await waitForLock(writerPid, checkpointPid);
-    } finally {
-      await head.query('COMMIT');
-      await restoring;
-    }
-    expect(
-      (
-        await checkpoint.query(
-          "SELECT (positions->>$1::text)::bigint AS value FROM search.freshness_positions WHERE consumer='' AND shard=$2",
-          [String(home), Math.floor(home / 64)],
-        )
-      ).rows,
-    ).toEqual([{ value: '60' }]);
-    await checkpoint.query('ROLLBACK');
     expect((await observe()).rows[0]!.group_head).toBe('26');
   } finally {
     try {
@@ -392,66 +322,30 @@ test('a concurrent head and checkpoint preserve the same committed freshness com
   }
 }, 30_000);
 
-test('cutover reconciles native checkpoints that replica replay delivered before their homes', async () => {
+test('a replayed checkpoint retains its ceiling when the home arrives later', async () => {
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL must name the migrated test database');
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
-  const [bound, restore] = (
-    await Bun.file(
-      new URL('../../db/search/migrations/20261122012700_bound_shared_freshness_writes.sql', import.meta.url),
-    ).text()
-  ).split('-- migrate:down');
-  const [reconcile] = (
-    await Bun.file(
-      new URL('../../db/search/migrations/20261122014300_reconcile_replayed_freshness_ceilings.sql', import.meta.url),
-    ).text()
-  ).split('-- migrate:down');
-  const first = 65536 + (crypto.getRandomValues(new Uint32Array(1))[0]! % 32768);
-  const homes = [first, first + 1];
+  const home = 65_536 + crypto.getRandomValues(new Uint16Array(1))[0]!;
   await db.connect();
   try {
     await db.query('BEGIN');
-    await db.query(restoreHeadGroups);
-    await db.query(restore!);
     await db.query('SET LOCAL session_replication_role=replica');
     await db.query(
-      "INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position) SELECT n,'generic_orphan_freshness',1,50 FROM unnest($1::int[]) n",
-      [homes],
+      "INSERT INTO core.consumer_checkpoint(partition_no,consumer,epoch,position) VALUES($1,'generic_orphan_freshness',1,50)",
+      [home],
     );
     await db.query('SET LOCAL session_replication_role=origin');
-    await db.query(bound!);
     await db.query(
       "INSERT INTO core.partition(partition_no,node,write_state,position) VALUES($1,'freshness-test','fenced',100)",
-      [first],
-    );
-    expect((await db.query('SELECT position FROM search.freshness_home WHERE partition_no=$1', [first])).rows).toEqual([
-      { position: '1' },
-    ]);
-    const homeWrites = async () =>
-      Number(
-        (
-          await db.query(
-            "SELECT n_tup_ins+n_tup_upd AS writes FROM pg_stat_xact_user_tables WHERE relid='search.freshness_home'::regclass",
-          )
-        ).rows[0]!.writes,
-      );
-    const before = await homeWrites();
-    await db.query(reconcile!);
-    const repaired = await homeWrites();
-    expect(repaired - before).toBeGreaterThanOrEqual(2);
-    await db.query(reconcile!);
-    expect(await homeWrites()).toBe(repaired);
-    await db.query(
-      "INSERT INTO core.partition(partition_no,node,write_state,position) VALUES($1,'freshness-test','fenced',100)",
-      [first + 1],
+      [home],
     );
     expect(
       (
-        await db.query(
-          'SELECT head,checkpoint_ceiling,position FROM search.freshness_home WHERE partition_no=ANY($1::int[]) ORDER BY partition_no',
-          [homes],
-        )
+        await db.query('SELECT head,checkpoint_ceiling,position FROM search.freshness_home WHERE partition_no=$1', [
+          home,
+        ])
       ).rows,
-    ).toEqual(homes.map(() => ({ head: '100', checkpoint_ceiling: '50', position: '51' })));
+    ).toEqual([{ head: '100', checkpoint_ceiling: '50', position: '51' }]);
   } finally {
     try {
       await db.query('ROLLBACK');

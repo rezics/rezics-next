@@ -2,7 +2,7 @@ import { trustedAccessPorts } from './support/trusted-access.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
 import { createLocalJWKSet, decodeProtectedHeader, exportJWK, generateKeyPair, jwtVerify, type JWK } from 'jose';
-import { migrate, schemaDump, testDatabase } from '../scripts/database.ts';
+import { testDatabase } from '../scripts/database.ts';
 import { createAuthService, type AuthService, type AuthServiceOptions } from '../src/index.ts';
 
 let fixture: ReturnType<typeof testDatabase>;
@@ -110,12 +110,13 @@ test('two native instances coordinate issuance, next promotion, retention, stale
   let state = await first.internal.signing.status();
   state = await first.internal.signing.stage({ expectedGeneration: state.generation, key: keys[1]! });
   expect((await jwks(second)).keys.map((key: JWK) => key.kid).sort()).toEqual(['a', 'b']);
+  // Allow 300s for tokens, 600s for the logout hint, 30s for verifier caches and 60s for clock skew.
+  const earliestRetirement = (await pool.query("SELECT statement_timestamp() + interval '990 seconds' AS deadline"))
+    .rows[0].deadline;
   state = await second.internal.signing.rotate({ expectedGeneration: state.generation, kid: 'b' });
   expect(state).toMatchObject({ current: 'b', next: null, retiring: 'a' });
-  const rotatedAt = Date.now();
   const retention = await pool.query('SELECT retain_until FROM auth_signing_key WHERE kid=$1', ['a']);
-  // 300s access/ID maximum + 300s recent-expired hint horizon + 30s verifier cache + 60s clock allowance.
-  expect(new Date(retention.rows[0].retain_until).getTime()).toBeGreaterThanOrEqual(rotatedAt + 689_000);
+  expect(retention.rows[0].retain_until.getTime()).toBeGreaterThanOrEqual(earliestRetirement.getTime());
   for (const service of [first, second]) {
     expect(decodeProtectedHeader(await issue(service))).toMatchObject({ alg: 'ES256', kid: 'b', typ: 'at+jwt' });
     await jwtVerify(old, createLocalJWKSet(await jwks(service)), { issuer, audience, algorithms: ['ES256'] });
@@ -197,47 +198,6 @@ test('configured sequential rotation remains supported and failed injection is a
   const configured = await createAuthService({ ...options, signing: { activeKid: 'd', privateKeys: [keys[3]!] } });
   expect(decodeProtectedHeader(await issue(configured)).kid).toBe('d');
 });
-
-test('migration and generated schema are repeatable', async () => {
-  migrate(fixture.url);
-  expect(schemaDump(fixture.url, fixture)).toBe(await Bun.file(new URL('../db/schema.sql', import.meta.url)).text());
-});
-
-test('bounded legacy cutover archives history and refuses early adoption', async () => {
-  const upgrade = testDatabase();
-  const database = new Pool({ connectionString: upgrade.url });
-  try {
-    // Reconstruct the schema immediately before this migration in an isolated DB.
-    await database.query(`DROP TABLE auth_signing_generation, auth_signing_key;
-      ALTER TABLE auth_signing_key_archive RENAME TO auth_signing_key;
-      ALTER TABLE auth_signing_key RENAME CONSTRAINT auth_signing_key_archive_pkey TO auth_signing_key_pkey;
-      DELETE FROM schema_migrations WHERE version='20261025102414'`);
-    await database.query(
-      `INSERT INTO auth_signing_key(kid,private_jwk)
-      SELECT 'legacy-'||n,$1::jsonb||jsonb_build_object('kid','legacy-'||n)
-      FROM generate_series(1,512) n`,
-      [keys[0]],
-    );
-    migrate(upgrade.url);
-    const signing = { activeKid: 'legacy-1', privateKeys: [] };
-    await expect(createAuthService({ ...options, database, signing })).rejects.toMatchObject({
-      code: 'signing_rotation_pending',
-    });
-    expect((await database.query('SELECT count(*) FROM auth_signing_key_archive')).rows[0].count).toBe('512');
-    expect((await database.query('SELECT count(*) FROM auth_signing_key')).rows[0].count).toBe('0');
-    await database.query("UPDATE auth_signing_generation SET upgrade_after=statement_timestamp()-interval '1 second'");
-    const adopted = await createAuthService({ ...options, database, signing });
-    expect((await jwks(adopted)).keys.map((key: JWK) => key.kid)).toEqual(['legacy-1']);
-    expect((await database.query('SELECT count(*) FROM auth_signing_key_archive')).rows[0].count).toBe('512');
-    const changed = { ...keys[1], kid: 'legacy-1' };
-    await expect(
-      createAuthService({ ...options, database, signing: { activeKid: 'legacy-1', privateKeys: [changed] } }),
-    ).rejects.toThrow(/immutable/);
-  } finally {
-    await database.end();
-    upgrade.close();
-  }
-}, 60_000);
 
 test('independent processes follow durable generation and race one promotion', async () => {
   let state = await first.internal.signing.status();

@@ -8,6 +8,7 @@ CREATE TABLE core.partition (
   moved_to text,
   epoch integer NOT NULL DEFAULT 1 CHECK (epoch > 0),
   position bigint NOT NULL DEFAULT 0 CHECK (position >= 0),
+  relay_head_xid xid8,
   CHECK ((write_state = 'moved') = (moved_to IS NOT NULL))
 );
 

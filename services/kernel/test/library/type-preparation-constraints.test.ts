@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import type { PoolClient } from 'pg';
 import { newId } from '../../src/route/route.ts';
 import { openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 let db: GrowthDatabase;
@@ -9,11 +8,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await db?.close();
 });
-async function header(
-  overrides: Record<string, unknown> = {},
-  client: Pick<PoolClient, 'query'> = db.admin,
-  legacy = false,
-) {
+async function header(overrides: Record<string, unknown> = {}, omitIdentities = false) {
   const route = 0x6a30,
     account = newId(route),
     preparation = newId(route),
@@ -47,7 +42,7 @@ async function header(
       ownerEpoch: '0',
     }),
     origin: JSON.stringify({ sourceId: original.sourceId, partition: 0, epoch: 1, position: '1', survivorId: null }),
-    ...(!legacy && {
+    ...(!omitIdentities && {
       source_identity: JSON.stringify(source),
       origin_identity: JSON.stringify(original),
     }),
@@ -66,7 +61,7 @@ async function header(
     creation_commitment: 'b'.repeat(64),
     ...overrides,
   };
-  await client.query(
+  await db.admin.query(
     `INSERT INTO library.type_preparation_header (${Object.keys(values).join(',')})
     VALUES (${Object.keys(values)
       .map((_, i) => `$${i + 1}`)
@@ -229,7 +224,7 @@ test('pending index enumerates only pending enqueues by owner and preparation', 
 
 // These fixtures exercise storage only; metadata and receipt JSON do not prove authority.
 test('new header identities reject missing values and JSON nonobjects and remain independently immutable', async () => {
-  await expect(header({}, db.admin, true)).rejects.toMatchObject({ code: '23514' });
+  await expect(header({}, true)).rejects.toMatchObject({ code: '23514' });
   for (const column of ['source_identity', 'origin_identity']) {
     for (const value of [null, 'null', '[]', '"text"', '1', 'true'])
       await expect(header({ [column]: value })).rejects.toMatchObject({ code: '23514' });
@@ -288,63 +283,4 @@ test('pending permits absent paired proof and ready inserts and updates require 
   expect((await update("state='ready'")).rowCount).toBe(1);
   expect((await read()).rows[0]).toEqual({ last_receipt: JSON.parse(h.receipt), last_transaction_id: h.transaction });
   await expect(update('last_receipt=NULL,last_transaction_id=NULL')).rejects.toMatchObject({ code: '23514' });
-});
-
-test('forward proof migration preserves historical NULL evidence without validation and keeps old headers immutable', async () => {
-  const client = await db.admin.connect();
-  await client.query('BEGIN');
-  try {
-    await client.query(`ALTER TABLE library.type_preparation_header DROP COLUMN source_identity, DROP COLUMN origin_identity;
-      ALTER TABLE library.type_preparation_progress DROP COLUMN last_receipt, DROP COLUMN last_transaction_id;`);
-    const h = await header({}, client, true),
-      type = newId(h.route);
-    const params = [h.route, h.account, h.preparation];
-    await client.query(
-      `INSERT INTO library.shelf_type_value
-      (route,account_id,type_id,full_type,byte_length,json_byte_length) VALUES ($1,$2,$3,'schema:Book',11,13)`,
-      [h.route, h.account, type],
-    );
-    await client.query(
-      `INSERT INTO library.type_preparation_progress (route,account_id,preparation_id,state,type_id)
-      VALUES ($1,$2,$3,'ready',$4)`,
-      [...params, type],
-    );
-    const migration = new URL(
-      '../../db/library/migrations/20261027153846_library_preparation_identity_proof.sql',
-      import.meta.url,
-    );
-    await client.query((await Bun.file(migration).text()).split('-- migrate:down')[0]!);
-    const stored = await client.query(
-      `SELECT source_identity,origin_identity,last_receipt,last_transaction_id
-      FROM library.type_preparation_header JOIN library.type_preparation_progress USING (route,account_id,preparation_id)
-      WHERE route=$1 AND account_id=$2 AND preparation_id=$3`,
-      params,
-    );
-    expect(Object.values(stored.rows[0]!)).toEqual([null, null, null, null]);
-    const checks = await client.query(`SELECT convalidated FROM pg_constraint WHERE conname IN
-      ('type_preparation_header_identity_check','type_preparation_progress_receipt_check','type_preparation_progress_ready_proof_check')`);
-    expect(checks.rows).toEqual(Array(3).fill({ convalidated: false }));
-    const columns = await client.query(`SELECT column_default,is_nullable FROM information_schema.columns
-      WHERE table_schema='library' AND column_name IN ('source_identity','origin_identity','last_receipt','last_transaction_id')`);
-    expect(columns.rows).toEqual(Array(4).fill({ column_default: null, is_nullable: 'YES' }));
-    await client.query('SAVEPOINT immutable');
-    await expect(
-      client.query(
-        `UPDATE library.type_preparation_header SET source_identity='{}',origin_identity='{}'
-      WHERE route=$1 AND account_id=$2 AND preparation_id=$3`,
-        params,
-      ),
-    ).rejects.toMatchObject({ code: '23514' });
-    await client.query('ROLLBACK TO SAVEPOINT immutable');
-    await expect(
-      client.query(
-        `UPDATE library.type_preparation_progress SET chunk=chunk
-      WHERE route=$1 AND account_id=$2 AND preparation_id=$3`,
-        params,
-      ),
-    ).rejects.toMatchObject({ code: '23514' });
-  } finally {
-    await client.query('ROLLBACK');
-    client.release();
-  }
 });

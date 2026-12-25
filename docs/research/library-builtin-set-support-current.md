@@ -36,23 +36,23 @@ with their native owners. Incomplete producers or legacy coverage mean **not rea
   Other profile sections can make a full profile larger; its ultimate bound is the whole-release 4 MiB limit.
 - [Pin resolution](../../services/kernel/src/library/profile.ts), `resolveLibraryProfilePin`, requires the exact
   digest and stored accepting type/profile reference. `acceptingType` is not a short UUID or fixed vocabulary;
-  the [pin DDL](../../services/kernel/db/library/migrations/20261027184414_library_profile_pins.sql) accepts
+  the [pin DDL](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/library/migrations/20261027184414_library_profile_pins.sql) accepts
   arbitrary nonempty text. Do not put it in a B-tree key, silently truncate it, or guess it from today's subject.
   Legacy provenance is an explicit migration to the declared legacy descriptor, never a default fresh-write profile.
 - [Identity](../../services/kernel/src/library/builtin-identity.ts), `builtinCollectionId`, already uses
   `derivedId(owner, JSON.stringify(['library.collection.builtin',1,'state',profile,set,state]), ownerRoute)`.
   Everything uses its existing shorter tuple. Digest, accepting type, labels and time are excluded; inversion is impossible.
-- [Directory DDL](../../services/kernel/db/library/migrations/20261028013901_builtin_tuple_references.sql):
+- [Directory DDL](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/library/migrations/20261028013901_builtin_tuple_references.sql):
   `(route,collection_id)` PK and unique `(route,account_id,profile_id,state_set_id,state_id)` exist.
   `builtin_state_reference_source` has only `(route,account,subject)` and one current entry state/release witness.
   [DAO](../../services/kernel/src/library/builtin-reference-store.ts) exports `readBuiltinStateReference`,
   `bindBuiltinStateReference`, `unbindBuiltinStateReference`; its comments assign authorization/fencing to callers.
   Binding checks the stored entry revision/transaction/pin; it does not establish copy/session or sibling completeness.
-- [Owner hooks](../../services/kernel/db/library/migrations/20261028003557_owner_fact_source_hooks.sql) already
+- [Owner hooks](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/library/migrations/20261028003557_owner_fact_source_hooks.sql) already
   advance `fact_source_head` for relevant entry/copy/session/assignment and label-parent mutations, and add
   `copy_raw_source` and `progress_session_raw_source`. Head existence/generation alone certifies no coverage.
   Parent label deletion invalidates one owner point, with no child fanout. Do not claim these hooks are missing.
-- [Applied canonical DDL](../../services/kernel/db/library/migrations/20261028000646_canonical_collection_sources.sql)
+- [Applied canonical DDL](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/library/migrations/20261028000646_canonical_collection_sources.sql)
   has **both** state and facts referencing Collection headers with `NO ACTION`.
   [Canonical ABI](../../services/kernel/src/library/canonical-source-store.ts) still throws `dependency_unavailable`
   at the inspected dev pin. Its fixture's `sourceFenceSQL` locks the header; its prospective cascade DDL is not

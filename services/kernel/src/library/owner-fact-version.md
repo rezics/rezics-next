@@ -24,14 +24,8 @@ No backfill, all-owner scan, legacy chronology or fact/pin payload copy is intro
 
 ## Native coverage
 
-The original `20261028003557_owner_fact_source_hooks.sql` covers Everything/state only: entry updates compare
-owner/subject/state/pin; copy and session compare owner/subject/pin; assignments additionally compare label,
-assignment identity, slot and deletion; label parents compare owner and deletion. Session lifecycle/activity,
-copy kind/status and same-value entry winner-sequence changes were omitted. The newer owner-write schema
-adds nullable bigint `entry.owner_write_seq`, independently of the structural source head.
-
-The forward coverage migration replaces only the five UPDATE triggers, atomically under normal migration
-semantics, with `AFTER UPDATE ... WHEN (OLD IS DISTINCT FROM NEW)`. All current native columns therefore
+The Library baseline installs five `AFTER UPDATE ... WHEN (OLD IS DISTINCT FROM NEW)` triggers.
+The nullable bigint `entry.owner_write_seq` is independent of the structural source head. All current columns
 invalidate conservatively, including lifecycle, activity, holdings, winner sequence, live parent and reservations.
 The original insert/delete hooks and `advance_fact_source_head` function/PK remain unchanged: four fact kinds
 advance on insertion/deletion; parent creation alone still does not, parent deletion does. A true owner-key move

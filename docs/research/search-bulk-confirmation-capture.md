@@ -109,7 +109,7 @@ Quota exhaustion must refuse/stop construction before claiming complete preview,
 ## Writers that must participate
 
 Existing local fences are useful operands, not the complete enrollment protocol.
-[native_source_custody migration](../../services/kernel/db/library/migrations/20261030183232_native_source_custody.sql) fences both OLD and NEW anchors in the authoritative transaction.
+[native_source_custody migration](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/library/migrations/20261030183232_native_source_custody.sql) fences both OLD and NEW anchors in the authoritative transaction.
 Its triggers cover Collection/member, fact head, live/retained entry, labels/assignments, sessions/units/changes, copies, published logs and account changes; later retirement/output-custody migrations refine lifecycle/provenance.
 An UPDATE may touch the same anchor twice, and nested fact-head writes add work. Do not price one physical writer as one free version increment.
 The [owner fact head](../../services/kernel/src/library/owner-fact-version.md) covers changed native rows, but missing metadata is unbuilt, and it is neither absence-ABA nor whole-query proof.

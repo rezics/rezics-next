@@ -126,6 +126,12 @@ systemd-ask-password 'Governor password' |
 Auth store is account. Account migrations advance Platform and Auth. The platform job advances only
 Platform. Main API and Main worker jobs advance only kernel. Vault Sync has its own vault database.
 Use independent owners and block public database access. No migration job activates a product.
+
+Start the [current baseline](../../services/kernel/README.md#database-changes) with empty stores.
+For an installation with earlier pre-release migration history, provision separate empty databases
+and keep the original stores and [backups](recovery/README.md) isolated. Do not apply the baseline
+over existing objects or copy an earlier dbmate ledger. Use the same migration job for later increments.
+
 Keep older consumers working through the rollback window. Ship Account API before dependent Account
 pages and hosted Vault clients. Share a random 32-byte VAULT_SESSION_SECRET only among Account API,
 Vault Web and Vault Sync. The latter two use VAULT_SESSION_ORIGIN=http://account-api:8083 internally.

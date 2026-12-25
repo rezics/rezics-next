@@ -280,8 +280,11 @@ registering the current password on the fresh database.
 Local setup owns `apps/web/.dev.vars`; keep deployment secrets in deployment configuration. Production entrypoints
 never import the development host or create these grants.
 
-If a database was created from an incompatible migration baseline (for example, `relation "revision" already exists`),
-stop your local `task dev` and run this one command:
+The consolidated Kernel and Auth baselines require empty databases. If your local stack still has
+the earlier migration history, preserve any development data you need and stop `task dev` before
+rebuilding the disposable stack. For a fresh installation, start `task dev` directly.
+
+To rebuild an existing disposable stack, run
 
 ```sh
 task dev:reset

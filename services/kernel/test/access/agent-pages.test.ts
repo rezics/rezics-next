@@ -217,31 +217,3 @@ test('every public identity column advances public change time and private colum
     expect(unchanged.rows[0].at).toBe(after.rows[0].at);
   }
 });
-
-test('migration backfills public change time from creation for existing accounts', async () => {
-  const migration = readFileSync(
-    new URL('../../db/access/migrations/20261027065707_agent_pages.sql', import.meta.url),
-    'utf8',
-  );
-  const [up, down] = migration.split('-- migrate:down');
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query(down!);
-    const id = newId(23);
-    await client.query(
-      `INSERT INTO access.account(route,account_id,kind,state,transaction_id,created_at)
-      VALUES (23,$1,'actor','active',$1,$2)`,
-      [id, created],
-    );
-    await client.query(up!.replace('-- migrate:up', ''));
-    const result = await client.query(
-      'SELECT public_changed_at = created_at AS same FROM access.account WHERE route=23 AND account_id=$1',
-      [id],
-    );
-    expect(result.rows[0].same).toBe(true);
-  } finally {
-    await client.query('ROLLBACK');
-    client.release();
-  }
-});

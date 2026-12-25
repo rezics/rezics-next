@@ -73,7 +73,7 @@ A reduction in HTTP calls does not bound database work. In `8527d048290`, a succ
 does exactly `d` temporal occurrence queries inside the point phase. Each uses the
 [single-ID query](../../../services/kernel/src/content/hosted-version-read-occurrence.sql) with an exact
 route/catalogue/generation/occurrence prefix and a sequence upper bound, ordered newest first with
-`LIMIT 1`. The [as-of index](../../../services/kernel/db/content/migrations/20261113091250_hosted_version_nodes.sql#L90)
+`LIMIT 1`. The [as-of index](https://github.com/rezics/rezics-next/blob/fc6566211716783e69129908805c1fd44daef02b/services/kernel/db/content/migrations/20261113091250_hosted_version_nodes.sql#L90)
 supports that seek. Interpret a tombstone **after** selecting the newest qualifying row, never by filtering
 deleted versions before the limit. This is a query-shape observation, not a measured bound on physical
 index work or on all ancestry SQL.

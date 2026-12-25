@@ -14,10 +14,11 @@ dependencies for Reylo and dbmate. Retain both services' SQL files, migrations, 
 workspace dependencies. Ship `contracts/actions.json` alongside the matching server revision and use the pinned offline Reylo analysis. Run from the repository root with
 `NODE_ENV=production`. Inject secrets at runtime and keep them out of image layers and command logs.
 
-1. Provision separate PostgreSQL 19 databases for Auth and Platform. Supply canonical PostgreSQL URLs
-   with explicit database names and appropriate TLS settings. Allow schema setup and use separate owner
-   roles, with direct connections for DBOS and session advisory locks. Back up both stores and protect
-   the Auth signing material. Keep the Main application database separate from both.
+1. Provision empty, separate PostgreSQL 19 databases for [Auth](README.md#database-and-checks)
+   and [Platform](../platform/README.md#persistence). Supply canonical PostgreSQL
+   URLs with explicit database names and appropriate TLS settings. Allow schema setup and use separate
+   owner roles, with direct connections for DBOS and session advisory locks. Back up both stores and
+   protect the Auth signing material. Keep the Main application database separate from both.
 2. Run the migration job once per release before admitting traffic. It applies the Platform migrations
    and then Auth's migrations. It reads only the database URLs and production mode. Both `serve` and
    `provision` require the singleton installation marker in `platform_control.installation` before any

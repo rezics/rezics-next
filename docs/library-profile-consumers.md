@@ -62,7 +62,7 @@ revision. See [Private progress-session journal](library-occurrence-reflections.
 clear/replay semantics and Web318 handoff.
 
 The relevant definitions in this checkout are immutable releases validated and published by the existing definitions
-routes. The applied `20261027184414_library_profile_pins.sql` adds nullable pins, shape checks, copy kind and pending
+routes. The Library baseline defines nullable pins, shape checks, copy kind and pending
 indexes. Native row adapters and current writers consume the pins. The explicit runtime below supplies the live-fact
 worker and owner cutover; native outcome proof remains a separate integration gate.
 

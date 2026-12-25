@@ -1,0 +1,122 @@
+-- migrate:up
+CREATE SCHEMA launcher;
+
+CREATE TABLE launcher.package (
+    id text NOT NULL COLLATE pg_catalog."C",
+    kind text NOT NULL,
+    publisher text NOT NULL,
+    title text NOT NULL,
+    title_key text NOT NULL COLLATE pg_catalog."C",
+    summary text NOT NULL,
+    subject_id uuid,
+    live_count bigint NOT NULL,
+    repository text,
+    repository_id bigint,
+    CONSTRAINT package_kind_check CHECK ((kind = ANY (ARRAY['overlay-panel'::text, 'minecraft-mod'::text, 'native-game'::text, 'workbench-extension'::text]))),
+    CONSTRAINT package_live_count_check CHECK ((live_count >= 0)),
+    CONSTRAINT package_repository_check CHECK (((kind = 'workbench-extension'::text) = ((repository IS NOT NULL) AND (repository_id IS NOT NULL)))),
+    CONSTRAINT package_pkey PRIMARY KEY (id)
+);
+
+CREATE TABLE launcher.publisher (
+    route integer DEFAULT 0 NOT NULL,
+    namespace text NOT NULL,
+    account_id uuid,
+    publisher text NOT NULL,
+    public_key text NOT NULL,
+    CONSTRAINT publisher_route_check CHECK ((route = 0)),
+    CONSTRAINT publisher_pkey PRIMARY KEY (namespace)
+);
+
+CREATE TABLE launcher.release (
+    package_id text NOT NULL COLLATE pg_catalog."C",
+    id text NOT NULL COLLATE pg_catalog."C",
+    version text NOT NULL,
+    compatibility jsonb NOT NULL,
+    artifact_url text,
+    artifact_size bigint,
+    artifact_sha256 text,
+    requirements jsonb NOT NULL,
+    published_at timestamp(3) with time zone NOT NULL,
+    withdrawn_at timestamp with time zone,
+    provenance jsonb,
+    artifacts jsonb,
+    extension jsonb,
+    revoked_at timestamp with time zone,
+    reason text,
+    artifact_mirrors jsonb,
+    CONSTRAINT release_artifact_kind_check CHECK (
+CASE (compatibility ->> 'kind'::text)
+    WHEN 'native-game'::text THEN ((artifact_url IS NULL) AND (artifact_size IS NULL) AND (artifact_sha256 IS NULL) AND (provenance IS NOT NULL) AND (jsonb_typeof(provenance) = 'object'::text) AND
+    CASE jsonb_typeof(artifacts)
+        WHEN 'array'::text THEN (jsonb_array_length(artifacts) BETWEEN 1 AND 4)
+        ELSE false
+    END AND (requirements = '[]'::jsonb))
+    ELSE ((artifact_url IS NOT NULL) AND (artifact_size IS NOT NULL) AND (artifact_sha256 IS NOT NULL) AND (provenance IS NULL) AND (artifacts IS NULL))
+END),
+    CONSTRAINT release_artifact_mirrors_check CHECK (((artifact_mirrors IS NULL) OR ((artifact_url IS NOT NULL) AND (extension IS NULL) AND (jsonb_typeof(artifact_mirrors) = 'array'::text) AND (jsonb_array_length(artifact_mirrors) BETWEEN 1 AND 4)))),
+    CONSTRAINT release_artifact_sha256_check CHECK ((artifact_sha256 ~ '^[a-f0-9]{64}$'::text)),
+    CONSTRAINT release_artifact_size_check CHECK ((artifact_size BETWEEN 1 AND '2147483648'::bigint)),
+    CONSTRAINT release_extension_check CHECK (((((compatibility ->> 'kind'::text) = 'workbench-extension'::text) = (extension IS NOT NULL)) AND ((revoked_at IS NULL) = (reason IS NULL)) AND ((extension IS NOT NULL) OR (revoked_at IS NULL)))),
+    CONSTRAINT release_package_id_version_key UNIQUE (package_id, version),
+    CONSTRAINT release_pkey PRIMARY KEY (package_id, id)
+);
+
+CREATE TABLE launcher.report (
+    route integer DEFAULT 0 NOT NULL,
+    id uuid NOT NULL,
+    package_id text NOT NULL COLLATE pg_catalog."C",
+    release_id text NOT NULL COLLATE pg_catalog."C",
+    reporter uuid NOT NULL,
+    reason text NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    resolved_at timestamp with time zone,
+    decision text,
+    CONSTRAINT report_decision_check CHECK ((decision = ANY (ARRAY['dismissed'::text, 'withdrawn'::text, 'revoked'::text]))),
+    CONSTRAINT report_route_check CHECK ((route = 0)),
+    CONSTRAINT report_pkey PRIMARY KEY (id),
+    CONSTRAINT report_reporter_package_id_release_id_key UNIQUE (reporter, package_id, release_id)
+);
+
+CREATE TABLE launcher.submission (
+    route integer DEFAULT 0 NOT NULL,
+    account_id uuid NOT NULL,
+    package_id text NOT NULL,
+    digest text NOT NULL,
+    submitted_at timestamp with time zone NOT NULL,
+    CONSTRAINT submission_route_check CHECK ((route = 0)),
+    CONSTRAINT submission_pkey PRIMARY KEY (account_id, package_id)
+);
+
+-- Indexes
+CREATE INDEX extension_history ON launcher.release (package_id, published_at DESC, id DESC) WHERE (extension IS NOT NULL);
+
+CREATE INDEX package_kind_visible ON launcher.package (kind, id) WHERE (live_count > 0);
+
+CREATE INDEX package_title_visible ON launcher.package (kind, title_key, id) WHERE (live_count > 0);
+
+CREATE INDEX publisher_by_owner ON launcher.publisher (account_id, route, namespace);
+
+CREATE INDEX release_visible ON launcher.release (package_id, published_at DESC, id DESC) WHERE ((withdrawn_at IS NULL) AND (revoked_at IS NULL));
+
+CREATE INDEX report_by_owner ON launcher.report (reporter, route, id);
+
+CREATE INDEX report_queue ON launcher.report (id) WHERE (resolved_at IS NULL);
+
+CREATE INDEX submission_expiration ON launcher.submission (submitted_at, account_id, package_id);
+
+-- Foreign keys
+ALTER TABLE launcher.release
+    ADD CONSTRAINT release_package_id_fkey
+    FOREIGN KEY (package_id)
+    REFERENCES launcher.package(id);
+
+ALTER TABLE launcher.report
+    ADD CONSTRAINT report_package_id_release_id_fkey
+    FOREIGN KEY (package_id, release_id)
+    REFERENCES launcher.release(package_id, id);
+
+-- migrate:down
+DO $$ BEGIN
+    RAISE EXCEPTION 'The initial database baseline cannot be rolled back';
+END $$;

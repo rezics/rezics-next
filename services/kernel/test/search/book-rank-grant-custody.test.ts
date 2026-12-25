@@ -51,10 +51,6 @@ import { openIsolatedDatabase } from '../support/isolated-database.ts';
 const turn = () => ({ deadline: Date.now() + 5_000 });
 const accountRoute = 51;
 const keys = { request: Buffer.alloc(32, 1), receipt: Buffer.alloc(32, 2) };
-const grantMigration = new URL(
-  '../../db/search/migrations/20261205110000_book_rank_grant_custody.sql',
-  import.meta.url,
-);
 
 async function erasedAccount(pool: Pool) {
   const id = newId(accountRoute);
@@ -416,11 +412,6 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
     expect((await pool.query('SELECT 1 FROM search.book_rank_window WHERE grant_id=$1', [grant!.id])).rowCount).toBe(0);
     expect(await retireScrubbedBookRankWindow(pool, { ...expiry, expiresAt: 0 }, turn().deadline)).toBe(true);
 
-    const [, down] = (await Bun.file(grantMigration).text()).split('-- migrate:down');
-    await tx.query('BEGIN');
-    await expect(tx.query(down!)).rejects.toThrow('Book rank custody requires a forward migration after issuance');
-    await tx.query('ROLLBACK');
-
     const account = await erasedAccount(pool);
     await tombstone(pool, account);
     await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
@@ -467,9 +458,6 @@ test('a committed Book grant survives lost activation and blocks Search acknowle
       (await pool.query('SELECT state,drain_receipt FROM search.book_rank_grant WHERE id=$1', [grant!.id])).rows[0],
     ).toMatchObject({ state: 'retired', drain_receipt: { operation: 'fence', mode: 'drained' } });
     await expect(pool.query('TRUNCATE search.book_rank_grant CASCADE')).rejects.toMatchObject({ code: '23514' });
-    await tx.query('BEGIN');
-    await expect(tx.query(down!)).rejects.toThrow('Book rank custody requires a forward migration after issuance');
-    await tx.query('ROLLBACK');
   } finally {
     await tx.query('ROLLBACK').catch(() => {});
     tx.release();
@@ -516,39 +504,6 @@ test('first deletion excludes an older reservation and remains closed after an a
     await writer.query('ROLLBACK').catch(() => {});
     publisher.release();
     writer.release();
-    await pool.end();
-    await isolated.close();
-  }
-}, 30_000);
-
-test('migration backfills permanent erasure history before admitting a first grant', async () => {
-  const isolated = await openIsolatedDatabase();
-  const pool = new Pool({ connectionString: isolated.url });
-  try {
-    // Retained windows reference grants. Unwind the dependent schema before recreating the pre-grant history.
-    const migrations = await Promise.all(
-      [
-        grantMigration,
-        new URL('./20261205120000_discovery_rank_clean_birth.sql', grantMigration),
-        new URL('./20261205130000_discovery_rank_mixed_settlement.sql', grantMigration),
-        new URL('./20261205140000_retry_discovery_rank_readiness.sql', grantMigration),
-        new URL('./20261205150000_book_rank_windows.sql', grantMigration),
-        new URL('./20261205160000_batch_book_rank_window_writes.sql', grantMigration),
-      ].map(async (path) => {
-        const [up, down] = (await Bun.file(path).text()).split('-- migrate:down');
-        if (!up || !down) throw new Error('Expected a reversible Book rank migration');
-        return { up, down };
-      }),
-    );
-    await pool.query(['BEGIN;', ...migrations.toReversed().map(({ down }) => down), 'COMMIT;'].join('\n'));
-    const account = await erasedAccount(pool);
-    await tombstone(pool, account);
-    await pool.query(['BEGIN;', ...migrations.map(({ up }) => up), 'COMMIT;'].join('\n'));
-    expect((await pool.query('SELECT erasure_revision FROM search.book_rank_admission')).rows).toEqual([
-      { erasure_revision: '1' },
-    ]);
-    expect((await ack(pool, account)).rowCount).toBe(1);
-  } finally {
     await pool.end();
     await isolated.close();
   }

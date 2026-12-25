@@ -243,25 +243,19 @@ if (process.env.NODE_ENV !== 'production') {
     }
   });
 
-  test('legacy deployment upgrades without loading history; trimming is resumable and revocation/erasure stay behind the barrier', async () => {
-    const { mkdirSync, mkdtempSync, readdirSync, copyFileSync, rmSync } = await import('node:fs');
-    const { resolve } = await import('node:path');
-    const { migrate } = await import('../scripts/database.ts');
+  test('session history trimming resumes in bounded pages while revocation and erasure stay blocked', async () => {
     const { trimSessionHistory, sessionUpgradePage } = await import('../src/session-limits.ts');
-    mkdirSync('.temp', { recursive: true });
-    const directory = mkdtempSync(resolve('.temp/session-upgrade-'));
     const fixture = testDatabase();
     const database = new Pool({ connectionString: fixture.url });
     try {
-      const migrations = resolve(import.meta.dir, '../db/migrations');
-      for (const file of readdirSync(migrations))
-        if (!file.endsWith('_bounded_sessions.sql')) copyFileSync(resolve(migrations, file), resolve(directory, file));
-      await database.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
-      migrate(fixture.url, directory);
       await nativeOwner(database, 'legacy');
-      await database.query(`INSERT INTO session (id,token,"userId","clientId","expiresAt","createdAt","updatedAt","grantedScope","authnEpoch","authTime","authMethods")
-      SELECT 'legacy-'||i,'legacy-'||i,'legacy','bounded-native','2000-01-01','2000-01-01'::timestamptz+i*interval '1 second',now(),'read',1,123,'pwd' FROM generate_series(1,2100) i`);
-      migrate(fixture.url);
+      // Only the fixture can exceed capacity. Restore the insert guard in the same transaction.
+      await database.query(`UPDATE "user" SET sessions_bounded=false WHERE id='legacy';
+        ALTER TABLE session DISABLE TRIGGER session_capacity;
+        INSERT INTO session (id,token,"userId","clientId","expiresAt","createdAt","updatedAt","grantedScope","authnEpoch","authTime","authMethods")
+        SELECT 'legacy-'||i,'legacy-'||i,'legacy','bounded-native','2000-01-01','2000-01-01'::timestamptz+i*interval '1 second',now(),'read',1,123,'pwd'
+        FROM generate_series(1,2100) i;
+        ALTER TABLE session ENABLE TRIGGER session_capacity`);
       const ctx = await native(database).$context;
       expect(await sessionUpgradePage(database, '', 1)).toEqual(['legacy']);
       expect(await sessionUpgradePage(database, 'legacy', 1)).toEqual([]);
@@ -294,7 +288,6 @@ if (process.env.NODE_ENV !== 'production') {
     } finally {
       await database.end();
       fixture.close();
-      rmSync(directory, { recursive: true, force: true });
     }
   }, 60000);
 

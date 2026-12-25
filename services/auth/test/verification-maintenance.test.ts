@@ -1,10 +1,9 @@
 import { trustedAccessPorts } from './support/trusted-access.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { betterAuth, type BetterAuthOptions } from 'better-auth';
-import { getMigrations } from 'better-auth/db/migration';
 import { Pool } from 'pg';
 import { exportJWK, generateKeyPair } from 'jose';
-import { testDatabase, migrate, schemaDump } from '../scripts/database.ts';
+import { testDatabase } from '../scripts/database.ts';
 import { betterAuthOptions } from '../src/better-auth.ts';
 import { createAuthService, type AuthService } from '../src/index.ts';
 
@@ -258,38 +257,10 @@ test('cleanup skips locked expiry keys, preserves live rows and supports concurr
   expect(Number((await pool.query('SELECT count(*) FROM verification')).rows[0].count)).toBe(502);
 });
 
-test('fresh migrations and generated schema include the native verification indexes', async () => {
-  migrate(fixture.url);
-  expect(schemaDump(fixture.url, fixture)).toBe(await Bun.file(new URL('../db/schema.sql', import.meta.url)).text());
-  const result = await pool.query("SELECT indexname,indexdef FROM pg_indexes WHERE tablename='verification'");
+test('native verification indexes support expiry pages and latest-by-identifier reads', async () => {
+  const result = await pool.query(
+    "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename='verification'",
+  );
   expect(result.rows.some((r) => /\("expiresAt", id\)/.test(r.indexdef))).toBe(true);
   expect(result.rows.some((r) => /\(identifier, "createdAt" DESC, id DESC\)/.test(r.indexdef))).toBe(true);
-  const plan = await getMigrations(betterAuthOptions(pool, issuer, secret));
-  expect([plan.toBeCreated, plan.toBeAdded, plan.toBeAddedIndexes, plan.unsafeChanges, plan.schemaProblems]).toEqual([
-    [],
-    [],
-    [],
-    [],
-    [],
-  ]);
-  const migration = await Bun.file(
-    new URL('../db/migrations/20261025102531_verification_maintenance.sql', import.meta.url),
-  ).text();
-  const [up, down] = migration.split('-- migrate:down');
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    await client.query(down!);
-    expect(
-      (
-        await client.query(
-          "SELECT indexname FROM pg_indexes WHERE indexname IN ('verification_expiry_idx','verification_latest_idx')",
-        )
-      ).rows,
-    ).toEqual([]);
-    await client.query(up!);
-  } finally {
-    await client.query('ROLLBACK');
-    client.release();
-  }
 });
