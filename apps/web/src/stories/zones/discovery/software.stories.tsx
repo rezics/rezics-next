@@ -7,7 +7,7 @@ import { followZoneHome } from '../zone-navigation';
 import { softwarePreview } from '../../../zones/previews/software';
 import { EditorialZoneSettings } from '../owner-workspace/editorial-settings';
 import { discoveryHomePlay, zonePreviewState, ZonePreview } from '../preview';
-import { openPreviewCatalogue } from './preview-statistic';
+import { catalogueField, openPreviewCatalogue, searchCatalogue } from './preview-statistic';
 
 const meta = {
   title: 'Zones/Discovery/Software',
@@ -130,15 +130,14 @@ export const PreviewHomeReturn: Story = {
     await enter(canvas.getByRole('link', { name: 'Browse all applications' }));
     await canvas.findByRole('heading', { level: 1, name: 'All Applications' });
     const main = within(canvas.getByRole('main'));
-    await userEvent.type(main.getByRole('searchbox', { name: 'Search' }), 'Framecast');
-    await userEvent.click(main.getByRole('button', { name: 'Apply filters' }));
+    await searchCatalogue(canvasElement, 'Framecast');
     const clear = await main.findByRole('link', { name: 'Clear filters' });
     expect(clear).toHaveAttribute('href', `${base}/tools?${homeSelection}&shelf=entry-section-catalogue`);
     expect(main.getByRole('heading', { name: 'Framecast' })).toBeVisible();
     expect(main.queryByRole('heading', { name: 'Paperfold' })).toBeNull();
     expect(main.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', `${home}#entry-section-catalogue`);
     await enter(clear);
-    await waitFor(() => expect(main.getByRole('searchbox', { name: 'Search' })).toHaveValue(''));
+    await waitFor(() => expect(catalogueField(canvasElement)).toHaveValue(''));
     await followZoneHome(canvasElement, async (link) => {
       expect(link).toHaveAttribute('href', home);
       await enter(link);

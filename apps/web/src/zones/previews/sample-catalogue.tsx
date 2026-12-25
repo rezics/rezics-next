@@ -1,6 +1,7 @@
-import { useLayoutEffect, useRef, type ReactNode, type ComponentType } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode, type ComponentType } from 'react';
 import { sampleHomeLink } from './address';
 import { distinctWorks } from './catalogue-population';
+import { useCriteriaQuery } from '../../search/header-search/criteria-query';
 import { CatalogueFilterForm, type CatalogueSelectField } from '../../search/catalogue-filter-form';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { PublicResultWindow } from '../../search/public-result-window';
@@ -32,6 +33,7 @@ export type SampleCatalogue = {
 };
 
 const pageSize = 12;
+const keywordLimit = 120;
 
 export function samplePageWindow<T>(rows: readonly T[], requested: string | null) {
   const pages = Math.max(1, Math.ceil(rows.length / pageSize));
@@ -46,7 +48,7 @@ export function samplePlatformWorks(works: readonly SampleWork[], platform: Opti
 }
 
 export function catalogueWindow(catalogue: SampleCatalogue, query: URLSearchParams) {
-  const q = (query.get('q') ?? '').trim().slice(0, 120);
+  const q = (query.get('q') ?? '').trim().slice(0, keywordLimit);
   const needle = q.toLocaleLowerCase('en');
   const fixed = catalogue.fixedFilters;
   const intent = fixed?.intent ?? catalogue.intent.options.find(({ id }) => id === query.get('intent'))?.id ?? '';
@@ -187,6 +189,48 @@ export function SampleResultPages({
   );
 }
 
+function SampleFilters({
+  scope,
+  query,
+  action,
+  selection,
+  origin,
+  fields,
+}: {
+  scope: string;
+  query: string;
+  action: string;
+  selection: string;
+  origin: URLSearchParams;
+  fields: CatalogueSelectField[];
+}) {
+  const [draft, setDraft] = useState(query);
+  const label = 'Title, creator or keyword';
+  const { form, inHeader } = useCriteriaQuery({
+    query,
+    label,
+    scopeLabel: scope,
+    maxLength: keywordLimit,
+    onChange: setDraft,
+  });
+  return (
+    <CatalogueFilterForm
+      ref={form}
+      action={action}
+      committedKey={selection}
+      hiddenFields={[...origin]}
+      {...(!inHeader && {
+        keyword: { name: 'q', label: 'Search', value: query, placeholder: label, maxLength: keywordLimit },
+      })}
+      fields={fields}
+      submitLabel="Apply filters"
+      className="zone-sample-filters"
+    >
+      {inHeader && <input type="hidden" name="q" value={draft} />}
+    </CatalogueFilterForm>
+  );
+}
+
 function SampleCataloguePage({
   catalogue,
   visit,
@@ -226,20 +270,13 @@ function SampleCataloguePage({
   return (
     <div className="zone-sample-reading">
       <SampleHeading title={catalogue.title} subtitle={catalogue.description} back={back ?? sampleHomeLink(visit)} />
-      <CatalogueFilterForm
+      <SampleFilters
+        scope={catalogue.title}
+        query={result.q}
         action={action}
-        committedKey={selection.toString()}
-        hiddenFields={[...origin]}
-        keyword={{
-          name: 'q',
-          label: 'Search',
-          value: result.q,
-          placeholder: 'Title, creator or keyword',
-          maxLength: 120,
-        }}
+        selection={selection.toString()}
+        origin={origin}
         fields={fields}
-        submitLabel="Apply filters"
-        className="zone-sample-filters"
       />
       <SampleResultPages
         page={result.page}
@@ -250,6 +287,12 @@ function SampleCataloguePage({
           <div className="zone-sample-result-count">
             <p role={result.total ? 'status' : undefined}>
               {result.total} {result.total === 1 ? 'result' : 'results'}
+              {result.q && (
+                <>
+                  {' '}
+                  for “<bdi>{result.q}</bdi>”
+                </>
+              )}
             </p>
             {search && <a href={visit.href(catalogue.path, origin)}>Clear filters</a>}
           </div>
