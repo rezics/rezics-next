@@ -79,6 +79,9 @@ export function rankedDiscoveryTabs(
 }
 
 function workHref(visit: SampleVisit, shelf: DiscoveryShelf, catalogue: string, work: SampleWork, origin: string) {
+  if (visit.detailPath && !shelf.destination.zone) {
+    return shelfDestinationHref(visit, { path: visit.detailPath(work.id), label: work.title }, origin + '-' + work.id);
+  }
   const target = shelf.catalogue ?? catalogue;
   const query = new URLSearchParams(shelf.destination.zone ? undefined : visit.homeQuery);
   query.set('q', work.title);
@@ -135,7 +138,7 @@ function FeatureCarousel({
 }) {
   // A featured link can lead to the same page as a category lower down.
   function featureAnchor({ work, destination }: Feature) {
-    return categories.some((shelf) => shelf.destination.path === destination.path)
+    return visit.detailPath || categories.some((shelf) => shelf.destination.path === destination.path)
       ? sampleSectionAnchor(`featured-${work.id}`)
       : sampleSectionAnchor(destination.path);
   }
@@ -147,7 +150,7 @@ function FeatureCarousel({
   );
   const [api, setApi] = useState<CarouselApi>();
   const [active, setActive] = useState(start);
-  const [rotation, setRotation] = useState(true);
+  const [rotation, setRotation] = useState(!visit.anchor);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const reducedMotion = useMedia('(prefers-reduced-motion: reduce)');
@@ -187,6 +190,8 @@ function FeatureCarousel({
         {featured.map(({ work, destination }, index) => {
           const anchor = featureAnchor({ work, destination });
           const preview = work.previewGallery?.[0];
+          const artwork = !!visit.detailPath && !!preview;
+          const target = visit.detailPath ? { path: visit.detailPath(work.id), label: work.title } : destination;
           return (
             <CarouselItem
               key={work.id}
@@ -197,14 +202,20 @@ function FeatureCarousel({
               <a
                 className="zone-discovery-slide"
                 style={featureColors(work)}
+                data-artwork={artwork ? '' : undefined}
                 data-has-preview={preview ? '' : undefined}
                 id={anchor}
-                href={shelfDestinationHref(visit, destination, anchor)}
+                href={shelfDestinationHref(visit, target, anchor)}
                 onClick={rememberSectionHeading}
               >
                 {renderCover && <div className="zone-discovery-slide-cover">{renderCover(work, index === start)}</div>}
                 <div className="zone-discovery-slide-info">
-                  {!renderCover && <SampleArt work={work} eager={index === start} />}
+                  {!renderCover && !artwork && <SampleArt work={work} eager={index === start} />}
+                  {artwork && (
+                    <span className="text-sm font-medium">
+                      {work.category} · {work.creator}
+                    </span>
+                  )}
                   <h2>{work.title}</h2>
                   {renderCover && <p className="zone-discovery-slide-byline">{work.creator}</p>}
                   <p>{work.summary}</p>
@@ -218,14 +229,14 @@ function FeatureCarousel({
                   <div className="zone-discovery-slide-preview">
                     <img
                       src={preview.src}
-                      alt={preview.alt}
+                      alt={artwork ? '' : preview.alt}
                       loading={index === start ? 'eager' : 'lazy'}
                       fetchPriority={index === start ? 'high' : undefined}
                       decoding="async"
                     />
                   </div>
                 )}
-                {!renderCover && <span className="sr-only">Explore {destination.label}</span>}
+                {!renderCover && !visit.detailPath && <span className="sr-only">Explore {destination.label}</span>}
               </a>
             </CarouselItem>
           );
@@ -236,7 +247,14 @@ function FeatureCarousel({
           fallback={
             <nav className="zone-sample-chips" aria-label="More featured items">
               {featured.map(({ work, destination }) => (
-                <a key={work.id} href={shelfDestinationHref(visit, destination, featureAnchor({ work, destination }))}>
+                <a
+                  key={work.id}
+                  href={shelfDestinationHref(
+                    visit,
+                    visit.detailPath ? { ...destination, path: visit.detailPath(work.id) } : destination,
+                    featureAnchor({ work, destination }),
+                  )}
+                >
                   {work.title}
                 </a>
               ))}
@@ -304,13 +322,17 @@ function DailyAndPromo({
   };
   return (
     <div className="zone-discovery-leads">
-      <Promotion className="zone-discovery-overview" banner={promotion} />
+      <Promotion className="zone-discovery-overview" banner={promotion} compact={!!visit.detailPath} />
       {pick && (
         <section className="zone-discovery-daily" aria-labelledby="zone-daily-heading">
           <h2 id="zone-daily-heading">Top of the Day</h2>
           <a
             id={sampleSectionAnchor('daily')}
-            href={shelfDestinationHref(visit, pick.destination, sampleSectionAnchor('daily'))}
+            href={shelfDestinationHref(
+              visit,
+              visit.detailPath ? { ...pick.destination, path: visit.detailPath(pick.work.id) } : pick.destination,
+              sampleSectionAnchor('daily'),
+            )}
             onClick={rememberSectionHeading}
           >
             <SampleArt work={pick.work} />
@@ -326,13 +348,17 @@ function DailyAndPromo({
   );
 }
 
-function Promotion({ banner, className }: { banner: Banner; className?: string }) {
+function Promotion({ banner, className, compact }: { banner: Banner; compact: boolean; className?: string }) {
   const Icon = banner.icon;
   return (
     <section className={`zone-discovery-promotion ${className ?? ''}`}>
       <div>
-        <h2>{banner.title}</h2>
-        <p>{banner.description}</p>
+        {!compact && (
+          <>
+            <h2>{banner.title}</h2>
+            <p>{banner.description}</p>
+          </>
+        )}
         <a
           id={sampleSectionAnchor('catalogue')}
           className="zone-discovery-action"
@@ -352,7 +378,7 @@ function Promotion({ banner, className }: { banner: Banner; className?: string }
           </a>
         )}
       </div>
-      <Icon className="zone-discovery-promotion-icon" strokeWidth={1.45} aria-hidden="true" />
+      {!compact && <Icon className="zone-discovery-promotion-icon" strokeWidth={1.45} aria-hidden="true" />}
     </section>
   );
 }
@@ -381,7 +407,13 @@ function Cards({
           title={{ text: work.title }}
           introduction={{ text: work.summary }}
           visual={
-            <span className="zone-discovery-mark" style={featureColors(work)}>
+            <span
+              {...(visit.detailPath && !shelf.destination.zone
+                ? { id: origin + '-' + work.id, role: 'group', tabIndex: -1, 'aria-label': work.title }
+                : {})}
+              className="zone-discovery-mark"
+              style={featureColors(work)}
+            >
               <SampleArt work={work} />
             </span>
           }

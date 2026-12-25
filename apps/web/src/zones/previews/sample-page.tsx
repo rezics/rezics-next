@@ -22,6 +22,7 @@ export type SamplePage = {
   render: (visit: SampleVisit, zone: SampleZone) => ReactNode;
 };
 export type SampleZone = {
+  detailPath?: (id: string) => string;
   name: string;
   slug: 'books' | 'games' | 'software' | 'zones' | 'realms';
   home: DiscoveryHomeData;

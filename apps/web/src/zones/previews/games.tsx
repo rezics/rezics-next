@@ -12,9 +12,18 @@ import {
   games,
   playTogether,
 } from './games-data';
-import { sampleCataloguePage, sampleListPage, samplePlatformWorks, type SampleCatalogue } from './sample-catalogue';
+import {
+  catalogueWindow,
+  scopedCatalogue,
+  sampleCataloguePage,
+  sampleListPage,
+  samplePlatformWorks,
+  type SampleCatalogue,
+} from './sample-catalogue';
 import {
   SampleHeading,
+  sampleWorkAnchor,
+  type SampleWork,
   SampleLinks,
   SampleSection,
   sampleDestinationHref,
@@ -208,4 +217,71 @@ for (const tab of tabs) {
   );
 }
 
-export const gamesPreview: SampleZone = { name: 'Games', slug: 'games', home, menu, pages };
+function gameReturn(visit: SampleVisit, work: SampleWork, zone: SampleZone) {
+  const source = visit.query.get('from');
+  if (!source) return sampleHomeLink(visit);
+  const page = zone.pages.get(source);
+  if (!page || (!page.catalogue && !page.list)) return sampleHomeLink(visit);
+  const scoped = page.catalogue ?? scopedCatalogue(catalogue, source, page.list);
+  const window = scoped && catalogueWindow(scoped, visit.query);
+  if (!(window?.entries ?? page.list?.entries)?.some((entry) => entry.work.id === work.id))
+    return sampleHomeLink(visit);
+  const query = window?.selection() ?? new URLSearchParams();
+  for (const [key, value] of visit.homeQuery) query.set(key, value);
+  if (visit.homeAnchor) query.set('shelf', visit.homeAnchor);
+  return { label: 'Back to ' + page.title, href: visit.href(source, query, sampleWorkAnchor(work.id)) };
+}
+
+function GamePage({ visit, work, zone }: { visit: SampleVisit; work: SampleWork; zone: SampleZone }) {
+  const platforms = gamePlatforms.filter((platform) => work.platforms?.includes(platform.id));
+  const modes = gameModes.filter(
+    (mode) => work.modes.includes(mode.id) && (mode.id !== 'co-op' || work.modes.length === 1),
+  );
+  const related = [...zone.home.featured, ...zone.home.daily].find((item) => item.work.id === work.id);
+  const category = gameIntents.find((intent) => intent.id === work.intent);
+  const links = [
+    ...(related ? [related.destination] : []),
+    ...(category && category.path !== related?.destination.path ? [category] : []),
+  ];
+  return (
+    <article className="zone-sample-reading">
+      <SampleHeading
+        title={work.title}
+        subtitle={work.creator + ' · ' + work.category}
+        back={gameReturn(visit, work, zone)}
+      />
+      <div className="grid items-start gap-6 @xl:grid-cols-2">
+        {work.art && (
+          <img
+            src={work.art}
+            alt={work.previewGallery?.[0]?.alt ?? ''}
+            className="aspect-square w-full max-w-lg rounded-xl"
+          />
+        )}
+        <div className="grid gap-5">
+          <p className="text-lg leading-relaxed">{work.summary}</p>
+          {modes.length > 0 && (
+            <SampleSection title={catalogue.mode.label}>
+              <p>{modes.map((m) => m.label).join(' · ')}</p>
+            </SampleSection>
+          )}
+          {platforms.length > 0 && (
+            <SampleSection title={catalogue.platform.label}>
+              <p>{platforms.map((p) => p.label).join(' · ')}</p>
+            </SampleSection>
+          )}
+          <SampleLinks label="Explore more games" links={hrefs(visit, links)} />
+        </div>
+      </div>
+    </article>
+  );
+}
+
+const detailPath = (id: string) => 'game/' + id;
+for (const work of gameWorks)
+  pages.set(detailPath(work.id), {
+    title: work.title,
+    render: (visit, zone) => <GamePage zone={zone} visit={visit} work={work} />,
+  });
+
+export const gamesPreview: SampleZone = { name: 'Games', slug: 'games', home, menu, pages, detailPath };
