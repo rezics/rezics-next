@@ -9,6 +9,7 @@ import {
   threadPostsCursorBinding,
   type ContentReadDependencies,
 } from './reads.ts';
+import newest from './post-location-newest.sql';
 import predecessor from './post-location.sql';
 
 // Two ordinary exact disclosure reads, each retaining its native ancestry cap of 33,
@@ -21,6 +22,7 @@ export async function locateThreadPost(
   threadId: string,
   postId: string,
   context: ReadContext,
+  sort?: 'new',
 ) {
   const route = routeOf(threadId);
   if (route === null || routeOf(postId) !== route) throw new ContentNotFoundError();
@@ -28,7 +30,7 @@ export async function locateThreadPost(
   if (initial.value?.availability !== 'available') throw new ContentNotFoundError();
   const selected = await snapshot(dependencies, threadId, context, (client) => {
     const parameters = { route, thread_id: threadId, post_id: postId };
-    return nativeSourceQuery(client, predecessor, parameters);
+    return nativeSourceQuery(client, sort ? newest : predecessor, parameters);
   });
   const final = await readPost(dependencies, threadId, postId, context);
   if (
@@ -41,7 +43,7 @@ export async function locateThreadPost(
   const cursor = key
     ? await encodeThreadPostsCursor(
         dependencies,
-        threadPostsCursorBinding(threadId, context.actor),
+        threadPostsCursorBinding(threadId, context.actor, sort),
         final.anchor.epoch,
         {
           at: key.at!,

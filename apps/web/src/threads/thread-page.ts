@@ -32,7 +32,7 @@ export type ThreadPageObservation = Pick<
   'target' | 'viewer' | 'query' | 'actions' | 'watch' | 'slowMode' | 'currentness' | 'reactionsAsOf' | 'reviewContext'
 >;
 
-type PageInput = { id: string; cursor?: string; post?: string; expectedReaderSubject?: string };
+type PageInput = { id: string; sort?: 'new'; cursor?: string; post?: string; expectedReaderSubject?: string };
 type CanonicalPageInput = PageInput & { expectedSlug: string };
 
 export type ThreadSlugRedirect = { redirect: { id: string; title: string | null } };
@@ -241,6 +241,7 @@ export async function loadThreadPage(
         .threads({ id: data.id })
         .posts({ postId: data.post })
         .location.get({
+          ...(data.sort ? { query: { sort: data.sort } } : {}),
           ...(authorization ? { headers: { authorization } } : {}),
           fetch: { cache: 'no-store', signal },
         });
@@ -256,7 +257,9 @@ export async function loadThreadPage(
       }
     }
     const options = {
-      ...(cursor === undefined ? {} : { query: { cursor } }),
+      ...(cursor === undefined && !data.sort
+        ? {}
+        : { query: { ...(cursor === undefined ? {} : { cursor }), ...(data.sort ? { sort: data.sort } : {}) } }),
       ...(authorization ? { headers: { authorization } } : {}),
     };
     return client.threads({ id: data.id })['reading-page'].get({ ...options, fetch: { cache: 'no-store', signal } });

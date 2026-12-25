@@ -1044,6 +1044,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
     .get(
       '/v1/threads/:id/posts/:postId/location',
       {
+        query: t.Object({ sort: t.Optional(t.Literal('new')) }, { additionalProperties: false }),
         params: t.Object({ id: t.String(), postId: t.String() }, { additionalProperties: false }),
         response: {
           200: withHeaders(
@@ -1054,13 +1055,19 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         },
         detail: { operationId: 'post.locate', 'x-exposure': 'public', 'x-action': 'post:read', security: readSecurity },
       },
-      async ({ params: { id, postId }, actor, admission, job, session, set }) => {
+      async ({ params: { id, postId }, query, actor, admission, job, session, set }) => {
         existingId(id);
         existingId(postId);
         set.headers['cache-control'] = 'private, no-store';
         return contentOperation(() =>
           admission.run('normal', job, async () => {
-            const location = await locateThreadPost(dependencies, id, postId, { actor, deadline: job.deadline });
+            const location = await locateThreadPost(
+              dependencies,
+              id,
+              postId,
+              { actor, deadline: job.deadline },
+              query.sort,
+            );
             session.record(sessionComponent(location.anchor));
             return location.value;
           }),
@@ -1150,7 +1157,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
           admission.run('normal', job, async () => {
             // Only the composed reader advertises a restartable cursor. Raw Post lists keep invalid_request.
             const result = await withReadingPagePlans(dependencies.pool, () =>
-              readContentReadingPage(dependencies, id, actor, job.deadline, query.cursor),
+              readContentReadingPage(dependencies, id, actor, job.deadline, query.cursor, query.sort),
             ).catch((error: unknown) => {
               if (error instanceof InvalidThreadPostCursorError) throw new ProblemError('invalid_cursor');
               throw error;

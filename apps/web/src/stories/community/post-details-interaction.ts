@@ -1,6 +1,17 @@
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 
+export async function openConversationTool(post: HTMLElement, label = m.conversation_reply_path()) {
+  const more = await within(post).findByRole('button', {
+    name: (name) => name === m.report_more() || name.startsWith(m.report_more() + ': '),
+  });
+  await userEvent.click(more);
+  await userEvent.click(
+    await within(post.ownerDocument.body).findByText(label, { selector: '[data-slot="menu-entry-label"]' }),
+  );
+  return more;
+}
+
 export async function openPostDetails(canvasElement: HTMLElement) {
   return openPanel(canvasElement, m.report_more(), m.conversation_post_details());
 }

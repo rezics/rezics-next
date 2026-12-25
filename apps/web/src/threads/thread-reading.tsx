@@ -278,7 +278,7 @@ export function ThreadReading({
   const location = useLocation();
   const visitRealm = useDiscussionRealmVisit();
   const router = useRouter();
-  const { cursor, post: linkedPost, placeReturn, pollReturn, subjectReturn } = threadSearch(location.search);
+  const { cursor, sort, post: linkedPost, placeReturn, pollReturn, subjectReturn } = threadSearch(location.search);
   const [reading, setReading] = useState({ source: sourcePage, page: sourcePage, redacted: false });
   // Replace the complete disclosure together, including bylines, media, placement and title.
   let page: ThreadReadingPage;
@@ -296,8 +296,22 @@ export function ThreadReading({
   const continuation = page.composed ? page.composed.query.cursor : cursor;
   const postList = useRef<HTMLOListElement>(null);
   const postsRegion = useRef<HTMLDivElement>(null);
+  function readingHref(position?: string, post?: string, order: 'oldest' | 'new' = sort ?? 'oldest') {
+    return threadLocation(
+      getLocale(),
+      thread,
+      position,
+      post,
+      undefined,
+      placeReturn,
+      pollReturn,
+      subjectReturn,
+      order === 'new' ? 'new' : undefined,
+    );
+  }
   const stream = useContinuousReplies({
     list: postList,
+    sort,
     page,
     source: sourcePage,
     revision: pageCallbackRevision,
@@ -307,16 +321,7 @@ export function ThreadReading({
       !!page.composed &&
       threadPageViewerMatches(page.composed, session === 'signed-in' ? (readerSubject ?? page.viewerId) : null),
     isCurrent: isPageCallbackCurrent,
-    restart: threadLocation(
-      getLocale(),
-      thread,
-      undefined,
-      undefined,
-      undefined,
-      placeReturn,
-      pollReturn,
-      subjectReturn,
-    ),
+    restart: readingHref(),
     onChanged: () => refreshPage(),
   });
   const { posts, authors } = stream;
@@ -725,16 +730,7 @@ export function ThreadReading({
   const sentReply =
     createdId && (!createdRow || createdRow.availability === 'available')
       ? {
-          view: threadLocation(
-            getLocale(),
-            { id: thread.id, title: displayTitle },
-            undefined,
-            createdId,
-            undefined,
-            placeReturn,
-            pollReturn,
-            subjectReturn,
-          ),
+          view: readingHref(undefined, createdId),
           share: threadLocation(getLocale(), { id: thread.id, title: displayTitle }, undefined, createdId),
         }
       : undefined;
@@ -853,16 +849,7 @@ export function ThreadReading({
 
   const guestReply = pageCurrent && session === 'signed-out' && !guestReplyBlocked;
   function replyDestination(post?: string) {
-    const href = threadLocation(
-      getLocale(),
-      { id: thread.id, title: displayTitle },
-      post ? undefined : (continuation ?? undefined),
-      post,
-      undefined,
-      placeReturn,
-      pollReturn,
-      subjectReturn,
-    );
+    const href = readingHref(post ? undefined : (continuation ?? undefined), post);
     return `${href.split('#', 1)[0]}#reply`;
   }
   const hasReplyRows = posts.posts.some((post) => post.id !== thread.firstPost.id);
@@ -1068,7 +1055,7 @@ export function ThreadReading({
                 // Only a final, unfilled window can plausibly contain the newly appended reply.
                 setPosts((current) => {
                   if (current.posts.some((item) => item.id === post.id)) return current;
-                  if (current.next || (page.composed && current.posts.length > page.composed.query.limit))
+                  if (sort || current.next || (page.composed && current.posts.length > page.composed.query.limit))
                     return current;
                   return { ...current, posts: [...current.posts, post] };
                 });
@@ -1124,6 +1111,7 @@ export function ThreadReading({
           {answerFeedbackAtReply ? null : answerCommand.feedback}
           <section aria-labelledby={threadPostsHeadingId} className="min-w-0">
             <ConversationBranches
+              menuTools
               commentHeader={commentHeader}
               replyComposer={{
                 parentId: replyTarget.parentId,
@@ -1133,9 +1121,16 @@ export function ThreadReading({
                 receipt: replyReceipt,
               }}
               model={branches}
-              complete={!continuation && !page.posts.next}
+              complete={!continuation && !page.posts.next && !sort}
+              streamOrder={sort ?? 'oldest'}
+              onStreamOrder={
+                onNavigate
+                  ? (order) => onNavigate(threadCommentsHref(readingHref(undefined, undefined, order)))
+                  : undefined
+              }
               beforeReplies={pageCurrent ? stream.before : null}
               tail={
+                !sort &&
                 stream.next &&
                 onNavigate &&
                 client &&
@@ -1150,21 +1145,7 @@ export function ThreadReading({
                     viewerId={signedInViewer ?? null}
                     isCurrent={isPageCallbackCurrent}
                     onLocated={(cursor) => {
-                      if (isPageCallbackCurrent())
-                        onNavigate(
-                          threadCommentsHref(
-                            threadLocation(
-                              getLocale(),
-                              thread,
-                              cursor ?? undefined,
-                              undefined,
-                              undefined,
-                              placeReturn,
-                              pollReturn,
-                              subjectReturn,
-                            ),
-                          ),
-                        );
+                      if (isPageCallbackCurrent()) onNavigate(threadCommentsHref(readingHref(cursor ?? undefined)));
                     }}
                   />
                 ) : null

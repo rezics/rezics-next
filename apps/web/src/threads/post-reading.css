@@ -373,9 +373,13 @@
   container: conversation / inline-size;
 }
 
-/* A lone branch menu fits beside the resting input. Give open tools and the editor the full column. */
-.conversation-tree:has(> [data-reply-entry] + [data-inline-tools] > .comment-tools:empty):not(
-    :has(> [data-inline-tools] > details[open])
+details[data-menu-tool]:not([open]) {
+  display: none;
+}
+
+/* Keep the sort selector beside the resting input. Give search, open tools and the editor the full column. */
+.conversation-tree:has(> [data-reply-entry] + [data-inline-tools]):not(
+    :has(> [data-inline-tools] > details[open], > [data-inline-tools] .reply-search)
   ) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -393,6 +397,7 @@
     grid-column: 2;
     align-self: center;
     row-gap: 0;
+    max-inline-size: 45cqi;
   }
 }
 

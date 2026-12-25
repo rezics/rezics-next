@@ -30,10 +30,11 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
     return readCommunityRoute(context.queryClient, credentialMode, async (mode, reader = subject) => {
       const known = rememberedThreadSlug(params.id);
       const expectedSlug = known !== undefined && slugMatches(params.slug, known) ? undefined : params.slug;
-      const query = threadPageQuery(params.id, deps.cursor, mode, expectedSlug, deps.post, reader);
+      const query = threadPageQuery(params.id, deps.cursor, mode, expectedSlug, deps.post, reader, deps.sort);
       const identity: ThreadPageRouteIdentity = {
         id: params.id,
         ...(deps.cursor === undefined ? {} : { cursor: deps.cursor }),
+        ...(deps.sort ? { sort: deps.sort } : {}),
         ...(deps.post === undefined ? {} : { post: deps.post }),
         slug: params.slug,
         locale: getLocale(),
@@ -59,6 +60,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
           deps.placeReturn,
           deps.pollReturn,
           deps.subjectReturn,
+          deps.sort,
         );
         caller.assertReadCurrent();
         caller.retireFromRouteChange();
@@ -85,6 +87,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
           deps.placeReturn,
           deps.pollReturn,
           deps.subjectReturn,
+          deps.sort,
         );
         caller.assertReadCurrent();
         caller.retireFromRouteChange();
@@ -99,6 +102,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
         callerAdmission: caller.admission,
         indexable:
           mode === 'anonymous' &&
+          !deps.sort &&
           deps.cursor === undefined &&
           deps.post === undefined &&
           deps.pollReturn === undefined &&

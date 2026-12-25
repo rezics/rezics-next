@@ -6,6 +6,7 @@ import {
   ChevronDownIcon,
   ChevronUpIcon,
   CircleCheckIcon,
+  GitBranchIcon,
   ListTreeIcon,
 } from 'lucide-react';
 import {
@@ -32,7 +33,8 @@ import { ReplyLine, useReplyLines } from './reply-lines';
 import { conversationTree } from './conversation-tree';
 import { useCurrentPostJump } from './thread-reading-position';
 import { ConversationPath } from './conversation-path';
-import { ConversationTool } from './conversation-tool';
+import type { MenuEntry } from '@rezics/ui/menu';
+import { ConversationMenu, ConversationTool, conversationTrigger } from './conversation-tool';
 import { threadLocation, threadPostsHeadingId } from './thread-href';
 import {
   conversationBranchRoots,
@@ -111,6 +113,9 @@ export function ConversationBranches({
   beforeReplies,
   tail,
   complete = true,
+  streamOrder = 'oldest',
+  onStreamOrder,
+  menuTools = false,
   commentHeader,
   replyComposer,
   acceptedPostId,
@@ -134,6 +139,9 @@ export function ConversationBranches({
   beforeReplies?: ReactNode;
   tail?: ReactNode;
   complete?: boolean;
+  streamOrder?: 'oldest' | 'new';
+  onStreamOrder?: ((order: 'oldest' | 'new') => void) | undefined;
+  menuTools?: boolean;
   commentHeader?: (firstAnchor?: string) => ReactNode;
   replyComposer?: {
     parentId: string | null;
@@ -147,6 +155,7 @@ export function ConversationBranches({
   subjectReturn?: string | undefined;
 }) {
   const tools = useId();
+  const toolId = (row: ConversationRow) => (menuTools && row.readable ? tools + '-' + row.id : undefined);
   const returnNavigation = useRef<HTMLElement>(null);
   const findInput = useRef<HTMLInputElement>(null);
   const [stored, setVisit] = useState(() => initialVisit(scope));
@@ -255,9 +264,9 @@ export function ConversationBranches({
     const destination = model.byId.get(id);
     if (!destination || (origin === 'matches' ? !destination.readable : destination.index === origin?.index)) return;
     event.preventDefault();
-    // A path can displace the entire reply on a phone. Return to its numbered trigger, with the writing visible.
+    // A path can displace the entire reply on a phone. Return to its trigger, with the writing visible.
     const disclosure = link.closest<HTMLDetailsElement>('[data-slot="conversation-row-controls"] details');
-    const control = disclosure?.querySelector('summary') ?? link;
+    const control = disclosure ? (conversationTrigger(disclosure) ?? link) : link;
     if (disclosure) disclosure.open = false;
     setVisit((previous) => {
       if (previous.scope !== scope || !ownsVisit()) return previous;
@@ -402,25 +411,49 @@ export function ConversationBranches({
     );
   }
 
+  function menuEntry(row: ConversationRow): MenuEntry | undefined {
+    const id = toolId(row);
+    const opening = row === openingRow;
+    if (!id || !current || (opening ? !first : !row.ancestors.length && !nextBranch.has(row.index))) return;
+    return {
+      type: 'item',
+      label: opening ? m.conversation_scope() : m.conversation_reply_path(),
+      icon: opening ? <ListTreeIcon /> : <GitBranchIcon />,
+      onSelect: () => {
+        const list = listRef.current;
+        const panel = list?.ownerDocument.getElementById(id);
+        if (!list || !panel || !list.contains(panel) || !ownsVisit()) return;
+        panel.setAttribute('open', '');
+        // Let More restore its trigger before placing the reader in the inline navigation.
+        requestAnimationFrame(() => panel.querySelector('summary')?.focus());
+      },
+    };
+  }
   // Keep the opening and every reply in the same ordered list for fragment and draft ownership.
   const comments = (
     <li
       key="comments"
       data-slot="conversation-comments"
-      data-inline-tools={first && !beforeReplies && !complete && openingRow?.readable ? '' : undefined}
+      data-inline-tools={first && !beforeReplies && menuTools && openingRow?.readable ? '' : undefined}
       onClick={(event) => follow(event, openingRow)}
       className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 pt-1 pb-1"
     >
       {commentHeader?.(first?.anchorId)}
       {beforeReplies}
       <div className="comment-tools">
-        {complete && readableReplies.length > 1 && findPage ? (
+        {(complete ? readableReplies.length > 1 : onStreamOrder && readableReplies.length > 0) && findPage ? (
           <PageSort<PageOrder>
             scope={m.search_sort_label()}
-            orders={['best', 'new', 'oldest']}
-            order={visit.order}
+            compact
+            orders={complete ? ['best', 'new', 'oldest'] : ['new', 'oldest']}
+            order={complete ? visit.order : streamOrder}
             onChange={(order) => {
-              if (ownsVisit()) setVisit((previous) => ({ ...previous, order, focus: null }));
+              if (!ownsVisit()) return;
+              if (!complete) {
+                if (order !== 'best' && order !== streamOrder) onStreamOrder?.(order);
+                return;
+              }
+              setVisit((previous) => ({ ...previous, order, focus: null }));
             }}
           />
         ) : null}
@@ -443,6 +476,7 @@ export function ConversationBranches({
           label={m.conversation_scope()}
           icon={ListTreeIcon}
           group={tools}
+          menuId={openingRow ? toolId(openingRow) : undefined}
         >
           <nav
             aria-label={m.thread_posts_heading()}
@@ -528,7 +562,14 @@ export function ConversationBranches({
           </span>
         ) : null}
         {row.ancestors.length || nextRoot ? (
-          <ConversationPath key={visit.generation} row={row} model={model} page={findPage} nextRoot={nextRoot} />
+          <ConversationPath
+            menuId={toolId(row)}
+            key={visit.generation}
+            row={row}
+            model={model}
+            page={findPage}
+            nextRoot={nextRoot}
+          />
         ) : (
           position
         )}
@@ -580,7 +621,9 @@ export function ConversationBranches({
           >
             <ConversationPostVisible.Provider value={current && !hidden}>
               <ConversationRowControls.Provider value={opening ? null : replyControls(row)}>
-                {renderPost(row, parentInPath.has(row.index), first?.anchorId)}
+                <ConversationMenu.Provider value={menuEntry(row)}>
+                  {renderPost(row, parentInPath.has(row.index), first?.anchorId)}
+                </ConversationMenu.Provider>
               </ConversationRowControls.Provider>
             </ConversationPostVisible.Provider>
           </ol>

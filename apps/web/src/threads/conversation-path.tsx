@@ -56,10 +56,12 @@ export function ConversationPath({
   model,
   page,
   nextRoot,
+  menuId,
 }: {
   row: ConversationRow;
   model: ConversationPageModel;
   page: ConversationFindPage | undefined;
+  menuId?: string | undefined;
   nextRoot: ConversationRow | undefined;
 }) {
   // A closed path never inspects the text of its ancestors.
@@ -68,6 +70,7 @@ export function ConversationPath({
     <ConversationTool
       label={`#${row.index + 1} ${m.conversation_reply_path()}`}
       icon={GitBranchIcon}
+      menuId={menuId}
       onOpenChange={setOpen}
     >
       {open ? (

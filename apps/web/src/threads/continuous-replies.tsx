@@ -81,6 +81,7 @@ function sameDiscussion(base: ThreadReadingPage, next: ThreadReadingPage, cursor
 export function useContinuousReplies({
   page,
   source,
+  sort,
   revision,
   list,
   enabled,
@@ -90,6 +91,7 @@ export function useContinuousReplies({
 }: {
   page: ThreadReadingPage;
   source: ThreadReadingPage;
+  sort?: 'new' | undefined;
   revision: string;
   list: RefObject<HTMLOListElement | null>;
   enabled: boolean;
@@ -98,7 +100,7 @@ export function useContinuousReplies({
   onChanged: () => Promise<unknown>;
 }) {
   const locale = getLocale();
-  const owner = useMemo(() => ({}), [source, revision, enabled, locale]);
+  const owner = useMemo(() => ({}), [source, revision, enabled, locale, sort]);
   const [saved, setStream] = useState(() => start(owner));
   const stream = saved.owner === owner ? saved : start(owner);
   if (saved.owner !== owner) setStream(stream);
@@ -107,7 +109,7 @@ export function useContinuousReplies({
     () => collect(page, pages, detached),
     [page, pages, detached],
   );
-  const edge = useRef<HTMLButtonElement>(null);
+  const edge = useRef<HTMLDivElement>(null);
   const active = useRef<AbortController | null>(null);
   const focus = useRef<string | undefined>(undefined);
   useLayoutEffect(
@@ -148,6 +150,7 @@ export function useContinuousReplies({
     return readThreadPage({
       data: {
         id: page.thread.id,
+        ...(sort ? { sort } : {}),
         ...(cursor === null ? {} : { cursor }),
         ...(page.viewerId
           ? { credentialMode: 'session', expectedReaderSubject: page.viewerId }
@@ -233,8 +236,7 @@ export function useContinuousReplies({
         setStream((value) => ({ ...value, state: 'ready' }));
         return;
       }
-      if (!guard && (prepend || edge.current === list.current?.ownerDocument.activeElement))
-        focus.current = added.find((post) => post.availability === 'available')?.id;
+      if (!guard) focus.current = added.find((post) => post.availability === 'available')?.id;
       setStream((value) => {
         if (value.owner !== owner) return value;
         if (prepend) {
@@ -274,27 +276,11 @@ export function useContinuousReplies({
     next,
     rowAttribute: 'data-reply-id',
     retiringKeys,
-    enabled: enabled && skipped === undefined && (state === 'ready' || pending),
+    automatic: true,
+    enabled: enabled && (state === 'ready' || pending),
     onNext: (cursor, guard) => void extend(cursor, guard),
   });
 
-  // A short screenful may have no scroll event. Expose an explicit fallback only at a stalled edge.
-  const [stalled, setStalled] = useState(false);
-  useEffect(() => {
-    setStalled(false);
-    if (!enabled || !next || pending || !edge.current || typeof IntersectionObserver === 'undefined') return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const observer = new IntersectionObserver(([entry]) => {
-      clearTimeout(timer);
-      if (entry?.isIntersecting) timer = setTimeout(() => setStalled(true), 650);
-      else setStalled(false);
-    });
-    observer.observe(edge.current);
-    return () => {
-      observer.disconnect();
-      clearTimeout(timer);
-    };
-  }, [enabled, next, pending]);
   useReplyLocator(list, enabled && pages.length > 0, page.thread.id, isCurrent);
 
   function update(post: ThreadPost) {
@@ -314,10 +300,8 @@ export function useContinuousReplies({
     return true;
   }
 
-  const show =
-    failed || stalled || skipped !== undefined || !posts.posts.some((post) => post.id !== page.thread.firstPost.id);
   return {
-    posts,
+    posts: skipped === undefined ? posts : { ...posts, next },
     authors,
     sources,
     boundaries,
@@ -350,22 +334,19 @@ export function useContinuousReplies({
           {m.thread_reading_position_restart()}
         </a>
       ) : next && enabled ? (
-        <div className="relative flex min-h-2 justify-center" aria-busy={pending}>
-          <button
-            ref={edge}
-            type="button"
-            aria-disabled={pending}
-            className={
-              show || pending
-                ? 'ui-control text-sm text-muted-foreground hover:underline'
-                : 'sr-only focus:not-sr-only focus:ui-control'
-            }
-            onClick={() => {
-              if (!pending) void extend(next);
-            }}
-          >
-            {pending ? m.thread_replies_loading() : failed ? m.thread_write_retry() : m.thread_replies_more()}
-          </button>
+        <div
+          ref={edge}
+          aria-disabled={pending}
+          aria-busy={pending}
+          className="flex min-h-px justify-center text-sm text-muted-foreground"
+        >
+          {pending ? (
+            <span role="status">{m.thread_replies_loading()}</span>
+          ) : failed ? (
+            <Button type="button" size="sm" variant="ghost" onClick={() => void extend(next)}>
+              {m.thread_write_retry()}
+            </Button>
+          ) : null}
         </div>
       ) : null,
   };

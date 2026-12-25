@@ -37,20 +37,23 @@ export function conversationPageModel(
   boundaries?: ReadonlySet<number>,
 ): ConversationPageModel {
   const positions = new Map<string, number>();
+  // Mark both ends of every edge. In newest-first order a parent can arrive after its child.
+  const batch: number[] = [];
+  let batchStart = 0;
   const duplicates = new Set<string>();
   const metrics = { indexVisits: 0, edgeVisits: 0, cycleVisits: 0, ancestorVisits: 0 };
   for (let index = 0; index < posts.length; index++) {
     metrics.indexVisits++;
+    if (boundaries?.has(index)) batchStart = index;
+    batch.push(batchStart);
     const post = posts[index]!;
     if (positions.has(post.id)) duplicates.add(post.id);
     else positions.set(post.id, index);
   }
   const edges = new Map<number, number>();
   const stops: RelationshipStop[] = [];
-  let batchStart = 0;
   for (let index = 0; index < posts.length; index++) {
     metrics.edgeVisits++;
-    if (boundaries?.has(index)) batchStart = index;
     const post = posts[index]!;
     if (post.threadId !== threadId) stops[index] = 'unrelated';
     else if (duplicates.has(post.id)) stops[index] = 'duplicate';
@@ -60,7 +63,7 @@ export function conversationPageModel(
     else {
       const parent = positions.get(post.parentId);
       // Keep a later batch below the earlier one. A cross-batch parent stays reachable via its excerpt.
-      if (parent === undefined || (parent !== 0 && parent < batchStart)) stops[index] = 'missing';
+      if (parent === undefined || (parent !== 0 && batch[parent] !== batch[index])) stops[index] = 'missing';
       else if (posts[parent]!.threadId !== threadId) stops[index] = 'unrelated';
       else edges.set(index, parent);
     }

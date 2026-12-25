@@ -23,6 +23,7 @@ export type ThreadPageRouteIdentity = {
   id: string;
   cursor?: string;
   post?: string;
+  sort?: 'new';
   slug?: string;
   locale: string;
   credentialMode: ReadCredentialMode;
@@ -267,6 +268,7 @@ function sameIdentity(left: ThreadPageRouteIdentity, right: ThreadPageRouteIdent
     left.id === right.id &&
     left.cursor === right.cursor &&
     left.post === right.post &&
+    left.sort === right.sort &&
     left.slug === right.slug &&
     left.locale === right.locale &&
     left.credentialMode === right.credentialMode
@@ -1568,6 +1570,7 @@ export function useThreadPageCaller(
       identity.id,
       identity.cursor,
       identity.post,
+      identity.sort,
       identity.slug,
       identity.locale,
       identity.credentialMode,

@@ -38,6 +38,7 @@ export function threadLocation(
   placeReturn?: string,
   pollReturn?: string,
   subjectReturn?: string,
+  sort?: 'new',
 ): string {
   // With no title projection, use the ID route so its normal reader can canonicalize after reading.
   const route =
@@ -46,6 +47,7 @@ export function threadLocation(
       : threadHref({ id: thread.id, title: thread.title });
   const path = `/${locale}${route}`;
   const search: string[] = [];
+  if (sort) search.push('sort=new');
   if (cursor !== undefined) search.push(`cursor=${encodeURIComponent(cursor)}`);
   if (post !== undefined) search.push(`post=${encodeURIComponent(post)}`);
   const origin = admittedPublicationReturn(placeReturn);
@@ -65,6 +67,7 @@ export function threadLocation(
 }
 
 export function threadSearch(search: Record<string, unknown>): {
+  sort?: 'new';
   cursor?: string;
   post?: string;
   historyReturn?: string;
@@ -77,6 +80,7 @@ export function threadSearch(search: Record<string, unknown>): {
   const pollReturn = admittedPollDirectoryReturn(search.pollReturn);
   const subjectReturn = subjectCommunityVisitReturn(search.subjectReturn);
   return {
+    ...(search.sort === 'new' ? { sort: 'new' } : {}),
     ...(placeReturn ? { placeReturn } : {}),
     ...(pollReturn ? { pollReturn } : {}),
     ...(subjectReturn ? { subjectReturn } : {}),

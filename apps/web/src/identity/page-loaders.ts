@@ -9,7 +9,12 @@ import { readPageAuthors, type PageAuthors } from './read';
 
 export type PageInput = { id: string; cursor?: string };
 
-type ThreadPageInput = PageInput & { expectedSlug?: string; post?: string; expectedReaderSubject?: string };
+type ThreadPageInput = PageInput & {
+  sort?: 'new';
+  expectedSlug?: string;
+  post?: string;
+  expectedReaderSubject?: string;
+};
 type ThreadPageWithAuthors = LoadedThreadPage & { authors: PageAuthors; subjects: ThreadSubject[]; now: string };
 
 export function loadThreadPageWithAuthors(

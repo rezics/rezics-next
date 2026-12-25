@@ -607,6 +607,7 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
   }
   const signedIn = viewerId !== undefined;
   const cursor = new URL(request.url).searchParams.get('cursor');
+  const newest = new URL(request.url).searchParams.get('sort') === 'new';
   const replies = isQuestion
     ? publicQuestionReplies(value)
     : value.id === conversationDiscussion.id
@@ -624,10 +625,12 @@ function readingPage(value: Thread, request: Request): ReadingPageResponse | nul
   const end = Math.min(start + conversationPageSize, total);
   const currentReplies = largeThread
     ? Array.from({ length: end - start }, (_, i) => {
-        const index = start + i;
+        const index = newest ? total - 1 - start - i : start + i;
         return index < largeThreadReplyCount ? largeThreadReply(index) : savedReplies[index - largeThreadReplyCount]!;
       })
-    : [...replies, ...savedReplies];
+    : newest
+      ? [...replies, ...savedReplies].reverse()
+      : [...replies, ...savedReplies];
   const page = authoredReadingPage(
     withVotes(value, viewerId),
     cursor === conversationThreadCursor ? [] : currentReplies.map((item) => withVotes(item, viewerId)),
@@ -891,7 +894,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
-    story: ({ match }) => {
+    story: ({ match, request }) => {
       const question = questionThreads.find(({ id }) => id === match?.[1]);
       if (question) {
         const postId = match?.[2];
@@ -902,7 +905,9 @@ export const routes: FakeRoute[] = [
       if (match?.[1] === conversationDiscussion.id) {
         const postId = match[2];
         return conversationDiscussion.firstPost.id === postId ||
-          conversationDiscussionReplies.some(({ id }) => id === postId)
+          [...conversationDiscussionReplies, ...(accepted.get(conversationDiscussion.id) ?? [])].some(
+            ({ id }) => id === postId,
+          )
           ? { status: 200, cursor: null }
           : { status: 404, code: 'not_found' };
       }
@@ -911,7 +916,8 @@ export const routes: FakeRoute[] = [
       const index = largeReplyIndex(match[2] ?? '');
       if (index >= 0) {
         const total = largeThreadReplyCount + (accepted.get(largeConversationThread.id)?.length ?? 0);
-        const offset = index - (index % conversationPageSize);
+        const rank = new URL(request.url).searchParams.get('sort') === 'new' ? total - 1 - index : index;
+        const offset = rank - (rank % conversationPageSize);
         return { status: 200, cursor: offset ? pageCursor('replies', offset, total) : null };
       }
       return { status: 404 };

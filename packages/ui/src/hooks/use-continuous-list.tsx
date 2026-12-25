@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, type RefObject } fr
 
 export type ContinueList = (cursor: string, beforeAutomaticCommit?: () => boolean) => void;
 
-/** For document scrolling. Keep a keyboard action at the edge. The owner rechecks the guard
+/** For document scrolling. Observe a passive edge for automatic continuation even without a scroll event. The owner rechecks the guard
  * before an automatic read removes any rows and owns the request, retry and retention limits. */
 export function useContinuousList({
   region,
@@ -12,10 +12,12 @@ export function useContinuousList({
   onNext,
   rowAttribute,
   retiringKeys,
+  automatic = false,
 }: {
   region: RefObject<HTMLElement | null>;
-  edge: RefObject<HTMLButtonElement | null>;
+  edge: RefObject<HTMLElement | null>;
   enabled: boolean;
+  automatic?: boolean;
   next: string | null | undefined;
   onNext: ContinueList | undefined;
   rowAttribute: `data-${string}`;
@@ -45,46 +47,78 @@ export function useContinuousList({
         !control.isConnected ||
         control.closest('[inert]') ||
         doc.activeElement === control ||
-        doc.activeElement?.closest(
-          'footer, [role="dialog"], [role="menu"], input, textarea, [contenteditable="true"]',
-        ) ||
-        doc.getSelection()?.isCollapsed === false ||
-        list.querySelector(`${rowSelector} [aria-expanded="true"], ${rowSelector} [aria-busy="true"]`)
+        (!automatic &&
+          (doc.activeElement?.closest(
+            'footer, [role="dialog"], [role="menu"], input, textarea, [contenteditable="true"]',
+          ) ||
+            doc.getSelection()?.isCollapsed === false ||
+            list.querySelector(`${rowSelector} [aria-expanded="true"], ${rowSelector} [aria-busy="true"]`)))
       )
         return false;
       if (!retiringKeys?.length) return true;
       const ids = new Set(retiringKeys);
+      const selection = doc.getSelection();
+      const article = ':scope > [id][tabindex="-1"]';
+      let visible: HTMLElement | undefined;
+      let moveFocus = false;
       for (const row of list.querySelectorAll<HTMLElement>(rowSelector)) {
         const rect = row.getBoundingClientRect();
         if (ids.has(row.getAttribute(rowAttribute)!)) {
-          if (rect.bottom > 0 || row.contains(doc.activeElement)) return false;
-        } else if (rect.bottom > 0 && rect.top < height) {
-          if (commit) anchor.current = { row, top: rect.top };
-          return true;
+          if (rect.bottom > 0) return false;
+          if (row.contains(doc.activeElement)) {
+            // A fragment focuses a static article. Keep keyboard reading in view when that article rolls off.
+            if (!automatic || row.querySelector(article) !== doc.activeElement) return false;
+            moveFocus = true;
+          }
+          if (
+            automatic &&
+            (row.querySelector('[aria-expanded="true"], [aria-busy="true"]') ||
+              (!selection?.isCollapsed && selection?.containsNode(row, true)))
+          )
+            return false;
+        } else if (!visible && rect.bottom > 0 && rect.top < height) {
+          visible = row;
         }
       }
-      return false;
+      if (commit && moveFocus && visible) visible.querySelector<HTMLElement>(article)?.focus({ preventScroll: true });
+      if (commit && visible) anchor.current = { row: visible, top: visible.getBoundingClientRect().top };
+      return !!visible || automatic;
     };
     // A reader may have scrolled back, paused or begun interacting while the request was in flight.
     if (canAdvance(false)) onNext(next, () => canAdvance(true));
   });
   useEffect(() => {
     if (!enabled || !next) return;
-    const controller = new AbortController();
     const view = region.current?.ownerDocument.defaultView;
     if (!view) return;
+    const controller = new view.AbortController();
     let last = view.scrollY;
     const scroll = () => {
       const down = view.scrollY > last;
       last = view.scrollY;
       if (down) nearEnd(controller.signal);
     };
+    const check = () => nearEnd(controller.signal);
+    const options = { signal: controller.signal };
+    if (automatic && edge.current) {
+      const observer =
+        typeof view.IntersectionObserver === 'function'
+          ? new view.IntersectionObserver(check, { rootMargin: '0px 0px 720px' })
+          : undefined;
+      observer?.observe(edge.current);
+      controller.signal.addEventListener('abort', () => observer?.disconnect());
+      view.addEventListener('resize', check, options);
+      view.document.addEventListener('visibilitychange', check, options);
+      view.document.addEventListener('selectionchange', check, options);
+      view.document.addEventListener('focusin', check, options);
+      check();
+    }
     view.addEventListener('scroll', scroll, { passive: true });
     return () => {
       controller.abort();
       view.removeEventListener('scroll', scroll);
     };
-  }, [enabled, next, region]);
+  }, [automatic, enabled, next, region, edge]);
 
   // Before changing presentation, keep the page containing the active or visible item.
   // Return its identity so the owner can discard other batches without another request.

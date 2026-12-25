@@ -730,15 +730,17 @@ entry groups mute, thread saves, unread markers and saved discussions.
 The opening `FeedActionBar` owns the reply count and link, votes, share, save and overflow.
 Offer erasure of the viewer's contributions in that overflow. Keep confirmation and uncertain intent
 with the discussion when the menu closes. Each reply has its own actions and target.
-Keep a reply's position inside its path disclosure. The opening and replies need no separate action footer.
+Open Reply navigation from the opening’s More menu and Reply path from the reply’s More menu. Keep a reply's position inside its path disclosure. The opening and replies need no separate action footer.
 
 Place one quiet writing entry directly under the opening, before list controls and replies. Activate it
 to expand the editor in place and focus the text. Keep the guest entry in the same place and resolve
 sign-in on activation. The [reply context](reply-context.md#bounded-page-branches) owns targeting,
 cancellation and draft retention. Honor reduced motion and preserve focus through the transition.
 
-`ConversationBranches` owns sorting, branch controls and loaded-post navigation. Only offer sibling
-sorting when the complete discussion is available. Preserve native batch order as more replies arrive.
+`ConversationBranches` owns sorting, branch controls and loaded-post navigation. Sort siblings locally by Best, Newest or Oldest when all replies fit in one response.
+For longer discussions, Oldest uses the original native order and Newest requests the reverse order
+from Kernel. Changing order starts from the selected end with the same publication return. Protect
+unsent writing through the existing departure decision. Keep each batch below earlier batches.
 A new child of a previously loaded post keeps its parent link without moving the reading position.
 View after sending retains the list return in the same tab and new tabs. Copy uses the public locator.
 Only replies reserve a gutter for the author avatar and a collapsible branch rail.
@@ -1164,13 +1166,14 @@ reading the publication context. An explicit cursor still requires a title check
 renamed discussion keeps its redirect even if the former page has expired.
 
 The post continuation is signed for the reader, client and authentication epoch. [Continuous replies](continuous-replies.tsx)
-requests one batch on downward movement near the end through the admitted reader's existing server function.
+requests one batch at a time near the end through the admitted reader's existing server function.
+Check the edge on arrival and after each continuation so short and sparse windows advance without a scroll.
 An anonymous continuation waits for replacement when a member connects. Check the reader, thread, opening,
 board security and cursor before appending. Retire outstanding work on visit or account changes.
 Keep one opening and at most four active reply windows. Preserve the original source index for each post's media,
 mentions, revision and command advice. Keep up to eight earlier positions for deliberate return.
-A sparse result, failure or stationary viewport cannot start an automatic loop. A keyboard continuation,
-local retry and restart keep reading possible. Opening an exact post still uses its native locator.
+An exhausted stream has no trailing control. Offer retry on failure and restart on cursor expiry.
+Opening an exact post uses the native locator with the current order.
 The browser can restore the visible reply directly without replaying intermediate requests.
 
 The opening identity, bounded native reply order and opaque continuation stay intact. The composed author map contains
