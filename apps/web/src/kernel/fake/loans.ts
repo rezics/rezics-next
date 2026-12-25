@@ -160,9 +160,11 @@ let lost = false;
 let conflicted = false;
 const receipts = new Map<string, { body: string; loan: Loan }>();
 
-export function updateStoryLoanCopy(
-  copy: Pick<typeof blueBinding, 'id' | 'revision' | 'location' | 'note' | 'subject'>,
-) {
+type StoryHolding = Pick<typeof blueBinding, 'id' | 'revision' | 'location' | 'note' | 'subject'>;
+const holdings = new Map<string, StoryHolding>();
+
+export function updateStoryLoanCopy(copy: StoryHolding) {
+  holdings.set(copy.id, copy);
   if (!page) return;
   page.items = page.items.map((item) =>
     item.copy.id === copy.id && item.copy.state === 'available'
@@ -184,6 +186,7 @@ export function hasOpenStoryLoan(copyId: string) {
 
 export function setLoansStoryMode(next: LoansStoryMode) {
   mode = next;
+  holdings.clear();
   page = illustrativeLoanPage(next);
   lost = false;
   conflicted = false;
@@ -192,6 +195,7 @@ export function setLoansStoryMode(next: LoansStoryMode) {
 export function resetLoansStoryMode() {
   mode = undefined;
   page = undefined;
+  holdings.clear();
   receipts.clear();
 }
 const conflict = { status: 409, code: 'conflict', type: 'https://rezics.com/problems/conflict' };
@@ -246,6 +250,8 @@ async function write(request: Request, routeOperation: StoryLoanWrite['operation
       generation: page.generation + 1,
       items: [item(loan, inventory.copies[0]!.subject.label, input.copyRevision), ...page.items],
     };
+    const selected = holdings.get(loan.copyId);
+    if (selected) updateStoryLoanCopy(selected);
   } else {
     const loanId = path.split('/')[3];
     const row = page.items.find((row) => row.loan.id === loanId);
@@ -303,6 +309,7 @@ export const routes: FakeRoute[] = [
       if (!mode || !page) return;
       const query = new URL(request.url).searchParams;
       const filter = query.get('filter') === 'history' ? 'history' : 'open';
+      const requested = query.get('copyIds')?.split(',');
       const direction = query.get('direction');
       const dueThrough = query.get('dueThrough');
       if (
@@ -316,6 +323,7 @@ export const routes: FakeRoute[] = [
         storyAccountId() === storyViewerId
           ? page.items.filter(
               ({ loan }) =>
+                (!requested || requested.includes(loan.copyId)) &&
                 (filter === 'open') === loanIsOpen(loan) &&
                 (direction === null || loan.direction === direction) &&
                 (dueThrough === null || (loan.dueOn !== null && loan.dueOn <= dueThrough)),

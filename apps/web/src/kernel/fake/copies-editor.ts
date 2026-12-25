@@ -33,15 +33,10 @@ function scenario(mode: Mode) {
   let retry: { key: string | null; id: string; body: string; copy: Holding } | undefined;
   let failSave = mode === 'interrupted';
   let failRead = failSave;
-  let failContinuation = mode === 'later';
   const answer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     const url = new URL(request.url);
     const owner = storyAccountId() === storyViewerId;
     if (url.pathname === '/v1/copy-loans') {
-      if (failContinuation && owner && url.searchParams.get('cursor') === 'more-open-loans') {
-        failContinuation = false;
-        return unavailable;
-      }
       if (!owner || !failRead) return;
       failRead = false;
       return unavailable;
@@ -122,10 +117,8 @@ function scenario(mode: Mode) {
 let respond: FakeRoute['story'];
 export function preparePairedCopies(mode: Mode) {
   setCopiesStoryMode('many');
-  setLoansStoryMode(
-    mode === 'changed' ? 'inventory' : mode === 'pair' ? 'open' : mode === 'later' ? 'later' : 'uncertain',
-  );
-  if (mode === 'changed') updateStoryLoanCopy(travelling);
+  setLoansStoryMode(mode === 'later' ? 'later' : mode === 'interrupted' ? 'uncertain' : 'inventory');
+  for (const copy of pairedCopies) updateStoryLoanCopy(copy);
   respond = scenario(mode);
   return () => {
     respond = undefined;

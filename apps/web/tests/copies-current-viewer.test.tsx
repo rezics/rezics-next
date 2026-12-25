@@ -207,14 +207,7 @@ mock.module('../src/library/loans-actions', () => ({
   readOpenCopyLoan: async () => ({
     sessionSubject: 'A',
     copyId: id(1),
-    page: {
-      signedIn: true,
-      filter: 'open',
-      requestedCursor: null,
-      boundary: { today: '2026-11-06' },
-      items: [],
-      next: null,
-    },
+    boundary: { calendar: 'gregorian', zone: 'UTC', today: '2026-11-06' },
     item: null,
   }),
   createLoan: async () => ({ ok: false, reason: 'unavailable' }),

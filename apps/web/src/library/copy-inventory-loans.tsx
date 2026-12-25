@@ -4,96 +4,72 @@ import { m } from '../paraglide/messages.js';
 import type { CopiesOrigin } from './copies-page';
 import type { CopyItem } from './copies-read';
 import type { CopyLoanSummary } from './loans-actions';
+import { LIBRARY_PAGE_LIMIT } from './reads';
 import { dateText } from './copy-inventory-review/text-reader';
 
-type Window = {
-  open: Map<string, CopyLoanSummary>;
-  state: 'loading' | 'ready' | 'failed';
-  next: string | null;
-};
-const empty: Window = { open: new Map(), state: 'loading', next: null };
-
-/** Keep only matches on this admitted inventory page. A continuation never implies absence. */
+/** One batch for exactly this inventory page. No match is conclusive only on a successful read. */
 export function useInventoryLoans(origin: CopiesOrigin | undefined, copies: CopyItem[]) {
   const current = origin?.isCurrent;
   const viewer = origin?.viewer;
-  const first = { current, viewer, copies, cursor: null, previous: empty, interactive: false };
-  const [request, setRequest] = useState<Omit<typeof first, 'cursor'> & { cursor: string | null }>(first);
-  if (request.copies !== copies || request.current !== current || request.viewer !== viewer) setRequest(first);
-  const [answer, setAnswer] = useState<{ request: typeof request; window: Window }>();
-  const refresh = () => setRequest(first);
+  const [attempt, setAttempt] = useState(0);
+  const [answer, setAnswer] = useState<{
+    current: typeof current;
+    viewer: typeof viewer;
+    copies: CopyItem[];
+    attempt: number;
+    open: Map<string, CopyLoanSummary> | null;
+  }>();
+  const enabled = !!viewer && copies.length > 0 && current?.('copy.list');
   useEffect(() => {
-    if (!current?.('copy.list') || !viewer || !copies.length) return;
-    let active = true;
+    if (!enabled || !current || !viewer) return;
     const controller = new AbortController();
-    const { cursor, previous } = request;
-    const finish = (window: Window) => {
-      if (active && current('copy.list')) setAnswer({ request, window });
+    const finish = (open: Map<string, CopyLoanSummary> | null) => {
+      if (!controller.signal.aborted && current('copy.list')) setAnswer({ current, viewer, copies, attempt, open });
     };
     void (async () => {
       try {
         const { readCopyLoanSummaries } = await import('./loans-actions');
-        if (!active || !current('copy.list')) return;
-        const result = await readCopyLoanSummaries({ data: cursor ? { cursor } : {}, signal: controller.signal });
-        if (result?.sessionSubject === viewer && result.cursor === cursor && (!result.next || result.next !== cursor)) {
-          if (result.unavailable) return finish({ ...previous, state: 'failed' });
-          const visible = new Set(copies.map((copy) => copy.id));
-          const open = new Map(previous.open);
-          for (const loan of result.open) if (visible.has(loan.copyId)) open.set(loan.copyId, loan);
-          finish({ open, state: 'ready', next: result.next });
-          return;
+        if (controller.signal.aborted || !current('copy.list')) return;
+        // A full page can grow when a new copy is added without leaving this visit.
+        const open = new Map<string, CopyLoanSummary>();
+        for (let offset = 0; offset < copies.length; offset += LIBRARY_PAGE_LIMIT) {
+          const copyIds = copies.slice(offset, offset + LIBRARY_PAGE_LIMIT).map((copy) => copy.id);
+          const result = await readCopyLoanSummaries({ data: { copyIds }, signal: controller.signal });
+          if (controller.signal.aborted || !current('copy.list')) return;
+          if (result?.sessionSubject !== viewer) return finish(null);
+          for (const loan of result.open) {
+            if (!copyIds.includes(loan.copyId) || open.has(loan.copyId)) return finish(null);
+            open.set(loan.copyId, loan);
+          }
         }
-        // A rejected cursor or viewer cannot carry forward any loan details.
-        finish({ ...empty, state: 'failed' });
+        finish(open);
       } catch {
-        finish({ ...previous, state: 'failed' });
+        finish(null);
       }
     })();
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [current, viewer, copies, request]);
-  const enabled = !!viewer && copies.length > 0 && current?.('copy.list');
-  // A later window only adds matches. Never withdraw known open loans during a continuation.
-  const page: Window = answer?.request === request ? answer.window : { ...request.previous, state: 'loading' };
-  const loading = page.state === 'loading';
-  const failed = page.state === 'failed';
-  const restart = () => setRequest({ ...first, interactive: true });
+    return () => controller.abort();
+  }, [enabled, current, viewer, copies, attempt]);
+  const open =
+    enabled &&
+    answer &&
+    answer.copies === copies &&
+    answer.viewer === viewer &&
+    answer.current === current &&
+    answer.attempt === attempt
+      ? answer.open
+      : undefined;
+  const refresh = () => setAttempt((value) => value + 1);
   return {
     refresh,
-    forCopy: (id: string) =>
-      enabled ? (page.open.get(id) ?? (page.state === 'ready' && page.next === null ? null : undefined)) : undefined,
-    notice: !enabled ? null : page.next || failed || request.interactive ? (
+    forCopy: (id: string) => (open ? (open.get(id) ?? null) : undefined),
+    notice: !enabled ? null : open === null ? (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <p role="status">
-          {loading
-            ? m.candidate_loading()
-            : failed
-              ? m.library_loans_unavailable()
-              : page.next
-                ? m.library_copy_more_loans()
-                : null}
-        </p>
-        <Button
-          variant="link"
-          className="ui-control px-0"
-          aria-disabled={loading}
-          onClick={() => {
-            if (loading || !current?.('copy.list')) return;
-            if (page.next) setRequest({ ...first, cursor: page.next, previous: page, interactive: true });
-            else restart();
-          }}
-        >
-          {page.next ? (failed ? m.subject_view_retry() : m.library_loans_more()) : m.library_loans_refresh()}
+        <p role="status">{m.library_loans_unavailable()}</p>
+        <Button variant="link" className="ui-control px-0" onClick={() => current?.('copy.list') && refresh()}>
+          {m.library_loans_refresh()}
         </Button>
-        {failed && page.next ? (
-          <Button variant="link" className="ui-control px-0" onClick={restart}>
-            {m.library_loans_refresh()}
-          </Button>
-        ) : null}
       </div>
-    ) : loading ? (
+    ) : !open ? (
       <p role="status" className="sr-only">
         {m.library_loans_open()} · {m.candidate_loading()}
       </p>
