@@ -104,6 +104,9 @@ function BookReaderRoute() {
         location={{ catalogueId: id, search }}
         locale={locale}
         navigate={navigate}
+        replaceChapter={async (href) => {
+          await router.navigate({ href, replace: true, resetScroll: false });
+        }}
         reload={reload}
         {...(reader?.kind === 'session' && subjectId
           ? {

@@ -1490,6 +1490,7 @@
   "book_reader_return_chapter": "返回所选章节",
   "book_reader_root": "完整目录",
   "book_reader_selected": "已选章节",
+  "book_reader_scroll_next": "向下滚动，阅读下一章",
   "book_reader_selection_unavailable": "所选章节目前不可用。",
   "book_reader_source_post": "原始帖子",
   "book_reader_step_unavailable": "暂时无法打开",

@@ -1490,6 +1490,7 @@
   "book_reader_return_chapter": "選択した章に戻る",
   "book_reader_root": "目次全体",
   "book_reader_selected": "選択中の章",
+  "book_reader_scroll_next": "下にスクロールして次の章へ",
   "book_reader_selection_unavailable": "選択した章は現在利用できません。",
   "book_reader_source_post": "元の投稿",
   "book_reader_step_unavailable": "開けません",
