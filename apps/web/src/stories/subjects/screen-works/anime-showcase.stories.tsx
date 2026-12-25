@@ -623,5 +623,41 @@ export const MemberProgress: Story = {
     await expect(await page.findByRole('checkbox', { name: new RegExp(title(0)) })).toBeChecked();
     await expect(page.getByRole('checkbox', { name: new RegExp(title(1)) })).not.toBeChecked();
     await expect(page.getByRole('checkbox', { name: new RegExp(title(2)) })).toBeChecked();
+    await expect(page.getAllByRole('button', { name: m.search_window_next() })[0]!).toBeEnabled();
+  },
+};
+export const SeasonFinale: Story = {
+  render: () => <AnimeStory entry="progress" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByText(m.library_progress_episodes_heading()));
+    await userEvent.click((await page.findAllByRole('button', { name: m.search_window_next() }))[0]!);
+    const finale = { name: new RegExp(animeSummary(animeEpisodes[21]!.id, getLocale()).label.value) };
+    const previous = { name: m.library_window_previous() };
+    await userEvent.click(await page.findByRole('checkbox', finale));
+    await expect(page.getByRole('button', previous)).toBeDisabled();
+    await userEvent.click(page.getByRole('button', { name: m.library_progress_episodes_apply() }));
+    await userEvent.click(await page.findByRole('button', { name: m.library_progress_confirm_correction() }));
+    await expect(await page.findByText(m.library_progress_episodes_accepted())).toBeVisible();
+    await userEvent.click(await page.findByRole('button', previous));
+    await expect(
+      await page.findByRole('checkbox', {
+        name: new RegExp(animeSummary(animeEpisodes[1]!.id, getLocale()).label.value),
+      }),
+    ).not.toBeChecked();
+    await userEvent.click(page.getAllByRole('button', { name: m.search_window_next() })[0]!);
+    await expect(await page.findByRole('checkbox', finale)).toBeChecked();
+  },
+};
+export const EpisodePageRecovery: Story = {
+  render: () => <AnimeStory entry="progress" scenario="episode-page-recovery" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByText(m.library_progress_episodes_heading()));
+    await userEvent.click((await page.findAllByRole('button', { name: m.search_window_next() }))[0]!);
+    await expect(await page.findByText(m.library_progress_episode_page_failed())).toBeVisible();
+    await expect(
+      page.getByRole('checkbox', { name: new RegExp(animeSummary(animeEpisodes[0]!.id, getLocale()).label.value) }),
+    ).toBeChecked();
   },
 };

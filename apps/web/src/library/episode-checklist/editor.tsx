@@ -68,6 +68,7 @@ export function EpisodeChecklistEditor({
   embedded = false,
   busy,
   onToggle,
+  onUndo,
   onReview,
   onClear,
   onContinue,
@@ -76,6 +77,7 @@ export function EpisodeChecklistEditor({
   embedded?: boolean;
   busy: boolean;
   onToggle: (id: string, completed: boolean) => void;
+  onUndo?: (() => void) | undefined;
   onReview: () => void;
   onClear: () => void;
   onContinue?: () => void;
@@ -96,8 +98,7 @@ export function EpisodeChecklistEditor({
         <ul role="list" className="divide-y divide-border">
           {visit.rows.map((row, index) => {
             const id = row.episodeSubjectId;
-            const disabled =
-              busy ||
+            const unavailable =
               row.membership === 'unavailable' ||
               id === null ||
               row.completed === null ||
@@ -105,7 +106,7 @@ export function EpisodeChecklistEditor({
             const checked = id !== null && row.completed !== null ? selected(visit, id, row.completed) : false;
             return (
               <li key={id ?? `redacted:${index}`} className="min-w-0">
-                {disabled || !id || row.completed === null ? (
+                {unavailable || !id || row.completed === null ? (
                   <p className="py-3 text-sm [overflow-wrap:anywhere]">
                     {rowLabel(row, index)}
                     {row.membership === 'detached' ? ` · ${m.library_progress_episodes_detached()}` : ''}
@@ -139,7 +140,13 @@ export function EpisodeChecklistEditor({
       ) : visit.membership !== 'unavailable' ? (
         <p>{m.library_progress_episodes_empty()}</p>
       ) : null}
-      <div className="flex flex-wrap gap-3">
+      <div
+        className={
+          dirty && onUndo
+            ? 'sticky bottom-[var(--bottom-nav-height,0px)] z-10 flex flex-wrap items-center gap-2 border-t bg-background py-2'
+            : 'flex flex-wrap gap-3'
+        }
+      >
         {!embedded || visit.rows.length || dirty ? (
           <Exposure operation="progress_session.record">
             <Button
@@ -153,6 +160,11 @@ export function EpisodeChecklistEditor({
               {m.library_progress_episodes_apply()}
             </Button>
           </Exposure>
+        ) : null}
+        {dirty && onUndo ? (
+          <Button type="button" className="ui-control" variant="outline" disabled={busy} onClick={onUndo}>
+            {m.library_progress_episode_page_undo()}
+          </Button>
         ) : null}
         {!embedded || (marked && !dirty) ? (
           <Exposure operation="progress_session.record">

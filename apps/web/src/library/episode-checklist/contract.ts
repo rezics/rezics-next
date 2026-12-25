@@ -91,11 +91,15 @@ export type ChecklistViewerBinding = {
   cursor?: string | null;
 };
 
+/** Catalogue cursors belong to one private visit. They are unrelated to retained completion paging. */
+export type EpisodePageRequest = { cursor?: string; session?: string };
+
 export type ChecklistVisit = {
   kind: ChecklistVisitKind;
   binding: ChecklistViewerBinding | null;
   membership: 'admitted' | 'unavailable' | 'empty';
   rows: ChecklistRow[];
+  catalogue?: { next: string | null; session?: string };
   retainedNext: string | null;
   inspectRevision: number | null;
   selection: { add: string[]; remove: string[] };
