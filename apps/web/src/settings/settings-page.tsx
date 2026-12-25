@@ -653,7 +653,7 @@ function SettingsSections({
       className="inline-flex ui-control items-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
     >
       <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
-      {m.managed_title()}
+      {m.managed_back()}
     </Link>
   );
   // The read belongs to the signed-in viewer, even while a different account is open for management.

@@ -326,7 +326,7 @@ test('Progress windows preserve subject scope and locale and distinguish a spars
           const h = await mount(initial);
           try {
             const empty = subjectId
-              ? m.library_progress_discovery_empty_filtered()
+              ? m.library_progress_measure_work_empty()
               : m.library_progress_discovery_empty_owner();
             expect(h.host.textContent).toContain(cursor || next ? m.library_progress_page_empty() : empty);
             if (cursor || next) expect(h.host.textContent).not.toContain(empty);
@@ -449,7 +449,7 @@ test('Unknown-unit disclosure keeps exact scalar, literal cursor and completed-c
 
   const first = await mount(envelope({ cursor: null }), true);
   try {
-    expect(first.host.textContent).toContain(m.library_progress_discovery_empty_filtered());
+    expect(first.host.textContent).toContain(m.library_progress_measure_work_empty());
     expect(first.view.queryByRole('link', { name: m.library_collections_first_page() })).toBeNull();
   } finally {
     await first.close();

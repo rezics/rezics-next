@@ -178,6 +178,7 @@ export function VerificationSubjectChooserView({ selected, onSelect, disabled = 
               id={`${id}-input`}
               className="w-full"
               showTrigger={false}
+              placeholder={m.search_placeholder()}
               autoComplete="off"
               maxLength={100}
               disabled={disabled}
@@ -219,8 +220,10 @@ export function VerificationSubjectChooserView({ selected, onSelect, disabled = 
               </ComboboxList>
             </ComboboxContent>
           </Combobox>
-          <FieldDescription id={`${id}-help`}>{m.settings_verification_search_help()}</FieldDescription>
-          <p id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true">
+          <FieldDescription className="sr-only" id={`${id}-help`}>
+            {m.settings_verification_search_help()}
+          </FieldDescription>
+          <p className="empty:sr-only" id={`${id}-status`} role="status" aria-live="polite" aria-atomic="true">
             {!disabled && busy ? m.settings_verification_search_loading() : null}
             {!disabled && state.phase === 'ready'
               ? subjects.length

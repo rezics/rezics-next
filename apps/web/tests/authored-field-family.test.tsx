@@ -58,7 +58,8 @@ async function mountedFamily() {
     // A detached click alone never reaches React. Retain the public action from the original render.
     const retainAction = (name: string) => {
       const control = within(host).getByRole('button', { name });
-      const action = buttons.mock.calls.findLast(([props]) => props.children === name)?.[0].onClick;
+      const action = buttons.mock.calls.findLast(([props]) => (props['aria-label'] ?? props.children) === name)?.[0]
+        .onClick;
       if (!action) throw new Error(`Missing authored action: ${name}`);
       return () => {
         expect(control.isConnected).toBe(false);
@@ -266,7 +267,7 @@ test('Authored uncertain, stale, current-read recovery and denied private conten
     expect(review).not.toHaveBeenCalled();
     expect(confirm).not.toHaveBeenCalled();
     await view.submit(host);
-    expect(host.textContent).toContain(m.correction_unavailable());
+    expect(host.textContent).toContain(m.authored_submission_unknown());
     await click(host, m.authored_compose_step());
     const request = structuredClone(propose.mock.calls[0]![0]);
     expect(request.session).toBe(initial.ok ? initial.session : undefined);
@@ -532,7 +533,7 @@ test('only the current discard question resets its original replacement, preserv
     const field = (property: string) =>
       chooseSelect(
         within(host).getByRole('combobox', { name: m.candidate_field() }),
-        initial.release.properties[property]!.labels.en!,
+        property === authoredProperty ? m.authored_summary() : initial.release.properties[property]!.labels.en!,
       );
     await compose(host, 'First field retained.');
     await field(other);
@@ -608,19 +609,8 @@ test('only the current discard question resets its original replacement, preserv
 for (const action of ['reload', 'field'])
   test(`${action} retires current text before I/O and recovers private replacements after denial`, async () => {
     const view = await mountedFamily();
-    const {
-      window,
-      host,
-      render,
-      within,
-      AuthoredField,
-      authoredFixture,
-      authoredProperty,
-      m,
-      compose,
-      click,
-      input,
-    } = view;
+    const { window, host, render, within, AuthoredField, authoredFixture, authoredProperty, m, compose, click, input } =
+      view;
     try {
       const fixture = authoredFixture();
       const initial = await fixture.transport.read();
@@ -649,7 +639,7 @@ for (const action of ['reload', 'field'])
         chooseSelect(within(host).getByRole('combobox', { name: m.candidate_field() }), label);
       await selectProperty('Other authored field');
       expect(window.document.activeElement).not.toBe(within(host).getByRole('region', { name: m.authored_selected() }));
-      await selectProperty(initial.release.properties[authoredProperty]!.labels.en!);
+      await selectProperty(m.authored_summary());
       defer = true;
       await compose(host, 'Private replacement survives a denied reload.');
       const savedPreview = view.retainAction(m.authored_preview_draft());
@@ -667,7 +657,7 @@ for (const action of ['reload', 'field'])
       defer = false;
       await click(host, m.catalogue_retry_loading_result());
       expect(window.document.activeElement).not.toBe(within(host).getByRole('region', { name: m.authored_selected() }));
-      if (action === 'field') await selectProperty(initial.release.properties[authoredProperty]!.labels.en!);
+      if (action === 'field') await selectProperty(m.authored_summary());
       const reads = read.mock.calls.length;
       await act(async () => {
         savedReload();
@@ -820,7 +810,7 @@ test('a Literary reading refusal retains authored originals while retiring old c
     expect(read.mock.calls).toEqual([address, address]);
     expect(input(host, m.authored_text()).textContent).toContain('Retained original literary prose.');
     expect(input(host, m.authored_language()).disabled).toBe(true);
-    expect(host.textContent).toContain(m.correction_unavailable());
+    expect(host.textContent).toContain(m.authored_submission_unknown());
     expect(host.innerHTML).not.toContain('retired-candidate');
     await act(async () => savedSubmit());
     expect(propose).toHaveBeenCalledTimes(1);

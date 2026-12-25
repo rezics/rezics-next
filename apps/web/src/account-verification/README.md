@@ -51,3 +51,9 @@ Show the public identity and latest application together when space permits. Kee
 publication state readable with the private statement and proof links collapsed. Pair a supplied
 link label with the parsed HTTPS host. After a decision leaves the queue, the receipt links to the
 returned account's status. A read in progress preserves feedback without supplying decision authority.
+
+Approval names the requested catalogue subject. Only a fresh public profile for the same account
+can confirm publication, and a different public subject leaves this request unconfirmed. Resolve
+the requested name with at most one subject read alongside the public and reviewer reads, only
+after an exact-account private application is available. A failed or mismatched subject lookup
+leaves the generic destination intact. Only the account owner gets the path back to their settings.

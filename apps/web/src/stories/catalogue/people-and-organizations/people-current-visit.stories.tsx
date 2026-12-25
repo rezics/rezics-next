@@ -1,5 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { useRouter, useRouterState } from '@tanstack/react-router';
+import { useQuery } from '@tanstack/react-query';
+import { AuthoredField } from '../../../features/catalogue/authored-field-view';
+import { synopsisVisit } from '../../../features/pages/subject-summary-reading/visit';
+import { authoredFixture, authoredProperty } from '../../../kernel/fake/authored-field';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo } from 'react';
 import { candidateContext } from '../../../subject/candidates';
 import { PeopleCurrentVisitView } from '../../../features/catalogue/people-current-visit-view';
@@ -68,28 +73,108 @@ function PeopleCurrentVisitStory({ state }: { state: VisitState }) {
   return (
     <PatternStory visitor="Signed In" path={entry}>
       <AppShell>
+        <BiographyJourney fixture={fixture} initial={visit} />
+      </AppShell>
+    </PatternStory>
+  );
+}
+
+// Follow only the two local catalogue routes with the actual addresses and the shell's memory history.
+function BiographyJourney({
+  fixture,
+  initial,
+}: {
+  fixture: ReturnType<typeof peopleProfileFixture>;
+  initial: PeopleCurrentVisitSearch;
+}) {
+  const locale = getLocale();
+  const router = useRouter();
+  const href = useRouterState({ select: (state) => state.location.href });
+  const url = new URL(href, 'https://rezics.invalid');
+  const writing = url.pathname.endsWith('/authored');
+  const visit = url.hash
+    ? validatePeopleCurrentVisitSearch(Object.fromEntries(url.searchParams), peoplePersonId, locale, url.hash)
+    : initial;
+  const source = synopsisVisit(url.searchParams.get('via'), peoplePersonId, locale);
+  const proposed = useMemo(
+    () => authoredFixture('no-selection', locale, { contributorSubject: fixture.person }),
+    [fixture, locale],
+  );
+  const read = useQuery({
+    queryKey: ['people-biography', href],
+    enabled: writing,
+    retry: false,
+    queryFn: () => proposed.transport.read(authoredProperty),
+  });
+  return (
+    <div
+      className="contents"
+      onClick={(event) => {
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.ctrlKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          event.altKey ||
+          !(event.target instanceof Element)
+        )
+          return;
+        const anchor = event.target.closest<HTMLAnchorElement>('a[href]');
+        if (!anchor || anchor.target || anchor.origin !== window.location.origin) return;
+        const next = new URL(anchor.href);
+        if (!next.pathname.includes('/subjects/' + peoplePersonId + '/')) return;
+        if (
+          next.pathname.endsWith('/authored')
+            ? next.searchParams.get('property') !== authoredProperty
+            : !next.pathname.endsWith('/people')
+        )
+          return;
+        event.preventDefault();
+        router.history.push(next.pathname + next.search + next.hash);
+      }}
+    >
+      {writing ? (
+        source.kind === 'ordinary' && source.returnTo ? (
+          read.data ? (
+            <AuthoredField
+              initial={read.data}
+              locale={locale}
+              returnTo={{ href: source.returnTo, label: m.people_biography_return() }}
+              transport={proposed.transport}
+              confirm={proposed.confirm}
+            />
+          ) : (
+            <p role="status">{m.candidate_loading()}</p>
+          )
+        ) : (
+          <p role="alert">{m.authored_public_invalid()}</p>
+        )
+      ) : (
         <PeopleCurrentVisitView
           locale={locale}
           pathname={url.pathname}
           visit={visit}
-          renderEditor={(origin) =>
-            origin ? (
-              <PeopleProfileEditor
-                id={peoplePersonId}
-                locale={locale}
-                currentVisit={origin}
-                returnHref={peopleCurrentVisitReturnHref(origin)}
-                session="signed-in"
-                transport={fixture.transport}
-                propose={fixture.propose}
-                review={fixture.review}
-                onNavigate={() => {}}
-              />
-            ) : null
-          }
+          renderEditor={(origin, returnHref) => (
+            <PeopleProfileEditor
+              id={peoplePersonId}
+              locale={locale}
+              {...(origin
+                ? { currentVisit: origin, returnHref: peopleCurrentVisitReturnHref(origin) }
+                : returnHref
+                  ? { returnHref }
+                  : {})}
+              session="signed-in"
+              transport={fixture.transport}
+              search={async () => []}
+              propose={fixture.propose}
+              review={fixture.review}
+              onNavigate={() => {}}
+            />
+          )}
         />
-      </AppShell>
-    </PatternStory>
+      )}
+    </div>
   );
 }
 
@@ -149,6 +234,43 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Global: Story = { args: { state: 'global' } };
+export const BiographyReturn: Story = {
+  args: { state: 'global' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const write = await canvas.findByRole('link', { name: m.people_biography_add() });
+    write.focus();
+    await userEvent.keyboard('{Enter}');
+    const field = await canvas.findByRole('combobox', { name: m.candidate_field() });
+    await expect(field).toHaveTextContent(m.people_biography_title());
+    const text = 'Mira Sato translated Lantern Songs.';
+    await userEvent.type(await canvas.findByRole('textbox', { name: m.authored_text() }), text);
+    await userEvent.type(canvas.getByRole('textbox', { name: m.authored_language() }), 'en');
+    await userEvent.type(canvas.getByRole('textbox', { name: m.authored_licence() }), 'CC-BY-4.0');
+    await userEvent.type(canvas.getByRole('textbox', { name: m.authored_citation() }), 'https://example.org/credits');
+    await userEvent.click(canvas.getByRole('checkbox', { name: m.authored_original() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.authored_preview_draft() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.authored_continue_review() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.authored_submit_contribution() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.correction_review() }));
+    const candidate = await canvas.findByRole('region', { name: m.authored_candidate() });
+    await expect(candidate).toHaveTextContent(text);
+    await canvas.findByRole('heading', { name: m.candidate_proposed() });
+    await expect(canvas.getByText(m.candidate_read_only_comparison())).toBeVisible();
+    await expect(canvas.queryByRole('region', { name: m.candidate_selection_draft() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.candidate_accept() })).toBeNull();
+    const back = canvas.getByRole('link', { name: m.people_biography_return() });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const returned = await canvas.findByRole('article', { name: m.people_biography_title() });
+    await waitFor(() => expect(returned).toHaveFocus());
+    await expect(returned).toHaveTextContent(m.people_biography_absent());
+    await expect(canvas.getByRole('link', { name: m.people_current_visit_return() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('#person-biography'),
+    );
+  },
+};
 export const UnsupportedOrigin: Story = { args: { state: 'unsupported' } };
 export const DeliberateGlobalChoice: Story = { args: { state: 'selected-global' } };
 export const UnavailableFreshReturn: Story = { args: { state: 'unavailable-return' } };

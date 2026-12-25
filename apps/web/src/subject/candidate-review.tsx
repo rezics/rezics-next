@@ -193,6 +193,13 @@ function CandidateReviewLive({
   const actionDenied = [acceptanceAvailability, rejectionAvailability, selectionAvailability].some(
     (availability) => availability === 'denied',
   );
+  const readOnlyText =
+    !!documents &&
+    !!exactCandidate &&
+    !isContextReview &&
+    acceptanceAvailability === 'denied' &&
+    rejectionAvailability === 'denied' &&
+    selectionAvailability === 'denied';
   const actionAllowed = (operation: CandidateCommand['operation']) => {
     if (!actionObservationRequired) return true;
     if (actionFailure) return false;
@@ -795,7 +802,7 @@ function CandidateReviewLive({
         <ContentItemHeading level={2} tabIndex={-1} className="w-fit scroll-mt-16 text-xl font-semibold md:scroll-mt-20">
           {m.candidate_title({}, options)}
         </ContentItemHeading>
-        {!isContextReview && <p className="text-sm text-muted-foreground">{m.candidate_intro({}, options)}</p>}
+        {!isContextReview && !readOnlyText && <p className="text-sm text-muted-foreground">{m.candidate_intro({}, options)}</p>}
         {safeReturnHref && !busy && confirmation === null && !request.current && (
           <Link
             className="inline-flex ui-touch-target items-center text-sm font-medium text-primary underline underline-offset-4"
@@ -826,7 +833,9 @@ function CandidateReviewLive({
           <p role="status">{m.candidate_denied({}, options)}</p>
         )}
         {actionObservationRequired && current && !actionProjectionUnavailable && !actionFailure && actionDenied && (
-          <p role="status">{m.candidate_action_denied({}, options)}</p>
+          <p role="status">
+            {readOnlyText ? m.candidate_read_only_comparison({}, options) : m.candidate_action_denied({}, options)}
+          </p>
         )}
       </div>
       {!opened ? (
@@ -921,40 +930,42 @@ function CandidateReviewLive({
           )}
           {current && (
             <>
-              <Field>
-                <FieldLabel htmlFor="candidate-field">{m.candidate_field({}, options)}</FieldLabel>
-                <SharedSelect.Select
-                  value={property || null}
-                  disabled={locked || !!exactCandidate || !!slot}
-                  items={[
-                    { value: null, label: m.candidate_choose_field({}, options) },
-                    ...current.fields.map((field) => ({ value: field.id, label: field.label })),
-                  ]}
-                  onValueChange={(value) => {
-                    if (!work.live()) return;
-                    const field = value ?? '';
-                    setProperty(field);
-                    setLifecycleCandidate(exactCandidate && field === initialProperty ? exactCandidate : undefined);
-                    void load(field);
-                  }}
-                >
-                  <SharedSelect.SelectTrigger id="candidate-field" className="w-full">
-                    <SharedSelect.SelectValue />
-                  </SharedSelect.SelectTrigger>
-                  <SharedSelect.SelectContent>
-                    <SharedSelect.SelectGroup>
-                      <SharedSelect.SelectItem value={null}>
-                        {m.candidate_choose_field({}, options)}
-                      </SharedSelect.SelectItem>
-                      {current.fields.map((field) => (
-                        <SharedSelect.SelectItem key={field.id} value={field.id}>
-                          {field.label}
+              {!(readOnlyText && candidate) && (
+                <Field>
+                  <FieldLabel htmlFor="candidate-field">{m.candidate_field({}, options)}</FieldLabel>
+                  <SharedSelect.Select
+                    value={property || null}
+                    disabled={locked || !!exactCandidate || !!slot}
+                    items={[
+                      { value: null, label: m.candidate_choose_field({}, options) },
+                      ...current.fields.map((field) => ({ value: field.id, label: field.label })),
+                    ]}
+                    onValueChange={(value) => {
+                      if (!work.live()) return;
+                      const field = value ?? '';
+                      setProperty(field);
+                      setLifecycleCandidate(exactCandidate && field === initialProperty ? exactCandidate : undefined);
+                      void load(field);
+                    }}
+                  >
+                    <SharedSelect.SelectTrigger id="candidate-field" className="w-full">
+                      <SharedSelect.SelectValue />
+                    </SharedSelect.SelectTrigger>
+                    <SharedSelect.SelectContent>
+                      <SharedSelect.SelectGroup>
+                        <SharedSelect.SelectItem value={null}>
+                          {m.candidate_choose_field({}, options)}
                         </SharedSelect.SelectItem>
-                      ))}
-                    </SharedSelect.SelectGroup>
-                  </SharedSelect.SelectContent>
-                </SharedSelect.Select>
-              </Field>
+                        {current.fields.map((field) => (
+                          <SharedSelect.SelectItem key={field.id} value={field.id}>
+                            {field.label}
+                          </SharedSelect.SelectItem>
+                        ))}
+                      </SharedSelect.SelectGroup>
+                    </SharedSelect.SelectContent>
+                  </SharedSelect.Select>
+                </Field>
+              )}
               {isContextReview && (
                 <ContextComparisonView
                   read={result?.contextReview ? { ...current, contextReview: result.contextReview } : current}
@@ -965,7 +976,7 @@ function CandidateReviewLive({
               {current.page && (!isContextReview || !result) && (
                 <>
                   <div className="space-y-3">
-                    {!isContextReview && <p className="text-sm text-muted-foreground">{m.candidate_compare_hint({}, options)}</p>}
+                    {!isContextReview && !readOnlyText && <p className="text-sm text-muted-foreground">{m.candidate_compare_hint({}, options)}</p>}
                     {!suggestions.length && (
                       <p>{exactCandidate ? m.correction_exact_missing({}, options) : m.candidate_empty({}, options)}</p>
                     )}
@@ -1225,7 +1236,7 @@ function CandidateReviewLive({
                       </div>
                     </div>
                   )}
-                  {draft && (
+                  {draft && selectionAvailability !== 'denied' && (
                     <section
                       aria-label={
                         isContextReview ? m.context_draft({}, options) : m.candidate_selection_draft({}, options)
@@ -1387,7 +1398,6 @@ function CandidateReviewLive({
                               requiresReload ||
                               !valid ||
                               (!!context && (subjectActionUnavailable || selectionAvailability !== 'allowed')) ||
-                              selectionAvailability === 'denied' ||
                               selectionAvailability === 'unavailable'
                             }
                             onClick={(event) => openConfirmation('adopt', event.currentTarget)}

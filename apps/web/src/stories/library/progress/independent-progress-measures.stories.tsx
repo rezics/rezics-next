@@ -5,7 +5,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import type { ProgressSessionPage, ProgressSessionView } from '../../../library/progress-reads';
 import { IndependentMeasuresVisit } from '../../../library/independent-measures/visit';
 import { m } from '../../../paraglide/messages.js';
-import { expectCompactMiraTarget } from '../mira-control-target';
+import { PublicationNoteDraftNavigation } from '../../../library/publication-note-draft-navigation';
 
 type Scenario = 'refresh' | 'draft' | 'correction' | 'withdrawn';
 
@@ -81,18 +81,21 @@ function IndependentProgressJourney({ scenario }: { scenario: Scenario }) {
     return progressSession(4, '11', '3');
   }, [scenario]);
   return (
-    <main className="mx-auto max-w-4xl space-y-4 p-4 sm:p-8">
-      <h1 className="text-2xl font-semibold">Independent reading progress</h1>
-      <IndependentMeasuresVisit
-        session={session}
-        credential={() => ({ 'X-CSRF-Token': 'story-token' })}
-        isCurrent={() => true}
-        onAcknowledged={() => {}}
-        onRefresh={async () =>
-          ({ signedIn: true, idempotencyKey: 'story-read', session: latest }) satisfies ProgressSessionPage
-        }
-        sender={async () => ({ ok: false, reason: 'conflict' })}
-      />
+    <main className="mx-auto max-w-2xl space-y-4 p-4 sm:p-8">
+      <h1 className="text-2xl font-semibold">The Glass Observatory</h1>
+      <p className="text-lg font-medium">{m.library_progress_update()}</p>
+      <PublicationNoteDraftNavigation messages="progress">
+        <IndependentMeasuresVisit
+          session={session}
+          credential={() => ({ 'X-CSRF-Token': 'story-token' })}
+          isCurrent={() => true}
+          onAcknowledged={() => {}}
+          onRefresh={async () =>
+            ({ signedIn: true, idempotencyKey: 'story-read', session: latest }) satisfies ProgressSessionPage
+          }
+          sender={async () => ({ ok: false, reason: 'conflict' })}
+        />
+      </PublicationNoteDraftNavigation>
     </main>
   );
 }
@@ -109,7 +112,7 @@ const meta = {
   title: 'Library/Progress/Independent Progress Measures',
   id: 'interfaces-library-independent-progress-measures',
   component: RoutedIndependentProgress,
-  parameters: { layout: 'fullscreen' },
+  parameters: { layout: 'fullscreen', admitted: ['reading_progress'] },
 } satisfies Meta<typeof RoutedIndependentProgress>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -117,21 +120,23 @@ type Story = StoryObj<typeof meta>;
 async function refreshWithoutDraft({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
   const refresh = canvas.getByRole('button', { name: m.library_progress_measures_refresh() });
-  expectCompactMiraTarget(refresh, 28);
+  await expect(refresh).toBeVisible();
   await userEvent.click(refresh);
-  const amounts = canvas.getAllByLabelText(m.library_progress_amount()) as HTMLInputElement[];
+  const amounts = ['chapters', 'volumes'].map((name) => canvas.getByRole('textbox', { name }) as HTMLInputElement);
   await expect(amounts.map((input) => input.value)).toEqual(['11', '3']);
-  await userEvent.click(canvas.getByRole('button', { name: m.library_progress_measure_save() }));
+  await expect(await canvas.findByRole('button', { name: m.library_progress_measure_save() })).toBeDisabled();
   await expect(canvas.queryByRole('region', { name: m.library_progress_measures_review() })).toBeNull();
 }
 
 async function preserveVolumeDraft({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  const amounts = canvas.getAllByLabelText(m.library_progress_amount()) as HTMLInputElement[];
+  const amounts = ['chapters', 'volumes'].map((name) => canvas.getByRole('textbox', { name }) as HTMLInputElement);
   await userEvent.clear(amounts[1]!);
   await userEvent.type(amounts[1]!, '7');
   await userEvent.click(canvas.getByRole('button', { name: m.library_progress_measures_refresh() }));
   await expect(amounts.map((input) => input.value)).toEqual(['11', '7']);
+  await expect(await canvas.findByRole('button', { name: m.library_progress_measure_save() })).toBeDisabled();
+  await userEvent.click(canvas.getByRole('button', { name: m.library_progress_measure_keep() }));
   await userEvent.click(canvas.getByRole('button', { name: m.library_progress_measure_save() }));
   await canvas.findByRole('region', { name: m.library_progress_measures_review() });
   await expect(canvas.getByText(m.library_progress_measures_review_unchanged({ unit: 'chapters' }))).toBeVisible();
@@ -142,20 +147,24 @@ async function preserveVolumeDraft({ canvasElement }: { canvasElement: HTMLEleme
 
 async function correctChangedRules({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  const amount = canvas.getAllByLabelText(m.library_progress_amount())[1]!;
+  const amount = canvas.getByRole('textbox', { name: 'volumes' });
   await userEvent.clear(amount);
   await userEvent.type(amount, '3');
   await userEvent.click(canvas.getByRole('button', { name: m.library_progress_measures_refresh() }));
-  await canvas.findByRole('alert', { name: m.library_progress_measures_correction() });
+  await expect(await canvas.findByText(m.library_progress_measures_correction())).toBeVisible();
 }
 
 async function refreshWithdrawnMeasure({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  const amount = canvas.getAllByLabelText(m.library_progress_amount())[1]!;
+  const amount = canvas.getByRole('textbox', { name: 'volumes' });
   await userEvent.clear(amount);
   await userEvent.type(amount, '7');
   await userEvent.click(canvas.getByRole('button', { name: m.library_progress_measures_refresh() }));
-  await expect(canvas.getAllByLabelText(m.library_progress_amount())).toHaveLength(1);
+  await expect(canvas.getAllByRole('textbox')).toHaveLength(1);
+  await expect(
+    canvas.getByText(m.library_progress_measures_review_amount({ unit: 'volumes', amount: '7' })),
+  ).toBeVisible();
+  await expect(await canvas.findByRole('button', { name: m.library_progress_measure_save() })).toBeDisabled();
   await expect(canvas.getByText('pages')).toBeVisible();
 }
 

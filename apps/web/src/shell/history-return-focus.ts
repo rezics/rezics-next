@@ -22,6 +22,7 @@ type ReturnScope =
   | 'settings-collections'
   | 'account-activity'
   | 'daily-activity'
+  | 'library-continue'
   | 'saved-chapters'
   | 'work-audience'
   | 'profile-activity'
@@ -114,6 +115,7 @@ export function rememberHistoryReturnTarget(
         scope === 'library-copies' ||
         scope === 'account-activity' ||
         scope === 'daily-activity' ||
+        scope === 'library-continue' ||
         scope === 'saved-chapters') && {
         viewportTop: link.getBoundingClientRect().top,
       }),

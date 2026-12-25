@@ -217,8 +217,8 @@ export const RequestLostResponse: Story = {
     await expect(url).toHaveValue('https://example.test/later');
     await expect(view.getAllByRole('textbox', { name: m.settings_verification_link_url() })).toHaveLength(5);
     await expect(view.getByText(`Avery · ${m.settings_verification_person()}`)).toBeVisible();
-    await expect(view.queryByText(m.settings_verification_verified())).toBeNull();
-    await expect(view.queryByRole('button', { name: m.settings_verification_withdraw() })).toBeNull();
+    await expect(view.queryByText(m.av_approved())).toBeNull();
+    await expect(view.queryByRole('button', { name: m.av_withdraw() })).toBeNull();
   },
 };
 
@@ -226,11 +226,11 @@ export const WithdrawalLostResponse: Story = {
   args: { scenario: 'withdraw', withDraft: true },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.settings_verification_withdraw() }));
+    await userEvent.click(await view.findByRole('button', { name: m.av_withdraw() }));
     await view.findByText(m.settings_verification_confirm_title());
     await userEvent.click(view.getByRole('button', { name: m.settings_verification_read_current() }));
     await waitFor(() => expect(view.queryByText(m.settings_verification_confirm_title())).toBeNull());
-    await userEvent.click(view.getByRole('button', { name: m.settings_verification_withdraw() }));
+    await userEvent.click(view.getByRole('button', { name: m.av_withdraw() }));
     await view.findByText(m.settings_verification_confirm_title());
     await userEvent.click(view.getByRole('button', { name: m.settings_verification_change_subject() }));
     await expect(view.queryByText(m.settings_verification_confirm_title())).toBeNull();
@@ -238,7 +238,7 @@ export const WithdrawalLostResponse: Story = {
     await expect(view.getByRole('textbox', { name: m.settings_verification_statement() })).toHaveValue(
       pending.statement,
     );
-    await userEvent.click(view.getByRole('button', { name: m.settings_verification_withdraw() }));
+    await userEvent.click(view.getByRole('button', { name: m.av_withdraw() }));
     await expect(view.queryByText(m.settings_verification_withdrawn())).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.settings_verification_confirm_withdraw() }));
     await view.findByText(m.settings_verification_uncertain_withdraw());
@@ -273,7 +273,7 @@ export const ReadUnavailable: Story = {
     await expect(view.queryByRole('button', { name: m.settings_verification_retry_original() })).toBeNull();
     await expect(view.getByRole('button', { name: m.settings_verification_read_current() })).toBeEnabled();
     await expect(view.queryByText(m.settings_verification_pending({ subject: 'Avery' }))).toBeNull();
-    await expect(view.queryByText(m.settings_verification_verified())).toBeNull();
+    await expect(view.queryByText(m.av_approved())).toBeNull();
   },
 };
 
@@ -317,7 +317,7 @@ export const AstralBoundary: Story = {
     );
     await expect(statement).toHaveValue(astralStatement + 'x');
     await expect(url).toHaveValue('https://user@example.test/later');
-    await expect(view.queryByText(m.settings_verification_verified())).toBeNull();
+    await expect(view.queryByText(m.av_approved())).toBeNull();
   },
 };
 
@@ -431,7 +431,7 @@ async function showRetryAfter(canvasElement: HTMLElement, waiting: 'request' | '
   const view = within(canvasElement);
   const retryLabel = withdraw ? m.settings_verification_retry_withdraw() : m.settings_verification_retry_original();
   if (withdraw) {
-    await userEvent.click(await view.findByRole('button', { name: m.settings_verification_withdraw() }));
+    await userEvent.click(await view.findByRole('button', { name: m.av_withdraw() }));
     await userEvent.click(view.getByRole('button', { name: m.settings_verification_confirm_withdraw() }));
   } else {
     const submit = await view.findByRole('button', { name: m.settings_verification_submit() });

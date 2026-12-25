@@ -1,3 +1,5 @@
+import { ResourceIdentifier } from '../../resource-identifier';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -92,7 +94,9 @@ function directoryHref(cursors: ManagementSearch) {
 }
 
 function name(account: Identity) {
-  return account.displayName || (account.handle ? `@${account.handle}` : m.managed_unnamed());
+  if (account.displayName) return account.displayName;
+  if (account.handle) return `@${account.handle}`;
+  return account.kind === 'organization' ? m.managed_unnamed_organization() : m.managed_unnamed();
 }
 function publicProfileHref(handle: string) {
   return `/${getLocale()}/@${encodeURIComponent(handle)}`;
@@ -129,9 +133,21 @@ function ProfileLink({ handle }: { handle: string }) {
 function IdentityAvatar({ account, personal = false }: { account: Identity; personal?: boolean }) {
   return (
     <AccountAvatar accountId={account.id} organization={account.kind === 'organization'} size={personal ? 'xl' : 'lg'}>
-      {initials(account.displayName || account.handle || '')}
+      {account.kind === 'organization' && !account.displayName && !account.handle ? (
+        <Building2 aria-hidden="true" className="size-5" />
+      ) : (
+        initials(account.displayName || account.handle || '')
+      )}
     </AccountAvatar>
   );
+}
+
+function directoryIdentifiers(page: Inventory) {
+  return page.organizations.state === 'ready'
+    ? page.organizations.items.flatMap(({ account, navigation }) =>
+        navigation?.state === 'admitted' && !account.handle ? [account.id] : [],
+      )
+    : [];
 }
 
 function ManagementIdentityRow({
@@ -144,7 +160,9 @@ function ManagementIdentityRow({
   notice,
   management = false,
   directoryRow,
+  peers,
 }: {
+  peers?: readonly string[];
   account: Identity | null;
   state: string;
   href?: string | undefined;
@@ -166,7 +184,9 @@ function ManagementIdentityRow({
       {...(href ? { href } : {})}
       {...(action
         ? {
-            primaryLinkLabel: [title, organizationId, action].filter(Boolean).join(' · '),
+            primaryLinkLabel: [title, organizationId && shortenIdentifier(organizationId, peers), action]
+              .filter(Boolean)
+              .join(' · '),
             primaryLinkDataSlot: 'management',
           }
         : {})}
@@ -178,7 +198,7 @@ function ManagementIdentityRow({
         directoryRow && 'focus-within:bg-muted/60 focus:outline-2 focus:outline-offset-2 focus:outline-ring',
       )}
       headingLevel={3}
-      railPlacement={management ? 'responsive' : 'beside'}
+      railPlacement={management && !organizationId ? 'responsive' : 'beside'}
       visual={
         identity ? (
           <IdentityAvatar account={identity} />
@@ -192,12 +212,11 @@ function ManagementIdentityRow({
       metadata={
         action ? (
           <>
-            {organizationId && (
-              <code dir="ltr" className="text-xs">
-                {organizationId}
-              </code>
+            {organizationId ? (
+              <ResourceIdentifier value={organizationId} peers={peers ?? []} />
+            ) : (
+              <DetailAction label={action} />
             )}
-            <DetailAction label={action} />
           </>
         ) : viewer || (handle && identity?.displayName) ? (
           <>
@@ -211,6 +230,9 @@ function ManagementIdentityRow({
         <Badge variant="secondary" className={badgeClass}>
           {state}
         </Badge>
+      }
+      trailing={
+        organizationId && <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground rtl:rotate-180" />
       }
       actions={management && handle && <ProfileLink handle={handle} />}
     />
@@ -372,10 +394,15 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
     return null;
   const locale = getLocale();
   const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase(locale);
+  const peers = directoryIdentifiers(page);
   const query = fold(find.text.trim());
   const matches = query
     ? entries.filter(({ account, organizationId }) => {
-        if (organizationId && fold(organizationId).includes(query)) return true;
+        if (
+          organizationId &&
+          (fold(organizationId).includes(query) || fold(shortenIdentifier(organizationId, peers)).includes(query))
+        )
+          return true;
         if (!account) return false;
         if (account.handle && fold(`@${account.handle}`).includes(query)) return true;
         return !!account.displayName && fold(account.displayName).includes(query);
@@ -460,7 +487,7 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
               <bdi className="font-medium">{name(match.account)}</bdi>
               {match.organizationId && (
                 <code dir="ltr" className="block text-xs">
-                  {match.organizationId}
+                  {shortenIdentifier(match.organizationId, peers)}
                 </code>
               )}
               {match.account.displayName && match.account.handle && <bdi> @{match.account.handle}</bdi>}
@@ -601,6 +628,7 @@ export function ManagedAccountsPage({
     );
   const create = page.organizationsAvailable === true ? issuerPage(page.issuer, '/organizations/new') : null;
   const account = page.value.viewer.account;
+  const peers = directoryIdentifiers(page.value);
   const personalAction = detailAction(account);
   const identityLink = cn(linkClass, 'gap-2 rounded-sm text-sm font-medium no-underline hover:underline');
   return (
@@ -714,6 +742,7 @@ export function ManagedAccountsPage({
                   {page.value.organizations.items.map(({ account, role, navigation: access }, index) => (
                     <ManagementIdentityRow
                       key={account.id}
+                      peers={peers}
                       directoryRow={`organization-${index}`}
                       account={account}
                       management
@@ -934,9 +963,7 @@ function OrganizationManagement({
   const organizationId = (
     <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
       {m.acctdirectory_organization_id()}
-      <code dir="ltr" className="select-all text-xs">
-        {account.id}
-      </code>
+      <ResourceIdentifier value={account.id} />
     </p>
   );
   const apps = role === 'owner' && viewerId && projected?.viewerId === viewerId ? projected.actions.apps : null;
@@ -949,7 +976,7 @@ function OrganizationManagement({
           <div className="min-w-0 flex-1">
             <PageHeading className="text-2xl sm:text-3xl">{name(account)}</PageHeading>
             <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
-              {account.handle ? <AccountProfile account={account} className={quietLink} /> : organizationId}
+              {account.handle && <AccountProfile account={account} className={quietLink} />}
               {role && (
                 <p className="flex min-h-11 flex-wrap items-center gap-2">
                   {m.acctdirectory_role()}
@@ -958,6 +985,7 @@ function OrganizationManagement({
                   </Badge>
                 </p>
               )}
+              {(!account.handle || membership?.state === 'available') && organizationId}
             </div>
             <p className="max-w-prose text-sm text-muted-foreground">{m.managed_organization_identity()}</p>
             <AccountStaffLinks accountId={account.id} />
@@ -1012,7 +1040,6 @@ function OrganizationManagement({
             )}
           </ContentSectionHeader>
           <ContentSectionBody className="space-y-3">
-            {account.handle && membership?.state === 'available' && organizationId}
             {members.state === 'denied' && <p>{m.managed_holders_denied()}</p>}
             {membership?.state === 'unavailable' && (
               <p className="text-sm text-muted-foreground">{m.rw_access_members_unavailable()}</p>

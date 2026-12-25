@@ -30,53 +30,44 @@ export function IndependentMeasuresReview({
           const edit = edits.find((item) => item.unit === measure.unit);
           return (
             <div key={measure.unit} className="space-y-1 py-3">
-              <dt className="h-auto text-sm font-medium [overflow-wrap:anywhere]">{measure.label}</dt>
-              <dd
-                className={`text-sm tabular-nums [overflow-wrap:anywhere] ${edit ? 'font-medium' : 'text-muted-foreground'}`}
-              >
-                {!edit
-                  ? m.library_progress_measures_review_unchanged({ unit: measure.label })
-                  : edit.kind === 'clear'
+              <dt className="h-auto font-medium [overflow-wrap:anywhere]">
+                {edit
+                  ? edit.kind === 'clear'
                     ? m.library_progress_measures_review_clear({ unit: measure.label })
-                    : m.library_progress_measures_review_amount({ unit: measure.label, amount: edit.amount ?? '' })}
+                    : m.library_progress_measures_review_amount({ unit: measure.label, amount: edit.amount ?? '' })
+                  : onConfirm
+                    ? m.library_progress_measures_review_unchanged({ unit: measure.label })
+                    : measure.label}
+              </dt>
+              <dd className="text-sm text-muted-foreground tabular-nums [overflow-wrap:anywhere]">
+                {m.library_progress_current_total({ value: measure.amount ?? m.library_progress_measure_absent() })}
               </dd>
             </div>
           );
         })}
       </dl>
-      <div className="flex flex-wrap gap-2 border-t border-border pt-4">
+      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
         {onConfirm ? (
-          <Button
-            type="button"
-            className="ui-control"
-            disabled={busy}
-            onClick={onConfirm}
-          >
-            {m.library_progress_confirm_correction()}
+          <Button type="button" className="ui-control" disabled={busy} onClick={onConfirm}>
+            {m.library_progress_measure_confirm()}
           </Button>
         ) : null}
         {onCancel ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control"
-            disabled={busy}
-            onClick={onCancel}
-          >
+          <Button type="button" variant="outline" className="ui-control" disabled={busy} onClick={onCancel}>
             {m.library_progress_cancel()}
           </Button>
         ) : null}
+        <ResourceDetails label={m.library_progress_details()} className="text-sm">
+          <p>{m.library_progress_measures_shared_revision({ revision })}</p>
+          <ul className="mt-2 space-y-1">
+            {measures.map((measure) => (
+              <li key={measure.unit}>
+                <code className="break-all">{measure.unit}</code>
+              </li>
+            ))}
+          </ul>
+        </ResourceDetails>
       </div>
-      <ResourceDetails label={m.library_progress_details()} className="text-sm">
-        <p>{m.library_progress_measures_shared_revision({ revision })}</p>
-        <ul className="mt-2 space-y-1">
-          {measures.map((measure) => (
-            <li key={measure.unit}>
-              <code className="break-all">{measure.unit}</code>
-            </li>
-          ))}
-        </ul>
-      </ResourceDetails>
     </section>
   );
 }

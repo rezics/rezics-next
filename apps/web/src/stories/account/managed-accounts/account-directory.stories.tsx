@@ -1,3 +1,4 @@
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -158,12 +159,18 @@ export const IdentifyById: Story = {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
     const input = main.getByRole('searchbox', { name: m.rwacclocate_scope() });
-    const target = () => main.getByRole('link', { name: new RegExp(handlelessGroup.id) });
+    const short = shortenIdentifier(handlelessGroup.id);
+    const target = () => main.getByRole('link', { name: new RegExp(short) });
+    await userEvent.type(input, short);
+    await userEvent.keyboard('{Enter}');
+    await expect(target()).toHaveFocus();
+    await userEvent.clear(input);
     await userEvent.type(input, handlelessGroup.id);
     await userEvent.keyboard('{Enter}');
     await expect(target()).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     await main.findByRole('link', { name: m.managed_back() });
+    await userEvent.click(main.getByTitle(m.resource_id_inspect()));
     await expect(main.getByText(handlelessGroup.id)).toBeVisible();
     await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
     await main.findByRole('searchbox', { name: m.rwacclocate_scope() });

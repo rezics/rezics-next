@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
@@ -46,56 +47,65 @@ export function VerificationLinks({
 
   return (
     <div ref={container} className="space-y-4">
-      <FieldDescription id={`${id}-links-hint`}>{m.settings_verification_links_hint()}</FieldDescription>
+      <FieldDescription className={rows.length ? undefined : 'sr-only'} id={`${id}-links-hint`}>
+        {m.settings_verification_links_hint()}
+      </FieldDescription>
       {rows.map((row, index) => (
-        <FieldSet key={row.key} className="min-w-0 gap-4 border-b border-border pb-4">
-          <FieldLegend variant="label">{m.settings_verification_link_number({ number: index + 1 })}</FieldLegend>
-          <div className="grid gap-4 sm:grid-cols-2">
-            {(['label', 'url'] as const).map((field) => {
-              const fieldId = `${id}-${field}-${row.key}`;
-              const error = errors.get(fieldId);
-              return (
-                <Field key={field} data-invalid={!!error} className="min-w-0">
-                  <FieldLabel htmlFor={fieldId}>
-                    {field === 'label' ? m.settings_verification_link_label() : m.settings_verification_link_url()}
-                  </FieldLabel>
-                  <Input
-                    id={fieldId}
-                    inputMode={field === 'url' ? 'url' : 'text'}
-                    autoCapitalize={field === 'url' ? 'none' : undefined}
-                    spellCheck={field === 'url' ? false : undefined}
-                    value={row[field]}
-                    aria-invalid={!!error}
-                    aria-describedby={`${id}-links-hint${error ? ` ${fieldId}-error` : ''}`}
-                    onChange={(event) =>
-                      onChange(
-                        rows.map((candidate) =>
-                          candidate.key === row.key ? { ...candidate, [field]: event.target.value } : candidate,
-                        ),
-                      )
-                    }
-                  />
-                  {error ? (
-                    <FieldDescription id={`${fieldId}-error`} className="text-destructive">
-                      {error}
-                    </FieldDescription>
-                  ) : null}
-                </Field>
-              );
-            })}
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control self-start"
-            onClick={() => {
-              focus.current = rows[index + 1]?.key ?? rows[index - 1]?.key ?? 'add';
-              onChange(rows.filter((candidate) => candidate.key !== row.key));
-            }}
-          >
-            {m.settings_verification_remove_numbered_link({ number: index + 1 })}
-          </Button>
-        </FieldSet>
+        <div key={row.key} className="relative">
+          <FieldSet className="min-w-0 gap-2 border-b border-border pb-4">
+            <FieldLegend variant="label" className="pe-12">
+              {m.settings_verification_link_number({ number: index + 1 })}
+            </FieldLegend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {(['label', 'url'] as const).map((field) => {
+                const fieldId = `${id}-${field}-${row.key}`;
+                const error = errors.get(fieldId);
+                return (
+                  <Field key={field} data-invalid={!!error} className="min-w-0">
+                    <FieldLabel htmlFor={fieldId}>
+                      {field === 'label' ? m.settings_verification_link_label() : m.settings_verification_link_url()}
+                    </FieldLabel>
+                    <Input
+                      id={fieldId}
+                      inputMode={field === 'url' ? 'url' : 'text'}
+                      autoCapitalize={field === 'url' ? 'none' : undefined}
+                      spellCheck={field === 'url' ? false : undefined}
+                      value={row[field]}
+                      aria-invalid={!!error}
+                      aria-describedby={`${id}-links-hint${error ? ` ${fieldId}-error` : ''}`}
+                      onChange={(event) =>
+                        onChange(
+                          rows.map((candidate) =>
+                            candidate.key === row.key ? { ...candidate, [field]: event.target.value } : candidate,
+                          ),
+                        )
+                      }
+                    />
+                    {error ? (
+                      <FieldDescription id={`${fieldId}-error`} className="text-destructive">
+                        {error}
+                      </FieldDescription>
+                    ) : null}
+                  </Field>
+                );
+              })}
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              title={m.settings_verification_remove_numbered_link({ number: index + 1 })}
+              aria-label={m.settings_verification_remove_numbered_link({ number: index + 1 })}
+              className="ui-control absolute end-0 -top-2"
+              onClick={() => {
+                focus.current = rows[index + 1]?.key ?? rows[index - 1]?.key ?? 'add';
+                onChange(rows.filter((candidate) => candidate.key !== row.key));
+              }}
+            >
+              <X aria-hidden="true" />
+            </Button>
+          </FieldSet>
+        </div>
       ))}
       {rows.length < 5 ? (
         <Button

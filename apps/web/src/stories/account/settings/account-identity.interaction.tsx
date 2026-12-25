@@ -5,6 +5,7 @@ import { env } from '../../../../.storybook/cloudflare-workers';
 import { m } from '../../../paraglide/messages.js';
 import { AccountHandoffPreview } from '../security/account-example';
 import { exampleAccountId as accountId, exampleHandle } from '../../../kernel/fake/settings-account';
+import { demoAgentSubjects } from '../../../kernel/agent-fixtures';
 import { storyViewerId } from '../../../kernel/fake/identities';
 import { officialProfileRead } from '../../../settings/ports/profile-editor';
 import { PageStory, pageReady } from '../../page';
@@ -22,7 +23,11 @@ type Story = StoryObj;
 /** Keep the ordinary Settings profile recording when only the deployment and action are needed. */
 export const prepareSettingsAccount = () => prepareAccountIdentity(null);
 
-function prepareAccountIdentity(name: string | null) {
+export const prepareApplicant = () => prepareAccountIdentity('haruka', false);
+export const preparePublishedApplicant = () => prepareAccountIdentity('haruka', true);
+
+function prepareAccountIdentity(name: string | null, published?: boolean) {
+  const displayName = published === undefined ? 'Avery Reader' : 'Haruka Aizawa';
   const viewer = name ? accountId : storyViewerId;
   calls.length = 0;
   unavailable = false;
@@ -60,6 +65,30 @@ function prepareAccountIdentity(name: string | null) {
           ],
         });
     }
+    if (published !== undefined && url.pathname === '/v1/accounts' && request.method === 'GET') {
+      const byHandle = url.searchParams.get('handle') === name;
+      if (byHandle || url.searchParams.get('ids') === viewer) {
+        const person = demoAgentSubjects[0]!;
+        return Response.json({
+          accounts: [
+            {
+              id: viewer,
+              displayName,
+              handle: name,
+              kind: 'actor',
+              state: 'active',
+              ...(byHandle
+                ? {
+                    verified: published,
+                    subject: published ? { id: person.id, label: displayName, type: person.type } : null,
+                  }
+                : {}),
+            },
+          ],
+          next: null,
+        });
+      }
+    }
     if (name && url.pathname === `/v1/accounts/${viewer}/profile` && request.method === 'GET') {
       if (unavailable) {
         await new Promise<void>((resolve) => {
@@ -81,7 +110,7 @@ function prepareAccountIdentity(name: string | null) {
           id: viewer,
           kind: 'actor',
           handle: name,
-          displayName: 'Avery Reader',
+          displayName,
           bio: null,
           links: [],
           avatar: null,

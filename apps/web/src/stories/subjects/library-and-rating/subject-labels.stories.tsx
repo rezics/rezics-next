@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { likeVisit } from '../../support/like-visit';
+import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
+import { setLibraryProgressStoryMode } from '../../../kernel/fake/library-progress-story';
 import { setFakeAdmitted } from '../../../kernel/fake';
 import { setLibraryLabelStorySizes } from '../../../kernel/fake/library-label-assignments';
 import { m } from '../../../paraglide/messages.js';
@@ -13,9 +16,24 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const member = likeVisit(false);
+
+function prepareLibraryVisit() {
+  const releaseLike = member.prepareFixture();
+  const releaseCollections = prepareSubjectCollections(false, 'first');
+  // A completed shelf state alone does not create a progress session.
+  setLibraryProgressStoryMode('none');
+  return () => {
+    setLibraryProgressStoryMode('recorded');
+    releaseCollections();
+    releaseLike();
+  };
+}
+
 function SubjectLabelsStory({ count = 3 }: { count?: number }) {
   setFakeAdmitted([
     'personal_library',
+    'collections',
     'reading_progress',
     'library_label.assignment_list',
     'library_label.list',
@@ -24,7 +42,7 @@ function SubjectLabelsStory({ count = 3 }: { count?: number }) {
     'library_label.unassign',
   ]);
   setLibraryLabelStorySizes({ subject: count });
-  return <PageStory visitor="Signed In" path={pagePaths.subject} />;
+  return <PageStory visitor="Signed In" {...member} prepareFixture={prepareLibraryVisit} path={pagePaths.subject} />;
 }
 
 async function labelsReady(context: { canvasElement: HTMLElement }, count: number) {

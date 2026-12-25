@@ -36,7 +36,9 @@ test('A contributor retries only the failed reading after a confirmed save', asy
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
   const button = (label: string) => {
-    const found = Array.from(host.querySelectorAll('button')).find((element: any) => element.textContent === label);
+    const found = Array.from(host.querySelectorAll('button')).find(
+      (element: any) => (element.getAttribute('aria-label') ?? element.textContent) === label,
+    );
     expect(found, `Expected the actual ${label} action`).toBeDefined();
     return found as HTMLButtonElement;
   };
@@ -413,10 +415,15 @@ test('A contributor retries only the failed reading after a confirmed save', asy
     await authoredInput(m.authored_licence(), 'CC-BY-4.0');
     await authoredInput(m.authored_citation(), 'https://example.org/original-notes');
     await act(async () => authoredControl(m.authored_original()).click());
-    await act(async () => button(m.correction_submit()).click());
+    await act(async () => button(m.authored_preview_draft()).click());
+    await act(async () => button(m.authored_continue_review()).click());
+    await act(async () => button(m.authored_submit_contribution()).click());
+    await act(async () => button(m.authored_compose_step()).click());
     const proposal = await propose.mock.results[0]!.value;
     if (!proposal.ok) throw new Error('Expected a confirmed authored proposal');
-    const originalProposal = structuredClone(authored.calls.find((call) => call.method === 'POST'));
+    const write = (call: (typeof authored.calls)[number]) =>
+      call.method === 'POST' && call.path.endsWith('/candidates');
+    const originalProposal = structuredClone(authored.calls.find(write));
     expect(host.textContent).toContain(m.authored_submitted());
     expect(host.textContent).not.toContain(m.candidate_selected());
     authored.documents.delete(originalDocument.id);
@@ -444,7 +451,11 @@ test('A contributor retries only the failed reading after a confirmed save', asy
     const beforeTextRecovery = authored.calls.length;
     await act(async () => button(m.catalogue_retry_loading_result()).click());
     expect(readAuthored.mock.calls.at(-1)).toEqual(failedReading);
-    expect(authored.calls.slice(beforeTextRecovery).every((call) => call.method === 'GET')).toBe(true);
+    expect(
+      authored.calls
+        .slice(beforeTextRecovery)
+        .every((call) => call.method === 'GET' || call.path === '/v1/viewerActions'),
+    ).toBe(true);
     expect(authored.calls.slice(beforeTextRecovery).filter((call) => call.path.startsWith('/v1/documents/'))).toEqual([
       expect.objectContaining({ path: `/v1/documents/${originalDocument.id}`, authorization: null }),
     ]);
@@ -460,7 +471,7 @@ test('A contributor retries only the failed reading after a confirmed save', asy
     expect(propose).toHaveBeenCalledTimes(1);
     expect(confirm).not.toHaveBeenCalled();
     expect(review).toHaveBeenCalledTimes(reviewsBeforeReload);
-    expect(authored.calls.filter((call) => call.method === 'POST')).toEqual([originalProposal]);
+    expect(authored.calls.filter(write)).toEqual([originalProposal]);
     for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const) {
       expect(m.catalogue_result_read_denied({}, { locale })).not.toBe(m.catalogue_terms_denied({}, { locale }));
       expect(m.authored_reload_current_text({}, { locale })).not.toBe(m.correction_reload({}, { locale }));

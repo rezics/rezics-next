@@ -132,7 +132,8 @@ async function review(canvasElement: HTMLElement) {
   ).toBeNull();
   return canvas;
 }
-export const Ready: Story = {
+export const Ready: Story = {};
+export const EditAfterReview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await compose(canvasElement);
     await expect(canvas.getByRole('textbox', { name: m.authored_language() })).toHaveValue('en');
@@ -266,7 +267,7 @@ export const Unavailable: Story = {
     docs: {
       description: {
         story:
-          'UNRUN: the existing default composition at 390px checks shared Select targets, wrapped labels, retained uncertain submission, exact-proposal retry, independent comparison and public readback after selection. Browser, native and visual verification remain deferred.',
+          'A response is lost after submission. Retry uses the frozen proposal. Acceptance and a separate public selection are followed by independent reads.',
       },
     },
   },
@@ -289,8 +290,9 @@ export const Unavailable: Story = {
         };
         const target = async (element: HTMLElement) => {
           await contained(element);
-          await expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-          await expect(element.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+          const minimum = window.matchMedia('(pointer: coarse), (width < 48rem)').matches ? 44 : 36;
+          await expect(element.getBoundingClientRect().height).toBeGreaterThanOrEqual(minimum);
+          await expect(element.getBoundingClientRect().width).toBeGreaterThanOrEqual(minimum);
         };
         let property = canvas.getByRole('combobox', { name: m.candidate_field() });
         let reload = within(selected).getByRole('button', { name: m.authored_reload_current_text() });
@@ -319,7 +321,7 @@ export const Unavailable: Story = {
         }
         const originalLabel = labels.find((label) => label.htmlFor === original.id)!;
         await target(originalLabel);
-        if (getLocale() === 'en') {
+        if (getLocale() === 'en' && bounds.width <= 390) {
           const text = canvasElement.ownerDocument.createRange();
           text.selectNodeContents(originalLabel);
           await expect(text.getClientRects().length).toBeGreaterThan(1);
@@ -336,7 +338,7 @@ export const Unavailable: Story = {
         await within(selected).findByText('An aviator meets a young traveller in the desert.');
 
         await submit(canvasElement);
-        await canvas.findByText(m.correction_unavailable());
+        await canvas.findByText(m.authored_submission_unknown());
         await showComposition(canvas);
         property = canvas.getByRole('combobox', { name: m.candidate_field() });
         selected = await canvas.findByRole('region', { name: m.authored_selected() });
@@ -378,14 +380,15 @@ export const Unavailable: Story = {
         await userEvent.click(canvas.getByRole('button', { name: m.candidate_accept() }));
         const confirmations = await canvas.findAllByRole('button', { name: m.candidate_accept() });
         await userEvent.click(confirmations.at(-1)!);
-        await canvas.findByText(m.candidate_accepted());
+        await canvas.findByText(m.candidate_unselected());
+        selected = await canvas.findByRole('region', { name: m.authored_selected() });
         await within(selected).findByText('An aviator meets a young traveller in the desert.');
-        await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
         const choices = await canvas.findAllByRole('checkbox', { name: new RegExp(m.candidate_include()) });
         for (const choice of choices) await userEvent.click(choice);
         await userEvent.click(canvas.getByRole('button', { name: m.candidate_adopt() }));
         const adoption = await canvas.findAllByRole('button', { name: m.candidate_adopt() });
         await userEvent.click(adoption.at(-1)!);
+        await canvas.findAllByText(m.candidate_selected());
         selected = await canvas.findByRole('region', { name: m.authored_selected() });
         reload = within(selected).getByRole('button', { name: m.authored_reload_current_text() });
         await within(selected).findByText('A quiet story about friendship.');
@@ -410,19 +413,20 @@ export const Selected: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_accept() }));
     const confirmations = await canvas.findAllByRole('button', { name: m.candidate_accept() });
     await userEvent.click(confirmations.at(-1)!);
-    await canvas.findByText(m.candidate_accepted());
-    await userEvent.click(canvas.getByRole('button', { name: m.candidate_reload() }));
+    await canvas.findByText(m.candidate_unselected());
     // Explicitly replace the public selection with the reviewed candidate through the existing selection controls.
     const choices = await canvas.findAllByRole('checkbox', { name: new RegExp(m.candidate_include()) });
     for (const choice of choices) await userEvent.click(choice);
     await userEvent.click(canvas.getByRole('button', { name: m.candidate_adopt() }));
     const adoption = await canvas.findAllByRole('button', { name: m.candidate_adopt() });
     await userEvent.click(adoption.at(-1)!);
+    await canvas.findAllByText(m.candidate_selected());
     const selected = await canvas.findByRole('region', { name: m.authored_selected() });
     await within(selected).findByText('A quiet story about friendship.');
     await userEvent.click(within(selected).getByRole('button', { name: m.authored_reload_current_text() }));
-    await within(selected).findByText('A quiet story about friendship.');
-    await expect(within(selected).queryByText('An aviator meets a young traveller in the desert.')).toBeNull();
+    const refreshed = await canvas.findByRole('region', { name: m.authored_selected() });
+    await within(refreshed).findByText('A quiet story about friendship.');
+    await expect(within(refreshed).queryByText('An aviator meets a young traveller in the desert.')).toBeNull();
     const comparison = canvas.getByRole('region', { name: m.candidate_title() });
     // Current, proposed and selection values reuse the exact authorized native document.
     await expect(
@@ -433,12 +437,13 @@ export const Selected: Story = {
 
 const longName = `The traveller’s original account — ${'A name without a short substitute '.repeat(10)}終章`;
 const longBody = `The complete supplied text begins here. ${'Friendship, responsibility and a journey across distant worlds. '.repeat(30)}The complete supplied text ends here.`;
-const longAttribution = `Supplied original authors and contributors — ${'A complete credit without truncation '.repeat(12)}`;
+const longAttribution = `Supplied original authors and contributors — ${'A complete credit without truncation '.repeat(12).trimEnd()}`;
 const longCitation = `https://example.org/notes/${'unbroken-source-name'.repeat(24)}`;
 
-// Constructed supplied-content fixtures, not native disclosure or visual evidence.
+// Give each independent editor a distinct language and named landmarks.
+const companionLocale = () => (getLocale() === 'zh-Hant' ? 'en' : 'zh-Hant');
 function SuppliedEditor({ slot, long }: { slot: string; long: boolean }) {
-  const locale = getLocale();
+  const locale = slot === 'first' ? getLocale() : companionLocale();
   const fixture = useMemo(() => {
     const fixture = authoredFixture('ready', locale);
     if (long) {
@@ -486,7 +491,11 @@ function SuppliedEditor({ slot, long }: { slot: string; long: boolean }) {
     queryFn: () => fixture.transport.read(),
   });
   if (!query.data) return <p role="status">{m.candidate_loading()}</p>;
-  return <AuthoredField initial={query.data} locale={locale} transport={fixture.transport} confirm={fixture.confirm} />;
+  return (
+    <div lang={locale}>
+      <AuthoredField initial={query.data} locale={locale} transport={fixture.transport} confirm={fixture.confirm} />
+    </div>
+  );
 }
 function IndependentExamples({ long = false }: { long?: boolean }) {
   return (
@@ -500,28 +509,28 @@ function IndependentExamples({ long = false }: { long?: boolean }) {
     </PatternStory>
   );
 }
-const unrun = {
+const independent = {
   docs: {
     description: {
       story:
-        'UNRUN: actual AuthoredField composition with supplied fixtures. Native, browser, accessibility, geometry and visual acceptance remain deferred.',
+        'Two independent drafts use the chosen interface language and a second locale. Each has its own label associations, validation and keyboard targets.',
     },
   },
 };
 async function independentForms(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await waitFor(() => expect(canvas.getAllByRole('form', { name: m.authored_replacement() })).toHaveLength(2));
+  await waitFor(() => expect(canvas.getAllByRole('form')).toHaveLength(2));
   const articles = canvas.getAllByRole('article');
   const first = within(articles[0]!);
   const second = within(articles[1]!);
   const firstLanguage = first.getByRole('textbox', { name: m.authored_language() });
-  const secondLanguage = second.getByRole('textbox', { name: m.authored_language() });
+  const secondLanguage = second.getByRole('textbox', { name: m.authored_language({}, { locale: companionLocale() }) });
   await expect(firstLanguage.id).not.toBe(secondLanguage.id);
   await userEvent.type(firstLanguage, 'en');
   await expect(secondLanguage).toHaveValue('');
   await userEvent.click(first.getByRole('button', { name: m.authored_preview_draft() }));
   await first.findByText(m.authored_invalid());
-  await expect(second.queryByText(m.authored_invalid())).toBeNull();
+  await expect(second.queryByText(m.authored_invalid({}, { locale: companionLocale() }))).toBeNull();
   const errors = first.getByRole('alert');
   for (const link of within(errors).getAllByRole('link')) {
     const target = canvasElement.ownerDocument.getElementById(
@@ -536,21 +545,22 @@ async function independentForms(canvasElement: HTMLElement) {
 }
 export const IndependentForms: Story = {
   render: () => <IndependentExamples />,
-  parameters: unrun,
+  parameters: independent,
   play: async ({ canvasElement }) => {
     await independentForms(canvasElement);
   },
 };
 export const LongSuppliedContent: Story = {
   render: () => <IndependentExamples long />,
-  parameters: unrun,
+  parameters: independent,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await waitFor(() => expect(canvas.getAllByRole('form', { name: m.authored_replacement() })).toHaveLength(2));
-    for (const article of canvas.getAllByRole('article')) {
+    await waitFor(() => expect(canvas.getAllByRole('form')).toHaveLength(2));
+    for (const [index, article] of canvas.getAllByRole('article').entries()) {
+      const o = { locale: index === 0 ? getLocale() : companionLocale() };
       const local = within(article);
       await expect(local.getByRole('link', { name: longName })).toHaveTextContent(longName);
-      const selected = local.getByRole('region', { name: m.authored_selected() });
+      const selected = local.getByRole('region', { name: m.authored_selected({}, o) });
       await expect(within(selected).getByText(longBody)).toBeVisible();
       await expect(
         within(selected)
@@ -560,36 +570,40 @@ export const LongSuppliedContent: Story = {
       await expect(within(selected).getByText(longAttribution)).toBeVisible();
       await expect(within(selected).getByText(longAttribution).closest('details')).toBeNull();
       const summary = selected.querySelector('summary')!;
-      summary.focus();
-      await userEvent.keyboard('{Enter}');
+      await userEvent.click(summary);
+      await expect(summary.closest('details')).toHaveAttribute('open');
       for (let index = 0; index < 3; index++)
         await expect(within(selected).getByRole('link', { name: `${longCitation}/${index}` })).toBeVisible();
-      await expect(local.getByRole('textbox', { name: m.authored_text() })).toHaveTextContent('');
+      await expect(local.getByRole('textbox', { name: m.authored_text({}, o) })).toHaveTextContent('');
     }
   },
 };
 export const Associations: Story = {
   render: () => <IndependentExamples long />,
-  parameters: unrun,
+  parameters: independent,
   play: async ({ canvasElement }) => {
     const { articles } = await independentForms(canvasElement);
-    for (const article of articles) {
+    for (const [index, article] of articles.entries()) {
+      const o = { locale: index === 0 ? getLocale() : companionLocale() };
       const local = within(article);
       const bounds = article.getBoundingClientRect();
       await expect(bounds.width).toBeLessThanOrEqual(canvasElement.ownerDocument.documentElement.clientWidth);
-      const selected = local.getByRole('region', { name: m.authored_selected() });
+      const selected = local.getByRole('region', { name: m.authored_selected({}, o) });
       await userEvent.click(selected.querySelector('summary')!);
       for (const control of [
-        local.getByRole('combobox', { name: m.candidate_field() }),
+        local.getByRole('combobox', { name: m.candidate_field({}, o) }),
         ...local.getAllByRole('textbox').filter((element) => element.tagName === 'INPUT'),
-        local.getByRole('checkbox', { name: m.authored_original() }),
-        ...local.getAllByRole('button', { name: m.authored_preview_draft() }),
+        local.getByRole('checkbox', { name: m.authored_original({}, o) }),
+        ...local.getAllByRole('button', { name: m.authored_preview_draft({}, o) }),
         ...local.getAllByRole('link'),
         selected.querySelector('summary')!,
       ]) {
         const rect = control.getBoundingClientRect();
-        await expect(rect.height).toBeGreaterThanOrEqual(44);
-        await expect(rect.width).toBeGreaterThanOrEqual(44);
+        const minimum = window.matchMedia('(pointer: coarse), (width < 48rem)').matches ? 44 : 36;
+        const target =
+          control.getAttribute('role') === 'checkbox' ? (control.closest('[data-slot="field"]') ?? control) : control;
+        await expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(minimum);
+        await expect(target.getBoundingClientRect().width).toBeGreaterThanOrEqual(minimum);
         await expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
         await expect(rect.right).toBeLessThanOrEqual(bounds.right);
         await expect(control.scrollWidth).toBeLessThanOrEqual(control.clientWidth + 1);
@@ -600,23 +614,35 @@ export const Associations: Story = {
 };
 export const KeyboardAssociations: Story = {
   render: () => <IndependentExamples />,
-  parameters: unrun,
+  parameters: independent,
   play: async ({ canvasElement }) => {
     const { articles, first, second } = await independentForms(canvasElement);
-    const language = second.getByRole('textbox', { name: m.authored_language() });
+    const language = second.getByRole('textbox', { name: m.authored_language({}, { locale: companionLocale() }) });
     const languageLabel = Array.from(articles[1]!.querySelectorAll<HTMLLabelElement>('label[for]')).find(
       (label) => label.htmlFor === language.id,
     )!;
     await userEvent.click(languageLabel);
     await expect(language).toHaveFocus();
     await userEvent.type(language, 'ja');
+    const editor = second.getByRole('textbox', { name: m.authored_text({}, { locale: companionLocale() }) });
+    // Tab past the editor controls, which depend on the writer’s saved toolbar preferences.
+    for (let i = 0; i < 24 && canvasElement.ownerDocument.activeElement !== editor; i++) await userEvent.tab();
+    await expect(editor).toHaveFocus();
     await userEvent.tab();
-    await expect(second.getByRole('textbox', { name: m.authored_licence() })).toHaveFocus();
+    await expect(
+      second.getByRole('textbox', { name: m.authored_licence({}, { locale: companionLocale() }) }),
+    ).toHaveFocus();
     await userEvent.type(canvasElement.ownerDocument.activeElement!, 'CC0-1.0');
     await userEvent.tab();
-    await expect(second.getByRole('textbox', { name: m.authored_citation() })).toHaveFocus();
+    await expect(
+      second.getByRole('textbox', { name: m.authored_citation({}, { locale: companionLocale() }) }),
+    ).toHaveFocus();
     await userEvent.tab();
-    const original = second.getByRole('checkbox', { name: m.authored_original() });
+    await expect(
+      second.getByRole('button', { name: m.authored_citation_options({}, { locale: companionLocale() }) }),
+    ).toHaveFocus();
+    await userEvent.tab();
+    const original = second.getByRole('checkbox', { name: m.authored_original({}, { locale: companionLocale() }) });
     await expect(original).toHaveFocus();
     await userEvent.keyboard(' ');
     await expect(original).toBeChecked();

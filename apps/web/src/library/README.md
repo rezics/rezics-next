@@ -24,6 +24,12 @@ if the panel is unavailable. Saving a status tracks the work independently of re
 After a confirmed quick save, keep the receipt for the current state and offer **Open Library** while the
 shelf is admitted. Returning to Library reads its own list and counts. Keep the selected audience intact.
 
+A saved book with Progress list access offers **Progress records** immediately below that state in
+**Collections**. Open the existing index for the exact Subject and pass the accepted return address in
+navigation state. A completed shelf entry may have no sessions. In a resolved work index name that work,
+keep new-session setup and optional filters folded initially and distinguish that empty work from an
+empty filtered or later page. Opening records does not change a state, its audience or a Like.
+
 The last item in a Subject’s status menu and the matching action on a Library row open
 [`/{locale}/library/entries/{subjectId}`](../routes/library/entries.$subjectId.tsx). The independent private
 page keeps the site navigation. Its heading names the activity for the Subject, such as reading or playing.
@@ -366,6 +372,10 @@ checkpoints with a failed response and verify that retry leaves the shelf in sel
 The mixed example uses one measured Progress record for both the session preview and its destination.
 Keep the primary measure's exact label on the preview. Only the record gives the other measures. A
 missing label never permits inferring the historical meaning from a current definition or the unit ID.
+Back from Progress to Continue restores the exact link only on a matching mounted list for the same
+reader. Never select an adjacent work when the original row disappears. The session page owns
+[editing independent units](../../../../docs/library-progress-measures.md#web-consumer).
+
 In selection review a status change needs a current mutation credential, admission for preview and
 confirmation and a state shared by every selected entry. Keep review available to readers who can only
 assign labels. Explain why they cannot change status and omit its controls.

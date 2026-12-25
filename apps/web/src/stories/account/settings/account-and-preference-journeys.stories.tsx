@@ -30,7 +30,7 @@ export const Default: Story = {
     await pageReady(context);
     const canvas = within(within(context.canvasElement).getByRole('main'));
     const nav = await settingsNavigation(context.canvasElement);
-    await expect(nav.getByRole('link', { name: m.managed_title() }).getAttribute('href')).toMatch(/\/accounts\/?$/);
+    await expect(nav.getByRole('link', { name: m.managed_back() }).getAttribute('href')).toMatch(/\/accounts\/?$/);
     for (const label of [
       m.settings_display_heading(),
       m.settings_search_heading(),

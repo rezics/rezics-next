@@ -217,10 +217,15 @@ function AuthoredEditorRoute({
   const focusedFailure = useRef<number>(undefined);
   const { state } = useSession();
   const fromBiography = returnTo && personBiographyReturn(new URL(returnTo, 'https://rezics.invalid').hash);
-  const returnLink = returnTo ? (
+  const destination = returnTo
+    ? { href: returnTo, label: fromBiography ? m.people_biography_return() : m.subject_synopsis_return() }
+    : publicReturnHref && publicVisit.kind === 'origin'
+      ? { href: publicReturnHref, label: m.authored_public_return() }
+      : undefined;
+  const returnLink = destination && returnTo ? (
     <p className="mx-auto w-full max-w-4xl px-4 pt-4 text-sm sm:px-6">
       <a className="inline-flex ui-control items-center underline underline-offset-4" href={returnTo}>
-        {fromBiography ? m.people_biography_return() : m.subject_synopsis_return()}
+        {destination.label}
       </a>
     </p>
   ) : publicReturnHref && publicVisit.kind === 'origin' ? (
@@ -323,8 +328,8 @@ function AuthoredEditorRoute({
   return (
     <>
       {freshNotice}
-      {returnLink}
       <AuthoredField
+        returnTo={destination}
         key={editorWork.generation}
         initial={query.isError ? { ok: false, reason: 'unavailable' } : query.data}
         locale={locale}

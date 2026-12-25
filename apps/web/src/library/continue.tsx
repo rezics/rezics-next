@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { QueryClientContext } from '@tanstack/react-query';
+import { cachedBrowserSession } from '../session/browser-state';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { useOperation } from '../kernel/exposure';
 import { Cover, sharedRatio } from '@rezics/ui/cover';
 import { ContentItem } from '@rezics/ui/content-item';
@@ -344,6 +348,23 @@ export function ContinueSection({
 }) {
   const result = state ?? (entries ? { state: 'loaded', entries, next: null } : { state: 'unknown' });
   const region = useRef<HTMLElement>(null);
+  const router = useRouter({ warn: false });
+  const client = useContext(QueryClientContext);
+  const owner = () => {
+    const session = client && cachedBrowserSession(client);
+    return session?.state === 'signed-in' ? session.subject : undefined;
+  };
+  useLayoutEffect(() => {
+    const rows = region.current;
+    if (!rows || !router || !(shelfPreview || destination) || result.state !== 'loaded' || busy) return;
+    const viewer = owner();
+    if (!viewer) return;
+    restoreHistoryReturnFocus(router, 'library-continue', rows, viewer, (key) =>
+      Array.from(rows.querySelectorAll<HTMLAnchorElement>('a[data-content-item-link="continue-title"]')).find(
+        (link) => link.getAttribute('href') === key,
+      ),
+    );
+  }, [router, client, result, shelfPreview, destination, busy]);
   const retry = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (destination && region.current === document.activeElement && !busy) retry.current?.focus();
@@ -375,6 +396,23 @@ export function ContinueSection({
     <section
       aria-label={title}
       ref={region}
+      onClickCapture={(event) => {
+        if (!router || !(shelfPreview || destination) || !(event.target instanceof Element)) return;
+        const link = event.target.closest<HTMLAnchorElement>('a[data-content-item-link="continue-title"]');
+        const key = link?.getAttribute('href');
+        const viewer = owner();
+        if (
+          !link ||
+          !viewer ||
+          !key?.startsWith(`/${locale}/library/progress`) ||
+          link.origin !== link.ownerDocument.location.origin
+        )
+          return;
+        if (!rememberHistoryReturnFocus(router, 'library-continue', event, viewer, { link, key })) return;
+        // Keep the opener's history entry alive. The destination still performs its own private read.
+        event.preventDefault();
+        void router.navigate({ href: key });
+      }}
       tabIndex={destination ? -1 : undefined}
       data-continue-state={result.state}
       className={cn(

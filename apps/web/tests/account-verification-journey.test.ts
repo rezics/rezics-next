@@ -105,7 +105,8 @@ test('the bounded reviewer transport preserves the signed continuation and curre
         accounts: [{ id: accountId, displayName: 'Mira', handle: 'mira', state: 'active' }],
         next: null,
       });
-    if (url.pathname === `/v1/subjects/${subjectId}`) return Response.json({ subject: { labels: { en: 'Mira' } } });
+    if (url.pathname === `/v1/subjects/${subjectId}`)
+      return Response.json({ subject: { id: subjectId, labels: { en: 'Mira' } } });
     throw new Error(`Unexpected read: ${url.pathname}`);
   });
   const page = await readPending(client, 'Bearer current-reviewer', 'signed/+cursor==');
@@ -136,8 +137,13 @@ test('unavailable and unopened verification are distinct from an actually empty 
 test('approval never proves publication; status uses the current public contract and keeps denied evidence concealed', async () => {
   let publicState: 'unknown' | 'unverified' | 'verified' = 'unknown';
   let privateDenied = false;
+  const subjects: string[] = [];
   const client = clientFor((incoming) => {
     const url = new URL(incoming.url);
+    if (url.pathname === `/v1/subjects/${subjectId}`) {
+      subjects.push(subjectId);
+      return Response.json({ subject: { id: subjectId, labels: { en: 'Mira' } } });
+    }
     if (url.pathname.endsWith('/verification'))
       return privateDenied
         ? Response.json({ code: 'forbidden', verificationRequest: request }, { status: 403 })
@@ -167,10 +173,13 @@ test('approval never proves publication; status uses the current public contract
   const pending = await readAccount(client, 'Bearer owner', accountId);
   expect(pending.latest).toMatchObject({ state: 'ready', value: { state: 'approved' } });
   expect(pending.publication).toEqual({ state: 'unverified' });
+  expect(pending.requestedLabel).toBe('Mira');
+  subjects.length = 0;
   publicState = 'verified';
   privateDenied = true;
   const current = await readAccount(client, 'Bearer other', accountId);
   expect(current.latest).toEqual({ state: 'denied' });
+  expect(subjects).toHaveLength(0);
   expect(current.publication).toMatchObject({ state: 'verified', subject: { id: subjectId } });
   expect(current.reviewer).toBe(false);
 });
@@ -417,7 +426,7 @@ test('signed-in safety destinations, admitted subject request, revisit, withdraw
       return Response.json({ verificationRequest: current });
     }
     if (url.pathname === `/v1/subjects/${subjectId}`)
-      return Response.json({ subject: { labels: { en: 'Mira', ja: 'ミラ' } } });
+      return Response.json({ subject: { id: subjectId, labels: { en: 'Mira', ja: 'ミラ' } } });
     throw new Error(`Unexpected safety path: ${url.pathname}`);
   });
   const destinations = await readAccountRenameContext(client, 'Bearer applicant', accountId);
