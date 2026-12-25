@@ -1,4 +1,5 @@
-import { kernelClient } from '../kernel/client';
+import { kernelClient, requestLocale } from '../kernel/client';
+import { getLocale } from '../paraglide/runtime.js';
 import { subjectOf, type LibrarySubject } from '../library/reads';
 import type { FavoriteTarget } from './contract';
 
@@ -8,7 +9,7 @@ export async function savedSubjects(ids: string[], signal: AbortSignal, authoriz
   const subjects = new Map<string, LibrarySubject>();
   const wanted = new Set(ids);
   if (!wanted.size) return subjects;
-  const result = await kernelClient(undefined, authorization)
+  const result = await kernelClient(requestLocale() ?? getLocale(), authorization)
     .subjects.previews.get({
       query: { ids: [...wanted].join(',') },
       fetch: { cache: 'no-store', redirect: 'manual', signal },

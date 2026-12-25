@@ -1,6 +1,7 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { SavedItemVisual } from '../favorites/saved-item';
 import { useRecordVisit } from '../library/record-visit';
 import type { RecordAudience } from '../library/record-audience';
 import { m } from '../paraglide/messages.js';
@@ -57,7 +58,7 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
     returnTo.current = null;
     const active = document.activeElement;
     if (active && active !== document.body && active.id !== 'main-content') return;
-    const links = container.querySelectorAll('li a');
+    const links = container.querySelectorAll('li a[data-liked-source]');
     const index = query.data?.entries.findIndex((entry) => entry.targetId === target.id) ?? -1;
     const link = links.item(index >= 0 ? index : Math.min(target.index, links.length - 1));
     const destination = link instanceof HTMLElement ? link : container;
@@ -82,7 +83,7 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
           {entries.map((entry, index) => {
             const subjectTarget = entry.targetKind === 'subject';
             const type = subjectTarget
-              ? m.home_card_kind_subject()
+              ? (entry.subject?.typeLabel ?? m.home_card_kind_subject())
               : entry.targetKind === 'post'
                 ? m.own_drafts_post()
                 : m.own_drafts_thread();
@@ -97,6 +98,24 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
                     peers.map((row) => row.targetId),
                   )
                 : type;
+            const visual = (
+              <SavedItemVisual
+                target={
+                  subjectTarget
+                    ? {
+                        resourceKind: 'subject',
+                        resourceId: entry.targetId,
+                        title: entry.title,
+                        subject: entry.subject,
+                      }
+                    : {
+                        threadId: entry.threadId!,
+                        postId: entry.targetKind === 'post' ? entry.targetId : null,
+                        title: entry.title,
+                      }
+                }
+              />
+            );
             const href = subjectTarget
               ? subjectHref({ id: entry.targetId, label: entry.title ?? '' }, locale).href
               : threadLocation(
@@ -107,13 +126,15 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
                 );
             return (
               <li key={entry.targetId} className="flex flex-wrap items-center gap-3 py-3">
+                {visual}
                 <div className="min-w-0 flex-1">
                   <a
+                    data-liked-source=""
                     href={href}
                     aria-label={title + ' · ' + detail}
                     dir="auto"
                     onClick={subject ? (event) => remember(event, { id: entry.targetId, index }) : undefined}
-                    className="font-medium wrap-anywhere hover:underline"
+                    className="font-semibold leading-6 wrap-anywhere underline-offset-4 hover:underline focus-visible:underline"
                   >
                     {title}
                   </a>
@@ -122,7 +143,7 @@ function Likes({ accountId, audience, subject }: Props & { subject?: string }) {
                 {subject && (
                   <LikeAction
                     target={{ kind: entry.targetKind, id: entry.targetId }}
-                    record={{ audience: entry.audience, title: title + ' · ' + detail }}
+                    record={{ visual, audience: entry.audience, title: title + ' · ' + detail }}
                     onChange={() => {
                       returnTo.current = { id: entry.targetId, index };
                       void query.refetch();
