@@ -19,6 +19,7 @@ export type Scenario =
   | 'studio'
   | 'similar'
   | 'siteAccounts'
+  | 'identicalAccounts'
   | 'siteTrash'
   | 'rejectedLogin'
   | 'localProfile'
@@ -445,6 +446,16 @@ function initial(scenario: Scenario): State {
     const [shared, personal, readOnly] = codeVaults('codes');
     shared!.name = personal!.name = 'North Quay';
     return { ...initial('studio'), vaults: [readOnly!, shared!, personal!] };
+  }
+  if (scenario === 'identicalAccounts') {
+    const login: Content = {
+      kind: 'login',
+      title: 'Studio mail',
+      username: 'mina@example.invalid',
+      url: 'https://mail.example.invalid',
+      secret: 'fictional-example',
+    };
+    return { ...initial('studio'), vaults: [1, 2].map((n) => codeVault(n, 'Studio', [{ ...login }], false, false)) };
   }
   if (scenario === 'siteTrash') {
     const vaults = siteAccounts();
