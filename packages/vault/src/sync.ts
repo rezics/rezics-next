@@ -138,7 +138,8 @@ export class Remote {
       attempt.dispose();
     }
   }
-  async listen(changed: () => void, account?: PairingAccount) {
+  async listen(changed: () => void) {
+    const { account } = this;
     const signal = this.controller.signal;
     let delay = 1000;
     while (!signal.aborted) {

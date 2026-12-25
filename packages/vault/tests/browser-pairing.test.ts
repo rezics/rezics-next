@@ -42,11 +42,13 @@ test('an account switch locks the paired browser and resuming the original sessi
     recovery: 'recovery',
     recoveryVerifier: 'verifier',
   };
+  const previousProtection = crypto.randomUUID();
   await store.put(store.state, {
     ...store.state,
     server,
     profile,
     account: 'original',
+    passwordChange: { base: previousProtection },
     ticket: { ciphertext: 'sealed', box: 'box' },
   });
   const host = testPlatform({
@@ -54,6 +56,7 @@ test('an account switch locks the paired browser and resuming the original sessi
     unlock: async () => {},
     open: async () => 'fixture',
     signingKey: async () => profile.signingKey,
+    attest: async () => 'proof',
     lock: async () => {},
   });
   let current: string | null = 'different';
@@ -66,9 +69,15 @@ test('an account switch locks the paired browser and resuming the original sessi
     },
   });
   const requests: string[] = [];
+  const events = spyOn(Remote.prototype, 'listen').mockResolvedValue(undefined);
   const network = spyOn(globalThis, 'fetch').mockImplementation((async (input) => {
     const path = new URL(String(input)).pathname;
     requests.push(path);
+    if (path === '/v1/sync') {
+      // The overview was authorized, but the pending password update must not follow it.
+      current = 'different';
+      return Response.json({ profile: { ...profile, account: 'original', protectionId: previousProtection } });
+    }
     if (path === '/v1/login/end') return Response.json({ signedOut: true });
     if (path === '/v1/people/recipient') return Response.json({ id: 'recipient' });
     throw Error('Unexpected sync request');
@@ -96,12 +105,16 @@ test('an account switch locks the paired browser and resuming the original sessi
     await expect(client.person('recipient')).rejects.toThrow('Unlock Vault first.');
     await client.unlock('local fixture');
     expect((await client.person('recipient')).id).toBe('recipient');
-    current = 'different';
+    await expect(client.sync()).rejects.toThrow('Sync paused');
+    expect(client.snapshot()).toMatchObject({ locked: true, status: 'account-paused' });
+    await client.unlock('local fixture');
+    expect(client.snapshot().passwordChange).toBe('pending');
     await client.disconnect();
-    expect(requests).toEqual(['/v1/people/recipient', '/v1/login/end']);
+    expect(requests).toEqual(['/v1/people/recipient', '/v1/sync', '/v1/login/end']);
     expect(client.snapshot()).toMatchObject({ locked: true, signedIn: false, status: 'local' });
   } finally {
     if (client.snapshot().signedIn) await client.disconnect().catch(() => {});
+    events.mockRestore();
     network.mockRestore();
   }
 });

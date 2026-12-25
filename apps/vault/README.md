@@ -178,7 +178,7 @@ On an empty installation, sign in to an existing synced profile or cancel to cre
 Approve the displayed code on `https://vault.rezics.com/auth/vault` using REZICS Account. Verify the paired
 account in Settings. Disconnect there to stop sync on this device. Hosted sync still requires a current
 Vault grant. The Workspace and agent bridge never receive the Vault password or device session.
-The bundled Vault rechecks the paired browser subject before each sync cycle, event subscription
+The bundled Vault rechecks the paired browser subject before each sync request, event subscription
 and explicit remote command, including after a restart. A different account or a signed-out browser
 locks Vault and pauses sync. Unlock explicitly to keep editing offline. In Settings, open REZICS Account, sign in with the
 original account and return to Vault to retry. A revoked pairing requires fresh approval.
