@@ -1515,7 +1515,7 @@ function StatementEditorLive({
   review,
   lifecycle,
   onLifecycleClear,
-  sourceReturn,
+  sourceReturn: suppliedReturn,
 }: {
   initial: EditorRead;
   locale: string;
@@ -1582,6 +1582,17 @@ function StatementEditorLive({
   const subject = current?.public.subject;
   const label = subject ? pageText(subject.labels, locale).text : '';
   const href = subject ? subjectHref({ id: subject.id, label }, locale).href : undefined;
+  const original = address.current?.source;
+  const sourceReturn =
+    suppliedReturn ??
+    (href && original && ['rezics:galleryImage', 'rezics:galleryVideo'].includes(original.property.id) ? (
+      <a
+        className={buttonVariants({ variant: 'ghost', className: actionClassName })}
+        href={`${href}/gallery#media-${original.id}`}
+      >
+        {m.subject_gallery({}, o)}
+      </a>
+    ) : undefined);
   const definition = draft && current ? current.release.properties[draft.property.id] : undefined;
   const feedback: StatementFeedback = {
     id: feedbackId,

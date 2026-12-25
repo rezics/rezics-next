@@ -201,6 +201,7 @@ export function SubjectArtwork({
   locale,
   suitability,
   preview = false,
+  inlineCredit = false,
   stage = false,
 }: {
   subject: string;
@@ -211,6 +212,7 @@ export function SubjectArtwork({
   suitability: Reader['suitability'];
   /** A gallery may preview its one selected image after the reader admits artwork. */
   preview?: boolean;
+  inlineCredit?: boolean;
   stage?: boolean;
 }) {
   const { incarnation } = useContext(ArtworkContext);
@@ -226,6 +228,7 @@ export function SubjectArtwork({
       locale={locale}
       suitability={suitability}
       preview={preview}
+      inlineCredit={inlineCredit}
       stage={stage}
     />
   );
@@ -239,6 +242,7 @@ function ArtworkFact({
   locale,
   suitability,
   preview,
+  inlineCredit,
   stage,
 }: {
   identity: string;
@@ -248,6 +252,7 @@ function ArtworkFact({
   locale: string;
   suitability: Reader['suitability'];
   preview: boolean;
+  inlineCredit: boolean;
   stage: boolean;
 }) {
   const { reading, select, retire, fallback, canRead } = useContext(ArtworkContext);
@@ -309,7 +314,7 @@ function ArtworkFact({
           locale={locale}
           fallback={fallback}
           stage={stage}
-          preview={preview}
+          preview={preview && !inlineCredit}
         />
       ) : (
         <Button
