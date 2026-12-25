@@ -857,6 +857,9 @@ Expose Edit beside Add items when the current reader can edit. Keep deletion in 
 the draft visibility beside Save, including the original audience when it changes. Each note stays beside
 its own item. In Add items, review the title, media type and available year. Keep an unsent note
 with its selected subject until that form closes, even across a switch between identical titles.
+After a successful refresh, confirm the addition with the chosen title. Find the exact new item by the
+returned occurrence ID, even across a retry of just the readback. Focus that item here or offer the
+next page to check. Start unfiltered if necessary and never substitute an earlier copy.
 The editor replaces its preview while open.
 
 Item details admit editing only from a current occurrence with a native ID. Match that ID again on the

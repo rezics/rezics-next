@@ -17,7 +17,7 @@ import { CollectionEditionLinkPaste } from './collection-edition-link-paste';
 
 type CollectionAddMembersProps = {
   collectionId: string;
-  onAdded: () => Promise<void>;
+  onAdded: (item?: { id: string; title: string }) => Promise<void>;
   onClose: () => void;
   pasteAllowed?: boolean;
   /** Rejection from the enclosing page's native action/read lifetime. */
@@ -45,7 +45,7 @@ type AddReceipt = {
   sender: typeof addCollectionMember;
   headers: { 'X-CSRF-Token': string };
   data: { collectionId: string; subjectId: string; note: string | null; idempotencyKey: string };
-  accepted: boolean;
+  accepted: { id: string } | null;
   uncertain: boolean;
 };
 
@@ -107,11 +107,11 @@ function CollectionAddMembersForm({
     setPending(true);
     setFailure('');
     try {
-      const captured = (receipt.current ??= {
+      const captured: AddReceipt = (receipt.current ??= {
         sender: addCollectionMember,
         headers: { 'X-CSRF-Token': csrfToken },
         data: { collectionId, subjectId: subject.id, note: note || null, idempotencyKey: crypto.randomUUID() },
-        accepted: false,
+        accepted: null,
         uncertain: true,
       });
       if (!captured.accepted) {
@@ -125,7 +125,7 @@ function CollectionAddMembersForm({
         // A dispatched native success remains acknowledged during a permission gap. Publishing,
         // reload and close still require the originating permission episode below.
         if (result.ok) {
-          captured.accepted = true;
+          captured.accepted = { id: result.id };
           captured.uncertain = false;
         }
         if (!currentCsrf()) return;
@@ -141,11 +141,9 @@ function CollectionAddMembersForm({
           );
           return;
         }
-        captured.accepted = true;
-        captured.uncertain = false;
       }
-      if (!currentCsrf()) return;
-      await onAdded();
+      if (!currentCsrf() || !captured.accepted) return;
+      await onAdded({ id: captured.accepted.id, title: subject.title });
       if (!currentCsrf()) return;
       close();
     } catch {
