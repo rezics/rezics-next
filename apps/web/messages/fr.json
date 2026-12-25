@@ -5822,6 +5822,7 @@
   "knowledge_private_creating_document": "Création du document…",
   "knowledge_private_creating_notebook": "Création du carnet…",
   "knowledge_note_save_issue": "Vérifier l’enregistrement",
+  "knowledge_note_placeholder": "Écrivez votre note…",
   "knowledge_note_leave_title": "Quitter cette note ?",
   "knowledge_note_leave_unsaved": "Si vous quittez cette page, vos modifications non enregistrées seront perdues. Restez pour continuer à écrire.",
   "knowledge_note_leave_pending": "Une demande peut encore aboutir. Si vous partez, vous perdrez vos modifications non enregistrées et la possibilité de réessayer ici. La demande ne sera pas annulée.",

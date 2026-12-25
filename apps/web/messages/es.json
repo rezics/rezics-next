@@ -5822,6 +5822,7 @@
   "knowledge_private_creating_document": "Creando documento…",
   "knowledge_private_creating_notebook": "Creando cuaderno…",
   "knowledge_note_save_issue": "Revisar el guardado",
+  "knowledge_note_placeholder": "Escribe tu nota…",
   "knowledge_note_leave_title": "¿Salir de esta nota?",
   "knowledge_note_leave_unsaved": "Si sales, perderás los cambios sin guardar. Quédate para seguir escribiendo.",
   "knowledge_note_leave_pending": "Una solicitud aún podría completarse. Si sales, perderás los cambios sin guardar y la opción de reintentar aquí. La solicitud no se cancelará.",

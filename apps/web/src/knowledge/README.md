@@ -7,7 +7,9 @@ under its existing grants and shows the supplied titles and creation dates in na
 the same authorized notebook query as the Subject page. Each choice starts at the first page, retires the previous
 cursor and clears rows from the previous disclosure scope. More retains the current page while waiting, then replaces
 it. A refusal removes the rows and dates. A denied Subject can be cleared to request the unfiltered directory.
-The Subject page keeps its fixed scope and places the admitted private note action next to the public notes heading.
+The Subject page keeps its fixed scope and places the private note action next to the public notes heading.
+Guests see the same action. Sign-in returns to creation for that Subject and any exact public citation.
+Copying returns to the cited publication. Neither return submits a command or reads private data before admission.
 The notebook picker in creation lists the writer’s notebooks. Choosing an existing notebook or selecting a
 notebook starts the corresponding bounded read. Confirming placement leaves a compact destination summary above
 the draft. Changing it preserves the writing. Structural identifiers and duplicate body preview are disclosures.
@@ -42,10 +44,17 @@ control cancels it. Only an admitted outline takes the shell's workspace rail or
 The document and its departure guard live above that host.
 Opening a branch reads at most twenty placements, with no body prefetch or guessed child count.
 An outline refusal leaves the independently admitted draft intact. Read-only collaborators see the body and role.
+The same editable heading and writing surface serve new and existing notes. A new note keeps its notebook
+and parent above the title. A successful creation rereads the document through its normal gates. If the
+account can read the document but cannot revise it, the saved article replaces the form. History and
+publication require independent grants. The exact private address is available in document details.
+Leaving with unsaved changes or an unresolved command requires a decision. Staying keeps this visit's
+draft and any retry. A confirmed save cannot clear edits made after submission.
+
 Writers see the editable title, draft status, preview and save. Local preview uses the current draft, keeps the
 editor mounted and makes no revision or publication decision. Pending editor changes and unresolved references
 block entry to preview. Returning to editing, closing the phone menu and retrying a branch preserve the draft.
-Back to editing reveals the last edited text block and offset in the mounted draft when the editor is ready.
+Preview centers the last uniquely identified edited paragraph. Back to editing reveals the last edited text block and offset in the mounted draft when the editor is ready.
 Moving through headings alone does not change that location. A missing or ambiguous block leaves focus on the
 toggle. Remounting the draft clears the location.
 The saved history remains independently available. Document actions group saved-source publication, transfer and
