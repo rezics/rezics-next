@@ -945,14 +945,16 @@ export function ThreadReading({
       aria-label={m.thread_reply_label()}
       className={cn(
         'col-start-1 row-start-1 grid min-w-0 self-start scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]',
-        'motion-safe:transition-[grid-template-rows,opacity,visibility] motion-safe:duration-200 motion-safe:ease-out',
-        replyExpanded ? 'grid-rows-[1fr]' : 'invisible grid-rows-[0fr] opacity-0',
+        'motion-safe:duration-200 motion-safe:ease-out',
+        replyExpanded
+          ? 'grid-rows-[1fr] motion-safe:transition-[grid-template-rows,opacity]'
+          : 'invisible grid-rows-[0fr] opacity-0 motion-safe:transition-[grid-template-rows,opacity,visibility]',
       )}
       hidden={!currentPersonal || !pageCurrent}
       inert={!currentPersonal || !pageCurrent || !replyExpanded}
       aria-hidden={!replyExpanded}
     >
-      <div className="min-h-0 min-w-0 overflow-clip">
+      <div className="min-h-0 min-w-0 overflow-y-clip">
         <div className="py-2">
           {replyLock.locked ? <p className="mb-2 text-sm font-medium">{m.gaplock_locked()}</p> : null}
           <SlowModePortProvider port={publicationSlowMode}>
