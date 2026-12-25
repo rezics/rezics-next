@@ -8,7 +8,8 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { CircleDotIcon, MapIcon, MapPinIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
 import { useGeoAdmission } from '../features/geography/admission';
-import { AreaPicker, type AreaQuery } from './area-picker';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { AreaPicker, CenterPicker, type AreaQuery } from './area-picker';
 import { createGeoReaderPort, readGeoPlacements } from '../features/geography/transport';
 import { GeoChoice, GeographyLink } from '../geo/controls';
 import { PageHeading } from '../shell/page-heading';
@@ -145,6 +146,12 @@ function ConditionEditor({
   }, [searching, selected]);
   const label = names?.get(area) ?? (query && choice?.id === area ? choice.title : undefined);
   const radius = original?.kind === 'radius' ? original : undefined;
+  const [latitude, setLatitude] = useState(String(radius?.center[1] ?? ''));
+  const [longitude, setLongitude] = useState(String(radius?.center[0] ?? ''));
+  const [centerName, setCenterName] = useState('');
+  const [findingCenter, setFindingCenter] = useState(false);
+  const choosing = kind === 'area' ? searching : findingCenter && !!query;
+  const distance = useRef<HTMLInputElement>(null);
   const field = (name: string) => `${id}-${name}`;
 
   function changeMode(next: 'search' | 'id') {
@@ -155,7 +162,7 @@ function ConditionEditor({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (disabled || stale || (kind === 'area' && searching)) return;
+    if (disabled || stale || choosing) return;
     const values = new FormData(event.currentTarget);
     const condition =
       kind === 'area'
@@ -262,6 +269,30 @@ function ConditionEditor({
           </div>
         </fieldset>
         <fieldset hidden={kind !== 'radius'} disabled={kind !== 'radius'} className="min-w-0">
+          {query && (
+            <NativeDisclosure
+              label={m.geography_search_label()}
+              open={findingCenter}
+              onToggle={(event) => setFindingCenter(event.currentTarget.open)}
+              className="mb-2 max-w-lg"
+            >
+              {findingCenter && (
+                <CenterPicker
+                  query={query}
+                  disabled={disabled || stale || kind !== 'radius'}
+                  onSelect={({ title, center }) => {
+                    setLongitude(String(center[0]));
+                    setLatitude(String(center[1]));
+                    setCenterName(title);
+                    setFindingCenter(false);
+                    setInvalid(false);
+                    distance.current?.focus();
+                  }}
+                />
+              )}
+            </NativeDisclosure>
+          )}
+          {query && centerName && <bdi className="mb-3 block text-lg font-semibold wrap-anywhere">{centerName}</bdi>}
           <div className="grid min-w-0 gap-4 sm:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor={field('latitude')}>{m.geo_subscription_latitude()}</Label>
@@ -273,7 +304,11 @@ function ConditionEditor({
                 step="any"
                 min={-90}
                 max={90}
-                defaultValue={radius?.center[1]}
+                value={latitude}
+                onChange={(event) => {
+                  setLatitude(event.currentTarget.value);
+                  setCenterName('');
+                }}
               />
             </div>
             <div className="space-y-2">
@@ -286,12 +321,17 @@ function ConditionEditor({
                 step="any"
                 min={-180}
                 max={180}
-                defaultValue={radius?.center[0]}
+                value={longitude}
+                onChange={(event) => {
+                  setLongitude(event.currentTarget.value);
+                  setCenterName('');
+                }}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor={field('distance')}>{m.geo_subscription_radius_meters()}</Label>
               <Input
+                ref={distance}
                 id={field('distance')}
                 name="distance"
                 type="number"
@@ -306,7 +346,7 @@ function ConditionEditor({
         </fieldset>
         {invalid ? <p role="alert">{m.geo_subscription_invalid()}</p> : null}
         <div className="flex flex-wrap gap-2">
-          <Button className="ui-control" type="submit" disabled={stale || (kind === 'area' && searching)}>
+          <Button className="ui-control" type="submit" disabled={stale || choosing}>
             {m.settings_notification_save()}
           </Button>
           <Button className="ui-control" type="button" variant="outline" onClick={onCancel}>

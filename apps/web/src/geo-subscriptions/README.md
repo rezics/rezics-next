@@ -38,3 +38,7 @@ With a current Geography read grant, a blank area editor starts with name search
 administrative areas. A selection supplies the exact Subject ID for review. Searching for a replacement
 does not submit the previous ID. The explicit ID field also works without map admission. Only the
 subscription operation can confirm that the area has an approved boundary.
+
+For a fixed radius, the optional map search copies an admitted point into the editable coordinate fields.
+Do not derive a point from an area or a device. Clear the place label on manual coordinate edits. The
+saved condition contains only the fixed center and distance. It does not track the place.

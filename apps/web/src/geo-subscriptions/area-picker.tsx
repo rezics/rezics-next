@@ -1,6 +1,12 @@
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { geoQueryLimit, queryForSearch, type GeoReaderPort } from '../features/geography/model';
+import {
+  geoQueryLimit,
+  pointForDirections,
+  queryForSearch,
+  type GeoPoint,
+  type GeoReaderPort,
+} from '../features/geography/model';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 
@@ -46,6 +52,51 @@ export function AreaPicker({
       search={(text, signal) => findAreas(query, text, signal)}
       onValueChange={([area]) => {
         if (area) onSelect(area);
+      }}
+    />
+  );
+}
+
+type PointChoice = EntityPickerSubject & { center: GeoPoint };
+
+async function findPoints(query: AreaQuery, text: string, signal: AbortSignal): Promise<PointChoice[]> {
+  if (text.length > geoQueryLimit) return [];
+  const page = await query(queryForSearch({ q: text }), signal);
+  if (page.state !== 'ready') throw new Error('Place search unavailable');
+  return page.data.items.flatMap((row) => {
+    const center = pointForDirections(row.geometry);
+    if (!center) return [];
+    return [
+      {
+        id: row.subjectId,
+        title: row.label,
+        types: [],
+        typeLabel: [center[1], center[0]].join(', '),
+        cover: null,
+        center,
+      },
+    ];
+  });
+}
+
+export function CenterPicker({
+  query,
+  disabled,
+  onSelect,
+}: {
+  query: AreaQuery;
+  disabled: boolean;
+  onSelect: (choice: PointChoice) => void;
+}) {
+  return (
+    <EntityPicker
+      label={m.geography_search_label()}
+      placeholder={m.geography_search_label()}
+      src={coverSrc}
+      disabled={disabled}
+      search={(text, signal) => findPoints(query, text, signal)}
+      onValueChange={([choice]) => {
+        if (choice && 'center' in choice) onSelect(choice as PointChoice);
       }}
     />
   );
