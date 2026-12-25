@@ -17,7 +17,15 @@ import {
   type NodeTypes,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { ArrowLeftIcon, ArrowUpRightIcon, MaximizeIcon, MinusIcon, PlusIcon, XIcon } from 'lucide-react';
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  MaximizeIcon,
+  MinusIcon,
+  PlusIcon,
+  XIcon,
+} from 'lucide-react';
 import { memo, useCallback, useId, useMemo, useRef, useState, type FocusEvent } from 'react';
 import {
   Combobox,
@@ -196,6 +204,8 @@ function MapCanvas({
   const preview = previewId ? model.byId.get(previewId) : undefined;
   const selectedId = selection?.id;
   const details = useMemo(() => (selectedId ? nodeDetails(selectedId, model) : null), [selectedId, model]);
+  const destinations = new Set(details?.choices.map((choice) => choice.target));
+  const related = details?.adjacent.filter((node) => !destinations.has(node.id)) ?? [];
   const detailOpen = Boolean(selection?.open && details);
   const active = detailOpen ? details?.node.id : preview?.id;
 
@@ -556,7 +566,7 @@ function MapCanvas({
           <SheetContent
             showCloseButton={false}
             initialFocus={sheetTitle}
-            finalFocus={origin}
+            finalFocus={() => origin.current ?? false}
             className="w-full overflow-y-auto data-[side=right]:w-full data-[side=right]:sm:max-w-md"
           >
             <SheetHeader className="border-b pe-16">
@@ -589,7 +599,23 @@ function MapCanvas({
               {(details.node.href || (details.node.enter && onDrillDown)) && (
                 <div className="flex flex-wrap gap-2">
                   {details.node.href && (
-                    <a href={details.node.href} className={buttonVariants({ className: 'ui-control' })}>
+                    <a
+                      href={details.node.href}
+                      className={buttonVariants({ className: 'ui-control' })}
+                      onClick={(event) => {
+                        if (
+                          details.node.href?.startsWith('#') &&
+                          !event.metaKey &&
+                          !event.ctrlKey &&
+                          !event.shiftKey &&
+                          !event.altKey
+                        ) {
+                          // Let the local chapter receive focus instead of returning to the pin.
+                          origin.current = null;
+                          closeDetails();
+                        }
+                      }}
+                    >
                       {labels.openChapter}
                       <ArrowUpRightIcon data-icon="inline-end" aria-hidden />
                     </a>
@@ -624,11 +650,12 @@ function MapCanvas({
                           )}
                           {target && target.id !== details.node.id && (
                             <Button
-                              variant="link"
-                              className="ui-control px-0 text-start"
+                              variant="ghost"
+                              className="ui-control h-auto w-full justify-start px-0 text-start whitespace-normal [overflow-wrap:anywhere]"
                               onClick={() => showAdjacent(target.id)}
                             >
-                              {target.title}
+                              <ArrowRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+                              <bdi>{target.title}</bdi>
                             </Button>
                           )}
                         </li>
@@ -637,18 +664,19 @@ function MapCanvas({
                   </ul>
                 </div>
               )}
-              {details.adjacent.length > 0 && (
+              {related.length > 0 && (
                 <div className="space-y-2">
                   <h3 className="font-heading font-medium">{labels.related}</h3>
                   <ul className="divide-y divide-border border-y border-border">
-                    {details.adjacent.map((node) => (
+                    {related.map((node) => (
                       <li key={node.id}>
                         <Button
                           variant="ghost"
                           className="h-auto w-full justify-start rounded-none px-3 py-2.5 text-start whitespace-normal [overflow-wrap:anywhere]"
                           onClick={() => showAdjacent(node.id)}
                         >
-                          {node.title}
+                          <ArrowRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+                          <bdi>{node.title}</bdi>
                         </Button>
                       </li>
                     ))}
