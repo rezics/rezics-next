@@ -1677,7 +1677,9 @@ member/standing 1. Rank 3 is reserved for an explicitly installed native adminis
 catalogue does not define one. Supply the trusted service's `access` to use its actual installed catalogue,
 including explicitly installed extensions and roles dropped for unmounted actions. Omitting it restricts the
 read to built-in definitions. A grant row alone never installs a role. Neither action
-inference nor group membership supplies a direct role or current account eligibility.
+inference nor group membership supplies a direct role or current account eligibility. These private ranks
+serve role comparisons. [Succession eligibility](../../../../docs/accounts.md#realm-succession-after-account-erasure)
+is narrower.
 
 `readRealmOwnerLeaveObservation(client: AccessClient, input: {resource: Resource, accountId: string,
 at: AuthoritativeTime}): Promise<{owner: boolean, remaining: boolean, source: string | null}>` reads the same
@@ -1717,17 +1719,13 @@ The standard HTTP mapping is exactly:
 }
 ```
 
-There is no detail, failure text or owner/role/account/member/grant evidence in this response. Existing role
-change/revoke response metadata permits this exact 409. Content must bind this guard in its current native
-leave writer under the same exact command admission and T, preserve the error and declare
-`409: problemSchema('realm_last_owner')` in its response schema. The delivered
-`community/membership.ts` currently does not invoke this guard; this Access change does not complete native leave
-acceptance. A private role read cannot authorize leave, and no Actor may be fabricated for the guard.
+There is no detail, failure text or owner/role/account/member/grant evidence in this response. Role
+change, revoke and [Community leave](../community/README.md#realm-ownership-continuity) preserve the 409.
+Community checks both leave acceptance and publication under the corresponding live command admission and T.
+A private role read cannot authorize leave.
 
-An authorized consumer can direct the member to the existing localized `/access/$resourceId` page
-(`ResourceAccessPage`, reached through `ResourceAccessLink`) to grant an owner role to an eligible account
-before retrying leave. That page uses `readResourceAccess`, `findAccessIdentity` and `saveResourceAccess` under
-current native `access:grant`/delegability. There is no delivered atomic transfer HTTP route or UI.
+An authorized member can use the localized `/access/$resourceId` page to add another eligible owner or
+transfer ownership before retrying leave. Both operations require current native grant authority and delegability.
 
 `createGrantCommands({pool, access, managementAction, clock?}).transferRealmOwner(context,
 {resource, fromAccountId, toAccountId, previousValid, key})` checks the new account on its source connection
@@ -1738,7 +1736,6 @@ It retains ordinary scopes, grantor anti-amplification,
 principal admission and authorization before receipt replay. The native command result contains
 `{resource, subject: {kind: 'account', id}, role, valid}` and the ordinary command outcome version fields.
 
-Content owns integration of the leave guard in its existing native membership writer. The separate native
 The protected public `POST /v1/roleGrants:transferRealmOwner` custom method declares
 `role_grant.transfer_realm_owner`, `access:grant`, normal admission and the ordinary write rate limit.
 Its closed body is `{resource: {route,id}, fromAccountId, toAccountId, previousValid}`; only the existing
@@ -1761,20 +1758,27 @@ accounts and their owner responsibility; selection itself conveys no authority. 
 flow keeps one key, body and reference interval across unknown responses and refuses changed-input writes
 while pending. A native receipt is historical: the page displays only a fresh private management read, carrying
 the native response session token. Unavailable readback shows no current ownership or leave claim; authority
-loss clears private grant observations. Content's leave link remains labelled grant management and has no
-second transfer control. Native ownership/leave outcome acceptance and interface review remain owed.
+loss clears private grant observations. Community links to grant management for recovery.
 
-Content integrates the leave guard in its existing native membership writer. The separate native
-`createRealmOwnershipCommands({pool,access,clock?})` constructor exposes:
+The native `createRealmOwnershipCommands({pool,access,clock?})` constructor exposes these steps.
 
 ```ts
+readErasureOwnerPage(accountId: string, after: string | null, context: {deadline: number}): Promise<{resources: Resource[]; next: string | null}>;
+qualifyErasureSuccession(input: RealmErasureSuccessionInput, context: {deadline: number}): Promise<'owner-or-replay' | 'not-owner'>;
 prepareErasureSuccession(attempt: CommandAttempt, input: RealmErasureSuccessionInput): Promise<PreparedRealmErasureSuccession>;
 erasureSuccessionAuthorization(input: RealmErasureSuccessionInput): RealmErasureSuccessionAuthorization;
 applyErasureSuccession(tx: CommandTransaction, prepared?: PreparedRealmErasureSuccession): Promise<RealmErasureSuccessionResult>;
-readAppliedRealmErasureSuccession(tx: CommandTransaction, input: {realmId: string; accountId: string}): Promise<AppliedRealmErasureSuccession | null>;
 ```
 
-The input is only `{resource,accountId}`. Pass the constructor's authorization to the existing `runCommand`
+Discovery seeks the erased identity in `erasure_resource_role_grant_subject_id`. Each page reads at most 50 raw
+grants plus one lookahead in route and interval-key order before filtering on the committed root, direct owner
+role and Realm initialization. Empty filtered pages can still have a continuation. Discovery fails without a committed
+root and complete native partition coverage. The index walk is linear in that account's grant intervals over
+the sweep, with a bounded seek and at most 51 initialization probes per page. The participant stages these keys
+in the existing Community locator. Exact qualification recognizes an owner at the root or its settled decision.
+Neither a locator nor a positive qualification authorizes the writer.
+
+The succession input is `{resource,accountId}`. Pass the constructor's authorization to the existing `runCommand`
 executor, with the Realm partition, fixed request deadline and service clock; its `prepare` runs before Realm
 checkout. The body calls `applyErasureSuccession(tx)` on that same command. No initiating actor, platform account,
 current human permission, Community progress or participant ACK supplies authority. Preparation reads the exact
@@ -1784,10 +1788,10 @@ and second applications in one transaction refuse. The internal authorization ch
 owner source (or its durable decision); it conveys no person or Global action.
 
 Each application examines 99 current native role keys plus one lookahead, retaining a durable cursor, finite native
-frontier/horizon and best interval locator. The installed order is owner, moderator, then member/standing at equal
-rank; an administrator participates before moderator only when independently installed by the trusted catalogue.
-Within a rank, actual native interval start then identity key decide. Groups and membership graphs are never
-expanded. Existing explicit owners retain their actual grants; selection creates ownership only when none remains.
+frontier/horizon and best interval locator. Only installed roles in the
+[Accounts succession rule](../../../../docs/accounts.md#realm-succession-after-account-erasure) enter the
+candidate page. The native interval comparison preserves timestamp precision. An ineligible best candidate or
+a changed role set clears unfinished progress before another selection. Completed decisions replay unchanged.
 Current pages use `readCurrentResourceRolePage` and final same-writer
 `verifyCurrentResourceRoleFrontier`; any changed source restarts the traversal. Account observations occur under
 native Account share locks. Exclusion requires the genuine terminal erasure root and tombstone: missing,
@@ -1797,31 +1801,29 @@ still-active best interval; permanently erased exclusions cannot reactivate. The
 unchanged native frontier and only permanent exclusions. Neither filtered EOF nor a released active snapshot
 proves absence.
 
-The Content-owned `lockRealmOwnershipSource` locks the actual Realm, including removed containers, and original
+The Community-owned `lockRealmOwnershipSource` locks the actual Realm, including removed containers, and original
 orphan episode on this same transaction. Access persists that source episode and immutable decision identity,
-writes the native grant changes, then calls Content's `applyRealmOwnershipSuccession` before returning. Content
+writes the native grant changes, then calls Community's `applyRealmOwnershipSuccession` before returning. Community
 must consume `readAppliedRealmErasureSuccession` on that exact transaction: it reports only the privately bound,
 actually written native result with verified root, candidate grant and original source tuple. Another transaction
 or a historical decision cannot obtain an applied proof. A newly orphaned result uses immutable erasure `at` plus
-720 hours; an existing orphan episode retains its original timestamps. Native grants, Content state and progress
+720 hours; an existing orphan episode retains its original timestamps. Native grants, Community state and progress
 commit or roll back together. Executor finalization also refuses a caught partial-application failure.
 Replay returns the original operation and source with `replayed:true`, without
 minting a new applied proof, electing again or resetting an episode.
 
-The two Content source/state exports currently have the adopted provisional declarations and refuse execution
-until their Content implementation lands. Content's existing default erasure consumer must invoke this
-constructor, resume `pending` segments and retain its owner locator until native result consumption; Access adds
-no second worker, coordinator, membership writer or ACK. The current membership erasure consumer is also
-provisional. This source delivery is therefore not native integration or full lifecycle proof. Access's native
-inventory already includes source, best-candidate and cursor account locators; custody forbids deleting source
-or terminal decision before a native consumer closure is provided. Older work lacking the bound Content episode
-stays unavailable rather than being relabelled as applied. Installed native role-provenance hooks record grant
-changes with the existing executor transaction identity, including destructive removal. This constructor adds no
-receipt, event or work producer of its own.
+The [registered Community participant](../community/README.md#ownership-succession) resumes pending work.
+`readAppliedRealmErasureSuccession` is a separate transaction-bound export consumed by Community. Native
+grant cleanup checks up to 100 exact keys on its already selected subject page. A direct Realm owner interval
+at the erasure root holds the page until the Realm transaction settles. Tombstone retirement also checks the
+account's Community acknowledgement so a lost locator unlink can still qualify for replay. The acknowledgement
+does not authorize succession. Native inventory separately retains the source, best-candidate and cursor account
+locators under its existing custody rules. Unbound source episodes stay unavailable. Native role-provenance hooks
+record grant changes with the existing executor transaction identity, including destructive removal.
 
-Cost per segment: one released exact account-home source read, one Realm source and progress key, at most 100 raw
+Each segment uses one released account-home source read, one Realm source and progress key, at most 100 raw
 current role keys including lookahead, bounded exact account/tombstone/interval comparisons, and final candidate,
-grant, Content state and result keys on one live Realm writer. Directory work is O(R*100*log D + 100*log N) for
+grant, Community state and result keys on one live Realm writer. Directory work is O(R*100*log D + 100*log N) for
 installed role count R, current directory D and native grant source N; expired role history and membership size
 are not request traversal inputs. Progress and private evidence are locators and source custody, never another
 owner registry. The existing guard and ordinary transfer remain independently delivered; claim approval is a

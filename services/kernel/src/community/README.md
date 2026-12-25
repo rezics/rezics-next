@@ -730,7 +730,8 @@ and persona coverage belong to `test/community/ban-review-page*.test.ts`.
 
 ## Realm ownership continuity
 
-Access owns explicit owner roles, the last-holder leave guard, candidate ordering and erasure succession.
+Access owns explicit owner roles, the last-holder leave guard and application of the
+[Accounts succession rule](../../../../docs/accounts.md#realm-succession-after-account-erasure).
 Self-leave acceptance in `join.ts` first completes ordinary full Access admission, then locks the native Realm
 ownership source in its existing command effect. At that command's authoritative time, `resourceRoleHeld` probes
 the admitted actor's direct `community.realm.owner` key solely to select `assertRealmOwnerMayLeave`. This data
@@ -741,21 +742,11 @@ its current restored initiator admission and its own command time. Authenticated
 boundary; moderator removal and account erasure keep their independent native obligations. Receipt replays still
 reauthorize first and return the committed result without performing the new-effect guard again.
 
-The native ownership error is preserved through `communityProblem` for the central HTTP mapper. Access owns the
-required `RealmLastOwnerError extends ResourceAccessWriteDeniedError` export from `access/realm-ownership.ts`
-and the central `PROBLEMS.realm_last_owner` definition/mapping. Those declarations are absent in this base:
-the existing guard refuses generically until Access delivers them. The leave response schema binds the original
-catalogue's discriminator when present, retaining the old conflict alternative without duplicating the catalogue
-or manufacturing an error. The required specific response is HTTP 409, code `realm_last_owner`, title
-`Realm Ownership Transfer Required`, type `https://rezics.com/problems/realm_last_owner`, `retryable:false`,
-`effect_status:not_applied` and the standard `request_id`, with no owner, grant or evidence extensions. Missing
-source/target, denial and source unavailability retain native generic errors. This source binding and compiler
-typing do not establish native acceptance or delivery of the missing HTTP producer.
-
-Recovery uses the existing `/access/{resourceId}` interface to grant another eligible native owner before retrying
-leave. There is no delivered HTTP/UI for the native `createGrantCommands.transferRealmOwner` helper, and leave
-never grants or transfers ownership automatically. Focused native outcomes are in `test/community/owner-leave.test.ts`;
-the original membership and transition acceptance remains required at integration.
+When the last owner tries to leave, `communityProblem` preserves `RealmLastOwnerError` for the central
+[HTTP 409 mapping](../access/README.md#native-realm-ownership). The response carries `realm_last_owner`
+without owner or grant evidence. Missing sources and unrelated denials retain their own native errors.
+The localized `/access/{resourceId}` page provides the authorized owner grant and transfer controls.
+Leave itself never transfers ownership. See `test/community/owner-leave.test.ts`.
 
 Per new self-leave effect, acceptance and publication each add one exact native initialization-row lock and one
 direct owner-key probe. Only an explicit owner adds the guard's repeated lock of that same row and its one native
@@ -860,34 +851,35 @@ host and request points, one conditional write and the existing bounded receipt 
 
 ### Ownership succession
 
-`lockRealmOwnershipSource(tx, realmId)` locks the existing continuity fields, including a removed Realm for mechanical
-cleanup. `applyRealmOwnershipSuccession(tx, source, erasedAccountId)` itself calls Accounts'
-`readAppliedRealmErasureSuccession(tx,{realmId,accountId})`; no caller decision, timestamp or structural proof is
-accepted. Accounts owns verification of the actual applied erasure root, tombstone, candidate, grant and source
-binding. A missing applied result remains unavailable. The state update preserves an existing orphan episode at
-PostgreSQL timestamp precision and verifies the exact 720-hour relation. A newly orphaned instant comes from the
-original immutable Access erasure root; a genuine successor grant returns owned state with null orphan fields.
-`eraseAccountRealmOwnership` in the existing membership-erasure module consumes the delivered Accounts
-`createRealmOwnershipCommands` constructor. Its native `erasureSuccessionAuthorization` prepares and releases the
-immutable account root before Realm checkout; the body calls `applyErasureSuccession(tx)`, which invokes this
-Content state port before returning in the same writer. The exact native `readAppliedRealmErasureSuccession`
-implementation replaces the provisional reader. Pending results retain the membership producer's owner locator;
-terminal replay returns the original operation without minting a new applied proof or resetting the orphan episode.
-The delivered `member_locator` schema and native projector feed the default Community membership page.
-The registered participant supplies installed worker Access, its trusted clock and one finite page deadline;
-the page composes this segment before membership cleanup and locator retirement. Pending segments retain their
-locator, skip ordinary membership cleanup and resume through the existing bounded coordinator and cursor wrap.
-Ordinary non-owner memberships require Accounts' exact owner-at-root or durable-replay qualification before
-deciding whether to call the segment. The required constructor port is
-`qualifyErasureSuccession({resource,accountId},{deadline}): Promise<'owner-or-replay'|'not-owner'>`.
-It must read the committed erasure root, release account checkout before Realm checkout, and throw on unavailable
-sources; its result is selection only and never replaces native command authorization. It matches durable replay
-to the same root as the exact owner interval. Decision: only a qualified non-owner takes ordinary cleanup; missing
-root or role evidence fails closed and retains the locator, and authorization denial is never non-ownership.
-`account_erasure_progress` is orchestration only; neither role loss nor a final ACK supplies succession authority.
-The existing Community participant remains the sole coordinator and ACK writer. Native default-path readiness still
-requires executed registered-path acceptance; authored composition alone does not establish it. Domain ownership
-and the Cost budgets below remain unchanged and unmeasured here.
+[Accounts decides who can take over](../../../../docs/accounts.md#realm-succession-after-account-erasure).
+Community's registered account-erasure participant is the only coordinator and acknowledgement writer.
+
+1. On entering the membership phase, `eraseAccountMembershipsPage` calls the installed Access
+   [owner discovery port](../access/README.md#native-realm-ownership). Creation, transfer, succession and
+   approved claims can all establish ownership without a join. The participant stages the exact owner keys in
+   `member_locator` on the account home, alongside the ordinary membership projector's keys. Repeating a page
+   before checkpoint is harmless. The raw Access cursor advances even when no Realm matches.
+2. After discovery, each locator goes through `qualifyErasureSuccession`. Access reads the committed erasure
+   and genuine tombstone, releases that checkout, then checks the exact owner interval or a same-root decision.
+   Only a confirmed non-owner goes directly to membership cleanup. Missing evidence or a denial cannot supply
+   that result. The locator grants no membership or authority.
+3. For an owner or replay, `eraseAccountRealmOwnership` runs Access's `erasureSuccessionAuthorization` and
+   `applyErasureSuccession` under the worker clock and page deadline. `lockRealmOwnershipSource` locks the
+   native Realm and its original episode, including removed Realms for cleanup. Community consumes
+   `readAppliedRealmErasureSuccession` in the same transaction through `applyRealmOwnershipSuccession`.
+   Grant, decision and Realm state commit together. The original orphan instant and its 720-hour deadline
+   retain PostgreSQL precision. An owned result clears the orphan fields.
+4. Pending owners keep their locator and native candidate checkpoint. The next locator page can progress
+   before the sweep wraps. If every key is waiting on account or role evidence, the coordinator schedules a
+   five-second recheck. A moving candidate cursor continues immediately. Membership cleanup and locator
+   retirement follow a settled decision. If unlink fails, the same decision replays without a new grant,
+   applied proof or orphan episode. A delayed membership projection behind the cursor also survives the wrap.
+
+`test/community/registered-realm-succession.test.ts` follows account deletion through the registered worker,
+including a never-joined owner, a direct participation grant, ordinary membership, suspension, restart and
+failed writes. `test/community/realm-orphan-continuity.test.ts` covers the original deadline and approval.
+
+### Claim request custody
 
 Claim requests are held in the Realm home. A request point touches one native identity/head, one full requester
 key and a bounded receipt/event bundle, without enumerating members, requests or grants. The claim-requested
@@ -1126,7 +1118,8 @@ earliest remaining expiry as `nextDueAt`.
 The tombstone consumer closes the account's locator fence before paging memberships, archived revisions,
 community records and notices, then waits for Rating's own tombstone purge. Notice pages use `pending` to
 request the next page, including the board and discussion stages for an empty inbox. A terminal Notice page
-settles that cursor. Membership and record pages can leave unresolved work after their cursor ends.
+settles that cursor. The final membership page rechecks retained locators and source intents. A resolved
+owner no longer holds the phase open. Record pages carry unresolved work through the end of a sweep.
 The Rating producer can still be running on its own queue when the consumer reaches its first check.
 On the first miss, Community stores `phase_pending` and a due time five seconds after the command's
 authoritative time. The step cursor and receipt commit that same time. After a lost reply or restart,
@@ -1162,7 +1155,7 @@ membership operations and curator verdicts. The recent ban reason above is the o
 | Phase                             | Touches and bound                                                                                                                                                                                                                         |
 | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Fence close                       | One locked account-key read and one fence update in the account's partition. Each locator effect adds one locked account-key read, or one first-account insert.                                                                           |
-| Memberships                       | The membership producer's bounded page plus one account-partition progress-row read and update. Total work is linear in this account's Realm membership data.                                                                             |
+| Memberships                       | Up to 50 account grant intervals and one lookahead per discovery page, 50 idempotent locator inserts, then 50 Realm locators per page. Each owner uses a bounded Access selection segment. One progress key per page.                                                                             |
 | Archived revisions                | At most 50 account-partition revision locator keys per page, owner-partition archive clears, and one account-partition locator cleanup and progress update. Total work is linear in the account's archived revisions.                     |
 | Community records                 | At most 50 account-partition party locator keys per page and one source point update or delete per key; membership operations add one operation-key read and one DBOS status read. Growth stays independent of unrelated Realms' records. |
 | Notices                           | The notice producer's bounded inbox page plus one account-partition progress-row read and update. Total work is linear in this account's notices and seen state.                                                                          |
@@ -1237,7 +1230,7 @@ input before retrying with a new key.
 | Operation                                                    | Touches                                                                                                                                                                                                                                                                                           | Bound                                                                                                                                                                                                          | Growth check                                                                                                                                                                                                                                                                                                                                        |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Approve Realm claim source/state                             | One current Realm/head lock, one exact routed request lock, one native owner-role point read and two conditional updates in the same Realm command; Accounts separately owns bounded authorization/grant/receipt/history work.                                                                    | Constant rows and statements; indexed seeks in Realm, request and native grant indexes; no requester, member or history enumeration.                                                                           | Focused source identity, rollback, real approval and replay cases in `test/community/realm-orphan-continuity.test.ts`; physical growth proof remains deferred.                                                                                                                                                                                      |
-| Apply Realm erasure continuity                               | Native constructor preparation on the released account root; one Realm/head lock including removed lifecycle, the Accounts-owned exact applied-result read and one conditional Realm update retaining the original episode.                                                                       | Constant Content rows and statements per Realm; no membership, grant, account-progress or history scan. Accounts owns its bounded candidate/frontier preparation.                                              | Original-root, native segment rollback and stable-orphan retry cases in `test/community/realm-orphan-continuity.test.ts`; `test/community/growth-realm-erasure-continuity.test.ts`: “Realm erasure continuity stays bounded at 256, 1024 and 4096 unrelated rows and retained revisions”; default membership producer integration remains deferred. |
+| Apply Realm erasure continuity                               | Native constructor preparation on the released account root; one Realm/head lock including removed lifecycle, the Accounts-owned exact applied-result read and one conditional Realm update retaining the original episode.                                                                       | Constant Content rows and statements per Realm; no membership, grant, account-progress or history scan. Accounts owns its bounded candidate/frontier preparation.                                              | Original-root, native segment rollback and stable-orphan retry cases in `test/community/realm-orphan-continuity.test.ts`; `test/community/growth-realm-erasure-continuity.test.ts`: “Realm erasure continuity stays bounded at 256, 1024 and 4096 unrelated rows and retained revisions”; registered worker cases in `test/community/registered-realm-succession.test.ts`. |
 | Claim or change Realm address                                | One handle check, separate address-partition reservation, Realm revision compare-and-set, claim activation and prior-address reservation.                                                                                                                                                         | Constant exact keys per phase.                                                                                                                                                                                 | `test/community/growth-realm-address*.test.ts`                                                                                                                                                                                                                                                                                                      |
 | Resolve Realm address                                        | One active address claim and current Realm authorization and head read.                                                                                                                                                                                                                           | Constant exact keys; index seeks grow logarithmically.                                                                                                                                                         | `test/community/growth-realm-address.test.ts`                                                                                                                                                                                                                                                                                                       |
 | Create Realm                                                 | Global creation authority, then atomic Realm, revision, roles, receipt and policies. A supplied choice adds live Context authorization and three categories.                                                                                                                                      | Constant writes and bounded Access.                                                                                                                                                                            | `test/community/growth-realm.test.ts`                                                                                                                                                                                                                                                                                                               |
@@ -1543,8 +1536,8 @@ least the maximum start of seeded/opened rows and the end of any actual close. L
 no open count, and an exact indexed maximum end establishes the earliest valid horizon. Until T reaches that
 horizon the result stays unknown, even if elapsed worker readiness says otherwise. Explicit infinite unsupported
 endpoints stay unknown. Thus future domain times cannot expose a stale aggregate; no historical request scan or
-timer-based inferred membership change is needed. The existing erasure membership consumer's unavailable state
-remains pending; only real source-row removal, whenever committed by its owner, affects this aggregate.
+timer-based inferred membership change is needed. Only committed membership removal affects the aggregate.
+A pending ownership decision preserves its membership rows.
 
 ### Cost
 

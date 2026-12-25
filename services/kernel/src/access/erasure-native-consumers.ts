@@ -148,14 +148,18 @@ export async function terminalStoreBlocker(
   if (store === 'lifecycle_fence_receipt') {
     // A different discovered role can have committed the same row's purge.
     // Absence clears only this stale page key, never another live dependency.
-    const selected = await tx.query(
-      'SELECT 1 FROM access.lifecycle_fence_receipt WHERE route=$1 AND account_id=$2 AND receipt_id=$3 FOR UPDATE',
+    const selected = await tx.query<{ awaiting_community: boolean }>(
+      `SELECT f.kind='tombstone' AND NOT EXISTS (
+         SELECT 1 FROM access.erasure_acknowledgement a
+         WHERE a.route=f.route AND a.account_id=f.account_id AND a.participant='community'
+       ) AS awaiting_community FROM access.lifecycle_fence_receipt f
+       WHERE f.route=$1 AND f.account_id=$2 AND f.receipt_id=$3 FOR UPDATE OF f`,
       [...key],
     );
     if (!selected.rowCount) return null;
-    // Source Realm succession still reads the original tombstone fence. First
-    // discover its actual roles; Auth consumption discharges only Auth's need.
-    if (!forwardComplete) return 'native-terminal-consumer';
+    // Even after grant removal, a lost locator unlink must requalify the
+    // original tombstone. Auth closure alone cannot release that evidence.
+    if (!forwardComplete || selected.rows[0]!.awaiting_community) return 'native-terminal-consumer';
     const realm = await tx.query(
       `SELECT 1 FROM access.erasure_native_blocked WHERE progress_id=$1
        AND reason IN ('membership-terminal-consumer','realm-succession-source-custody') LIMIT 1`,

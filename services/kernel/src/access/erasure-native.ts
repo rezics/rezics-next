@@ -36,6 +36,7 @@ import {
 import { LifecycleDeniedError } from './lifecycle-20261025094010-command.ts';
 import { discoverErasurePage, ERASURE_DISCOVERY_ROLES, type ErasureDiscoveryPage } from './erasure-progress.ts';
 import { accessApplication } from './adapters/bind.ts';
+import realmOwnershipCustody from './realm-ownership-erasure-custody.sql';
 
 /** Delivered native groups only. The rest of the inventory is explicitly pending.
  * Ordering consumes handle effect children before their terminal operation parents.
@@ -411,6 +412,15 @@ async function advancePage(
     allow(obligation.rowCount === 1);
     if (consumerPending) return pending(consumerPending);
     await tx.query("SELECT set_config('rezics.erasure_progress',$1,true)", [progressId]);
+    if (store === 'resource_role_grant' && role === 'subject_id' && page.keys.length) {
+      const held = await realmOwnershipCustody.run(tx, {
+        route: current.route,
+        account_id: current.account_id,
+        routes: page.keys.map((key) => Number(key[0])),
+        keys: page.keys.map((key) => key[1]!),
+      });
+      if (held.pending) return pending('realm-succession-source-custody');
+    }
     if (store === 'organization_member' || store === 'organization_close') {
       // This is the installed migration's exact primary key, not a guessed
       // schema shape, empty page or a feature flag standing in for deployment.
