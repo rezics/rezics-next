@@ -1,3 +1,4 @@
+import { memberHref, memberTitle, memberType } from '../collection-resource';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { MemberListRow } from '@rezics/ui/list-presentation';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
@@ -70,6 +71,20 @@ export function LoadedOccurrencePreview({
           <ol className="min-w-0 space-y-4" data-preview-occurrences>
             {members.map((member) => {
               const subject = member.subject;
+              if (member.resource)
+                return (
+                  <li
+                    key={member.id}
+                    data-preview-occurrence={member.id}
+                    data-preview-availability="supplied"
+                    className="min-w-0 wrap-anywhere"
+                  >
+                    <a className="font-medium hover:underline" href={memberHref(member, locale)!}>
+                      {memberTitle(member)}
+                    </a>
+                    <p className="text-sm text-muted-foreground">{memberType(member)?.label}</p>
+                  </li>
+                );
               if (!subject)
                 return (
                   <li

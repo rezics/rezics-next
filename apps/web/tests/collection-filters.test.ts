@@ -279,6 +279,8 @@ test('one members request per filter change and page at 0, 20 and 100 members wi
                 data: {
                   members: Array.from({ length: size }, (_, index) => ({
                     id: `m-${index}`,
+                    target: { family: 'subject', id: `s-${index}` },
+                    subjectId: `s-${index}`,
                     note: null,
                     addedAt: '2026-10-29T00:00:00Z',
                     subject: {

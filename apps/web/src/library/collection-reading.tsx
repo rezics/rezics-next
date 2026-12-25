@@ -10,7 +10,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { ArrowRight, Check, X } from 'lucide-react';
 import { ResourceMoreActions } from '../report/content-actions';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { pageText } from '../features/pages/shared';
+import { memberHref, memberLabel, memberType } from './collection-resource';
+import { ResourceVisual } from './collection-resource-visual';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -32,7 +33,6 @@ import {
   type CollectionPositionScope,
 } from './collection-public-reading/position';
 import { completedBookPositions, type CollectionViewerProjection } from './collection-viewer/model';
-import { libraryTitleValue } from './title';
 
 /** Native disclosures keep command owners mounted, including drafts and uncertain original intents. */
 export function CollectionReadingTools({ actions }: { actions: ReactNode }) {
@@ -210,8 +210,9 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
 
   const types = new Map<string, string>();
   if (!exactOccurrence)
-    for (const { subject } of members) {
-      if (subject?.typeLabel) types.set(subject.type, subject.typeLabel);
+    for (const member of members) {
+      const type = memberType(member);
+      if (type) types.set(type.id, type.label);
     }
   const [typeChoice, setTypeChoice] = useState<{
     pageKey: string;
@@ -237,10 +238,8 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
   const homogeneous =
     presentationKind &&
     presentationLabel &&
-    members.every(({ subject }) => !subject || subject.type === presentationKind);
-  const labels = members.map(({ subject }) =>
-    subject?.label ? pageText(libraryTitleValue(subject.label), locale) : undefined,
-  );
+    members.every(({ subject, resource }) => !resource && (!subject || subject.type === presentationKind));
+  const labels = members.map((member) => memberLabel(member, locale));
   const available = collectionPagePositions(
     labels.map((label) => label?.text),
     order,
@@ -251,10 +250,10 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     ...Array.from(types, ([value, label]) => ({
       value,
       label,
-      count: available.filter((index) => members[index]?.subject?.type === value).length,
+      count: available.filter((index) => memberType(members[index]!)?.id === value).length,
     })),
   ];
-  const positions = pageType ? available.filter((index) => members[index]?.subject?.type === pageType) : available;
+  const positions = pageType ? available.filter((index) => memberType(members[index]!)?.id === pageType) : available;
   const visibleMemberCount = positions.length;
   const showPositionScope = positionScope !== 'first' || order !== 'original' || hideFinished || !!pageType;
   const matches = find
@@ -262,8 +261,8 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         const member = members[index]!;
         return (
           member.id &&
-          member.subject &&
-          (find.kind === 'member' ? member.id === find.id : member.subject.id === find.id)
+          (member.subject || member.resource) &&
+          (find.kind === 'member' ? member.id === find.id : member.subject?.id === find.id)
         );
       })
     : [];
@@ -290,7 +289,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     const title = titleAt(index);
     const occurrenceLabel = exactOccurrence ? title : m.library_member_occurrence({ title, position: index + 1 });
     const presentation = subject && listPresentations?.[subject.type];
-    const sharedNote = exactOccurrence && subject && member.note?.trim() ? member.note : null;
+    const sharedNote = exactOccurrence && (subject || member.resource) && member.note?.trim() ? member.note : null;
     const inspection =
       selected && selectionCurrent && selection.key === key ? (
         <MemberReadingDetail
@@ -301,7 +300,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           opener={selection.opener}
           onClose={() => setSelection(undefined)}
         >
-          {editItem && selected.id && selected.subject ? (
+          {editItem && selected.id && (selected.subject || selected.resource) ? (
             <Button type="button" variant="outline" className="ui-control" onClick={() => editItem(selected.id!)}>
               {m.collection_reading_edit_item()}
             </Button>
@@ -337,7 +336,12 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
                 ...(presentation ? { listPresentation: presentation } : {}),
               },
             }
-          : {})}
+          : member.resource
+            ? {
+                href: memberHref(member, locale)!,
+                visual: <ResourceVisual resource={member.resource} />,
+              }
+            : {})}
         title={title}
         {...(titleValue?.lang ? { titleLang: titleValue.lang } : {})}
         {...(member.id ? { occurrenceId: member.id } : {})}
@@ -403,7 +407,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
       !event.shiftKey &&
       !event.altKey &&
       event.button === 0 &&
-      new URL(anchor.href).searchParams.has('via')
+      (new URL(anchor.href).searchParams.has('via') || anchor.closest('[data-collection-member-id]'))
     ) {
       // The compact item owns the exact occurrence anchor independently of its opened detail.
       admitReferenceReturn(anchor);

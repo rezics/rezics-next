@@ -10,19 +10,15 @@ import {
 } from '@rezics/ui/shadcn/alert-dialog';
 import { m } from '../paraglide/messages.js';
 import type { CollectionMember } from './reads';
-import { pageText } from '../features/pages/shared';
-import { libraryTitleValue } from './title';
-import { getLocale } from '../paraglide/runtime.js';
+import { memberTitle } from './collection-resource';
 
 export function removalIdentity(members: readonly CollectionMember[], id: string) {
   const index = members.findIndex((member) => member.id === id);
   const member = members[index];
-  const title = member?.subject
-    ? pageText(libraryTitleValue(member.subject.label), getLocale()).text || m.subject_value_unlabelled()
-    : m.library_subject_unavailable();
+  const title = memberTitle(member);
   return {
     label: member ? m.library_member_original_position({ title, position: index + 1 }) : title,
-    note: member?.subject ? member.note : null,
+    note: member?.subject || member?.resource ? member.note : null,
   };
 }
 

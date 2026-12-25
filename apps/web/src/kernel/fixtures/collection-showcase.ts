@@ -321,8 +321,9 @@ export function reviewMember(
   occurrence: number,
   locale = 'en',
   note = entry.description,
-): CollectionMember {
+): CollectionMember & { target: { family: 'subject'; id: string } } {
   return {
+    target: { family: 'subject', id: entry.id },
     id: reviewId(occurrence),
     subjectId: entry.id,
     subject: reviewSummary(entry, locale),

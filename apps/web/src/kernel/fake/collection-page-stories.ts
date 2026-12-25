@@ -1,3 +1,6 @@
+import { isCollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
+import recordedThread from '../recorded/thread.json';
+import recordedPosts from '../recorded/thread-posts.json';
 import { storyFollowPoint } from './follow-point';
 import { createSubjectCollectionFixture } from './collection-subject-choice';
 import { documentText, fromPlainText } from '@rezics/document';
@@ -31,6 +34,7 @@ export type CollectionStoryMode =
   | 'distance'
   | 'many-pages'
   | 'notes-duplicates'
+  | 'reading-replies'
   | 'transfer-review'
   | 'transfer-destination-unavailable'
   | 'long-notes-sparse'
@@ -84,7 +88,18 @@ export const collectionStoryDestinationId = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7bd
 export const collectionStoryAnchorId = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7bd1';
 let destinationMembersUnavailable = false;
 let destinationRevision = 3;
-let destinationMembers: typeof collectionStoryMembers = [];
+type StoryMember =
+  | (typeof collectionStoryMembers)[number]
+  | {
+      id: string;
+      target: { family: 'post'; id: string };
+      resource: ResourceSummary;
+      subject: null;
+      subjectId: null;
+      addedAt: string;
+      note: string | null;
+    };
+let destinationMembers: StoryMember[] = [];
 
 let mode: CollectionStoryMode = 'many';
 let finishPendingCreate: (() => void) | undefined;
@@ -107,10 +122,10 @@ const baseCollection: Omit<typeof collection.collection, keyof CollectionPresent
 };
 let editedCollection: typeof baseCollection & CollectionPresentationData & { coverMediaId?: string | null } =
   clone(baseCollection);
-let editedMembers = clone(members);
+let editedMembers: StoryMember[] = clone(members);
 const removed = new Map<
   string,
-  { member: (typeof members)[number]; index: number; deletionId: string; revision: number; deadline: number }
+  { member: StoryMember; index: number; deletionId: string; revision: number; deadline: number }
 >();
 let following = new Set<string>();
 const receipts = new Map<string, KernelRecording>();
@@ -154,6 +169,34 @@ export function setCollectionStoryMode(next: CollectionStoryMode, editor = false
   if (next === 'one-page') {
     editedMembers = editedMembers.slice(0, 1);
     editedCollection.memberCount = 1;
+  }
+  if (next === 'reading-replies') {
+    const reply = recordedPosts.posts[1]!;
+    const target = { family: 'post', id: reply.id } as const;
+    const resource = {
+      ...target,
+      threadId: reply.threadId,
+      title: recordedThread.thread.title,
+      post: { authorId: reply.authorId, createdAt: reply.createdAt, isReply: true },
+    };
+    const occurrence = { target, resource, subject: null, subjectId: null, addedAt: members[0]!.addedAt };
+    editedMembers = [
+      clone(members[2]!),
+      {
+        ...occurrence,
+        id: '01a17a3b-6e78-73b5-9efd-f4cc070cc9ea',
+        note: 'Start here before you read the first chapter.',
+      },
+      clone(members[0]!),
+      {
+        ...occurrence,
+        id: '01a17a3b-6e78-73b5-9efd-f4cc070cc9eb',
+        note: 'Read the same reply again after you finish. Did your interpretation change?',
+      },
+    ];
+    editedCollection.title = 'A second look';
+    editedCollection.description = 'Read the books with our discussion alongside them.';
+    editedCollection.memberCount = editedMembers.length;
   }
   if (next === 'notes-duplicates' || next.startsWith('boundary-') || next.startsWith('transfer-')) {
     editedMembers.splice(1, 0, {
@@ -219,7 +262,7 @@ function collectionResponse(request?: Request) {
   const value = clone(editedCollection);
   value.curatorAccountId = curatorId();
   if (mode === 'distance' && !value.coverMediaId) {
-    const first = editedMembers.find((member) => member.subject.cover)?.subject.cover;
+    const first = editedMembers.find((member) => member.subject?.cover)?.subject?.cover;
     if (first) {
       value.cover = memberCover(first);
       value.coverSource = 'member';
@@ -343,7 +386,8 @@ function sparseVisibleMembers(): typeof collectionStoryMembers {
 function sparseWithheldMember() {
   return {
     id: collectionLongNotesSparse.withheldOccurrenceId,
-    subjectId: collectionLongNotesSparse.withheldSubjectId,
+    target: null,
+    subjectId: null,
     note: null,
     addedAt: members[0]!.addedAt,
     subject: null,
@@ -618,7 +662,9 @@ async function writeStory(request: Request) {
   let response: KernelRecording;
   if (mode === 'distance' && request.method === 'POST' && !match) {
     if (body.expectedVisibility !== editedCollection.visibility) return { status: 409, code: 'conflict' };
-    const book = members.find((row) => row.subjectId === body.subjectId);
+    const { target } = body;
+    const book =
+      isCollectionTarget(target) && target.family === 'subject' && members.find((row) => row.subjectId === target.id);
     if (!book) return { status: 400, code: 'invalid_request' };
     const row = { ...clone(book), id: crypto.randomUUID(), note: typeof body.note === 'string' ? body.note : null };
     editedMembers.push(row);
@@ -627,8 +673,8 @@ async function writeStory(request: Request) {
     response = { status: 201, member: clone(row) };
   } else if (!match) {
     if (body.revision !== editedCollection.revision) return { status: 409, code: 'conflict' };
-    const selectedCover = editedMembers.find((member) => member.subject.cover?.media === body.coverMediaId)?.subject
-      .cover;
+    const selectedCover = editedMembers.find((member) => member.subject?.cover?.media === body.coverMediaId)?.subject
+      ?.cover;
     if (body.coverMediaId != null && !selectedCover && body.coverMediaId !== editedCollection.coverMediaId)
       return { status: 400, code: 'invalid_request' };
     if (mode === 'settings' && new URL(request.url).searchParams.get('ownerManagement') === 'true') {

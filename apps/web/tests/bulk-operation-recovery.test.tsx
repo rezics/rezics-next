@@ -64,6 +64,7 @@ function operation(phase: 'completed' | 'applying' | 'preview' = 'completed') {
 function outcome(state: LibraryBulkOutcome['state'], ordinal = '0'): LibraryBulkOutcome {
   return {
     ordinal,
+    target: { family: 'subject' as const, id: subjectId },
     subjectId,
     memberId: null,
     state,

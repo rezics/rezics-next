@@ -59,6 +59,7 @@ const operation = (phase: RemovalOperation['phase'] = 'preview'): RemovalOperati
 });
 const outcome = (ordinal: string, state: RemovalOutcome['state'] = 'pending'): RemovalOutcome => ({
   ordinal,
+  target: { family: 'subject' as const, id: members.members[0]!.subjectId },
   subjectId: members.members[0]!.subjectId,
   memberId: `native-member-${ordinal}`,
   state,

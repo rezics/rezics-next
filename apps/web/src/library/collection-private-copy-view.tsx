@@ -3,7 +3,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { pageText } from '../features/pages/shared';
+import { memberLabel, memberTarget } from './collection-resource';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useCollectionOwnerCurrent } from './collection-owner-current';
@@ -24,7 +24,6 @@ import { createCollectionPrivateCopy, previewCollectionPrivateCopy } from './col
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
 import type { CollectionMember } from './reads';
-import { libraryTitleValue } from './title';
 
 type Props = {
   address: string;
@@ -101,21 +100,14 @@ function PrivateCopyVisit({
   const rows = useMemo(
     () =>
       sourceReady
-        ? members.flatMap((member, index) =>
-            member.subject &&
-            member.subjectId &&
-            collectionCopyId.test(member.id) &&
-            collectionCopyId.test(member.subjectId)
-              ? [
-                  {
-                    id: member.id,
-                    subjectId: member.subjectId,
-                    position: index + 1,
-                    title: pageText(libraryTitleValue(member.subject.label), locale),
-                  },
-                ]
-              : [],
-          )
+        ? members.flatMap((member, index) => {
+            if (!member.resource && !member.subjectId) return [];
+            const target = memberTarget(member);
+            const title = memberLabel(member, locale);
+            return target && title && collectionCopyId.test(member.id)
+              ? [{ id: member.id, target, position: index + 1, title }]
+              : [];
+          })
         : [],
     [members, sourceReady, locale],
   );

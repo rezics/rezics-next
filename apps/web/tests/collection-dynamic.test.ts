@@ -125,6 +125,7 @@ test('one Collection read and one members read per document for dynamic and cura
                       }
                     : {
                         id: `m-${n}`,
+                        target: { family: 'subject', id: `s-${n}` },
                         subjectId: `s-${n}`,
                         note: null,
                         addedAt: stamp,

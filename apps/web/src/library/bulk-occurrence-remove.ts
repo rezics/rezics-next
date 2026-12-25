@@ -1,3 +1,4 @@
+import { sameResource, type CollectionTarget, type ResourceSummary } from '@rezics/operations/resource';
 import type { BulkOperation, OperationAddress } from './bulk-operation-recovery-native';
 import type { BulkUndoOutcome, BulkUndoRead } from './bulk-operation-undo-evidence';
 import type {
@@ -10,13 +11,15 @@ import type {
 type LoadedOccurrence = Readonly<{
   id: string;
   subjectId?: string;
+  resource?: ResourceSummary;
   subject: Readonly<{ id: string }> | null;
 }>;
 
+type Occurrence = Readonly<{ memberId: string; target: CollectionTarget }>;
 export type BulkOccurrenceRemoveCapture = Readonly<{
   ok: true;
   source: Readonly<{ id: string; title: string }>;
-  targets: readonly Readonly<{ memberId: string; subjectId: string }>[];
+  targets: readonly Occurrence[];
 }>;
 
 export type BulkOccurrenceRemoveSelection =
@@ -39,14 +42,16 @@ export function captureBulkOccurrenceRemove(
     if (selected.has(member.id)) return { ok: false, reason: 'unavailable' };
     selected.set(member.id, member);
   }
-  const targets: { readonly memberId: string; readonly subjectId: string }[] = [];
+  const targets: Occurrence[] = [];
   for (const memberId of selectedIds) {
     const member = selected.get(memberId);
-    const subjectId = member?.subject?.id;
-    if (!member || !subjectId || (member.subjectId !== undefined && member.subjectId !== subjectId))
+    if (!member) return { ok: false, reason: 'unavailable' };
+    const { subject, resource } = member;
+    const target = subject ? { family: 'subject' as const, id: subject.id } : resource;
+    if (!target?.id || (member.subjectId !== undefined && member.subjectId !== subject?.id))
       return { ok: false, reason: 'unavailable' };
-    // Distinct member IDs remain distinct even when their Subject is the same.
-    targets.push(Object.freeze({ memberId, subjectId }));
+    // Keep only typed identity. Private labels and Post context do not belong in a receipt.
+    targets.push(Object.freeze({ memberId, target: Object.freeze({ family: target.family, id: target.id }) }));
   }
   return Object.freeze({
     ok: true,
@@ -304,6 +309,15 @@ export function bulkOccurrenceRemoveRestoreAvailable(
   );
 }
 
+export function selectedOccurrence(capture: BulkOccurrenceRemoveCapture, outcome: BulkUndoOutcome) {
+  return capture.targets.find(
+    ({ memberId, target }) =>
+      memberId === outcome.memberId &&
+      sameResource(outcome.target, target) &&
+      outcome.subjectId === (target.family === 'subject' ? target.id : null),
+  );
+}
+
 /** Accept only the exact stored receipt for a selected occurrence and its original live deadline. */
 export function bulkOccurrenceRemoveUndoReceipt(
   capture: BulkOccurrenceRemoveCapture,
@@ -312,14 +326,13 @@ export function bulkOccurrenceRemoveUndoReceipt(
   now = Date.now(),
 ): BulkOccurrenceRemoveUndoReceipt | undefined {
   const receipt = outcome.memberDeletion;
-  const target = outcome.memberId && capture.targets.find((item) => item.memberId === outcome.memberId);
+  const target = selectedOccurrence(capture, outcome);
   if (
     operation.action !== 'remove_from_collection' ||
     operation.selectionKind !== 'occurrences' ||
     operation.collectionId !== capture.source.id ||
     outcome.state !== 'applied' ||
     !target ||
-    target.subjectId !== outcome.subjectId ||
     !receipt ||
     !uuid.test(receipt.deletionId) ||
     !Number.isSafeInteger(receipt.revision) ||

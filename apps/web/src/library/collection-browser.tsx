@@ -1,3 +1,5 @@
+import { resourceHref, resourceTitle } from '../shell/resource-href';
+import { ResourceVisual } from './collection-resource-visual';
 import { collectionItemCount } from '../shell/collection-item-count';
 import { RelativeTime } from '@rezics/ui/relative-time';
 import { Cover } from '@rezics/ui/cover';
@@ -190,7 +192,10 @@ export function CollectionDirectoryRow({
   headingLevel?: 2 | 3;
 }) {
   const title = browseCollectionTitle(collection);
-  const firstMember = collection.preview?.state === 'loaded' ? collection.preview.members[0] : undefined;
+  const firstMember =
+    collection.preview?.state === 'loaded'
+      ? collection.preview.members.find((entry): entry is LibrarySubject => !('family' in entry))
+      : undefined;
   return (
     <ContentItem
       title={title}
@@ -258,10 +263,22 @@ export function CollectionBrowseRow({
   );
 }
 
-function PreviewStrip({ members }: { members: readonly LibrarySubject[] }) {
+function PreviewStrip({ members }: { members: Extract<MineCollectionPreview, { state: 'loaded' }>['members'] }) {
   return (
     <ul className="grid min-w-0 grid-cols-[repeat(3,minmax(0,7rem))] gap-3">
       {members.slice(0, 3).map((subject, index) => {
+        if ('family' in subject) {
+          const href = resourceHref(getLocale(), subject);
+          if (!href) return null;
+          return (
+            <li key={`${subject.family}:${subject.id}:${index}`} className="min-w-0">
+              <a href={href} className="grid gap-1 text-sm font-medium hover:underline">
+                <ResourceVisual resource={subject} />
+                <bdi className="line-clamp-2 wrap-anywhere">{resourceTitle(subject)}</bdi>
+              </a>
+            </li>
+          );
+        }
         const title = displayLibraryTitle(subject.label, getLocale()).text;
         const href = subjectHref({ id: subject.id, label: title }, getLocale());
         return (

@@ -29,7 +29,7 @@ export function collectionPageHead(
   if (page.visibility === 'private')
     return pageHead({ title: m.not_found_heading(), robots: 'noindex, follow' }, context);
   const title = pageText(libraryTitleValue(page.title), context.locale).text;
-  const imageSubject = page.members[0]?.subject;
+  const imageSubject = page.members.find((member) => member.subject?.cover && !member.subject.cover.withheld)?.subject;
   const cover = imageSubject?.cover;
   const variants = cover && !cover.withheld ? cover.variants : [];
   const width = variants.length

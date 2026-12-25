@@ -92,6 +92,8 @@ export interface MemberReadingItemProps {
   title: string;
   titleLang?: string;
   cover?: CoverCardProps['cover'];
+  /** An item without catalogue artwork can provide its own visual. */
+  visual?: ReactNode;
   /** Exact native occurrence identity. Omit for projections without one. */
   occurrenceId?: string;
   occurrenceLabel: string;
@@ -121,6 +123,7 @@ export function MemberReadingItem({
   title,
   titleLang,
   cover,
+  visual,
   occurrenceId,
   occurrenceLabel,
   position,
@@ -161,7 +164,7 @@ export function MemberReadingItem({
     tabIndex: -1,
     'aria-label': occurrenceLabel,
     'data-collection-member-id': occurrenceId,
-    'data-collection-occurrence-availability': cover ? 'available' : 'unavailable',
+    'data-collection-occurrence-availability': href || cover ? 'available' : 'unavailable',
   };
   const focus =
     'min-w-0 scroll-my-20 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
@@ -193,7 +196,14 @@ export function MemberReadingItem({
           />
         ) : (
           <div className="min-w-0 space-y-2 py-3 [overflow-wrap:anywhere]">
-            <h3 className="text-sm font-semibold">{title}</h3>
+            {href ? (
+              <a href={href} className="grid gap-2 hover:underline focus-visible:underline">
+                {visual}
+                <h3 className="text-sm font-semibold">{title}</h3>
+              </a>
+            ) : (
+              <h3 className="text-sm font-semibold">{title}</h3>
+            )}
             {gridDetails}
           </div>
         )}
@@ -217,11 +227,11 @@ export function MemberReadingItem({
         className={cn(
           'min-w-0 items-start gap-3 sm:gap-4',
           note ? 'grid' : 'flex',
-          note && cover && 'grid-cols-[auto_minmax(0,1fr)] sm:grid-rows-[auto_1fr]',
+          note && (cover || visual) && 'grid-cols-[auto_minmax(0,1fr)] sm:grid-rows-[auto_1fr]',
           featured && 'gap-4 sm:gap-6',
         )}
       >
-        {cover && (
+        {(cover || visual) && (
           <div
             data-content-item-slot="visual"
             className={cn('shrink-0', note && 'sm:row-span-2', independentControlsClassName)}
@@ -234,7 +244,7 @@ export function MemberReadingItem({
                 featured && (landscape ? 'w-32 sm:w-60' : 'w-24 sm:w-44'),
               )}
             >
-              <Cover {...cover} size="fill" decorative />
+              {cover ? <Cover {...cover} size="fill" decorative /> : visual}
             </div>
           </div>
         )}
@@ -290,7 +300,7 @@ export function MemberReadingItem({
           )}
         </div>
         {note && (
-          <ListRowControl className={cn('col-span-full min-w-0 space-y-2', cover && 'sm:col-start-2')}>
+          <ListRowControl className={cn('col-span-full min-w-0 space-y-2', (cover || visual) && 'sm:col-start-2')}>
             {note}
             {opener}
           </ListRowControl>

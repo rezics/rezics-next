@@ -17,6 +17,8 @@ test('a collection presents localized subject summary labels while hidden subjec
         return Response.json({
           members: summaries.map((subject, index) => ({
             id: `member-${index}`,
+            target: subject ? { family: 'subject', id: subject.id } : null,
+            subjectId: subject?.id ?? null,
             note: null,
             addedAt: '2026-04-02T15:04:05Z',
             subject,
@@ -47,7 +49,6 @@ test('a collection presents localized subject summary labels while hidden subjec
       cover: null,
     },
     { id: 'unlabeled', type: 'book', types: ['book'], label: 'unlabeled', cover: null },
-    null,
   ]);
   expect(paths.sort()).toEqual(['/v1/collections/collection', '/v1/collections/collection/members']);
 });

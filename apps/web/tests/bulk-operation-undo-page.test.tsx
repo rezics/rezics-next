@@ -11,6 +11,7 @@ import type { OperationAddress } from '../src/library/bulk-operation-recovery-na
 import type { UndoTarget, RestoreSender } from '../src/library/bulk-operation-undo';
 const rows: BulkUndoOutcome[] = ['one', 'two', 'expired', 'no-evidence'].map((subjectId, ordinal) => ({
   ordinal: String(ordinal),
+  target: { family: 'subject' as const, id: subjectId },
   subjectId,
   state: 'applied',
   memberId: null,

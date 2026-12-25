@@ -101,7 +101,7 @@ test('a replacement public Collection export stays usable while retired clipboar
     async (capture: CollectionExportCapture, _context: CollectionPublicContext, format: CollectionExportFormat) => {
       const file =
         format === 'markdown'
-          ? { filename: 'checklist.md', mediaType: 'text/markdown', text: `- [ ] ${capture.population[0]!.subjectId}` }
+          ? { filename: 'checklist.md', mediaType: 'text/markdown', text: `- [ ] ${capture.population[0]!.target.id}` }
           : preparedFile();
       if (preparation) await preparation.promise;
       return nativeUnavailable ? { state: 'unavailable' as const } : { state: 'complete' as const, file };
@@ -311,7 +311,7 @@ test('a replacement public Collection export stays usable while retired clipboar
     await act(async () => markdown().click());
     const sent = request.mock.calls.at(-1)!;
     expect(sent[0].provenance.mode).toBe('anonymous');
-    expect(sent[0].population.map(({ subjectId }) => subjectId)).toEqual(['subject-a']);
+    expect(sent[0].population.map(({ target }) => target.id)).toEqual(['subject-a']);
     expect(sent[2]).toBe('markdown');
     expect(writes.at(-1)!.text).toBe('- [ ] subject-a');
     await act(async () => writes.at(-1)!.work.reject(new Error('Clipboard denied')));

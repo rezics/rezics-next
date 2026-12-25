@@ -68,7 +68,15 @@ test('collection editing stays within its bound as the collection grows', async 
           if (url.pathname === `/v1/collections/${collectionId}/members/${memberId}:move`) {
             expect(request.headers.get('if-match')).toBe('"1"');
             return Response.json(
-              { member: { id: memberId, subjectId: 'subject', note: null, addedAt: stamp } },
+              {
+                member: {
+                  id: memberId,
+                  target: { family: 'subject', id: 'subject' },
+                  subjectId: 'subject',
+                  note: null,
+                  addedAt: stamp,
+                },
+              },
               {
                 headers: { 'Library-Collection-Revision': '3' },
               },
@@ -76,7 +84,15 @@ test('collection editing stays within its bound as the collection grows', async 
           }
           if (request.method === 'PATCH' && url.pathname === `/v1/collections/${collectionId}/members/${memberId}`) {
             expect(request.headers.get('if-match')).toBe('"1"');
-            return Response.json({ member: { id: memberId, subjectId: 'subject', note: 'note', addedAt: stamp } });
+            return Response.json({
+              member: {
+                id: memberId,
+                target: { family: 'subject', id: 'subject' },
+                subjectId: 'subject',
+                note: 'note',
+                addedAt: stamp,
+              },
+            });
           }
           if (request.method === 'DELETE' && url.pathname === `/v1/collections/${collectionId}/members/${memberId}`) {
             expect(url.searchParams.get('revision')).toBe('1');
@@ -106,6 +122,7 @@ test('collection editing stays within its bound as the collection grows', async 
             return Response.json({
               members: Array.from({ length: size }, (_, index) => ({
                 id: `member-${index}`,
+                target: { family: 'subject', id: `subject-${index}` },
                 subjectId: `subject-${index}`,
                 note: null,
                 addedAt: stamp,

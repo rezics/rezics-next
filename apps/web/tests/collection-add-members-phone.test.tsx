@@ -376,7 +376,11 @@ test('actual selected subject, note, error and footer preserve full text and cor
     expect(native.headers.get('authorization')).toBe('Bearer native-test');
     expect(native.headers.get('idempotency-key')).toBe(JSON.stringify(ui.calls[0]!.data.idempotencyKey));
     expect(native.headers.get('X-CSRF-Token')).toBe(csrfOne);
-    expect(await native.json()).toEqual({ subjectId: subject.id, expectedVisibility: 'private', note: exactNote });
+    expect(await native.json()).toEqual({
+      target: { family: 'subject', id: subject.id },
+      expectedVisibility: 'private',
+      note: exactNote,
+    });
     expect(ui.submit().getAttribute('aria-busy')).toBe('true');
     expect(ui.input().disabled && note.disabled && ui.cancel().disabled).toBe(true);
     await ui.outcome(0, { ok: false, reason: 'full' });

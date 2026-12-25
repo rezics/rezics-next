@@ -198,7 +198,7 @@ const publicCollectionCard = v.variant('membershipKind', [
     curator: collectionCurator,
     preview: collectionPreview,
     membershipKind: v.literal('curated'),
-    memberCount: v.pipe(v.number(), v.integer(), v.minValue(0)),
+    memberCount: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(0))),
     orderEpoch: v.pipe(v.number(), v.integer(), v.minValue(0)),
     createdAt: v.string(),
     updatedAt: v.string(),

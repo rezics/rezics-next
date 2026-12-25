@@ -76,7 +76,15 @@ const write = () =>
     headers: { authorization: 'Bearer owner-access-token' },
   });
 const command = { collectionId, subjectId: edition, note: null, idempotencyKey };
-const success = { member: { id: memberId, subjectId: edition, note: null, addedAt: '2026-12-01T00:00:00Z' } };
+const success = {
+  member: {
+    id: memberId,
+    target: { family: 'subject', id: edition },
+    subjectId: edition,
+    note: null,
+    addedAt: '2026-12-01T00:00:00Z',
+  },
+};
 
 test('Website reads the native revision header and can replay the same guarded add after an unknown acknowledgement', async () => {
   const requests: Request[] = [];
@@ -102,10 +110,13 @@ test('Website reads the native revision header and can replay the same guarded a
     expect(request.headers.get('if-match')).toBe('"7"');
     expect(request.headers.get('authorization')).toBe('Bearer owner-access-token');
     expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
-    expect(await request.json()).toEqual({ subjectId: edition });
+    expect(await request.json()).toEqual({ target: { family: 'subject', id: edition } });
   }
   expect(requests[2]!.headers.get('if-match')).toBeNull();
-  expect(await requests[2]!.json()).toEqual({ subjectId: edition, expectedVisibility: 'private' });
+  expect(await requests[2]!.json()).toEqual({
+    target: { family: 'subject', id: edition },
+    expectedVisibility: 'private',
+  });
 });
 
 test('a conditional response without an exact revision or with unknown effects stays uncertain', async () => {

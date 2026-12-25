@@ -119,7 +119,8 @@ export function loadedTypeContexts(
 ): { types: LoadedTypeContext[]; unavailable: number } {
   const contexts = new Map<string, LoadedTypeContext>();
   let unavailable = 0;
-  for (const { subject } of members) {
+  for (const { subject, resource } of members) {
+    if (resource) continue;
     if (!subject) {
       unavailable += 1;
       continue;
@@ -154,7 +155,8 @@ export type LoadedCoverAvailability = {
 /** Explain absent options using embedded response facts only; a failed image load does not grant a new option. */
 export function loadedCoverAvailability(members: readonly CollectionMember[]): LoadedCoverAvailability {
   const result: LoadedCoverAvailability = { eligible: 0, withheld: 0, missing: 0, unsupported: 0, unavailable: 0 };
-  for (const { subject } of members) {
+  for (const { subject, resource } of members) {
+    if (resource) continue;
     if (!subject) result.unavailable += 1;
     else if (!subject.cover) result.missing += 1;
     else if (subject.cover.withheld) result.withheld += 1;

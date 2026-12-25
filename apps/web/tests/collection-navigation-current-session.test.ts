@@ -156,6 +156,7 @@ test('healthy owner, pins and preview navigation keep bounded current reads, res
     curator: { handle: 'owner', displayName: 'Owner' },
     previewStatus: 'ready',
     previewMembers: [1, 2, 3].map((id) => ({
+      target: { family: 'subject' as const, id: `subject-${id}` },
       subjectId: `subject-${id}`,
       subject: {
         id: `subject-${id}`,

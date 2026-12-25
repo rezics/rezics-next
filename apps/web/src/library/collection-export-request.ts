@@ -1,13 +1,11 @@
+import { isCollectionTargetFamily, type CollectionTarget } from '@rezics/operations/resource';
+import { memberHref, memberLabel, memberTarget } from './collection-resource';
 import type { FilterDocument } from '@rezics/filter';
 import { collectionRenderPolicy, type CollectionPageResult, type CollectionReadProvenance } from './collection-load';
 import type { CollectionPublicContext } from './collection-public-document';
 import { LIBRARY_PAGE_LIMIT } from './reads';
 import { validatePublicOrigin } from '../shell/origin';
-import { subjectHref } from '../subject/subject-href';
-import { pageText } from '../features/pages/shared';
-import { libraryTitleValue } from './title';
-
-export type ExportPopulation = readonly Readonly<{ id: string; subjectId: string; note: string | null }>[];
+export type ExportPopulation = readonly Readonly<{ id: string; target: CollectionTarget; note: string | null }>[];
 export type CollectionExportCapture = Readonly<{
   id: string;
   revision: number;
@@ -70,10 +68,10 @@ export function captureCollectionExport(page: CollectionPageResult): CollectionE
     return null;
   const population: ExportPopulation[number][] = [];
   for (const member of page.members) {
-    if (!member.subject) return null;
-    const id = dynamic ? member.subject.id : 'id' in member ? member.id : null;
-    if (!id || !member.subject.id || population.some((entry) => entry.id === id)) return null;
-    population.push({ id, subjectId: member.subject.id, note: !dynamic && 'note' in member ? member.note : null });
+    const target = memberTarget(member);
+    const id = dynamic ? member.subject?.id : 'id' in member ? member.id : null;
+    if (!target?.id || !id || population.some((entry) => entry.id === id)) return null;
+    population.push({ id, target, note: !dynamic && 'note' in member ? member.note : null });
   }
   // A detached copy keeps retry bound to the admitted request, even if a caller mutates its page.
   return structuredClone({
@@ -110,12 +108,16 @@ export function validateCollectionExportCapture(value: unknown): CollectionExpor
         !entry ||
         typeof entry.id !== 'string' ||
         !entry.id ||
-        typeof entry.subjectId !== 'string' ||
-        !entry.subjectId ||
+        !isCollectionTargetFamily(entry.target?.family) ||
+        typeof entry.target.id !== 'string' ||
+        !entry.target.id ||
         (entry.note !== null && typeof entry.note !== 'string'),
     ) ||
     new Set(capture.population.map((entry) => entry.id)).size !== capture.population.length ||
-    (capture.dynamic && capture.population.some((entry) => entry.id !== entry.subjectId || entry.note !== null)) ||
+    (capture.dynamic &&
+      capture.population.some(
+        (entry) => entry.target.family !== 'subject' || entry.id !== entry.target.id || entry.note !== null,
+      )) ||
     (!capture.dynamic && capture.filter !== undefined)
   )
     throw new Error('Invalid Collection export capture');
@@ -154,14 +156,15 @@ export async function finishCollectionExport(
     const origin = validatePublicOrigin(context.origin);
     const filename = `collection-${capture.id.replace(/[^a-zA-Z0-9_-]/g, '-').slice(0, 80)}`;
     const links = terminal.members.map((member) => {
-      const subject = member.subject!;
-      const title = pageText(libraryTitleValue(subject.label), context.locale).text;
-      const edition = subject.type === 'bf:Instance' || subject.types.includes('bf:Instance');
+      const subject = member.subject;
+      const title = memberLabel(member, context.locale)?.text;
+      const edition = subject && (subject.type === 'bf:Instance' || subject.types.includes('bf:Instance'));
       // The ID-only route resolves the current Overview in the saved locale.
       const href =
         publicItemList && edition
           ? `/${encodeURIComponent(context.locale)}/subjects/${encodeURIComponent(subject.id)}`
-          : subjectHref({ id: subject.id, label: title }, context.locale).href;
+          : memberHref(member, context.locale, true);
+      if (!href || title === undefined) throw new Error('Missing Collection member');
       return { title, url: new URL(href, origin).href };
     });
     if (markdown)

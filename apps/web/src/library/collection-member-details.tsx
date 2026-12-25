@@ -3,10 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { pageText } from '../features/pages/shared';
+import { memberHref, memberTitle, memberType } from './collection-resource';
 import { collectionSharedMemberAddress } from '../subject/collection-return';
 import { subjectHref } from '../subject/subject-href';
-import { libraryTitleValue } from './title';
 import { CollectionMemberDetails as CollectionSubjectDetails } from './collection-member-row';
 import {
   collectionComparisonFacts,
@@ -22,6 +21,7 @@ export type CollectionReadMember = {
   subjectId?: string;
   viewerRowKey?: string;
   subject: CollectionMember['subject'];
+  resource?: NonNullable<CollectionMember['resource']>;
   facts?: CollectionMember['facts'];
   note?: string | null;
 };
@@ -58,19 +58,29 @@ export function CollectionMemberSummary({
   comparisonDefinitions?: CollectionComparisonDefinitions | undefined;
   showNote?: boolean;
 }) {
-  if (!member.subject) return null;
+  if (!member.subject && !member.resource) return null;
   const facts = collectionComparisonFacts(member, listPresentations, comparisonDefinitions, getLocale());
   const note = showNote && member.note?.trim() ? member.note : null;
-  const type = showType && member.subject.typeLabel;
-  if (!type && !facts.length && !note) return null;
+  const type = showType && memberType(member)?.label;
+  const posted = member.resource?.post?.createdAt;
+  if (!type && !facts.length && !note && !posted) return null;
   return (
     <div className="min-w-0 space-y-1.5 text-sm leading-relaxed text-muted-foreground">
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
         {type ? (
-          <p data-collection-type-state="available" className="font-medium not-last:border-e not-last:pe-2">
+          <p
+            data-collection-type-state="available"
+            className={posted ? 'font-medium' : 'font-medium not-last:border-e not-last:pe-2'}
+          >
             {type}
           </p>
         ) : null}
+        {posted && (
+          <time dateTime={posted}>
+            {new Date(posted).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })}{' '}
+            UTC
+          </time>
+        )}
         {facts.length ? (
           <div data-slot="member-list-row-facts" data-context-state="supplied">
             <p className="line-clamp-2 [overflow-wrap:anywhere]">
@@ -117,10 +127,10 @@ function copyCollectionReference(id: string, label: string, locale: string) {
   return navigator.clipboard.writeText(new URL(target.href, window.location.origin).href);
 }
 
-export function copyCollectionMemberReference({ subject }: CollectionReadMember) {
-  if (!subject) return;
-  const locale = getLocale();
-  return copyCollectionReference(subject.id, pageText(libraryTitleValue(subject.label), locale).text, locale);
+export function copyCollectionMemberReference(member: CollectionReadMember) {
+  const href = memberHref(member, getLocale(), true);
+  if (!href) throw new Error('Collection member is unavailable');
+  return navigator.clipboard.writeText(new URL(href, window.location.origin).href);
 }
 
 /** Clipboard is an external boundary: denied/unavailable writes keep an explicit outcome by their exact action. */
@@ -226,14 +236,13 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
   showNote?: boolean;
 }) {
   const subject = member.subject;
+  const available = subject || member.resource;
   const shareHref =
-    share && subject && member.id ? collectionSharedMemberAddress(share.pageHref, member.id) : undefined;
-  const title = subject?.label
-    ? pageText(libraryTitleValue(subject.label), getLocale()).text
-    : m.subject_value_unlabelled();
+    share && available && member.id ? collectionSharedMemberAddress(share.pageHref, member.id) : undefined;
+  const title = memberTitle(member);
   return (
     <div data-collection-member-id={member.id} className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
-      {showNote && subject && member.note?.trim() ? <CollectionMemberNote note={member.note} /> : null}
+      {showNote && available && member.note?.trim() ? <CollectionMemberNote note={member.note} /> : null}
       {share && shareHref ? (
         <div className="min-w-0 space-y-1">
           <CollectionLinkCopy
@@ -244,26 +253,37 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
           />
         </div>
       ) : null}
-      {subject ? (
+      {available ? (
         <section className="space-y-3">
-          <h4 className="font-medium">{m.collection_reading_metadata()}</h4>
-          <CollectionSubjectDetails
-            member={member}
-            listPresentations={listPresentations}
-            comparisonDefinitions={comparisonDefinitions}
-            currentHref={currentHref}
-            onReferenceNavigate={onReferenceNavigate}
-            referenceActions={(reference) => <CollectionReferenceCopy key={reference.id} {...reference} />}
-          />
+          <h4 className="font-medium">
+            {member.resource ? memberType(member)?.label : m.collection_reading_metadata()}
+          </h4>
+          {subject && (
+            <CollectionSubjectDetails
+              member={member}
+              listPresentations={listPresentations}
+              comparisonDefinitions={comparisonDefinitions}
+              currentHref={currentHref}
+              onReferenceNavigate={onReferenceNavigate}
+              referenceActions={(reference) => <CollectionReferenceCopy key={reference.id} {...reference} />}
+            />
+          )}
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 border-t border-border pt-2">
             <a
-              href={collectionComparisonHref(subject.id, title, getLocale(), currentHref, member.id)}
+              href={
+                subject
+                  ? collectionComparisonHref(subject.id, title, getLocale(), currentHref, member.id)
+                  : memberHref(member, getLocale())!
+              }
               className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
-              onClick={(event) => onReferenceNavigate?.(event.currentTarget)}
+              onClick={(event) => {
+                if (!event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey && event.button === 0)
+                  onReferenceNavigate?.(event.currentTarget);
+              }}
             >
               {title}
             </a>
-            <CollectionReferenceCopy id={subject.id} label={title} write={() => onCopy(member)} />
+            <CollectionReferenceCopy id={available.id} label={title} write={() => onCopy(member)} />
           </div>
         </section>
       ) : (

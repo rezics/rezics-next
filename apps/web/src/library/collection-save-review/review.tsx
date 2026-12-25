@@ -1,8 +1,6 @@
+import { memberTitle } from '../collection-resource';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { m } from '../../paraglide/messages.js';
-import { getLocale } from '../../paraglide/runtime.js';
-import { pageText } from '../../features/pages/shared';
-import { libraryTitleValue } from '../title';
 import type { CollectionMember } from '../reads';
 import type { CollectionTypeOption } from '../collection-presentation';
 import type { EditableCollectionPage } from '../collection-load';
@@ -50,16 +48,10 @@ export type CollectionSaveReviewProps = {
   onReviewCurrent?: () => void;
 };
 
-function titleOf(member: CollectionMember | undefined): string {
-  return member?.subject
-    ? pageText(libraryTitleValue(member.subject.label), getLocale()).text
-    : m.library_subject_unavailable();
-}
-
 function occurrence(memberId: string, position: number | null, members: readonly CollectionMember[]): string {
   const member = members.find((candidate) => candidate.id === memberId);
-  if (position === null) return titleOf(member);
-  return m.library_member_occurrence({ title: titleOf(member), position });
+  if (position === null) return memberTitle(member);
+  return m.library_member_occurrence({ title: memberTitle(member), position });
 }
 
 function formatNote(value: string | null): string {
@@ -121,7 +113,7 @@ function metadataValue(
   if (change.field === 'presentationKind') return reviewTypeLabel(value, types);
   if (change.field === 'coverMediaId') {
     const member = members.find((candidate) => candidate.subject?.cover?.media === value);
-    return member ? titleOf(member) : m.library_collection_current_cover();
+    return member ? memberTitle(member) : m.library_collection_current_cover();
   }
   return value === '' ? m.collection_review_empty_value() : value;
 }
@@ -174,7 +166,7 @@ function MemberOperationText({
   const title =
     operation.kind === 'note'
       ? occurrence(operation.memberId, entry.beforePosition, initial)
-      : titleOf(initial.find((item) => item.id === operation.memberId));
+      : memberTitle(initial.find((item) => item.id === operation.memberId));
   if (operation.kind === 'remove') {
     return (
       <div className="space-y-2" data-operation-kind="remove" data-member-id={operation.memberId}>
@@ -501,7 +493,7 @@ function BasisMembers({
         <p>
           {m.subject_cover()}:{' '}
           {coverMember
-            ? titleOf(coverMember)
+            ? memberTitle(coverMember)
             : page.coverMediaId
               ? m.library_collection_current_cover()
               : m.library_collection_auto()}
@@ -511,7 +503,7 @@ function BasisMembers({
       <ol className="space-y-2" aria-label={m.library_collection_members()}>
         {page.members.map((member, index) => (
           <li key={member.id} className="rounded-md bg-muted/30 p-2" data-basis-member={member.id}>
-            <p>{m.library_member_occurrence({ title: titleOf(member), position: index + 1 })}</p>
+            <p>{m.library_member_occurrence({ title: memberTitle(member), position: index + 1 })}</p>
             <p className="whitespace-pre-wrap text-sm text-muted-foreground">{formatNote(member.note)}</p>
           </li>
         ))}

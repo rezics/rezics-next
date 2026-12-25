@@ -4,7 +4,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
 import { acceptLanguage, configuredKernelOrigin, requestLocale } from '../../kernel/client';
 import { recordPageReadCacheControl, recordPublicPageCachePolicy } from '../../security/page-cache';
-import { readLibraryResult, subjectOf, type CollectionMember } from '../reads';
+import { collectionMemberOf, readLibraryResult, type RawMember, type CollectionMember } from '../reads';
 
 type SharedCollectionSummary = { id: string; title: string; revision: number };
 
@@ -17,11 +17,6 @@ export type SharedCollectionContext = {
   collection: SharedCollectionSummary;
   anchorMemberId: string;
   members: CollectionMember[];
-};
-
-type NativeSharedMember = Omit<CollectionMember, 'subject' | 'subjectId'> & {
-  subjectId: string;
-  subject: NonNullable<Parameters<typeof subjectOf>[0]>;
 };
 
 const operand = v.pipe(v.string(), v.uuid());
@@ -70,25 +65,17 @@ function sharedCollectionOf(collection: SharedCollectionSummary, id: string): Sh
   return { id, title: collection.title, revision: collection.revision };
 }
 
-function sharedMemberOf(member: NativeSharedMember): CollectionMember {
+function sharedMemberOf(member: RawMember): CollectionMember {
   if (
     !v.is(operand, member?.id) ||
-    !v.is(operand, member.subjectId) ||
-    !v.is(operand, member.subject?.id) ||
+    !v.is(operand, member.target?.id) ||
     typeof member.addedAt !== 'string' ||
     (member.note !== null && typeof member.note !== 'string')
   )
     throw notFound();
-  const subject = subjectOf(member.subject);
-  if (!subject) throw notFound();
-  return {
-    id: member.id,
-    note: member.note,
-    addedAt: member.addedAt,
-    subjectId: member.subjectId,
-    ...(member.facts === undefined ? {} : { facts: member.facts }),
-    subject,
-  };
+  const row = collectionMemberOf(member);
+  if (!row.resource && !v.is(operand, row.subject?.id)) throw notFound();
+  return row;
 }
 
 export const readSharedCollectionMember = createServerFn({ method: 'GET' })
@@ -96,7 +83,7 @@ export const readSharedCollectionMember = createServerFn({ method: 'GET' })
   .handler(async ({ data }): Promise<SharedCollectionMember> => {
     const { collection, member } = await readAnonymousShare<{
       collection: SharedCollectionSummary;
-      member: NativeSharedMember;
+      member: RawMember;
     }>(data, '');
     if (member?.id !== data.memberId) throw notFound();
     return {
@@ -111,7 +98,7 @@ export const readSharedCollectionContext = createServerFn({ method: 'GET' })
     const { collection, anchorMemberId, members } = await readAnonymousShare<{
       collection: SharedCollectionSummary;
       anchorMemberId: string;
-      members: NativeSharedMember[];
+      members: RawMember[];
     }>(data, '/context');
     if (anchorMemberId !== data.memberId || !Array.isArray(members)) throw notFound();
     const rows = members.map(sharedMemberOf);

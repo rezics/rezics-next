@@ -86,6 +86,7 @@ function setup() {
           outcomes: [
             {
               ordinal: '0',
+              target: { family: 'subject' as const, id: members.members[0]!.subjectId },
               subjectId: members.members[0]!.subjectId,
               memberId: null,
               resultingMemberId: null,
@@ -96,6 +97,7 @@ function setup() {
             },
             {
               ordinal: '1',
+              target: { family: 'subject' as const, id: members.members[1]!.subjectId },
               subjectId: members.members[1]!.subjectId,
               memberId: null,
               resultingMemberId: null,

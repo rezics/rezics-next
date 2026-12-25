@@ -154,6 +154,7 @@ function isStatementLeaf(value: unknown): value is { statement: Statement } {
 function member([id, label]: (typeof fixtures)[number]) {
   return {
     id,
+    target: { family: 'subject', id: id },
     subjectId: id,
     note: null,
     addedAt: '2026-10-29T00:00:00Z',

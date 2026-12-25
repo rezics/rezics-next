@@ -87,6 +87,7 @@ function generatedMember(dataset: CollectionWindowDataset, index: number): Membe
   const subjectId = fixtureId('subject', dataset === 'mixed' ? 5000 + subjectIndex : subjectIndex);
   return {
     id: fixtureId('occurrence', collections[dataset].index * 5000 + index),
+    target: { family: 'subject', id: subjectId },
     subjectId,
     note: repeated
       ? 'The second occurrence records a different observation of the same publication.'

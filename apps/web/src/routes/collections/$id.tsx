@@ -1,4 +1,4 @@
-import { createFileRoute, isNotFound, useRouter } from '@tanstack/react-router';
+import { createFileRoute, isNotFound, isRedirect, Navigate, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import * as v from 'valibot';
@@ -268,6 +268,7 @@ function CollectionContentLifetime({
       ? sessionPage.data
       : undefined;
   if (canRead && sessionPage.error) {
+    if (isRedirect(sessionPage.error)) return <Navigate to="/favorites" replace />;
     if (isNotFound(sessionPage.error)) {
       retireSavedQueryResultsWindowReading(queryClient, windowBase, 'session');
       return <CollectionAccessState state="not-found" />;

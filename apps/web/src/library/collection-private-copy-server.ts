@@ -1,3 +1,4 @@
+import { isCollectionTarget } from '@rezics/operations/resource';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
@@ -88,7 +89,7 @@ export const previewCollectionPrivateCopy = createServerFn({ method: 'POST' })
         source.revision !== data.sourceRevision ||
         !collectionCopyDigest.test(previewSha256) ||
         members.length !== data.memberIds.length ||
-        members.some(({ id, subjectId }, index) => id !== data.memberIds[index] || !collectionCopyId.test(subjectId))
+        members.some(({ id, target }, index) => id !== data.memberIds[index] || !isCollectionTarget(target))
       )
         return { state: 'changed' };
 
@@ -98,7 +99,7 @@ export const previewCollectionPrivateCopy = createServerFn({ method: 'POST' })
         state: 'ready',
         preview: {
           source: { id: source.id, revision: source.revision, title: source.title },
-          members: members.map(({ id, subjectId }) => ({ id, subjectId })),
+          members: members.map(({ id, target }) => ({ id, target })),
           previewSha256,
         },
         credential,

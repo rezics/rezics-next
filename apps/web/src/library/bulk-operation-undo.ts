@@ -13,6 +13,7 @@ export function undoOperand(operation: BulkOperation, outcome: BulkUndoOutcome, 
     operation.action !== 'remove_from_library' ||
     outcome.state !== 'applied' ||
     outcome.memberId ||
+    !outcome.subjectId ||
     !receipt ||
     !receipt.deletionId ||
     !Number.isSafeInteger(receipt.revision) ||
@@ -182,7 +183,13 @@ export class BulkOperationUndo {
       if (!attempt) {
         const { operation, page } = this.state;
         const row = page?.outcomes.find((item) => item.ordinal === ordinal);
-        if (this.state.read !== 'ready' || !operation || !row || !undoOperand(operation, row) || !this.access.csrf())
+        if (
+          this.state.read !== 'ready' ||
+          !operation ||
+          !row?.subjectId ||
+          !undoOperand(operation, row) ||
+          !this.access.csrf()
+        )
           return;
         const headers = new Headers(this.access.headers());
         const csrf = this.access.csrf();

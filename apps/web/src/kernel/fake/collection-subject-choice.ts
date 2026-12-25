@@ -75,6 +75,7 @@ function placement(index: number, subjectId: string, locale = 'en') {
   if (subjectId === game.id)
     return {
       id: fixtureId('occurrence', index),
+      target: { family: 'subject', id: game.id },
       subjectId: game.id,
       subject: gameSummary(game.id, locale),
       note: null,
@@ -206,7 +207,11 @@ export const routes: FakeRoute[] = [
               ...(query.get('preview') === '3'
                 ? {
                     previewStatus: 'ready',
-                    previewMembers: members.slice(0, 3).map(({ subject, subjectId }) => ({ subject, subjectId })),
+                    previewMembers: members.slice(0, 3).map(({ subject, subjectId }) => ({
+                      target: { family: 'subject' as const, id: subjectId },
+                      subject,
+                      subjectId,
+                    })),
                   }
                 : {}),
             };
@@ -273,23 +278,24 @@ export const routes: FakeRoute[] = [
       const commands = visit?.get(match?.[1] ?? '');
       if (!commands || !request.headers.has('authorization')) return;
       const key = request.headers.get('idempotency-key');
-      const body = (await request.json()) as { subjectId?: string; expectedVisibility?: string };
-      if (!key || !supportedSubject(body.subjectId)) return { status: 400, code: 'invalid_request' };
-      if (commands.placements.has(key) && commands.placements.get(key) !== body.subjectId)
+      const body = (await request.json()) as { target?: { family: string; id: string }; expectedVisibility?: string };
+      if (!key || body.target?.family !== 'subject' || !supportedSubject(body.target.id))
+        return { status: 400, code: 'invalid_request' };
+      if (commands.placements.has(key) && commands.placements.get(key) !== body.target.id)
         return { status: 409, code: 'conflict' };
       if (!commands.placements.has(key)) {
         if (commands.publishOnAdd) commands.visibility = 'public';
         if (commands.visibility !== body.expectedVisibility) return { status: 409, code: 'conflict' };
-        commands.placements.set(key, body.subjectId);
+        commands.placements.set(key, body.target.id);
       }
       const index = detailedVisit(ownerResponse)
         ? library.findIndex((row) => row.id === match?.[1])
         : 100 + collections.collections.findIndex((row) => row.id === match?.[1]);
       const { id, subjectId, note, addedAt } = placement(
         80000 + index * 100 + [...commands.placements.keys()].indexOf(key),
-        body.subjectId,
+        body.target.id,
       );
-      return { status: 201, member: { id, subjectId, note, addedAt } };
+      return { status: 201, member: { id, subjectId, target: body.target, note, addedAt } };
     },
   },
 ];

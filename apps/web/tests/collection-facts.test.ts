@@ -28,13 +28,14 @@ const supplied = [
   {
     ...recording.members[0]!,
     id: 'film-occurrence',
+    target: { family: 'subject', id: 'film-original' },
     subjectId: 'film-original',
     subject: { id: 'film-terminal', type: 'schema:Movie', label: 'Supplied film', types: ['schema:Movie'] },
     facts: filmFacts,
   },
   { ...recording.members[1]!, facts: {} },
   { ...recording.members[3]! },
-  { id: 'hidden', subjectId: 'hidden-original', subject: null, note: null, addedAt: stamp, facts: bookFacts },
+  { id: 'hidden', target: null, subjectId: null, subject: null, note: null, addedAt: stamp, facts: bookFacts },
 ];
 const listPresentations = {
   'schema:Book': parseListPresentation(definitions.release.types['schema:Book'].listPresentation)!,
@@ -166,8 +167,7 @@ test('dynamic refresh and the earlier curated reader retain supplied, empty and 
     {},
     { id: collectionId },
   );
-  expect(earlier.members.map((member) => member.facts)).toEqual([bookFacts, filmFacts, {}, undefined, undefined]);
-  expect(earlier.members[4]).not.toHaveProperty('subjectId');
+  expect(earlier.members.map((member) => member.facts)).toEqual([bookFacts, filmFacts, {}, undefined]);
   expect(curated.calls).toHaveLength(2);
 });
 

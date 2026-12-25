@@ -1,9 +1,10 @@
+import { isCollectionTarget, sameResource, type CollectionTarget } from '@rezics/operations/resource';
 export const COLLECTION_PRIVATE_COPY_LIMIT = 10;
 export const COLLECTION_PRIVATE_COPY_REVISION_MAX = 2_147_483_647;
 export const collectionCopyId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const collectionCopyDigest = /^[0-9a-f]{64}$/;
 
-type CopyOccurrence = Readonly<{ id: string; subjectId: string }>;
+type CopyOccurrence = Readonly<{ id: string; target: CollectionTarget }>;
 export type CollectionCopySelection = Readonly<{
   sourceCollectionId: string;
   sourceRevision: number;
@@ -15,7 +16,7 @@ export type CollectionCopyPreview = Readonly<{
   previewSha256: string;
 }>;
 
-/** Capture in native window order. Distinct occurrences can reference the same Subject. */
+/** Capture in native window order. Distinct occurrences can reference the same resource. */
 export function captureCollectionCopySelection(
   sourceCollectionId: string,
   sourceRevision: number,
@@ -36,14 +37,18 @@ export function captureCollectionCopySelection(
   if (
     members.length !== selected.size ||
     new Set(members.map(({ id }) => id)).size !== selected.size ||
-    members.some(({ id, subjectId }) => !collectionCopyId.test(id) || !collectionCopyId.test(subjectId))
+    members.some(({ id, target }) => !collectionCopyId.test(id) || !isCollectionTarget(target))
   )
     return null;
 
   return Object.freeze({
     sourceCollectionId,
     sourceRevision,
-    members: Object.freeze(members.map(({ id, subjectId }) => Object.freeze({ id, subjectId }))),
+    members: Object.freeze(
+      members.map(({ id, target }) =>
+        Object.freeze({ id, target: Object.freeze({ family: target.family, id: target.id }) }),
+      ),
+    ),
   });
 }
 
@@ -55,7 +60,7 @@ export function collectionCopyPreviewMatches(selection: CollectionCopySelection,
     preview.members.length === selection.members.length &&
     preview.members.every(
       (member, index) =>
-        member.id === selection.members[index]?.id && member.subjectId === selection.members[index]?.subjectId,
+        member.id === selection.members[index]?.id && sameResource(member.target, selection.members[index]!.target),
     )
   );
 }

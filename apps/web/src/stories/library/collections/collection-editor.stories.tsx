@@ -249,6 +249,11 @@ export const AddItems: Story = {
   },
 };
 
+export const ReadingReplies: Story = {
+  name: 'Read a reply before and after the books',
+  render: () => renderEditor('reading-replies'),
+};
+
 export const CurateRepeats: Story = {
   name: 'Revisit a work later in the same reading list',
   render: () => renderEditor('notes-duplicates'),
@@ -901,7 +906,7 @@ async function submitted(ui: Awaited<ReturnType<typeof selectAndNote>>) {
   await userEvent.keyboard('{Enter}');
   await waitFor(() => expect(addOccurrenceFixture.posts).toHaveLength(1));
   await expect(addOccurrenceFixture.posts[0]!.body).toEqual({
-    subjectId: originalOccurrence.subjectId,
+    target: { family: 'subject', id: originalOccurrence.subjectId },
     note: longOccurrenceNote,
   });
   await expect(addOccurrenceFixture.posts[0]!.authorization).toBe('Bearer recorded-story-token');
@@ -985,7 +990,7 @@ export const CorrectableRefusal: Story = {
     await userEvent.click(ui.submit);
     await waitFor(() => expect(addOccurrenceFixture.posts).toHaveLength(2));
     await expect(addOccurrenceFixture.posts[1]!.body).toEqual({
-      subjectId: originalOccurrence.subjectId,
+      target: { family: 'subject', id: originalOccurrence.subjectId },
       note: 'Corrected note 0',
     });
     await expect(addOccurrenceFixture.posts[1]!.key).not.toBe(addOccurrenceFixture.posts[0]!.key);

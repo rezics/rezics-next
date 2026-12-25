@@ -64,7 +64,9 @@ function previewFields(collectionId: string): Partial<CollectionPreview> {
     return { previewStatus: 'pending', previewMembers: [] };
   return {
     previewStatus: 'ready',
-    previewMembers: membersRecording.members.slice(0, 3).map(({ subjectId, subject }) => ({ subjectId, subject })),
+    previewMembers: membersRecording.members
+      .slice(0, 3)
+      .map(({ subjectId, subject }) => ({ target: { family: 'subject' as const, id: subjectId }, subjectId, subject })),
   };
 }
 
@@ -189,7 +191,11 @@ function ownerCollections(preview: boolean, limit: number, params: URLSearchPara
             ...(preview && state.previews === 'recorded'
               ? {
                   previewStatus: 'ready',
-                  previewMembers: group.members.slice(0, 3).map(({ subjectId, subject }) => ({ subjectId, subject })),
+                  previewMembers: group.members.slice(0, 3).map(({ subjectId, subject }) => ({
+                    target: { family: 'subject' as const, id: subjectId },
+                    subjectId,
+                    subject,
+                  })),
                 }
               : {}),
           };

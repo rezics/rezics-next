@@ -39,6 +39,7 @@ export const operation: BulkOperation = {
 };
 export const outcome: BulkUndoOutcome = {
   ordinal: '0',
+  target: { family: 'subject' as const, id: 'book-one' },
   subjectId: 'book-one',
   memberId: null,
   resultingMemberId: null,

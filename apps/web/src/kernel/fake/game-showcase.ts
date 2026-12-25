@@ -1030,6 +1030,7 @@ export const routes: FakeRoute[] = [
         status: 200,
         members: collectionMembers.map((id, index) => ({
           id: gameId(900 + index),
+          target: { family: 'subject', id: id },
           subjectId: id,
           note:
             index === 0

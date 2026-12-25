@@ -1,7 +1,5 @@
 import { collectionRenderPolicy, type CollectionPageResult, type CollectionPolicyPage } from './collection-load';
-import { pageText } from '../features/pages/shared';
-import { libraryTitleValue } from './title';
-import { subjectHref } from '../subject/subject-href';
+import { memberHref, memberLabel } from './collection-resource';
 import type { HeadContext } from '../shell/head';
 import { validatePublicOrigin } from '../shell/origin';
 
@@ -17,10 +15,9 @@ export function collectionPublicItemList(
   if (!collectionRenderPolicy(page, laterPage).completeItemList) return null;
   const origin = validatePublicOrigin(context.origin);
   const items = page.members.flatMap((member, index) => {
-    if (!member.subject) return [];
-    const { id, label } = member.subject;
-    const name = pageText(libraryTitleValue(label), context.locale).text;
-    const path = subjectHref({ id, label: name }, context.locale).href;
+    const path = memberHref(member, context.locale);
+    const name = memberLabel(member, context.locale)?.text;
+    if (!path || !name) return [];
     return [
       {
         '@type': 'ListItem',

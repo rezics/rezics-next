@@ -142,7 +142,7 @@ Inspection retains no off-page details and uses the existing page generation and
 
 ## Member command
 
-`POST /v1/collections/{collectionId}/members` with `{subjectId}` is the only writer. Duplicate Subject occurrences
+`POST /v1/collections/{collectionId}/members` with `{target: {family: 'subject', id: subjectId}}` adds the selected Subject. Duplicate Subject occurrences
 remain allowed. Native admission, `collection_full` and `dynamic_membership_immutable` stay authoritative. An
 uncertain command keeps its original viewer, credential, idempotency key and body. Explicit retry uses that sealed
 intent only. Paging, refresh or choosing another Collection does not retarget it. A confirmed receipt updates only

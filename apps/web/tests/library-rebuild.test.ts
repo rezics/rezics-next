@@ -102,9 +102,23 @@ const shelf = {
   curator: owner,
 };
 const members = [
-  { id: id(301), subjectId: zebra.id, note: 'First note', addedAt: stamp, subject: zebra },
-  { id: id(302), subjectId: hiddenSubjectId, note: null, addedAt: stamp, subject: null },
-  { id: id(303), subjectId: apple.id, note: null, addedAt: stamp, subject: apple },
+  {
+    id: id(301),
+    target: { family: 'subject', id: zebra.id },
+    subjectId: zebra.id,
+    note: 'First note',
+    addedAt: stamp,
+    subject: zebra,
+  },
+  { id: id(302), target: null, subjectId: null, note: null, addedAt: stamp, subject: null },
+  {
+    id: id(303),
+    target: { family: 'subject', id: apple.id },
+    subjectId: apple.id,
+    note: null,
+    addedAt: stamp,
+    subject: apple,
+  },
 ];
 const follows = [
   {

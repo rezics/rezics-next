@@ -28,6 +28,7 @@ const questionId = '00000000-0000-7000-8000-000000000001';
 const stamp = '2026-10-31T00:00:00.000Z';
 const members = memberIds.map((id, index) => ({
   id,
+  target: { family: 'subject', id: subjectId },
   subjectId,
   note: index === 0 ? 'First curator note.' : 'Second curator note.',
   addedAt: stamp,

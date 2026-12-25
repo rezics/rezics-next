@@ -211,6 +211,7 @@ test('Members status recovery keeps the addressed Collection, filter and cursor 
                     members: [
                       {
                         id: 'occurrence',
+                        target: { family: 'subject', id },
                         subjectId: id,
                         note: null,
                         addedAt: stamp,

@@ -32,6 +32,8 @@ const { feed } = await import('../src/sitemap/feeds/collections');
 const stamp = '2026-10-31T00:00:00.000Z';
 const member = {
   id: 'occurrence-a',
+  subjectId: 'subject-a',
+  target: { family: 'subject', id: 'subject-a' },
   note: 'A public note',
   addedAt: stamp,
   subject: { id: 'subject-a', type: 'schema:Book', label: 'Public book' },

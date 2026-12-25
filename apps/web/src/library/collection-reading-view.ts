@@ -1,3 +1,4 @@
+import { memberType } from './collection-resource';
 import { useEffect, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import type { CollectionPageOrder } from './collection-page-order';
@@ -29,7 +30,7 @@ export function useCollectionReadingView(
       back.entry === router.state.location.state.__TSR_key &&
       back.viewer === viewer &&
       back.key === key &&
-      (!back.type || members.some(({ subject }) => subject?.type === back.type && subject.typeLabel))
+      (!back.type || members.some((member) => memberType(member)?.id === back.type))
     ) {
       return { key, viewer, view: { order: back.order, type: back.type } };
     }
@@ -38,11 +39,11 @@ export function useCollectionReadingView(
     const view: View =
       match &&
       members.some(
-        ({ id, subject }) =>
-          id &&
-          hash === `collection-member-${id}` &&
-          subject &&
-          (!prior.type || (subject.typeLabel && subject.type === prior.type)),
+        (member) =>
+          member.id &&
+          hash === `collection-member-${member.id}` &&
+          (member.subject || member.resource) &&
+          (!prior.type || memberType(member)?.id === prior.type),
       )
         ? { order: prior.order, type: prior.type }
         : original;
@@ -73,7 +74,7 @@ export function useCollectionReadingView(
       departures.delete(router);
       if (!view.type && view.order === 'original') return;
       const id = anchor.closest<HTMLElement>('[data-collection-member-id]')?.dataset.collectionMemberId;
-      if (!id || !members.some((row) => row.id === id && row.subject)) return;
+      if (!id || !members.some((row) => row.id === id && (row.subject || row.resource))) return;
       departures.set(router, { ...view, viewer, key, hash: `collection-member-${id}` });
     },
   };

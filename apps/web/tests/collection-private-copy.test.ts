@@ -9,23 +9,30 @@ const id = (value: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(value).padStart(
 const source = { id: id(1), revision: 4, title: 'Original' };
 const repeated = id(2);
 const rows = [
-  { id: id(3), subjectId: repeated, note: 'source note' },
-  { id: id(4), subjectId: id(5), note: 'unselected' },
-  { id: id(6), subjectId: repeated, note: 'second source note' },
+  { id: id(3), target: { family: 'post' as const, id: repeated }, note: 'source note' },
+  { id: id(4), target: { family: 'subject' as const, id: id(5) }, note: 'unselected' },
+  { id: id(6), target: { family: 'post' as const, id: repeated }, note: 'second source note' },
 ];
 const proof = 'a'.repeat(64);
 
 test('copy capture preserves repeated occurrences in source order and refuses an incomplete window', () => {
   const selected = new Set([id(6), id(3)]);
   const capture = captureCollectionCopySelection(source.id, source.revision, rows, selected);
-  const first = { id: id(3), subjectId: repeated };
-  const second = { id: id(6), subjectId: repeated };
+  const first = { id: id(3), target: { family: 'post' as const, id: repeated } };
+  const second = { id: id(6), target: { family: 'post' as const, id: repeated } };
   expect(capture?.members).toEqual([first, second]);
   expect(captureCollectionCopySelection(source.id, source.revision, [rows[0]!], selected)).toBeNull();
   expect(collectionCopyPreviewMatches(capture!, { source, members: [first, second], previewSha256: proof })).toBe(true);
   expect(collectionCopyPreviewMatches(capture!, { source, members: [second, first], previewSha256: proof })).toBe(
     false,
   );
+  expect(
+    collectionCopyPreviewMatches(capture!, {
+      source,
+      members: [first, { ...second, target: { family: 'thread', id: repeated } }],
+      previewSha256: proof,
+    }),
+  ).toBe(false);
   expect(
     collectionCopyPreviewMatches(capture!, {
       source: { ...source, revision: source.revision + 1 },

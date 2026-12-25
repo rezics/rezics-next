@@ -332,7 +332,11 @@ test('An admitted curator can add a book, preserve a conflicted note and recover
   expect(writes[0]).toMatchObject({
     path: list,
     method: 'POST',
-    body: { subjectId: original.subjectId, expectedVisibility: 'private', note: 'Initial note' },
+    body: {
+      target: { family: 'subject', id: original.subjectId },
+      expectedVisibility: 'private',
+      note: 'Initial note',
+    },
     authorization: 'Bearer recorded-story-token',
   });
 

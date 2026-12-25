@@ -24,7 +24,9 @@ function transport(preview: Partial<CollectionPreview>, memberCount = collection
   return { client, requests };
 }
 
-const previewMembers = members.members.slice(0, 3).map(({ subjectId, subject }) => ({ subjectId, subject }));
+const previewMembers = members.members
+  .slice(0, 3)
+  .map(({ subjectId, subject }) => ({ target: { family: 'subject' as const, id: subjectId }, subjectId, subject }));
 
 test('preview layout reads one bounded native FULL page while ordinary navigation retains its metadata limit', async () => {
   const { client, requests } = transport({ previewStatus: 'ready', previewMembers });

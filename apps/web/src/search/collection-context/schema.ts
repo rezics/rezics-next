@@ -1,3 +1,4 @@
+import { COLLECTION_TARGET_FAMILIES, isCollectionTarget } from '@rezics/operations/resource';
 import * as v from 'valibot';
 const id = v.pipe(v.string(), v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/));
 export const collectionCurator = v.variant('state', [
@@ -12,20 +13,37 @@ export const collectionCurator = v.variant('state', [
     reason: v.picklist(['deidentified', 'withheld', 'native_projection']),
   }),
 ]);
+const memberResource = v.pipe(
+  v.strictObject({
+    id: v.string(),
+    family: v.picklist(COLLECTION_TARGET_FAMILIES),
+    title: v.nullable(v.pipe(v.string(), v.maxLength(160))),
+    threadId: v.exactOptional(id),
+  }),
+  v.check(
+    (value) =>
+      isCollectionTarget(value) &&
+      value.family !== 'subject' &&
+      (value.family === 'post' ? !!value.threadId : !value.threadId),
+  ),
+);
 export const collectionPreview = v.variant('state', [
   v.strictObject({
     state: v.literal('available'),
     members: v.pipe(
       v.array(
-        v.strictObject({
-          id,
-          subject: v.strictObject({
+        v.union([
+          v.strictObject({ id, resource: memberResource }),
+          v.strictObject({
             id,
-            type: v.pipe(v.string(), v.maxLength(256)),
-            types: v.pipe(v.array(v.pipe(v.string(), v.maxLength(256))), v.maxLength(32)),
-            label: v.nullable(v.strictObject({ value: v.pipe(v.string(), v.maxLength(160)), language: v.string() })),
+            subject: v.strictObject({
+              id,
+              type: v.pipe(v.string(), v.maxLength(256)),
+              types: v.pipe(v.array(v.pipe(v.string(), v.maxLength(256))), v.maxLength(32)),
+              label: v.nullable(v.strictObject({ value: v.pipe(v.string(), v.maxLength(160)), language: v.string() })),
+            }),
           }),
-        }),
+        ]),
       ),
       v.minLength(1),
       v.maxLength(3),

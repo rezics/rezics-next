@@ -1,3 +1,4 @@
+import { isCollectionTarget } from '@rezics/operations/resource';
 import { exampleSearchLink } from './search-link';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -33,7 +34,6 @@ import {
   reviewArchiveBookById,
   reviewArchiveSize,
   reviewBooks,
-  reviewCreators,
   reviewDate,
   reviewFacts,
   reviewId,
@@ -288,7 +288,8 @@ const editVisit: NonNullable<FakeRoute['story']> = async ({ request, match }) =>
     };
   } else if (request.method === 'POST') {
     if (body.expectedVisibility !== metadata.visibility) return { status: 409, code: 'conflict' };
-    const item = typeof body.subjectId === 'string' && reviewItemMap.get(body.subjectId);
+    const item =
+      isCollectionTarget(body.target) && body.target.family === 'subject' && reviewItemMap.get(body.target.id);
     if (!item) return invalid;
     const member = reviewMember(
       item,

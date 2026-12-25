@@ -11,7 +11,7 @@ export const originalOccurrence = recorded.members[0]!;
 export const longSubjectTitle = `Selected subject 0 — ${'A long reading title 閱讀 読書 '.repeat(10)}${'界'.repeat(180)}`;
 export const longOccurrenceNote = `  Exact occurrence note 0\n\t${'界'.repeat(971)}\n `;
 type Outcome = 'accepted' | 'refused' | 'uncertain' | 'lost' | 'reload' | 'pending';
-type Command = { subjectId: string; note?: string };
+type Command = { target: { family: 'subject'; id: string }; note?: string };
 type Fixture = {
   calls: string[];
   posts: { body: Command; key: string | null; authorization: string | null }[];
@@ -52,7 +52,8 @@ export function supplyAddOccurrence(outcome: Outcome) {
         created = {
           ...originalOccurrence,
           id: addedOccurrenceId,
-          subjectId: body.subjectId,
+          target: body.target,
+          subjectId: body.target.id,
           note: body.note ?? null,
           subject: { ...originalOccurrence.subject, label: { value: longSubjectTitle, language: 'en' } },
         };

@@ -94,6 +94,7 @@ function outcome(
 ): LibraryBulkOutcome {
   return {
     ordinal,
+    target: { family: 'subject' as const, id: subjectId },
     subjectId,
     memberId: null,
     resultingMemberId: null,

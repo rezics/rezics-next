@@ -19,10 +19,7 @@ import {
   type CollectionViewerProjection,
 } from './collection-viewer/model';
 
-const wrappingLink = cn(
-  buttonVariants({ variant: 'link' }),
-  'ui-control min-w-0',
-);
+const wrappingLink = cn(buttonVariants({ variant: 'link' }), 'ui-control min-w-0');
 
 export function CollectionMemberNoteSaved({ memberId }: { memberId: string }) {
   return (
@@ -31,7 +28,7 @@ export function CollectionMemberNoteSaved({ memberId }: { memberId: string }) {
       data-collection-note-saved={memberId}
       className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]"
     >
-      {m.library_subject_saved()}
+      {m.collection_reading_saved()}
     </span>
   );
 }
