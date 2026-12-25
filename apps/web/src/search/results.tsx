@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { ResourceDetails } from '../resource-details';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { KernelClient } from '@rezics/client';
 import type { CalendarDate } from '@rezics/filter';
 import { pickText } from '@rezics/composition';
@@ -184,13 +184,16 @@ function MatchReasons({
     <div data-slot="search-match-evidence" className="mt-1 min-w-0 text-sm text-muted-foreground">
       {primary ? <p data-slot="search-match-primary">{renderReason(primary, 0)}</p> : null}
       {more.length ? (
-        <ResourceDetails label={m.search_match_explanation({}, options)} locale={locale}>
+        <details>
+          <NativeDisclosureSummary className="w-fit cursor-pointer content-center rounded-sm font-medium hover:text-foreground">
+            {m.search_match_explanation({}, options)}
+          </NativeDisclosureSummary>
           <ul className="list-inside list-disc space-y-1 pb-2">
             {more.map((reason, index) => (
               <li key={`${reason.field}:${reason.language}:${index}`}>{renderReason(reason, index + 1)}</li>
             ))}
           </ul>
-        </ResourceDetails>
+        </details>
       ) : null}
     </div>
   );
@@ -388,7 +391,7 @@ export function ResultRow({
                               ? m.library_entry_reading_open_work_named({ title }, { locale: locale as never })
                               : undefined
                           }
-                          className="ui-touch-target inline-flex min-h-8 max-w-full items-center rounded-sm text-start font-medium wrap-anywhere text-destination underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          className="ui-touch-target inline-flex min-h-8 max-w-full items-center rounded-sm text-start font-medium wrap-anywhere text-destination underline decoration-destination/50 underline-offset-4 hover:decoration-current"
                           href={
                             subjectHrefFor?.({ id: fact.id, label: fact.text }) ??
                             subjectHref({ id: fact.id, label: fact.text }, locale).href
