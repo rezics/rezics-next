@@ -94,7 +94,13 @@ function Website({ damaged = false, many = false }: { damaged?: boolean; many?: 
           site="https://mail.example.invalid"
           active={() => true}
           dismiss={() => finish('Dismissed')}
-          confirm={async () => finish('Simulated fill. No website received a login.')}
+          confirm={async (_, purpose) =>
+            finish(
+              purpose === 'signup'
+                ? 'Simulated sign-up. No website received a login.'
+                : 'Simulated fill. No website received a login.',
+            )
+          }
         />
       )}
       <div className="mx-auto mt-6 max-w-2xl px-4">
@@ -105,6 +111,24 @@ function Website({ damaged = false, many = false }: { damaged?: boolean; many?: 
 }
 
 export const SiteLogins: Story = { name: 'Website logins', render: () => <Website /> };
+
+export const SignUp: Story = {
+  name: 'Generate and review a new sign-up',
+  render: () => <Website />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add login for this site' }));
+    const editor = within(await body.findByRole('dialog'));
+    await userEvent.type(editor.getByLabelText('Username or email'), 'reader@example.invalid');
+    await userEvent.click(editor.getByRole('button', { name: 'Generate password' }));
+    await userEvent.click(editor.getByRole('button', { name: 'Save' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review sign-up' }));
+    const review = within(await body.findByRole('dialog', { name: 'Review sign-up' }));
+    await expect(review.getByText('reader@example.invalid')).toBeVisible();
+    await expect(review.getByRole('button', { name: 'Fill sign-up form' })).toBeEnabled();
+    await expect(review.queryByRole('button', { name: 'Fill login' })).toBeNull();
+  },
+};
 
 export const UnreadableSites: Story = { name: 'Unavailable site exceptions', render: () => <Website damaged /> };
 

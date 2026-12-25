@@ -192,6 +192,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
   useEditorActivity();
   const [value, setValue] = useState(draft.value);
   const [show, setShow] = useReveal();
+  const [generated, setGenerated] = useState(false);
   const [importing, setImporting] = useState(false);
   const { pending, error, run, clearError } = useTask();
   const profile = client.snapshot().profileId!;
@@ -466,7 +467,10 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                   type={show ? 'text' : 'password'}
                   required={!!site}
                   value={value.secret ?? ''}
-                  onChange={(event) => change({ secret: event.target.value })}
+                  onChange={(event) => {
+                    setGenerated(false);
+                    change({ secret: event.target.value });
+                  }}
                 />
                 <div className="flex flex-wrap gap-2">
                   <Button
@@ -485,12 +489,22 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                       variant="outline"
                       size="sm"
                       className="ui-control-sm"
-                      onClick={() => change({ secret: password() })}
+                      onClick={() => {
+                        setShow(false);
+                        change({ secret: password() });
+                        setGenerated(true);
+                      }}
                     >
                       {items.generate}
                     </Button>
                   )}
                 </div>
+                {site && !draft.parents.length && generated && (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    Password generated. Save the login first. If you’re creating an account, choose Review sign-up while
+                    the page request is active.
+                  </p>
+                )}
               </>
             )}
           </>

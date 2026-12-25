@@ -65,6 +65,23 @@ and confirm separately. If the page changes or the fill request expires while yo
 still save the draft for its original site. Invoke Vault again to request a new fill.
 Locking clears unsaved drafts. A change of vault access cancels the editor.
 
+## Create an account on a website
+
+1. Open the sign-up page and leave its username and password fields empty. Choose Vault
+   from the toolbar and **Add login for this site**. Check the origin, destination and readers.
+2. Enter the username or email in Vault and choose **Generate password**. Choose **Save**.
+   Vault saves the login locally. The website has received nothing yet.
+3. Choose **Review sign-up** for the login just saved. Check the account and site again.
+   Choose **Fill sign-up form** only when the site should receive those details. Vault fills the
+   username and new password, repeating the password in the confirmation field if present.
+4. Check the form and submit it yourself. Saving a login does not create the account.
+   If the site declines registration, review the saved entry before using it again.
+
+The sign-up action is available only during the original request for the newly saved login.
+Editing it, changing access or leaving the original document can remove the action. A new
+request never resumes a previous sign-up. If the form is unsupported or the request expires,
+open **Logins** in Vault and finish manually. **Fill login** is for returning users.
+
 ## Update a saved login
 
 After changing a password on the website, open Vault from that site and choose the matching
@@ -121,9 +138,13 @@ Vault matches the exact HTTPS origin, including the effective port. A subdomain 
 Deleted items and conflicting versions do not appear. A request expires in two minutes. Locking the
 manager, dismissing the request or navigating, reloading or closing the target tab cancels it.
 
-The form must be in the top-level document, post to the same origin and have one visible, editable
-username or email input and one current-password input. Vault declines ambiguous forms, alternate
-submission destinations, embedded frames and multi-step logins. Use the manager directly for unsupported forms.
+The form must be in the top-level document and post to the same origin. The username or email
+and all password fields must be visible, editable, empty and able to accept the saved lengths.
+For a returning user, Vault expects one username or email and one current password. For sign-up,
+the site must mark the account with `autocomplete="username"` or `autocomplete="email"` and
+one or two password inputs with `autocomplete="new-password"`. Vault declines mixed current and
+new passwords, ambiguous forms, alternate submission destinations, embedded frames and multi-step logins.
+Use the manager directly for unsupported forms.
 
 The toolbar uses `activeTab` and `scripting` without persistent host permissions. The manager receives only
 a temporary target description. The action reuses a manager in the website's window or opens one there.

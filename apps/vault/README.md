@@ -36,6 +36,8 @@ to change only its saved password. For a personal login, **Use previous version*
 password from the immediately preceding version when the account and origin match.
 See [Update a saved login](AUTOFILL.md#update-a-saved-login) for recovery limits and
 [Fill a saved login in Chromium](AUTOFILL.md) for explicit website requests.
+When [creating an account](AUTOFILL.md#create-an-account-on-a-website), save the login and
+review the separate sign-up action before filling the new password and confirmation.
 
 ## Open Authenticator
 

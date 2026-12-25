@@ -57,6 +57,7 @@ export function savedLogins(state: State, site: string) {
           label,
           prefix,
           site,
+          initial: current.parents.length === 0,
           prior: current.parents.length === 1 ? current.parents[0] : undefined,
           recorded: current.moment?.recorded,
           revision: current.id,
