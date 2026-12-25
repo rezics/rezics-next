@@ -14,7 +14,7 @@ import { CollectionFilterFeedback, CollectionFilters } from './collection-filter
 import { PinControlView, usePinControlActions } from './pin-control';
 import { CurrentLibraryNavigation } from './library-nav';
 import { useCurrentLibraryNavigation } from './pins-current';
-import { FollowTargetControl } from './follow-target-control';
+import { CollectionFollow } from './collection-follow';
 import { CollectionReadActions, CollectionReadMembers, CollectionReadingTools } from './collection-reading';
 import { CollectionMembersStatus } from './collection-members-status';
 import { copyCollectionMemberReference } from './collection-member-details';
@@ -369,9 +369,10 @@ function DynamicCollectionPageLifetime({
                 }
               />
               {viewerId && viewerId === current.curatorAccountId ? null : (
-                <FollowTargetControl
-                  targetId={current.id}
-                  panelTarget={current.title}
+                <CollectionFollow
+                  id={current.id}
+                  title={current.title}
+                  returnTo={resultsHref}
                   following={current.following ?? null}
                 />
               )}

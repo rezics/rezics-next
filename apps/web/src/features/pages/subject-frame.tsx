@@ -1,3 +1,4 @@
+import { CollectionVisitLink } from './collection-visit-link';
 import { subjectBody } from './subject-read';
 import { subjectPageRealm } from './subject-page-summary';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
@@ -195,6 +196,7 @@ export function SubjectFrame({
     tabs: withCurrent(tabs, view),
   };
   const questions = activeTab === 'questions';
+  const collectionVisit = returnTo?.startsWith(`/${locale}/collections/`) ? returnTo : undefined;
   const toolsLabel = m.rw_subject_nav_tools({}, { locale: locale as never });
   return (
     <div
@@ -202,6 +204,7 @@ export function SubjectFrame({
       data-view-page={activeTab ?? view}
       className="group/frame @container relative min-w-0 border-b border-border pb-3"
     >
+      {collectionVisit ? <CollectionVisitLink href={collectionVisit} locale={locale} /> : null}
       <header data-slot="subject-header" className="flex min-h-11 min-w-0 items-center gap-[10px] pe-[52px]">
         <Cover
           subject={coverSubject(frame.id, title, frame.summary ?? undefined, frame.type)}
@@ -407,7 +410,7 @@ export function SubjectFrame({
         </div>
       </details>
       {navigation}
-      {returnTo ? (
+      {returnTo && !collectionVisit ? (
         <a
           href={returnTo}
           className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
