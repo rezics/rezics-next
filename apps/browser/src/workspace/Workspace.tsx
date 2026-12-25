@@ -34,6 +34,7 @@ import {
 } from 'lucide-react';
 import { address, protocols } from '../remote/catalog';
 import { Agents, useTasks } from './Agents';
+import { SiteBatch } from './SiteBatch';
 import { CommandBar, type Command } from './CommandBar';
 import { Dialog } from './common';
 import { Editors, type Editor } from './Editors';
@@ -79,7 +80,8 @@ function Resources({ items, edit, run }: { items: Item[]; edit: (editor: Editor)
       {items.map((item) => {
         const Icon = resourceIcon(item);
         const description = detail(item);
-        const label = item.kind === 'site' ? item.name + ' · ' + description : item.name;
+        const showDetail = item.kind !== 'site' || item.name !== description;
+        const label = item.kind === 'site' && showDetail ? item.name + ' · ' + description : item.name;
         return (
           <ListRow key={item.id}>
             <Button variant="ghost" className="row-main" onClick={() => run(() => openItem(item))}>
@@ -88,7 +90,9 @@ function Resources({ items, edit, run }: { items: Item[]; edit: (editor: Editor)
               </span>
               <span className="row-label">
                 <bdi className={isLocal(item) ? 'local-name' : undefined}>{item.name}</bdi>
-                <small className={item.kind === 'site' ? 'destination' : undefined}>{description}</small>
+                {showDetail && (
+                  <small className={item.kind === 'site' ? 'destination' : undefined}>{description}</small>
+                )}
               </span>
             </Button>
             <Button
@@ -435,6 +439,7 @@ export function Workspace({
             <section>
               <div className="section-head">
                 <h2>Pinned sites</h2>
+                <SiteBatch space={space} tabs={tabs.tabs} mode="open" />
               </div>
               {!sites.length ? (
                 <p className="empty">Use the star beside an open tab to keep it here.</p>
@@ -460,7 +465,10 @@ export function Workspace({
           <section>
             <div className="section-head">
               <h2>In this window</h2>
-              <small>{tabs.tabs.length} open</small>
+              <div className="actions">
+                <small>{tabs.tabs.length} open</small>
+                <SiteBatch space={space} tabs={tabs.tabs} mode="save" />
+              </div>
             </div>
             <Tabs
               ask={(source) => setSection({ question: '', source })}

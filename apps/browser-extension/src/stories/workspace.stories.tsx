@@ -18,7 +18,7 @@ function changes<T>() {
 
 // Only the preview frame gets this temporary window. Keep file pickers, permissions,
 // web search and the updater offline even when a reviewer leaves the Home section.
-function windowFixture(failOnce: boolean, receipt: (message: string) => void) {
+function windowFixture(failOnce: boolean, receipt: (message: string) => void, selection: boolean) {
   let library: Library = {
     current: 'personal',
     spaces: [
@@ -37,7 +37,30 @@ function windowFixture(failOnce: boolean, receipt: (message: string) => void) {
     { id: 1, title: 'Sign in to Studio', url: 'https://mail.example.invalid/sign-in', groupId: -1 },
     { id: 2, title: 'Summer catalogue', url: 'https://books.example.invalid/summer', groupId: -1 },
   ];
-  let next = 3;
+  if (selection) {
+    tabs.push(
+      {
+        id: 3,
+        title: 'Ferry timetable',
+        url: 'https://harbor.example.invalid/ferries?visit=morning#weekend',
+        groupId: -1,
+      },
+      {
+        id: 4,
+        title: 'Ferry timetable · evening',
+        url: 'https://harbor.example.invalid/ferries?visit=evening',
+        groupId: -1,
+      },
+      { id: 5, title: 'Settings', url: 'chrome://settings/', groupId: -1 },
+    );
+    library.spaces[0].items.push({
+      kind: 'site',
+      id: 'maps',
+      name: 'Route map',
+      url: 'https://harbor.example.invalid/map',
+    });
+  }
+  let next = tabs.length + 1;
   const onUpdated = changes<number>();
   const onChanged = changes<Record<string, { newValue: Library }>>();
   const unavailable = async () => {
@@ -72,9 +95,21 @@ function windowFixture(failOnce: boolean, receipt: (message: string) => void) {
       onUpdated,
       onRemoved: changes(),
       onDetached: changes(),
-      async create({ url }: { url: string }) {
+      async create({ url, active }: { url: string; active?: boolean }) {
         if (url === 'about:blank') return unavailable();
-        if (!url.startsWith('chrome-extension://')) return receipt('Open ' + url);
+        if (!url.startsWith('chrome-extension://')) {
+          if (active === false) {
+            if (failOnce) {
+              failOnce = false;
+              return unavailable();
+            }
+            const tab = { id: next++, title: new URL(url).host, url, groupId: -1 };
+            tabs.push(tab);
+            onUpdated.emit(tab.id);
+            return tab;
+          }
+          return receipt('Open ' + url);
+        }
         if (failOnce) {
           failOnce = false;
           throw Error('Vault could not open. Try again.');
@@ -138,11 +173,17 @@ function windowFixture(failOnce: boolean, receipt: (message: string) => void) {
 // Keep their window alive until those cleanups finish, even on an immediate remount.
 let reviseReadingList: (() => Promise<void>) | undefined;
 let restore: (() => void) | undefined;
-function WindowPreview({ retryVault = false }: { retryVault?: boolean }) {
+function WindowPreview({
+  retryFirstOpen = false,
+  selection = false,
+}: {
+  retryFirstOpen?: boolean;
+  selection?: boolean;
+}) {
   const record = useRecord();
   useEffect(() => {
     restore?.();
-    const close = windowFixture(retryVault, record);
+    const close = windowFixture(retryFirstOpen, record, selection);
     restore = close;
     return () =>
       queueMicrotask(() => {
@@ -150,7 +191,7 @@ function WindowPreview({ retryVault = false }: { retryVault?: boolean }) {
         close();
         restore = undefined;
       });
-  }, [record, retryVault]);
+  }, [record, retryFirstOpen, selection]);
   const { library, error } = useLibrary();
   if (!library) return error;
   const space = library.spaces.find((s) => s.id === library.current)!;
@@ -165,7 +206,7 @@ function WindowPreview({ retryVault = false }: { retryVault?: boolean }) {
 const meta = {
   title: 'Workspace/New tab',
   component: WindowPreview,
-  argTypes: { retryVault: { control: false } },
+  argTypes: { retryFirstOpen: { control: false }, selection: { control: false } },
   parameters: {
     docs: {
       description: {
@@ -190,7 +231,7 @@ export const ReturnToPasswords: Story = {
   },
 };
 export const RetryVault: Story = {
-  args: { retryVault: true },
+  args: { retryFirstOpen: true },
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(await canvas.findByRole('button', { name: 'Vault passwords' }));
     await canvas.findByText('Vault could not open. Try again.');
@@ -209,5 +250,30 @@ export const ChangedInAnotherTab: Story = {
     await form.findByText('Winter catalogue');
     await expect(name).toHaveValue('Summer picks');
     await expect(form.getByRole('button', { name: 'Save a copy' })).toBeEnabled();
+  },
+};
+
+export const SaveTabs: Story = {
+  args: { selection: true },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save tabs' }));
+    const review = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await userEvent.click(await review.findByRole('button', { name: 'Select all' }));
+    await expect(review.getAllByRole('checkbox')).toHaveLength(2);
+    await expect(review.getByRole('button', { name: 'Save links (2)' })).toBeEnabled();
+    await expect(review.queryByText(/visit=|#weekend|chrome:|books.example.invalid/)).toBeNull();
+  },
+};
+
+export const RetryOpeningSites: Story = {
+  args: { selection: true, retryFirstOpen: true },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Open sites' }));
+    const review = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await userEvent.click(await review.findByRole('button', { name: 'Select all' }));
+    await userEvent.click(await review.findByRole('button', { name: 'Open tabs (2)' }));
+    await expect(await review.findByText(/Some tabs could not open/)).toBeVisible();
+    await expect(review.getAllByRole('checkbox')).toHaveLength(1);
+    await expect(review.getByRole('button', { name: 'Open tabs (1)' })).toBeEnabled();
   },
 };
