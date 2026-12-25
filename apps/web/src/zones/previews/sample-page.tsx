@@ -5,7 +5,7 @@ import { ArrowLeft, BookOpen, Boxes, Gamepad2, ImageOff, LayoutGrid, UsersRound,
 import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { SecondaryNavigation } from '../../shell/secondary-navigation';
-import { ResourceMoreActions } from '../../report/content-actions';
+import { ZoneHeaderActions } from '../zone-header-actions';
 import { ZoneStatistic } from '../zone-statistic';
 import { sampleMenu, type SampleDestination, type SampleVisit } from './address';
 import { previewStatistic } from './catalogue-population';
@@ -42,12 +42,12 @@ export function SampleFrame({
   zone,
   page,
   visit,
-  follow,
+  followTargetId,
 }: {
   zone: SampleZone;
   page: SamplePage;
   visit: SampleVisit;
-  follow?: ReactNode;
+  followTargetId?: string | undefined;
 }) {
   const content = useRef<HTMLDivElement>(null);
   const search = visit.query.toString();
@@ -72,11 +72,11 @@ export function SampleFrame({
         actions={
           <>
             <ZoneStatistic statistic={previewStatistic(zone, visit)} />
-            {follow}
-            <ResourceMoreActions
-              target={{ kind: 'zone', id: zone.slug }}
-              canonicalHref={visit.href('')}
-              shareTitle={zone.name}
+            <ZoneHeaderActions
+              zoneId={zone.slug}
+              followTargetId={followTargetId}
+              name={zone.name}
+              home={visit.href('')}
             />
           </>
         }
