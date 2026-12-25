@@ -161,7 +161,7 @@ function metaFromRow(
   scoreFormat: AniListScoreFormat | null = null,
 ): AniListRowMeta {
   const review = previous?.reviewInvalidated ? null : row.review;
-  const observation = review?.observation ?? row.proposal;
+  const observation = previous?.reviewInvalidated ? null : (review?.observation ?? row.proposal);
   const match = review?.match.state ?? row.match.state;
   const status = aniListStatusOf(row.source.evidence);
   return {
@@ -203,7 +203,11 @@ function metaFromRow(
     applyStatus: previous?.applyStatus ?? review?.input.fields.includes('status') ?? true,
     started: row.started || previous?.started === true,
     outcome: row.outcome ?? previous?.outcome ?? null,
-    currentScore: Object.hasOwn(row, 'currentScore') ? row.currentScore : (previous?.currentScore ?? null),
+    currentScore: previous?.reviewInvalidated
+      ? previous.currentScore
+      : Object.hasOwn(row, 'currentScore')
+        ? row.currentScore
+        : (previous?.currentScore ?? null),
     reviewInvalidated: previous?.reviewInvalidated ?? false,
     scoreSource: scoreSourceMeta(row, scoreFormat) ?? previous?.scoreSource ?? null,
     scoreAction: previous?.reviewInvalidated
@@ -471,7 +475,11 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
     scoreFormat = current.header.scoreFormat;
     completeness = current.completeness;
     count = current.header.count || count;
-    for (const row of current.rows) meta.set(row.ordinal, metaFromRow(row, meta.get(row.ordinal), scoreFormat));
+    for (const row of current.rows) {
+      const previous = meta.get(row.ordinal);
+      if (previous?.reviewInvalidated) row.review = null;
+      meta.set(row.ordinal, metaFromRow(row, previous, scoreFormat));
+    }
     pageRequest = null;
     if (cancelled) coordinates.retire();
     else coordinates.observe(cursor);
@@ -698,7 +706,7 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
       scoreAction: response.review.input.score?.action ?? 'keep',
       scoreUnits: response.review.input.score?.action === 'vote' ? response.review.input.score.units : null,
       scoreReview: scoreReviewMeta(row),
-      currentScore: Object.hasOwn(row, 'currentScore') ? row.currentScore : (current?.currentScore ?? null),
+      currentScore: current?.currentScore ?? null,
       nativeVoteConsent: null,
       outcome: null,
     });
@@ -709,6 +717,7 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
   function choose(
     ordinal: number,
     choice: {
+      target?: string | null;
       skip?: boolean;
       replace?: boolean;
       applyStatus?: boolean;
@@ -718,11 +727,18 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
   ): AniListJourneySnapshot {
     const current = meta.get(ordinal);
     if (!current || stage === 'applying' || current.started || heldUnknown()) return snapshot();
+    const targetChanged = choice.target !== undefined && choice.target !== current.target;
+    if (targetChanged) {
+      current.target = choice.target ?? null;
+      current.current = null;
+      current.currentScore = null;
+      current.proposedState = null;
+    }
     const before = [current.skip, current.replace, current.applyStatus, current.scoreAction, current.scoreUnits];
     current.skip = choice.skip ?? current.skip;
-    current.replace = current.skip ? false : (choice.replace ?? current.replace);
+    current.replace = targetChanged || current.skip ? false : (choice.replace ?? current.replace);
     current.applyStatus = current.skip ? false : (choice.applyStatus ?? current.applyStatus);
-    current.scoreAction = current.skip ? 'keep' : (choice.scoreAction ?? current.scoreAction);
+    current.scoreAction = targetChanged || current.skip ? 'keep' : (choice.scoreAction ?? current.scoreAction);
     current.scoreUnits =
       current.scoreAction === 'vote'
         ? choice.scoreUnits === undefined
@@ -730,7 +746,7 @@ export function createAniListJourney(input: { port: AniListImportPort; visit: An
           : choice.scoreUnits
         : null;
     const after = [current.skip, current.replace, current.applyStatus, current.scoreAction, current.scoreUnits];
-    if (before.some((value, index) => value !== after[index])) {
+    if (targetChanged || before.some((value, index) => value !== after[index])) {
       current.reviewId = null;
       current.scoreReview = null;
       current.nativeVoteConsent = null;

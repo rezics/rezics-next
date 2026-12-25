@@ -540,7 +540,7 @@ function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter
 
 function anchor(page: Page, action: Action) {
   const label = action === 'previous' || action === 'old-previous' || action === 'saved-previous' ? 'Previous chapter' : 'Next chapter';
-  return page.locator('a:has(.book-step-label)').filter({ hasText: label });
+  return page.getByRole('navigation', { name: 'Chapter navigation' }).getByRole('link', { name: new RegExp('^' + label) });
 }
 
 const article = (page: Page) => page.locator('article.book-reading-display');

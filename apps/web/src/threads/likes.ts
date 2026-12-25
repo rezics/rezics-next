@@ -1,6 +1,8 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { savedSubjects } from '../favorites/subject';
+import type { LibrarySubject } from '../library/reads';
 import { kernelClient } from '../kernel/client';
 import type { RecordAudience } from '../library/record-audience';
 import type { SessionEnv } from '../session/client';
@@ -12,6 +14,7 @@ export type LikeEntry = {
   targetKind: LikeTarget['kind'];
   threadId: string | null;
   title: string | null;
+  subject?: LibrarySubject;
   audience: RecordAudience;
 };
 export type LikePage = { entries: LikeEntry[]; nextCursor: string | null };
@@ -87,6 +90,17 @@ export const readLikes = createServerFn({ method: 'GET' })
       )
     )
       throw new Error('Like list unavailable');
+    // Point reads recheck the audience only. Only a displayed list needs a preview batch.
+    if (query.targetId) return page;
+    const subjects = await savedSubjects(
+      page.entries.flatMap((row) => (row.targetKind === 'subject' ? [row.targetId] : [])),
+      request.signal,
+      headers.authorization,
+    );
+    for (const row of page.entries) {
+      const source = row.targetKind === 'subject' && subjects.get(row.targetId);
+      if (source) row.subject = source;
+    }
     return page;
   });
 

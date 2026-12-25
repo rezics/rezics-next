@@ -107,3 +107,46 @@
     font-size: 15px;
   }
 }
+
+.catalogue-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin-top: 16px;
+}
+
+.catalogue-filter input {
+  width: min(100%, 28rem);
+  min-height: 44px;
+  padding-inline: 12px;
+  color: inherit;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 50%, transparent);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.catalogue-filter input::placeholder {
+  color: color-mix(in srgb, currentColor 75%, transparent);
+}
+
+.catalogue-examples nav[hidden],
+.catalogue-examples nav > div[hidden],
+.catalogue-examples nav > div a[hidden],
+.catalogue-examples:has(output:not(:empty)) > h2,
+.catalogue-examples .catalogue-filter output:empty,
+.catalogue-examples:has(output:not(:empty)) > p {
+  display: none;
+}
+
+/* Keep remaining links under the appropriate column when filtering. */
+@container (width >= 680px) {
+  .catalogue-row a:nth-of-type(2) {
+    grid-column: 3;
+  }
+
+  .catalogue-row .catalogue-guide {
+    grid-column: 4;
+  }
+}

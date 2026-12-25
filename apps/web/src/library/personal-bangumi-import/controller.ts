@@ -72,19 +72,21 @@ function defaultChoice(): { state: BangumiApplyState; skip: boolean } {
 
 function metaFromRow(row: BangumiRow, previous?: BangumiRowMeta): BangumiRowMeta {
   const review = row.review;
-  const reviewReplaced = review?.token !== previous?.reviewToken;
+
+  const sameTarget = !review || review.target === previous?.target;
+  const reviewReplaced = !sameTarget || review?.token !== previous?.reviewToken;
   return {
     ordinal: row.ordinal,
     title: bangumiTitle(row.evidence.source, untitled),
     medium: row.evidence.medium,
     stateRole: row.evidence.stateRole,
     match: review?.match ?? previous?.match ?? null,
-    target: review?.target ?? previous?.target ?? null,
-    proposedState: review?.proposedState ?? previous?.proposedState ?? null,
-    current: review?.current ?? previous?.current ?? null,
+    target: review ? review.target : (previous?.target ?? null),
+    proposedState: review ? review.proposedState : (previous?.proposedState ?? null),
+    current: review ? review.current : (previous?.current ?? null),
     conflict: review?.conflict ?? previous?.conflict ?? false,
     reviewToken: review?.token ?? null,
-    choice: previous?.choice ?? defaultChoice(),
+    choice: sameTarget ? (previous?.choice ?? defaultChoice()) : defaultChoice(),
     scoreReview: review?.score ?? null,
     scoreConsent: reviewReplaced ? false : (previous?.scoreConsent ?? false),
     outcome: row.outcome ?? previous?.outcome ?? null,
@@ -469,6 +471,7 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
             outcome: null,
           },
         )),
+      choice: current?.target === response.review.target ? current.choice : defaultChoice(),
       match: response.review.match,
       target: response.review.target,
       proposedState: response.review.proposedState,
@@ -491,10 +494,11 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
   ): BangumiJourneySnapshot {
     const current = meta.get(ordinal);
     if (!current || stage === 'applying' || unknown) return snapshot();
-    const state = choice.state ?? current.choice.state;
+    const changedTarget = 'target' in choice && (choice.target ?? null) !== current.target;
+    const state = changedTarget ? 'preserve' : (choice.state ?? current.choice.state);
     const skip = choice.skip ?? current.choice.skip;
     const target = 'target' in choice ? (choice.target ?? null) : current.target;
-    if (target !== current.target) {
+    if (changedTarget) {
       retireReview(ordinal);
       current.target = target;
       current.match = null;

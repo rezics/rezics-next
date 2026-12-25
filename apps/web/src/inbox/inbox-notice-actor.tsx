@@ -1,4 +1,6 @@
-import { Avatar, AvatarFallback } from '@rezics/ui/shadcn/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
+import { coverSrc } from '../media/cover-src';
+import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { Bell, Flag, Gavel, MapPin, MessageCircleReply } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import type { ResolvedInboxPage } from './inbox-read';
@@ -57,22 +59,32 @@ export function inboxNoticeActorPresentation(
 
 export function InboxNoticeActorVisual({
   presentation,
-  size,
   avatarClassName,
   fallbackClassName,
   notice,
 }: {
   presentation: InboxNoticeActorPresentation;
-  size: 'sm' | 'default';
   avatarClassName?: string;
   fallbackClassName?: string;
-  notice: Pick<ResolvedInboxPage['items'][number], 'watch' | 'kind' | 'reportId'>;
+  notice: Pick<ResolvedInboxPage['items'][number], 'watch' | 'kind' | 'reportId' | 'actor'>;
 }) {
-  if (presentation.hasAvatar)
+  const avatar =
+    notice.actor?.state === 'available' && notice.actor.accountId === presentation.actorId ? notice.actor.avatar : null;
+  const variant = avatar?.variants.find((item) => item.format === 'webp' && item.width >= 48) ?? avatar?.variants[0];
+  if (avatar && variant)
     return (
-      <Avatar aria-hidden="true" size={size} className={avatarClassName}>
+      <Avatar aria-hidden="true" size="default" className={avatarClassName}>
+        <AvatarImage src={coverSrc(avatar.media, variant.format, variant.width)} alt="" loading="lazy" />
         <AvatarFallback>{presentation.initials}</AvatarFallback>
       </Avatar>
+    );
+  if (presentation.hasAvatar)
+    return (
+      <span className={avatarClassName}>
+        <AccountAvatar accountId={presentation.actorId} size="default">
+          {presentation.initials}
+        </AccountAvatar>
+      </span>
     );
   const iconKind = notice.reportId ? 'report_outcome' : notice.kind;
   const Icon =

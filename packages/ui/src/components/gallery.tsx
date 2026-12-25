@@ -233,7 +233,7 @@ export function Gallery({
             <label htmlFor={selectId} className="flex flex-wrap justify-between gap-1 text-sm font-medium">
               {messages.choose}
               {browse && (
-                <span dir="ltr" className="text-muted-foreground tabular-nums">
+                <span aria-hidden dir="ltr" className="text-muted-foreground tabular-nums">
                   {index + 1} / {count}
                 </span>
               )}

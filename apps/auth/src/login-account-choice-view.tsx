@@ -5,7 +5,7 @@ import { authDeparturePanelClass } from './auth-departure-content';
 import type { AccountAction, savedAccounts } from './browser-accounts';
 import { useState, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { AuthButton as Button } from './button';
-import { SignInIdentity } from './sign-in-identity';
+import { SignInIdentity, signInLabel } from './sign-in-identity';
 import { ErrorAlert } from './alert';
 import { AuthActions, AuthNotice, AuthTaskSection } from './auth-task-view';
 import { m } from './paraglide/messages.js';
@@ -61,7 +61,7 @@ export function LoginAccountChoiceView({
   }, [choice]);
   const viewer =
     choice.kind === 'ready' && choice.mode === 'current' && choice.page.viewer.kind === 'signed-in'
-      ? choice.page.viewer
+      ? { ...choice.page.viewer, profile: saved?.profile }
       : null;
   const review =
     choice.kind !== 'loading' && choice.kind !== 'unavailable' ? (
@@ -151,17 +151,17 @@ export function LoginAccountChoiceView({
         </AuthActions>
       ) : (
         viewer && (
-          <div className="grid gap-4 rounded-2xl bg-muted/60 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+          <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-muted/60 px-2 py-3 sm:px-4">
             <div
               id="login-current"
               ref={current}
               tabIndex={-1}
-              className="min-w-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              className="min-w-0 grow-[999] rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
               <SignInIdentity current account={viewer} />
             </div>
             {allowContinue && loginCanContinue(choice) && (
-              <Button size="lg" disabled={pending} onClick={onContinue}>
+              <Button className="grow" size="lg" disabled={pending} onClick={onContinue}>
                 {m.auth_login_continue()} <ArrowRight aria-hidden="true" />
               </Button>
             )}
@@ -204,6 +204,7 @@ function BrowserChoices({
   const peers = [...others, ...(current ? [current] : [])].map((row) => row.account_id);
   const target = others.find((row) => row.id === forget);
   const canAdd = !!saved?.current && others.length < 4;
+  const switchLabel = canAdd ? m.auth_login_add_account() : m.auth_login_switch_account();
   const manageButton = (
     <Button
       variant="ghost"
@@ -227,17 +228,17 @@ function BrowserChoices({
       {others.length > 0 && (
         <div className="grid min-w-0">
           {others.map((other) =>
-            manage || !other.email ? (
+            manage || (!other.email && !other.profile?.preferred_username) ? (
               <div
                 key={other.id}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b px-2 py-3 last:border-0 sm:px-4"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b px-2 py-2.5 last:border-0 sm:px-4"
               >
                 <SignInIdentity account={other} peers={peers} />
                 {manage ? (
                   <Button
                     variant="outline"
                     disabled={pending}
-                    aria-label={m.auth_security_sign_out() + ' ' + (other.email ?? other.account_id)}
+                    aria-label={m.auth_security_sign_out() + ' ' + signInLabel(other)}
                     onClick={(event) => {
                       cancelTarget.current = event.currentTarget;
                       setForget(other.id);
@@ -249,7 +250,7 @@ function BrowserChoices({
                   <Button
                     variant="outline"
                     disabled={pending}
-                    aria-label={m.auth_login_switch_saved() + ' ' + other.account_id}
+                    aria-label={m.auth_login_switch_saved() + ' ' + signInLabel(other)}
                     onClick={() => onSaved('select', other.id)}
                   >
                     {m.auth_login_switch_saved()}
@@ -260,8 +261,8 @@ function BrowserChoices({
               <Button
                 key={other.id}
                 variant="ghost"
-                aria-label={other.email}
-                className="h-auto rounded-none border-0 border-b border-border px-2 py-3 last:border-0 sm:px-4 [&>span]:w-full"
+                aria-label={signInLabel(other)}
+                className="h-auto rounded-none border-0 border-b border-border px-2 py-2.5 last:border-0 sm:px-4 [&>span]:w-full"
                 disabled={pending}
                 onClick={() => onSaved('select', other.id)}
               >
@@ -299,9 +300,14 @@ function BrowserChoices({
         !manage &&
         (saved?.current || failed ? (
           <Dialog>
-            <DialogTrigger render={<Button variant="outline" size="lg" disabled={pending} />}>
-              <span className="flex items-center justify-center gap-2">
-                <UserRoundPlus aria-hidden="true" /> {m.auth_login_switch_account()}
+            <DialogTrigger
+              render={<Button variant="ghost" size="lg" disabled={pending} className="justify-start px-2 sm:px-4" />}
+            >
+              <span className="flex items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-muted">
+                  <UserRoundPlus aria-hidden="true" className="size-5" />
+                </span>{' '}
+                {switchLabel}
               </span>
             </DialogTrigger>
             <DialogContent initialFocus={switchTitle} className={authDeparturePanelClass} showCloseButton={false}>
@@ -311,21 +317,21 @@ function BrowserChoices({
               <SignInIdentity current account={current} peers={peers} />
               {!failed && (
                 <div className="grid gap-2 border-t pt-4">
-                  {canAdd && (
-                    <Button variant="outline" disabled={pending} size="lg" onClick={() => onSaved('add')}>
-                      {m.auth_login_add_account()}
-                    </Button>
-                  )}
                   <p className="text-sm text-muted-foreground">
                     {canAdd ? m.auth_login_add_help() : m.auth_login_saved_full()}
                   </p>
+                  {canAdd && (
+                    <Button disabled={pending} size="lg" onClick={() => onSaved('add')}>
+                      {m.auth_login_add_account()}
+                    </Button>
+                  )}
                 </div>
               )}
               <div className="grid gap-2 border-t pt-4">
+                <p className="text-sm text-muted-foreground">{m.auth_login_replace_help()}</p>
                 <Button variant="outline" disabled={pending} size="lg" onClick={onSwitch}>
                   {m.auth_login_replace()}
                 </Button>
-                <p className="text-sm text-muted-foreground">{m.auth_login_replace_help()}</p>
               </div>
               <DialogClose render={<Button variant="ghost" />}>{m.auth_inventory_cancel()}</DialogClose>
             </DialogContent>
@@ -333,7 +339,7 @@ function BrowserChoices({
         ) : (
           <Button variant="outline" size="lg" disabled={pending || loading} onClick={onSwitch}>
             <span className="flex items-center justify-center gap-2">
-              <UserRoundPlus aria-hidden="true" /> {m.auth_login_switch_account()}
+              <UserRoundPlus aria-hidden="true" /> {switchLabel}
             </span>
           </Button>
         ))}

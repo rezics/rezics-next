@@ -6,7 +6,7 @@ import type { AniListRow, AniListLabelSelection, AniListLabelTargetsResult, AniL
 import { ImportAction, ImportCheck } from '../../features/import-review/controls';
 import { ImportTargetById } from '../personal-list-import/target-by-id';
 import { SUBJECT_ID } from './contract';
-import { ImportDetails } from '../personal-list-import/presentation';
+import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { AniListLabelResult } from './results';
 import { Input } from '@rezics/ui/shadcn/input';
 
@@ -143,7 +143,7 @@ export function AniListLabelAdoption({
       <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
         <div className="min-w-0 space-y-4">
           <section className="min-w-0 space-y-2" data-anilist-label-subject>
-            <h5 className="font-medium">{m.library_import_target()}</h5>
+            <ImportTarget target={labels.subjectId} />
             <ImportTargetById
               help={m.library_anilist_target_help()}
               label={m.library_anilist_target_id()}
@@ -310,9 +310,12 @@ export function AniListLabelAdoption({
       {reviewed ? (
         <section className="min-w-0 space-y-3" data-anilist-label-review={reviewed.id}>
           <h4 className="font-medium">{m.library_anilist_labels_reviewed()}</h4>
-          <p>
-            {reviewed.subjectId} · {reviewed.id}
-          </p>
+          <ImportTarget target={reviewed.subjectId} />
+          <ImportDetails>
+            <p>
+              {reviewed.subjectId} · {reviewed.id}
+            </p>
+          </ImportDetails>
           <ol className="space-y-2">
             {reviewed.items.map((item) => (
               <li key={item.key}>

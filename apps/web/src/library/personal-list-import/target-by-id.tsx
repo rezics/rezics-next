@@ -24,6 +24,7 @@ export function ImportTargetById({
   inputMarker: `data-${string}`;
 }) {
   const id = useId();
+  const [searchVersion, resetSearch] = useState(0);
   const [typed, setTyped] = useState(value ?? '');
   const [picked, setPicked] = useState<EntityPickerSubject | null>(null);
 
@@ -39,6 +40,7 @@ export function ImportTargetById({
         {help}
       </p>
       <CopyEditionPicker
+        key={searchVersion}
         label={m.library_import_target()}
         value={picked}
         disabled={disabled}
@@ -60,6 +62,7 @@ export function ImportTargetById({
             value={typed}
             disabled={disabled}
             onChange={(event) => {
+              if (picked || !typed) resetSearch((version) => version + 1);
               setPicked(null);
               assign(event.target.value);
             }}

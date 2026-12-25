@@ -117,7 +117,7 @@ function HarborLightsDemo({ initial }: DemoProps) {
         <NarrataMap
           {...map}
           label={mapTitle}
-          scope={JSON.stringify([scope, chapter])}
+          scope={JSON.stringify(scope)}
           labels={labels}
           onBack={scope.kind === 'group' || scope.kind === 'section' ? back : undefined}
           onDrillDown={({ enter }) => {
@@ -147,11 +147,13 @@ function HarborLightsDemo({ initial }: DemoProps) {
         </a>
       </nav>
       {chapterDetails && (
-        <article
-          id={openChapter ? `chapter-${chapter}` : undefined}
-          className="grid max-w-3xl gap-2 rounded-xl border bg-card p-4 sm:p-5"
-        >
-          <h2 ref={chapterHeading} tabIndex={-1} className="font-serif text-xl font-medium focus-visible:outline-none">
+        <article className="grid max-w-3xl gap-2 rounded-xl border bg-card p-4 sm:p-5">
+          <h2
+            id={openChapter ? `chapter-${chapter}` : undefined}
+            ref={chapterHeading}
+            tabIndex={-1}
+            className="font-serif text-xl font-medium focus-visible:outline-none"
+          >
             {chapterDetails.title}
           </h2>
           <p className="max-w-prose text-sm leading-relaxed">{chapterDetails.excerpt}</p>
@@ -251,11 +253,10 @@ export const SavedRouteWalk: Story = {
     await expect(link).toHaveAttribute('href', '#chapter-storm-1-1-1');
     const window = canvasElement.ownerDocument.defaultView!;
     const previous = window.location.href;
-    window.history.replaceState(null, '', '#chapter-storm-1-1-1');
-    window.dispatchEvent(new Event('hashchange'));
     try {
+      await userEvent.click(link);
       await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
-      await expect(canvas.getByText(/The keeper presses a blue ledger into your hands/)).toBeVisible();
+      await waitFor(() => expect(canvas.getByRole('heading', { name: stormKeeperTitle[0] })).toHaveFocus());
     } finally {
       window.history.replaceState(null, '', previous);
       window.dispatchEvent(new Event('hashchange'));

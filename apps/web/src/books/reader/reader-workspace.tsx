@@ -17,7 +17,6 @@ type ReaderWorkspaceProps = {
   children: ReactNode;
   busy: boolean;
   locale: string;
-  readingMode: 'pinned' | 'flow';
   mobileToolsHidden: boolean;
 };
 
@@ -49,7 +48,6 @@ export function ReaderWorkspace({
   children,
   busy,
   locale,
-  readingMode,
   mobileToolsHidden,
 }: ReaderWorkspaceProps) {
   const titleNoteId = titleNote ? `${headingId}-note` : undefined;
@@ -77,10 +75,9 @@ export function ReaderWorkspace({
       ref={rootRef}
       aria-labelledby={headingId}
       aria-busy={busy}
-      className={`mx-auto grid w-full min-w-0 max-w-[68rem] grid-cols-1 gap-2 pb-[max(2rem,env(safe-area-inset-bottom))] sm:gap-3 sm:px-5 ${chapter ? 'px-5 pt-[env(safe-area-inset-top)] [--bottom-nav-height:0px] [--shell-header-height:0px]' : 'pt-3 sm:pt-5'}`}
+      className={`mx-auto grid w-full min-w-0 max-w-[68rem] grid-cols-1 gap-2 sm:gap-3 sm:px-5 ${chapter ? 'min-h-dvh grid-rows-[auto_auto_1fr] px-5 pt-[env(safe-area-inset-top)] [--bottom-nav-height:0px] [--shell-header-height:0px]' : 'pt-3 pb-[max(2rem,env(safe-area-inset-bottom))] sm:pt-5'}`}
       lang={locale}
       data-slot="hosted-book-reader"
-      data-reading-mode={readingMode}
       data-mobile-tools={mobileToolsHidden ? 'hidden' : 'visible'}
     >
       {chapter && position}
@@ -118,7 +115,10 @@ export function ReaderWorkspace({
       </header>
       {controls}
       {!chapter && position}
-      <div className="grid min-w-0 grid-cols-1 gap-4 sm:gap-6" data-slot="reading-content">
+      <div
+        className={`min-w-0 gap-4 sm:gap-6 ${chapter ? 'flex flex-col' : 'grid grid-cols-1'}`}
+        data-slot="reading-content"
+      >
         {children}
       </div>
     </section>

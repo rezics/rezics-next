@@ -43,17 +43,18 @@ function currentReader(): Reader {
   return { locale: getLocale(), expectedReader: session?.state === 'signed-in' ? (session.subject ?? null) : null };
 }
 
+// A Kernel route proxy accepts arbitrary properties, including "then". Keep the proxy out of promise resolution.
 async function previewClient({ locale, expectedReader }: Reader) {
   const { kernelClient, prepareSession, viewerCredential } = await import('../kernel/client');
   setResponseHeader('cache-control', 'private, no-store');
-  if (expectedReader === null) return kernelClient(locale);
+  if (expectedReader === null) return { client: kernelClient(locale) };
   const { env } = await import('cloudflare:workers');
   const { sessionSubject } = await import('../session/request');
   const request = getRequest();
   await prepareSession(request, env);
   const authorization = viewerCredential(request);
   if (!authorization || sessionSubject(request) !== expectedReader) throw new Error('Preview reader changed');
-  return kernelClient(locale, authorization);
+  return { client: kernelClient(locale, authorization) };
 }
 
 const readPreviews = createServerFn({ method: 'GET', strict: false })
@@ -69,7 +70,7 @@ const readPreviews = createServerFn({ method: 'GET', strict: false })
     return input;
   })
   .handler(async ({ data }): Promise<PreviewEntry[]> => {
-    const client = await previewClient(data);
+    const { client } = await previewClient(data);
     const page = await client.subjects.previews.get({
       query: { ids: data.ids.join(',') },
       fetch: { cache: 'no-store' },
@@ -100,7 +101,7 @@ const readCharacters = createServerFn({ method: 'GET', strict: false })
     return input;
   })
   .handler(async ({ data }): Promise<CharacterPage> => {
-    const client = await previewClient(data);
+    const { client } = await previewClient(data);
     const page = await client.subjects({ id: data.id }).relations.get({
       query: {
         property: 'schema:character',

@@ -1,6 +1,15 @@
-import type { FavoritePageKey, FavoriteSort } from '@rezics/client';
+import type { LibrarySubject } from '../library/reads';
+import type {
+  FavoritePageKey,
+  FavoriteSort,
+  FavoriteEntry as NativeEntry,
+  FavoritePage as NativePage,
+} from '@rezics/client';
 
-export type { FavoriteEntry, FavoritePageKey, FavoritePage, FavoriteSort, FavoriteStates } from '@rezics/client';
+export type { FavoritePageKey, FavoriteSort, FavoriteStates } from '@rezics/client';
+export type FavoriteTarget = NonNullable<NativeEntry['target']> & { subject?: LibrarySubject | undefined };
+export type FavoriteEntry = Omit<NativeEntry, 'target'> & { target: FavoriteTarget | null };
+export type FavoritePage = Omit<NativePage, 'entries'> & { entries: FavoriteEntry[] };
 
 export const favoriteBatchLimit = 40;
 export const favoriteNoteLimit = 1_000;

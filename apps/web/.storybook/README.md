@@ -119,7 +119,9 @@ in the application.
 ## Sidebar organization
 
 Web starts with its product areas folded. Keep new area IDs in [collapsedRoots](manager.ts).
-Overview pairs each starting point with a task you can try. Open an example with Enter. The link carries
+Overview pairs each starting point with a task you can try. **Filter examples** matches words in the
+guide’s group and link labels. Press Tab to reach the first match, then Enter to open it. Use
+**Find components** in the sidebar to search the full catalogue. The link carries
 the current toolbar choices into the composed story. Back returns through the visit to Overview.
 Child guides link to standalone examples in a new tab. The shared
 [catalogue links](../../../scripts/storybook/overview-links.ts) handler forwards the current toolbar

@@ -627,7 +627,11 @@ function LoginForm({
     choice.page.chooser &&
     !choice.page.continuation.requires_sign_in &&
     (choice.mode === 'current' || choice.page.viewer.kind === 'signed-out');
-  const choosing = !stepUp && !challenge && (loginCanContinue(choice) || (!!showSaved && !!saved?.others.length));
+  const choosing =
+    !stepUp &&
+    !challenge &&
+    (loginCanContinue(choice) ||
+      (!!showSaved && choice.kind === 'ready' && choice.observation === 'initial' && !!saved?.others.length));
   const recoveryLink = <RecoveryLink query={query} />;
   return renderPage(
     <>

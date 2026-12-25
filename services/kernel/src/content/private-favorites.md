@@ -14,6 +14,15 @@ fresh first page. A saved discussion and a post in it remain separate destinatio
 topic rows in the [December 12 directory review](../../../../ref/web/reference-structure.md#outside-references),
 lead with the destination, keep the save time beside it and put private notes and actions underneath.
 Group date sorts by UTC save day within the page. Preserve manual rank even when neighboring dates differ.
+When two different targets have the same name, carry a distinct save time into the owner’s edit control.
+Use a short source reference when that time is unavailable or ambiguous. Multiple copies of one source
+keep the same identity and use their destinations to distinguish them. Never put a note in a public label.
+
+Once Content has disclosed a page, Web may request its Subject previews in one bounded batch with the
+same reader. Public records use an anonymous preview read. Show the shared cover and localized type only
+on exact matches. Missing previews and redirects leave the disclosed link intact. A withheld target has
+no preview. When returning from management, restore the selected source or destination after rereading
+the owner page. Keep the management cursor in memory for that history entry and reader only.
 
 Use the header to filter this page by disclosed title or private note. Keep kind and order beside the list.
 Match private notes even when the source is withheld. Disable the scoped field and switch while editing a

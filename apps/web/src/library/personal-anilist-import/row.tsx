@@ -10,7 +10,6 @@ import {
   aniListMatchLabel,
   aniListMediaLabel,
   aniListMediaType,
-  aniListNeedsReplace,
   aniListTitle,
   aniListValidityLabel,
 } from './meaning';
@@ -110,13 +109,16 @@ export function AniListRowReview({
   const base = useId();
   const [draft, setDraft] = useState<RowDraft>(() => draftFromMeta(row, meta));
   const match = row.review?.match.state ?? row.match.state ?? meta?.match ?? null;
-  const canTarget = aniListCanChooseTarget(match) && !draft.skip;
+  const canTarget = (aniListCanChooseTarget(match) || aniListCanChooseTarget(row.match.state)) && !draft.skip;
   const title = aniListTitle(row.source.evidence, m.library_anilist_untitled());
   const reviewed = !!(row.review || meta?.reviewId);
-  const replaceable = aniListNeedsReplace(row) || !!meta?.current || meta?.scoreReview?.currentVote === 'present';
+  const current = meta ? meta.current : row.proposal?.current;
+  const proposed = meta ? meta.proposedState : row.proposal?.proposedState;
+  const replaceable = !!current || meta?.scoreReview?.currentVote === 'present';
+  const pendingTarget = !reviewed && !current && !proposed;
   const started = row.started || meta?.started === true;
   const mediaType = aniListMediaType(row.source.evidence);
-  const readback = currentReadback(Object.hasOwn(row, 'currentScore') ? row.currentScore : meta?.currentScore);
+  const readback = currentReadback(meta ? meta.currentScore : row.currentScore);
   function update(next: RowDraft) {
     setDraft(next);
     onChoose(next);
@@ -132,7 +134,8 @@ export function AniListRowReview({
         <div className="min-w-0 space-y-1">
           <h3 className="h-auto text-lg font-semibold [overflow-wrap:anywhere]">{title}</h3>
           <p className="text-sm text-muted-foreground">
-            {aniListMediaLabel(mediaType)} · {aniListMatchLabel(match, draft.skip)}
+            {aniListMediaLabel(mediaType)}
+            {pendingTarget && draft.target ? null : ' · ' + aniListMatchLabel(match, draft.skip)}
           </p>
         </div>
         <div className="min-w-0">
@@ -140,40 +143,37 @@ export function AniListRowReview({
         </div>
       </header>
       <ImportChoice title={m.library_import_state()}>
-        {row.proposal?.current || meta?.current ? (
-          <p>
-            {m.library_anilist_current({
-              state: (row.proposal?.current ?? meta?.current)!.state,
-              revision: (row.proposal?.current ?? meta?.current)!.revision,
-            })}
-          </p>
+        {pendingTarget || !draft.target ? (
+          draft.target ? (
+            <p role="status">{m.library_mal_review_unsaved()}</p>
+          ) : null
         ) : (
-          <p>{m.library_anilist_absence()}</p>
+          <>
+            {current ? (
+              <p>
+                {m.library_anilist_current({
+                  state: current.state,
+                  revision: current.revision,
+                })}
+              </p>
+            ) : (
+              <p>{m.library_anilist_absence()}</p>
+            )}
+            {proposed ? (
+              <p>{m.library_anilist_proposed({ state: proposed })}</p>
+            ) : meta?.repeating ? (
+              <p>{m.library_anilist_repeating_status()}</p>
+            ) : (
+              <p>{m.library_anilist_unsupported_status()}</p>
+            )}
+            {replaceable ? <p>{m.library_anilist_conflict_entry()}</p> : null}
+            {!aniListHasAdmittedStatus(row) ? <p>{m.library_anilist_empty_fields()}</p> : null}
+            {meta?.target && row.review?.input.subjectId && meta.target !== row.review.input.subjectId ? (
+              <p>{m.library_anilist_changed_target()}</p>
+            ) : null}
+          </>
         )}
-        {(row.proposal?.proposedState ?? meta?.proposedState) ? (
-          <p>{m.library_anilist_proposed({ state: (row.proposal?.proposedState ?? meta?.proposedState)! })}</p>
-        ) : meta?.repeating ? (
-          <p>{m.library_anilist_repeating_status()}</p>
-        ) : (
-          <p>{m.library_anilist_unsupported_status()}</p>
-        )}
-        {replaceable ? <p>{m.library_anilist_conflict_entry()}</p> : null}
-        {!aniListHasAdmittedStatus(row) ? <p>{m.library_anilist_empty_fields()}</p> : null}
-        {meta?.target && row.review?.input.subjectId && meta.target !== row.review.input.subjectId ? (
-          <p>{m.library_anilist_changed_target()}</p>
-        ) : null}
         {started ? <p>{m.library_anilist_started_locked()}</p> : null}
-        {canTarget && !started ? (
-          <ImportTargetById
-            help={m.library_anilist_target_help()}
-            label={m.library_anilist_target_id()}
-            validId={SUBJECT_ID}
-            inputMarker="data-anilist-target"
-            disabled={busy}
-            value={draft.target}
-            onChange={(target) => update({ ...draft, target })}
-          />
-        ) : null}
         <ImportCheck
           id={`${base}-skip`}
           checked={draft.skip}
@@ -201,6 +201,17 @@ export function AniListRowReview({
                 : m.library_anilist_replace()
             }
             onToggle={(replace) => update({ ...draft, replace })}
+          />
+        ) : null}
+        {canTarget && !started ? (
+          <ImportTargetById
+            help={m.library_anilist_target_help()}
+            label={m.library_anilist_target_id()}
+            validId={SUBJECT_ID}
+            inputMarker="data-anilist-target"
+            disabled={busy}
+            value={draft.target}
+            onChange={(target) => update({ ...draft, target, replace: false, scoreAction: 'keep', scoreUnits: null })}
           />
         ) : null}
       </ImportChoice>
