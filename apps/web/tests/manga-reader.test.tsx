@@ -122,8 +122,22 @@ test('the composed Manga window separates volumes, generic parts and editions by
       'schema:isPartOf',
       'inverse',
       [
-        inverseRow(volumeTwoId, 'Volume 2', 'schema:PublicationVolume', 'schema:isPartOf', 'statement-volume-2', '2'),
-        inverseRow(volumeOneId, 'Volume 1', 'schema:PublicationVolume', 'schema:isPartOf', 'statement-volume-1', '1'),
+        inverseRow(
+          volumeTwoId,
+          'The Harbour Atlas, Volume 02',
+          'schema:PublicationVolume',
+          'schema:isPartOf',
+          'statement-volume-2',
+          '2',
+        ),
+        inverseRow(
+          volumeOneId,
+          'The Crossing',
+          'schema:PublicationVolume',
+          'schema:isPartOf',
+          'statement-volume-1',
+          '1',
+        ),
       ],
       { count: { value: 2, relation: 'exact' } },
     ),
@@ -152,11 +166,15 @@ test('the composed Manga window separates volumes, generic parts and editions by
     }),
   );
   const doc = renderedDocument(html);
-  const volumes = doc.querySelector(`a[href^="/en/subjects/${volumeTwoId}/volume-2"]`)!.closest('section')!;
+  const second = doc.querySelector(`a[href^="/en/subjects/${volumeTwoId}/"]`)!;
+  expect(second.textContent).toBe('Volume 02');
+  expect(second.getAttribute('aria-label')).toBe('The Harbour Atlas, Volume 02');
+  const volumes = second.closest('section')!;
   expect(
     [...volumes.querySelectorAll('li[data-statement-id]')].map((row) => row.getAttribute('data-statement-id')),
   ).toEqual(['statement-volume-2', 'statement-volume-1']);
-  expect(volumes.textContent).toContain('Order: 2');
+  expect(volumes.textContent).not.toContain('Order: 2');
+  expect(volumes.textContent).toContain('Order: 1');
   expect(volumes.querySelector('h3')?.textContent).toBe('Volumes 2');
   const chapters = doc
     .querySelector(`a[href^="/en/subjects/${chapterId}/chapter-1-harbour-at-dawn"]`)!

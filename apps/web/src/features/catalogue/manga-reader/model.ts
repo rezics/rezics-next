@@ -41,6 +41,7 @@ export type MangaReaderRow = {
   group: 'contents' | 'editions';
   statementId: string;
   notes: string[];
+  position?: { value: string; text: string };
   key: string;
   cover?: CoverSummary;
   node: string;
@@ -49,6 +50,10 @@ export type MangaReaderRow = {
   assertion?: MangaAssertion;
   related: MangaRelated;
 };
+
+export function volumeShelf(rows: MangaReaderRow[]) {
+  return rows.length > 0 && rows.every((row) => row.direction === 'inverse' && row.type === 'schema:PublicationVolume');
+}
 
 export type MangaReaderObservation = {
   source: object;
@@ -213,9 +218,8 @@ export function mangaReaderRows(
             ? assertion.id
             : undefined;
       if (!statementId) continue;
-      const notes = assertion
-        ? qualifiedNotes(assertion as unknown as Stmt, row.related, locale).map((note) => note.text)
-        : [];
+      const notes = assertion ? qualifiedNotes(assertion as unknown as Stmt, row.related, locale) : [];
+      const position = notes.find((note) => note.property === 'schema:position' || note.property === 'wdt:P1545');
       const holder =
         window.direction === 'inverse'
           ? { id, label, ...(labelLanguage ? { language: labelLanguage } : {}) }
@@ -250,7 +254,8 @@ export function mangaReaderRows(
         direction: window.direction,
         group,
         statementId,
-        notes,
+        notes: notes.map((note) => note.text),
+        ...(position?.value ? { position: { value: position.value, text: position.text } } : {}),
         key: occurrence
           ? mangaOccurrenceKey(occurrence)
           : JSON.stringify([window.node, window.direction, window.property, statementId, id]),

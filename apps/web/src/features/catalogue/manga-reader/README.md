@@ -12,6 +12,20 @@ current return address carries the locale, selected Realm, view, node and opaque
 whole-work membership set are retained. A source, release, locale, context, viewer, selected view or page-window
 replacement retires the captured visit and offers an explicit current-page recovery link.
 
+## Series and published volumes
+
+Comic Series and Publication Volume use the Book overview and its shared work actions. The volume jump appears
+only for a disclosed group of inverse published volumes. It selects Overview and moves focus to that group, even
+from another inline tab. Show the entire admitted overview window in source order. A cover and caption open the
+exact volume. The shared Cover handles admitted art, suitability and title fallbacks. A caption can omit the
+literal series name before a separator. Keep the full accessible name and keep the order qualifier visible when
+the caption does not already give its number. Never derive identity or progress from the title, order or index.
+
+The information button opens the occurrence evidence on demand. A same-Realm series opener that identifies
+the current volume supplies one Back to the series link in the lead. Read still selects the volume's own chapter
+or checkpoint. Exit returns to that same series occurrence in one hop. A standalone volume keeps its ordinary
+work return and any disclosed parents. Contents keeps its separate chapter disclosures and opaque continuations.
+
 ## Cost
 
 - **Touches:** one bounded ordinary Subject composition per selected window, using already supplied definitions and native relation summaries. Preparing the domain projection adds no per-part network reads, public-to-private overlay or history enumeration. A deliberate next window performs one existing page-bound request; exact-part navigation starts that destination's existing reader, not a prefetch of all parts.
@@ -60,7 +74,8 @@ Decision: Manga occurrence evidence renders values through the catalogue-owned `
 `MangaReaderEntry` receives the actual ordinary Subject address and existing route session identity. ContextLink
 preserves the already validated occurrence opener, locale and Realm through the actual part and relation-editor
 routes. Deliberate return rereads the supported view/node/opaque cursor, selects only an exact re-admitted occurrence,
-and focuses its connected Inspect control only if focus is otherwise unclaimed. A missing occurrence announces the
+and focuses the volume link on the overview, the chapter disclosure in Contents or the inspection control
+on a generic row only if focus is otherwise unclaimed. A missing occurrence announces the
 change and uses the current region heading; it never scans other windows. Canonical/new-tab links retain normal
 browser behavior and the native editor retains its existing departure protection.
 

@@ -14,6 +14,7 @@ import { bestRank, pageText, PlainLink, spoilerLevel, type PageLink } from '../.
 import { WorkReadingProvider, useWorkReading, type WorkReadingPort } from '../work-reading-port';
 import type { ProfileRelationWindow } from '../../pages/views';
 import {
+  volumeShelf,
   mangaRelationGroup,
   mangaRelationLabel,
   mangaReaderPreferences,
@@ -37,6 +38,7 @@ import {
 } from './navigation';
 import { useNativeContents } from '../../../books/reader/native-contents';
 import { contextHref } from '../../pages/context-navigation';
+import { VolumeTile } from './volume-tile';
 import { VolumeContents } from '../../../books/reader/volume-contents';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 
@@ -72,6 +74,7 @@ function rowType(row: MangaReaderRow, locale: string) {
 
 function MangaRows({
   preview,
+  shelf,
   native,
   initial,
   subject,
@@ -84,6 +87,7 @@ function MangaRows({
   next,
 }: {
   preview: string | undefined;
+  shelf: boolean;
   native: ProfileRelationWindow | undefined;
   initial: MangaReaderRow[];
   subject: Subject;
@@ -107,7 +111,14 @@ function MangaRows({
     },
   });
   const list = (visible: number) => (
-    <ul id={listId} className="min-w-0 divide-y divide-border/70">
+    <ul
+      id={listId}
+      className={
+        shelf
+          ? 'grid min-w-0 grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-4 sm:gap-x-8 lg:gap-x-10'
+          : 'min-w-0 divide-y divide-border/70'
+      }
+    >
       {rows.slice(0, visible).map(({ row, cursor }, index) => children(row, index, cursor))}
     </ul>
   );
@@ -148,6 +159,7 @@ export function MangaReader({
   observation,
   recoveryHref,
   currentHref,
+  returnSeries,
   propertyLabels,
   link = PlainLink,
   reading,
@@ -162,6 +174,7 @@ export function MangaReader({
   observation: MangaReaderObservation;
   recoveryHref: string;
   currentHref?: string | undefined;
+  returnSeries?: string | undefined;
   propertyLabels?: MangaPropertyLabels | undefined;
   link?: PageLink;
   reading?: WorkReadingPort;
@@ -229,7 +242,7 @@ export function MangaReader({
   const origin = mangaOccurrenceFromFragment(new URL(currentHref ?? recoveryHref, 'https://rezics.invalid').hash);
   const originKey = origin && mangaOccurrenceKey(origin);
   const originHandled = useRef(false);
-  const rowControls = useRef(new Map<string, HTMLButtonElement>());
+  const rowControls = useRef(new Map<string, HTMLElement>());
   const [missingOrigin, setMissingOrigin] = useState(false);
   const active = rows.find((row) => row.key === selected);
   useLayoutEffect(() => {
@@ -274,9 +287,7 @@ export function MangaReader({
   const sectionName = (kind: 'contents' | 'editions') =>
     kind === 'contents' ? m.manga_reader_parts({}, o) : m.manga_reader_editions({}, o);
   const only = visibleGroups.length === 1 ? visibleGroups[0] : undefined;
-  const volumes =
-    only?.rows.length &&
-    only.rows.every((row) => row.direction === 'inverse' && row.type === 'schema:PublicationVolume');
+  const volumes = only && volumeShelf(only.rows);
   // A volume can name its parent in its own statements without a separate forward list.
   // A provided membership window, including withholding, is authoritative for that list.
   const parents =
@@ -298,7 +309,8 @@ export function MangaReader({
           )
             return [];
           const parent = related[target];
-          if (!parent || parent.type !== 'schema:ComicSeries') return [];
+          if (!parent || parent.type !== 'schema:ComicSeries' || (parent.redirect ?? target) === returnSeries)
+            return [];
           const label = pageText(parent.labels, locale);
           return label.text ? [{ key: statement.id, id: parent.redirect ?? target, label }] : [];
         })
@@ -341,7 +353,7 @@ export function MangaReader({
           className={
             view === 'contents' && !retired
               ? 'sr-only focus:not-sr-only'
-              : 'text-2xl leading-snug font-semibold tracking-tight [overflow-wrap:anywhere]'
+              : 'scroll-mt-32 text-2xl leading-snug font-semibold tracking-tight [overflow-wrap:anywhere]'
           }
         >
           {headingText}
@@ -417,12 +429,15 @@ export function MangaReader({
             )}
             {visibleGroups.map((group) => {
               const label = group.relation || sectionName(group.kind);
+              const shelf = view === 'overview' && subject.type === 'schema:ComicSeries' && volumeShelf(group.rows);
               const unavailable = group.status === 'unavailable';
               return (
                 <section key={group.node} className="min-w-0 space-y-2">
                   <h3
+                    data-volume-heading={shelf && !only ? '' : undefined}
+                    tabIndex={shelf && !only ? -1 : undefined}
                     className={cn(
-                      'text-base font-medium [overflow-wrap:anywhere]',
+                      'scroll-mt-32 text-base font-medium [overflow-wrap:anywhere]',
                       ((label === headingText && !group.count) ||
                         ((view === 'contents' || view === 'overview') && only)) &&
                         'sr-only',
@@ -451,7 +466,8 @@ export function MangaReader({
                     </div>
                   )}
                   <MangaRows
-                    preview={view === 'overview' ? label : undefined}
+                    shelf={shelf}
+                    preview={view === 'overview' && !shelf ? label : undefined}
                     native={group.native}
                     initial={group.rows}
                     subject={subject}
@@ -495,7 +511,7 @@ export function MangaReader({
                         rowReturn,
                         locale,
                       );
-                      const setControl = (element: HTMLButtonElement | null) => {
+                      const setControl = (element: HTMLElement | null) => {
                         if (element) rowControls.current.set(row.key, element);
                         else rowControls.current.delete(row.key);
                       };
@@ -531,6 +547,46 @@ export function MangaReader({
                       const EvidenceLink: PageLink = (props) => (
                         <Link {...props} href={withSubjectVisitReturn(props.href, rowReturn, locale)} />
                       );
+                      const inspect = (open: boolean) => {
+                        if (retiredVisit.current) return;
+                        originHandled.current = true;
+                        select(open ? row.key : null);
+                        setMissingOrigin(false);
+                      };
+                      const evidence = (
+                        <MangaOccurrenceEvidence
+                          row={row}
+                          locale={locale}
+                          definitions={definitions}
+                          propertyLabels={propertyLabels}
+                          link={EvidenceLink}
+                          subjectTitle={title}
+                        />
+                      );
+                      if (shelf) {
+                        return (
+                          <li
+                            key={row.key}
+                            data-statement-id={row.statementId}
+                            data-node={row.node}
+                            data-selected={selectedRow ? 'true' : undefined}
+                            className="min-w-0"
+                          >
+                            <VolumeTile
+                              row={row}
+                              title={label}
+                              series={title.text}
+                              href={contextHref(href, observation.realm)}
+                              reader={reader}
+                              locale={locale}
+                              linkRef={setControl}
+                              onInspect={inspect}
+                            >
+                              {evidence}
+                            </VolumeTile>
+                          </li>
+                        );
+                      }
                       return (
                         <li
                           key={row.key}
@@ -589,27 +645,13 @@ export function MangaReader({
                               aria-expanded={selectedRow}
                               aria-describedby={`manga-label-${group.node}-${index}`}
                               className="ui-control-sm ms-auto min-h-11 max-w-full gap-1 px-2 text-sm whitespace-normal text-muted-foreground wrap-anywhere"
-                              onClick={() => {
-                                if (retiredVisit.current) return;
-                                originHandled.current = true;
-                                select(selectedRow ? null : row.key);
-                                setMissingOrigin(false);
-                              }}
+                              onClick={() => inspect(!selectedRow)}
                             >
                               {selectedRow ? m.manga_reader_close_inspection({}, o) : m.manga_reader_inspect({}, o)}
                               <ChevronDown aria-hidden="true" className={cn('size-4', selectedRow && 'rotate-180')} />
                             </Button>
                           </div>
-                          {selectedRow ? (
-                            <MangaOccurrenceEvidence
-                              row={row}
-                              locale={locale}
-                              definitions={definitions}
-                              propertyLabels={propertyLabels}
-                              link={EvidenceLink}
-                              subjectTitle={title}
-                            />
-                          ) : null}
+                          {selectedRow && evidence}
                         </li>
                       );
                     }}
