@@ -6,6 +6,7 @@ import { pickText } from '@rezics/composition';
 import type { SessionEnv } from '../../session/client';
 import {
   initialTerms,
+  mergeCreationErrors,
   type CreateResult,
   type CreatedReader,
   type InitialSubject,
@@ -148,7 +149,7 @@ export function mangaDraft(
   const initial = initialTerms(type, terms);
   const item: MangaItem = { ...initial.item, statements: {} };
   for (const statement of statements) (item.statements[statement.property.id] ??= []).push(structuredClone(statement));
-  return { item, errors: [...initial.errors, ...validateManga(release, item, locale)] };
+  return { item, errors: mergeCreationErrors(initial.errors, validateManga(release, item, locale)) };
 }
 
 /** Native POST creates selected initial facts; only its returned identity supplies the current reader. */

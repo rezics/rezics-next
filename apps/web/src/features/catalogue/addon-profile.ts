@@ -4,6 +4,7 @@ import { checkSubjectInput, type Violation } from '@rezics/definitions/validate'
 import type { SessionEnv } from '../../session/client';
 import {
   initialTerms,
+  mergeCreationErrors,
   type CreateSubjectCommand,
   type CreateResult,
   type CreateTransport,
@@ -100,7 +101,7 @@ export function validateAddon(release: Release, item: CreateSubjectCommand['item
 export function addonDraft(release: Release, terms: TermDraft[], facts: StatementInput[]) {
   const initial = initialTerms(addonType, terms);
   const draft = addonInitialDraft(release, initial.item, facts);
-  return { item: draft.item, errors: [...initial.errors, ...draft.errors] };
+  return { item: draft.item, errors: mergeCreationErrors(initial.errors, draft.errors) };
 }
 export function addonInitialDraft(release: Release, initial: InitialSubject, facts: StatementInput[]) {
   const draft = gameDraft(release, initial, facts);
