@@ -1,5 +1,5 @@
 import { closeResourceDetails } from './support/resource-details';
-import { installReactGlobals } from './support/dom-globals.ts';
+import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, spyOn, test } from 'bun:test';
 import { act, startTransition, StrictMode, Suspense } from 'react';
 import type { Root } from 'react-dom/client';
@@ -13,7 +13,7 @@ import type { CheckpointObservation } from '../src/books/reader/native-checkpoin
 import type { BookChapterPage } from '../src/books/reader/source';
 
 const window = new Window({ url: 'https://reader.test/en/' });
-const restoreDomGlobals = installReactGlobals(window);
+const restoreDomGlobals = installLayoutGlobals(window);
 const actualStart = await import('@tanstack/react-start');
 const actualServer = await import('@tanstack/react-start/server');
 mock.module('@tanstack/react-start', () => ({ ...actualStart, ...start }));
@@ -703,10 +703,14 @@ test('a withdrawn checkpoint offers the admitted public contents without disclos
     write,
   });
 
+  const navigate = mock((_href: string, _keyboard?: boolean) => {});
+  await render({ navigate });
   const links = [...host.querySelectorAll('a')];
   expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
     [m.book_reader_root(), publicContentsHref],
   ]);
+  await click(links[0]!);
+  expect(navigate).toHaveBeenCalledWith(publicContentsHref, true);
   expect(host.textContent).toContain(m.book_reader_checkpoint_withheld());
   expect(host.textContent).not.toContain('Previously saved chapter');
   expect((await clearControl()).clear.disabled).toBe(false);

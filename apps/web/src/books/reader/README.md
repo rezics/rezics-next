@@ -12,7 +12,9 @@ The Web host composes the native source, route, document view and Library checkp
 
 Decision: mount the retained reader at the localized `/books/$id/read` route; resolve URL release/occurrence selections
 through native public catalogue disclosure and the prepared session, retain bounded return coordinates in links,
-and reread on browser return. On the public work, Continue reading opens the exact available checkpoint.
+and reread on browser return. On the public work, Continue reading uses the signed-in reader's exact
+checkpoint metadata before browsing current publications. An accessible historical chapter may be absent
+from today's catalogue list. A withheld checkpoint leaves any available new start to explicit selection.
 Read opens the first disclosed root chapter when possible. For a nested start or multiple publications it
 opens the work’s inline Contents. The standalone Subject discovery link also serves reading schedules.
 The reader uses Library's native hosted-reading checkpoint with explicit save, resume, clear and block-level
@@ -27,9 +29,11 @@ reader route removes its session, page and route subscriptions and Router entry,
 release, occurrence, contents return and Back/Forward rereads keep their existing meaning.
 
 Opening a saved chapter in the same tab makes the reader exit return to its Library shelf or saved list.
-It crosses only that work’s uninterrupted reader visit, including chapter turns. Tools keeps the work link.
+It crosses only that work’s uninterrupted reader visit, including chapter turns and failed chapter admission.
+A fresh outline keeps the Subject for later saves and discards the failed selection. Tools keeps the work link.
 The Library window and opener live in memory for that exact browser history entry and session. Back or
-Forward rereads the current rows before restoring the same work, even if a new save changed its chapter.
+Forward rereads the original page unless this visit confirmed a save. A save moves the work to the newest
+page, so the return starts there and restores the same work only if the fresh rows still disclose it.
 A changed account, unrelated destination or direct opening has no such exit. No private cursor or return
 address travels with a chapter link.
 
@@ -633,8 +637,9 @@ successful command is followed by one current body-free metadata read before sho
 Decision: uncertain save/clear replay retains the original command, CAS, key, viewer, locale, CSRF header, sender and
 owning abort signal. Each effect incarnation and request has its own completion fence; even an equal-value replacement
 reading cannot inherit its intent. A separate observation never confirms an uncertain command. Acknowledged readback
-confirms the action only when its exact catalogue/release/occurrence/body revision/digest/position matches (or Clear
-reads back native none); a differing current value keeps changed-reading recovery. Replay, failed checkpoint read
+confirms Save only when the receipt matches the requested address and position and the current read matches
+both that address and the receipt's checkpoint revision. A later write of the same position still requires
+changed-reading recovery. Clear reads back native none. Replay, failed checkpoint read
 retry and explicit current-reading recovery are distinct actions. Original action context and supplied saved chapter
 context remain visible beside uncertainty. New writes stay unavailable until the original outcome is resolved, and
 conflict/changed recovery requires a fresh visit. These choices add no read, polling, persistence or private snapshot.

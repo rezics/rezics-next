@@ -228,7 +228,8 @@ export const routes: FakeRoute[] = [
       if (cursor && (!cursor.startsWith('saved-after-') || start !== limit)) return { status: 409, code: 'stale' };
       const rows = (await Promise.all(visit.chapters.values()))
         .filter((item): item is Saved => item !== null)
-        .sort((a, b) => b.activityAt.localeCompare(a.activityAt));
+        // The fixture increments a single revision across all writes, like the native activity sequence.
+        .sort((a, b) => Number(b.revision) - Number(a.revision) || b.activityAt.localeCompare(a.activityAt));
       return {
         status: 200,
         items: rows.slice(start, start + limit),

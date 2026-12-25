@@ -1653,7 +1653,7 @@ test('a localized exact Book visit keeps its original work window after chapter 
   }
 });
 
-test('Contents recovery retains the selected body and language preferences', async () => {
+test('Contents recovery preserves the selected body on retry and retains the Library exit on denial', async () => {
   const { HostedBookVisitView, parseHostedBookSearch } = await import('../src/books/reader/route');
   const selection = {
     release: ids.release,
@@ -1705,6 +1705,35 @@ test('Contents recovery retains the selected body and language preferences', asy
   });
   await click(chapter);
   expect(navigate).toHaveBeenCalledWith(chapter.getAttribute('href')!);
+
+  const go = mock(() => {});
+  const denied = parseHostedBookSearch({
+    ...selection,
+    view: 'chapter',
+    catalogueReturn: undefined,
+    catalogueCursor: undefined,
+  });
+  await act(async () =>
+    root!.render(
+      <HostedBookVisitView
+        visit={{ state: 'denied', returnViewer: ids.post }}
+        savedExit={{ preview: false, go, saved: () => {} }}
+        location={{ catalogueId: ids.catalogue, search: denied }}
+        locale="en"
+        navigate={navigate}
+        reload={() => {}}
+      />,
+    ),
+  );
+  const latest = new URL(recovery(m.knowledge_current_open()).href);
+  expect(Object.fromEntries(latest.searchParams)).toEqual({
+    subject: ids.author,
+    view: 'contents',
+    language: 'automatic',
+    preferred: 'fr,en',
+  });
+  await click(recovery(m.library_hosted_return()));
+  expect(go).toHaveBeenCalledTimes(1);
 });
 
 test('a signed-in reader can use passage bookmarks from a chapter link without a Subject', async () => {
@@ -2196,6 +2225,11 @@ test('native checkpoints use body-free metadata for observation and CAS readback
   };
   expect(await readHostedCheckpoint(native, 'Bearer member', ids.post, signal)).toEqual({ state: 'unavailable' });
   expectMetadataReads(7);
+  // A second reader device can write the identical address before the original receipt is replayed.
+  response = { ...saved, revision: '3' };
+  expect(await writeHostedCheckpoint(native, 'Bearer member', command, 'save-same-key', signal)).toEqual({
+    state: 'changed',
+  });
   // Receiver compatibility only: the Library server schema is separately owned.
   for (const position of [511, 512, Number.MAX_SAFE_INTEGER]) {
     response = { ...saved, metadata: { ...saved.metadata, position } };

@@ -297,6 +297,14 @@ export type HostedBookVisitViewProps = {
   renderProgress?: HostedBookReaderProps['renderProgress'];
 };
 
+export function hostedBookSessionSubject(visit: HostedBookVisit): string | undefined {
+  if (visit.state === 'ready') {
+    const { viewer } = visit.admission;
+    return viewer.kind === 'session' ? viewer.subject : undefined;
+  }
+  return 'returnViewer' in visit ? visit.returnViewer : undefined;
+}
+
 const retiredVisit: HostedBookVisit = { state: 'changed' };
 
 /** A rerender after retirement must never bind the loader's old offers to a new viewer. */
@@ -306,11 +314,9 @@ function useAdmittedVisit(
   reload: () => void,
   responseVersion?: number,
 ): HostedBookVisit {
-  const admitted = prepared.state === 'ready' || prepared.state === 'catalogues';
-  const revision =
-    prepared.state === 'ready' && prepared.admission.viewer.kind === 'session'
-      ? session.snapshot
-      : session.publicReadSnapshot;
+  const subject = prepared.state === 'catalogues' ? prepared.sessionReader : hostedBookSessionSubject(prepared);
+  const admitted = prepared.state === 'ready' || prepared.state === 'catalogues' || !!subject;
+  const revision = subject && prepared.state !== 'catalogues' ? session.snapshot : session.publicReadSnapshot;
   // A successful reload can share equal loader data. Give both the gate and the mounted source
   // a fresh identity only with a new response, never on a session notification or a pending reload.
   const { admission, visit } = useMemo(
@@ -343,15 +349,7 @@ function useAdmittedVisit(
     // A loader can finish after the document has observed a different account.
     const observed = session.read();
     if (!observed) return true;
-    const subject =
-      prepared.state === 'catalogues'
-        ? prepared.sessionReader
-        : prepared.admission.viewer.kind === 'session'
-          ? prepared.admission.viewer.subject
-          : undefined;
-    return subject
-      ? observed.state === 'signed-in' && observed.subject === subject
-      : observed.state === 'signed-out';
+    return subject ? observed.state === 'signed-in' && observed.subject === subject : observed.state === 'signed-out';
   };
   return useSyncExternalStore(session.subscribe, current, () => true) ? visit : retiredVisit;
 }
@@ -671,11 +669,29 @@ export function HostedBookVisitView({
       <span className={exitLabel}>{m.publication_back({}, options)}</span>
     </a>
   ) : null;
+  const openingGeneration = session.snapshot();
+  const savedReturnLink =
+    savedExit && hostedBookSessionSubject(visit) ? (
+      <a
+        className={linkClass}
+        href={localizeHref(savedExit.preview ? '/library' : '/library/continue', { locale })}
+        onClick={(event) => {
+          if (!ordinaryActivation(event)) return;
+          event.preventDefault();
+          if (session.snapshot() === openingGeneration) savedExit.go();
+        }}
+      >
+        <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+        <span className={exitLabel}>
+          {savedExit.preview ? m.library_hosted_return_shelf({}, options) : m.library_hosted_return({}, options)}
+        </span>
+      </a>
+    ) : null;
   const search = location?.search ?? (visit.state === 'ready' ? hostedBookSearch(visit.address) : undefined);
   const catalogueId = visit.state === 'ready' ? visit.address.publication.id : location?.catalogueId;
   const contents = search && (search.view === 'contents' || (search.view === undefined && !search.occurrence));
   const renderRecovery = (retrySelection: boolean) => {
-    const books = (
+    const books = savedReturnLink ? null : (
       <a className={linkClass} href={localizeHref('/books', { locale })}>
         {m.books_catalogue_title({}, options)}
       </a>
@@ -686,6 +702,7 @@ export function HostedBookVisitView({
       withBookCatalogueReturn(
         hostedBookHref(catalogueId, locale, {
           view: 'contents',
+          subject: search.subject,
           release,
           language: search.language,
           preferred: search.preferred,
@@ -752,6 +769,7 @@ export function HostedBookVisitView({
   if (visit.state !== 'ready') {
     return (
       <section className="mx-auto grid max-w-3xl gap-4 px-4 py-8" lang={locale} data-slot="hosted-book-visit">
+        {savedReturnLink}
         <h1 className="text-2xl font-semibold">
           {contents ? m.book_reader_contents({}, options) : m.book_reader_title({}, options)}
         </h1>
@@ -787,7 +805,6 @@ export function HostedBookVisitView({
     );
   const currentContentsHref = contentsHref();
   const openingHref = visit.hasPublicOpening ? hostedBookHref(bookId, locale, { view: 'opening' }) : null;
-  const openingGeneration = session.snapshot();
   const reportVerification = visit.reportVerification;
   const downloadHref = location && offlineChapterHref({ ...location, locale });
   const action = cn(
@@ -868,22 +885,8 @@ export function HostedBookVisitView({
     <div className="min-w-0">
       <NativeHostedBookReader
         exit={
-          savedExit && viewer.kind === 'session' ? (
-            <a
-              className={linkClass}
-              href={localizeHref(savedExit.preview ? '/library' : '/library/continue', { locale })}
-              onClick={(event) => {
-                if (!ordinaryActivation(event)) return;
-                event.preventDefault();
-                if (session.snapshot() === openingGeneration) savedExit.go();
-              }}
-            >
-              <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-              <span className={exitLabel}>
-                {savedExit.preview ? m.library_hosted_return_shelf({}, options) : m.library_hosted_return({}, options)}
-              </span>
-            </a>
-          ) : workReturnLink || catalogueReturnLink ? (
+          savedReturnLink ??
+          (workReturnLink || catalogueReturnLink ? (
             <nav
               aria-label={
                 catalogueReturnLink ? m.book_reader_catalogues_heading({}, options) : m.publication_back({}, options)
@@ -896,7 +899,7 @@ export function HostedBookVisitView({
               <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
               <span className={exitLabel}>{m.books_catalogue_title({}, options)}</span>
             </a>
-          ) : null
+          ) : null)
         }
         address={visit.address}
         publicationActions={publicationActions}
@@ -978,6 +981,7 @@ export function HostedBookVisitView({
                   <>
                     {subjectId && (
                       <HostedBookCheckpoint
+                        onSaved={savedExit?.saved}
                         subjectId={subjectId}
                         viewer={viewer.subject}
                         page={page}

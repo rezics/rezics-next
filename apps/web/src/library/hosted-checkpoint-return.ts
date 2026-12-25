@@ -67,7 +67,7 @@ export function savedChapterOrigin(router: AnyRouter) {
     : undefined;
 }
 
-export type SavedChapterExit = { preview: boolean; go: () => void };
+export type SavedChapterExit = { preview: boolean; go: () => void; saved: () => void };
 
 /** Only cross the uninterrupted sequence of reader entries that followed a confirmed same-tab push. */
 export function savedChapterExit(
@@ -88,16 +88,18 @@ export function savedChapterExit(
     !visit.current(client, locale, viewer)
   )
     return;
+  const active = () =>
+    visits.get(router) === visit &&
+    history.location.state.__TSR_key === current.__TSR_key &&
+    visit.current(client, locale, viewer);
   return {
     preview: visit.preview,
+    saved() {
+      // A confirmed save moves this work above the boundary of every later page.
+      if (active()) visit.page = { cursor: null, path: [] };
+    },
     go() {
-      if (
-        visits.get(router) !== visit ||
-        history.location.state.__TSR_key !== current.__TSR_key ||
-        !visit.current(client, locale, viewer)
-      )
-        return;
-      history.go(visit.index - current.__TSR_index);
+      if (active()) history.go(visit.index - current.__TSR_index);
     },
   };
 }

@@ -7,6 +7,7 @@ import {
   appendSubjectContents,
   hostedSubjectChapterHref,
   readHostedSubjectBranch,
+  resolveSubjectBookAction,
   type HostedSubjectCatalogue,
 } from '../src/books/reader/subject-contents-model';
 
@@ -27,6 +28,59 @@ const chapter: Extract<HostedOccurrence, { kind: 'chapter'; availability: 'avail
   title: 'At the observatory',
   target: { threadId: ids.thread, postId: ids.post, revisionId: ids.revision, sha256: 'a'.repeat(64) },
 };
+
+test('an admitted saved chapter survives removal from discovery and a withheld one never substitutes a new start', async () => {
+  const address = {
+    catalogueId: ids.catalogue,
+    publicationRevisionId: ids.release,
+    occurrenceId: ids.first,
+    targetPostId: ids.post,
+    targetRevisionId: ids.revision,
+    targetSha256: chapter.target.sha256,
+    documentPosition: { blockId: 'private-anchor', offset: 42 },
+  };
+  let admitted = true;
+  const paths: string[] = [];
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (input) => {
+      const { pathname } = new URL(input instanceof Request ? input.url : String(input));
+      paths.push(pathname);
+      if (pathname === '/v1/libraryHostedReading/metadata') {
+        return Response.json({
+          state: 'saved',
+          subjectId: ids.author,
+          address,
+          revision: '2',
+          metadata: admitted ? chapter : { availability: 'unavailable', kind: 'unknown', occurrenceId: ids.first },
+        });
+      }
+      return Response.json({
+        subjectId: ids.author,
+        items: [{ ...catalogue, catalogueId: ids.part }],
+        nextCursor: null,
+      });
+    },
+  });
+  const action = () =>
+    resolveSubjectBookAction(client, 'Bearer reader', ids.author, 'en', new AbortController().signal);
+  const resume = await action();
+  expect(resume?.resume).toBe(true);
+  const url = new URL(resume!.chapter!, 'https://web.test');
+  expect(url.pathname).toBe(`/en/books/${ids.catalogue}/read`);
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    view: 'chapter',
+    subject: ids.author,
+    release: ids.release,
+    occurrence: ids.first,
+    bodyPost: ids.post,
+    bodyRevision: ids.revision,
+    bodySha256: chapter.target.sha256,
+  });
+  expect(paths).toEqual(['/v1/libraryHostedReading/metadata']);
+  admitted = false;
+  expect(await action()).toEqual({ chapter: null, resume: false });
+  expect(paths.at(-1)).toBe(`/v1/subjects/${ids.author}/hostedCatalogues`);
+});
 
 test('the Subject outline requests one exact bounded branch and rejects mismatched pages', async () => {
   const cursor = 'branch:/+page=2';
