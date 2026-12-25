@@ -126,6 +126,13 @@ stay out of the note. Add reference starts with exact link entry, offers Subject
 in a disclosure. Paragraph excerpts identify where to attach the reference. Editing, opening and inspection
 share one row per reference and retain separate controls for each action.
 
+When reading, a numbered marker identifies the attached paragraph or heading as a whole. There is no
+phrase range. Follow it to the source row and use Back to passage to focus that marker, even when titles
+repeat. Trailing standalone labels for these references keep their block addresses on the corresponding
+rows. Other authored components remain in place. Public links open in another tab from the body. Escape
+in an inspection returns to its opener. Private inspection requires an explicit notebook ID and never
+adds it to a link.
+
 An owner editing a revision reference can choose a saved source from the same notebook. The picker
 reads one outline window at a time, excludes the current document and requires confirmation of the
 exact revision and digest. Confirmation fills the target and clears any previous target block. The author

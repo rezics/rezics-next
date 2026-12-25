@@ -5966,6 +5966,7 @@
   "knowledge_reference_repair_target_unavailable": "The replacement target could not be verified.",
   "knowledge_reference_restore": "Restore compatible body",
   "knowledge_reference_revisionId": "Revision ID",
+  "knowledge_reference_return_passage": "Back to passage",
   "knowledge_reference_role": "Role",
   "knowledge_reference_role_about": "About",
   "knowledge_reference_role_cites": "Cites",
