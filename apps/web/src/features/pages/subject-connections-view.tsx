@@ -534,7 +534,6 @@ function ConnectionsReading({
                             value.realm,
                             connectionReturn(current, snapshot.pages?.[group], work.statement.id, work.holder, control),
                           );
-                        const returnHref = returnToFor('browse');
                         const target = restore.current;
                         const restoreFocus =
                           target &&
@@ -552,9 +551,6 @@ function ConnectionsReading({
                                 },
                               }
                             : undefined;
-                        const WorkLink: typeof PlainLink = (props) => (
-                          <Link {...props} href={withSubjectVisitReturn(props.href, returnHref, value.locale)} />
-                        );
                         return (
                           <div
                             key={JSON.stringify([work, value.context, value.reader])}
@@ -564,9 +560,10 @@ function ConnectionsReading({
                             <WorkRelation
                               relation={work}
                               item={item}
-                              value={{ ...rowValue, link: WorkLink }}
+                              value={{ ...rowValue, link: Link }}
                               label={current.stream.label}
-                              returnToFor={returnToFor}
+                              returnHref={returnToFor('browse')}
+                              evidenceReturn={returnToFor('evidence')}
                               restoreFocus={restoreFocus}
                             />
                           </div>
