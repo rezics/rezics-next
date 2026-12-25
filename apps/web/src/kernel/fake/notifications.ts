@@ -537,11 +537,6 @@ const list: FakeRoute = {
 const storyTargets: FakeRoute[] = [
   {
     method: 'GET',
-    path: `/v1/threads/${recordedReply.threadId}/posts/${recordedReply.id}/location`,
-    story: () => ({ status: 200, cursor: null }),
-  },
-  {
-    method: 'GET',
     path: new RegExp(`^/v1/posts/${storyPost}$`),
     story: () => ({
       status: 200,

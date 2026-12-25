@@ -4,7 +4,7 @@ import { ContentActions, ContentActionTrigger } from '@rezics/ui/content-actions
 import { Dialog, DialogContent, DialogTitle, DialogTrigger, DialogDescription } from '@rezics/ui/shadcn/dialog';
 import { FormActions } from '@rezics/ui/form-layout';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { Input } from '@rezics/ui/shadcn/input';
+import { ShareLinkField } from '../media/share-link-field';
 import type { ReportDialogLabels, ReportSubmission } from '@rezics/ui/report-dialog';
 import { FlagIcon, Share2Icon } from 'lucide-react';
 import {
@@ -423,7 +423,7 @@ function ReportActionsVisit({
   const mounted = useRef(false);
   const localTrigger = useRef<HTMLButtonElement>(null);
   const copyTrigger = triggerRef ?? localTrigger;
-  const copyField = useRef<HTMLInputElement>(null);
+  const copyField = useRef<HTMLTextAreaElement>(null);
   const copyAttempt = useRef(0);
   const keyboardCopyActivation = useRef<CopyFocusIntent | null>(null);
   const copyFocusIntent = useRef<CopyFocusIntent | null>(null);
@@ -987,21 +987,12 @@ function ReportActionsVisit({
               <label htmlFor={copyFieldId} className="block">
                 {m.report_copy_recovery_link_label()}
               </label>
-              <Input
+              <ShareLinkField
                 ref={copyField}
                 id={copyFieldId}
                 aria-describedby={copyStatusId}
-                type="text"
-                dir="ltr"
-                readOnly
-                spellCheck={false}
                 value={copyResult.url}
-                onFocus={(event) => event.currentTarget.select()}
-                onKeyDown={(event) => {
-                  if (event.key !== 'Escape') return;
-                  event.preventDefault();
-                  closeCopyRecovery();
-                }}
+                onDismiss={closeCopyRecovery}
               />
               <Button className="ui-control" type="button" variant="outline" onClick={closeCopyRecovery}>
                 {m.report_copy_recovery_close()}

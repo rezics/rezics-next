@@ -261,7 +261,12 @@ test('only a ready projection selects book compositions or other public cover va
   const uncovered = { ...projection, page: withoutCover };
   // The optional helper is deliberately independent of Search's Subject head formula.
   const image = shareCardImage(uncovered);
-  expect(image).toEqual({ url: `/en/cards/${id}.png`, width: 1200, height: 630, alt: projection.page.title });
+  expect(image).toEqual({
+    url: `/en/cards/${id}.png`,
+    width: 1200,
+    height: 630,
+    alt: [projection.page.title, 'Work', projection.page.book?.author].filter(Boolean).join(' · '),
+  });
   expect(pageHead({ image }, { origin: 'https://rezics.invalid', locale: 'en', path: '/' }).meta).toContainEqual({
     property: 'og:image',
     content: url,

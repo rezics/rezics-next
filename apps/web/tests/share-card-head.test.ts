@@ -60,7 +60,7 @@ test('the book link uses the composed landscape preview; the current cover stays
   expect(tag(result, 'og:image')).toBe(`${origin}/en/cards/${id}.png`);
   expect(tag(result, 'og:image:width')).toBe('1200');
   expect(tag(result, 'og:image:height')).toBe('630');
-  expect(tag(result, 'og:image:alt')).toBe(subjectBody(page)!.subject.labels.en);
+  expect(tag(result, 'og:image:alt')).toContain(subjectBody(page)!.subject.labels.en!);
   expect(result.links.find((link) => link.rel === 'preload')?.imagesrcset).toContain('webp-1200');
 });
 
@@ -74,6 +74,7 @@ test('a selected Edition shares its own anonymous landscape card and no Work pos
   const projection = projectShareCardPage({ kind: 'page', page }, target);
   if (projection.kind !== 'ready') throw new Error('Edition projection unavailable');
   expect(projection.page.title).toBe('Selected Edition');
+  expect(tag(head(page), 'og:image:alt')).toContain('Selected Edition · Edition');
   expect(projection.page.book).toMatchObject({ edition: true, href: `/en/subjects/${id}/selected-edition` });
   expect(projection.page.cover?.media).toBe(cover.media);
   expect(tag(head(page), 'og:image')).toBe(new URL(shareCardPath(target), origin).href);

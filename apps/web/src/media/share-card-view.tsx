@@ -111,6 +111,7 @@ function BookCard({
 }) {
   const poster = format === 'poster';
   const title = shareCardTitle(page.title);
+  const byline = [poster ? undefined : page.book?.detail, page.book?.author].filter(Boolean).join(' · ');
   const titleWidth = poster ? 952 : 660;
   const credit = art && page.cover?.credit;
   const attribution = credit
@@ -161,18 +162,14 @@ function BookCard({
               fontSize: titleSize(title, titleWidth, poster ? 78 : 70),
               fontWeight: 600,
               lineHeight: 1.1,
-              lineClamp: poster ? 3 : 4,
+              lineClamp: 3,
               overflow: 'hidden',
               wordBreak: 'break-word',
             }}
           >
             {title}
           </div>
-          {page.book?.author && (
-            <div style={{ display: 'block', fontSize: poster ? 38 : 31, lineClamp: 2, color: '#47575a' }}>
-              {page.book.author}
-            </div>
-          )}
+          {byline && <div style={{ display: 'block', fontSize: 38, lineClamp: 2, color: '#47575a' }}>{byline}</div>}
         </div>
         <div
           style={{

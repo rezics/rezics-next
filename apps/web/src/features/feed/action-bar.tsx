@@ -18,7 +18,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ContentActionMenu } from '@rezics/ui/content-actions';
-import { Input } from '@rezics/ui/shadcn/input';
+import { ShareLinkField } from '../../media/share-link-field';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { ConversationReplyCount } from '../../threads/activity';
@@ -199,10 +199,17 @@ function ActionVisit({
   const mounted = useRef(false);
   const attempt = useRef(0);
   const running = useRef(false);
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
   const shareButton = useRef<HTMLButtonElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<'share' | 'menu'>('share');
+  function copyOrigin() {
+    return (returnFocus.current === 'share' ? shareButton : menuButton).current;
+  }
+  function closeRecovery() {
+    setFeedback(null);
+    copyOrigin()?.focus();
+  }
   const fieldId = useId();
   const descriptionId = useId();
   useLayoutEffect(() => {
@@ -216,7 +223,7 @@ function ActionVisit({
     if (feedback !== 'manual') return;
     // Menu dismissal restores its trigger first; then the explicit recovery takes focus.
     const frame = requestAnimationFrame(() => {
-      if (mounted.current && isCurrent()) {
+      if (mounted.current && isCurrent() && document.activeElement === copyOrigin()) {
         field.current?.focus();
         field.current?.select();
       }
@@ -367,7 +374,7 @@ function ActionVisit({
           variant="ghost"
           size="sm"
           className={actionStyle}
-          disabled={busy}
+          aria-disabled={busy}
           aria-busy={busy}
           onClick={() => {
             void share(true);
@@ -465,24 +472,14 @@ function ActionVisit({
           {feedback === 'manual' ? (
             <>
               <label htmlFor={fieldId}>{m.report_copy_recovery_link_label({}, options)}</label>
-              <Input
+              <ShareLinkField
                 id={fieldId}
                 ref={field}
-                readOnly
-                dir="ltr"
                 value={manualUrl}
                 aria-describedby={descriptionId}
-                onFocus={(event) => event.currentTarget.select()}
+                onDismiss={closeRecovery}
               />
-              <Button
-                type="button"
-                variant="outline"
-                className="ui-control"
-                onClick={() => {
-                  setFeedback(null);
-                  (returnFocus.current === 'share' ? shareButton : menuButton).current?.focus();
-                }}
-              >
+              <Button type="button" variant="outline" className="ui-control" onClick={closeRecovery}>
                 {m.report_copy_recovery_close({}, options)}
               </Button>
             </>
