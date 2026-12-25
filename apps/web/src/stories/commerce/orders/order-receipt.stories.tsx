@@ -40,9 +40,7 @@ async function receiptDetails(canvasElement: HTMLElement, id: string, taxCode?: 
   const canvas = await orderMain(canvasElement);
   await expect(canvas.queryByText(id)).toBeNull();
   const details = await openResourceDetails(canvasElement, m.order_technical_details());
-  await userEvent.click(
-    details.getByRole('button', { name: (name) => name.startsWith(m.resource_id_inspect()) }),
-  );
+  await userEvent.click(details.getByRole('button', { name: (name) => name.startsWith(m.resource_id_inspect()) }));
   await expect(details.getByText(id)).toBeVisible();
   if (taxCode) await expect(details.getByText(taxCode)).toBeVisible();
   await userEvent.keyboard('{Escape}');
@@ -399,7 +397,7 @@ export const ReconciliationRetry: Story = {
 };
 
 export const MappedFixedEdition: Story = {
-  name: 'Buyer, paid fixed edition and access record',
+  name: 'Buyer, paid fixed edition with absent grant terms',
   beforeEach() {
     setMappedOrderStory(true);
     return () => setMappedOrderStory(false);
@@ -408,6 +406,7 @@ export const MappedFixedEdition: Story = {
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: m.benefit_heading() });
+    await canvas.findByRole('button', { name: m.order_access_recovery_action() });
     const link = await canvas.findByRole('link', { name: m.entitlements_detail_heading() });
     await expect(link).toHaveAttribute('href', `/${getLocale()}/entitlements/${paidRecording.order.entitlementId}`);
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
