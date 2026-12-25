@@ -29,7 +29,7 @@ type Generation = Readonly<{
 }>;
 /** Local native SQL only. Enclosing admission, command and presentation work is independent. */
 export type LoanNativePlan<Row extends QueryResultRow> = Readonly<{
-    kind: 'copy-lock' | 'loan-copy' | 'loan-lock' | 'open-loan' | 'generation' | 'advance-generation' | 'insert' | 'update' | 'copy-read' | 'loan-read' | 'loan-cursor' | 'loan-page-first' | 'loan-page-dated' | 'loan-page-undated' | 'loan-history-first' | 'loan-history-next';
+    kind: 'copy-lock' | 'loan-copy' | 'loan-lock' | 'open-loan' | 'generation' | 'advance-generation' | 'insert' | 'update' | 'copy-read' | 'loan-read' | 'loan-cursor' | 'loan-open-copies' | 'loan-page-first' | 'loan-page-dated' | 'loan-page-undated' | 'loan-history-first' | 'loan-history-next';
     sql: string;
     operands: readonly Operand[];
     total: Bound;
@@ -63,6 +63,7 @@ export type LoanNativeRow = QueryResultRow & {
     copyNote: string | null;
 };
 export type LoanPageInput = Readonly<{
+    copyIds?: readonly string[];
     route: number;
     accountId: string;
     filter: 'open' | 'history';

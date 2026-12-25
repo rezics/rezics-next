@@ -12022,6 +12022,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
                 params: {};
                 query: {
                     filter?: "history" | "open";
+                    copyIds?: string;
                     direction?: "borrowed" | "lent";
                     dueThrough?: string;
                     cursor?: string;
@@ -14902,40 +14903,7 @@ export declare function personalLibraryRoutes(app: ReturnType<typeof definitionR
     } & {
         destination?: import("./contract/follow-targets.ts").FollowDestination;
         actions?: import("./following-realm-contract.ts").FollowingRealmActions;
-    })[] | ((Omit<{
-        targetId: string;
-        targetType: import("./follow-model.ts").FollowTargetType;
-        state: import("./follow-model.ts").FollowState;
-        reason: import("./follow-model.ts").FollowReason;
-        updatedAt: string;
-        ownerId: string;
-    } & object & {
-        target?: import("./contract/presentation.ts").LibraryTargetSummary | import("../semantic/summaries.ts").SubjectSummary | null;
-    } & {
-        destination?: import("./contract/follow-targets.ts").FollowDestination;
-        actions?: import("./following-realm-contract.ts").FollowingRealmActions;
-    }, "target"> & {
-        target: null;
-    }) | (Omit<{
-        targetId: string;
-        targetType: import("./follow-model.ts").FollowTargetType;
-        state: import("./follow-model.ts").FollowState;
-        reason: import("./follow-model.ts").FollowReason;
-        updatedAt: string;
-        ownerId: string;
-    } & object & {
-        target?: import("./contract/presentation.ts").LibraryTargetSummary | import("../semantic/summaries.ts").SubjectSummary | null;
-    } & {
-        destination?: import("./contract/follow-targets.ts").FollowDestination;
-        actions?: import("./following-realm-contract.ts").FollowingRealmActions;
-    }, "target"> & {
-        target: {
-            id: string;
-            kind: 'actor' | 'organization';
-            displayName: string | null;
-        };
-        accountHandle?: string;
-    }))[];
+    })[];
 }>, {
     query: import("typebox").TObject<{
         view: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"BASIC">, import("typebox").TLiteral<"FULL">]>>;
