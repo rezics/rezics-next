@@ -142,7 +142,8 @@ const { ReviewPlaceChooser } = await import('../src/subject/write-review');
 const { subjectPublicationHref } = await import('../src/features/pages/subject-community-navigation');
 const { ReadingDomainContext } = await import('../src/features/pages/reading-overview');
 const { RatingControlContext } = await import('../src/features/pages/subject-ratings-view');
-const { SubjectCommunityContext, SubjectCommunityRegion } = await import('../src/features/pages/subject-community-view');
+const { ReviewSection } = await import('../src/features/pages/review-section');
+const { SubjectCommunityContext } = await import('../src/features/pages/subject-community-view');
 const { GLOBAL } = await import('../src/features/pages/subject-ratings');
 const { threadLocation, threadSearch } = await import('../src/threads/thread-href');
 const { m } = await import('../src/paraglide/messages.js');
@@ -203,17 +204,16 @@ async function surface(book?: { href: string; node: string; session: 'signed-in'
             h(
               ReadingDomainContext.Provider,
               { value: 'book' },
-              h(SubjectCommunityRegion, {
+              h(ReviewSection, {
                 id: book.node,
                 subject: { id: target.subjectId, label: target.subjectTitle },
                 locale: target.locale,
-                kind: 'review',
+                placement: 'overview',
                 region: review,
                 href: book.href + '/reviews',
                 currentHref: book.href,
                 authors: {},
                 now: '2026-12-03T00:00:00Z',
-                previewLimit: 10,
               }),
             ),
           ),

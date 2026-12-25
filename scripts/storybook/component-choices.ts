@@ -105,6 +105,28 @@ export const decisions: Decision[] = [
     ],
   },
   {
+    task: 'Read or write reviews',
+    related: 'Inspect the rating distribution',
+    example: 'forms-rating--at-threshold-shows-distribution',
+    ui: true,
+    choices: [
+      {
+        name: 'ReviewSection',
+        label: 'Browse reviews on a work',
+        use: 'Combine ratings, themes, summary, filters and published reviews with one route to write.',
+        example: 'community-reviews-review-section--overview',
+        webSource: 'features/pages/review-section.tsx',
+      },
+      {
+        name: 'NewThreadComposition',
+        label: 'Compose a review',
+        use: 'Open the review editor for the selected work and place. Choose themes and which scores to cite.',
+        example: 'book-works-review-composer--write-a-review',
+        webSource: 'threads/new-thread-composition.tsx',
+      },
+    ],
+  },
+  {
     task: 'Offer actions',
     related: 'Try on Home',
     example: 'pages-discovery-home--signed-in',

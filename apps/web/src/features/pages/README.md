@@ -613,12 +613,24 @@ declare the same inverse property. The directory still links to every admitted r
 public figure to Reviews. `BookReviewCount` only presents an exact Global count for the same subject and
 unfiltered first window. The personal and imported scores never supply that figure or count.
 
-`SubjectRatingsAndReviews` groups the rating, invitation and published review preview for every Subject
-overview with a ReviewList. One `BookRatingProvider` owns the personal vote, pending state and recovery.
-Place one personal rating with the Subject actions, including the Game lead. The review heading offers
-only the writing invitation. Keep public results independent of private rating recovery.
+To add reviews to a Subject type, place the existing [`ReviewList`](./overview.tsx) in its document.
+The [composition adapter](./subject-community-view.tsx) binds that node's projected request and destination to
+[`ReviewSection`](./review-section.tsx). The same component serves `placement="overview"` and `placement="page"`.
+Use the [routed examples](../../stories/community/reviews/review-section.stories.tsx) to compare a guest
+on a Game with a member reading a Book. The [product contract](../../../../../docs/subject-pages.md#browse-and-narrow-reviews)
+owns what appears and what survives a change.
 
-`SubjectCommunityRegion` binds one `WriteReviewLink` to the same Subject, place and reading as the reviews.
+- The [community window](./subject-community-window.ts) binds reader, occurrence, return address and native cursor.
+  The [feed](./subject-community-feed.tsx) shares status, ordering, row actions and continuation with Discussion.
+  A standalone list has no work-level controls. A reading Overview without a review node uses `RatingsOnly`.
+- The section owns the preview bound and [introduction](./review-ratings.tsx). It can keep an admitted score
+  when the list fails. [Page filters](./review-filters.tsx) reuse the current public rating sources or observe
+  the dedicated page's rating queries. A private author subset changes rows without changing the public score.
+  Return focus only after the mounted reading becomes current. Keep the active control visible as the Post loads.
+- One `BookRatingProvider` owns the personal vote, pending state and recovery with the Subject actions,
+  including the Game lead. The section binds one `WriteReviewLink` to the Subject, place and reading.
+  An absent personal rating control leaves valid sign-in advice usable.
+
 A public Global read can supply sign-in advice for a signed-in visitor. The browser session determines
 navigation and the [review composer](../../threads/README.md#writing-a-work-review) checks current publishing rights.
 The composer identifies the posting destination separately from the source of an optional rating.

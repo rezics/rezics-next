@@ -106,6 +106,15 @@ export const FollowingReturn: Story = {
     await userEvent.click(await toggle());
     await expect(await canvas.findByRole('heading', { name: bookReviewTitles[0]! })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: title })).toBeNull();
+    await canvas.findByRole('heading', { name: m.subject_review_editorial() });
+    await waitFor(async () => {
+      const button = await toggle();
+      await expect(button).toHaveFocus();
+      const navigation = context.canvasElement.ownerDocument.querySelector('[data-phone-navigation]');
+      const bounds = navigation?.getBoundingClientRect();
+      const bottom = bounds?.height ? bounds.top : window.innerHeight;
+      expect(button.getBoundingClientRect().bottom).toBeLessThanOrEqual(bottom);
+    });
   },
 };
 

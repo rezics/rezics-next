@@ -80,7 +80,7 @@ function CommunityPattern({
             subject={subject}
             locale={locale}
             href={href}
-            paged={false}
+            paged={kind === 'review'}
           />
         </div>
       </PatternStory>

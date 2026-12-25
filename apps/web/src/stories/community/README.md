@@ -6,7 +6,11 @@ an exact conversation and follows its Realm link home. **Community → Realms �
 
 **Community → Discussions → Slow Mode Policy** exercises the posting interval and composer. **Threads → Thread
 Reading States** covers reading, replies, history and removal. **Posts** contains authoring and document states.
-**Reviews** includes citation selection and the displayed stored citation.
+In **Reviews → Review Section**, [Overview](./reviews/review-section.stories.tsx) opens a Game at
+its score. Pick a range, read a review and go Back. **Full page** opens a Book. Change **evidence**
+in Controls to compare a summary alone, withdrawn summary, empty list and a private author filter.
+Open **Book → Works → Review Composer** to write for a selected work and place. The separate
+**Review Fields** example illustrates choosing a work inside a form.
 
 **Moderation → Queues → Workbench** opens publication report, appeal and history windows. **Moderation →
 Decisions** covers private case and recipient reading.
