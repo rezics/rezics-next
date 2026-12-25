@@ -33,3 +33,46 @@ test('coverage separates public metadata from a bounded, still unconfirmed chapt
   expect(result.totals).toMatchObject({ requestedChapters: 1, readableChapters: 0 });
   expect(safeParse(bookCoverageInput, [work, { ...work, chapter }]).success).toBe(false);
 });
+
+test('an exact reader body cannot certify a publication withdrawn during observation', async () => {
+  const { releaseStoryChapter } = await import('../src/kernel/fake/hosted-book-release-story.ts');
+  const { identity, occurrence, exactDocument, text } = await releaseStoryChapter('current');
+  const subject = { id: work.id, type: work.type, labels: { en: 'Island' } };
+  const target = {
+    ...work,
+    chapter: { ...chapter, catalogueId: identity.catalogueId, occurrenceId: occurrence.occurrenceId },
+  };
+  let linked = true;
+  let withdrawOnRead = false;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: (async (input) => {
+      const url = new URL(input instanceof Request ? input.url : input.toString());
+      const path = url.pathname;
+      if (path.endsWith('/subjects:search'))
+        return Response.json({ subjects: [subject], next: null, as_of: '2026-10-10T00:00:00Z' });
+      if (path.endsWith('/hostedCatalogues'))
+        return Response.json({
+          subjectId: work.id,
+          items: linked ? [{ ...identity, threadId: null }] : [],
+          nextCursor: null,
+        });
+      if (path.endsWith('/' + identity.catalogueId)) return Response.json(identity);
+      if (path.endsWith('/metadata')) return Response.json({ ...identity, occurrence });
+      if (path.endsWith('/navigation')) return Response.json({ ...identity, items: [], nextCursor: null });
+      if (path.endsWith('/body')) {
+        if (withdrawOnRead) linked = false;
+        return Response.json({ ...identity, occurrence, selectedLanguage: 'fr', document: exactDocument });
+      }
+      return Response.json({ subject });
+    }) as typeof fetch,
+  });
+  const report = await bookCoverage(client, [target]);
+  expect(report.complete).toBe(true);
+  expect(report.totals.readableChapters).toBe(1);
+  expect(JSON.stringify(report)).not.toContain(text);
+  withdrawOnRead = true;
+  const withdrawn = await bookCoverage(client, [target]);
+  expect(withdrawn.complete).toBe(false);
+  expect(withdrawn.rows[0]?.reading).toBe('unlinked');
+  expect(withdrawn.totals.readableChapters).toBe(0);
+});
