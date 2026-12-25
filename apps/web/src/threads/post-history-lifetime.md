@@ -132,6 +132,11 @@ A retired callback cannot select or collapse a successor's body. Closing unmount
 helper but retains the selected loaded position; reopening uses the owner's admitted window without another
 read. A native unavailable response clears that window and its navigation state.
 
+Keep the revision list before current conversation context. Mark a version as current only when both
+the read and its head are current and the exact revision matches. A shared timestamp cannot establish identity.
+Comparisons use the admitted pair, with separate links and copy destinations. Use adjacent columns when the
+reading region has at least 40rem and stack the documents in narrower views.
+
 The initial list is collapsed. It contains only actual returned revisions, in native order. Its ordinals mean
 positions in **loaded history**, never global version numbers, a total, a gap count, or a claim that the first
 row is current. Each row retains its original immutable address. Revision time uses the delivered `revisedAt`,
@@ -157,7 +162,7 @@ Recorded ratings and differing own current votes remain distinct in the selected
 
 ## Focus and exact-address return
 
-Only available revisions offer the citation menu. Removed and unavailable rows retain their admitted metadata
+Only available revisions offer direct copying and the citation menu. Removed and unavailable rows retain their admitted metadata
 navigation without a copy action. The comparison destination becomes a native link only after the exact reader
 admits that post and revision. Its existing footer handles copying the comparison address. Both menus use the
 same selectable URL fallback if clipboard access fails. A recipient still needs an independent exact read.
@@ -185,12 +190,12 @@ show only the existing safely admitted thread fallback, when available. No curso
 The restored notice belongs to the selected inspector. Changing or collapsing the selection dismisses it,
 even if the reader later selects the same row again. For an available document the reader can jump directly
 to the selected revision's actions without opening a comparison or requesting another page. Exact links and
-copy stay beside that revision's ID, before the comparison. A loaded comparison can be closed from either
+copy belong to the document above them. Revision details hold the full IDs and provenance. A loaded comparison can be closed from either
 end, returning focus to its trigger with the selected document still open.
 
 Each row has a normal expand/collapse button. Up/Down and Home/End move focus between those buttons without
-selecting or reading; Enter and Space use native button activation. The loaded-only select and explicit Inspect
-button can reach any returned position, while Previous/Next stop at the ends of the loaded window. Inspector
+selecting or reading; Enter and Space use native button activation. Up to five rows use direct selection alone. Longer pages also offer a selector and Read button
+to jump to any returned position. Previous and Next stop at the ends of this page. Inspector
 collapse returns focus to its row only when focus was inside that inspector. It never steals focus from another
 control. Labels wrap at phone width.
 

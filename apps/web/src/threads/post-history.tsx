@@ -135,9 +135,9 @@ function HistoryDisclosure({
   const regionId = `post-history-${useId().replaceAll(':', '')}`;
   const [continuationStatus, setContinuationStatus] = useState<string | null>(null);
   const [additionStatus, setAdditionStatus] = useState<string | null>(null);
-  const [returnState, setReturnState] = useState<
-    'none' | 'loading' | 'failed' | 'lost' | 'missing' | 'unsupported'
-  >('none');
+  const [returnState, setReturnState] = useState<'none' | 'loading' | 'failed' | 'lost' | 'missing' | 'unsupported'>(
+    'none',
+  );
   const [returnSelection, setReturnSelection] = useState<{
     postId: string;
     revisionId: string;
@@ -521,12 +521,8 @@ function HistoryDisclosure({
         hidden={!open}
         role="region"
         aria-label={m.thread_history_heading()}
-        className="order-last mt-3 min-w-0 basis-full space-y-4 rounded-xl bg-muted/40 p-4 [overflow-wrap:anywhere] sm:p-5"
+        className="mt-1 min-w-0 basis-full space-y-2 border-t pt-2 [overflow-wrap:anywhere]"
       >
-        <ContentItemHeading level={3} className="text-base font-semibold">
-          {m.thread_history_heading()}
-        </ContentItemHeading>
-        {available && context ? <HistoryCurrentContext context={context} authors={authors} now={now} /> : null}
         {loading && !loaded ? (
           <p role="status" className="text-sm text-muted-foreground">
             {m.thread_history_loading()}
@@ -546,6 +542,11 @@ function HistoryDisclosure({
             key={`${connection}:${pageGeneration}`}
             active={open}
             entries={revisions}
+            currentRevisionId={
+              context?.head.state === 'current' && context.currentness.head === 'current'
+                ? context.head.revisionId
+                : undefined
+            }
             authors={authors}
             mentions={mentions}
             now={now}
@@ -579,12 +580,7 @@ function HistoryDisclosure({
             <p role="status" className="text-sm text-muted-foreground">
               {m.revision_return_unsupported()}
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control text-start"
-              onClick={restartHistory}
-            >
+            <Button type="button" variant="outline" className="ui-control text-start" onClick={restartHistory}>
               {m.revision_return_restart()}
             </Button>
           </div>
@@ -594,12 +590,7 @@ function HistoryDisclosure({
             <p role="status" className="text-sm text-muted-foreground">
               {m.revision_return_missing()}
             </p>
-            <Button
-              type="button"
-              variant="outline"
-              className="ui-control text-start"
-              onClick={restartHistory}
-            >
+            <Button type="button" variant="outline" className="ui-control text-start" onClick={restartHistory}>
               {m.revision_return_restart()}
             </Button>
           </div>
@@ -671,18 +662,14 @@ function HistoryDisclosure({
                   : m.thread_history_more()}
           </Button>
         ) : null}
+        {available && context ? <HistoryCurrentContext context={context} authors={authors} now={now} /> : null}
       </section>
       {returnState === 'lost' ? (
         <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
           <p role="status" className="text-sm text-muted-foreground">
             {m.revision_return_lost()}
           </p>
-          <Button
-            type="button"
-            variant="outline"
-            className="ui-control text-start"
-            onClick={restartHistory}
-          >
+          <Button type="button" variant="outline" className="ui-control text-start" onClick={restartHistory}>
             {m.revision_return_restart()}
           </Button>
         </div>

@@ -163,6 +163,7 @@ export const RemovedDocument: Story = {
     await expect(canvas.getByText(m.revision_history_erased_explanation())).toBeVisible();
     await expect(canvasElement.querySelector('[data-slot="document-body"]')).toBeNull();
     await expect(canvas.getByRole('link', { name: m.revision_history_open_exact() })).toBeVisible();
+    await userEvent.click(canvas.getByText(m.thread_provenance_heading(), { selector: 'summary' }));
     await expect(canvas.getByText(m.thread_provenance_current_vote())).toBeVisible();
   },
 };

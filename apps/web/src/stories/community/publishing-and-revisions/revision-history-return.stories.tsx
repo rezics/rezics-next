@@ -26,7 +26,7 @@ import { m } from '../../../paraglide/messages.js';
 import { openPostDetails } from '../post-details-interaction';
 import { deLocalizeUrl, getLocale, localizeUrl } from '../../../paraglide/runtime.js';
 import { currentHistoryEnvelope } from './post-history-current-fixture';
-import { current, ready, selected, exactRevisionViewports } from './exact-revision/fixture';
+import { current, ready, selected, later, exactRevisionViewports } from './exact-revision/fixture';
 
 type RouterContext = { queryClient: QueryClient; credentialMode: 'anonymous' };
 const lostToken = '00000000-0000-4000-8000-000000000000';
@@ -144,6 +144,7 @@ function ReturnJourney({ lostReceipt = false, available = false }: { lostReceipt
       const request = new Request(input, init);
       const path = new URL(request.url).pathname;
       if (path === `/v1/posts/${selected.id}/revisions`) return Response.json(historyPage);
+      if (path === `/v1/posts/${selected.id}/revisions/${later.revisionId}`) return Response.json({ post: later });
       if (path === `/v1/posts/${selected.id}/revisions/${selected.revisionId}`)
         return Response.json({ post: selected });
       if (path === `/v1/threads/${selected.threadId}`) return Response.json(current);
@@ -187,10 +188,11 @@ type Story = StoryObj<typeof meta>;
 async function inspectFirstRevision(canvasElement: HTMLElement) {
   const canvas = await openPostDetails(canvasElement);
   const show = await canvas.findByRole('button', { name: m.thread_history_show() });
+  await waitFor(() => expect(show).toBeVisible());
   show.focus();
   await userEvent.keyboard('{Enter}');
-  await expect(show).toHaveAttribute('aria-expanded', 'true');
-  await expect(await canvas.findByText(m.prq_global())).toBeVisible();
+  await waitFor(() => expect(show).toHaveAttribute('aria-expanded', 'true'));
+  await waitFor(() => expect(canvas.getByText(m.prq_global())).toBeVisible());
 
   const locale = getLocale();
   const number = new Intl.NumberFormat(locale).format(1);

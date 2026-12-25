@@ -35,6 +35,7 @@ export function ExactRevisionView({
   identity,
   page,
   historyReturn,
+  comparison = false,
   onRetry,
   readingIdentity,
   isReadingCurrent,
@@ -43,6 +44,7 @@ export function ExactRevisionView({
   page: ExactRevisionState;
   /** Omitted for direct entry, null when the incoming selection could not be restored. */
   historyReturn?: HistoryReturnTarget | null;
+  comparison?: boolean;
   onRetry?: () => void;
   readingIdentity?: unknown;
   isReadingCurrent?: () => boolean;
@@ -88,7 +90,11 @@ export function ExactRevisionView({
     <ContentItemFrame
       as="article"
       data-slot="content-item-frame"
-      className="mx-auto w-full min-w-0 max-w-3xl space-y-6 py-3 text-foreground sm:py-6 [overflow-wrap:anywhere]"
+      className={
+        comparison
+          ? 'min-w-0 space-y-2 [overflow-wrap:anywhere]'
+          : 'mx-auto w-full min-w-0 max-w-3xl space-y-6 py-3 text-foreground sm:py-6 [overflow-wrap:anywhere]'
+      }
       aria-busy={page.state === 'loading'}
     >
       <header className="space-y-3">
@@ -106,9 +112,9 @@ export function ExactRevisionView({
             <p className="leading-6">{realm.adopted ? m.rwrulesread_current() : m.rwrulesread_different()}</p>
           </div>
         ) : null}
-        {historyLink ?? threadReturn}
+        {!comparison && (historyLink ?? threadReturn)}
         <div className="space-y-2">
-          <PageHeading>{m.exact_revision_heading()}</PageHeading>
+          {!comparison && <PageHeading>{m.exact_revision_heading()}</PageHeading>}
           {recordedRating !== undefined && <ReviewScore value={recordedRating} locale={locale} />}
           {page.state === 'ready' && page.thread.differentHead ? (
             <p className="flex min-w-0 items-start gap-2 text-sm leading-6 text-muted-foreground">
@@ -137,6 +143,7 @@ export function ExactRevisionView({
       {page.state === 'ready' ? (
         <section className="min-w-0 space-y-5" aria-label={m.exact_revision_heading()}>
           <RevisionArticle
+            inlineOutline={comparison}
             onCitation={setCitation}
             page={page}
             identity={identity}
@@ -145,9 +152,11 @@ export function ExactRevisionView({
           />
           <footer className="space-y-1 border-t pt-3 text-sm">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <p className="min-w-0 grow basis-full sm:basis-56 text-muted-foreground">
-                {m.exact_revision_permalink_hint()}
-              </p>
+              {!comparison && (
+                <p className="min-w-0 grow basis-full sm:basis-56 text-muted-foreground">
+                  {m.exact_revision_permalink_hint()}
+                </p>
+              )}
               <PostInspection
                 key={exactRevisionHref(identity, locale)}
                 detailsLabel={m.thread_provenance_heading()}
@@ -185,7 +194,7 @@ export function ExactRevisionView({
               {historyLink}
               {historyReturn ? (
                 threadReturn
-              ) : returnHref ? (
+              ) : returnHref && !comparison ? (
                 <a className={returnLink} href={returnHref}>
                   {m.exact_revision_open_post()}
                 </a>

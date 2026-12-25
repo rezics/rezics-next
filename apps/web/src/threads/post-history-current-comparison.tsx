@@ -1,4 +1,5 @@
-import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { X } from 'lucide-react';
+import { type ReactNode, useContext, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -44,15 +45,35 @@ const noRevision = () => 0;
 
 /** Read only the admitted immutable comparison address; no current-head or command read is added. */
 export function HistoryComparisonReader({
-  comparison: { destination: comparison, selected },
+  comparison: pair,
+  children,
   isCurrent,
 }: {
-  comparison: HistoryComparisonPair;
+  children: ReactNode;
+  comparison: HistoryComparisonPair | undefined;
   isCurrent: () => boolean;
+}) {
+  return pair ? (
+    <Comparison pair={pair} isCurrent={isCurrent}>
+      {children}
+    </Comparison>
+  ) : (
+    <>{children}</>
+  );
+}
+
+function Comparison({
+  pair: { destination: comparison, selected },
+  isCurrent,
+  children,
+}: {
+  pair: HistoryComparisonPair;
+  isCurrent: () => boolean;
+  children: ReactNode;
 }) {
   const client = useContext(QueryClientContext);
   const locale = getLocale();
-  const pairId = useId();
+
   const [open, setOpen] = useState(false);
   const [visit, setVisit] = useState<ExactRevisionVisit>();
   const [fallback, setFallback] = useState<ExactRevisionState>({ state: 'loading' });
@@ -95,7 +116,8 @@ export function HistoryComparisonReader({
       if (!live.current || !isCurrent() || ticket !== generation.current) return;
       // A superseded exact read can settle as loading. No other request will complete it here.
       if (result.page.state === 'loading') setFallback({ state: 'problem', status: 503, code: null });
-      else if (historicalBindingCurrent(source, result.admission.binding, result.provenance.actualReader)) setVisit(result);
+      else if (historicalBindingCurrent(source, result.admission.binding, result.provenance.actualReader))
+        setVisit(result);
       else setFallback(result.page.state === 'problem' ? result.page : { state: 'unavailable', status: 404 });
     } catch {
       if (live.current && isCurrent() && ticket === generation.current)
@@ -128,66 +150,89 @@ export function HistoryComparisonReader({
       : { state: 'unavailable', status: 404 };
   const ready =
     page.state === 'ready' && page.revision.id === identity.postId && page.revision.revisionId === identity.revisionId;
-  if (selected.id !== comparison.postId || selected.revisionId !== comparison.fromRevisionId) return null;
+  useLayoutEffect(() => {
+    // The admitted article can be much taller than its loading message.
+    const panel = target.current;
+    if (ready && panel && document.activeElement === panel)
+      panel.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
+  }, [ready]);
+  if (selected.id !== comparison.postId || selected.revisionId !== comparison.fromRevisionId) return <>{children}</>;
+  const showing = open && isCurrent();
   return (
-    <div className="min-w-0 space-y-3" data-history-comparison="">
+    <div className="@container/comparison min-w-0 space-y-2" data-history-comparison="">
+      <div className={showing ? 'grid min-w-0 gap-4 @min-[40rem]/comparison:grid-cols-2' : ''}>
+        <div className="min-w-0 space-y-2">
+          {showing && (
+            <a
+              className="ui-control inline-flex items-center text-sm font-medium underline"
+              target="_blank"
+              rel="noopener noreferrer"
+              href={exactRevisionHref({ postId: selected.id, revisionId: selected.revisionId }, locale)}
+            >
+              {m.post_history_comparison_from()}
+            </a>
+          )}
+          {children}
+        </div>
+        {showing && (
+          <section
+            ref={target}
+            tabIndex={-1}
+            aria-label={m.post_history_compare()}
+            className="min-w-0 space-y-2 border-t pt-2 @min-[40rem]/comparison:border-s @min-[40rem]/comparison:border-t-0 @min-[40rem]/comparison:ps-4 @min-[40rem]/comparison:pt-0"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-x-2">
+              {ready && (
+                <a
+                  className="ui-control inline-flex items-center text-sm font-medium underline"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={exactRevisionHref(identity, locale)}
+                >
+                  {m.post_history_comparison_to()}
+                </a>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="ui-control"
+                title={m.post_history_comparison_close()}
+                onClick={close}
+              >
+                <span className="sr-only">{m.post_history_comparison_close()}</span>
+                <X aria-hidden="true" className="size-4" />
+              </Button>
+            </div>
+            {ready ? <LinkChanges selected={selected.body} target={page.revision.body} /> : null}
+            <ExactRevisionView
+              comparison
+              identity={identity}
+              page={page}
+              isReadingCurrent={() => isCurrent() && comparisonCurrent()}
+              readingIdentity={comparison}
+              onRetry={() => void read()}
+            />
+            {ready && (
+              <Button type="button" variant="outline" className="ui-control" onClick={close}>
+                {m.post_history_comparison_done()}
+              </Button>
+            )}
+          </section>
+        )}
+      </div>
       <Button
         ref={trigger}
         type="button"
         variant="outline"
         className="ui-control"
         aria-expanded={open}
+        hidden={open}
         onClick={() => void read()}
         disabled={!client || open}
       >
         {m.post_history_compare()}
       </Button>
-      {open && isCurrent() ? (
-        <section
-          ref={target}
-          tabIndex={-1}
-          aria-label={m.post_history_compare()}
-          className="space-y-3 border-t border-border pt-3"
-        >
-          {[
-            { label: m.post_history_comparison_from(), revisionId: selected.revisionId, available: true },
-            { label: m.post_history_comparison_to(), revisionId: identity.revisionId, available: ready },
-          ].map(({ label, revisionId, available }, index) => (
-            <div key={revisionId} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-              <p id={`${pairId}-${index}`}>
-                {label}: <span dir="ltr">{revisionId}</span>
-              </p>
-              {available ? (
-                <a
-                  href={exactRevisionHref({ postId: identity.postId, revisionId }, locale)}
-                  aria-describedby={`${pairId}-${index}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm underline underline-offset-4"
-                >
-                  {m.revision_history_open_exact()}
-                </a>
-              ) : null}
-            </div>
-          ))}
-          {ready ? <LinkChanges selected={selected.body} target={page.revision.body} /> : null}
-          <Button type="button" variant="outline" className="ui-control" onClick={close}>
-            {m.post_history_comparison_close()}
-          </Button>
-          <ExactRevisionView
-            identity={identity}
-            page={page}
-            isReadingCurrent={() => isCurrent() && comparisonCurrent()}
-            readingIdentity={comparison}
-            onRetry={() => void read()}
-          />
-          {ready ? (
-            <Button type="button" variant="outline" className="ui-control" onClick={close}>
-              {m.post_history_comparison_done()}
-            </Button>
-          ) : null}
-        </section>
-      ) : null}
     </div>
   );
 }
