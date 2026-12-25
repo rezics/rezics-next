@@ -87,7 +87,7 @@ const topics = {
     'skos:closeMatch',
     'foaf:focus',
   ],
-  contents: ['bf:hasPart', 'schema:track', 'rezics:firstPart', 'rezics:lastPart'],
+  contents: ['bf:hasPart', 'schema:track', 'rezics:chapter', 'rezics:firstPart', 'rezics:lastPart'],
   editions: [
     'schema:exampleOfWork',
     'schema:releaseOf',
@@ -150,7 +150,14 @@ const fields = new Map<string, DetailTopic>();
 for (const topic of order) for (const property of topics[topic]) fields.set(property, topic);
 
 const media = ['schema:Movie', 'schema:TVSeries', 'schema:TVSeason', 'schema:Episode', 'rezics:AnimeRelease'];
-const literary = ['schema:Book', 'bf:Instance', 'schema:BookSeries', 'schema:ComicSeries', 'schema:PublicationVolume'];
+const literary = [
+  'schema:Book',
+  'schema:Chapter',
+  'bf:Instance',
+  'schema:BookSeries',
+  'schema:ComicSeries',
+  'schema:PublicationVolume',
+];
 const interactive = [
   'schema:VideoGame',
   'schema:SoftwareApplication',
@@ -159,7 +166,7 @@ const interactive = [
   'wd:Q209163',
 ];
 const people = ['schema:Person', 'schema:Organization', 'wd:Q95074'];
-const music = ['schema:MusicRecording', 'schema:MusicAlbum', 'schema:MusicRelease'];
+const music = ['schema:MusicRecording', 'schema:MusicComposition', 'schema:MusicAlbum', 'schema:MusicRelease'];
 const assets = ['rezics:AssetVersion', 'rezics:CreativeAsset', 'rezics:PackageRelease', 'rezics:Package'];
 
 function topicFor(type: string, property: string, datatype: string): DetailTopic {

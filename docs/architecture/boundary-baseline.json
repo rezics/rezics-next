@@ -22882,42 +22882,42 @@
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug.graph.tsx",
+          "file": "apps/web/src/routes/subjects/$id_.$slug_.graph.tsx",
           "edge": "type import \"../../features/pages/graph-browser\" #1 => apps/web/src/features/pages/graph-browser/index.ts"
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug.graph.tsx",
+          "file": "apps/web/src/routes/subjects/$id_.$slug_.graph.tsx",
           "edge": "value import \"../../features/pages/graph-browser/session\" #1 => apps/web/src/features/pages/graph-browser/session.tsx"
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug.graph.tsx",
+          "file": "apps/web/src/routes/subjects/$id_.$slug_.graph.tsx",
           "edge": "value import \"../../features/pages/view-cursor\" #1 => apps/web/src/features/pages/view-cursor.ts"
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug.music-context.tsx",
+          "file": "apps/web/src/routes/subjects/$id_.$slug_.music-context.tsx",
           "edge": "value import \"../../features/catalogue/music-context-profile/navigation\" #1 => apps/web/src/features/catalogue/music-context-profile/navigation.ts"
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug.music-context.tsx",
+          "file": "apps/web/src/routes/subjects/$id_.$slug_.music-context.tsx",
           "edge": "value import \"../../features/catalogue/music-context-profile/session\" #1 => apps/web/src/features/catalogue/music-context-profile/session.tsx"
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug.producer.tsx",
+          "file": "apps/web/src/routes/subjects/$id_.$slug_.producer.tsx",
           "edge": "value import \"../../features/catalogue/producer-history/session\" #1 => apps/web/src/features/catalogue/producer-history/session.tsx"
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug.producer.tsx",
+          "file": "apps/web/src/routes/subjects/$id_.$slug_.producer.tsx",
           "edge": "value import \"../../features/pages/view-cursor\" #1 => apps/web/src/features/pages/view-cursor.ts"
         },
         {
           "rule": "rule 2",
-          "file": "apps/web/src/routes/subjects/$id_.$slug.quotations.tsx",
+          "file": "apps/web/src/routes/subjects/$id_.$slug_.quotations.tsx",
           "edge": "value import \"../../features/catalogue/quotation/session\" #1 => apps/web/src/features/catalogue/quotation/session.tsx"
         },
         {

@@ -101,6 +101,7 @@ export type QuotationRead =
       ok: true;
       public: SubjectRead;
       admitted: boolean;
+      sourceIsWork?: boolean;
       rows: QuotationRow[];
       selected: QuotationRow | null;
       next: string | null;
@@ -671,11 +672,16 @@ export async function readQuotationPage(
       });
     }
     const isQuotation = typeExtends(release, type, quotationRequested.type);
-    const workProperty = quotationProperty(release, type, quotationRequested.work);
-    const speakerProperty = quotationProperty(release, type, quotationRequested.speaker);
+    // A chapter's parent or an episode's season cannot supply quotation membership.
     const listProperty = isQuotation
       ? undefined
-      : (workProperty ?? speakerProperty ?? quotationProperty(release, type, ['schema:hasPart']));
+      : admittedProperties(release, type, [
+          ...quotationRequested.work,
+          ...quotationRequested.speaker,
+          'schema:hasPart',
+        ]).find((id) =>
+          release.properties[id]?.targets?.some((target) => typeExtends(release, quotationRequested.type, target)),
+        );
     const canReadDirect = !isQuotation && context === candidateContext && quotationWorkOrCharacter(release, type);
     if (!isQuotation && !listProperty && !canReadDirect) {
       return bounded({
@@ -773,6 +779,10 @@ export async function readQuotationPage(
       ok: true,
       public: current.data,
       admitted: true,
+      sourceIsWork:
+        !isQuotation &&
+        typeExtends(release, type, 'schema:CreativeWork') &&
+        admittedProperties(release, quotationRequested.type, ['schema:text', 'schema:about']).length === 2,
       rows,
       selected,
       viewerActions,

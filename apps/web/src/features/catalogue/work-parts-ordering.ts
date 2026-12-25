@@ -47,7 +47,7 @@ export function currentPosition(statement: RelationDraft): string {
 }
 
 export function replacePosition(statement: RelationDraft, position: string): RelationDraft {
-  const next = structuredClone(statement);
+  const next = { ...statement, qualifiers: [...statement.qualifiers] };
   const snak: RelationDraft['qualifiers'][number] = {
     property: { id: 'schema:position', data_type: 'string' },
     value: { type: 'value', content: position },

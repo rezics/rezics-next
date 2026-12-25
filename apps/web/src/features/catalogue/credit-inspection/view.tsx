@@ -26,15 +26,6 @@ import {
 const wrapTarget = 'ui-control justify-start text-start';
 const wrapLink = cn(buttonVariants({ variant: 'link' }), wrapTarget, 'underline');
 
-/** Independent destinations keep the bounded original credit window mounted in its original tab. */
-function DisclosedTarget({ children, ...props }: LinkProps) {
-  return (
-    <a {...props} target="_blank" rel="noopener noreferrer">
-      {children}
-    </a>
-  );
-}
-
 export function CreditInspection({
   credit,
   visit,
@@ -130,7 +121,7 @@ export function CreditInspection({
       statement.value.content === visit.person &&
       credit.related[visit.person]?.type === 'schema:Person';
     const Target = (props: LinkProps) => (
-      <DisclosedTarget
+      <a
         {...props}
         className={
           biography ? cn(props.className, 'inline-flex max-w-full items-center max-md:min-h-11') : props.className
@@ -171,18 +162,18 @@ export function CreditInspection({
           </p>
           <p>{m.credit_inverse({}, o)}</p>
           <nav aria-label={m.credit_original({}, o)} className="flex flex-wrap gap-4">
-            <DisclosedTarget
+            <a
               className={wrapLink}
               href={destination(navigation.subjectViewHref({ id: credit.holder, label: title }, locale, 'overview'))}
             >
               {title}
-            </DisclosedTarget>
-            <DisclosedTarget
+            </a>
+            <a
               className={wrapLink}
               href={destination(navigation.subjectViewHref({ id: credit.holder, label: title }, locale, 'sources'))}
             >
               {m.subject_sources({}, o)}
-            </DisclosedTarget>
+            </a>
           </nav>
           {statement.qualifiers.length > 0 && (
             <ul className="space-y-2" aria-label={m.credit_qualifiers({}, o)}>
@@ -281,12 +272,7 @@ export function CreditInspection({
                   </Button>
                 )}
                 {correction?.state === 'stale' && (
-                  <a
-                    className={wrapLink}
-                    href={creditWindowHref(visit, locale, credit)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
+                  <a className={wrapLink} href={creditWindowHref(visit, locale, credit)}>
                     {m.credit_refresh_window({}, o)}
                   </a>
                 )}

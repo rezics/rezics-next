@@ -1,4 +1,3 @@
-import { ArrowUpRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Cover } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
@@ -339,17 +338,10 @@ export function LiteraryNativeWindow({
                         <a
                           id={literaryFocusId(rowFocus)}
                           href={href}
-                          aria-description={m.books_catalogue_new_tab({}, o)}
                           lang={row.label.lang}
                           className="block font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                          target="_blank"
-                          rel="noopener noreferrer"
                         >
                           {label}
-                          <ArrowUpRight
-                            aria-hidden="true"
-                            className="ms-1 inline size-4 text-muted-foreground rtl:-rotate-90"
-                          />
                         </a>
                         {notes.length > 0 && (
                           <MetaLine className="block text-sm text-muted-foreground wrap-anywhere" items={notes} />
@@ -359,6 +351,9 @@ export function LiteraryNativeWindow({
                     </div>
                   ) : volume ? (
                     <VolumeContents
+                      context={context?.id}
+                      realm={realm}
+                      spoiler={reader.spoilerLevel}
                       position={positions.map(({ text }) => text).join(' · ')}
                       subjectId={row.id}
                       type={row.type}
@@ -368,19 +363,11 @@ export function LiteraryNativeWindow({
                       cover={row.cover}
                       suitability={reader.suitability}
                       focusId={literaryFocusId(rowFocus)}
-                      newTab
                       locale={locale}
                       workReturn={rowReturn}
                     />
                   ) : (
-                    <a
-                      id={literaryFocusId(rowFocus)}
-                      href={href}
-                      lang={row.label.lang}
-                      className={action}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
+                    <a id={literaryFocusId(rowFocus)} href={href} lang={row.label.lang} className={action}>
                       {label}
                     </a>
                   )}

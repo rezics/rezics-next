@@ -41,7 +41,7 @@ import { SoftwareOverview } from '../catalogue/software-overview/view';
 import { composedSubjectRead } from '../catalogue/music-reader';
 import { projectSoftwareFacts } from '../catalogue/software-releases/model';
 import { SoftwareApplicationFacts, SoftwareReleaseFacts } from '../catalogue/software-releases/view';
-import { MusicAlbumOverview } from '../catalogue/music-reader-view';
+import { MusicAlbumOverview, MusicRelatedOverview } from '../catalogue/music-reader-view';
 import { MusicReleaseOverview } from '../catalogue/music-release-reader/entry';
 import { musicReleaseEntry } from '../catalogue/music-release-reader/model';
 import { eventPlaces } from '../catalogue/music-location-reader/event-places';
@@ -135,6 +135,7 @@ import { SubjectBenchmarkEntry, SubjectConceptTags, SubjectPurchaseSlot } from '
 import { Exposure } from '../../kernel/exposure';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
 import { BookContentsFormats } from './book-contents-formats';
+import { ChapterOverview, chapterFocus } from '../../books/reader/catalogue-contents';
 import { BookReadActionProvider } from '../../books/reader/subject-action';
 import { SubjectDetailTabs, type DetailSelection } from './subject-detail-tabs';
 import { bookContentsChaptersFragment } from './subject-visit-return';
@@ -180,7 +181,10 @@ import {
 import { showcaseWorkKind } from './showcase-work/model';
 import {
   AlbumCurrentVisitReturn,
+  CataloguePartEditor,
   CharacterAssociationBridge,
+  HostedChapterEditor,
+  SubjectQuotes,
   RecipeCurrentVisitReturn,
   albumCurrentVisitSourceAddress,
   consumeGameClassificationReceipt,
@@ -310,6 +314,8 @@ function hasOnlyTitle(page: SubjectPageData): boolean {
   const read = subjectBody(page);
   if (
     !read ||
+    // Chapter membership is read independently of the generic Subject preview.
+    read.subject.type === 'schema:Chapter' ||
     Object.values(read.subject.statements).some((statements) => statements?.length) ||
     Object.values(read.subject.relationCounts ?? {}).some((count) => count > 0) ||
     Object.values(read.subject.descriptions).some((description) => description.trim())
@@ -924,6 +930,13 @@ export function SubjectPage({
     (read?.subject.type === 'schema:Episode' || read?.subject.type === 'schema:TVSeason') &&
     visitReturn &&
     screenEpisodeReturnTarget(visitReturn)?.href;
+  const musicOrigin =
+    read &&
+    ['schema:MusicComposition', 'schema:MusicRecording', 'schema:MusicAlbum', 'schema:MusicRelease'].includes(
+      read.subject.type,
+    )
+      ? (subjectVisitReturn(currentHref, locale) ?? workReturn)
+      : undefined;
   const ContextLink = useMemo(() => {
     const Link = link ?? PlainLink;
     return function SelectedLink(props: ComponentProps<PageLink>) {
@@ -933,10 +946,10 @@ export function SubjectPage({
       const existingReturn = destination.searchParams.get('via');
       const href = subjectVisitReturn(existingReturn, locale)
         ? props.href
-        : withSubjectVisitReturn(props.href, literaryReturn ?? mangaReturn ?? visitReturn ?? '', locale);
+        : withSubjectVisitReturn(props.href, literaryReturn ?? mangaReturn ?? musicOrigin ?? visitReturn ?? '', locale);
       return <Link {...props} href={contextHref(href, realm)} />;
     };
-  }, [link, locale, literaryReturn, mangaReturn, realm, screenReturn, visitReturn]);
+  }, [link, locale, literaryReturn, mangaReturn, musicOrigin, realm, screenReturn, visitReturn]);
   const releasedDefinitions = page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined;
   const editionTranslator =
     bookOverview && literarySubject && page.catalogue?.state === 'released'
@@ -1351,7 +1364,8 @@ export function SubjectPage({
     profileCredit ?? (profileLead && visitReturn?.endsWith('#literary-reader') ? visitReturn : undefined);
   const music =
     !!read &&
-    (read.subject.type === 'schema:MusicAlbum' ||
+    (read.subject.type === 'schema:MusicComposition' ||
+      read.subject.type === 'schema:MusicAlbum' ||
       read.subject.type === recordingType ||
       !!musicReleaseEntry(read.subject.type, read.summary?.types) ||
       !!musicLocationEntry(read.subject.type, read.summary?.types));
@@ -1433,6 +1447,23 @@ export function SubjectPage({
       : undefined;
   const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
   const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
+  const subjectQuotes =
+    readingLayout && creativeWork && read && !read.account && workAddress && read.subject.context === factsContext ? (
+      <SubjectQuotes
+        key={JSON.stringify([read.subject.id, read.subject.release, factsContext, realm, locale, page.requestedReader])}
+        id={read.subject.id}
+        title={subjectPageTitle(page, locale)}
+        subjectType={read.subject.type}
+        locale={locale}
+        context={read.subject.context}
+        realm={realm ?? factsRealm}
+        returnTo={
+          read.subject.context === candidateContext
+            ? workAddress.href
+            : workAddress.href + '?' + new URLSearchParams({ context: read.subject.context })
+        }
+      />
+    ) : null;
   const hasClassification = detailTop && (readingOverview || !!showcaseWork || creativeWork || !!mangaSubject);
   const bookNavigation = catalogueBook || read?.subject.type === 'schema:Book';
   const overviewNavigation = overview && !framed && !page.account && read && !read.account ? viewNavigation : undefined;
@@ -1515,6 +1546,7 @@ export function SubjectPage({
       : undefined;
   const readingCommunity = (
     <>
+      {subjectQuotes}
       {typeof reviewNode === 'string' ? (
         <CompositionRender
           document={readingParts.reviews}
@@ -2280,6 +2312,36 @@ export function SubjectPage({
             spoiler={publicationReader.spoilerLevel}
           />
         )}
+        {overview &&
+          !framed &&
+          read &&
+          read.subject.type === 'schema:Chapter' &&
+          !page.account &&
+          !read.account &&
+          read.subject.context === factsContext && (
+            <ChapterOverview
+              subject={read.subject}
+              scope={{
+                id: read.subject.id,
+                context: read.subject.context,
+                realm,
+                locale,
+                spoiler: publicationReader.spoilerLevel,
+              }}
+              origin={visitReturn}
+              workReturn={finiteWorkRegionAddress?.replace(/#connections$/, '#subject-heading') ?? workReturn}
+              editor={
+                <HostedChapterEditor
+                  id={read.subject.id}
+                  type={read.subject.type}
+                  label={subjectPageTitle(page, locale)}
+                  context={read.subject.context}
+                  realm={realm}
+                  locale={locale}
+                />
+              }
+            />
+          )}
         {view === 'contents' && bookRead && (literarySubject || mangaSubject) ? (
           <BookContentsFormats
             page={page}
@@ -2292,10 +2354,14 @@ export function SubjectPage({
             ])}
             subjectId={bookRead.subject.id}
             locale={locale}
+            book={bookRead.subject}
+            label={subjectLabel ?? pageText(bookRead.subject.labels, locale).text}
+            chapterFocus={chapterFocus(currentAddress)}
+            spoiler={publicationReader.spoilerLevel}
             workReturn={bookContentsReturn}
             onlineFirst={returningToBookChapters}
             onlineOnly={
-              (bookRead.subject.type === 'schema:Book' || bookRead.subject.type === 'schema:PublicationVolume') &&
+              ['schema:Book', 'schema:PublicationVolume', 'bf:Instance'].includes(bookRead.subject.type) &&
               profileRelationWindows(page).every(
                 ({ status, rows, next }) => status === 200 && rows.length === 0 && !next,
               )
@@ -2405,7 +2471,13 @@ export function SubjectPage({
             {...(onWorkContinue ? { onContinue: onWorkContinue } : {})}
           />
         ) : null}
-        {visitReturn && !framed && !screenReturn && !collectionVisit && !seriesOrigin && !profileReturn ? (
+        {visitReturn &&
+        !framed &&
+        !screenReturn &&
+        !collectionVisit &&
+        !seriesOrigin &&
+        !profileReturn &&
+        !(read?.subject.type === 'schema:Chapter' && chapterFocus(visitReturn)) ? (
           <p>
             <a
               className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
@@ -2501,6 +2573,14 @@ export function SubjectPage({
         ) : null}
         {overview && read && !page.account && read.subject.type === 'schema:MusicAlbum' ? (
           <>
+            <AlbumTrackOverview
+              source={page}
+              reader={page.requestedReader ?? null}
+              id={read.subject.id}
+              context={page.context?.id ?? read.subject.context}
+              locale={locale}
+              {...(realm !== undefined ? { realm } : {})}
+            />
             <MusicAlbumOverview
               source={page}
               reader={page.requestedReader ?? null}
@@ -2509,14 +2589,6 @@ export function SubjectPage({
               release={releasedDefinitions}
               bounds={boundedProfileRelations(page)}
               link={ContextLink}
-            />
-            <AlbumTrackOverview
-              source={page}
-              reader={page.requestedReader ?? null}
-              id={read.subject.id}
-              context={page.context?.id ?? read.subject.context}
-              locale={locale}
-              {...(realm !== undefined ? { realm } : {})}
             />
           </>
         ) : null}
@@ -2539,6 +2611,41 @@ export function SubjectPage({
             {...(page.context ? { context: page.context } : {})}
             {...(visitReturn ? { returnTo: visitReturn } : {})}
             {...(currentHref ? { currentHref } : {})}
+            link={ContextLink}
+          />
+        ) : null}
+        {overview &&
+        read &&
+        !page.account &&
+        !read.account &&
+        !framed &&
+        read.subject.context === factsContext &&
+        vocabulary?.types[read.subject.type]?.properties.includes(
+          read.subject.type === 'schema:MusicRecording' ? 'schema:recordingOf' : 'schema:track',
+        ) &&
+        ['schema:MusicAlbum', 'schema:MusicRelease', 'schema:MusicRecording'].includes(read.subject.type) ? (
+          <CataloguePartEditor
+            label={subjectPageTitle(page, locale)}
+            id={read.subject.id}
+            type={read.subject.type}
+            locale={locale}
+            context={page.context?.id ?? read.subject.context}
+            realm={realm ?? factsRealm}
+          />
+        ) : null}
+        {overview &&
+        read &&
+        !page.account &&
+        !read.account &&
+        vocabulary &&
+        read.subject.context === factsContext &&
+        (read.subject.type === 'schema:MusicComposition' || read.subject.type === 'schema:MusicRecording') ? (
+          <MusicRelatedOverview
+            source={page}
+            reader={page.requestedReader ?? null}
+            locale={locale}
+            public={composedSubjectRead(read)}
+            release={vocabulary}
             link={ContextLink}
           />
         ) : null}
@@ -2649,6 +2756,7 @@ export function SubjectPage({
             </SubjectCommunityVerificationContext.Provider>
           </SubjectCommunityContext.Provider>
         </SubjectCommunityRefreshContext.Provider>
+        {detailCommunity && subjectQuotes}
         {detailCommunity && viewNavigation && (
           <ReadingCommunity
             {...viewNavigation}

@@ -96,6 +96,34 @@ async function adopted(holder: CreatedSubject, input: Proposed, key?: string) {
   return { candidate, subject: holder.id, property: input.property.id, release: bundledDigest };
 }
 
+test('a print chapter and an unrecorded song can be published, cited and revisited without a provider', async () => {
+  for (const [parentType, partType, property, locator] of [
+    ['bf:Instance', 'schema:Chapter', 'rezics:chapter', 'Contents'],
+    ['schema:MusicAlbum', 'schema:MusicComposition', 'schema:track', 'Track list'],
+  ] as const) {
+    const parent = await fixture.createSubject(parentType, 'Paper harbour');
+    const part = await fixture.createSubject(partType, 'Crossing');
+    await adopted(parent, {
+      ...snak(property, part.id),
+      qualifiers: [snak('schema:position', '2')],
+      references: [{ parts: [snak('schema:citation', parent.id), snak('rezics:chapterLocator', locator)] }],
+    });
+    await fixture.catchUp([parent, part]);
+    const listing = ok(
+      await fixture.request(
+        'anonymous',
+        'GET',
+        `/v1/subjects/${parent.id}/relations?property=${encodeURIComponent(property)}&limit=20`,
+      ),
+    );
+    expect(listing.relations).toMatchObject([{ target: part.id }]);
+    const read = subject(await fixture.read(part, 'anonymous'));
+    expect(read.type).toBe(partType);
+    expect(facts(read, 'rezics:hostedChapter')).toEqual([]);
+    expect(facts(read, 'schema:url')).toEqual([]);
+  }
+}, 180_000);
+
 test('a reader follows an album through two released editions and ordered recordings with native access', async () => {
   const definition = fixture.release.definition;
   expect(fixture.release.digest).toBe(bundledDigest);
@@ -104,14 +132,13 @@ test('a reader follows an album through two released editions and ordered record
   expect(bundledDigest).not.toBe(pins['1.0.1']);
   for (const type of ['schema:MusicRelease', 'schema:MusicRecording'] as const) {
     const descriptor = definition.types[type]!;
-    expect(descriptor.library).toBeUndefined();
-    expect(selectLibraryProfile(definition, type)).toBeNull();
+    expect(selectLibraryProfile(definition, type)?.id).toBe('catalogue.copies');
     for (const locale of locales) {
       expect(descriptor.labels[locale]?.trim().length).toBeGreaterThan(0);
       expect(descriptor.descriptions?.[locale]?.trim().length).toBeGreaterThan(10);
     }
   }
-  expect(definition.types['schema:MusicAlbum']!.library).toBeUndefined();
+  expect(selectLibraryProfile(definition, 'schema:MusicAlbum')?.id).toBe('catalogue.copies');
   expect(definition.types['rezics:MusicMedium']).toBeUndefined();
   expect(definition.properties['schema:track']!.relation).toMatchObject({
     inverse: 'rezics:recordingOn',
@@ -128,6 +155,8 @@ test('a reader follows an album through two released editions and ordered record
   const cd = await fixture.createSubject('schema:MusicRelease', 'Harbour sessions Japan CD');
   const vinyl = await fixture.createSubject('schema:MusicRelease', 'Harbour sessions vinyl');
   const recording = await fixture.createSubject('schema:MusicRecording', 'Harbour');
+  const composition = await fixture.createSubject('schema:MusicComposition', 'Harbour');
+  await adopted(recording, discoveryStatement('schema:recordingOf', composition.id));
   const copy = await fixture.createSubject('schema:MusicAlbum', 'Personal harbour copy');
   const label = await fixture.createSubject('schema:Organization', 'Harbour records');
   const format = await fixture.createSubject('skos:Concept', 'Compact disc');
@@ -187,6 +216,7 @@ test('a reader follows an album through two released editions and ordered record
     cd,
     vinyl,
     recording,
+    composition,
     copy,
     label,
     format,
@@ -220,6 +250,7 @@ test('a reader follows an album through two released editions and ordered record
       (row) => row.statement.qualifiers.find((qualifier) => qualifier.property.id === 'schema:position')?.value.content,
     ),
   ).toEqual(['1', '3']);
+  expect(facts(subject(await fixture.read(recording)), 'schema:recordingOf')[0]?.value.content).toBe(composition.id);
   expect(facts(subject(await fixture.read(copy)), 'schema:releaseOf')).toEqual([]);
   expect(facts(subject(await fixture.read(cd)), 'schema:releaseOf')[0]?.value.content).toBe(album.id);
   expect(facts(subject(await fixture.read(cd)), 'schema:datePublished')[0]?.rezics.release).toBe(bundledDigest);

@@ -62,7 +62,9 @@ test('mounted work, series and edition use supplied grain, authors, directed ord
     expect(host.querySelectorAll('[data-slot="literary-window"] li[data-statement-id]')).toHaveLength(1);
     expect(host.textContent).toContain('上巻・02a');
     expect(host.textContent).not.toContain('999');
-    const member = host.querySelector<HTMLAnchorElement>('[data-slot="literary-window"] a[target="_blank"]')!;
+    const member = host.querySelector<HTMLAnchorElement>(
+      '[data-slot="literary-window"] li[data-statement-id] a[href*="via="]',
+    )!;
     expect(member.href).toContain(literaryIds.member);
     expect(new URL(member.href).searchParams.get('via')).toContain('#literary-reader');
     const next = [...host.querySelectorAll<HTMLAnchorElement>('a')].find((node) =>
@@ -76,7 +78,7 @@ test('mounted work, series and edition use supplied grain, authors, directed ord
     input = { ...input, reader: { spoilerLevel: 2, suitability: 'show' } };
     await render();
     expect(host.querySelector('[data-slot="literary-window"]')).toBe(currentWindow);
-    expect(host.querySelector('[data-slot="literary-window"] a[target="_blank"]')).toBe(member);
+    expect(host.querySelector('[data-slot="literary-window"] li[data-statement-id] a[href*="via="]')).toBe(member);
     expect(
       [...host.querySelectorAll('[data-slot="literary-window"] li[data-statement-id]')].map((row) =>
         row.getAttribute('data-statement-id'),

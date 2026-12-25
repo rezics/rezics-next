@@ -1439,8 +1439,17 @@ and qualified relation controls are shared with the existing editors. Artist cre
 with admitted person/organization targets. Its emitted qualifiers supply credited-as text, a role concept,
 position and an applies-to-part target. Positions follow the native string constraint; applies-to-part currently
 accepts a story arc, not an invented track. `wdt:P361` part-of-work has no order qualifier. Series membership uses
-its separate native relation and position. No track, recording, audio store, streaming service or lyric controls
-are supplied. The initial classification picker is native; correction reuses the shared item-value control for
+its separate native relation and position.
+
+Use the [part editor](../apps/web/src/features/catalogue/catalogue-part-editor.tsx) from the parent Subject
+to contribute tracks or chapters. The same editor connects a recording to a composition. It rechecks the
+holder Type, current definition and target before proposal. Optional position belongs to the placement.
+For a missing entry, choose a Type and supply a name, check for matches and return to the preserved draft.
+The contributor must confirm the exact new target before proposing the relation. A contributor who checks
+a physical copy may cite the parent and its contents, track list or credits. This is an explicit choice.
+Another source can also be cited. A proposal changes neither delivery rights nor public selection.
+
+The initial classification picker is native; correction reuses the shared item-value control for
 admitted classification fields, with independent drafts and the ordinary candidate review.
 Album classification correction keeps that private holder mounted while a current reading is missing or every
 admitted classification field is withdrawn, then recovers compatible drafts and citations under the newly

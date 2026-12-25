@@ -67,7 +67,7 @@ function mountedBooks(canvasElement: HTMLElement) {
   const books = within(region);
   const list = books.getByRole('list', { name });
   const member = within(list).getByRole('link', {
-    name: `${staticSubject.subject.labels[getLocale()]} — ${m.catalogue_context_new_tab()}`,
+    name: staticSubject.subject.labels[getLocale()],
   });
   const more = books.getByRole('link', { name: m.library_next_page() });
   return { region, member, more };
@@ -87,7 +87,9 @@ async function staticHomeReady({ canvasElement }: { canvasElement: HTMLElement }
   const guide = destinations.queryByRole('link', { name: 'Guide' });
   if (guide) expect(guide).toHaveAttribute('href', `/${getLocale()}/zones/${zone}/guide`);
   else await expect(await destinations.findByRole('button', { name: m.zone_navigation() })).toBeVisible();
-  const globalSubject = await view.findByRole('link', { name: staticSubject.subject.labels[getLocale()] + ' · REZICS' });
+  const globalSubject = await view.findByRole('link', {
+    name: staticSubject.subject.labels[getLocale()] + ' · REZICS',
+  });
   expect(globalSubject).toHaveAttribute(
     'href',
     `/${getLocale()}/subjects/${subject}/${slug(staticSubject.subject.labels.en)}`,
@@ -99,8 +101,7 @@ async function staticHomeReady({ canvasElement }: { canvasElement: HTMLElement }
   expect(region).toHaveAttribute('data-slot', 'type-list');
   expect(within(region).queryByRole('link', { name: m.home_see_all() })).toBeNull();
   expect(member).toHaveAttribute('href', `/${getLocale()}/zones/${zone}/subjects/${subject}`);
-  expect(member).toHaveAttribute('target', '_blank');
-  expect(member).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(member).not.toHaveAttribute('target');
   expect(more).toHaveAttribute('href', booksWindowHref());
 }
 

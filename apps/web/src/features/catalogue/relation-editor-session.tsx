@@ -1,3 +1,4 @@
+import { partAction } from './catalogue-part-editor';
 import { RelationSignIn } from './relation-visit';
 import { candidateSession } from '../../subject/candidate-lifetime';
 import type { RelationSlot } from '../../subject/relation-candidates';
@@ -22,12 +23,14 @@ function RelationEditorSessionLive({
   initialSlot,
   embedded,
   addArtist,
+  addPart,
   creditHandoffToken,
   relatedWorkHandoffToken,
 }: {
   id: string;
   locale: string;
   addArtist?: boolean;
+  addPart?: string | undefined;
   embedded?: boolean;
   initialSlot?: RelationSlot | undefined;
   creditHandoffToken?: string;
@@ -37,6 +40,7 @@ function RelationEditorSessionLive({
   const { state } = useSession();
   const router = useRouter();
   const [creditHandoff, setCreditHandoff] = useState<CreditTargetHandoff>();
+  const [part, setPart] = useState(addPart);
   const [relatedWorkHandoff, setRelatedWorkHandoff] = useState<RelatedWorkHandoff>();
   const activeHandoff = useRef<string | undefined>(undefined);
   const activeRelatedWork = useRef<string | undefined>(undefined);
@@ -73,6 +77,7 @@ function RelationEditorSessionLive({
       setRelatedWorkHandoff(undefined);
       return;
     }
+    if (partAction(handoff.propertyId, locale)) setPart(handoff.propertyId);
     activeRelatedWork.current = handoff.token;
     setRelatedWorkHandoff(handoff);
     return () => {
@@ -81,7 +86,7 @@ function RelationEditorSessionLive({
         discardRelatedWorkHandoff(handoff.token);
       }
     };
-  }, [relatedWorkHandoffToken, editorWork, id]);
+  }, [relatedWorkHandoffToken, editorWork, id, locale]);
   const consumeHandoff = useCallback((token: string) => {
     if (activeHandoff.current === token) activeHandoff.current = undefined;
     setCreditHandoff(undefined);
@@ -102,8 +107,9 @@ function RelationEditorSessionLive({
       id={id}
       embedded={!!embedded}
       locale={locale}
-      initialProperty={addArtist ? 'schema:contributor' : initialSlot?.property}
-      autoOpen={!!(addArtist || creditHandoff || relatedWorkHandoff)}
+      initialProperty={addArtist ? 'schema:contributor' : (part ?? initialSlot?.property)}
+      propertyIds={part ? [part] : undefined}
+      autoOpen={!!(part || addArtist || creditHandoff || relatedWorkHandoff)}
       initialSlot={initialSlot}
       handoffReader={editorWork.reader}
       handoffReaderLive={editorWork.live}

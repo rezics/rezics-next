@@ -17,6 +17,8 @@ import type { SubjectPageData } from '../../features/pages/subject';
 import type { CommunityKind } from '../../features/pages/subject-community';
 import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
+import { bodySearch, hostedBookHref } from '../../books/reader/address';
+import { savedStoryChapter } from './book-catalogue-stress';
 import { bookFollowRoutes } from './book-follows';
 import {
   classicBookDefinitions,
@@ -99,6 +101,40 @@ function synopsisDocument(source: (typeof synopsisSources)[number]): Promise<Aut
 
 async function pageSubjectRead(id: string, locale: string, context?: string) {
   const read = classicSubjectRead(id, locale, context);
+  // Only the first catalogue chapter has an editorial match, despite similar titles in the hosted book.
+  if (id === classicFixtureId(chamber.id, 600)) {
+    const reading = await savedStoryChapter(chamber.id, 1, new Request('https://rezics.invalid/'));
+    if (reading) {
+      const href = hostedBookHref(reading.publication.catalogueId, 'en', {
+        view: 'chapter',
+        release: reading.publication.revisionId,
+        occurrence: reading.metadata.occurrenceId,
+        ...bodySearch(reading.metadata.target),
+        ...(reading.metadata.bodyLanguage ? { bodyLanguage: reading.metadata.bodyLanguage } : {}),
+      });
+      read.subject.statements['rezics:hostedChapter'] = [
+        {
+          id: classicFixtureId(chamber.id, 740),
+          rank: 'normal',
+          property: { id: 'rezics:hostedChapter', data_type: 'string' },
+          value: { type: 'value', content: href },
+          qualifiers: [],
+          references: [
+            {
+              hash: href,
+              parts: [
+                {
+                  property: { id: 'schema:url', data_type: release.properties['schema:url']!.datatype },
+                  value: { type: 'value', content: 'https://rezics.invalid' + href },
+                },
+              ],
+            },
+          ],
+          rezics: { release: digest, revision: 1 },
+        },
+      ];
+    }
+  }
   const sources = synopsisSources.filter((source) => source.work.id === id);
   if (!sources.length) return read;
   const documents = await Promise.all(sources.map(synopsisDocument));
@@ -367,6 +403,8 @@ async function chamberQuotationRead(locale: string, context?: string) {
   const document = await chamberQuotationDocument();
   return {
     ...read,
+    summary: null,
+    related: { [chamber.id]: { type: read.subject.type, labels: read.subject.labels } },
     subject: {
       ...read.subject,
       id: chamberQuoteId,
@@ -374,6 +412,17 @@ async function chamberQuotationRead(locale: string, context?: string) {
       labels: { en: chamberQuoteLabel, 'zh-Hant': '假作真時真亦假' },
       descriptions: {},
       statements: {
+        'schema:about': [
+          {
+            id: classicFixtureId(chamber.id, 7007),
+            property: { id: 'schema:about', data_type: 'wikibase-item' },
+            rank: 'normal',
+            value: { type: 'value', content: chamber.id },
+            qualifiers: [],
+            references: [],
+            rezics: { release: digest, revision: 1 },
+          },
+        ],
         [property.id]: [
           {
             id: document.candidateId,
@@ -384,7 +433,17 @@ async function chamberQuotationRead(locale: string, context?: string) {
               content: { language: document.language, document: document.id, digest: document.digest },
             },
             qualifiers: [],
-            references: [],
+            references: [
+              {
+                hash: 'sha256:chamber-quotation-source',
+                parts: [
+                  {
+                    property: { id: 'schema:citation', data_type: 'wikibase-item' },
+                    value: { type: 'value', content: chamber.id },
+                  },
+                ],
+              },
+            ],
             rezics: { release: digest, revision: 1 },
           },
         ],
@@ -466,7 +525,7 @@ function threadPage(
       offset + limit < rows.length ? `${prefix}${offset + limit}` : null,
       place,
       kind === 'review' &&
-        summary.type === 'schema:Book' &&
+        (summary.type === 'schema:Book' || summary.type === 'schema:Chapter') &&
         (place === PAGE_GLOBAL_CONTEXT || (id === chamber.id && place === chamberRealm.id))
         ? communityCurrentEntry(kind, subject, place, member ? 'allowed' : 'sign-in')
         : undefined,

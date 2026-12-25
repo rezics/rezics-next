@@ -17,7 +17,7 @@ import {
   exactSearchLink,
   exactShelfRow,
   exactType,
-  openNewTabFromLink,
+  followBookLink,
   pageReady,
   problemCode,
   searchResultLinkSelector,
@@ -174,7 +174,7 @@ async function assertPlannedShelf(shelf: Page, type: BookCatalogueType): Promise
 async function revealShelfLink(page: Page) {
   const more = page.getByRole('main').locator('[data-slot="subject-other-views"]');
   await more.locator(':scope > summary').click();
-  return more.locator('a[target="_blank"][href*="/library?"]');
+  return more.locator('a[href*="/library?"]');
 }
 
 async function openReaderShelf(page: Page, subject: BookCatalogueIdentity, observeClick = false) {
@@ -254,11 +254,10 @@ async function openReaderShelf(page: Page, subject: BookCatalogueIdentity, obser
   const href = await shelfLink.getAttribute('href');
   expect(href).toBeTruthy();
   expect(exactType(new URL(href!, fixture.stack.web).href)).toBe(type);
-  readerMemory('before reader Library popup', page);
-  const shelf = await openNewTabFromLink(page, shelfLink, `reader shelf handoff ${type}`, (popup) =>
-    readerMemory('reader Library popup opened', popup),
-  );
-  readerMemory('reader Library popup hydrated', shelf);
+  readerMemory('before reader Library visit', page);
+  await followBookLink(page, shelfLink, `reader shelf handoff ${type}`);
+  const shelf = page;
+  readerMemory('reader Library hydrated', shelf);
   await assertPlannedShelf(shelf, type);
   stage('reader exact-type shelf', {
     type,
@@ -388,17 +387,18 @@ async function runBookCatalogueJourney(): Promise<void> {
     const href = await link.getAttribute('href');
     expect(href).toBeTruthy();
     expect(exactType(new URL(href!, stack.web).href)).toBe(type);
-    expect(await link.getAttribute('target')).toBe('_blank');
-    const shelf = await openNewTabFromLink(books, link, `Books shelf handoff ${type}`);
+    await followBookLink(books, link, `Books shelf handoff ${type}`);
+    const shelf = books;
     await assertPlannedShelf(shelf, type);
     stage('Books exact-type shelf', {
       type,
       address: `${new URL(shelf.url()).pathname}${new URL(shelf.url()).search}`,
     });
-    await shelf.close();
+    await shelf.goBack({ waitUntil: 'domcontentloaded' });
+    await browserExpect(books.locator('[data-slot="book-catalogue"]')).toBeVisible();
   }
 
-  const searchForm = books.locator('form[data-header-search]');
+  const searchForm = books.locator('[data-header-search] form');
   await searchForm.getByRole('searchbox').fill(marker);
   const origin = new URL(stack.web).origin;
   const browserResponses: SearchResponse[] = [];
@@ -416,17 +416,12 @@ async function runBookCatalogueJourney(): Promise<void> {
     else if (url.pathname.startsWith('/_serverFn/') && browserResponses.length < 12)
       browserResponses.push({ boundary: 'server function', status: response.status() });
   };
-  let formSearch: Page;
+  const formSearch = books;
   let formSearchUrl: string;
   books.context().on('response', observeSearchResponse);
   try {
-    const submitted = books.context().waitForEvent('page');
-    await searchForm.evaluate((form) => {
-      if (!(form instanceof HTMLFormElement)) throw new Error('Books search form was not an HTML form');
-      form.requestSubmit();
-    });
-    formSearch = await submitted;
-    await formSearch.waitForLoadState('domcontentloaded');
+    await searchForm.getByRole('searchbox').press('Enter');
+    await formSearch.waitForURL((url) => url.pathname === '/en/search', { waitUntil: 'domcontentloaded' });
     await pageReady(formSearch, 'Books search handoff');
     formSearchUrl = assertSearchAddress(formSearch.url(), stack.web, subjects.book.type, marker);
     const documents = browserResponses.filter((response) => response.boundary === 'document');
@@ -457,11 +452,14 @@ async function runBookCatalogueJourney(): Promise<void> {
     books.context().off('response', observeSearchResponse);
   }
 
-  // Keep the Book's Library popup for the write after checking Back on its Search tab.
   const { readerUrl: bookReaderUrl, shelf: bookShelf } = await openReaderShelf(formSearch, subjects.book, true);
+  await bookShelf.goBack({ waitUntil: 'domcontentloaded' });
+  await browserExpect(books).toHaveURL(bookReaderUrl);
   const searches = [await returnToSearch(formSearch, subjects.book, marker, formSearchUrl)];
-  await browserExpect(books).toHaveURL(new URL('/en/books', origin).href);
-  await formSearch.close();
+  await books.goForward({ waitUntil: 'domcontentloaded' });
+  await browserExpect(books).toHaveURL(bookReaderUrl);
+  await books.goForward({ waitUntil: 'domcontentloaded' });
+  await assertPlannedShelf(books, subjects.book.type);
 
   await browserExpect(bookShelf.getByRole('button', { name: `Actions for ${subjects.book.label}` })).toBeVisible();
   await stack.syncKernelRequests();
@@ -509,12 +507,13 @@ async function runBookCatalogueJourney(): Promise<void> {
     bookShelf.getByRole('heading', { level: 1, name: subjects.book.label, exact: true }),
   ).toBeVisible();
   const updatedShelfLink = await revealShelfLink(bookShelf);
-  const currentShelf = await openNewTabFromLink(bookShelf, updatedShelfLink, 'return to current Book shelf');
+  await followBookLink(bookShelf, updatedShelfLink, 'return to current Book shelf');
+  const currentShelf = bookShelf;
   await assertShelfPage(currentShelf, 'schema:Book');
   const currentRow = exactShelfRow(currentShelf, subjects.book);
   await browserExpect(currentRow.getByRole('link', { name: subjects.book.label, exact: true })).toBeVisible();
   await browserExpect(currentRow.getByText(states.bookCompleted.label, { exact: true })).toBeVisible();
-  await currentShelf.close();
+  await books.goto(new URL('/en/books', origin).href, { waitUntil: 'domcontentloaded' });
   stage('return to current personal state', {
     book: subjects.book.id,
     exactType: 'schema:Book',
@@ -522,19 +521,18 @@ async function runBookCatalogueJourney(): Promise<void> {
     revision: readback.revision,
     originalBooksVisit: new URL(books.url()).pathname,
   });
-  await bookShelf.close();
 
   for (const type of types) {
     const row = books.locator(`[data-book-type="${type}"]`);
     const browse = row.getByRole('link');
     await browserExpect(browse).toBeVisible();
-    expect(await browse.getAttribute('target')).toBe('_blank');
     const href = await browse.getAttribute('href');
     expect(href).toBeTruthy();
     const browseAddress = new URL(href!, stack.web);
     expect(browseAddress.pathname).toBe('/en/search');
     expect(browseAddress.searchParams.getAll('type')).toEqual([type]);
-    const browsePage = await openNewTabFromLink(books, browse, `released-type browse ${type}`);
+    await followBookLink(books, browse, `released-type browse ${type}`);
+    const browsePage = books;
     assertSearchAddress(browsePage.url(), stack.web, type);
     // A fresh typed GET through the Browse destination keeps the HTTP check at the document boundary.
     browseAddress.searchParams.set('q', marker);
@@ -555,15 +553,18 @@ async function runBookCatalogueJourney(): Promise<void> {
     });
     if (type !== 'schema:Book') {
       const { shelf } = await openReaderShelf(browsePage, subject);
-      await shelf.close();
+      await shelf.goBack({ waitUntil: 'domcontentloaded' });
       searches.push(await returnToSearch(browsePage, subject, marker, searchUrl));
     }
-    await browsePage.close();
+    await browsePage.goBack({ waitUntil: 'domcontentloaded' });
+    await browserExpect(books).toHaveURL(new URL(href!, stack.web).href);
+    await browsePage.goBack({ waitUntil: 'domcontentloaded' });
+    await browserExpect(books.locator('[data-slot="book-catalogue"]')).toBeVisible();
   }
 
   await browserExpect(books.locator('[data-slot="book-catalogue"]')).toBeVisible();
   expect(new URL(books.url()).pathname).toBe('/en/books');
-  stage('initiating visits retained', {
+  stage('returned through Search to Books', {
     books: new URL(books.url()).pathname,
     searches,
   });

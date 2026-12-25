@@ -46,7 +46,7 @@ export type WorkPartsRead =
     };
 
 // These are existing canonical part relations, not their display-only inverse aliases.
-const contained = new Set(['bf:hasPart', 'rezics:storyArc']);
+const contained = new Set(['bf:hasPart', 'rezics:storyArc', 'rezics:chapter', 'schema:track']);
 const belongs = new Set(['schema:isPartOf', 'wdt:P179', 'wdt:P1433', 'wdt:P361']);
 
 /** Project only properties present in this bounded page from the definitions already loaded. */

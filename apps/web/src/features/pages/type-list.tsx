@@ -5,7 +5,6 @@ import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { SectionHeading } from '../../library/section-heading';
 import { CoverList } from './cover-list';
-import { CatalogueTargetLink } from './catalogue-list-context/secondary';
 import { OverviewContext, type Item, type OverviewValue } from './overview';
 import { pageText } from './shared';
 import { typeListHref, type TypeListTarget } from './type-list-model';
@@ -170,14 +169,13 @@ export function TypeList({
             return (
               <li key={id} className="min-w-0 py-0.5">
                 {page.subjects[index]?.catalogue.context.target ? (
-                  <CatalogueTargetLink
-                    locale={value.locale}
+                  <value.link
                     lang={label.lang}
                     href={relationTargetHref({ id, label: title }, value.locale, value.context)}
                     className="flex min-h-11 items-center rounded-sm py-2 text-base font-medium wrap-anywhere text-destination hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {title}
-                  </CatalogueTargetLink>
+                  </value.link>
                 ) : (
                   <span lang={label.lang} className="flex min-h-11 items-center py-2 wrap-anywhere">
                     {title}

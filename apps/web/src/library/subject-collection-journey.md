@@ -13,6 +13,10 @@ visible and accessible name when this is the primary action. Keep a genuine Read
 when available, including for guests. Other Subjects retain their direct state selector. The surrounding
 overview owns the width and ordering of the controls. The panel names the exact Subject, including on compact pages and in a Zone.
 
+A recording or composition calls this same trigger **Playlists and collections**. Listeners can include a
+song before identifying any recording. The collection keeps the chosen Subject, order, notes and repeated
+placements even if none of the items has audio. See [playback](../features/catalogue/album-track-reader/README.md#playback).
+
 Visitors see the same **Collections** trigger where admitted. Subjects with a separate status selector
 show **Add to library** in its place for guests. Only activation opens the account dialog naming this
 Subject. Keep the validated Subject, Realm, view and cursor for sign-in and account creation. Use the

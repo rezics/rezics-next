@@ -2,22 +2,8 @@ import { pickText } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { listKeyFacts } from '../../../media/type-presentation';
 import type { RowValue } from '../overview';
-import type { LinkProps } from '../shared';
 import { relationTargetHref } from '../edition-work';
 import { catalogueText, type CatalogueContext } from './model';
-
-/** Keep the original tab's native scope, opaque cursor, focus and scroll window available on return. */
-export function CatalogueTargetLink({ children, locale, ...props }: LinkProps & { locale?: string }) {
-  return (
-    <a {...props} target="_blank" rel="noopener noreferrer">
-      {children}
-      <span className="sr-only">
-        {' '}
-        — {m.catalogue_context_new_tab({}, locale ? { locale: locale as never } : undefined)}
-      </span>
-    </a>
-  );
-}
 
 export function CatalogueSecondary({
   context,
@@ -55,14 +41,13 @@ export function CatalogueSecondary({
           <p key={index} data-property={creator.property}>
             {text(creator.role)}:{' '}
             {href ? (
-              <CatalogueTargetLink
+              <value.link
                 href={href}
                 lang={name.lang || undefined}
-                locale={value.locale}
                 className="inline-flex items-center underline underline-offset-4"
               >
                 {catalogueText(name.text)}
-              </CatalogueTargetLink>
+              </value.link>
             ) : (
               text(creator.name)
             )}
@@ -110,13 +95,9 @@ export function CatalogueSecondary({
         </p>
       )}
       {context.more && target && (
-        <CatalogueTargetLink
-          href={target}
-          locale={value.locale}
-          className="inline-flex items-center underline underline-offset-4"
-        >
+        <value.link href={target} className="inline-flex items-center underline underline-offset-4">
           {m.library_more({}, o)}
-        </CatalogueTargetLink>
+        </value.link>
       )}
     </div>
   );

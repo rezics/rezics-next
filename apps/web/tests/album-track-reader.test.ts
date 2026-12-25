@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import {
   albumTrackExample,
   exampleAddress,
@@ -41,21 +42,32 @@ test('one bounded native window preserves ordering, independent slots and exact 
   expect(fixture.calls[3]!.searchParams.get('cursor')).toBe(page.next);
 });
 
-test('forward containment keeps native target summaries and never turns the album holder into the recording', async () => {
+test('the album opens ordered tracks first and refuses a pinned return after a revision change', async () => {
   const fixture = albumTrackExample();
-  fixture.release.types['schema:MusicAlbum']!.properties.push('bf:hasPart');
+  fixture.release.properties['schema:track'] = bundledRelease.properties['schema:track']!;
   const statement = structuredClone(fixture.first.links[0]!.assertion!);
-  statement.property.id = 'bf:hasPart';
+  statement.property.id = 'schema:track';
   statement.value = { type: 'value', content: exampleRecording };
   fixture.respond({
     relations: [{ statement, summary: fixture.first.links[0]!.summary, related: {} }],
     freshness: fixture.last.freshness,
     next: null,
   });
-  const page = await fixture.read({ ...exampleAddress, stream: 'forward:bf:hasPart' });
+  const page = await fixture.read();
+  expect(page.ok && page.stream?.key).toBe('forward:schema:track');
   expect(page.ok && page.rows[0]?.holder).toBe(exampleAlbum);
   expect(page.ok && page.rows[0]?.summary?.id).toBe(exampleRecording);
   expect(fixture.calls[1]!.pathname.endsWith('/relations')).toBe(true);
+  if (!page.ok) throw new Error('Expected ordered tracks');
+  expect(
+    await fixture.read({
+      ...exampleAddress,
+      stream: 'forward:schema:track',
+      expectedDigest: page.album.digest,
+      expectedRevision: page.album.revision + 1,
+    }),
+  ).toEqual({ ok: false, reason: 'invalid' });
+  expect(fixture.calls.length).toBe(3);
 });
 
 test('missing configuration, empty, concealed, invalid continuation and over-bound pages remain distinct', async () => {

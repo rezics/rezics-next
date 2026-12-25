@@ -1,7 +1,10 @@
 types:
+  schema:Chapter: 'Kapitel'
   schema:Book: 'Buch'
   bf:Instance: 'Ausgabe'
 properties:
+  rezics:chapter: 'Kapitel'
+  rezics:hostedChapter: 'Veröffentlichter Text'
   schema:wordCount: 'Wortanzahl'
   schema:exampleOfWork: Ausgabe oder Übersetzung von
   schema:isbn: ISBN-13
@@ -9,10 +12,12 @@ properties:
   schema:numberOfPages: Anzahl der Seiten
   schema:translator: Übersetzer
 inverseProperties:
+  rezics:chapter: 'Bücher und Ausgaben'
   schema:exampleOfWork: 'Ausgaben'
   schema:publisher: 'Veröffentlichte Werke'
   schema:translator: 'Übersetzte Werke'
 typeDescriptions:
+  schema:Chapter: 'Ein Kapitel, das sich auch ohne digitalen Text besprechen und zitieren lässt.'
   schema:Book: 'Ein Buch als Werk, unabhängig von einer bestimmten Ausgabe, Übersetzung oder einem persönlichen Exemplar.'
   bf:Instance: 'Eine identifizierte veröffentlichte Buchausgabe, etwa eine bestimmte Übersetzung; getrennt vom persönlichen Exemplar.'
 libraryProfiles:
@@ -160,6 +165,8 @@ libraryProfiles:
         lent: 'Verliehen'
         disposed: 'Abgegeben'
 propertyDescriptions:
+  rezics:chapter: 'Ein Kapitel im Inhaltsverzeichnis dieses Buchs oder dieser Ausgabe.'
+  rezics:hostedChapter: 'Der REZICS-Leselink zur genauen veröffentlichten Fassung des Kapitels.'
   schema:wordCount: 'Exakte Wortzahl des Buchwerks als einheitenlose ganze Zahl; weder Zeichenanzahl noch Seitenzahl einer Ausgabe.'
   schema:exampleOfWork: 'Das Werk, das diese Ausgabe oder Veröffentlichung verkörpert; das Werk selbst verknüpfen, kein persönliches Exemplar.'
   schema:isbn: 'Die ISBN-13 der Ausgabe beginnt mit 978 oder 979; Bindestriche sind optional, etwa 9780140328721 oder 978-0-14-032872-1.'

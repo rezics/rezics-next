@@ -3,17 +3,18 @@ import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { albumType } from '../album-profile';
 import { albumUuid } from '../contract/album';
+import { validMusicReleaseAddress, type MusicReleaseAddress } from '../music-release-reader/model';
 import { partLabels, partStreams, type PartRow, type PartStream } from '../work-parts';
 
 type Definitions = Pick<Release, 'types' | 'properties'>;
 type Endpoint = ReturnType<KernelClient['subjects']>;
 type NativePage = NonNullable<Awaited<ReturnType<Endpoint['relations']['get']>>['data']>;
-export type AlbumTrackAddress = { id: string; context: string; stream?: string; cursor?: string };
+export type AlbumTrackAddress = MusicReleaseAddress;
 export type AlbumTrackRead =
   | { ok: false; reason: 'unavailable' | 'withheld' | 'invalid' }
   | {
       ok: true;
-      album: { id: string; label: ReturnType<typeof pickText> };
+      album: { id: string; revision: number; digest: string; label: ReturnType<typeof pickText> };
       streams: PartStream[];
       stream?: PartStream;
       rows: PartRow[];
@@ -29,25 +30,14 @@ const cursorLimit = 4096;
 const rowBytes = 128 * 1024;
 const pageBytes = albumTrackLimit * rowBytes + 64 * 1024;
 
-export function validAlbumTrackAddress(input: AlbumTrackAddress): boolean {
-  return (
-    !!input &&
-    albumUuid.test(input.id) &&
-    albumUuid.test(input.context) &&
-    (input.stream === undefined ||
-      (typeof input.stream === 'string' && input.stream.length > 0 && input.stream.length <= 256)) &&
-    (input.cursor === undefined ||
-      (typeof input.cursor === 'string' &&
-        input.cursor.length > 0 &&
-        input.cursor.length <= cursorLimit &&
-        !!input.stream))
-  );
-}
+export const validAlbumTrackAddress = validMusicReleaseAddress;
 
 /** Only the installed canonical containment vocabulary; a label never makes a property a track relation. */
 export function albumTrackStreams(release: Definitions, locale: string): PartStream[] {
   if (!release.types[albumType]) return [];
-  return partStreams(release, albumType, locale).filter((stream) => stream.property !== 'rezics:storyArc');
+  return partStreams(release, albumType, locale)
+    .filter((stream) => stream.property !== 'rezics:storyArc')
+    .sort((a, b) => Number(b.property === 'schema:track') - Number(a.property === 'schema:track'));
 }
 
 const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).byteLength;
@@ -80,7 +70,18 @@ export async function readAlbumTracks(
     if (streams.length > 64) return { ok: false, reason: 'unavailable' };
     const stream = address.stream ? streams.find((item) => item.key === address.stream) : streams[0];
     if (address.stream && !stream) return { ok: false, reason: 'invalid' };
-    const album = { id: address.id, label: pickText(current.data.subject.labels, locale) };
+    if (
+      address.expectedRevision !== undefined &&
+      (current.data.subject.revision !== address.expectedRevision ||
+        current.data.subject.release !== address.expectedDigest)
+    )
+      return { ok: false, reason: 'invalid' };
+    const album = {
+      id: address.id,
+      revision: current.data.subject.revision,
+      digest: current.data.subject.release,
+      label: pickText(current.data.subject.labels, locale),
+    };
     if (!stream) return { ok: true, album, streams, rows: [], labels: {}, types: {}, next: null, caughtUp: true };
     const query = {
       property: stream.property,

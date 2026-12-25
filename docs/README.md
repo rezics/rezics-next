@@ -4,6 +4,14 @@ REZICS aims to be the shared centre for **all knowledge**. People can explore a 
 languages and platforms, experience the works themselves and contribute what they learn.
 REZICS brings these activities together and lets people choose where to use a work.
 
+**REZICS assumes that every work in the world and every part of it can have a place in REZICS.
+Whether we can provide its audio, text or video today is a separate question.**
+
+A reader with a print copy can add a missing chapter, discuss it and quote a passage with its edition
+and page number. A listener can find a song on an album and add it to a playlist before we have the
+recording. When the text or audio becomes available, people can read or listen alongside everything
+that others have already contributed.
+
 ## Why REZICS exists
 
 A player recognises a melody in a game. In REZICS they listen to the soundtrack, open an earlier
@@ -88,6 +96,22 @@ Judge growth by what becomes possible as people contribute. Can a newcomer find 
 a clue in another field? Can they see why two recommendations differ? Can a correction help
 readers in several languages? Can someone return years later and discover what others have
 learned since? These are the outcomes that [guide the architecture](architecture.md#scaling-the-index).
+
+### A simple check for every work
+
+Imagine every external site goes offline and remove everything REZICS cannot provide today.
+**Is this work still worth visiting, exploring and contributing to in REZICS?**
+
+Start with the smallest useful example. From the table of contents of a print book, open a chapter,
+follow a reader's quotation to its source and join a discussion of that chapter. From an album without
+audio, open a track, follow an artist and save the track in a playlist. Return to the same entry.
+Can a contributor add the missing part using only its identity and what they know about its placement?
+Repeat the visit after adding or withdrawing the text or recording. Existing references, contributions
+and personal choices must still lead to the same things, subject to their own access rules.
+
+Use internal destinations for the things people explore. Keep outside links with the evidence or
+the explicit choice to use another service. The [architecture](architecture.md#providing-content-at-scale)
+separates the knowledge we can share from the content we can deliver.
 
 ## The shared index
 

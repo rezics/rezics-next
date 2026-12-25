@@ -9,7 +9,7 @@ ordinary Subject composition, without adding a View or changing the existing rel
 Decision: this reader requires the exact released `schema:MusicRelease` identity (or a released descendant).
 `schema:MusicRecording` is a published Type. Until the current Definition publishes `rezics:MusicMedium` with its
 release-membership relation, keep medium/disc membership explicitly unavailable and read released ordered
-`schema:track` recordings.
+`schema:track` recordings and compositions.
 Labels, generic release ancestry, mappings and provider codes never admit music.
 The ordinary frame uses its native summary ancestry to discover descendants; the reader independently checks the
 current immutable Release before exposing edition facts. A missing admission offers generic facts and correction.
@@ -22,7 +22,8 @@ value becomes TBA. All qualifiers, reference groups, source provenance, native r
 available. Catalogue details group empty optional fields separately from unconfigured fields. Earlier accepting
 meaning is marked beside the occurrence. Technical details carry the accepting digest and a different current
 digest when applicable. Generic facts and correction retain their existing authority and draft recovery.
-This reader performs no writes or playback operations.
+Disclosed recordings use the [shared audio player](../album-track-reader/README.md#playback).
+The adjacent catalogue editor owns changes to the track list.
 
 One selected stream follows native direction and order. Forward item relations must admit this release and target a
 released music identity; inverse relations must target this release and be admitted on a released music identity.
@@ -33,7 +34,7 @@ CreativeWork target is relabelled as a recording or medium. Rows retain holder, 
 identity, including repeated recordings in distinct slots. A withheld summary has no invented destination. Corrections
 open the exact holder's existing membership editor.
 
-A disclosed title opens its Subject in a new tab directly from the album or edition list. Edition links
+A disclosed title opens its Subject directly from the album or edition list in the same tab. These links
 keep the same return address as inspection, including the exact occurrence even for repeated recordings.
 Only the detail control opens evidence. Slot labels remain plain text.
 
@@ -65,10 +66,8 @@ read; it never reuses a pending request, an initial example body or a retirement
 recovery without replacement data stays retired. An environment change during recovery retires that attempt too.
 A direct current-Subject link provides recovery when the embedding surface has no route-loader callback.
 
-Delayed responses cannot restore old controls or focus. Destinations, evidence links and correction use the existing
-new-tab contract. Keyboard return restores only a connected current origin, falling back to the stable heading when
-that origin was removed and focus was lost. Intervening user focus wins. Mouse visits discard keyboard return origins
-and do not steal focus. Keyboard inspection focuses its heading; closing returns to the exact occurrence control.
+Delayed responses cannot restore old controls or focus. Destinations, evidence links and correction use
+same-tab navigation. Keyboard inspection focuses its heading. Closing returns to the exact occurrence control.
 Wrapping components and inherited themes serve 390/1440 layouts and all eight locales.
 
 Disclosed Subject destinations and correction links carry the exact Context, Realm and a bounded `via` return with

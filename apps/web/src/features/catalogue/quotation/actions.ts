@@ -48,3 +48,25 @@ export const readSubjectQuotations = createServerFn({ method: 'POST', strict: fa
     }
     return readQuotationPage(prepared.client, prepared.authorization, release, data.id, data.locale, data);
   });
+
+/** The overview lists public titles only. The quotation reader owns body and evidence disclosure. */
+export const readPublicQuoteTitles = createServerFn({ method: 'GET' })
+  .validator((id: string) => {
+    if (typeof id !== 'string' || !isExploreId(id)) throw new Error('Invalid quotation source');
+    return id;
+  })
+  .handler(async ({ data: id }) => {
+    const { kernelClient } = await import('../../../kernel/client');
+    const { getRequest, setResponseHeader } = await import('@tanstack/react-start/server');
+    setResponseHeader('cache-control', 'private, no-store');
+    const page = await kernelClient()
+      .subjects({ id })
+      .community.get({
+        query: { kind: 'quotation', limit: '3' },
+        fetch: { signal: getRequest().signal },
+      });
+    if (!page.data || page.status !== 200) return null;
+    return page.data.entries
+      .slice(0, 3)
+      .flatMap((row) => (row.kind === 'quotation' && isExploreId(row.id) ? [{ id: row.id, label: row.label }] : []));
+  });

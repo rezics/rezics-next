@@ -149,7 +149,7 @@ test('the production graph route gates unsupported origins and a fresh Global ch
   const { Outlet, createMemoryHistory, createRootRoute, createRouter, RouterProvider } =
     await import('@tanstack/react-router');
   const { setLocale } = await import('../src/paraglide/runtime');
-  const { Route } = await import('../src/routes/subjects/$id_.$slug.graph');
+  const { Route } = await import('../src/routes/subjects/$id_.$slug_.graph');
   const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { sessionQueryKey, signedOutSession } = await import('../src/session/browser-state');
   setLocale('en', { reload: false });
@@ -158,7 +158,7 @@ test('the production graph route gates unsupported origins and a fresh Global ch
   queryClient.setQueryData(sessionQueryKey, signedOutSession);
   const rootRoute = createRootRoute({ component: () => h(PageVisitBinding, { children: h(Outlet) }) });
   const graphRoute = Route.update({
-    id: '/subjects/$id_/$slug/graph',
+    id: '/subjects/$id_/$slug_/graph',
     path: '/subjects/$id/$slug/graph',
     getParentRoute: () => rootRoute,
   } as never);

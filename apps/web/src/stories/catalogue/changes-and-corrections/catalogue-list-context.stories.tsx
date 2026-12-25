@@ -106,8 +106,12 @@ export const CompareHomonyms: Story = {
     const view = within(canvasElement);
     await view.findAllByText('Akira Mori');
     await view.findAllByText('Aki Mori');
-    for (const link of view.getAllByRole('link').filter((link) => link.getAttribute('target') === '_blank'))
+    const targets = view.getAllByRole('link').filter((link) => link.getAttribute('href')?.includes('/subjects/'));
+    await expect(targets.length).toBeGreaterThan(0);
+    for (const link of targets) {
+      await expect(link).not.toHaveAttribute('target');
       await expect(link.getAttribute('href')).toContain(`realm=${catalogueIds.realm}`);
+    }
   },
 };
 export const UnavailableContext: Story = { args: { state: 'unavailable' } };

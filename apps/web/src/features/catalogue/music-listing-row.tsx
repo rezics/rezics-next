@@ -1,11 +1,11 @@
 import { cn } from '@rezics/ui/utils';
-import { ChevronDown, ExternalLink } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { ContentItemFrame } from '@rezics/ui/content-item';
-import { DisclosureLabels } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { MusicEvidenceValue, MusicQualifierLabel } from './music-overview';
+import { PlayRecording } from './music-playback';
+import { MusicEvidenceValue, MusicFact, MusicQualifierLabel } from './music-overview';
 import { pageText, type LinkProps } from '../pages/shared';
 import type { PartRow, PartStream } from './work-parts';
 
@@ -47,7 +47,6 @@ export function MusicListingRow({
   inspectionId,
   busy,
   href,
-  onNavigate,
   onInspect,
   onClose,
   children,
@@ -63,7 +62,6 @@ export function MusicListingRow({
   inspectionId: string;
   busy: boolean;
   href: string | undefined;
-  onNavigate: (event: MouseEvent<HTMLAnchorElement>) => void;
   onInspect: (event: MouseEvent<HTMLButtonElement>) => void;
   onClose: () => void;
   children: ReactNode;
@@ -78,98 +76,96 @@ export function MusicListingRow({
     (part) => part.property.id !== 'schema:position' && part.property.id === page.stream?.slotKey,
   );
   const identity = musicListingIdentity(row, page, locale);
-  const inspect = kind === 'album' ? m.album_tracks_inspect({}, o) : m.music_release_inspect({}, o);
+  const inspect =
+    kind === 'album' && page.stream?.property !== 'schema:track'
+      ? m.album_tracks_inspect({}, o)
+      : m.music_release_inspect({}, o);
   return (
-    <ContentItemFrame
-      as="div"
-      className="min-w-0 py-1.5 [overflow-wrap:anywhere]"
-      onKeyDown={(event) => {
-        if (!expanded || event.key !== 'Escape' || event.defaultPrevented) return;
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-      }}
-    >
-      <div
-        className={cn(
-          'grid min-w-0 items-center gap-x-3 sm:gap-x-4',
-          positions.length
-            ? 'grid-cols-[2.25rem_minmax(0,1fr)] sm:grid-cols-[2.25rem_minmax(0,1fr)_fit-content(38%)]'
-            : 'grid-cols-1 sm:grid-cols-[minmax(0,1fr)_fit-content(38%)]',
-        )}
+    <MusicFact statement={row.statement} locale={locale}>
+      <ContentItemFrame
+        as="div"
+        className="min-w-0 py-1.5 [overflow-wrap:anywhere]"
+        onKeyDown={(event) => {
+          if (!expanded || event.key !== 'Escape' || event.defaultPrevented) return;
+          event.preventDefault();
+          event.stopPropagation();
+          onClose();
+        }}
       >
-        <div className="contents">
-          {positions.length > 0 && (
-            <div className="text-center text-sm text-muted-foreground tabular-nums">
-              {positions.map((part, index) => (
-                <div key={index} data-slot="music-listing-position">
-                  <span className="sr-only">{m.music_reader_position({}, o)} </span>
-                  <MusicEvidenceValue snak={part} related={row.related} locale={locale} link={SlotText} />
-                </div>
-              ))}
-            </div>
+        <div
+          className={cn(
+            'grid min-w-0 items-center gap-x-2 sm:gap-x-4',
+            positions.length
+              ? 'grid-cols-[1.75rem_minmax(0,1fr)_fit-content(38%)]'
+              : 'grid-cols-[minmax(0,1fr)_fit-content(38%)]',
           )}
-          <div className="min-w-0 py-1">
-            {href && summary?.label?.value.trim() ? (
-              <a
-                href={href}
-                target="_blank"
-                rel="noopener"
-                onClick={onNavigate}
-                className="ui-touch-target inline-flex max-w-full items-center gap-1.5 font-medium leading-snug underline-offset-4 hover:underline"
-              >
-                <span lang={summary.label.language} className="min-w-0">
-                  {title}
-                </span>
-                <ExternalLink aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
-                <span className="sr-only">
-                  {' '}
-                  · {identity} · {m.catalogue_context_new_tab({}, o)}
-                </span>
-              </a>
-            ) : (
-              <p className="font-medium leading-snug" lang={summary?.label?.language}>
-                {title}
-              </p>
+        >
+          <div className="contents">
+            {positions.length > 0 && (
+              <div className="text-center text-sm text-muted-foreground tabular-nums">
+                {positions.map((part, index) => (
+                  <div key={index} data-slot="music-listing-position">
+                    <span className="sr-only">{m.music_reader_position({}, o)} </span>
+                    <MusicEvidenceValue snak={part} related={row.related} locale={locale} link={SlotText} />
+                  </div>
+                ))}
+              </div>
             )}
-            <div className="mt-0.5 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
-              {kind === 'album' && type?.text && type.text !== summary?.type && (
-                <span lang={type.lang ?? undefined}>{type.text}</span>
+            <div className="min-w-0 py-1">
+              {href && summary?.label?.value.trim() ? (
+                <a
+                  href={href}
+                  className="ui-touch-target inline-flex max-w-full items-center gap-1.5 font-medium text-destination leading-snug underline-offset-4 hover:underline"
+                >
+                  <span lang={summary.label.language} className="min-w-0">
+                    {title}
+                  </span>
+                  <span className="sr-only"> · {identity}</span>
+                </a>
+              ) : (
+                <p className="font-medium leading-snug" lang={summary?.label?.language}>
+                  {title}
+                </p>
               )}
-              {slots.map((part, index) => (
-                <span key={index}>
-                  <span className="sr-only">
-                    <MusicQualifierLabel
-                      property={part.property.id}
-                      locale={locale}
-                      fallback={page.labels[part.property.id] ?? { text: m.music_release_slot({}, o) }}
-                    />
-                  </span>{' '}
-                  <MusicEvidenceValue snak={part} related={row.related} locale={locale} link={SlotText} />
-                </span>
-              ))}
+              <div className="mt-0.5 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                {(page.stream?.property !== 'schema:track' || summary?.type === 'schema:MusicComposition') &&
+                  type?.text &&
+                  type.text !== summary?.type && <span lang={type.lang ?? undefined}>{type.text}</span>}
+                {slots.map((part, index) => (
+                  <span key={index}>
+                    <span className="sr-only">
+                      <MusicQualifierLabel
+                        property={part.property.id}
+                        locale={locale}
+                        fallback={page.labels[part.property.id] ?? { text: m.music_release_slot({}, o) }}
+                      />
+                    </span>{' '}
+                    <MusicEvidenceValue snak={part} related={row.related} locale={locale} link={SlotText} />
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
+          <div className="flex items-center justify-end gap-1">
+            <PlayRecording occurrence={row.statementId} />
+            <Button
+              type="button"
+              data-slot={kind === 'album' ? 'album-track-inspect' : 'music-release-inspect'}
+              variant={expanded ? 'secondary' : 'ghost'}
+              className="ui-control min-w-10 justify-self-start gap-1 px-1 text-start text-sm text-muted-foreground sm:justify-self-end sm:px-2"
+              disabled={busy}
+              aria-label={`${expanded ? m.music_listing_hide({}, o) : inspect} · ${identity} · ${title}`}
+              aria-expanded={expanded}
+              aria-controls={expanded ? inspectionId : undefined}
+              onClick={(event) => (expanded ? onClose() : onInspect(event))}
+            >
+              <span className="hidden sm:inline">{expanded ? m.music_listing_hide({}, o) : inspect}</span>
+              <ChevronDown aria-hidden="true" className={expanded ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />
+            </Button>
+          </div>
         </div>
-        <Button
-          type="button"
-          data-slot={kind === 'album' ? 'album-track-inspect' : 'music-release-inspect'}
-          variant={expanded ? 'secondary' : 'ghost'}
-          className={cn(
-            'ui-control min-w-0 justify-self-start gap-1 px-1 text-start text-sm text-muted-foreground sm:justify-self-end sm:px-2',
-            positions.length > 0 && 'max-sm:col-start-2',
-          )}
-          disabled={busy}
-          aria-label={`${expanded ? m.music_listing_hide({}, o) : inspect} · ${identity} · ${title}`}
-          aria-expanded={expanded}
-          aria-controls={expanded ? inspectionId : undefined}
-          onClick={(event) => (expanded ? onClose() : onInspect(event))}
-        >
-          <DisclosureLabels moreLabel={inspect} lessLabel={m.music_listing_hide({}, o)} />
-          <ChevronDown aria-hidden="true" className={expanded ? 'size-4 shrink-0 rotate-180' : 'size-4 shrink-0'} />
-        </Button>
-      </div>
-      {children}
-    </ContentItemFrame>
+        {children}
+      </ContentItemFrame>
+    </MusicFact>
   );
 }

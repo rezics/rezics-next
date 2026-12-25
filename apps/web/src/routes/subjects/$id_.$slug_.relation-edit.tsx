@@ -1,5 +1,6 @@
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
+import { partProperty } from '../../features/catalogue/catalogue-part-editor';
 import { RelationSubject } from '../../features/catalogue/relation-visit';
 import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { loadSubjectPage } from '../../features/pages/subject-page-load';
@@ -158,7 +159,10 @@ function RelationEditRoute() {
     return (
       <article className="mx-auto w-full min-w-0 max-w-4xl space-y-4 wrap-anywhere">
         <p role="alert">{m.relation_public_unsupported()}</p>
-        <a className="ui-control inline-flex items-center text-primary underline underline-offset-4" href={origin.returnHref}>
+        <a
+          className="ui-control inline-flex items-center text-primary underline underline-offset-4"
+          href={origin.returnHref}
+        >
           {general ? m.relation_public_general_return() : m.relation_public_return()}
         </a>
         <a
@@ -174,14 +178,11 @@ function RelationEditRoute() {
   const publicReturn =
     visit.kind === 'origin' ? visit.origin.returnHref : visit.kind === 'fresh' ? visit.returnHref : undefined;
   const initialSlot = visit.kind === 'legacy' ? requestedSlot(search) : undefined;
-  const addArtist =
-    visit.kind === 'legacy' &&
-    search.property === 'schema:contributor' &&
-    !search.target &&
-    !search.key &&
-    !search.sameAs &&
-    !creditHandoff &&
-    !relatedWorkHandoff;
+  const newRelation =
+    visit.kind === 'legacy' && !search.target && !search.key && !search.sameAs && !creditHandoff && !relatedWorkHandoff;
+  const addArtist = newRelation && search.property === 'schema:contributor';
+  const part = partProperty(frame.type);
+  const addPart = newRelation && search.property === part ? part : undefined;
   const observedUnsupported = visit.kind === 'origin' && !supported;
   const freshReturn =
     visit.kind === 'fresh' ? visit.returnHref : visit.kind === 'origin' ? visit.origin.returnHref : undefined;
@@ -196,6 +197,7 @@ function RelationEditRoute() {
     page.catalogue?.digest ?? '',
     JSON.stringify(visit),
     addArtist,
+    addPart,
     via ?? '',
     creditHandoff ?? '',
     relatedWorkHandoff ?? '',
@@ -206,7 +208,10 @@ function RelationEditRoute() {
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 border-b py-1">
         {publicReturn ? (
           <div className="flex flex-wrap gap-x-6 gap-y-2">
-            <a className="ui-control inline-flex items-center text-primary underline underline-offset-4" href={publicReturn}>
+            <a
+              className="ui-control inline-flex items-center text-primary underline underline-offset-4"
+              href={publicReturn}
+            >
               {generalPublicReturn ? m.relation_public_general_return() : m.relation_public_return()}
             </a>
             {visit.kind === 'fresh' ? <p>{m.relation_public_fresh_notice()}</p> : null}
@@ -235,6 +240,7 @@ function RelationEditRoute() {
           id={frame.id}
           locale={getLocale()}
           addArtist={addArtist}
+          addPart={addPart}
           initialSlot={initialSlot}
           {...(creditHandoff ? { creditHandoffToken: creditHandoff } : {})}
           {...(relatedWorkHandoff ? { relatedWorkHandoffToken: relatedWorkHandoff } : {})}

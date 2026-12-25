@@ -191,7 +191,7 @@ export function musicReleaseMatchesAddress(
 /** Exact admitted music identities, never a generic release label or provider code. */
 export function musicReleaseStreams(release: Definitions, type: string, locale: string): PartStream[] {
   if (!isMusicRelease(release, type)) return [];
-  const kinds = ['schema:MusicRelease', 'rezics:MusicMedium', 'schema:MusicRecording'];
+  const kinds = ['schema:MusicRelease', 'rezics:MusicMedium', 'schema:MusicRecording', 'schema:MusicComposition'];
   const belongs = new Set(['schema:isPartOf', 'wdt:P361', 'wdt:P1433']);
   const contains = new Set(['bf:hasPart', 'schema:hasPart']);
   const streams: PartStream[] = [];
@@ -406,13 +406,15 @@ export async function readMusicRelease(
       return { ok: false, reason: 'unavailable' };
     const related = (values: NativePage['relations'][number]['related']): SubjectRead['related'] =>
       Object.fromEntries(
-        Object.entries(values ?? {}).map(([id, summary]) => [
-          id,
-          {
-            type: summary.type,
-            labels: summary.label ? { [summary.label.language]: summary.label.value } : {},
-          },
-        ]),
+        Object.entries(values ?? {})
+          .filter(([id, summary]) => summary.id === id)
+          .map(([id, summary]) => [
+            id,
+            {
+              type: summary.type,
+              labels: summary.label ? { [summary.label.language]: summary.label.value } : {},
+            },
+          ]),
       );
     const rows: PartRow[] =
       'relations' in page

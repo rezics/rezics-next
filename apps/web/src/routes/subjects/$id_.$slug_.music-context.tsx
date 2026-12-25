@@ -8,7 +8,7 @@ import {
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 
-export const Route = createFileRoute('/subjects/$id_/$slug/music-context')({
+export const Route = createFileRoute('/subjects/$id_/$slug_/music-context')({
   staticData: { publicCache: false },
   validateSearch: (search: Record<string, unknown>) => {
     const address = musicContextRouteSearch(search, getLocale());

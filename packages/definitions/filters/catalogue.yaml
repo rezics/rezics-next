@@ -65,17 +65,17 @@ software:
       in: ['schema:SoftwareApplication', 'rezics:SoftwareRelease']
 music:
   labels:
-    en: Albums, recordings and music releases
-    zh-Hant: 專輯、錄音與音樂發行版
-    zh-Hans: 专辑、录音和音乐发行版
-    ja: アルバム・録音・音楽リリース
-    ko: 앨범, 녹음 및 음악 발매판
-    de: Alben, Aufnahmen und Musikveröffentlichungen
-    fr: Albums, enregistrements et éditions musicales
-    es: Álbumes, grabaciones y ediciones musicales
+    en: Albums, compositions, recordings and music releases
+    zh-Hant: 專輯、音樂作品、錄音與音樂發行版
+    zh-Hans: 专辑、音乐作品、录音和音乐发行版
+    ja: アルバム・楽曲・録音・音楽リリース
+    ko: 앨범, 악곡, 녹음 및 음악 발매판
+    de: Alben, Kompositionen, Aufnahmen und Musikveröffentlichungen
+    fr: Albums, compositions, enregistrements et éditions musicales
+    es: Álbumes, composiciones, grabaciones y ediciones musicales
   filter:
     type:
-      in: ['schema:MusicAlbum', 'schema:MusicRecording', 'schema:MusicRelease']
+      in: ['schema:MusicAlbum', 'schema:MusicComposition', 'schema:MusicRecording', 'schema:MusicRelease']
 television:
   labels:
     en: Seasons and episodes

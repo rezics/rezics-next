@@ -1,3 +1,4 @@
+import { getLocale } from '../../paraglide/runtime.js';
 import { candidateAuthorization } from '../../subject/candidate-admission';
 import { originalReaderInput } from './editor-reader-input';
 import { createServerFn } from '@tanstack/react-start';
@@ -26,11 +27,16 @@ export const loadAlbumProfile = createServerFn({ method: 'GET', strict: false })
 export const loadAlbumEditions = createServerFn({ method: 'GET', strict: false })
   .validator((input: AlbumEditionAddress) => {
     if (!validAlbumEditionAddress(input)) throw new Error('Invalid album edition window');
-    return { id: input.id, context: input.context, ...(input.cursor ? { cursor: input.cursor } : {}) };
+    return {
+      id: input.id,
+      context: input.context,
+      ...(input.type && input.property ? { type: input.type, property: input.property } : {}),
+      ...(input.cursor ? { cursor: input.cursor } : {}),
+    };
   })
   .handler(async ({ data }): Promise<AlbumEditionRead> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const locale = requestLocale() ?? 'en';
+    const locale = requestLocale() ?? getLocale();
     const client = kernelClient(locale);
     return readAlbumEditions(client, fetchGuideRelease(client), data, locale);
   });

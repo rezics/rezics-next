@@ -190,7 +190,7 @@ Recover entered values after a refused change.
 `/catalogue/file` `/catalogue/game` `/catalogue/literary` `/catalogue/manga` `/catalogue/music-context`
 `/catalogue/people` `/catalogue/recipe` `/catalogue/screen` `/catalogue/story-arc`
 
-### [Read related works](../../apps/web/src/routes/subjects/$id_.$slug.graph.tsx)
+### [Read related works](../../apps/web/src/routes/subjects/$id_.$slug_.graph.tsx)
 
 Start with the current Subject. Follow a precise relationship and return to the originating item. Check a
 second page of evidence and a target with limited visibility.

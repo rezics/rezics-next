@@ -1,10 +1,11 @@
 import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowUpRight, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import { useContext, useId, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
+import { subjectVisitReturn, withSubjectVisitReturn } from '../pages/subject-visit-navigation';
 import { contextHref } from '../pages/context-navigation';
 import { OverviewContext } from '../pages/overview-context';
 import type { OverviewValue } from '../pages/overview';
@@ -156,15 +157,26 @@ function editionName(row: Edition, locale: string) {
 /** Compare at most three deliberately opened rows on this membership page. No row prefetch. */
 export function MusicEditionRows({
   rows,
+  label: groupLabel,
   locale,
   address,
 }: {
   rows: Edition[];
+  label?: string;
   locale: string;
   address: AlbumEditionAddress | undefined;
 }) {
   const overview = useContext(OverviewContext);
   const [opened, setOpened] = useState<string[]>([]);
+  const returnTo =
+    subjectVisitReturn(overview?.currentHref, locale) ??
+    (address && overview?.subject === address.id
+      ? addressedMusicSubject(
+          subjectHref({ id: address.id, label: overview.subjectLabel ?? '' }, locale).href,
+          address.context,
+          overview.realm,
+        )
+      : '');
   const names = rows.map((row) => editionName(row, locale));
   const o = { locale: locale as never };
   return (
@@ -174,7 +186,7 @@ export function MusicEditionRows({
           {m.music_edition_limit({}, o)}
         </p>
       )}
-      <MusicList rows={rows} label={m.subject_editions({}, o)} locale={locale} limit={3}>
+      <MusicList rows={rows} label={groupLabel ?? m.subject_editions({}, o)} locale={locale} limit={3}>
         {(row, i) => {
           const key = row.subject + ':' + row.statement;
           const label = names[i];
@@ -184,10 +196,23 @@ export function MusicEditionRows({
                 {m.work_parts_unresolved({}, o)}
               </ListRow>
             );
-          const choice =
-            names.indexOf(label) !== names.lastIndexOf(label) ? m.music_edition_option({ number: i + 1 }, o) : '';
+          const position =
+            row.property === 'schema:track' &&
+            row.assertion?.qualifiers.find(
+              (part) => part.property.id === 'schema:position' && part.property.data_type === 'string',
+            )?.value;
+          const track =
+            position && position.type === 'value' && typeof position.content === 'string'
+              ? m.music_listing_track({ position: position.content }, o)
+              : '';
+          const choice = track
+            ? track
+            : names.indexOf(label) !== names.lastIndexOf(label)
+              ? m.music_edition_option({ number: i + 1 }, o)
+              : '';
           const title = choice ? choice + ' · ' + label : label;
           const canRead =
+            !address?.type &&
             overview?.releaseDigest &&
             address &&
             overview.subject === address.id &&
@@ -196,45 +221,47 @@ export function MusicEditionRows({
           const titleHref = subjectHref({ id: row.subject, label }, locale).href;
           return (
             <li key={key} className="min-w-0 py-1 wrap-anywhere">
-              <ListRow as="div" className="flex min-h-12 min-w-0 items-center justify-between gap-2">
-                <ListRowLink
-                  href={
-                    address
-                      ? addressedMusicSubject(titleHref, address.context, overview?.realm)
-                      : contextHref(titleHref, overview?.realm)
-                  }
-                  className="inset-0"
-                  target="_blank"
-                  rel="noopener"
-                  aria-description={m.books_catalogue_new_tab({}, o)}
-                >
-                  {title}
-                </ListRowLink>
-                <div aria-hidden="true" className="min-w-0 py-2 font-medium">
-                  {choice && <span className="me-2 text-sm text-muted-foreground">{choice}</span>}
-                  <bdi lang={row.summary.label?.language}>{label}</bdi>
-                  <ArrowUpRight className="ms-1 inline size-4 text-muted-foreground" />
-                </div>
-                {canRead && (
-                  <ListRowControl className="shrink-0">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="ui-control-sm px-1.5"
-                      aria-expanded={active}
-                      aria-label={m.music_edition_check({}, o) + ' · ' + title}
-                      onClick={() =>
-                        setOpened((old) => (old.includes(key) ? old.filter((k) => k !== key) : [...old.slice(-2), key]))
-                      }
-                    >
-                      {m.music_edition_check({}, o)}
-                      <ChevronDown aria-hidden className={active ? 'rotate-180' : ''} />
-                    </Button>
-                  </ListRowControl>
-                )}
-              </ListRow>
-              {active && canRead && <EditionCheck row={row} overview={overview} address={address} />}
+              <MusicFact statement={row.assertion ?? undefined} locale={locale}>
+                <ListRow as="div" className="flex min-h-12 min-w-0 items-center justify-between gap-2">
+                  <ListRowLink
+                    href={withSubjectVisitReturn(
+                      address
+                        ? addressedMusicSubject(titleHref, address.context, overview?.realm)
+                        : contextHref(titleHref, overview?.realm),
+                      returnTo,
+                      locale,
+                    )}
+                    className="inset-0"
+                  >
+                    {title}
+                  </ListRowLink>
+                  <div aria-hidden="true" className="min-w-0 py-2 font-medium text-destination">
+                    {choice && <span className="me-2 text-sm text-muted-foreground">{choice}</span>}
+                    <bdi lang={row.summary.label?.language}>{label}</bdi>
+                  </div>
+                  {canRead && (
+                    <ListRowControl className="shrink-0">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="ui-control-sm px-1.5"
+                        aria-expanded={active}
+                        aria-label={m.music_edition_check({}, o) + ' · ' + title}
+                        onClick={() =>
+                          setOpened((old) =>
+                            old.includes(key) ? old.filter((k) => k !== key) : [...old.slice(-2), key],
+                          )
+                        }
+                      >
+                        {m.music_edition_check({}, o)}
+                        <ChevronDown aria-hidden className={active ? 'rotate-180' : ''} />
+                      </Button>
+                    </ListRowControl>
+                  )}
+                </ListRow>
+                {active && canRead && <EditionCheck row={row} overview={overview} address={address} />}
+              </MusicFact>
             </li>
           );
         }}

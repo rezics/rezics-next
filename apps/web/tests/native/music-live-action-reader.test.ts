@@ -4,7 +4,7 @@ import { screenReaderVisit } from '../../src/features/catalogue/screen-profile';
 import { catalogueEntries } from '../../src/features/catalogue/catalogue-entry';
 import { sealFacts, sendFacts, stageFact } from '../../src/features/catalogue/subject-facts';
 import { listView } from '../../src/features/pages/views';
-import { albumFixture, albumId, artistId, roleId } from '../../src/kernel/fake/catalogue-album-profile';
+import { albumFixture, albumId, artistId } from '../../src/kernel/fake/catalogue-album-profile';
 import { screenProfileFixture } from '../../src/kernel/fake/catalogue-screen-profile';
 
 test('Imported MusicAlbum Movie and TVSeries readers expose admitted profile source evidence bounded relations correction and library pins', async () => {
@@ -22,7 +22,6 @@ test('Imported MusicAlbum Movie and TVSeries readers expose admitted profile sou
   expect(music.state).toBe('ready');
   expect(music.type).toBe('schema:MusicAlbum');
   expect(music.grain.text.length).toBeGreaterThan(0);
-  expect(music.unpublished).toEqual({ tracks: true, library: true });
   expect(music.library).toEqual({ admitted: false, states: [], copies: false, progress: false });
   expect(music.sources).toEqual([
     { name: 'Harbour liner notes', url: 'https://artist.example/harbour', attribution: 'Ensemble archive' },

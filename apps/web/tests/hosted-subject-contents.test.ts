@@ -1,8 +1,9 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
-import { bookWorkReturn, parseHostedBookSearch } from '../src/books/reader/address';
+import { bodySearch, bookWorkReturn, hostedBookHref, parseHostedBookSearch } from '../src/books/reader/address';
 import { illustrativeBookIds as ids } from '../src/books/reader/illustrative-source';
-import type { HostedOccurrence, HostedPage } from '../src/books/reader/native-api';
+import { linkedChapterTitle } from '../src/books/reader/catalogue-chapters';
+import { createHostedCatalogueApi, type HostedOccurrence, type HostedPage } from '../src/books/reader/native-api';
 import {
   appendSubjectContents,
   hostedSubjectChapterHref,
@@ -190,4 +191,30 @@ test('a valid work return is independent of the exact chapter and bounded branch
     expect(rejected.occurrence).toBe(search.occurrence);
     expect(rejected.returnCursor).toBe(cursor);
   }
+});
+
+test('an editorial link cannot resolve to a different occurrence or version with the same title', async () => {
+  const href = hostedBookHref(ids.catalogue, 'en', {
+    view: 'chapter',
+    release: ids.release,
+    occurrence: ids.first,
+    ...bodySearch(chapter.target),
+  });
+  let occurrence = chapter;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async () =>
+      Response.json({
+        catalogueId: ids.catalogue,
+        kind: 'publication',
+        revisionId: ids.release,
+        sourceRevisionId: ids.structure,
+        occurrence,
+      }),
+  });
+  const api = createHostedCatalogueApi(client, null, new AbortController().signal);
+  expect(await linkedChapterTitle(api, href)).toBe(chapter.title);
+  occurrence = { ...chapter, occurrenceId: ids.reused };
+  expect(await linkedChapterTitle(api, href)).toBeNull();
+  occurrence = { ...chapter, target: { ...chapter.target, sha256: 'b'.repeat(64) } };
+  expect(await linkedChapterTitle(api, href)).toBeNull();
 });

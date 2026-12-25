@@ -10,7 +10,7 @@ import {
   assertShelfPage,
   exactShelfRow,
   exactType,
-  openNewTabFromLink,
+  followBookLink,
   pageReady,
   problemCode,
 } from './book-catalogue-browser.ts';
@@ -102,7 +102,6 @@ nativeTest(
     function observeResponse(response: Response) {
       const address = new URL(response.url());
       if (address.origin !== origin || browserResponses.length >= 16) return;
-      // Context-level observation sees the initial document response before Playwright exposes the popup.
       if (
         address.pathname === shelfPath &&
         exactType(address.href) === book.type &&
@@ -120,15 +119,15 @@ nativeTest(
     try {
       const link = books.locator('[data-slot="book-catalogue-personal"] a[href*="type="]').first();
       await browserExpect(link).toBeVisible();
-      expect(await link.getAttribute('target')).toBe('_blank');
       const href = new URL((await link.getAttribute('href'))!, origin);
       expect({ origin: href.origin, path: href.pathname, type: exactType(href.href) }).toEqual({
         origin,
         path: shelfPath,
         type: book.type,
       });
-      phase = 'opening shelf popup';
-      shelf = await openNewTabFromLink(books, link, 'Books shelf handoff schema:Book', (popup) => (shelf = popup));
+      phase = 'opening the Book shelf';
+      shelf = books;
+      await followBookLink(books, link, 'Books shelf handoff schema:Book');
       phase = 'checking mounted shelf';
       await assertShelfPage(shelf, book.type);
       expect(new URL(shelf.url()).origin).toBe(origin);
@@ -136,7 +135,6 @@ nativeTest(
       const row = exactShelfRow(shelf, book);
       await browserExpect(row.getByRole('link', { name: book.label, exact: true })).toBeVisible();
       await browserExpect(row.getByText(bookPlanned.label, { exact: true })).toBeVisible();
-      await browserExpect(books.locator('[data-slot="book-catalogue"]')).toBeVisible();
       phase = 'checking SSR and mounted native request';
       expect(browserResponses.some(({ boundary, status }) => boundary === 'document' && status === 200)).toBe(true);
       passed = true;

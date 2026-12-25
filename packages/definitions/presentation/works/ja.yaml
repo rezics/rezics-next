@@ -1,4 +1,5 @@
 types:
+  schema:MusicComposition: '楽曲'
   schema:MusicAlbum: アルバム
   schema:MusicRelease: リリース
   schema:MusicRecording: 録音
@@ -6,12 +7,13 @@ types:
   schema:Quotation: 引用
 
 properties:
+  schema:recordingOf: '収録楽曲'
   schema:releaseOf: 作品
   schema:catalogNumber: カタログ番号
   schema:recordLabel: レーベル
   schema:track: 収録曲
   schema:byArtist: アーティスト
-  wdt:P642: 対象
+  wdt:P642: '収録位置'
 
   schema:text: 本文
   schema:spokenByCharacter: 話者
@@ -20,10 +22,11 @@ properties:
   schema:actor: 声
 
 inverseProperties:
+  schema:recordingOf: '録音'
   schema:releaseOf: アルバムのリリース
   schema:recordLabel: このレーベルのリリース
-  schema:track: この録音を収録したリリース
-  schema:byArtist: このアーティストの録音
+  schema:track: '収録アルバムとリリース'
+  schema:byArtist: 'このアーティストの音楽'
 
   schema:spokenByCharacter: 発話した引用
   schema:about: 引用
@@ -31,19 +34,21 @@ inverseProperties:
   schema:actor: 声を当てた引用
 
 typeDescriptions:
+  schema:MusicComposition: '複数の演奏や録音に共通する音楽作品です。'
   schema:MusicAlbum: '楽曲をまとめた音楽アルバムの作品。特定の所蔵物や頒布版とは独立した対象です。'
-  schema:MusicRelease: 'カタログ番号・フォーマット・日付と並んだ録音を持つ、音楽アルバムの特定の刊行版。アルバム作品、個人の所蔵物、再生ファイル、個別の録音とは別です。'
+  schema:MusicRelease: 'カタログ番号・フォーマット・日付と収録曲一覧を持つ、音楽アルバムの特定の刊行版。アルバム作品、個人の所蔵物、再生ファイル、個別の録音とは別です。'
   schema:MusicRecording: '楽曲の特定の録音、たとえば一つのテイク。アルバムとしてのまとめ、刊行版、再生ファイル、個人の所蔵物とは別です。'
 
   schema:Quotation: '作品からの引用。話者、クレジットされた作者、出典を分けて保持します。'
 
 propertyDescriptions:
+  schema:recordingOf: 'この録音で演奏された楽曲です。'
   schema:releaseOf: 'この刊行版が実現する音楽アルバム作品。刊行版はアルバムの別名ではありません。'
   schema:catalogNumber: '発行レーベルがこの版に付けたカタログ番号。出典の表記どおり保存します。'
   schema:recordLabel: 'この版を発行したレコードレーベルとして記される組織。'
-  schema:track: 'この版に載る識別済みの録音。位置、名義、役割、日付、リスト上の出現で、同一録音の繰り返しを区別します。'
-  schema:byArtist: 'この録音の演奏者として記される人物または組織。名義、並び、詳細な役割を伴います。'
-  wdt:P642: '同一録音への二つの関連を別スロットに保つリスト出現の概念。刊行されたディスクや面ではありません。'
+  schema:track: 'アルバムまたはリリースに収録された楽曲や録音です。'
+  schema:byArtist: 'クレジットに記載された演奏者です。'
+  wdt:P642: '同じ作品が繰り返し収録される場合の個別の位置です。'
 
   schema:text: '引用の本文ドキュメントです。関係のラベルや別のテキスト欄ではなく、ドキュメント値を渡します。'
   schema:spokenByCharacter: 'この引用を話す架空のキャラクターです。クレジットされた作者や声優ではありません。'

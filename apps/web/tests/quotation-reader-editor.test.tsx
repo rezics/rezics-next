@@ -4,6 +4,9 @@ import { act, createElement as h, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { checkSubjectInput } from '@rezics/definitions/validate';
+import { blankQuote, createQuoteCommand } from '../src/features/catalogue/quotation/create';
 import { quotationTypeAdmitted, readQuotationPage } from '../src/features/catalogue/quotation';
 import { catalogueEntries } from '../src/features/catalogue/catalogue-entry';
 import { candidateContext } from '../src/subject/candidates';
@@ -299,6 +302,25 @@ function client(
     },
   } as unknown as KernelClient;
 }
+
+test('an edition cited for a passage cannot replace its work or expose the text in a title', () => {
+  const source = { id: work, title: 'The lantern' };
+  const draft = { ...blankQuote('en'), text: 'A light remained.', edition: 'Pocket edition', pages: '18–19' };
+  const edition = '00000000-0000-4000-8000-00000000b006';
+  for (const linked of [edition, undefined]) {
+    const { item } = createQuoteCommand(source, draft, linked);
+    expect(checkSubjectInput(item, bundledRelease, undefined, true).violations).toEqual([]);
+    expect(item.labels.en).not.toContain(draft.text);
+    expect(item.statements?.['schema:about']?.[0]?.value).toEqual({ type: 'value', content: work });
+    const text = item.statements?.['schema:text']?.[0];
+    expect(text?.value).toMatchObject({ content: { licence: 'LicenseRef-Quoted-Material' } });
+    expect(text?.references[0]?.parts).toMatchObject([
+      { property: { id: 'schema:citation' }, value: { content: linked ?? work } },
+      { property: { id: 'schema:name' }, value: { content: { language: 'en', text: draft.edition } } },
+      { property: { id: 'schema:pagination' }, value: { content: draft.pages } },
+    ]);
+  }
+});
 
 test('quotation reading keeps multilingual text, two contexts, missing and restricted speakers, and stale lists', async () => {
   const closed = { types: { 'schema:Book': { properties: [] } }, properties: {} } as unknown as Release;

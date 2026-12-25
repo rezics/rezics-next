@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type {
   AlbumCurrentVisitReturnProps,
+  CataloguePartEditorProps,
   CharacterAssociationBridgeProps,
   GameClassificationReturn,
   MangaPublicOrigin,
@@ -10,6 +11,7 @@ import type {
   RecipeCurrentVisitReturnProps,
   RecipeOccurrence,
   SemanticRenderPort,
+  SubjectQuotesProps,
   WorkTagReadingProps,
 } from './semantic-render-port';
 
@@ -64,6 +66,18 @@ export function storyArcPublicOrigin(input: {
   realm?: string;
 }): string | undefined {
   return semanticRenderPort().subjects.storyArcPublicOrigin(input);
+}
+
+export function CataloguePartEditor(props: CataloguePartEditorProps): ReactNode {
+  return semanticRenderPort().components.cataloguePartEditor(props);
+}
+
+export function HostedChapterEditor(props: CataloguePartEditorProps): ReactNode {
+  return semanticRenderPort().components.hostedChapterEditor(props);
+}
+
+export function SubjectQuotes(props: SubjectQuotesProps): ReactNode {
+  return semanticRenderPort().components.subjectQuotes(props);
 }
 
 export function renderWorkTagReading(props: WorkTagReadingProps): ReactNode {

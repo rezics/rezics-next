@@ -317,15 +317,15 @@ Focused command:
 cd apps/web && bun scripts/focused.ts --private-network -- bun test tests/native/book-catalogue-journey.host.test.ts
 ```
 
-To isolate the first signed-in Book shelf popup, run from the repository root on the selected candidate:
+To isolate the first signed-in Book shelf visit, run from the repository root on the selected candidate:
 
 ```sh
 bun apps/web/scripts/check.ts --host tests/native/book-shelf-boundary.host.test.ts
 ```
 
 This selection keeps the same Book seed, Alice's native sorted shelf read, the real Auth return to `/en/books`,
-and the first shelf link. It checks the exact planned Book row after the popup hydrates. The private JSON at
-`.temp/book-shelf-boundary/evidence.json` on the execution host records the shelf document and any observed popup
+and the first shelf link. It checks the exact planned Book row after the shelf hydrates. The private JSON at
+`.temp/book-shelf-boundary/evidence.json` on the execution host records the shelf document and any observed
 server-function statuses, browser session evidence, and the corresponding native Kernel reads. A failed shelf
 assertion also records bounded browser and Worker diagnostics.
 

@@ -137,7 +137,7 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
     ).toEqual(['1', '3']);
     expect(rows[1]?.textContent).not.toContain(original.id);
     const direct = rows[1]?.querySelector('a');
-    expect(direct?.target).toBe('_blank');
+    expect(direct?.target).toBe('');
     await mounted.select(1);
     expect(rows[1]?.querySelector('[data-slot="music-release-inspection"]')).not.toBeNull();
     const inspection = () => mounted.host.querySelector<HTMLElement>('[data-slot="music-release-inspection"]')!;
@@ -170,23 +170,7 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
     expect(targetReturn.searchParams.get('musicReturnStatement')).toBe(original.id);
     expect(correction.href).toContain(`/en/subjects/${releaseId}/`);
     expect(new URL(correction.href).pathname).toEndWith('/relation-edit');
-    for (const anchor of [target, correction]) {
-      expect([anchor.target, anchor.rel]).toEqual(['_blank', 'noopener']);
-      anchor.focus();
-      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-      (document.activeElement as HTMLElement).blur();
-      window.dispatchEvent(new Event('focus'));
-      expect(document.activeElement).toBe(anchor);
-    }
-    // Returning must not displace focus that the listener moved elsewhere.
-    target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-    correction.focus();
-    window.dispatchEvent(new Event('focus'));
-    expect(document.activeElement).toBe(correction);
-    target.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-    correction.focus();
-    window.dispatchEvent(new Event('focus'));
-    expect(document.activeElement).toBe(correction);
+    expect(correction.target).toBe('');
     await mounted.select(0);
     expect(inspection().textContent).not.toContain('independent group');
     expect(inspection().querySelector('[data-occurrence]')?.getAttribute('data-occurrence')).not.toContain(original.id);
@@ -217,8 +201,6 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
     const removedOrigin = Array.from(inspection().querySelectorAll('a')).find(
       (node) => node.textContent === m.album_tracks_open(),
     )!;
-    removedOrigin.focus();
-    removedOrigin.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
     const restart = Array.from(mounted.host.querySelectorAll('button')).find(
       (node) => node.textContent === m.work_parts_restart(),
     )!;
@@ -226,9 +208,6 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
       restart.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
     });
     expect(removedOrigin.isConnected).toBe(false);
-    (document.activeElement as HTMLElement).blur();
-    window.dispatchEvent(new Event('focus'));
-    expect(document.activeElement?.textContent).toBe(m.music_release_title());
     expect(addresses.at(-1)?.cursor).toBeUndefined();
     const previousButton = Array.from(mounted.host.querySelectorAll('button')).find(
       (node) => node.textContent === m.album_tracks_previous(),

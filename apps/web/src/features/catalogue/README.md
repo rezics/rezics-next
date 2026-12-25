@@ -39,9 +39,8 @@ option, opens localized Search with the literal query alone. This works after an
 lookup and when the text exceeds the suggestion limit but fits a search query. Typing alone never
 saves a query or changes the address.
 
-A field in the released guide opens in a separate tab, like a directory result. Closing that tab
-keeps the original query, selected Type and field filter available. A pinned field shows its constraints
-before the links to current definitions.
+A field in the released guide opens in the same tab. A pinned field shows its constraints before the links
+to current definitions.
 
 The import queue reads one provider, status and resolved Context. It covers suggestions from that source.
 History records past events. An editor who wants to decide an outstanding proposal opens the current proposal

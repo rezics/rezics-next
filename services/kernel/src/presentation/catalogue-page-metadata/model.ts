@@ -17,11 +17,16 @@ export type CataloguePageMetadata = {
 
 const catalogueFileTypes = ['schema:MediaObject', 'rezics:CatalogueFile', 'wd:Q82753'];
 const catalogueGroupTypes = ['rezics:ReleaseGroup', 'wd:Q55327'];
-const catalogueMusicTypes = ['schema:MusicAlbum', 'schema:MusicRelease', 'schema:MusicRecording'];
+const catalogueMusicTypes = [
+  'schema:MusicAlbum',
+  'schema:MusicRelease',
+  'schema:MusicRecording',
+  'schema:MusicComposition',
+];
 const catalogueCharacterTypes = ['wd:Q95074'];
 const cataloguePeopleTypes = ['schema:Person', 'schema:Organization'];
 const catalogueReleaseTypes = ['bf:Instance', 'rezics:AnimeRelease', 'wd:Q20631656'];
-const catalogueLiteraryTypes = ['schema:Book', 'schema:BookSeries', 'bf:Instance'];
+const catalogueLiteraryTypes = ['schema:Book', 'schema:BookSeries', 'bf:Instance', 'schema:Chapter'];
 const catalogueRecipeTypes = ['schema:Recipe'];
 const catalogueSoftwareTypes = ['schema:SoftwareApplication', 'rezics:SoftwareRelease'];
 

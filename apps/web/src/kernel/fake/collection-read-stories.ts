@@ -1,3 +1,4 @@
+import { musicPlaylists } from './music-showcase';
 import { answerFakeRoute, type FakeRoute } from '../fake-modules';
 import collection from '../recorded/library-collection.json';
 import members from '../recorded/library-collection-members.json';
@@ -5,6 +6,8 @@ import { collectionStoryEditorOperations } from './collection-page-stories';
 import { storyAccountId } from './identities';
 
 export const collectionReadStoryIds = {
+  compositions: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7be7',
+  playlist: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7be6',
   mixed: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7be1',
   preparing: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7be2',
   unavailable: '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7be3',
@@ -74,6 +77,7 @@ export const routes: FakeRoute[] = [
       if (!id || !scenario) return;
       if (scenario === 'hidden') return { status: 404, code: 'not_found' };
       if (scenario === 'error') return { status: 500, code: 'internal_error' };
+      const playlist = scenario === 'playlist' || scenario === 'compositions' ? musicPlaylists[scenario] : undefined;
       if (!match?.[2])
         return {
           status: 200,
@@ -81,16 +85,32 @@ export const routes: FakeRoute[] = [
             ...collection.collection,
             id,
             curatorAccountId: 'story-viewer',
-            title: 'A collection across many kinds of work',
-            memberCount: 4,
-            presentationKind: null,
-            presentationKindSource: 'pending',
+            ...(scenario === 'playlist'
+              ? { title: 'Low Water, twice', description: 'A piano solo, the full ensemble and a reprise.' }
+              : scenario === 'compositions'
+                ? { title: 'Two pieces by Mina Kato', description: 'Written for solo piano.' }
+                : { title: 'A collection across many kinds of work' }),
+            memberCount: playlist?.length ?? 4,
+            presentationKind: playlist?.[0]?.type ?? null,
+            presentationKindSource: playlist ? 'owner' : 'pending',
             cover: null,
             coverSource: 'pending',
           },
         };
       if (scenario === 'preparing') return { status: 202, preparing: true };
       if (scenario === 'unavailable') return { status: 503, code: 'dependency_unavailable' };
+      if (playlist)
+        return {
+          status: 200,
+          next: null,
+          members: playlist.map((item, index) => ({
+            ...members.members[index]!,
+            target: { family: 'subject', id: item.id },
+            subjectId: item.id,
+            subject: item,
+            note: index === 3 ? 'Listen again for the boats beyond the piano.' : null,
+          })),
+        };
       const types = ['schema:Book', 'schema:Movie', 'schema:MusicAlbum', 'schema:Recipe'];
       return {
         status: 200,

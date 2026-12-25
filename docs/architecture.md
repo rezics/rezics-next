@@ -165,7 +165,18 @@ The [serving decision](development/performance/product-serving.md) identifies wh
 ### Providing content at scale
 
 Design for [full rights coverage](README.md#providing-the-works). Acquisition and delivery
-can scale independently of the index. A chapter is a [placement](../services/kernel/src/content/hosted-chapters.md#chapter-body-languages).
+can scale independently of the index. A catalogue Chapter has a stable Subject identity even if its
+text has never been digitized. A book or edition can place that Subject in its own order. An album
+or release can likewise place a composition or an identified recording. A Collection keeps its own
+sequence and notes. Each placement identifies its target explicitly. A title, position, platform URL
+or similarity between files cannot establish that two Subjects are identical.
+
+Discussion, quotations and saved references target the Subject. A quotation can also specify a particular
+edition, page, scene or time. A link to a published reading identifies an exact version. Resolve it
+using current access at the point of use. Delivery can disappear while the catalogue entry remains.
+Apply the [work check](README.md#a-simple-check-for-every-work) in both directions.
+
+Within a hosted publication, a chapter is a [placement](../services/kernel/src/content/hosted-chapters.md#chapter-body-languages).
 Posts already carry revisions and can declare language. Several Books can select the same
 Post revision under different titles, positions and language choices. Share verified content.
 Check each Book's authority separately. A private manuscript belongs to its own Book.

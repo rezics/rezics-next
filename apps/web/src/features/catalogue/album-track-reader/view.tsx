@@ -3,9 +3,12 @@ import { countFromLinks } from '../../count';
 import { MusicList, MusicQualifierLabel } from '../music-overview';
 import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ExternalLink } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { OverviewContext } from '../../pages/overview-context';
+import { musicReleaseRoute, musicReleaseLinkHref } from '../music-release-reader/navigation';
+import { musicReleaseOccurrenceKey } from '../music-release-reader/model';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
+import { TrackPlayback } from '../music-playback';
 import { MusicListingRow, musicListingIdentity } from '../music-listing-row';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
@@ -105,6 +108,8 @@ export function AlbumTrackWindow({
   const sequence = useRef(0);
   const inFlight = useRef(false);
   const base = { id, context };
+  const currentHref = useContext(OverviewContext)?.currentHref;
+  const route = musicReleaseRoute(currentHref ? new URL(currentHref, 'https://rezics.invalid').search : '', base);
   const initialAddress: AlbumTrackAddress = {
     ...base,
     ...(initial?.ok && initial.stream ? { stream: initial.stream.key } : {}),
@@ -114,7 +119,6 @@ export function AlbumTrackWindow({
   const priorAddresses = useRef<AlbumTrackAddress[]>([]);
   const pending = useRef<AlbumTrackAddress>(initialAddress);
   const pendingIsPrevious = useRef(false);
-  const origin = useRef<HTMLAnchorElement | null>(null);
   const selectionOpener = useRef<HTMLButtonElement | null>(null);
   const keyboardSelection = useRef(false);
   const inspectionHeadingId = `${inspectionId}-heading`;
@@ -132,24 +136,6 @@ export function AlbumTrackWindow({
     ...(address.cursor ? { cursor: address.cursor } : {}),
   });
 
-  const returnFocus = (event: MouseEvent<HTMLAnchorElement>) => {
-    origin.current =
-      event.detail === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
-        ? event.currentTarget
-        : null;
-  };
-  useEffect(() => {
-    const restore = () => {
-      const target = origin.current;
-      origin.current = null;
-      if (!current() || !target) return;
-      if (target.isConnected && (document.activeElement === target || document.activeElement === document.body))
-        target.focus({ preventScroll: true });
-      else if (!target.isConnected && document.activeElement === document.body) focusHeading();
-    };
-    window.addEventListener('focus', restore);
-    return () => window.removeEventListener('focus', restore);
-  }, [current, focusHeading]);
   const read = async (
     address: AlbumTrackAddress,
     trigger?: HTMLButtonElement,
@@ -188,9 +174,13 @@ export function AlbumTrackWindow({
       setStreams(result.streams);
       setSelectedStream(result.stream?.key);
       selectionOpener.current = null;
-      keyboardSelection.current = false;
-      origin.current = null;
-      setSelectedKey(null);
+      const returned =
+        address.expectedRevision !== undefined &&
+        result.rows.find(
+          (row) => row.summary && row.holder === route.focus?.holder && row.statementId === route.focus?.statementId,
+        );
+      keyboardSelection.current = !!returned;
+      setSelectedKey(returned ? musicReleaseOccurrenceKey(returned) : null);
       setPage(result);
       if (
         keyboard &&
@@ -203,7 +193,6 @@ export function AlbumTrackWindow({
       if (result.reason !== 'unavailable') {
         selectionOpener.current = null;
         keyboardSelection.current = false;
-        origin.current = null;
         setSelectedKey(null);
         setPage(undefined);
       }
@@ -211,12 +200,11 @@ export function AlbumTrackWindow({
   };
   useEffect(() => {
     mounted.current = true;
-    if (!initial) void read({ id, context });
+    if (!initial) void read(route.address);
     return () => {
       mounted.current = false;
       inFlight.current = false;
       sequence.current++;
-      origin.current = null;
     };
     // The parent remounts this window for every source, address, viewer or locale observation.
   }, []);
@@ -230,7 +218,6 @@ export function AlbumTrackWindow({
 
   const closeInspection = () => {
     const opener = selectionOpener.current;
-    origin.current = null;
     selectionOpener.current = null;
     setSelectedKey(null);
     if (current() && opener?.isConnected) opener.focus();
@@ -244,13 +231,25 @@ export function AlbumTrackWindow({
     }
   }, [selectedKey]);
 
+  const visitHref = (href: string, row: Ready['rows'][number]) =>
+    page
+      ? musicReleaseLinkHref(href, {
+          address: acceptedAddress.current,
+          locale,
+          ...(realm ? { realm } : {}),
+          label: page.album.label.text,
+          revision: page.album.revision,
+          digest: page.album.digest,
+          focus: { holder: row.holder, statementId: row.statementId },
+        })
+      : href;
   const inspection = (() => {
     if (!page?.stream || !selected?.summary) return null;
     const summary = selected.summary;
     const type = page.types[summary.type];
-    const targetHref = contextHref(
+    const targetHref = visitHref(
       subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href,
-      realm,
+      selected,
     );
     const holderLabel = selected.holder === id ? page.album.label.text : (summary?.label?.value ?? '');
     const holder = contextHref(subjectHref({ id: selected.holder, label: holderLabel }, locale).href, realm);
@@ -269,17 +268,11 @@ export function AlbumTrackWindow({
       return (
         <a
           className={cn(link, 'gap-1.5 px-0')}
-          href={contextHref(subjectHref({ id: target, label: label.text }, locale).href, realm)}
-          target="_blank"
-          rel="noopener"
-          onClick={returnFocus}
-          title={m.catalogue_context_new_tab({}, o)}
+          href={visitHref(subjectHref({ id: target, label: label.text }, locale).href, selected)}
         >
           <span className="min-w-0" lang={label.lang ?? undefined}>
             {label.text}
           </span>
-          <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="sr-only">{m.catalogue_context_new_tab({}, o)}</span>
         </a>
       );
     };
@@ -302,9 +295,11 @@ export function AlbumTrackWindow({
         </h3>
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            <a className={cn(link, 'px-0')} href={targetHref} target="_blank" rel="noopener" onClick={returnFocus}>
-              {m.album_tracks_open({}, o)}
-            </a>
+            {summary.label?.value.trim() && (
+              <a className={cn(link, 'px-0')} href={targetHref}>
+                {m.album_tracks_open({}, o)}
+              </a>
+            )}
             <p className="text-sm">
               <span>{m.album_tracks_kind({}, o)}: </span>
               <span lang={type?.lang ?? undefined}>{type?.text || summary.type}</span>
@@ -390,7 +385,7 @@ export function AlbumTrackWindow({
             </div>
           </dl>
         </ResourceDetails>
-        <a className={link} href={correction} target="_blank" rel="noopener" onClick={returnFocus}>
+        <a className={link} href={visitHref(correction, selected)}>
           {m.album_tracks_correction({}, o)}
         </a>
       </section>
@@ -429,8 +424,11 @@ export function AlbumTrackWindow({
       {page && page.stream && !empty ? (
         <>
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <span className="text-sm font-medium" lang={page.stream.label.lang ?? undefined}>
-              {page.stream.label.text}
+            <span
+              className="text-sm font-medium"
+              lang={page.stream.property === 'schema:track' ? undefined : (page.stream.label.lang ?? undefined)}
+            >
+              {page.stream.property === 'schema:track' ? m.music_release_occurrences({}, o) : page.stream.label.text}
             </span>
             <OverviewSectionCount count={countFromLinks(page.count, page.rows.length)} locale={locale} />
             <div className="ms-auto">
@@ -452,50 +450,51 @@ export function AlbumTrackWindow({
             {page.caughtUp ? m.album_tracks_current({}, o) : m.work_parts_pending({}, o)}
           </p>
           {!page.rows.length ? <p role="status">{m.work_parts_empty({}, o)}</p> : null}
-          <MusicList
-            key={JSON.stringify([page.stream.key, acceptedAddress.current.cursor])}
-            rows={page.rows}
-            label={m.album_tracks_title({}, o)}
-            locale={locale}
-          >
-            {(row, index) => {
-              if (!row.summary)
+          <TrackPlayback page={page} locale={locale}>
+            <MusicList
+              key={JSON.stringify([page.stream.key, acceptedAddress.current.cursor])}
+              rows={page.rows}
+              selected={selected}
+              label={m.album_tracks_title({}, o)}
+              locale={locale}
+            >
+              {(row, index) => {
+                if (!row.summary)
+                  return (
+                    <li key={`withheld:${index}`} data-slot="album-track-row" className="py-3 text-muted-foreground">
+                      <p role="status">{m.work_parts_unresolved({}, o)}</p>
+                    </li>
+                  );
+                const key = `${row.holder}:${row.statementId}`;
                 return (
-                  <li key={`withheld:${index}`} data-slot="album-track-row" className="py-3 text-muted-foreground">
-                    <p role="status">{m.work_parts_unresolved({}, o)}</p>
+                  <li key={key} data-slot="album-track-row" className="min-w-0">
+                    <MusicListingRow
+                      kind="album"
+                      href={visitHref(
+                        subjectHref({ id: row.summary.id, label: row.summary.label?.value ?? '' }, locale).href,
+                        row,
+                      )}
+                      row={row}
+                      page={page}
+                      locale={locale}
+                      expanded={selectedKey === key}
+                      inspectionId={inspectionId}
+                      busy={busy}
+                      onClose={closeInspection}
+                      onInspect={(event) => {
+                        if (!current() || busy) return;
+                        selectionOpener.current = event.currentTarget;
+                        keyboardSelection.current = event.detail === 0;
+                        setSelectedKey(key);
+                      }}
+                    >
+                      {selectedKey === key ? inspection : null}
+                    </MusicListingRow>
                   </li>
                 );
-              const key = `${row.holder}:${row.statementId}`;
-              return (
-                <li key={key} data-slot="album-track-row" className="min-w-0">
-                  <MusicListingRow
-                    kind="album"
-                    href={contextHref(
-                      subjectHref({ id: row.summary.id, label: row.summary.label?.value ?? '' }, locale).href,
-                      realm,
-                    )}
-                    onNavigate={returnFocus}
-                    row={row}
-                    page={page}
-                    locale={locale}
-                    expanded={selectedKey === key}
-                    inspectionId={inspectionId}
-                    busy={busy}
-                    onClose={closeInspection}
-                    onInspect={(event) => {
-                      if (!current() || busy) return;
-                      origin.current = null;
-                      selectionOpener.current = event.currentTarget;
-                      keyboardSelection.current = event.detail === 0;
-                      setSelectedKey(key);
-                    }}
-                  >
-                    {selectedKey === key ? inspection : null}
-                  </MusicListingRow>
-                </li>
-              );
-            }}
-          </MusicList>
+              }}
+            </MusicList>
+          </TrackPlayback>
         </>
       ) : null}
       {streams.length > 1 ? (

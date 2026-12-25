@@ -36,11 +36,13 @@ classes:
       - wd:Q482994
     slots:
       - bangumiSubjectId
+      - byArtist
+      - track
     annotations:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:datePublished, schema:genre]
-      facets: contributor partOfSeries genre keywords inLanguage distributedOn
+      facets: byArtist contributor partOfSeries genre keywords inLanguage distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/MusicAlbum
   MusicRelease:
@@ -48,7 +50,7 @@ classes:
     class_uri: schema:MusicRelease
     description: >-
       A specific published edition of a music album, with its catalogue number, format, date, label
-      and ordered recordings. Distinct from the album work, a personal copy, a playback file or a
+      and ordered tracks. Distinct from the album work, a personal copy, a playback file or a
       recording. Languages and formats describe this edition; they do not create a Cartesian product
       of releases. Medium-level disc or side identity is not published here.
     exact_mappings:
@@ -70,6 +72,7 @@ classes:
       - catalogNumber
       - recordLabel
       - releaseOf
+      - byArtist
       - track
       - musicBy
       - contributor
@@ -77,9 +80,29 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:datePublished, wdt:P437]
-      facets: releaseOf datePublished distributionFormat recordLabel inLanguage distributedOn
+      facets: releaseOf byArtist datePublished distributionFormat recordLabel inLanguage distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/MusicRelease
+  MusicComposition:
+    is_a: CreativeWork
+    class_uri: schema:MusicComposition
+    description: A musical work that can be performed and recorded many times.
+    slots:
+      - aboutPost
+      - abstract
+      - citation
+      - alternateName
+      - inLanguage
+      - musicBy
+      - datePublished
+      - author
+    annotations:
+      list_presentation:
+        imageAspect: portrait
+        keyFacts: [schema:musicBy, schema:datePublished]
+      facets: musicBy author contributor genre keywords partOfSeries inLanguage
+      cover_ratio: 5:7
+      schema_org_type: https://schema.org/MusicComposition
   MusicRecording:
     is_a: DistributableWork
     class_uri: schema:MusicRecording
@@ -101,13 +124,14 @@ classes:
       - duration
       - inLanguage
       - byArtist
+      - recordingOf
       - musicBy
       - contributor
     annotations:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:duration, schema:datePublished]
-      facets: byArtist datePublished duration inLanguage distributedOn
+      facets: byArtist recordingOf datePublished duration inLanguage distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/MusicRecording
 
@@ -171,22 +195,35 @@ slots:
       relation_order: name
   track:
     slot_uri: schema:track
-    description: An identified recording appearing on this edition, in listed order.
-    range: MusicRecording
+    description: An ordered album or edition entry identifying a particular recording or a musical work.
+    any_of:
+      - range: MusicRecording
+      - range: MusicComposition
     multivalued: true
     exact_mappings:
       - wd:P658
     annotations:
       datatype: wikibase-item
-      qualifiers: position creditedAs detailedRole datePublished sameAs listingPart
+      qualifiers: position creditedAs detailedRole datePublished listingPart
       relation_group: membership
       inverse: rezics:recordingOn
       relation_order: position
       relation_slot_key: wdt:P642
       acyclic: true
+  recordingOf:
+    slot_uri: schema:recordingOf
+    description: The composition performed in this recording.
+    range: MusicComposition
+    multivalued: true
+    annotations:
+      datatype: wikibase-item
+      relation_group: derivation
+      inverse: schema:recordedAs
+      relation_order: name
+      acyclic: true
   byArtist:
     slot_uri: schema:byArtist
-    description: A person or organization credited as the performing artist of this recording.
+    description: A person or organization credited as the performing artist on this album, edition or recording.
     any_of:
       - range: Person
       - range: Organization
@@ -203,8 +240,7 @@ slots:
   listingPart:
     slot_uri: wdt:P642
     description: >-
-      The listing-occurrence Concept that distinguishes this track association from another
-      association to the same recording. It is not a published music medium.
+      The Concept distinguishing repeated placements of the same Subject in a list.
     range: Concept
     annotations:
       datatype: wikibase-item

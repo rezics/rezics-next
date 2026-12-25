@@ -32,6 +32,7 @@ import { PublicBookOpening, type OpeningOrigin } from './public-opening';
 import { EpubDownload } from './epub-download';
 import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
+import { ChapterQuote } from './chapter-quote';
 import { ChapterActions } from './reading-actions';
 import { CurrentChapterAction } from './current-chapter';
 import { HostedBookDiscussion } from './discussion';
@@ -920,6 +921,15 @@ export function HostedBookVisitView({
         }
         renderCurrentChapter={(page, isCurrent) => (
           <CurrentChapterAction page={page} current={isCurrent} viewer={viewer} locale={locale} navigate={open} />
+        )}
+        renderQuote={(page, current, article) => (
+          <ChapterQuote
+            key={JSON.stringify(page.address)}
+            page={page}
+            current={current}
+            article={article}
+            locale={locale}
+          />
         )}
         renderChapterActions={(page, isCurrent) => (
           <ChapterActions

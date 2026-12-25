@@ -1,6 +1,6 @@
 import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import type { ComponentProps, MouseEvent } from 'react';
+import type { ComponentProps } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../../../paraglide/messages.js';
@@ -16,6 +16,7 @@ import { contextHref } from '../../pages/context-navigation';
 import { ValueExplanationEntry } from '../value-explanation-entry';
 import { historicalStatement } from '../release-fidelity/model';
 import { profileSourceRecords } from '../music-reader';
+import { SourceRecordList } from '../source-record-list';
 import type { NativeOperationAvailability } from '../../../subject/candidate-contract';
 import type { MusicReleaseRead } from './model';
 import { musicReleaseLinkHref, musicReleaseReturnHref, type MusicReleaseReturn } from './navigation';
@@ -28,14 +29,12 @@ export function MusicReleaseFacts({
   locale,
   current,
   correction,
-  onNavigate,
 }: {
   page: Ready;
   locale: string;
   realm?: string | undefined;
   current: MusicReleaseReturn;
   correction: NativeOperationAvailability;
-  onNavigate: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const o = { locale: locale as never };
   const base = subjectHref({ id: page.identity.id, label: page.identity.label.text }, locale).href;
@@ -45,11 +44,8 @@ export function MusicReleaseFacts({
   const Link = (props: ComponentProps<'a'>) => (
     <a
       {...props}
-      className="ui-touch-target inline-flex min-w-0 items-center text-primary underline-offset-4 hover:underline"
+      className="ui-touch-target inline-flex min-w-0 items-center text-destination underline-offset-4 hover:underline"
       href={musicReleaseLinkHref(props.href ?? '', current)}
-      target="_blank"
-      rel="noopener"
-      onClick={onNavigate}
     />
   );
   const evidenceValue = (snak: Statement['qualifiers'][number]) => {
@@ -79,6 +75,7 @@ export function MusicReleaseFacts({
   const additional: Ready['facts'] = [];
   const absent: Ready['facts'] = [];
   for (const fact of page.facts) {
+    if (fact.property === page.stream?.property && page.stream.direction === 'forward') continue;
     const inLead = fact.statements.length > 0 && fact.statements.every((statement) => publication?.has(statement.id));
     if (featured(fact) && !inLead) primary.push(fact);
     else if (fact.statements.length) additional.push(fact);
@@ -259,27 +256,11 @@ export function MusicReleaseFacts({
                   <NativeDisclosureSummary className="cursor-pointer font-medium">
                     {m.subject_sources({}, o)}
                   </NativeDisclosureSummary>
-                  <ul>
-                    {sources.map((source, index) => (
-                      <li key={index} className="space-y-1">
-                        {/^https?:\/\//.test(source.url) ? (
-                          <Link href={source.url}>{source.name}</Link>
-                        ) : (
-                          <span>{source.name}</span>
-                        )}
-                        {source.attribution ? <p>{source.attribution}</p> : null}
-                        {source.licence ? (
-                          <p>
-                            {source.licence.url && /^https?:\/\//.test(source.licence.url) ? (
-                              <Link href={source.licence.url}>{source.licence.id}</Link>
-                            ) : (
-                              source.licence.id
-                            )}
-                          </p>
-                        ) : null}
-                      </li>
-                    ))}
-                  </ul>
+                  <SourceRecordList
+                    sources={sources}
+                    empty={m.music_reader_source_unavailable({}, o)}
+                    rel="noreferrer"
+                  />
                 </details>
               )}
             </div>
@@ -298,7 +279,6 @@ export function MusicReleaseOccurrenceFacts({
   realm,
   current,
   correction,
-  onNavigate,
 }: {
   row: Ready['rows'][number];
   page: Ready;
@@ -306,7 +286,6 @@ export function MusicReleaseOccurrenceFacts({
   realm?: string | undefined;
   current: MusicReleaseReturn;
   correction: NativeOperationAvailability;
-  onNavigate: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const o = { locale: locale as never };
   const stream = page.stream;
@@ -325,7 +304,7 @@ export function MusicReleaseOccurrenceFacts({
             },
           }
         : {};
-  const targetHref = summary
+  const targetHref = summary?.label?.value.trim()
     ? contextHref(subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href, realm)
     : undefined;
   // The inverse stream holder is the supplied source, never the edition or another row's recording.
@@ -341,14 +320,7 @@ export function MusicReleaseOccurrenceFacts({
   );
   const correctionHref = contextHref(`${holderHref.split('?')[0]}/relation-edit`, realm);
   const Link = (props: ComponentProps<'a'>) => (
-    <a
-      {...props}
-      href={musicReleaseLinkHref(props.href ?? '', current)}
-      className={action}
-      target="_blank"
-      rel="noopener"
-      onClick={onNavigate}
-    />
+    <a {...props} href={musicReleaseLinkHref(props.href ?? '', current)} className={action} />
   );
   const origin = (
     <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">

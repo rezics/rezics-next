@@ -6,6 +6,8 @@ import {
   targetPeers,
   type ScopedTargetSearch,
 } from './credit-fields';
+import { currentPosition, replacePosition } from './work-parts-ordering';
+import { partAction } from './catalogue-part-editor';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -352,7 +354,21 @@ function RelationEditorLive({
   );
   const field = fields?.find((item) => item.id === draft.property.id);
   const artist = field?.group === 'credit' && field.id === 'schema:contributor';
-  const targetLabel = artist ? m.relation_credit_artist({}, options) : m.relation_target({}, options);
+  const partHeading = !composition && field && partAction(field.id, locale);
+  const focusedPart = partHeading && propertyIds?.length === 1;
+  const positionField =
+    partHeading && field?.qualifiers.find((q) => q.id === 'schema:position' && q.datatype === 'string');
+  const positions = draft.qualifiers.filter((q) => q.property.id === 'schema:position');
+  const directPosition =
+    positionField &&
+    positions.length <= 1 &&
+    (!positions.length || (positions[0]?.value.type === 'value' && typeof positions[0].value.content === 'string'));
+  const targetLabel =
+    partHeading && field
+      ? field.label
+      : artist
+        ? m.relation_credit_artist({}, options)
+        : m.relation_target({}, options);
   const role =
     artist && field?.slotKey === 'wdt:P3831' && !composition
       ? field.qualifiers.find((item) => item.id === field.slotKey && item.datatype === 'wikibase-item')
@@ -457,7 +473,7 @@ function RelationEditorLive({
       handoff.releaseDigest === current.descriptor.releaseDigest &&
       current.public.subject.id === id &&
       !!admittedField &&
-      isRelatedWorkGroup(admittedField.group) &&
+      isRelatedWorkGroup(admittedField.group, admittedField.id) &&
       admittedField.group === handoff.group &&
       sameTargets &&
       handoff.draft.property.id === admittedField.id &&
@@ -521,6 +537,8 @@ function RelationEditorLive({
     (['string', 'external-id', 'url', 'wikibase-item'].includes(definition.datatype) ||
       (sourceSpoiler(draft.property.id, definition) &&
         !draft.qualifiers.some((part) => part.property.id === definition.id))) &&
+    !(directPosition && definition.id === 'schema:position') &&
+    !(partHeading && definition.id === 'schema:sameAs') &&
     definition.id !== role?.id &&
     draft.qualifiers.length < 16 &&
     !listingQualifiers?.has(definition.id) &&
@@ -589,7 +607,29 @@ function RelationEditorLive({
   const consentField = field?.disclosure === 'sourceOrConsent';
   const reviewingConsent = consentField && confirmation === 'propose';
   // A typed URL is still outside the proposal until the contributor explicitly adds it.
-  const pendingCitation = consentField && !!citation.trim();
+  const partSource =
+    partHeading &&
+    current?.descriptor?.properties['schema:citation']?.datatype === 'wikibase-item' &&
+    current.descriptor.properties['rezics:chapterLocator']?.datatype === 'string'
+      ? field?.id === 'rezics:chapter'
+        ? m.subject_contents({}, options)
+        : field?.id === 'schema:track'
+          ? m.music_release_occurrences({}, options)
+          : m.subject_credits({}, options)
+      : undefined;
+  const ownSource = partSource
+    ? draft.references.find(
+        ({ parts }) =>
+          parts.length === 2 &&
+          parts[0]?.property.id === 'schema:citation' &&
+          parts[0].value.type === 'value' &&
+          parts[0].value.content === id &&
+          parts[1]?.property.id === 'rezics:chapterLocator' &&
+          parts[1].value.type === 'value' &&
+          parts[1].value.content === partSource,
+      )
+    : undefined;
+  const pendingCitation = !!(consentField || partHeading) && !!citation.trim();
   const uncertain = failure?.reason === 'unavailable' && !!request.current;
   const nativeFrozen = busy || targetChecking || !!confirmation || uncertain || failure?.reason === 'stale';
   const nativeFrozenNow = useRef(nativeFrozen);
@@ -900,6 +940,7 @@ function RelationEditorLive({
       };
       return validRelationSlot(address) ? address : undefined;
     }
+    if (partHeading) return;
     const external = next.qualifiers.find((snak) => snak.property.id === 'schema:sameAs');
     if (
       next.value.type === 'somevalue' &&
@@ -1028,7 +1069,7 @@ function RelationEditorLive({
       !visible ||
       draft.value.type !== 'somevalue' ||
       !field ||
-      !isRelatedWorkGroup(field.group) ||
+      !isRelatedWorkGroup(field.group, field.id) ||
       !current?.descriptor ||
       current.public.subject.context !== candidateContext ||
       !handoffReader ||
@@ -1068,7 +1109,7 @@ function RelationEditorLive({
       !visible ||
       !handoffReaderLive?.() ||
       !field ||
-      !isRelatedWorkGroup(field.group) ||
+      !isRelatedWorkGroup(field.group, field.id) ||
       !relatedWorkTargetAdmitted(identity.type, identity.bases, field.targets) ||
       draft.value.type !== 'somevalue' ||
       (handoff &&
@@ -1524,7 +1565,11 @@ function RelationEditorLive({
           )}
         </header>
       ) : (
-        !embedded && <h1 className="text-3xl font-semibold tracking-tight">{m.relation_title({}, options)}</h1>
+        !embedded && (
+          <h1 className="text-3xl font-semibold tracking-tight">
+            {focusedPart ? partHeading : m.relation_title({}, options)}
+          </h1>
+        )
       )}
       {closeConfirmation && composition && onClose && (
         <ContentItemFrame
@@ -1700,7 +1745,13 @@ function RelationEditorLive({
                         {artist ? m.facts_private({}, options) : m.relation_draft({}, options)}
                       </ContentItemHeading>
                     </legend>
-                    {opened.current && artist ? (
+                    {focusedPart ? (
+                      <p className="text-sm text-muted-foreground">
+                        {field?.id === 'schema:track'
+                          ? m.catalogue_part_track_hint({}, options)
+                          : m.catalogue_part_find({}, options)}
+                      </p>
+                    ) : opened.current && artist ? (
                       <p className="text-sm text-muted-foreground">{m.relation_credit_role_hint({}, options)}</p>
                     ) : (
                       <Field>
@@ -1758,7 +1809,7 @@ function RelationEditorLive({
                         {!composition && (
                           <>
                             {!!current.public.subject.statements[field.id]?.length && (
-                              <details open={!artist || !opened.current} className="space-y-2">
+                              <details open={!focusedPart && (!artist || !opened.current)} className="space-y-2">
                                 <summary className="ui-control cursor-pointer text-sm font-medium">
                                   {m.relation_existing({}, options)} (
                                   {current.public.subject.statements[field.id]!.length})
@@ -1824,7 +1875,7 @@ function RelationEditorLive({
                             }}
                           />
                           {chosen &&
-                            field.group === 'credit' &&
+                            (field.group === 'credit' || !!partHeading) &&
                             (peers.length > 0 ||
                               !chosen.title ||
                               chosen.title === m.subject_value_unlabelled({}, options) ||
@@ -1952,7 +2003,7 @@ function RelationEditorLive({
                             !proposed &&
                             draft.value.type === 'somevalue' &&
                             !!field &&
-                            isRelatedWorkGroup(field.group) &&
+                            isRelatedWorkGroup(field.group, field.id) &&
                             !!current?.descriptor &&
                             !!handoffReader &&
                             !!handoffReaderLive?.() && (
@@ -1963,10 +2014,36 @@ function RelationEditorLive({
                                 disabled={!editable()}
                                 onClick={createMissingRelatedWork}
                               >
-                                {m.relation_create_related_work({}, options)}
+                                {partHeading
+                                  ? m.catalogue_part_create({}, options)
+                                  : m.relation_create_related_work({}, options)}
                               </Button>
                             )}
                         </Field>
+                        {directPosition && (
+                          <Field>
+                            <FieldLabel htmlFor={`${formId}-position`}>
+                              {m.catalogue_part_position({}, options)}
+                            </FieldLabel>
+                            <Input
+                              id={`${formId}-position`}
+                              value={currentPosition(draft)}
+                              disabled={frozen || (!positions.length && draft.qualifiers.length >= 16)}
+                              onChange={(event) => {
+                                if (!editable()) return;
+                                const content = event.currentTarget.value;
+                                edit(
+                                  content
+                                    ? replacePosition(draft, content)
+                                    : {
+                                        ...draft,
+                                        qualifiers: draft.qualifiers.filter((q) => q !== positions[0]),
+                                      },
+                                );
+                              }}
+                            />
+                          </Field>
+                        )}
                         {artist && !handoffReader && !composition && draft.value.type === 'somevalue' && (
                           <AddArtist
                             href={
@@ -2011,6 +2088,7 @@ function RelationEditorLive({
                           )}
                         <div className="space-y-3">
                           {roleFirst(draft.qualifiers).map((snak) => {
+                            if (directPosition && snak === positions[0]) return null;
                             const identity = qualifierIdentity(snak);
                             return (
                               <div
@@ -2095,8 +2173,8 @@ function RelationEditorLive({
                               </div>
                             );
                           })}
-                          <details hidden={!field.qualifiers.length} open={!artist}>
-                            <summary className={artist ? 'ui-control cursor-pointer text-sm' : 'hidden'}>
+                          <details hidden={!field.qualifiers.length} open={!artist && !partHeading}>
+                            <summary className={artist || partHeading ? 'ui-control cursor-pointer text-sm' : 'hidden'}>
                               {m.relation_credit_details({}, options)}
                             </summary>
                             <Field>
@@ -2142,11 +2220,54 @@ function RelationEditorLive({
                             </Field>
                           </details>
                         </div>
-                        {!!draft.references.length && (
+                        {partSource && (
+                          <Field orientation="horizontal">
+                            <Checkbox
+                              nativeButton
+                              render={<button type="button" />}
+                              id={`${formId}-source`}
+                              checked={!!ownSource}
+                              disabled={frozen || (!ownSource && draft.references.length >= 16)}
+                              onCheckedChange={(checked) => {
+                                if (!editable()) return;
+                                if (checked && !ownSource && draft.references.length < 16) {
+                                  edit({
+                                    ...draft,
+                                    references: [
+                                      ...draft.references,
+                                      {
+                                        parts: [
+                                          {
+                                            property: { id: 'schema:citation', data_type: 'wikibase-item' },
+                                            value: { type: 'value', content: id },
+                                          },
+                                          {
+                                            property: { id: 'rezics:chapterLocator', data_type: 'string' },
+                                            value: { type: 'value', content: partSource },
+                                          },
+                                        ],
+                                      },
+                                    ],
+                                  });
+                                } else if (!checked && ownSource) {
+                                  edit({ ...draft, references: draft.references.filter((ref) => ref !== ownSource) });
+                                }
+                              }}
+                            />
+                            <FieldLabel className="min-h-11" htmlFor={`${formId}-source`}>
+                              {field.id === 'rezics:chapter'
+                                ? m.catalogue_part_cite_contents({}, options)
+                                : field.id === 'schema:track'
+                                  ? m.catalogue_part_cite_tracks({}, options)
+                                  : m.catalogue_part_cite_credits({}, options)}
+                            </FieldLabel>
+                          </Field>
+                        )}
+                        {draft.references.some((ref) => ref !== ownSource) && (
                           <div className="space-y-2">
                             <p className="text-sm font-medium">{m.candidate_source({}, options)}</p>
                             <StatementReferenceGroups
-                              references={draft.references}
+                              references={draft.references.filter((ref) => ref !== ownSource)}
                               locale={locale}
                               label={(id) => pickText(current.names[id] ?? {}, locale)}
                               value={(part) => (
@@ -2155,44 +2276,47 @@ function RelationEditorLive({
                             />
                           </div>
                         )}
-                        <Field>
-                          <FieldLabel htmlFor={`${formId}-citation`}>{m.relation_citation({}, options)}</FieldLabel>
-                          <Input
-                            id={`${formId}-citation`}
-                            type="url"
-                            value={citation}
-                            onChange={(event) => editable() && setCitation(event.target.value)}
-                          />
-                        </Field>
-                        {pendingCitation && (
-                          <p role="status" className="text-sm">
-                            {m.statement_consent_citation_pending({}, options)}
-                          </p>
-                        )}
-                        {consentField && !pendingCitation && !!draft.references.length && (
-                          <p className="text-sm">{m.statement_consent_sourced({}, options)}</p>
-                        )}
-                        {consentField && !pendingCitation && !draft.references.length && (
-                          <div className="space-y-2">
-                            <p className="text-sm text-muted-foreground">
-                              {m.statement_consent_unsourced({}, options)}
+                        <details open={!partSource || !!citation} className="space-y-2">
+                          <summary className={partSource ? 'ui-control cursor-pointer text-sm' : 'hidden'}>
+                            {m.relation_citation({}, options)}
+                          </summary>
+                          <Field>
+                            <FieldLabel htmlFor={`${formId}-citation`}>{m.relation_citation({}, options)}</FieldLabel>
+                            <Input
+                              id={`${formId}-citation`}
+                              type="url"
+                              value={citation}
+                              onChange={(event) => editable() && setCitation(event.target.value)}
+                            />
+                          </Field>
+                          {pendingCitation && (
+                            <p role="status" className="text-sm">
+                              {m.statement_consent_citation_pending({}, options)}
                             </p>
-                            <Field orientation="horizontal">
-                              <Checkbox
-                                nativeButton
-                                render={<button type="button" />}
-                                className="size-11 after:inset-0 [&_svg]:size-5"
-                                id={`${formId}-own-consent`}
-                                checked={ownConsent}
-                                onCheckedChange={(checked) => editable() && setOwnConsent(checked === true)}
-                              />
-                              <FieldLabel htmlFor={`${formId}-own-consent`}>
-                                {m.statement_consent_own({}, options)}
-                              </FieldLabel>
-                            </Field>
-                          </div>
-                        )}
-                        <div className="flex flex-wrap gap-2">
+                          )}
+                          {consentField && !pendingCitation && !!draft.references.length && (
+                            <p className="text-sm">{m.statement_consent_sourced({}, options)}</p>
+                          )}
+                          {consentField && !pendingCitation && !draft.references.length && (
+                            <div className="space-y-2">
+                              <p className="text-sm text-muted-foreground">
+                                {m.statement_consent_unsourced({}, options)}
+                              </p>
+                              <Field orientation="horizontal">
+                                <Checkbox
+                                  nativeButton
+                                  render={<button type="button" />}
+                                  className="size-11 after:inset-0 [&_svg]:size-5"
+                                  id={`${formId}-own-consent`}
+                                  checked={ownConsent}
+                                  onCheckedChange={(checked) => editable() && setOwnConsent(checked === true)}
+                                />
+                                <FieldLabel htmlFor={`${formId}-own-consent`}>
+                                  {m.statement_consent_own({}, options)}
+                                </FieldLabel>
+                              </Field>
+                            </div>
+                          )}
                           <Button
                             className="ui-control"
                             variant="outline"
@@ -2218,6 +2342,8 @@ function RelationEditorLive({
                           >
                             {m.relation_add_citation({}, options)}
                           </Button>
+                        </details>
+                        <div className="flex flex-wrap gap-2">
                           <Button
                             className="ui-control"
                             variant="outline"
@@ -2815,7 +2941,19 @@ function Statement({
         references={statement.references}
         locale={locale}
         label={(id) => pickText(names[id] ?? {}, locale)}
-        value={(part) => <CandidateValue snak={part} related={publicRead.related} locale={locale} />}
+        value={(part) => (
+          <CandidateValue
+            snak={part}
+            related={
+              part.property.id === 'schema:citation' &&
+              part.value.type === 'value' &&
+              part.value.content === publicRead.subject.id
+                ? { [publicRead.subject.id]: { labels: publicRead.subject.labels } }
+                : publicRead.related
+            }
+            locale={locale}
+          />
+        )}
       />
     </div>
   );
