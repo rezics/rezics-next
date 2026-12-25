@@ -135,6 +135,7 @@ export function CreatorStatementPage({
       </div>
       {page.kind !== 'ready' ? (
         <>
+          {page.kind === 'unavailable' && payment}
           <StatementNotice kind={page.kind} retryHref={href} {...noticeRetry} />
           <StatementLinePagination id={id} page={page} {...pagination} />
         </>
