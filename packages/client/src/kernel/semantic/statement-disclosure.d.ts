@@ -54,6 +54,7 @@ export declare function privateLinks(client: PoolClient, input: {
     inbound?: boolean;
     property?: string | null;
     crossProperty?: boolean;
+    descending?: boolean;
     after?: readonly unknown[] | undefined;
     limit: number;
 }): Promise<{

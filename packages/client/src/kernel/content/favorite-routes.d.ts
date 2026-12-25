@@ -3218,6 +3218,9 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                         query: {
                             limit?: string | number;
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
                             context?: string;
                             property?: string;
                             filter?: string;
@@ -4869,6 +4872,10 @@ export declare function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDepe
                         };
                         query: {
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
+                            direction?: "before";
                             limit?: string | number;
                             property: string;
                             filter?: string;

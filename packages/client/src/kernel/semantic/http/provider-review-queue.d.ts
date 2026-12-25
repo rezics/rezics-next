@@ -3366,6 +3366,9 @@ export declare function providerReviewQueueRoutes(app: ReturnType<typeof subject
                         query: {
                             limit?: string | number;
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
                             context?: string;
                             property?: string;
                             filter?: string;
@@ -5017,6 +5020,10 @@ export declare function providerReviewQueueRoutes(app: ReturnType<typeof subject
                         };
                         query: {
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
+                            direction?: "before";
                             limit?: string | number;
                             property: string;
                             filter?: string;

@@ -3230,6 +3230,9 @@ export declare function bangumiImportRoutes(app: ReturnType<typeof definitionRou
                         query: {
                             limit?: string | number;
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
                             context?: string;
                             property?: string;
                             filter?: string;
@@ -4881,6 +4884,10 @@ export declare function bangumiImportRoutes(app: ReturnType<typeof definitionRou
                         };
                         query: {
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
+                            direction?: "before";
                             limit?: string | number;
                             property: string;
                             filter?: string;

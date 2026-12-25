@@ -5,7 +5,7 @@ import type { DiscoveryKindDirectoryRead } from '../discovery-kind-directory.ts'
 import type { AccessCheck, Resource } from '../../request/access.ts';
 import type { Pool } from 'pg';
 import type { createApp } from '../../http/app.ts';
-import { type Admission, type AdmissionYield } from '../../http/request.ts';
+import { requiresNativeAdmission, type Admission, type AdmissionYield } from '../../http/request.ts';
 import type { Access, AccessFactory } from '../../request/access.ts';
 import { createSearchService } from '../service.ts';
 import { type KernelClock } from '../../clock.ts';
@@ -2503,6 +2503,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
         limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
         languages: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
         filter: import("typebox").TOptional<import("typebox").TString>;
+        picker: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"work">]>>;
     }>;
     response: {
         200: import("typebox").TObject<{
@@ -2693,8 +2694,10 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
     };
     detail: {
         operationId: string;
+        [requiresNativeAdmission]: boolean;
         description: string;
         'x-exposure': string;
+        'x-private-response': boolean;
         'x-action': string;
         security: ({
             bearerAuth: never[];
@@ -3067,6 +3070,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
             limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
             languages: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
             filter: import("typebox").TOptional<import("typebox").TString>;
+            picker: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"work">]>>;
         }>;
         response: {
             200: import("typebox").TObject<{
@@ -3257,8 +3261,10 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
         };
         detail: {
             operationId: string;
+            [requiresNativeAdmission]: boolean;
             description: string;
             'x-exposure': string;
+            'x-private-response': boolean;
             'x-action': string;
             security: ({
                 bearerAuth: never[];
@@ -3311,6 +3317,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
         limit?: number;
         languages?: string[];
         filter?: string;
+        picker?: "subject" | "work";
     };
     params: {};
     headers: Record<string, string | undefined>;
@@ -3427,6 +3434,7 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
         limit: import("typebox").TOptional<Readonly<import("typebox").TUnion<[import("typebox").TInteger, import("typebox").TCodec<import("typebox").TRefine<import("typebox").TString>, number>]>>>;
         languages: import("typebox").TOptional<import("typebox").TArray<import("typebox").TString>>;
         filter: import("typebox").TOptional<import("typebox").TString>;
+        picker: import("typebox").TOptional<import("typebox").TUnion<[import("typebox").TLiteral<"subject">, import("typebox").TLiteral<"work">]>>;
     }>;
     response: {
         200: import("typebox").TObject<{
@@ -3617,8 +3625,10 @@ export declare function searchRoutes<App>(app: App, { pool, routeKey, search, di
     };
     detail: {
         operationId: string;
+        [requiresNativeAdmission]: boolean;
         description: string;
         'x-exposure': string;
+        'x-private-response': boolean;
         'x-action': string;
         security: ({
             bearerAuth: never[];

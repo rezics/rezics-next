@@ -779625,6 +779625,34 @@
           },
           {
             "in": "query",
+            "name": "position",
+            "required": false,
+            "schema": {
+              "maxLength": 1500,
+              "pattern": "^(?:[+-]?[0-9]+(?:[.][0-9]+)?|~)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "positionSubject",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "positionStatement",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "property",
             "required": false,
             "schema": {
@@ -796186,6 +796214,43 @@
             "name": "cursor",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "position",
+            "required": false,
+            "schema": {
+              "maxLength": 1500,
+              "pattern": "^(?:[+-]?[0-9]+(?:[.][0-9]+)?|~)$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "positionSubject",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "positionStatement",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "direction",
+            "required": false,
+            "schema": {
+              "const": "before",
               "type": "string"
             }
           },
@@ -832378,7 +832443,7 @@
     },
     "/v1/subjects:suggest": {
       "get": {
-        "description": "Repeat languages in preference order to select one label per suggestion. Omit it to return all labels.",
+        "description": "Exact Book, Book Series and Edition prefixes are public. Without a filter, picker selects Subjects or creative works within the viewer’s Search access, limited to books when Search is closed. Repeat languages in preference order to select one label.",
         "operationId": "subject.suggest",
         "parameters": [
           {
@@ -832423,6 +832488,18 @@
             "name": "filter",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "picker",
+            "required": false,
+            "schema": {
+              "enum": [
+                "subject",
+                "work"
+              ],
               "type": "string"
             }
           }
@@ -833121,7 +833198,10 @@
                   "additionalProperties": false,
                   "properties": {
                     "code": {
-                      "const": "forbidden",
+                      "enum": [
+                        "forbidden",
+                        "platform_closed"
+                      ],
                       "type": "string"
                     },
                     "detail": {
@@ -833169,19 +833249,28 @@
                       "type": "string"
                     },
                     "retryable": {
-                      "const": false,
-                      "type": "boolean"
+                      "enum": [
+                        false,
+                        false
+                      ],
+                      "type": "string"
                     },
                     "status": {
                       "const": 403,
                       "type": "number"
                     },
                     "title": {
-                      "const": "Forbidden",
+                      "enum": [
+                        "Forbidden",
+                        "Platform Closed"
+                      ],
                       "type": "string"
                     },
                     "type": {
-                      "const": "https://rezics.com/problems/forbidden",
+                      "enum": [
+                        "https://rezics.com/problems/forbidden",
+                        "https://rezics.com/problems/platform_closed"
+                      ],
                       "type": "string"
                     }
                   },
@@ -833198,7 +833287,7 @@
                 }
               }
             },
-            "description": "Forbidden"
+            "description": "Forbidden; Platform closed"
           },
           "409": {
             "content": {
@@ -833546,7 +833635,8 @@
           {}
         ],
         "x-action": "subject:read",
-        "x-exposure": "gate:search"
+        "x-exposure": "public",
+        "x-private-response": true
       }
     },
     "/v1/templates": {

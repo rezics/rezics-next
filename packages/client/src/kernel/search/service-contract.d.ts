@@ -190,6 +190,7 @@ export type SearchServiceContract = Readonly<{
     }) => Promise<FacetDiscovery200Response>;
     suggest: (q: string, limit?: number, languages?: string[], read?: {
         deadline: number;
+        creativeWorks?: boolean;
         filter?: unknown;
         scope?: LeafOptions;
         recoveryPair?: RecoveryCut['pair'];

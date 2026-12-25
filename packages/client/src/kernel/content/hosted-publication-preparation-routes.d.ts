@@ -3220,6 +3220,9 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                         query: {
                             limit?: string | number;
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
                             context?: string;
                             property?: string;
                             filter?: string;
@@ -4871,6 +4874,10 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                         };
                         query: {
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
+                            direction?: "before";
                             limit?: string | number;
                             property: string;
                             filter?: string;
@@ -27188,6 +27195,9 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                         query: {
                             limit?: string | number;
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
                             context?: string;
                             property?: string;
                             filter?: string;
@@ -28839,6 +28849,10 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                         };
                         query: {
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
+                            direction?: "before";
                             limit?: string | number;
                             property: string;
                             filter?: string;

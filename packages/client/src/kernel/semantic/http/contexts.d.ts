@@ -3226,6 +3226,9 @@ declare function contextRoutes(app: ReturnType<typeof definitionRoutes>, depende
                         query: {
                             limit?: string | number;
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
                             context?: string;
                             property?: string;
                             filter?: string;
@@ -4877,6 +4880,10 @@ declare function contextRoutes(app: ReturnType<typeof definitionRoutes>, depende
                         };
                         query: {
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
+                            direction?: "before";
                             limit?: string | number;
                             property: string;
                             filter?: string;

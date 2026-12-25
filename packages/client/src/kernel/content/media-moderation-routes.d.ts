@@ -3225,6 +3225,9 @@ export declare function mediaModerationRoutes(app: ReturnType<typeof sourceFence
                         query: {
                             limit?: string | number;
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
                             context?: string;
                             property?: string;
                             filter?: string;
@@ -4876,6 +4879,10 @@ export declare function mediaModerationRoutes(app: ReturnType<typeof sourceFence
                         };
                         query: {
                             cursor?: string;
+                            position?: string;
+                            positionSubject?: string;
+                            positionStatement?: string;
+                            direction?: "before";
                             limit?: string | number;
                             property: string;
                             filter?: string;
