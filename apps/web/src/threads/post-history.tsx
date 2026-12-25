@@ -520,9 +520,12 @@ function HistoryDisclosure({
         id={regionId}
         hidden={!open}
         role="region"
-        aria-label={m.thread_history_heading()}
+        aria-labelledby={`${regionId}-heading`}
         className="mt-1 min-w-0 basis-full space-y-2 border-t pt-2 [overflow-wrap:anywhere]"
       >
+        <h3 id={`${regionId}-heading`} className="sr-only">
+          {m.thread_history_heading()}
+        </h3>
         {loading && !loaded ? (
           <p role="status" className="text-sm text-muted-foreground">
             {m.thread_history_loading()}
