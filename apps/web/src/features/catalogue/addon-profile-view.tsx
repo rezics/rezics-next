@@ -2,10 +2,9 @@ import { WorkIdentity, workLink } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { ProfileTask, specialistPage, specialistRow } from './specialist-profile';
-import { spoilerLevel } from '../pages/shared';
-import { SpoilerBlur } from '../pages/values';
-import { StatementReferenceGroups } from './statement-reference-groups';
+import { ProfileTask, specialistPage } from './specialist-profile';
+import { FactRows } from '../pages/fact-rows';
+import { CurrentFacts, CurrentFactRow, CurrentAssertion } from './current-facts';
 import { releaseDigest } from '@rezics/definitions';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useMemo, useRef, useState } from 'react';
@@ -19,7 +18,7 @@ import { coverSrc } from '../../media/cover-src';
 import { subjectHref } from '../../subject/subject-href';
 import type { CandidateTransport } from '../../subject/candidate-review';
 import type { RelationTransport } from '../../subject/relation-candidates';
-import { CandidateValue, pageText } from '../pages/data';
+import { pageText } from '../pages/data';
 import { ViewHeadingActions } from '../pages/view-heading';
 import type { CreateResult } from './create-subject';
 import { SubjectFacts } from './subject-facts-view';
@@ -494,98 +493,18 @@ function AddonCurrentFacts({
   release: AddonReadyRead['release'];
   locale: string;
 }) {
-  const o = { locale: locale as never };
   const fields = addonFields(release).filter(
     (property) => property !== addonBase && read.subject.statements[property]?.length,
   );
   if (!fields.length) return null;
   return (
-    <section className="min-w-0">
-      <h2 className="pb-3 text-xl font-semibold">{m.candidate_current({}, o)}</h2>
-      <dl className="divide-y divide-border border-t border-border">
-        {fields.map((property) => {
-          const label = pageText(release.properties[property]?.labels, locale);
-          return (
-            <div key={property} className={specialistRow}>
-              <dt className="text-sm font-medium" lang={label.lang}>
-                {label.text || property}
-              </dt>
-              <dd className="min-w-0 space-y-2">
-                {read.subject.statements[property]!.map((statement) => {
-                  const value = (
-                    <div className="min-w-0 space-y-1">
-                      <CandidateValue snak={statement} related={read.related} locale={locale} />
-                      <AddonEvidence statement={statement} read={read} release={release} locale={locale} />
-                    </div>
-                  );
-                  return spoilerLevel(statement) > 0 ? (
-                    <SpoilerBlur
-                      key={statement.id}
-                      label={m.subject_spoiler_show({}, o)}
-                      hideLabel={m.subject_spoiler_hide({}, o)}
-                    >
-                      {value}
-                    </SpoilerBlur>
-                  ) : (
-                    <div key={statement.id}>{value}</div>
-                  );
-                })}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
-    </section>
-  );
-}
-
-function AddonEvidence({
-  statement,
-  read,
-  release,
-  locale,
-}: {
-  statement: NonNullable<AddonReadyRead['public']>['subject']['statements'][string][number];
-  read: NonNullable<AddonReadyRead['public']>;
-  release: AddonReadyRead['release'];
-  locale: string;
-}) {
-  const options = { locale: locale as never };
-  return (
-    <>
-      <p className="text-sm text-muted-foreground">
-        {statement.rank === 'preferred'
-          ? m.relation_preferred({}, options)
-          : statement.rank === 'deprecated'
-            ? m.relation_deprecated({}, options)
-            : m.relation_normal({}, options)}
-      </p>
-      {!!statement.qualifiers.length && (
-        <dl className="space-y-2 text-sm">
-          {statement.qualifiers.map((part, index) => (
-            <div key={index}>
-              <dt className="text-muted-foreground">
-                {pageText(release.properties[part.property.id]?.labels ?? {}, locale).text || part.property.id}
-              </dt>
-              <dd>
-                <CandidateValue snak={part} related={read.related} locale={locale} />
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-      {!!statement.references.length && (
-        <div className="space-y-2 text-sm">
-          <p className="text-muted-foreground">{m.relation_citation({}, options)}</p>
-          <StatementReferenceGroups
-            references={statement.references}
-            locale={locale}
-            label={(id) => pageText(release.properties[id]?.labels, locale)}
-            value={(part) => <CandidateValue snak={part} related={read.related} locale={locale} />}
-          />
-        </div>
-      )}
-    </>
+    <CurrentFacts locale={locale}>
+      <FactRows>
+        {fields.map((property) => (
+          <CurrentFactRow key={property} read={read} release={release} locale={locale} property={property} />
+        ))}
+      </FactRows>
+    </CurrentFacts>
   );
 }
 
@@ -608,27 +527,18 @@ function AddonBaseCurrent({
       ) : (
         <p className="text-sm text-muted-foreground">{m.addon_base_current_membership({}, options)}</p>
       )}
-      {statements.map((statement) => {
-        const row = (
-          <ContentItemFrame key={statement.id} as="div" className="min-w-0 space-y-2 border-t border-border py-3">
-            <div className="space-y-1">
-              <CandidateValue snak={statement} related={read.public.related} locale={locale} />
-            </div>
-            <AddonEvidence statement={statement} read={read.public} release={read.release} locale={locale} />
-          </ContentItemFrame>
-        );
-        return spoilerLevel(statement) > 0 ? (
-          <SpoilerBlur
-            key={statement.id}
-            label={m.subject_spoiler_show({}, options)}
-            hideLabel={m.subject_spoiler_hide({}, options)}
-          >
-            {row}
-          </SpoilerBlur>
-        ) : (
-          row
-        );
-      })}
+      {statements.map((statement, index) => (
+        <ContentItemFrame key={statement.id} as="div" className="min-w-0 space-y-2 border-t border-border py-3">
+          <CurrentAssertion
+            read={read.public}
+            statement={statement}
+            release={read.release}
+            locale={locale}
+            number={statements.length > 1 ? index + 1 : undefined}
+            inspect
+          />
+        </ContentItemFrame>
+      ))}
     </div>
   );
 }

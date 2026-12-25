@@ -4,7 +4,6 @@ import { ScreenCurrentVisitRecovery } from '../../../features/catalogue/screen-p
 import { ScreenProfileReader } from '../../../features/catalogue/screen-profile-reader';
 import { ScreenReadingBoundary } from '../../../features/pages/data';
 import {
-  screenCurrentInspectionId,
   screenCurrentReturnHref,
   screenCurrentSourceAddress,
   type ScreenCurrentVisit,
@@ -112,11 +111,6 @@ function ScreenCurrentVisitStory({ state = 'selected-reading' }: { state?: Scree
                 }
               />
             </ScreenReadingBoundary>
-            {state === 'duplicate-evidence' && occurrence ? (
-              <p id={screenCurrentInspectionId(occurrence.statement)} className="sr-only">
-                {m.screen_visit_inspect()}
-              </p>
-            ) : null}
           </div>
         )}
       </AppShell>

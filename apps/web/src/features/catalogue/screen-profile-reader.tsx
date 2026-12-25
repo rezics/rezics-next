@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
 import {
@@ -23,6 +24,8 @@ import { fieldLabel, pageText, PlainLink, spoilerLevel, type PageLink, type Rela
 import { coverSrc } from '../../media/cover-src';
 import { SubjectListPreview } from '../pages/subject-list-preview';
 import { OverviewSection, OverviewSectionCount } from '../pages/overview-section';
+import { FactRow, FactRows, FactValue } from '../pages/fact-rows';
+import { AssertionName, AssertionReading, currentFieldLabel, statementNumber } from './assertion-reading';
 import { ScreenProfileEntry } from './screen-profile-entry';
 import { catalogueEntries } from './catalogue-entry';
 import { isScreenType, screenReaderVisit, type ScreenReaderVisit } from './screen-profile';
@@ -161,12 +164,10 @@ function ScreenOccurrence({
   locale,
   readerSpoilerLevel,
   visit,
-  inspect,
-  detailed = false,
+  selected = false,
   inline = false,
   suitability = 'blur',
   link,
-  targetId,
   identity,
 }: {
   statement: Stmt;
@@ -176,17 +177,15 @@ function ScreenOccurrence({
   locale: string;
   readerSpoilerLevel: number;
   visit?: ScreenCurrentVisit;
-  inspect?: boolean;
-  detailed?: boolean;
+  selected?: boolean;
   inline?: boolean;
   suitability?: 'blur' | 'show';
   link?: PageLink | undefined;
-  targetId?: string | undefined;
   identity: string;
 }) {
   const { SpoilerBlur, subjectHref } = useScreenReadingApplication();
   const o = options(locale);
-  const propertyLabel = pickText(release.properties[property]?.labels ?? {}, locale);
+  const number = visit ? statementNumber(read, statement) : undefined;
   const target = statement.value.type === 'value' ? statement.value.content : undefined;
   const person: Related[string] | undefined =
     inline && typeof target === 'string' && Object.hasOwn(read.related, target) ? read.related[target] : undefined;
@@ -219,118 +218,67 @@ function ScreenOccurrence({
     castProperties.has(property) && typeof target === 'string' && person && name.text
       ? (person.redirect ?? target)
       : undefined;
-  const content = (
-    <div
-      id={targetId}
-      data-screen-current-evidence={inspect ? 'selected' : undefined}
-      tabIndex={targetId ? -1 : undefined}
-      className={inline ? 'min-w-0 space-y-1 wrap-anywhere' : 'min-w-0 space-y-2 [overflow-wrap:anywhere]'}
-    >
-      {!inline && propertyLabel.text ? (
-        <h4 lang={propertyLabel.lang ?? undefined} className="font-medium">
-          {propertyLabel.text}
-        </h4>
-      ) : null}
-      {performerId && person ? (
-        <CoverCard
-          title={name.text}
-          {...(name.lang ? { titleLang: name.lang } : {})}
-          href={subjectHref({ id: performerId, label: name.text }, locale).href}
-          link={link ?? PlainLink}
-          density="small"
-          creditAvatar="person"
-          cover={{
-            subject: { id: performerId, title: name.text, types: person.types ?? (person.type ? [person.type] : []) },
-            cover: person.cover ?? null,
-            src: coverSrc,
-            suitability,
-            labels: {
-              reveal: m.subject_cover_reveal({}, o),
-              withheld: m.subject_cover_withheld({}, o),
-              credit: m.subject_cover_credit({}, o),
-              via: m.subject_cover_via({}, o),
-            },
-          }}
-          essentialCredit={<>{roleList}</>}
-        />
-      ) : (
-        <>
-          {(inline && workQuantity(statement, locale)) || (
-            <ScreenPart part={statement} read={read} locale={locale} link={link} />
-          )}
-          {roleList}
-        </>
-      )}
-      {detailed ? (
-        <p className="text-sm text-muted-foreground">
-          {m.candidate_rank({}, o)}:{' '}
-          {statement.rank === 'preferred'
-            ? m.candidate_rank_preferred({}, o)
-            : statement.rank === 'deprecated'
-              ? m.changes_rank_deprecated({}, o)
-              : m.candidate_rank_normal({}, o)}
-        </p>
-      ) : null}
-      {detailed && statement.qualifiers.length ? (
-        <dl className="min-w-0 space-y-2">
-          {statement.qualifiers.map((part, index) => {
-            const label = pickText(release.properties[part.property.id]?.labels ?? {}, locale);
-            if (!label.text) return null;
-            return (
-              <div key={`${part.property.id}:${index}`} className="min-w-0 space-y-1">
-                <dt lang={label.lang ?? undefined} className="text-sm text-muted-foreground">
-                  {label.text}
-                </dt>
-                <dd>
-                  <ScreenPart part={part} read={read} locale={locale} />
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
-      ) : null}
-      {detailed && statement.references.length ? (
-        <ol className="min-w-0 space-y-3">
-          {statement.references.map((reference, referenceIndex) => (
-            <li key={referenceIndex} className="min-w-0 space-y-2 border-s-2 ps-3">
-              <p className="text-sm text-muted-foreground">
-                {m.correction_references({}, o)} {referenceIndex + 1}
-              </p>
-              <dl className="min-w-0 space-y-2">
-                {reference.parts.map((part, index) => {
-                  const label = pickText(release.properties[part.property.id]?.labels ?? {}, locale);
-                  if (!label.text) return null;
-                  return (
-                    <div key={`${part.property.id}:${index}`} className="min-w-0 space-y-1">
-                      <dt lang={label.lang ?? undefined} className="text-sm text-muted-foreground">
-                        {label.text}
-                      </dt>
-                      <dd>
-                        <ScreenPart part={part} read={read} locale={locale} />
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            </li>
-          ))}
-        </ol>
-      ) : null}
-      {visit ? (
-        <ScreenProfileEntry
-          id={read.subject.id}
-          label={pickText(read.subject.labels, locale).text}
-          locale={locale}
-          inspect
-          quiet={inline}
-          visit={{ ...visit, occurrence: { holder: read.subject.id, property, statement: statement.id } }}
-        />
-      ) : null}
-    </div>
-  );
+  const content =
+    inline && !visit ? (
+      <div className="min-w-0 space-y-1 wrap-anywhere">
+        {performerId && person ? (
+          <CoverCard
+            title={name.text}
+            {...(name.lang ? { titleLang: name.lang } : {})}
+            href={subjectHref({ id: performerId, label: name.text }, locale).href}
+            link={link ?? PlainLink}
+            density="small"
+            creditAvatar="person"
+            cover={{
+              subject: { id: performerId, title: name.text, types: person.types ?? (person.type ? [person.type] : []) },
+              cover: person.cover ?? null,
+              src: coverSrc,
+              suitability,
+              labels: {
+                reveal: m.subject_cover_reveal({}, o),
+                withheld: m.subject_cover_withheld({}, o),
+                credit: m.subject_cover_credit({}, o),
+                via: m.subject_cover_via({}, o),
+              },
+            }}
+            essentialCredit={<>{roleList}</>}
+          />
+        ) : (
+          <>
+            {workQuantity(statement, locale) || <ScreenPart part={statement} read={read} locale={locale} link={link} />}
+            {roleList}
+          </>
+        )}
+      </div>
+    ) : (
+      <AssertionReading
+        statement={statement}
+        read={read}
+        release={release}
+        locale={locale}
+        number={number}
+        selected={selected}
+        value={(part) => <ScreenPart part={part} read={read} locale={locale} link={link} />}
+        action={
+          visit && (
+            <ScreenProfileEntry
+              id={read.subject.id}
+              label={pickText(read.subject.labels, locale).text}
+              locale={locale}
+              inspect={currentFieldLabel(read, release, property, locale).text}
+              inspectNumber={number}
+              selected={selected}
+              quiet={inline}
+              visit={{ ...visit, occurrence: { holder: read.subject.id, property, statement: statement.id } }}
+            />
+          )
+        }
+      />
+    );
   return spoilerLevel(statement) > readerSpoilerLevel ? (
     <SpoilerBlur
       key={`${identity}:${statement.id}`}
+      allowRehide={!inline || !!visit}
       resetKey={readerSpoilerLevel}
       label={m.subject_spoiler_show({}, o)}
       hideLabel={m.subject_spoiler_hide({}, o)}
@@ -349,40 +297,35 @@ function ScreenCurrentEvidence({
   inspection,
   locale,
   readerSpoilerLevel,
-  identity,
-  targetId,
 }: {
   publicRead: SubjectRead;
   release: Release;
   inspection: ScreenCurrentOccurrence;
   locale: string;
   readerSpoilerLevel: number;
-  identity: string;
-  targetId?: string | undefined;
 }) {
   const occurrence = statementOf(publicRead, inspection);
-  const hidden = occurrence && spoilerLevel(occurrence) > readerSpoilerLevel;
+  if (!occurrence || spoilerLevel(occurrence) > readerSpoilerLevel)
+    return <p role="status">{m.screen_visit_occurrence_missing({}, options(locale))}</p>;
   return (
-    <section data-slot="screen-current-evidence" className="min-w-0 space-y-3">
-      <ContentItemHeading level={3} className="text-lg font-semibold">
-        {m.screen_visit_inspect({}, options(locale))}
+    <section
+      data-slot="screen-current-evidence"
+      data-screen-current-evidence="selected"
+      id={screenCurrentInspectionId(occurrence.id)}
+      tabIndex={-1}
+      className="min-w-0 scroll-mt-24 space-y-2 border-s-2 border-primary ps-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+    >
+      <ContentItemHeading level={3} className="text-base font-medium">
+        <AssertionName read={publicRead} release={release} locale={locale} statement={occurrence} />
       </ContentItemHeading>
-      {!occurrence || hidden ? (
-        <p role="status">{m.screen_visit_occurrence_missing({}, options(locale))}</p>
-      ) : (
-        <ScreenOccurrence
-          statement={occurrence}
-          property={inspection.property}
-          read={publicRead}
-          release={release}
-          locale={locale}
-          readerSpoilerLevel={readerSpoilerLevel}
-          inspect
-          detailed
-          targetId={targetId}
-          identity={identity}
-        />
-      )}
+      <AssertionReading
+        inspect
+        statement={occurrence}
+        read={publicRead}
+        release={release}
+        locale={locale}
+        value={(part) => <ScreenPart part={part} read={publicRead} locale={locale} />}
+      />
     </section>
   );
 }
@@ -638,12 +581,11 @@ export function ScreenProfileReader({
         readerSpoilerLevel={readerSpoilerLevel}
         suitability={suitability}
         {...((!compact || evidence) && currentVisit ? { visit: currentVisit } : {})}
-        {...(!compact &&
-        inspection?.holder === publicRead.subject.id &&
-        inspection.property === field.property &&
-        inspection.statement === statement.id
-          ? { targetId: screenCurrentInspectionId(statement.id) }
-          : {})}
+        selected={
+          inspection?.holder === publicRead.subject.id &&
+          inspection.property === field.property &&
+          inspection.statement === statement.id
+        }
         identity={visitIdentity}
         inline={inline}
         link={link}
@@ -711,11 +653,22 @@ export function ScreenProfileReader({
         <ContentItemHeading level={3} className="text-lg font-semibold">
           {titles(group.id, locale)}
         </ContentItemHeading>
-        {group.fields.map(({ field, statements }) => (
-          <div key={field.property} className="min-w-0 space-y-3">
-            {statements.map((statement) => occurrence(field, statement))}
-          </div>
-        ))}
+        <FactRows>
+          {group.fields.map(({ field, statements }) => {
+            const name = fieldLabel({ text: field.label.text, lang: field.label.lang ?? undefined }, locale);
+            return (
+              <FactRow key={field.property} label={name.text || field.property} labelLang={name.lang}>
+                <FactValue className="divide-y divide-border/70">
+                  {statements.map((statement) => (
+                    <div className="min-w-0 py-2 first:pt-0 last:pb-0" key={statement.id}>
+                      {occurrence(field, statement)}
+                    </div>
+                  ))}
+                </FactValue>
+              </FactRow>
+            );
+          })}
+        </FactRows>
       </section>
     );
   }
@@ -756,12 +709,39 @@ export function ScreenProfileReader({
           </p>
         ) : null}
         {returnHref ? (
-          <a className={`${buttonVariants({ variant: 'outline' })} ${actionClass}`} href={returnHref}>
+          <a
+            className={`${buttonVariants({ variant: 'link' })} ${actionClass} max-w-full px-0 whitespace-normal text-start`}
+            href={returnHref}
+          >
+            <ArrowLeft aria-hidden className="rtl:rotate-180" />
             {m.screen_visit_return({}, o)}
           </a>
         ) : null}
       </header>
-      {returnNotice ? <p role="status">{m.screen_visit_occurrence_missing({}, o)}</p> : null}
+      {!compact && unsupportedCorrection && (
+        <section className="min-w-0 space-y-3" data-slot="screen-correction-unsupported">
+          <p role="status">{m.screen_visit_unsupported({}, o)}</p>
+          {globalHref ? (
+            <a
+              className={`${buttonVariants({ variant: 'outline' })} ${actionClass} max-w-full whitespace-normal`}
+              href={globalHref}
+            >
+              {m.screen_visit_global({}, o)}
+            </a>
+          ) : null}
+        </section>
+      )}
+      {returnNotice ? (
+        <p role="status">{m.screen_visit_occurrence_missing({}, o)}</p>
+      ) : publicRead && release && inspection && visit.state === 'ready' ? (
+        <ScreenCurrentEvidence
+          publicRead={publicRead}
+          release={release}
+          inspection={inspection}
+          locale={locale}
+          readerSpoilerLevel={readerSpoilerLevel}
+        />
+      ) : null}
       {(visit.type === 'schema:TVSeason' || visit.type === 'schema:Episode') &&
       episodeVisit?.returnHref &&
       episodeVisit.returnMembershipId ? (
@@ -906,17 +886,6 @@ export function ScreenProfileReader({
           ) : (
             groups.map(fullGroup)
           )}
-          {inspection ? (
-            <ScreenCurrentEvidence
-              publicRead={publicRead}
-              release={release}
-              inspection={inspection}
-              locale={locale}
-              readerSpoilerLevel={readerSpoilerLevel}
-              identity={visitIdentity}
-              {...(compact || !currentVisit ? { targetId: screenCurrentInspectionId(inspection.statement) } : {})}
-            />
-          ) : null}
         </>
       ) : null}
       {compact ? afterEpisodes : null}
@@ -952,16 +921,7 @@ export function ScreenProfileReader({
           </>
         )}
       </footer>
-      {compact ? null : unsupportedCorrection ? (
-        <section className="min-w-0 space-y-3" data-slot="screen-correction-unsupported">
-          <p role="status">{m.screen_visit_unsupported({}, o)}</p>
-          {globalHref ? (
-            <a className={`${buttonVariants({ variant: 'outline' })} ${actionClass}`} href={globalHref}>
-              {m.screen_visit_global({}, o)}
-            </a>
-          ) : null}
-        </section>
-      ) : visit.correction && currentVisit ? (
+      {compact || unsupportedCorrection ? null : visit.correction && currentVisit ? (
         <div className="flex min-w-0 flex-wrap gap-3">
           <ScreenProfileEntry
             id={visit.correction.id}

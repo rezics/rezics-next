@@ -88,14 +88,17 @@ type Story = StoryObj<typeof meta>;
 export const SelectedCurrentEvidence: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const heading = await canvas.findByRole('heading', { name: m.game_visit_inspection_title() });
-    await expect(heading.closest('section')).toHaveAttribute('data-game-inspected-assertion', inspected);
+    const region = { name: m.game_visit_inspection_title() };
+    const current = await canvas.findByRole('region', region);
+    await expect(current).toHaveAttribute('data-game-inspected-assertion', inspected);
     const button = canvasElement.querySelector<HTMLButtonElement>(`[data-game-inspect-assertion="${other}"]`)!;
+    const original = canvasElement.querySelector<HTMLButtonElement>(`[data-game-inspect-assertion="${inspected}"]`)!;
+    await expect(button.getAttribute('aria-label')).not.toBe(original.getAttribute('aria-label'));
     button.focus();
     await userEvent.keyboard('{Enter}');
-    const current = canvas.getByRole('heading', { name: m.game_visit_inspection_title() });
-    await expect(current).toHaveFocus();
-    await expect(current.closest('section')).toHaveAttribute('data-game-inspected-assertion', other);
+    const first = canvas.getByRole('region', region);
+    await expect(within(first).getByRole('heading')).toHaveFocus();
+    await expect(first).toHaveAttribute('data-game-inspected-assertion', other);
     await userEvent.tab();
     await userEvent.keyboard('{Enter}');
     await expect(button).toHaveFocus();
@@ -104,5 +107,12 @@ export const SelectedCurrentEvidence: Story = {
       'href',
       `/${getLocale()}/subjects/${gameId}/the-lantern-game`,
     );
+    original.focus();
+    await userEvent.keyboard('{Enter}');
+    const reopened = canvas.getByRole('region', region);
+    await expect(reopened).toHaveAttribute('data-game-inspected-assertion', inspected);
+    await expect(
+      within(reopened).getByRole('link', { name: 'https://example.test/selected-genre-source' }),
+    ).toBeVisible();
   },
 };

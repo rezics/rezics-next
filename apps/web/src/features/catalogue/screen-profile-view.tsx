@@ -1,6 +1,7 @@
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { ProfileTask, UnfilledFields, specialistHeading, specialistPage, specialistRow } from './specialist-profile';
-import { StatementReferenceGroups } from './statement-reference-groups';
+import { ProfileTask, UnfilledFields, specialistHeading, specialistPage } from './specialist-profile';
+import { FactRows } from '../pages/fact-rows';
+import { CurrentFacts, CurrentFactRow } from './current-facts';
 import {
   CatalogueCurrentReading,
   catalogueEditor,
@@ -21,9 +22,6 @@ import { candidateContext } from '../pages/visit-host-port';
 import type { CandidateTransport } from '../../subject/candidate-review';
 import type { RelationTransport } from '../../subject/relation-candidates';
 import { ViewHeading, ViewHeadingActions } from '../pages/view-heading';
-import { CandidateValue } from '../pages/data';
-import { spoilerLevel } from '../pages/shared';
-import { SpoilerBlur } from '../pages/values';
 import { CreateSubjectForm } from './create-subject-form';
 import type { CreateFailure, CreateResult, CreatedReader } from './create-subject';
 import type { CreateAuthority } from './identity-intake';
@@ -124,54 +122,6 @@ function readingName(read: ScreenCurrent, property: string, locale: string) {
     locale,
   );
   return label.text ? label : { text: '', lang: null };
-}
-
-function ScreenPart({
-  part,
-  read,
-  locale,
-}: {
-  part: ComponentProps<typeof CandidateValue>['snak'];
-  read: ScreenCurrent;
-  locale: string;
-}) {
-  return (
-    <CandidateValue
-      snak={part}
-      related={read.public.related}
-      subject={read.public.subject.id}
-      documents={'documents' in read.public ? read.public.documents : undefined}
-      locale={locale}
-    />
-  );
-}
-
-function ScreenParts({
-  parts,
-  read,
-  locale,
-}: {
-  parts: ComponentProps<typeof CandidateValue>['snak'][];
-  read: ScreenCurrent;
-  locale: string;
-}) {
-  return (
-    <dl className="min-w-0 space-y-2">
-      {parts.map((part, index) => {
-        const name = readingName(read, part.property.id, locale);
-        return (
-          <div key={index} className="min-w-0 space-y-1">
-            <dt lang={name.lang ?? undefined} className="text-muted-foreground">
-              {name.text || part.property.id}
-            </dt>
-            <dd className="min-w-0">
-              <ScreenPart part={part} read={read} locale={locale} />
-            </dd>
-          </div>
-        );
-      })}
-    </dl>
-  );
 }
 
 function ScreenProfileLive({
@@ -979,99 +929,58 @@ function ScreenCorrection({
         )}
         {subject && current && groups && (
           <section data-slot="screen-current-values" className="min-w-0 space-y-4" aria-label={readingTitle}>
-            <h2 className="text-xl font-semibold">{readingTitle}</h2>
-            {Object.entries(groups)
-              .map(([group, fields]) => ({
-                group,
-                fields: fields.filter((property) => subject.statements[property]?.length),
-              }))
-              .filter(({ fields }) => fields.length)
-              .map(({ group, fields }) => (
-                <section key={group} className="min-w-0">
-                  <h3 className="border-b border-border pb-2 text-sm font-semibold text-muted-foreground">
-                    {screenGroupLabel(group as ScreenGroup, locale)}
-                  </h3>
-                  <dl className="min-w-0 divide-y divide-border">
-                    {fields.map((property) => {
-                      const name = readingName(current, property, locale);
-                      const statements = subject.statements[property]!;
-                      return (
-                        <div key={property} className={specialistRow}>
-                          <dt lang={name.lang ?? undefined} className="font-medium">
-                            {name.text || property}
-                          </dt>
-                          <dd className="min-w-0 divide-y divide-border text-sm">
-                            {statements.map((statement, index) => {
-                              const inspected = inspection?.statement === statement.id;
-                              const content = (
-                                <div
-                                  id={inspected ? screenCurrentInspectionId(statement.id) : undefined}
-                                  tabIndex={inspected ? -1 : undefined}
-                                  className={
-                                    inspected
-                                      ? 'min-w-0 space-y-2 border-s-2 border-primary ps-3 focus-visible:outline-2 focus-visible:outline-ring'
-                                      : 'min-w-0 space-y-2'
-                                  }
-                                >
-                                  <ScreenPart part={statement} read={current} locale={locale} />
-                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-                                    {statements.length > 1 && (
-                                      <span>{m.facts_selected_value({ number: index + 1 }, o)}</span>
-                                    )}
-                                    <span>
-                                      {m.candidate_rank({}, o)}:{' '}
-                                      {statement.rank === 'preferred'
-                                        ? m.candidate_rank_preferred({}, o)
-                                        : statement.rank === 'deprecated'
-                                          ? m.changes_rank_deprecated({}, o)
-                                          : m.candidate_rank_normal({}, o)}
-                                    </span>
-                                    {currentVisit && currentVisit.occurrence?.statement !== statement.id && (
-                                      <ScreenProfileEntry
-                                        id={id}
-                                        label={label.text}
-                                        locale={locale}
-                                        visit={{
-                                          ...currentVisit,
-                                          occurrence: { holder: id, property, statement: statement.id },
-                                        }}
-                                        inspect
-                                      />
-                                    )}
-                                  </div>
-                                  <ScreenParts parts={statement.qualifiers} read={current} locale={locale} />
-                                  <StatementReferenceGroups
-                                    references={statement.references}
-                                    locale={locale}
-                                    label={(id) => readingName(current, id, locale)}
-                                    value={(part) => <ScreenPart part={part} read={current} locale={locale} />}
-                                  />
-                                </div>
-                              );
-                              return (
-                                <div key={statement.id} className="min-w-0 py-3 first:pt-0 last:pb-0">
-                                  {spoilerLevel(statement) > 0 ? (
-                                    <SpoilerBlur
-                                      key={`${visitIdentity}:${statement.id}`}
-                                      defer
-                                      label={m.subject_spoiler_show({}, o)}
-                                      hideLabel={m.subject_spoiler_hide({}, o)}
-                                    >
-                                      {content}
-                                    </SpoilerBlur>
-                                  ) : (
-                                    content
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </dd>
-                        </div>
-                      );
-                    })}
-                  </dl>
-                </section>
-              ))}
+            <CurrentFacts
+              key={visitIdentity}
+              locale={locale}
+              hasValues={Object.values(groups)
+                .flat()
+                .some((id) => subject.statements[id]?.length)}
+            >
+              {Object.entries(groups)
+                .map(([group, fields]) => ({
+                  group,
+                  fields: fields.filter((property) => subject.statements[property]?.length),
+                }))
+                .filter(({ fields }) => fields.length)
+                .map(({ group, fields }) => (
+                  <section key={group} className="min-w-0">
+                    <h3 className="border-b border-border pb-2 text-sm font-semibold text-muted-foreground">
+                      {screenGroupLabel(group as ScreenGroup, locale)}
+                    </h3>
+                    <FactRows>
+                      {fields.map((property) => (
+                        <CurrentFactRow
+                          key={property}
+                          read={current.public}
+                          release={current.release}
+                          locale={locale}
+                          property={property}
+                          selected={inspection?.property === property ? inspection.statement : undefined}
+                          inspectionId={inspection ? screenCurrentInspectionId(inspection.statement) : undefined}
+                          action={
+                            currentVisit
+                              ? (statement, number, field) =>
+                                  currentVisit.occurrence?.statement !== statement.id && (
+                                    <ScreenProfileEntry
+                                      id={id}
+                                      label={label.text}
+                                      locale={locale}
+                                      inspectNumber={number}
+                                      visit={{
+                                        ...currentVisit,
+                                        occurrence: { holder: id, property, statement: statement.id },
+                                      }}
+                                      inspect={field}
+                                    />
+                                  )
+                              : undefined
+                          }
+                        />
+                      ))}
+                    </FactRows>
+                  </section>
+                ))}
+            </CurrentFacts>
             <UnfilledFields locale={locale} fields={unfilled} />
             {intro}
           </section>

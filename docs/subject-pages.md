@@ -1663,6 +1663,11 @@ index on longer pages moves within the reading without resetting drafts. Review 
 Returning from it to an included field requires another review before sending new proposals. Language edits
 pair each original with its explicit action, and consent remains a separate decision about one addressed candidate.
 
+In the Game, Screen and Add-on correction profiles, keep current values, qualifiers and exceptional ranks together.
+**Show sources** opens grouped references beside each occurrence. Inspection keeps the exact citation targets
+and exposes native precision, ordinary rank and identifiers in **Technical details**. Revealing sources alone
+never reveals a spoiler. Equal text and even identical citations can describe separate statements.
+
 The private session BFF starts the ordinary public subject and active-definition reads together, then resolves the
 immutable release. Effective emitted Type properties determine the field inventory and order; scalar datatypes
 group text/identifiers, dates and quantities. Labels/descriptions use definition-language fallback, independently
@@ -1759,9 +1764,10 @@ Definition, locale, effective reader and disclosed occurrence still match.
 The ordinary Subject Game correction entry carries the actual Context, selected Realm, Type, effective release and
 reader identity when supplied by the page. It names an overview, never an implicitly selected classification
 occurrence. A supplied locator is accepted only when its holder, property and native statement ID all occur together
-in that fresh projection; equal-valued occurrences remain separate choices. Each disclosed classification occurrence
-has its own Inspect control; inspection renders that occurrence's native value, rank, qualifiers and grouped
-references under the existing association spoiler gate. Closing inspection retires its selected intent across a
+in that fresh projection. Each disclosed classification occurrence has its own inspection control. Repeated
+values show their position in this reading and a preview of the first supplied citation part when available.
+Position and source text never identify the occurrence. The selected field and statement number appear beside
+the return to the original reading. Closing inspection returns to that control and retires selection across a
 refresh. The installed `/game` canonicalizer
 reads that Context, keeps validated intent across slug redirects, and the session rereads the Subject and active
 immutable Definition before presenting editing. Subject, Context or Type mismatch and changed effective release
