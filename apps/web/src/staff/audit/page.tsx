@@ -1,4 +1,5 @@
 import type { StaffAuditQuery } from '@rezics/client';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { useQueryClient } from '@tanstack/react-query';
@@ -7,6 +8,8 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { verificationPageTimeout, withVerificationDeadline } from '../../account-verification/deadline';
 import { privateReaderSessionSource } from '../../moderation/private-reader-lifetime';
 import { privateReaderFingerprint, samePrivateReader } from '../../moderation/private-reader-origin';
+import { validGroup } from '../../platform/exposure/data';
+import { exposureGroupName } from '../../platform/exposure/groups';
 import { StaffLink } from '../navigation';
 import { m } from '../../paraglide/messages.js';
 import { readStaffAudit } from './actions';
@@ -84,12 +87,28 @@ function AuditWindow({
     list.current?.focus();
   }
   const next = result?.state === 'ready' ? result.page.next : null;
+  const filterForm = <AuditFilters targetId={targetId} onApply={(query) => move({ filters: query, cursors: [] })} />;
   return (
     <div className="@container min-w-0 space-y-4 wrap-anywhere">
       {!compact && (
         <>
           <p className="text-sm text-muted-foreground">{m.staff_audit_scope()}</p>
-          <AuditFilters targetId={targetId} onApply={(query) => move({ filters: query, cursors: [] })} />
+          {validGroup(targetId) ? (
+            <details>
+              <NativeDisclosureSummary className="ui-control mb-2 w-fit max-w-full text-sm font-medium">
+                {m.search_filters()}
+                {filters.targetId && (
+                  <>
+                    {' '}
+                    · <bdi>{validGroup(filters.targetId) ? exposureGroupName(filters.targetId) : filters.targetId}</bdi>
+                  </>
+                )}
+              </NativeDisclosureSummary>
+              {filterForm}
+            </details>
+          ) : (
+            filterForm
+          )}
         </>
       )}
       <div ref={list} tabIndex={-1} className="min-w-0 scroll-mt-24 border-t outline-none" aria-busy={!result}>

@@ -1,3 +1,4 @@
+import { exposureGroupLabel } from '../../platform/exposure/groups';
 import { m } from '../../paraglide/messages.js';
 
 export type PermissionPresentation = {
@@ -49,9 +50,6 @@ const actionCopy: Record<string, Copy> = {
   'exposure:manage_read': m.access_permission_exposure_manage_read,
   'exposure:open': m.access_permission_exposure_open,
   'gate:any': m.access_permission_gate_any,
-  'gate:agent_verification': () => m.staff_permissions_gate({ feature: m.av_status_title() }),
-  'gate:account_erasure': () => m.staff_permissions_gate({ feature: m.erasure_title() }),
-  'gate:definition_publication': () => m.staff_permissions_gate({ feature: m.definition_publication_title() }),
   'moderation:hide': m.access_permission_moderation_hide,
   'moderation:read_reports': m.access_permission_moderation_read_reports,
   'offer:create': m.access_permission_offer_create,
@@ -123,7 +121,8 @@ const roleCopy: Record<string, Copy> = {
 };
 
 export function permissionPresentation(identifier: string): PermissionPresentation {
-  const label = actionCopy[identifier]?.();
+  const feature = identifier.startsWith('gate:') && exposureGroupLabel(identifier.slice(5));
+  const label = feature ? m.staff_permissions_gate({ feature }) : actionCopy[identifier]?.();
   return {
     label: label ?? m.access_permission_unknown(),
     effect: label ? m.access_permission_effect({ permission: label }) : m.access_permission_unknown_effect(),
