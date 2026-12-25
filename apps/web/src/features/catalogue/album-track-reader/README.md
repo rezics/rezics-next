@@ -7,6 +7,11 @@ released vocabulary supplies it. The [Subject page contract](../../../../../../d
 owns composition. Native [relations](../../../../../../services/kernel/src/semantic/README.md#relations) own
 membership, order, slot qualifiers, summaries, disclosure, freshness and continuation.
 
+Open the ordered forward `schema:track` stream first. A disclosed entry can point to the composition or to
+one recording. An album can list songs before any audio is available. The editor next to the reader owns
+searching for an existing Subject, linking it or creating a missing Subject. It also links a recording to
+the composition it performs through `schema:recordingOf`.
+
 Use the existing work-parts owner's canonical `bf:hasPart` forward and `schema:isPartOf`, `wdt:P179`,
 `wdt:P1433`, `wdt:P361` inverse streams only when the effective Release admits them. Story arcs keep their
 separate owner. Each stream stays separate, in native order; a row is keyed by holder and statement, never by
@@ -22,25 +27,46 @@ retry. The only retained history is the eight most recent prior exact native add
 read and the oldest address leaves first. Start and stream selection request a new first window. Currentness copy
 reflects native eventual freshness.
 
-Decision: exact subject destinations and existing membership correction open in a new tab, keeping the album
-window mounted; returning restores the keyboard origin when it is still meaningful, otherwise the region heading.
-An artist or other Subject in qualifiers and references uses only the selected membership's disclosed ID and
-label. Its link preserves the Realm and keeps that occurrence open. Missing labels offer no destination.
-Closing the inspection, selecting another membership or activating a link by pointer clears the keyboard origin.
+Open disclosed titles, contributors, qualifier targets and membership corrections in the same tab. A single
+selected membership opens its inspection inline. Closing returns focus to the opener. The existing `via`
+address carries the Realm, Context, selected stream, opaque cursor, album revision and release, holder and
+statement. Return rereads the exact window and opens that occurrence only if the pins still match.
+A missing label gives no title link. A changed revision offers a fresh start.
 
-Decision: One selected membership opens a single in-page inspection, and every accepted page replacement clears it.
-
-The destination uses the ordinary Subject composition, including the Recording reader when admitted. Membership
-correction goes to the existing holder's relation editor with its normal recovery and context restrictions;
-Album correction, classification and Library owners retain their interfaces. This public reader creates no
-commands and does not publish native configuration or import bindings. In particular, the bundled MusicAlbum
-profile does not supply a complete release/track vocabulary. Admitted generic contents are not proof of a
-published track-specific presentation.
+The Recording overview lists albums and editions containing that recording. The Composition overview lists
+individual recordings. Each uses the same bounded inverse window as album editions, retaining disclosed
+positions for repeated slots and the current reading's access rules. A listener can choose the performance
+they want on the composition page and play it on the recording page.
 
 The whole window retires on subject, context, realm, locale, source observation, Query provider, session or
 exposure replacement, even after an away/back change. Delayed responses check that original observation before
 changing rows or focus. A fresh source is needed after retirement. No old public reading, cursor or target control
 is rebound to replacement viewer authority. The stable heading receives focus if a removed row held it.
+
+## Playback
+
+Use **Collections** on a composition or recording to start a playlist or add it to an existing curated
+Collection. **Add another entry** gives the same recording an independent position. A page of compositions,
+recordings or both displays **Playlist** even when no audio exists. Each title carries a return to its own
+Collection occurrence.
+
+Recording pages, ordered album and edition tracks, and the current list or grid of playlist members share
+[one player](../music-playback.tsx). A playlist follows the visible page's order and filters. Only disclosed,
+named recordings can enter the queue. Repeated occurrences play in sequence, sharing the same recording file.
+Missing audio, withheld targets, spoilers above the reader's setting and compositions are skipped. The queue
+never requests another page. A Play control appears when a file is available. Playback starts on user action.
+
+For public delivery, include only audio cleared for unrestricted public access in
+`apps/web/public/recordings/<recording-uuid>.<format>`. In [public-recordings.json](../public-recordings.json)
+map the exact recording UUID to its lowercase format (`mp3`, `m4a`, `ogg`, `wav` or `flac`) in the same build.
+Remove both entries to withdraw a recording. These public files have no viewer-specific access check.
+The registry starts empty. Neither provider links nor catalogue metadata grant audio access.
+
+Listeners can select a file from their device for each recording. A local selection overrides the public
+source and remains on that device for the current reading. The player holds at most one file handle per
+distinct recording and one active audio URL. It pauses on tab hide. Replacing a window, losing access,
+leaving the page or changing the reader stops playback and discards local selections. The browser handles
+decoding and seeking, and reports missing or unsupported audio at the player.
 
 ## Cost
 

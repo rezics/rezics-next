@@ -13,12 +13,14 @@ import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { CandidateValue } from '../pages/data';
-import { fieldLabel, PlainLink, type PageLink, type Stmt } from '../pages/shared';
+import { fieldLabel, pageText, PlainLink, type PageLink, type Stmt } from '../pages/shared';
 import { loadAlbumEditions } from './album-profile-actions';
 import { AlbumProfileEntry } from './album-profile-entry';
 import { SourceRecordList } from './source-record-list';
 import {
   musicReaderVisit,
+  musicBacklinks,
+  profileFields,
   moveAlbumEditionWindow,
   settleAlbumEditionWindow,
   type AlbumEditionAddress,
@@ -186,9 +188,14 @@ function AlbumFacts({
           .filter(
             (field) =>
               !field.values.every((value) => publication?.has(value.id)) &&
-              !['schema:keywords', 'schema:genre', 'schema:url', 'wdt:P973', 'rezics:furtherReadingUrl'].includes(
-                field.property,
-              ) &&
+              ![
+                'schema:track',
+                'schema:keywords',
+                'schema:genre',
+                'schema:url',
+                'wdt:P973',
+                'rezics:furtherReadingUrl',
+              ].includes(field.property) &&
               read.subject.statements[field.property]?.[0]?.property.data_type !== 'external-id',
           )
           .map((field) => ({ group: group.id, field })),
@@ -217,12 +224,14 @@ function EditionList({
   editions,
   locale,
   onRetry,
+  title,
   navigation,
 }: {
   editions: AlbumEditionRead | undefined;
   locale: string;
   onRetry?: () => void;
   navigation?: EditionNavigation;
+  title?: string;
 }) {
   const o = options(locale);
   const heading = useId();
@@ -246,7 +255,7 @@ function EditionList({
     <OverviewSection
       headingId={heading}
       headingProps={{ tabIndex: -1 }}
-      title={m.subject_editions({}, o)}
+      title={title ?? m.subject_editions({}, o)}
       data-slot="music-album-editions"
       data-retained-page={retained || undefined}
       aria-busy={pending}
@@ -254,10 +263,14 @@ function EditionList({
       {failure ? (
         <p role="alert">
           {failure.reason === 'withheld'
-            ? m.music_reader_denied({}, o)
+            ? title
+              ? m.music_location_withheld({}, o)
+              : m.music_reader_denied({}, o)
             : failure.reason === 'invalid'
               ? m.music_context_invalid_address({}, o)
-              : m.album_tracks_unavailable({}, o)}
+              : title
+                ? m.music_location_unavailable({}, o)
+                : m.album_tracks_unavailable({}, o)}
         </p>
       ) : null}
       {retained ? <p role="status">{m.music_context_last_good({}, o)}</p> : null}
@@ -265,13 +278,14 @@ function EditionList({
       {!editions && !failure ? (
         <p role="status">{m.candidate_loading({}, o)}</p>
       ) : !editions?.ok ? null : !editions.admitted ? (
-        <p role="status">{m.album_tracks_unconfigured({}, o)}</p>
+        <p role="status">{title ? m.music_location_unavailable({}, o) : m.album_tracks_unconfigured({}, o)}</p>
       ) : editions.rows.length ? (
         <MusicEditionRows
           key={navigation?.window.address.cursor ?? ''}
           rows={editions.rows}
           locale={locale}
           address={navigation?.window.address}
+          label={title ?? m.subject_editions({}, o)}
         />
       ) : (
         <p role="status" className="text-sm text-muted-foreground">
@@ -283,7 +297,6 @@ function EditionList({
           <p role="status" className={editions.caughtUp ? 'sr-only' : 'text-sm text-muted-foreground'}>
             {editions.caughtUp ? m.album_tracks_current({}, o) : m.work_parts_pending({}, o)}
           </p>
-          {editions.rows.length ? <p className="sr-only">{m.album_tracks_return({}, o)}</p> : null}
         </>
       ) : null}
       {navigation ? (
@@ -461,13 +474,19 @@ const nativeAlbumEditions = (address: AlbumEditionAddress) => loadAlbumEditions(
 function AlbumOverviewWindow({
   transport,
   isCurrent,
+  related,
   ...props
 }: Parameters<typeof MusicAlbumReader>[0] & {
   transport: (address: AlbumEditionAddress) => Promise<AlbumEditionRead>;
   isCurrent: () => boolean;
+  related?: { type: NonNullable<AlbumEditionAddress['type']>; label: string };
 }) {
   const [window, setWindow] = useState<AlbumEditionWindow>(() => {
-    const address = { id: props.public!.subject.id, context: props.public!.subject.context! };
+    const address = {
+      ...(related ? { type: related.type } : {}),
+      id: props.public!.subject.id,
+      context: props.public!.subject.context!,
+    };
     return {
       address,
       history: [],
@@ -508,23 +527,84 @@ function AlbumOverviewWindow({
     };
   }, [pending, read]);
   const editions = window.page ?? (window.failure ? { ok: false as const, reason: window.failure.reason } : undefined);
+  const navigation: EditionNavigation = {
+    window,
+    move: (move, keyboardOrigin) => {
+      if (current.current() && !window.pending) {
+        opener.current = keyboardOrigin;
+        setWindow((window) => moveAlbumEditionWindow(window, move));
+      }
+    },
+  };
+  if (related)
+    return editions?.ok && !editions.admitted ? null : (
+      <EditionList title={related.label} locale={props.locale} editions={editions} navigation={navigation} />
+    );
   return (
     <MusicAlbumReader
       {...props}
       {...(editions ? { editions } : {})}
-      {...(props.release && window.address.context
-        ? {
-            editionNavigation: {
-              window,
-              move: (move: AlbumEditionMove, keyboardOrigin?: HTMLButtonElement) => {
-                if (current.current() && !window.pending) {
-                  opener.current = keyboardOrigin;
-                  setWindow((window) => moveAlbumEditionWindow(window, move));
-                }
-              },
-            },
-          }
-        : {})}
+      {...(props.release && window.address.context ? { editionNavigation: navigation } : {})}
     />
+  );
+}
+
+/** The recording links back to the albums and editions that list it. The composition links to individual takes. */
+export function MusicRelatedOverview({
+  source,
+  reader,
+  public: read,
+  release,
+  locale,
+  link,
+}: {
+  source: object;
+  reader: string | null;
+  public: SubjectRead;
+  release: AlbumDefinitions;
+  locale: string;
+  link: PageLink;
+}) {
+  const { type, id, context } = read.subject;
+  const reading = useSubjectCommunityReading({
+    source,
+    reader,
+    descriptor: JSON.stringify([id, context, type, locale]),
+  });
+  if (!reading.available || (type !== 'schema:MusicComposition' && type !== 'schema:MusicRecording')) return null;
+  const property = musicBacklinks[type];
+  const label = fieldLabel(pageText(release.properties[property]?.relation?.inverseLabels, locale), locale);
+  const credits =
+    type === 'schema:MusicComposition'
+      ? profileFields(
+          release,
+          read,
+          ['schema:musicBy', 'schema:author', 'schema:contributor'].filter((property) =>
+            release.types[type]?.properties.includes(property),
+          ),
+          locale,
+        )
+      : [];
+  return (
+    <>
+      {!!credits.length && (
+        <FactRows>
+          {credits.map((field) => (
+            <FieldList key={field.property} field={field} group="credits" read={read} locale={locale} link={link} />
+          ))}
+        </FactRows>
+      )}
+      {label.text && (
+        <AlbumOverviewWindow
+          key={reading.key}
+          locale={locale}
+          public={read}
+          release={release}
+          related={{ type, label: label.text }}
+          transport={nativeAlbumEditions}
+          isCurrent={reading.isCurrent}
+        />
+      )}
+    </>
   );
 }

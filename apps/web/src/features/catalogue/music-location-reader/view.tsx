@@ -1,27 +1,24 @@
 import { OverviewSection, OverviewSectionCount } from '../../pages/overview-section';
 import { countFromLinks } from '../../count';
 import { MusicFact, MusicList } from '../music-overview';
-import { ExternalLink } from 'lucide-react';
 import { FactRows, FactRow, FactValue } from '../../pages/fact-rows';
 import { bestRank, fieldLabel, pageText } from '../../pages/shared';
 import { ReadingOverviewContext } from '../../pages/reading-overview';
 import { CandidateValue } from '../../pages/scalar-value';
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useId, useRef } from 'react';
+import { useId } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import type { SubjectRead } from '@rezics/client';
 import { m } from '../../../paraglide/messages.js';
-import { subjectHref } from '../../../subject/subject-href';
 import { ReadingValue } from './reading/value';
-import { addressedMusicSubject } from '../music-navigation';
+import { musicLocationHref } from '../music-navigation';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 
 import type { MusicLocationRead, MusicLocationTransport } from './model';
 import { musicLocationSnapshot } from './model';
 import { useMusicLocationReading } from './reading/use-reading';
-import { useEndpointReturn } from './reading/focus';
 
 const action = 'ui-control justify-start text-start';
 type Ready = Extract<MusicLocationRead, { ok: true }>;
@@ -52,7 +49,6 @@ function kindLabel(kind: Ready['kind'], locale: string) {
 /** Read the exact current Subject's admitted music-context relationships in its ordinary overview. */
 export function MusicLocationReader(props: MusicLocationReaderProps) {
   const headingId = useId();
-  const heading = useRef<HTMLHeadingElement>(null);
   const snapshot = musicLocationSnapshot(props.subject.subject, props.context);
   const reading = useSubjectCommunityReading({
     source: props.source,
@@ -93,15 +89,10 @@ export function MusicLocationReader(props: MusicLocationReaderProps) {
         className="has-[[data-reference=true]]:[&>[data-slot=subject-section-heading]]:sr-only"
         headingId={headingId}
         title={m.subject_relations({}, options)}
-        headingProps={{ ref: heading, tabIndex: -1 }}
+        headingProps={{ tabIndex: -1 }}
       >
         {reading.available ? (
-          <MusicLocationWindow
-            key={reading.key}
-            {...props}
-            current={reading.isCurrent}
-            focusHeading={() => heading.current?.focus()}
-          />
+          <MusicLocationWindow key={reading.key} {...props} current={reading.isCurrent} />
         ) : (
           <p role="status">{m.music_context_unavailable({}, options)}</p>
         )}
@@ -120,10 +111,9 @@ export function MusicLocationWindow({
   transport,
   initial,
   current,
-  focusHeading,
   refresh,
   restoreStream,
-}: Omit<MusicLocationReaderProps, 'source' | 'reader'> & { current: () => boolean; focusHeading: () => void }) {
+}: Omit<MusicLocationReaderProps, 'source' | 'reader'> & { current: () => boolean }) {
   const options = { locale: locale as never };
   const reading = useMusicLocationReading({
     snapshot: musicLocationSnapshot(subject.subject, context),
@@ -136,7 +126,6 @@ export function MusicLocationWindow({
   const { navigation, selected, requested, failure, busy, refreshing } = reading;
   const accepted = navigation.accepted;
   const page = accepted?.page;
-  const returnFocus = useEndpointReturn({ accepted, current, heading: focusHeading });
   const selectedDescriptor = page?.streams.find((stream) => stream.key === selected);
   const retained = !!page && !!requested;
   const streamRequest = requested?.intent === 'open' || requested?.intent === 'stream';
@@ -215,8 +204,10 @@ export function MusicLocationWindow({
                   (snak) => !['schema:position', 'rezics:spoilerLevel'].includes(snak.property.id),
                 ) ?? [];
               const href = summary
-                ? addressedMusicSubject(
-                    subjectHref({ id: summary.id, label: summary.label?.value ?? '' }, locale).href,
+                ? musicLocationHref(
+                    { id: summary.id, label: summary.label?.value ?? '' },
+                    { id: subject.subject.id, label: pageText(subject.subject.labels, locale).text },
+                    locale,
                     context,
                     realm,
                   )
@@ -234,14 +225,9 @@ export function MusicLocationWindow({
                             className="ui-touch-target inline-flex min-w-0 items-center gap-2 text-primary underline-offset-4 hover:underline"
                             href={href}
                             lang={summary.label?.language}
-                            target="_blank"
-                            rel="noopener"
-                            title={m.catalogue_context_new_tab({}, options)}
                             data-occurrence={`${row.holder}:${row.statementId}`}
-                            onClick={returnFocus}
                           >
                             {summary.label?.value || m.subject_value_unlabelled({}, options)}
-                            <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
                           </a>
                         ) : (
                           m.work_parts_unresolved({}, options)

@@ -3,8 +3,10 @@ import { OverviewSection, OverviewSectionCount } from '../../pages/overview-sect
 import { countFromLinks } from '../../count';
 import { MusicList } from '../music-overview';
 import { ResourceDetails } from '../../../resource-details';
-import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { OverviewContext } from '../../pages/overview-context';
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
+import { TrackPlayback } from '../music-playback';
 import { MusicListingRow, musicListingIdentity } from '../music-listing-row';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
@@ -99,12 +101,13 @@ export function MusicReleaseReader(props: Props) {
   const heading = useRef<HTMLHeadingElement>(null);
   const focused = useRef<EventTarget | null>(null);
   const base: MusicReleaseAddress = { id: props.id, context: props.context };
+  const address = useContext(OverviewContext)?.currentHref;
   const route =
     props.address !== undefined
       ? { address: props.address }
       : typeof window === 'undefined'
         ? { address: base }
-        : musicReleaseRoute(window.location.search, base);
+        : musicReleaseRoute(address ? new URL(address, 'https://rezics.invalid').search : window.location.search, base);
   const descriptor = JSON.stringify([
     props.id,
     props.context,
@@ -330,7 +333,6 @@ export function MusicReleaseWindow({
   const inFlight = useRef(false);
   const base = startingAddress;
   const navigation = useRef(musicReleaseNavigation(base, initial?.ok ? initial : undefined));
-  const origin = useRef<HTMLAnchorElement | null>(null);
   const selected = page?.rows.find((row) => musicReleaseOccurrenceKey(row) === selectedKey);
   const next = page ? musicReleaseNextAddress(navigation.current, page) : undefined;
   const previous = navigation.current.previous.at(-1);
@@ -350,26 +352,6 @@ export function MusicReleaseWindow({
     keyboardSelection.current = false;
     setSelectedKey(null);
   };
-  const returnFocus = (event: MouseEvent<HTMLAnchorElement>) => {
-    // A mouse visit must also discard any earlier keyboard return origin.
-    origin.current =
-      event.detail === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey
-        ? event.currentTarget
-        : null;
-  };
-  useEffect(() => {
-    const restore = () => {
-      const target = origin.current;
-      origin.current = null;
-      if (!current() || !target) return;
-      if (target.isConnected && (document.activeElement === target || document.activeElement === document.body))
-        target.focus();
-      else if (!target.isConnected && document.activeElement === document.body) focusHeading();
-    };
-    window.addEventListener('focus', restore);
-    return () => window.removeEventListener('focus', restore);
-  }, [current, focusHeading]);
-
   const read = async (
     address: MusicReleaseAddress,
     intent: MusicReleaseWindowIntent,
@@ -396,7 +378,6 @@ export function MusicReleaseWindow({
     if (result.ok) {
       navigation.current = acceptMusicReleaseAddress(navigation.current, result.stream?.key);
       setPreviousCount(navigation.current.previous.length);
-      // Keep an outstanding origin only for the connectedness check on return; never keep a prior row body.
       clearSelection();
       setPage(result);
       if (address.expectedRevision !== undefined && returnLocator) {
@@ -419,7 +400,6 @@ export function MusicReleaseWindow({
       setFailure(result);
     } else {
       clearSelection();
-      origin.current = null;
       navigation.current = { previous: [] };
       setPage(undefined);
       retire(result.reason);
@@ -433,7 +413,6 @@ export function MusicReleaseWindow({
       mounted.current = false;
       inFlight.current = false;
       sequence.current++;
-      origin.current = null;
     };
     // The parent retires/remounts this window for every source, address, viewer or locale observation.
   }, []);
@@ -466,7 +445,6 @@ export function MusicReleaseWindow({
           realm={realm}
           current={currentReturn(page)}
           correction={correction}
-          onNavigate={returnFocus}
         />
       ) : null}
       {page && page.admitted && !page.stream ? <p role="status">{m.music_release_unconfigured({}, o)}</p> : null}
@@ -490,90 +468,90 @@ export function MusicReleaseWindow({
           {!page.rows.length ? (
             <p role="status">{page.next ? m.music_release_empty_continued({}, o) : m.work_parts_empty({}, o)}</p>
           ) : null}
-          <MusicList
-            key={JSON.stringify([page.stream.key, page.address.cursor])}
-            rows={page.rows}
-            label={
-              page.stream.property === 'schema:track' ? m.music_release_occurrences({}, o) : page.stream.label.text
-            }
-            locale={locale}
-            selected={selected}
-          >
-            {(row, rowIndex) => {
-              const key = musicReleaseOccurrenceKey(row);
-              const summary = row.summary;
-              const chosen = selectedKey === key;
-              return (
-                <li
-                  key={summary ? key : `withheld:${rowIndex}`}
-                  data-slot="music-release-row"
-                  data-selected={summary && chosen ? true : undefined}
-                  className="min-w-0"
-                >
-                  {!summary ? (
-                    <p role="status" className="py-4">
-                      {m.music_release_withheld({}, o)}
-                    </p>
-                  ) : (
-                    <MusicListingRow
-                      kind="release"
-                      href={musicReleaseTargetHref(
-                        { id: summary.id, label: summary.label?.value ?? '' },
-                        currentReturn(page, { holder: row.holder, statementId: row.statementId }),
-                      )}
-                      onNavigate={returnFocus}
-                      row={row}
-                      page={page}
-                      locale={locale}
-                      expanded={chosen}
-                      inspectionId={inspectionId}
-                      busy={busy}
-                      onClose={closeInspection}
-                      onInspect={(event) => {
-                        if (!current() || busy) return;
-                        selectionOpener.current = event.currentTarget;
-                        keyboardSelection.current = event.detail === 0;
-                        setSelectedKey(key);
-                      }}
-                    >
-                      {chosen && selected ? (
-                        <section
-                          id={inspectionId}
-                          role="region"
-                          aria-labelledby={`${inspectionId}-heading`}
-                          data-slot="music-release-inspection"
-                          className="my-3 min-w-0 space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
-                        >
-                          <h3
-                            id={`${inspectionId}-heading`}
-                            ref={inspectionHeading}
-                            tabIndex={-1}
-                            data-holder={selected.holder}
-                            data-statement-id={selected.statementId}
-                            className="scroll-mt-20 font-semibold"
+          <TrackPlayback page={page} locale={locale}>
+            <MusicList
+              key={JSON.stringify([page.stream.key, page.address.cursor])}
+              rows={page.rows}
+              label={
+                page.stream.property === 'schema:track' ? m.music_release_occurrences({}, o) : page.stream.label.text
+              }
+              locale={locale}
+              selected={selected}
+            >
+              {(row, rowIndex) => {
+                const key = musicReleaseOccurrenceKey(row);
+                const summary = row.summary;
+                const chosen = selectedKey === key;
+                return (
+                  <li
+                    key={summary ? key : `withheld:${rowIndex}`}
+                    data-slot="music-release-row"
+                    data-selected={summary && chosen ? true : undefined}
+                    className="min-w-0"
+                  >
+                    {!summary ? (
+                      <p role="status" className="py-4">
+                        {m.music_release_withheld({}, o)}
+                      </p>
+                    ) : (
+                      <MusicListingRow
+                        kind="release"
+                        href={musicReleaseTargetHref(
+                          { id: summary.id, label: summary.label?.value ?? '' },
+                          currentReturn(page, { holder: row.holder, statementId: row.statementId }),
+                        )}
+                        row={row}
+                        page={page}
+                        locale={locale}
+                        expanded={chosen}
+                        inspectionId={inspectionId}
+                        busy={busy}
+                        onClose={closeInspection}
+                        onInspect={(event) => {
+                          if (!current() || busy) return;
+                          selectionOpener.current = event.currentTarget;
+                          keyboardSelection.current = event.detail === 0;
+                          setSelectedKey(key);
+                        }}
+                      >
+                        {chosen && selected ? (
+                          <section
+                            id={inspectionId}
+                            role="region"
+                            aria-labelledby={`${inspectionId}-heading`}
+                            data-slot="music-release-inspection"
+                            className="my-3 min-w-0 space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
                           >
-                            {musicListingIdentity(selected, page, locale)}
-                          </h3>
-                          <MusicReleaseOccurrenceFacts
-                            row={selected}
-                            page={page}
-                            locale={locale}
-                            realm={realm}
-                            current={currentReturn(page, {
-                              holder: selected.holder,
-                              statementId: selected.statementId,
-                            })}
-                            correction={correction}
-                            onNavigate={returnFocus}
-                          />
-                        </section>
-                      ) : null}
-                    </MusicListingRow>
-                  )}
-                </li>
-              );
-            }}
-          </MusicList>
+                            <h3
+                              id={`${inspectionId}-heading`}
+                              ref={inspectionHeading}
+                              tabIndex={-1}
+                              data-holder={selected.holder}
+                              data-statement-id={selected.statementId}
+                              className="scroll-mt-20 font-semibold"
+                            >
+                              {musicListingIdentity(selected, page, locale)}
+                            </h3>
+                            <MusicReleaseOccurrenceFacts
+                              row={selected}
+                              page={page}
+                              locale={locale}
+                              realm={realm}
+                              current={currentReturn(page, {
+                                holder: selected.holder,
+                                statementId: selected.statementId,
+                              })}
+                              correction={correction}
+                            />
+                          </section>
+                        ) : null}
+                      </MusicListingRow>
+                    )}
+                  </li>
+                );
+              }}
+            </MusicList>
+          </TrackPlayback>
           {!page.next ? (
             <p className="sr-only" role="status">
               {m.album_tracks_complete({}, o)}
@@ -660,7 +638,6 @@ export function MusicReleaseWindow({
           ) : null}
         </section>
       ) : null}
-      <p className="sr-only">{m.music_release_return({}, o)}</p>
     </div>
   );
 }

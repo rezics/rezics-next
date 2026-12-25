@@ -1,5 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
-import { expect, mock, spyOn, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { act, createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -259,68 +259,6 @@ test('denied, withheld and changed results remove retained rows and offer no una
     } finally {
       await ui.close();
     }
-  }
-});
-
-test('endpoint focus returns only after a current keyboard origin leaves the window, and never steals moved focus', async () => {
-  const ui = await mount();
-  let now = Date.now();
-  const clock = spyOn(Date, 'now').mockImplementation(() => now);
-  try {
-    await ui.render(<MusicLocationReader {...props} />);
-    const anchor = ui.host.querySelector<HTMLAnchorElement>('a[target="_blank"]')!;
-    const enter = () => {
-      anchor.focus();
-      anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-    };
-    const leave = () => {
-      window.dispatchEvent(new Event('blur'));
-      anchor.blur();
-    };
-    const back = () => window.dispatchEvent(new Event('focus'));
-    enter();
-    anchor.blur();
-    back();
-    expect(document.activeElement).toBe(document.body);
-    enter();
-    leave();
-    back();
-    expect(document.activeElement).toBe(anchor);
-    enter();
-    leave();
-    ui.button('In area').focus();
-    back();
-    expect(document.activeElement).toBe(ui.button('In area'));
-    anchor.focus();
-    anchor.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
-    leave();
-    back();
-    expect(document.activeElement).toBe(document.body);
-    enter();
-    now += 2_000;
-    leave();
-    back();
-    expect(document.activeElement).toBe(document.body);
-    enter();
-    leave();
-    now += 31_000;
-    back();
-    expect(document.activeElement).toBe(document.body);
-    enter();
-    leave();
-    await ui.render(<MusicLocationReader {...props} source={{}} />);
-    back();
-    expect(document.activeElement).toBe(document.body);
-    const currentAnchor = ui.host.querySelector<HTMLAnchorElement>('a[target="_blank"]')!;
-    currentAnchor.focus();
-    currentAnchor.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-    window.dispatchEvent(new Event('blur'));
-    currentAnchor.remove();
-    back();
-    expect(document.activeElement?.tagName).toBe('H2');
-  } finally {
-    clock.mockRestore();
-    await ui.close();
   }
 });
 

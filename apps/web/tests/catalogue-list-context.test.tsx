@@ -84,15 +84,15 @@ test('homonyms retain media, qualified creators, precise release facts and sourc
   expect(html).not.toContain('role="button"');
   expect(html).toContain(`?realm=${catalogueIds.realm}`);
   expect(html).toContain(`subjects/${catalogueIds.creator}/akira-mori`);
-  expect(html).toContain('target="_blank" rel="noopener noreferrer"');
+  expect(html).not.toContain('target="_blank"');
 });
 
-test('the admitted native window and exact scoped cursor remain available in the original tab', () => {
+test('the admitted native window and exact scoped cursor remain available through same-tab links', () => {
   const html = render([catalogueExample(true), catalogueExample()], { cursor: 'current-source-window', locale: 'fr' });
   const next = typeListHref('fr', target, 'works', 'source-bound-next').replaceAll('&', '&amp;');
   expect(html).toContain(next);
   expect(html).toContain('/fr/subjects/');
-  expect(html).toContain('S’ouvre dans un nouvel onglet');
+  expect(html).not.toContain('S’ouvre dans un nouvel onglet');
   expect(html.indexOf('Aki Mori')).toBeLessThan(html.indexOf('Akira Mori'));
   expect(html).not.toContain('data-slot="see-all"');
   const failed = render([catalogueExample()], { failed: true, cursor: 'current-source-window' });

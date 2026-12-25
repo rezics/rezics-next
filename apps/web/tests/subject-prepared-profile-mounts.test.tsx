@@ -235,8 +235,7 @@ test('Subject Album shows page facts before native Editions, retries its exact a
     reply = Response.json({ links: rows, next: null, freshness: { caught_up: true } });
     await mounted.click(m.music_context_next_page());
     expect(Array.from(window().querySelectorAll('a'), (link) => link.textContent)).toEqual(['Z vinyl', 'A digital']);
-    expect(window().querySelector('a')?.getAttribute('target')).toBe('_blank');
-    expect(window().textContent).toContain(m.album_tracks_return());
+    expect(window().querySelector('a')?.getAttribute('target')).toBeNull();
     expect(window().textContent).toContain(m.album_tracks_current());
     expect(editionButton(window(), m.music_context_next_page()).disabled).toBe(true);
     reply = Response.json(sparse);

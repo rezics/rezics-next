@@ -11,6 +11,8 @@ export const loadAlbumTracks = createServerFn({ method: 'GET', strict: false })
       id: input.id,
       context: input.context,
       ...(input.stream ? { stream: input.stream } : {}),
+      ...(input.expectedRevision === undefined ? {} : { expectedRevision: input.expectedRevision }),
+      ...(input.expectedDigest === undefined ? {} : { expectedDigest: input.expectedDigest }),
       ...(input.cursor ? { cursor: input.cursor } : {}),
     };
   })

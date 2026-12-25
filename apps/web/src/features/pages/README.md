@@ -431,8 +431,9 @@ integrated RecordingOverview verification, including its unsupported and release
 ### Cost
 
 - **Reads:** One installed `definitions.releases` operation for the Subject read's exact immutable release. The
-  existing Subject page read supplies facts, qualified values and disclosed relation targets. There are zero extra
-  Subject, performer, work, album, release, provider, playback or per-field reads.
+  existing Subject page read supplies facts, qualified values and disclosed relation targets. The separate
+  [music reader](../catalogue/album-track-reader/README.md) reads one bounded inverse page to show which
+  albums and editions list this recording. The player loads audio only on request.
 - **Rendering:** The reader visits only the current Subject statements whose property ids appear on the admitted
   Recording type. It retains no source registry, private state, historical snapshot or local continuation. An
   incomplete native relation window links to the ordinary Relations view without refill or cursor rewriting.

@@ -26,7 +26,12 @@ export const loadAlbumProfile = createServerFn({ method: 'GET', strict: false })
 export const loadAlbumEditions = createServerFn({ method: 'GET', strict: false })
   .validator((input: AlbumEditionAddress) => {
     if (!validAlbumEditionAddress(input)) throw new Error('Invalid album edition window');
-    return { id: input.id, context: input.context, ...(input.cursor ? { cursor: input.cursor } : {}) };
+    return {
+      id: input.id,
+      context: input.context,
+      ...(input.type ? { type: input.type } : {}),
+      ...(input.cursor ? { cursor: input.cursor } : {}),
+    };
   })
   .handler(async ({ data }): Promise<AlbumEditionRead> => {
     setResponseHeader('cache-control', 'private, no-store');

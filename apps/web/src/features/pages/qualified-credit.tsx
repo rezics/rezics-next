@@ -6,7 +6,6 @@ import { relationTargetHref } from './edition-work';
 import type { RowValue } from './overview';
 import { visibleCreditQualifier, type QualifiedNote } from '../../subject/qualified-relations';
 import { LanguageTag } from './values';
-import type { LinkProps } from './shared';
 
 /** Give screen readers the full qualifier name while keeping the visible credit compact. */
 function noteLabel(note: QualifiedNote) {
@@ -24,10 +23,6 @@ function noteLabel(note: QualifiedNote) {
   );
 }
 
-function ExactEditionLink(props: LinkProps) {
-  return <a {...props} target="_blank" rel="noopener noreferrer" />;
-}
-
 /** A wrapping current credit beside its subject cover; shadcn has no qualified-credit presentation. */
 export function QualifiedCredit({
   title,
@@ -40,7 +35,6 @@ export function QualifiedCredit({
   creditedSubject,
   creditRole,
   value,
-  openInNewTab = false,
   inspection,
 }: {
   title: string;
@@ -53,7 +47,6 @@ export function QualifiedCredit({
   creditedSubject?: string | undefined;
   creditRole?: string | undefined;
   value: RowValue;
-  openInNewTab?: boolean;
   inspection?: ReactNode;
 }) {
   // A linked role is an independent destination unless its link moved to the heading.
@@ -75,7 +68,7 @@ export function QualifiedCredit({
         {...(linkLabel ? { linkLabel } : {})}
         {...(titleLang ? { titleLang } : {})}
         href={href}
-        link={openInNewTab ? ExactEditionLink : value.link}
+        link={value.link}
         cover={{ ...cover, ...(value.ratio ? { ratio: value.ratio } : {}) }}
         essentialCredit={
           <>

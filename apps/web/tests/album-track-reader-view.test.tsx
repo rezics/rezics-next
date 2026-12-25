@@ -9,7 +9,7 @@ import {
   exampleArtist,
   exampleRecording,
 } from '../src/features/catalogue/album-track-reader/examples';
-import type { AlbumTrackRead, AlbumTrackTransport } from '../src/features/catalogue/album-track-reader/model';
+import type { AlbumTrackTransport } from '../src/features/catalogue/album-track-reader/model';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
@@ -98,7 +98,7 @@ test('native rows open one exact membership inspection and accepted navigation c
     }
     expect(new Set(rowButtons.map((button) => button.getAttribute('aria-label'))).size).toBe(3);
     const firstTitle = rowButtons[0]?.closest('li')?.querySelector('a');
-    expect(firstTitle?.target).toBe('_blank');
+    expect(firstTitle?.target).toBe('');
     expect(firstTitle?.href).toContain(initial.rows[0]!.summary!.id);
     const repeated = initial.rows.filter((row) => row.summary?.id === exampleRecording);
     expect(repeated.length).toBe(2);
@@ -128,20 +128,14 @@ test('native rows open one exact membership inspection and accepted navigation c
     expect(sourceGroup?.textContent).toContain('Unsupported calendar:');
     expect(sourceGroup?.textContent).not.toContain('source:unknownPosition');
     const target = inspection.querySelector<HTMLAnchorElement>(`a[href*="${exampleRecording}"]`)!;
-    expect(target.href).toBe(`https://site.example/en/subjects/${exampleRecording}/harbour`);
-    expect(target.target).toBe('_blank');
-    expect(target.rel).toBe('noopener');
-    const correction = inspection.querySelector<HTMLAnchorElement>(
-      `a[href*="${repeated[0]!.holder}"][href$="relation-edit"]`,
-    )!;
-    expect(correction.target).toBe('_blank');
-    expect(correction.rel).toBe('noopener');
-    const selectedText = mounted.host.textContent;
-    correction.focus();
-    correction.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-    window.dispatchEvent(new Event('focus'));
-    expect(document.activeElement).toBe(correction);
-    expect(mounted.host.textContent).toBe(selectedText);
+    const destination = new URL(target.href);
+    expect(destination.pathname).toBe(`/en/subjects/${exampleRecording}/harbour`);
+    expect(destination.searchParams.get('context')).toBe(exampleAddress.context);
+    expect(destination.searchParams.get('via')).toContain(repeated[0]!.statementId);
+    expect(target.target).toBe('');
+    const correction = inspection.querySelector<HTMLAnchorElement>('a[href*="/relation-edit"]')!;
+    expect(new URL(correction.href).searchParams.get('via')).toContain(repeated[0]!.statementId);
+    expect(correction.target).toBe('');
     await inspect(firstIndex);
     expect(mounted.host.querySelector('[data-slot="album-track-inspection"]')).toBeNull();
     expect(document.activeElement).toBe(firstOpener);
@@ -150,16 +144,9 @@ test('native rows open one exact membership inspection and accepted navigation c
     expect(inspection.closest('li')).toBe(secondOpener.closest('li'));
     expect(inspection.textContent).toContain('Disc 2');
     const artist = inspection.querySelector<HTMLAnchorElement>(`a[href*="${exampleArtist}"]`)!;
-    expect(artist.href).toBe(`https://site.example/en/subjects/${exampleArtist}/mara-lin`);
-    expect(artist.target).toBe('_blank');
-    expect(artist.rel).toBe('noopener');
-    expect(artist.textContent).toContain(m.catalogue_context_new_tab());
-    artist.focus();
-    artist.addEventListener('click', (event) => event.preventDefault(), { once: true });
-    artist.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
-    artist.blur();
-    window.dispatchEvent(new Event('focus'));
-    expect(document.activeElement).toBe(artist);
+    expect(new URL(artist.href).pathname).toBe(`/en/subjects/${exampleArtist}/mara-lin`);
+    expect(new URL(artist.href).searchParams.get('via')).toContain(repeated[1]!.statementId);
+    expect(artist.target).toBe('');
     expect(addresses).toEqual([]);
     expect(inspection.querySelector('[data-slot="resource-details"]')?.getAttribute('data-details-label')).toBe(
       m.catalogue_technical_details(),
@@ -167,10 +154,7 @@ test('native rows open one exact membership inspection and accepted navigation c
     expect(inspection.textContent).not.toContain(repeated[1]!.statementId);
     expect(repeated[0]!.statementId).not.toBe(repeated[1]!.statementId);
     const selectedTarget = inspection.querySelector<HTMLAnchorElement>(`a[href*="${exampleRecording}"]`)!;
-    selectedTarget.focus();
-    selectedTarget.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-    window.dispatchEvent(new Event('focus'));
-    expect(document.activeElement).toBe(selectedTarget);
+    expect(new URL(selectedTarget.href).searchParams.get('via')).toContain(repeated[1]!.statementId);
     await inspect(secondIndex);
     expect(document.activeElement).toBe(secondOpener);
     await mounted.click(m.work_parts_more());

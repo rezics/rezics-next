@@ -7,8 +7,8 @@ The actual Realm home (`src/community/realm-page.tsx`) mounts a publication shel
 not `TypeList`. Its existing full-catalogue handoff through `RealmCatalogueNavigation` remains Search-owned and is
 not replaced by another catalogue.
 
-Decision: disclosed work and creator destinations open in a new tab, preserving the original tab's exact native
-type/population/source, locale, cursor, focus and scroll window on return.
+Disclosed work and creator destinations use the page's link component. This preserves the current Realm,
+locale and any return address the source supplies.
 
 Decision: TypeList admission binds a native Search descriptor to the rendered composition node's configured type set,
 sort and effective page limit. A row outside that type set or a descriptor from another list makes the whole page
@@ -69,9 +69,8 @@ without comparison context uses only its admitted native facts. Explicit withhel
 fall back to those facts or invent a destination. These states guide disclosure without producing a repeated
 status line on every row. Read failures and their recovery stay with the list.
 
-Opening a public list heading or continuation from the catalogue directory stays in the current tab.
-On Back, restore the same admitted heading or continuation by its full address, including any cursor. A
-catalogue member opens separately and leaves the list mounted. Preserve modified clicks and target links.
+Open public list headings, continuations and members in the same tab. On Back, restore the same admitted
+heading or continuation by its full address, including any cursor. Preserve modified clicks.
 
 Home's private receiver owns personal state and action lifetimes. Its insertion point remains outside this public
 `TypeList`/`CoverList` metadata: a separately owned private overlay can receive only current disclosed work identities
