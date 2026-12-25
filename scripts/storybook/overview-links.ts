@@ -27,12 +27,16 @@ function keepToolbar(event: MouseEvent) {
     link.target === '_parent' &&
     link.closest('[data-catalogue-links]')
   ) {
-    // Storybook rewrites history.state when it mounts. Keep only the destination
-    // path, scoped to this tab and this directory visit.
+    // Storybook rewrites history.state. Scope this small return hint to the current tab and entry.
+    // The same destination can appear under multiple tasks.
     const key = returnKey(manager);
     if (key) {
       try {
-        sessionStorage.setItem(key, path);
+        const query = link
+          .closest('[data-catalogue-guide]')
+          ?.querySelector<HTMLInputElement>('[data-catalogue-filter]')?.value;
+        const occurrence = linksTo(path).indexOf(link);
+        sessionStorage.setItem(key, JSON.stringify({ path, occurrence, query }));
       } catch {
         // Storage can be disabled in embedded previews.
       }
@@ -46,23 +50,29 @@ function returnKey(manager: Window) {
   return key && 'rezics:catalogue:' + key;
 }
 
-export function restoreCatalogueLink(nav: HTMLElement | null) {
-  if (!nav || !window.frameElement) return;
+function linksTo(path: string) {
+  return Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-catalogue-links] a[href]')).filter(
+    (link) => new URL(link.href).searchParams.get('path') === path,
+  );
+}
+
+export function restoreCatalogueLink(guide: HTMLElement | null, filter?: (query: string) => void) {
+  if (!guide || !window.frameElement) return;
   const key = returnKey(window.parent);
   if (!key) return;
-  let target: string | null;
+  let saved;
   try {
-    target = sessionStorage.getItem(key);
+    saved = JSON.parse(sessionStorage.getItem(key) ?? 'null');
   } catch {
     return;
   }
-  if (!target) return;
-  for (const link of nav.querySelectorAll<HTMLAnchorElement>('a[href]')) {
-    if (new URL(link.href).searchParams.get('path') !== target) continue;
-    link.focus({ preventScroll: true });
-    link.scrollIntoView({ block: 'center' });
-    break;
-  }
+  if (typeof saved?.path !== 'string' || !Number.isInteger(saved.occurrence)) return;
+  const link = linksTo(saved.path)[saved.occurrence];
+  if (!link || !guide.contains(link)) return;
+  if (typeof saved.query === 'string' && saved.query) filter?.(saved.query);
+  if (link.closest('[hidden]')) return;
+  link.focus({ preventScroll: true });
+  link.scrollIntoView({ block: 'center' });
 }
 
 export function catalogueLinks() {

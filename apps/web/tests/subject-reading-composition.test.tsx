@@ -117,6 +117,11 @@ test('the Book overview offers review creation once, while retaining denied advi
   const guest = await renderPage(page, sources);
   expect(guest.querySelectorAll('[data-slot=book-write-review]')).toHaveLength(1);
   expect(guest.querySelector('[data-slot=review-list] [data-slot=community-entry]')).toBeNull();
+  // Anonymous review admission is independent of whether this work has a personal rating control.
+  const unrated = await renderPage(page);
+  const signIn = unrated.querySelectorAll('[data-slot=book-write-review]');
+  expect(signIn).toHaveLength(1);
+  expect(signIn[0]!.getAttribute('href')).toStartWith('/auth/sign-in?');
   review.entry.action = 'denied';
   const denied = await renderPage(page, sources);
   expect(denied.querySelector('[data-slot=book-write-review]')).toBeNull();
@@ -171,6 +176,11 @@ for (const domain of ['book', 'game', 'anime'] as const) {
       expect(issue.querySelector('button')?.textContent).toBe(m.subject_section_retry());
     }
     if (domain === 'book') {
+      const failedFeed = readingOverviewExample(domain, 'section-failure').page;
+      const independent = await renderPage(failedFeed, sources);
+      expect(independent.querySelector(publicScore)?.textContent).toContain(expectedScore);
+      expect(independent.querySelector('[data-slot="review-list"]')?.getAttribute('data-state')).toBe('unavailable');
+      expect(independent.querySelector('a[data-star-band], #write-review')).toBeNull();
       const empty = await renderPage(page, { ...sources, figure: { kind: 'absent' } });
       expect(
         empty.querySelector('[data-source="figure"], #work-ratings, [data-slot="work-rating-headline"]'),

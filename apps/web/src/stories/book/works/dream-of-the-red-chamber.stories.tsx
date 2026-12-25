@@ -292,7 +292,8 @@ export const CommunityReviewStars: Story = {
     await classicBookReady()(context);
     const canvas = within(context.canvasElement);
     const list = () => context.canvasElement.querySelector<HTMLElement>('[data-slot="review-list"]')!;
-    await expect(list().querySelector('[data-star-band]')).toBeNull();
+    const range = context.canvasElement.querySelector<HTMLAnchorElement>('a[data-star-band="7"]')!;
+    await expect(new URL(range.href).searchParams.get('stars')).toBe('7');
     await userEvent.click(context.canvasElement.querySelector<HTMLElement>('[data-slot="work-rating-headline"]')!);
     await atView(context, 'reviews');
     const band = (stars: number) => list().querySelector<HTMLElement>(`[data-star-band="${stars}"]`)!;

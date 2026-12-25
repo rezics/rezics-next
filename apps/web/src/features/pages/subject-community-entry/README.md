@@ -5,8 +5,9 @@
 Read the current visitor's Content threads for that Subject and place with the private filters and cursor.
 Validate the returned context and creation advice against the same request. Web's
 `CommunityList` passes each admitted node to `SubjectCommunityRegion` inside the existing Subject
-community, refresh and verification contexts. The shared adapter applies equally to work, character
-person and organization pages; it never infers a placement from a title, Semantic Context or Realm membership.
+community, refresh and verification contexts. For a Subject Overview or full Reviews it selects
+[ReviewSection](../review-section.tsx) across work, character, person and organization pages.
+The node's request identifies the place. Titles and Realm membership confer no access.
 
 ## Subject-wide community
 

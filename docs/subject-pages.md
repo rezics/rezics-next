@@ -447,9 +447,26 @@ offers retry for the same revision. Changing reader, selection, language or Cont
 
 ### Browse and narrow reviews
 
-On Overview and full Reviews, give the score distribution, counted themes and summary separate full-width
-rows in that order. On a phone, show two themes and let **Show more** reveal the others. Omit each
-absent row and its spacing independently.
+Use one [Review Section](../apps/web/src/features/pages/review-section.tsx) for any Subject type.
+Place `ReviewList` in the document. The [page binding](../apps/web/src/features/pages/README.md)
+uses the first review node for the work's score and invitation, and the requested node on continuation.
+A second list keeps its own rows and return address. Without a review list a work can still show
+[ratings](#scores-on-pages). Keep the personal vote with the Subject actions.
+
+Compare the [Game Overview](https://storybook.rezics.com/?path=/story/community-reviews-review-section--overview)
+and [full Book Reviews](https://storybook.rezics.com/?path=/story/community-reviews-review-section--page).
+Give the heading one admitted **Write a review** link. It opens the [composer](../apps/web/src/threads/README.md#writing-a-work-review)
+for that work and place, through sign-in for guests. Keep a denied action or failed advice by the list.
+A missing personal rating control leaves the invitation available. On Overview a failed review read leaves
+an independently published score readable.
+
+Give the score and distribution, counted themes and summary separate full-width rows in that order.
+On a phone, keep the standard score beside the ten bars. In a very narrow column let the complete
+axis wrap below the score to preserve the targets. Show two themes initially and let **Show more**
+reveal the others. Omit each absent row and its spacing independently. Place order and **Accounts I follow**
+where the results begin, after the summary. Switching back to all reviews keeps the focused control visible
+as the article returns. The private subset keeps an active theme removable and omits public theme counts.
+The public vote distribution stays the same.
 
 On full Reviews, use the header search for review text. Offer up to two leading themes on focus. A condition
 change there submits the current text in the same place and order from the first window. Keep active themes,
@@ -2831,6 +2848,12 @@ The compact headline uses the standard question's eligible Global figure. Show t
 maximum. A numeric score without stars needs a visible scale. Display the rating count and any exact
 review total independently. The initial Overview and Reviews reads request the bounded
 [review count](../services/kernel/src/content/README.md). An incomplete count supplies no total.
+Keep the published average and distribution together. On phones use one row of ten bars beside the
+standard score when they fit. The ticks mark upper bounds. The first covers 0–1 and the ninth covers
+8.5–9. Keep the exact range and vote count in the accessible label and show the selected range in Reviews.
+A bar finds reviews that cite a score in that range. Its height counts votes, including votes without
+a review. At wider sizes print the intervals, counts and shares. Custom questions keep their original scale.
+
 Compare Global with named Realm members side by side for the standard Work question. Show each score,
 scale and vote count together. Keep other questions separate with their own wording and native scale.
 A Realm visit selects its own admitted standard result when present. Global stays labeled Global,

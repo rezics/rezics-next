@@ -45,22 +45,36 @@ export function BookRatingAverage({
       )}
       className={cn(
         'inline-flex items-center tabular-nums',
-        single && compact ? 'gap-1.5' : single ? 'gap-1 sm:gap-2' : compact ? 'gap-2' : 'gap-3 sm:gap-[1.125rem]',
+        single && compact
+          ? 'gap-1.5'
+          : single
+            ? 'gap-1 sm:gap-2 @max-[23.5rem]/score:gap-0.5'
+            : compact
+              ? 'gap-2'
+              : 'gap-3 sm:gap-[1.125rem]',
       )}
     >
-      <Star aria-hidden className={cn('shrink-0 fill-current text-brand', compact ? 'size-4' : 'size-5 sm:size-7')} />
+      <Star
+        aria-hidden
+        className={cn(
+          'shrink-0 fill-current text-brand',
+          compact ? 'size-4' : 'size-5 sm:size-7 @max-xl/score:size-5 @max-[23.5rem]/score:size-4',
+        )}
+      />
       <strong
         className={cn(
           'font-semibold',
           single && compact
             ? 'text-lg tracking-tight sm:text-xl'
             : single
-              ? 'text-3xl leading-none tracking-tight whitespace-nowrap sm:text-5xl'
+              ? 'text-3xl leading-none tracking-tight whitespace-nowrap sm:text-5xl @max-xl/score:text-3xl @min-[20.5rem]/score:@max-[23.5rem]/score:text-[length:calc(25cqi_-_4rem)]'
               : !compact && 'font-work-title text-2xl sm:text-[1.875rem] sm:leading-[2.4375rem]',
         )}
       >
         {score}
-        <span className="ms-1 text-sm font-medium text-muted-foreground">/10</span>
+        <span className="ms-1 text-sm font-medium text-muted-foreground @max-xl/score:text-xs @max-[23.5rem]/score:ms-0.5">
+          /10
+        </span>
       </strong>
     </span>
   );

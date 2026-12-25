@@ -631,7 +631,6 @@ test('Book Overview preserves the admitted rating, reading action, synopsis and 
       locale: 'en',
       href: `/en/subjects/${subjectId}/the-little-prince/reviews`,
       paged: true,
-      previewLimit: 3,
     }),
   );
   for (const index of [0, 1, 2, 3, 4]) expect(full).toContain(`Admitted review ${index}`);

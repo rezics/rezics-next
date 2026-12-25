@@ -13,8 +13,8 @@ const { bookStarUnits } = await import('../src/features/pages/book-rating-stars'
 const { RatingControlView } = await import('../src/features/pages/rating-control');
 const { GLOBAL, QUESTION } = await import('../src/features/pages/subject-ratings');
 const { RatingControlContext, RatingsContext } = await import('../src/features/pages/subject-ratings-view');
-const { SubjectCommunityContext, SubjectCommunityRegion } =
-  await import('../src/features/pages/subject-community-view');
+const { ReviewSection } = await import('../src/features/pages/review-section');
+const { SubjectCommunityContext } = await import('../src/features/pages/subject-community-view');
 
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e01';
 const boardId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02';
@@ -80,17 +80,16 @@ function renderAuthoring(
               <BookRatingProvider subjectId={subjectId} locale="en" returnTo={returnTo}>
                 <ReadingDomainContext value="book">
                   <BookPersonalRating />
-                  <SubjectCommunityRegion
+                  <ReviewSection
                     id="reviews"
                     subject={{ id: subjectId, label: 'The Atlas of Borrowed Days' }}
                     locale="en"
-                    kind="review"
+                    placement="overview"
                     region={community.regions.review!}
                     href={returnTo + '/reviews'}
                     currentHref={returnTo}
                     authors={community.authors}
                     now={community.now}
-                    previewLimit={10}
                   />
                 </ReadingDomainContext>
               </BookRatingProvider>

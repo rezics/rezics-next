@@ -3,7 +3,44 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { X } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
+import { reviewFilterNavigation } from './followed-reviews';
+import { followReviewLink } from './subject-community-navigation';
+import type { CommunityWindow } from './subject-community-window';
 import type { CommunityRegion } from './subject-community';
+
+export function reviewThemesForWindow(visit: CommunityWindow) {
+  // Following replaces rows, not the public criteria. Omit public counts but keep the active theme removable.
+  const {
+    review,
+    publicRegion: region,
+    reading,
+    following,
+    updatingReading,
+    subject,
+    locale,
+    links,
+    router,
+    paged,
+  } = visit;
+  if (
+    !review ||
+    (following.active && !region.request?.reviewQuery?.reviewTagId) ||
+    !reading.available ||
+    updatingReading ||
+    region.state !== 'ready' ||
+    region.context.subjectId !== subject.id ||
+    !region.request
+  )
+    return null;
+  return (
+    <ReviewThemes
+      region={region}
+      locale={locale}
+      href={links.ordered(region.request.sort ?? 'active')}
+      follow={(event) => followReviewLink(router, !paged, event, reviewFilterNavigation(router))}
+    />
+  );
+}
 
 export function ReviewThemes({
   region,

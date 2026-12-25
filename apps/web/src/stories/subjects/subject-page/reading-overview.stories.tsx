@@ -19,9 +19,9 @@ import {
   type ReadingExampleDomain,
   type ReadingExampleState,
 } from '../../../kernel/fake/reading-overview';
-import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
+import { GameOverviewStory } from '../../support/game-overview-story';
 import { game, gameSummary, gameSparse } from '../../../kernel/fixtures/game-showcase';
-import { PageStory, PatternStory } from '../../page';
+import { PatternStory } from '../../page';
 
 function CompleteReadingPage({ domain, state }: { domain: ReadingExampleDomain; state: ReadingExampleState }) {
   const [fixture] = useState(() => readingOverviewExample(domain, state));
@@ -147,21 +147,8 @@ export const BookSparse: Story = example('book', 'sparse');
 export const BookSectionFailure: Story = example('book', 'section-failure');
 function gameVisit(sparse: boolean): Story {
   const id = sparse ? gameSparse.id : game.id;
-  const prepareFixture = () => prepareGameShowcase(sparse ? 'sparse' : 'small-community');
   return {
-    render: () => {
-      const locale = getLocale();
-      const path = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale).href;
-      return (
-        <PageStory
-          visitor="Signed Out"
-          credentialMode="anonymous"
-          path={path}
-          prepareFixture={prepareFixture}
-          ratingsFixture={sparse ? 'subject-ratings-empty' : 'subject-ratings-global'}
-        />
-      );
-    },
+    render: () => <GameOverviewStory sparse={sparse} />,
     play: async ({ canvasElement }) => {
       const canvas = within(canvasElement);
       await canvas.findByRole('heading', { level: 1, name: gameSummary(id, getLocale()).label.value });
