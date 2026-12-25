@@ -175,6 +175,8 @@ export const EditOneReply: StoryObj = {
     );
     await expect(canvasElement).not.toHaveTextContent('The rose was unique');
     await expect(first.getByRole('link')).not.toHaveAttribute('href', second.getAttribute('href'));
+    const more = (label: string) => label.startsWith(m.library_copy_more_actions());
+    await userEvent.click(first.getByRole('button', { name: more }));
     await userEvent.click(first.getByRole('button', { name: m.favorites_edit_note() }));
     const note = await first.findByRole('textbox', { name: m.favorites_private_note() });
     await expect(note).toHaveFocus();
@@ -200,6 +202,30 @@ export const EditOneReply: StoryObj = {
     await expect(unavailable).toHaveTextContent(changed);
     await expect(unavailable).not.toHaveTextContent('Mira Okabe');
     await expect(within(unavailable).queryByRole('link')).toBeNull();
+    await userEvent.click(within(unavailable).getByRole('button', { name: more }));
     await expect(within(unavailable).getByRole('button', { name: m.favorites_edit_note() })).toBeEnabled();
+  },
+};
+
+export const SelectSavedPosts: StoryObj = {
+  ...SavedItems,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const kind = await page.findByRole('combobox', { name: m.favorites_filter_kind() });
+    await userEvent.selectOptions(kind, 'post');
+    const reply = page.getByRole('link', { name: (name) => name.startsWith('Mira Okabe · ' + m.own_drafts_reply()) });
+    await expect(page.queryByRole('checkbox')).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: m.favorites_select() }));
+    await expect(page.getAllByRole('checkbox')).toHaveLength(2);
+    await userEvent.click(reply);
+    await expect(within(reply.closest('li')!).getByRole('checkbox')).toBeChecked();
+    await expect(page.getByRole('button', { name: m.favorites_copy_links({ count: 1 }) })).toBeVisible();
+    // A different filter must never carry a hidden post into the next copy or move.
+    await userEvent.selectOptions(kind, 'resource');
+    await expect(page.queryByRole('checkbox')).toBeNull();
+    await expect(page.queryByRole('button', { name: m.favorites_copy_links({ count: 1 }) })).toBeNull();
+    await userEvent.click(page.getByRole('button', { name: m.favorites_select() }));
+    await expect(page.queryByRole('checkbox', { checked: true })).toBeNull();
   },
 };

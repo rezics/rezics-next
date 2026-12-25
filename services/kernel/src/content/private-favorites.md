@@ -12,8 +12,19 @@ The Web address retains the sort and opaque continuation so Back can reopen the 
 visit. The server rechecks the reader, order and each source on return. An expired continuation offers a
 fresh first page. A saved discussion and a post in it remain separate destinations. Following the compact
 topic rows in the [December 12 directory review](../../../../ref/web/reference-structure.md#outside-references),
-lead with the destination and put private notes and actions underneath. Show the save date for a page or
+lead with the destination and keep the private note underneath. Show the save date for a page or
 discussion. Group date sorts by UTC save day within the page. Preserve manual rank even when neighboring dates differ.
+
+Keep the saved link’s audience beside its source. On a public link, label the note as private.
+More actions opens one row in place for visibility, notes, manual ordering and removal, subject to
+each grant. Keep the identity visible during the choice. Escape closes the actions and returns focus
+to the trigger. Close the note editor separately so a draft survives accidental dismissal.
+
+Select enters a page-local mode for copying links and moving entries to the top. Keep audiences visible
+and replace row actions with checkboxes. In this mode a normal press on a source also toggles selection.
+Keep both operations in page order. Copy only readable source URLs and show the eligible count if
+some selected rows have lost their sources. Never copy private notes or destinations. Cancel or change
+the page, filters or order to clear selection. A pending move retains its separate recovery controls.
 
 For an exact post, carry the current author, Post or Reply label, discussion title and original post time
 from Save link through Favorites and the visibility editor. A position in a sorted discussion only applies

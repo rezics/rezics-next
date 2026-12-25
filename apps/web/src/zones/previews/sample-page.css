@@ -18,8 +18,8 @@
 }
 
 #main-content:has([data-sample-zone='games']) {
-  --sample-page-light: #eaf0fa;
-  --sample-page-dark: #182339;
+  --sample-page-light: #f9fafc;
+  --sample-page-dark: #121820;
 }
 
 #main-content:has([data-sample-zone]) {
@@ -101,7 +101,7 @@
   padding-block: 0 clamp(2rem, 5cqi, 4.5rem);
 }
 
-.zone-sample :is([id^='entry-'], #platform-filter) {
+.zone-sample :is([id^='entry-'], :where(#platform-filter)) {
   scroll-margin-block-start: calc(var(--shell-header-height, 4rem) + 5rem);
 }
 

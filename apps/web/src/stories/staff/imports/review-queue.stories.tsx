@@ -373,7 +373,7 @@ export const NamedCurrentContext: Story = {
     const fixture = loaded.fixture as ReturnType<typeof providerQueueFixture>;
     const canvas = within(canvasElement);
     const label = pickText(fixture.editorial.labels, getLocale()).text;
-    await userEvent.click(canvas.getByRole('button', { name: 'Wikidata' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Wikidata' }));
     await expect(canvas.getByRole('button', { name: 'Wikidata' })).toHaveAttribute('aria-pressed', 'true');
     const search = canvas.getByRole('textbox', { name: m.provider_scope_search() });
     await userEvent.type(search, 'Book');
@@ -453,7 +453,7 @@ export const ResumeContext: Story = {
     const other = { ...fixture.editorial, id: '019a1b2c-3d4e-7000-8000-002000000001' };
     const cursor = 'opaque+/directory==';
     fixture.setDirectory([], cursor);
-    await userEvent.click(canvas.getByRole('button', { name: 'Wikidata' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Wikidata' }));
     await userEvent.type(canvas.getByRole('textbox', { name: m.provider_scope_search() }), 'Book{Enter}');
     const next = await canvas.findByRole('button', { name: m.setup_context_next() });
     fixture.setDirectory([other, fixture.editorial]);

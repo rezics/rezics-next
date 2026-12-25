@@ -74,7 +74,7 @@ import { locales } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
-import { FollowTargetControl } from '../library/follow-target-control';
+import { ZoneFollow } from './zone-follow';
 import { readingComponents, readingSections, ZoneReadingSections } from './reading-sections';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
@@ -203,7 +203,7 @@ export function ZoneShell({
                 <MapIcon aria-hidden className="size-4" />
                 <span className="hidden lg:inline">{m.atlas_entry_public()}</span>
               </a>
-              <FollowTargetControl targetId={zone.id} panelTarget={name} />
+              <ZoneFollow targetId={zone.id} panelTarget={name} />
               <ResourceMoreActions target={{ kind: 'zone', id: zone.id }} canonicalHref={home} shareTitle={name} />
             </>
           ) : null

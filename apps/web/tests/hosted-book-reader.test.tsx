@@ -1910,7 +1910,7 @@ test('a new native host incarnation can reopen the same address after pagehide w
 });
 
 test('Subject discovery keeps sparse continuation and a current publication link in the existing reader route', async () => {
-  const { readHostedDiscovery } = await import('../src/books/reader/discovery');
+  const { readHostedDiscovery, solePublication } = await import('../src/books/reader/discovery');
   const { HostedBookVisitView, hostedBookSubjectHref } = await import('../src/books/reader/route');
   const requests: Request[] = [];
   const controller = new AbortController();
@@ -1974,6 +1974,11 @@ test('Subject discovery keeps sparse continuation and a current publication link
     kind: 'publication' as const,
     threadId: ids.thread,
   };
+  const one = { ...page, items: [row], nextCursor: null };
+  expect(solePublication(one)).toEqual(row);
+  expect(solePublication({ ...one, nextCursor: illustrativeBookCursor })).toBeNull();
+  expect(solePublication(one, illustrativeBookCursor)).toBeNull();
+  expect(solePublication({ ...one, items: [{ ...row, sourceRevisionId: null }] })).toBeNull();
   const title = '<img src=x onerror=alert(1)> & The public opening';
   const populated: HostedDiscoveryPage = {
     ...page,
@@ -1983,6 +1988,7 @@ test('Subject discovery keeps sparse continuation and a current publication link
       { ...row, catalogueId: ids.part, title: '' },
     ],
   };
+  expect(solePublication({ ...populated, nextCursor: null })).toBeNull();
   response = populated;
   const continued = await read(illustrativeBookCursor);
   expect(continued).toEqual({ state: 'ready', value: populated });
@@ -2006,6 +2012,20 @@ test('Subject discovery keeps sparse continuation and a current publication link
       hostedBookSubjectHref(ids.post, locale, illustrativeBookCursor),
     );
   }
+  await render({
+    ...one,
+    items: [
+      { ...row, title },
+      { ...row, catalogueId: ids.nested, title, threadId: null },
+      { ...row, catalogueId: ids.part, sourceRevisionId: null },
+    ],
+  });
+  const alternatives = [...host.querySelectorAll('li a')];
+  expect(alternatives).toHaveLength(2);
+  expect(alternatives[0]?.textContent).toContain(m.book_reader_publication_discussion());
+  expect(alternatives[1]?.textContent).toContain(m.book_reader_publication_manuscript());
+  expect(host.querySelector('li:last-child')?.textContent).toContain(m.book_reader_step_unavailable());
+
   await render(continued.value, 'en', illustrativeBookCursor);
   const chapterLink = new URL(host.querySelector<HTMLAnchorElement>('[data-book-catalogue]')!.href);
   expect(chapterLink.pathname).toBe(`/en/books/${ids.catalogue}/read`);

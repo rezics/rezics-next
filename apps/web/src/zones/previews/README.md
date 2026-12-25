@@ -12,6 +12,11 @@ and links to the full sample route. Software uses a paged grid with two columns 
 wide containers, and at most three rows. Its ranked and collection tabs keep their selection and page in
 independent URL parameters.
 
+Games opens the featured game, daily pick and ranked or listed games as local editorial reads.
+The authored collection remains available from the game. A catalogue return restores its filters,
+page and focused row only when that window includes the game. A home return restores the selected
+slide or exact shelf item. These fixtures grant no access to configured Zone Subjects.
+
 The Zone name returns to the localized preview home. A local shelf visit carries the supported home
 selections and its return anchor through filtering, clearing and paging. Back to home focuses that
 shelf. Catalogue keywords, sort and paging stay in the catalogue. Cross-Zone links use only the

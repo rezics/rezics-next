@@ -79,6 +79,17 @@ export function prepareTideArchive() {
   };
 }
 
+let publicationChoices: { subject: string } | undefined;
+export function preparePublicationChoices(subject: string) {
+  const visit = { subject };
+  publicationChoices = visit;
+  const release = subject === bookSeries.id ? prepareTideArchive() : undefined;
+  return () => {
+    release?.();
+    if (publicationChoices === visit) publicationChoices = undefined;
+  };
+}
+
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 
 type Catalogue = {
@@ -368,6 +379,12 @@ const discovery: NonNullable<FakeRoute['story']> = async ({ match, request }) =>
     };
   }
   if (!subjectId || (!isBookShowcase(subjectId) && !isClassicBookSubject(subjectId))) return;
+  if (publicationChoices?.subject === bookSeries.id && subjectId === bookSeries.id) {
+    const items = catalogues
+      .filter((row) => row.series.kind === 'tide' && row.volume)
+      .map((row) => ({ ...revisionFor(row, request), threadId: row.threadId }));
+    return { status: 200, subjectId, items, nextCursor: null };
+  }
   const catalogue = catalogueBySubject.get(subjectId);
   const items: HostedDiscoveryPage['items'] =
     catalogue && (catalogue.series.kind !== 'tide' || tideVisit)
@@ -516,6 +533,16 @@ const readCheckpoint: NonNullable<FakeRoute['story']> = async ({ request }) => {
 };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects/previews',
+    story: ({ request }) => {
+      const original = new URL(request.url).searchParams.get('ids');
+      if (!original || publicationChoices?.subject !== original) return;
+      const summary = bookSummary(original, language(request));
+      return { status: 200, previews: [{ original, summary, artwork: [] }] };
+    },
+  },
   { method: 'GET', path: '/v1/libraryHostedReading/metadata', story: readCheckpoint },
   { method: 'GET', path: /^\/v1\/subjects\/([^/]+)\/hostedCatalogues$/, story: discovery },
   {

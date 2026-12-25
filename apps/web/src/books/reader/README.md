@@ -12,9 +12,11 @@ The Web host composes the native source, route, document view and Library checkp
 
 Decision: mount the retained reader at the localized `/books/$id/read` route; resolve URL release/occurrence selections
 through native public catalogue disclosure and the prepared session, retain bounded return coordinates in links,
-and reread on browser return. The current literary Subject view links to the same route's bounded Subject catalogue
-view. The reader uses Library's native hosted-reading checkpoint with explicit save/resume/clear and block-level
-positions; no automatic write or ordinary Progress conversion occurs. Hosts use the declared `books/reader/route.tsx`
+and reread on browser return. On the public work, Continue reading opens the exact available checkpoint.
+Read opens the first disclosed root chapter when possible. For a nested start or multiple publications it
+opens the work’s inline Contents. The standalone Subject discovery link also serves reading schedules.
+The reader uses Library's native hosted-reading checkpoint with explicit save, resume, clear and block-level
+positions. Opening a book leaves Library and Progress unchanged. Hosts use the declared `books/reader/route.tsx`
 composition entry.
 
 The entry's `hostedBookNavigationForRouter` owns the revealed outline, bounded chooser/focus visit and subscriptions.
@@ -173,11 +175,25 @@ anonymous reads and a different account always retain the refresh. Navigation an
 The default catalogue visit is the current public publication's root contents. The standalone publication chooser uses
 the same route with `view=catalogues` and the Subject ID in the path. It calls the generated
 `subjects({id}).hostedCatalogues.get` once with `includeTitle=1`, `limit=20` and the original optional opaque cursor
-on initial, continuation and Retry reads. The subject chooser links back to the current work without a selection read
-or additional initial request. Published choices are full-width touch rows. Empty and sparse windows retain More
-when supplied. Previous uses retained predecessor evidence, First page restarts the current Subject chooser, and Retry
-rereads the same URL. Each row opens its disclosed publication and retains `subject` and the independent chooser return descriptor in subsequent exact
-chapter and contents links. `readHostedBookVisit` prepares the native Web
+on initial, continuation and Retry reads.
+
+When the first page contains exactly one publication with a source revision and no continuation, the
+installed route replaces discovery with that release’s root Contents. The destination rechecks access.
+It retains the first discovery window for Book discussion. Exit takes the admitted work return or the
+localized Subject ID route, which resolves the current public slug. This keeps an unnecessary chooser out
+of Back history. Existing chapter, language, saved passage and earlier release links bypass discovery.
+
+A later page or a page with a continuation can never establish a sole publication. Keep every choice in
+source order, even for repeated titles. The standalone chooser makes one independent Subject preview
+lookup for the work name and cover. Its failure leaves the links usable. The cover identifies the work
+above the list. Discovery supplies no individual publication artwork. Distinguish discussion and
+manuscript origins when both occur. Number ambiguous titles within the page. A missing source revision
+cannot open a readable publication. Empty and sparse windows retain More when supplied. Previous uses
+retained predecessor evidence, First page restarts the current Subject chooser, and Retry rereads the same URL.
+Each choice retains `subject` and the discovery window in subsequent exact chapter and contents links.
+A keyboard return focuses the selected publication even when the shell first focuses main.
+
+`readHostedBookVisit` prepares the native Web
 session, reads the current publication with the installed generated catalogue operation, resolves any frozen
 release and selected occurrence, and produces `NativeHostedBookAdmission` for this visit. An omitted or empty
 catalogue title uses the localized Book title; it does not refuse an otherwise readable chapter. Credentials never enter URLs or
@@ -502,7 +518,7 @@ retains the cursor of its original native page, even when a batch spans two page
 | -------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1        | Find a chapter in `BookOutlineView` at `/books/$id/read`                                      | Keep the reader's selected occurrence, local windows, exact continuation and requester focus. [Hosted Book Reader stories](../../stories/book/reader/hosted-book-reader.stories.tsx) use the same reader.                                                                                                                                                                                                       |
 | 1        | Browse Web chapters or expand Chapters under a published volume using `HostedSubjectContents` | `BookContentsFormats` routes Book, BookSeries and Manga to this component. Literary and Manga volume rows also reach it through `VolumeContents`. Each request reads up to 20 rows for batches of eight. Depth stays bounded at 16. [The Meridian Register](../../stories/book/works/the-meridian-register.stories.tsx) covers a 1,000-chapter series, an inline published volume and its standalone Book page. |
-| 2        | Choose a hosted publication from the reader route or inline on a Subject                      | [BookPublicationsList](book-publications-list.tsx) renders both discovery windows in source order. The reader route supplies canonical links and an exact chooser return. Inline choices expose their pressed state and load one root branch. A sole publication on an exhaustive first page opens inline automatically. Empty and sparse discovery windows still follow the supplied cursor.                   |
+| 2        | Choose a hosted publication from the reader route or inline on a Subject                      | [BookPublicationsList](book-publications-list.tsx) renders both discovery windows in source order. The reader route supplies canonical links and an exact chooser return. Inline choices expose their pressed state and load one root branch. A sole publication on an exhaustive first page opens Contents automatically in either host. Empty and sparse discovery windows still follow the supplied cursor.                   |
 | Retain   | Select a chapter language or reopen a saved position                                          | The reader's bounded language selector and exact Library checkpoint own separate actions. Changing language mints an exact body address. Resuming uses the saved publication, occurrence, body and private block position.                                                                                                                                                                                      |
 | Retain   | Discover a bibliographic edition or open a purchased fixed document                           | The [literary catalogue](../../features/catalogue/literary-reader/README.md) owns semantic Editions windows and comparison. [ContentEditionReader](../../content-editions/edition-view.tsx) serves the exact protected document and Commerce return from `/editions/$id`. Its [Storybook states](../../stories/content/editions/content-edition.stories.tsx) use the same reader.                               |
 
@@ -680,8 +696,8 @@ fresh native discovery read. The marker also distinguishes an admitted first-pag
 Chooser memory survives selecting a publication and returning within the Book route, but session/viewer, locale,
 Subject replacement, pagehide or leaving that route retires it and pending focus. No catalogue rows, bodies or
 private reading positions enter the descriptor or history. The chooser records coordinates only after a visit commits,
-so a cancelled navigation preserves the last admitted window. One discovery request per explicit page, Retry or return;
-no prefetch, refill, point reads or catalogue scan. Keyboard traversal focuses the admitted chooser heading; return
+so a cancelled navigation preserves the last admitted window. Each explicit page, Retry or return uses one
+discovery request without prefetch, refill, per-publication reads or catalogue scan. Keyboard traversal focuses the admitted chooser heading; return
 focuses the selected publication when present, otherwise the heading. Pointer traversal does not move focus.
 
 The outline retains occurrence-keyed branch expansion independently of the center chapter. Each visible expanded
@@ -707,7 +723,8 @@ it does not drive append or expansion. Failed/withheld admission, chooser entry,
 viewer/credential replacement, pagehide and departure discard all branches, pending reads and focus. A same-address
 admission refresh starts a fresh outline. Late completions cannot populate a replacement owner.
 
-Each catalogue host observation makes at most three native operations; Subject discovery makes one. Each source
+Each catalogue host observation makes at most three native operations. Subject discovery makes one, with a
+separate optional work preview for the mounted chooser. Each source
 observation makes at most 32: chapter `7 + ancestors + changedRelease`, contents
 `5 + parentProbe + ancestors + selectedResolves`. Each operation retains Content's own bounds: at most 40 consumer
 rows per source page (native maximum 20), 24 ancestors and two neighbours. Body bytes are at most 2 MiB per
