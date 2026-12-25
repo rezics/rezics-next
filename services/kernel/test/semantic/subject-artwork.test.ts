@@ -43,6 +43,21 @@ test('artwork keeps the cover separate, excludes spoilers and reserves space for
     'gallery',
   ]);
   expect(choices.map(({ media }) => media)).toEqual(['face', 'ordinary', '0', 'face', 'wide', '1', '2']);
+  const late = image('lantern', 'gallery');
+  late.id = 'last-statement';
+  const long = [...input, late];
+  const pinned = artworkChoices(bundledRelease, 'schema:Book', long, { statement: late.id });
+  expect(pinned[0]?.media).toBe('lantern');
+  expect(pinned.length).toBeLessThanOrEqual(7);
+  expect(artworkChoices(bundledRelease, 'schema:Book', long, { media: 'lantern' }).map((item) => item.id)).toEqual([
+    late.id,
+  ]);
+  expect(
+    artworkChoices(bundledRelease, 'schema:Book', long, { statement: spoiler.id }).some(
+      (item) => item.id === spoiler.id,
+    ),
+  ).toBeFalse();
+  expect(artworkChoices(bundledRelease, 'schema:Book', long, { media: 'spoiler' })).toEqual([]);
   const intentional = image('new', 'cover');
   expect(coverChoice([...input, intentional])).toBe(intentional);
 });
@@ -71,6 +86,7 @@ test('only selected Subject images can be reused in cited role proposals, and wi
       expect(previews).toHaveLength(1);
       return previews[0];
     };
+    expect((await f.editorRequest(uri + ',' + id + '&artworkStatement=' + candidate)).status).toBe(400);
     const path = '/v1/subjects/' + id + '/candidates';
     const other = await f.create('rezics:CreativeAsset');
     const gallery = { ...part('rezics:galleryImage', media), references: statement.references };
@@ -97,6 +113,8 @@ test('only selected Subject images can be reused in cited role proposals, and wi
       { role: 'cover', cover: before.summary.cover },
     ]);
     expect((await f.takeDown(record, 'cover')).status).toBe(200);
+    const exact = await f.editorRequest(uri + '&artworkStatement=' + candidate);
+    expect((await exact.json()).previews[0].artwork).toEqual([]);
     const after = await read();
     expect(after.summary.cover).toBeNull();
     expect(after.artwork).toEqual([]);

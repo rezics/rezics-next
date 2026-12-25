@@ -1812,7 +1812,12 @@ key for a visible redirect. Missing or withheld Subjects are omitted. It uses th
 summary access checks and final revision verification. Only the preview read additionally looks up
 the optional gallery slot. It omits deprecated, hidden, spoiler-bearing and unavailable artwork.
 Distinct roles get one choice first, then alternatives fill the seven-image bound. Each disclosed
-choice passes candidate-source and exact media-source fences on the summary snapshot. Native
+choice passes candidate-source and exact media-source fences on the summary snapshot.
+For one Subject, optional `artworkStatement` reserves a slot for an existing Global selection by
+statement UUID. Even a missing selection leaves only six regular slots. The same checks apply
+before the image is shown. A proposal checks its media value against the full set of eligible
+selections on that Subject before bounding the roles to verify. A value in a proposal never
+supplies a new candidate source or media lookup key. Native
 dimensions, variants, credits and focus are projected with the selected crop. The response is
 private and uncached. It carries neither variant URLs nor reusable permission.
 

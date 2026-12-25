@@ -1326,6 +1326,7 @@ function subjectRoutes(
         query: t.Object(
           {
             ids: t.String({ minLength: 36, maxLength: 37 * previewSubjectsLimit - 1 }),
+            artworkStatement: t.Optional(t.String({ format: 'uuid' })),
           },
           { additionalProperties: false },
         ),
@@ -1375,6 +1376,8 @@ function subjectRoutes(
       async ({ query, admission, job, actor, set, request }) => {
         set.headers['cache-control'] = 'private, no-store';
         const ids = query.ids.split(',');
+        if (query.artworkStatement && ids.length !== 1)
+          throw new ProblemError('invalid_request', { errors: [{ pointer: '/ids', code: 'invalid_format' }] });
         if (
           ids.length > previewSubjectsLimit ||
           ids.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))
@@ -1386,7 +1389,11 @@ function subjectRoutes(
           const read = await readCurrentSubjectSummaries(
             { pool, access: access(), actor, routeKey, deadline: job.deadline },
             ids.filter((id) => routeOf(id) !== null),
-            { languages, artwork },
+            {
+              languages,
+              artwork,
+              ...(query.artworkStatement ? { artworkTarget: { statement: query.artworkStatement } } : {}),
+            },
           );
           await read.verify();
           requireLiveJob(job);
@@ -1947,10 +1954,11 @@ function subjectRoutes(
               const selectedArtwork = new Set<string>();
               if (isArtworkProperty(property)) {
                 const artwork = new Map<string, SubjectPreviewDetails>();
+                const media = (body.statement as { value?: { content?: unknown } }).value?.content;
                 const read = await readCurrentSubjectSummaries(
                   { pool, access: access(), actor, routeKey, deadline: job.deadline },
                   [params.id],
-                  { artwork },
+                  { artwork, ...(typeof media === 'string' ? { artworkTarget: { media } } : {}) },
                 );
                 await read.verify();
                 for (const choice of artwork.get(params.id)?.artwork ?? []) selectedArtwork.add(choice.cover.media);

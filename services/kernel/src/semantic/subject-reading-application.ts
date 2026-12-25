@@ -1,4 +1,10 @@
-import { artworkChoices, coverChoice, previewSubjectsLimit, type SubjectPreviewDetails } from './subject-artwork.ts';
+import {
+  artworkChoices,
+  coverChoice,
+  previewSubjectsLimit,
+  type SubjectPreviewDetails,
+  type ArtworkTarget,
+} from './subject-artwork.ts';
 import { isDeepStrictEqual } from 'node:util';
 import { readSummaryWitness, summaryPositionRegion } from './summary-currentness.ts';
 import type { AccessWorkAccounting } from '../access/work.ts';
@@ -291,6 +297,7 @@ export type DisplaySummary = SubjectSummary & { date?: string };
 export type SummaryReadOptions = {
   /** Explicit opt-in for the bounded preview reader only. Keys are admitted terminal identities. */
   artwork?: Map<string, SubjectPreviewDetails>;
+  artworkTarget?: ArtworkTarget;
   languages?: readonly string[];
   publicationDateFor?: ReadonlySet<string>;
   /** Internal Discovery composition, called only on the successful anonymous Summary snapshot. */
@@ -607,7 +614,7 @@ async function readSubjectSummaries(
   ports: SubjectReadingPorts,
   deps: SummaryDependencies | SummaryReaderDependencies,
   ids: readonly string[],
-  { languages = [], publicationDateFor, observeBookSummaries, artwork }: SummaryReadOptions = {},
+  { languages = [], publicationDateFor, observeBookSummaries, artwork, artworkTarget }: SummaryReadOptions = {},
 ): Promise<Map<string, DisplaySummary | null>> {
   return readSummaryBatch(
     ports,
@@ -622,6 +629,7 @@ async function readSubjectSummaries(
     undefined,
     undefined,
     artwork,
+    artworkTarget,
   );
 }
 
@@ -873,6 +881,7 @@ async function readSummaryBatch(
   bookPage?: BookPageSelection,
   observeBookPublication?: ObserveBookPublication,
   artwork?: Map<string, SubjectPreviewDetails>,
+  artworkTarget?: ArtworkTarget,
 ): Promise<Map<string, DisplaySummary | null>> {
   if (!(deps.routeKey instanceof Uint8Array) || deps.routeKey.byteLength < 32)
     throw new TypeError('Subject summaries require the server route key');
@@ -962,6 +971,7 @@ async function readSummaryBatch(
             bookOpening ? bookPage : undefined,
             observeBookPublication,
             artwork,
+            artworkTarget,
           );
           if (observeBookSummaries && bookOpening) {
             const allowed = new Set(
@@ -1000,6 +1010,7 @@ async function projectSummaries(
   bookPage?: BookPageSelection,
   observeBookPublication?: ObserveBookPublication,
   artwork?: Map<string, SubjectPreviewDetails>,
+  artworkTarget?: ArtworkTarget,
 ): Promise<Map<string, DisplaySummary | null>> {
   const deps = storage;
   const results = new Map<string, DisplaySummary | null>(ids.map((id) => [id, null]));
@@ -1127,11 +1138,11 @@ async function projectSummaries(
     const media = row ? image(row) : null;
     if (media) covers.set(id, media);
   }
-  // Read artwork on the same authorised snapshot and through the very same Content
-  // lifecycle as the cover. Neither a client-selected media UUID nor a URL is an input.
+  // The target narrows current Global choices. Only values read from those choices
+  // enter the cover lifecycle and candidate-source checks on this same authorised snapshot.
   const selections = artwork
     ? displayed.flatMap((row) =>
-        artworkChoices(deps.release, row.type, row.choices).map((choice) => ({
+        artworkChoices(deps.release, row.type, row.choices, artworkTarget).map((choice) => ({
           ...choice,
           route: routeOf(row.id)!,
           subject_id: row.id,

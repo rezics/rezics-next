@@ -25,7 +25,7 @@ type State = Awaited<ReturnType<typeof statesRead.run>>[number];
 export async function readCurrentSubjectSummaries(
   deps: SummaryReaderDependencies,
   originals: readonly string[],
-  options: Pick<SummaryReadOptions, 'languages' | 'artwork'> = {},
+  options: Pick<SummaryReadOptions, 'languages' | 'artwork' | 'artworkTarget'> = {},
 ): Promise<{ summaries: Map<string, SubjectSummary | null>; verify(): Promise<void> }> {
   if (originals.length > 100) throw new RangeError('Current subject summaries accept at most 100 originals');
   const ids = [...new Set(originals)];
