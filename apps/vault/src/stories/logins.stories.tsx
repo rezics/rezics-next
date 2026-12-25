@@ -40,6 +40,42 @@ export const AllLogins: Story = {
   args: { scenario: 'loginLibrary', page: 'logins' },
 };
 
+export const IncompleteLogins: Story = {
+  name: 'Check missing website login details',
+  args: { page: 'logins', scenario: 'similar', fillPlatform: 'desktop' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Incomplete logins (2)' }));
+    await expect(canvas.getByRole('button', { name: /Needs a username and a password/ })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: /Needs a password/ })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: /client-deliveries/ })).toBeNull();
+  },
+};
+
+export const RepairAddress: Story = {
+  name: 'Add an HTTPS address and return to the remaining logins',
+  args: { ...AllLogins.args, fillPlatform: 'desktop' },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Incomplete logins (3)' }));
+    await expect(canvas.queryByRole('button', { name: /Meeting room|Reading list|book-club/ })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: /Studio printer.*Needs an HTTPS address/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Edit' }));
+    const editor = within(await body.findByRole('dialog'));
+    const address = editor.getByLabelText('Website or host');
+    await userEvent.type(address, 'print.example.invalid');
+    await expect(editor.getByText(/Needs an HTTPS address for website filling/)).toBeInTheDocument();
+    await userEvent.clear(address);
+    await userEvent.type(address, 'https://print.example.invalid:8443/login');
+    await expect(editor.getByText('https://print.example.invalid:8443')).toBeInTheDocument();
+    await userEvent.click(editor.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(canvas.getByText('Website logins allowed')).toBeVisible());
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to logins' }));
+    await expect(canvas.getByRole('button', { name: 'Incomplete logins (2)' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas.queryByRole('button', { name: /Studio printer/ })).toBeNull();
+    await expect(canvas.getAllByRole('button', { name: /GitHub/ })).toHaveLength(2);
+  },
+};
+
 export const FindAccount: Story = {
   name: 'Same service in three vaults',
   args: AllLogins.args,

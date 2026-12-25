@@ -27,6 +27,11 @@ Search all readable vaults together by title, username, host, vault or folder. C
 a host and a team name. The list includes Login, Password and Website items, even without a URL.
 It uses local summaries and excludes secrets, notes, URL paths and query parameters.
 
+Choose **Incomplete logins** when available to find Login items missing a full HTTPS
+address, username or password. Combine the filter with search. Open one item and choose
+**Edit** to [complete a saved login](AUTOFILL.md#complete-a-saved-login). A manual-only
+entry can stay incomplete. Vault checks local fields without contacting any website.
+
 Open a result to check its vault and readers. Editing stays in that vault. Read-only items have no edit
 action. Use **Back to logins** to keep your search or **All items** to browse that vault.
 **New item** starts with Login selected. Review where the new item will be stored and who can read it.

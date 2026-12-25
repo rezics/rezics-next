@@ -1,6 +1,6 @@
 import type { Entry, State } from '@rezics/vault';
 import { group, itemAudience, writable } from './model';
-import { origin } from './site-origin';
+import { loginFields, origin } from './site-origin';
 import { blocked } from './site-exceptions';
 import { folderPath } from './folders';
 
@@ -38,16 +38,11 @@ function siteEntries(state: State, site: string, deleted: boolean) {
         current.invalid
       )
         return [];
-      const { kind, title, username, url, folder } = current.value;
-      // Trash summaries retain the visible account metadata but never promise a recoverable secret.
-      if (
-        kind !== 'login' ||
-        typeof username !== 'string' ||
-        !username ||
-        (!deleted && !current.hasSecret) ||
-        origin(url) !== site
-      )
-        return [];
+      const { kind, title, url, folder } = current.value;
+      if (kind !== 'login') return [];
+      // A trash summary can identify an account without a recoverable password.
+      const { username, hasSecret, site: address } = loginFields(url, current.value.username, current.hasSecret);
+      if (!username || (!deleted && !hasSecret) || address !== site) return [];
       const path = folderPath(groups, folder)
         .map((row) => row.value.title)
         .join(' / ');

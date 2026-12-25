@@ -278,7 +278,7 @@ function Choose({
                   ? 'Sync Vault to check for saved logins.'
                   : 'Create a vault to save a login for this site.'
                 : create
-                  ? 'No matching login. Add one or check for conflicting versions.'
+                  ? 'No matching login. Check Logins for missing details or conflicts before adding another.'
                   : state.delegation
                     ? 'No matching login. Open your own profile to add one.'
                     : 'No writable vaults. Create one to save a login.'}

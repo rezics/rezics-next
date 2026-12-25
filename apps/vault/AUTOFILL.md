@@ -55,6 +55,22 @@ Take the time you need to store both codes. Setup does not extend the two-minute
 it expires, finish setup, return to the login page and open Vault from the toolbar again.
 Locking or switching away from the original profile also ends the request.
 
+## Complete a saved login
+
+If Vault shows no matching login, check **Logins** before adding another. Choose **Incomplete
+logins** to review missing details across your vaults. Search by title, username or vault.
+
+1. Open the entry. Check its vault and who can read it. **Edit** requires write access.
+2. Enter only the missing details. Use the full sign-in address, such as
+   `https://mail.example.invalid:8443/login`. Check the exact HTTPS origin above **Save**.
+   A bare host can be saved for manual use. Vault never assumes which site owns the account.
+3. Choose **Save**. **Back to logins** keeps the search and filter. Completed entries leave
+   the filtered list. Choose **Incomplete logins** again to switch off the filter.
+
+This review checks field presence and address format. It skips conflicts and the separate
+Password and Website item types. A complete login can still be blocked or have an outdated
+password. A website request always needs a separate review and confirmation.
+
 ## Save a login from a site
 
 Open Vault from the website with the toolbar action or shortcut. Choose **Add login for this site**.
