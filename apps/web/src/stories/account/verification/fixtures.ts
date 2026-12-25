@@ -1,3 +1,4 @@
+import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { FakeRoute } from '../../../kernel/fake-modules';
 import type { AgentVerificationRequest } from '../../../account-verification/transport';
 
@@ -30,21 +31,27 @@ type Scenario =
   | 'unavailable'
   | 'approving'
   | 'approved'
+  | 'other-entry'
+  | 'retry-profile'
+  | 'applicant'
   | 'verified'
   | 'rejected'
   | 'lost-response';
 let scenario: Scenario | undefined;
 let current = request;
 let decided = false;
+let profileFailed = false;
+const applicant = () => scenario === 'applicant' || scenario === 'other-entry' || scenario === 'retry-profile';
 export const attempts: { key: string | null; path: string; body: unknown }[] = [];
 export function selectVerificationStory(value: Scenario) {
   scenario = value;
+  profileFailed = false;
   current = {
     ...request,
     state:
       value === 'approving' || value === 'approved' || value === 'rejected'
         ? value
-        : value === 'verified'
+        : value === 'verified' || applicant()
           ? 'approved'
           : 'pending',
     reason: value === 'rejected' ? 'The independently contacted publisher could not confirm representation.' : null,
@@ -86,7 +93,54 @@ const operations = [
   'verification_request.approve',
   'verification_request.reject',
 ];
+function publicAccount() {
+  const verified = scenario === 'verified' || scenario === 'other-entry' || scenario === 'retry-profile';
+  const id = scenario === 'other-entry' ? '0192f3a0-6c1e-7b2a-9d4e-000200000002' : subjectId;
+  return { ...account, verified, subject: verified ? { id, label: account.displayName, type: 'schema:Person' } : null };
+}
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/pages:read',
+    story: async ({ request }) => {
+      if (!applicant()) return;
+      const { target } = (await request.clone().json()) as { target?: { account?: string; view?: string } };
+      if (target?.account !== account.handle || target.view) return;
+      const profile = publicAccount();
+      const document = {
+        root: { props: {} },
+        content: [{ type: 'AccountIdentity', props: { id: 'identity' } }],
+      } as CompositionDocument;
+      const subject = profile.subject?.id ?? null;
+      const plan = planReads(platformRegistry, document, {
+        account: { id: accountId, handle: account.handle },
+        subject,
+      });
+      return {
+        status: 200,
+        account: accountId,
+        subject,
+        document,
+        reads: { [plan.nodes.identity!]: { status: 200, body: { accounts: [profile], next: null } } },
+      };
+    },
+  },
+  {
+    method: 'POST',
+    path: '/v1/viewerActions',
+    story: async ({ request }) => {
+      if (!applicant()) return;
+      const body = (await request.clone().json()) as { resources?: { type: string; id: string }[] };
+      const target = body.resources?.[0];
+      if (body.resources?.length !== 1 || target?.type !== 'access.account' || target.id !== accountId) return;
+      return {
+        status: 200,
+        resources: [
+          { ...target, viewerActions: [{ action: 'account:read', operations: ['account.read_verification_request'] }] },
+        ],
+      };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/openapi.json',
@@ -97,7 +151,10 @@ export const routes: FakeRoute[] = [
             openapi: '3.1.0',
             info: { title: 'Story', version: '1' },
             paths: Object.fromEntries(
-              operations.map((operationId, index) => [
+              (applicant()
+                ? operations.filter((id) => id.startsWith('account.') && id !== 'account.revoke_verification')
+                : operations
+              ).map((operationId, index) => [
                 `/story/${index}`,
                 { get: { operationId, 'x-exposure': 'gate:agent_verification' } },
               ]),
@@ -141,17 +198,11 @@ export const routes: FakeRoute[] = [
       if (!scenario) return;
       const query = new URL(incoming.url).searchParams;
       if (!query.get('ids')?.includes(accountId) && query.get('handle') !== 'mira') return;
-      return {
-        status: 200,
-        accounts: [
-          {
-            ...account,
-            verified: scenario === 'verified',
-            subject: scenario === 'verified' ? { id: subjectId, label: 'Mira Okabe', type: 'schema:Person' } : null,
-          },
-        ],
-        next: null,
-      };
+      if (scenario === 'retry-profile' && query.has('handle') && !profileFailed) {
+        profileFailed = true;
+        return { status: 503, code: 'partition_unavailable' };
+      }
+      return { status: 200, accounts: [publicAccount()], next: null };
     },
   },
   {

@@ -59,8 +59,10 @@ export function ApplicationEvidence({ request }: { request: AgentVerificationReq
     <details key={request.id} className="group space-y-3">
       <NativeDisclosureSummary className="ui-control flex cursor-pointer items-center gap-2 py-2.5 font-medium">
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
-        {m.settings_verification_statement()}
-        {request.links.length > 0 && ` · ${m.av_proof_links()} (${request.links.length})`}
+        <span>
+          {m.settings_verification_statement()}
+          {request.links.length > 0 && ` · ${m.av_proof_links()} (${request.links.length})`}
+        </span>
       </NativeDisclosureSummary>
       <Evidence request={request} />
     </details>

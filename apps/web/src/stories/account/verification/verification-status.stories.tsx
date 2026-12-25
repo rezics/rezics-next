@@ -68,3 +68,29 @@ export const Denied: Story = { beforeEach: () => selectVerificationStory('denied
 export const Preparing: Story = { tags: ['!dev'], beforeEach: () => selectVerificationStory('preparing') };
 export const Unavailable: Story = { tags: ['!dev'], beforeEach: () => selectVerificationStory('unavailable') };
 export const Loading: Story = { tags: ['!dev'], beforeEach: () => selectVerificationStory('loading') };
+
+const applicant = () => (
+  <PageStory visitor="Signed In" accountId={accountId} path={`/accounts/${accountId}/verification`} />
+);
+export const Applicant: Story = {
+  beforeEach: () => selectVerificationStory('applicant'),
+  render: applicant,
+};
+export const SameNameDifferentEntry: Story = {
+  beforeEach: () => selectVerificationStory('other-entry'),
+  render: applicant,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await view.findByText(m.av_public_different());
+    await expect(view.queryByText(m.av_publication_pending())).toBeNull();
+  },
+};
+export const RetryProfile: Story = {
+  beforeEach: () => selectVerificationStory('retry-profile'),
+  render: applicant,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await view.findByText(m.av_public_unavailable());
+    await expect(view.queryByText(m.av_publication_pending())).toBeNull();
+  },
+};
