@@ -1,3 +1,4 @@
+import accounts from '../recorded/accounts.json';
 import { resetCopyKindsStory } from './copies-kinds';
 import { storyAccountId, storyViewerId } from './identities';
 import type { FakeRoute } from '../fake-modules.ts';
@@ -15,6 +16,7 @@ export type CopiesStoryMode =
   | 'denied-detail'
   | 'platforms'
   | 'exact-copy';
+const created = new Map<string, { id: string; subjectId: string; subject: unknown }>();
 let mode: CopiesStoryMode = 'many';
 let exactCopyRead: { accountId: string; id: string; status: number } | undefined;
 
@@ -22,6 +24,7 @@ let exactCopyRead: { accountId: string; id: string; status: number } | undefined
 export function setCopiesStoryMode(next: CopiesStoryMode): void {
   resetCopyKindsStory();
   mode = next;
+  created.clear();
   exactCopyRead = undefined;
 }
 
@@ -169,7 +172,12 @@ export const routes: FakeRoute[] = [
         status: 200,
         copies:
           mode === 'none'
-            ? []
+            ? storyAccountId() === accounts.accounts[0]!.id
+              ? [...created.values()].filter((copy) => {
+                  const id = new URL(request.url).searchParams.get('subjectId');
+                  return !id || id === copy.subjectId;
+                })
+              : []
             : mode === 'one' || mode === 'stale-delete' || mode === 'denied-detail'
               ? base.slice(0, 1)
               : many,
@@ -183,6 +191,10 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (mode === 'denied-detail') return { status: 403, code: 'forbidden' };
       const id = new URL(request.url).pathname.split('/').at(-1);
+      if (mode === 'none') {
+        const copy = storyAccountId() === accounts.accounts[0]!.id && id ? created.get(id) : undefined;
+        return copy ? { status: 200, copy } : { status: 404, code: 'not_found' };
+      }
       if (mode === 'platforms') {
         const copy = storyAccountId() === storyViewerId ? platformCopies.find((copy) => copy.id === id) : undefined;
         return copy ? { status: 200, copy } : { status: 404, code: 'not_found' };
@@ -196,9 +208,23 @@ export const routes: FakeRoute[] = [
   {
     method: 'POST',
     path: '/v1/copies',
-    story: () =>
-      mode === 'refusal'
+    story: async ({ request }) => {
+      if (mode === 'none' && storyAccountId() === accounts.accounts[0]!.id) {
+        const input = (await request.json()) as { subjectId: string };
+        const { isGameShowcase, gameSummary } = await import('../fixtures/game-showcase');
+        if (!isGameShowcase(input.subjectId)) return;
+        const copy = {
+          ...input,
+          id: crypto.randomUUID(),
+          revision: 1,
+          subject: gameSummary(input.subjectId, request.headers.get('accept-language')?.split(',')[0]),
+        };
+        created.set(copy.id, copy);
+        return { status: 201, copy };
+      }
+      return mode === 'refusal'
         ? { status: 422, type: 'https://rezics.com/problems/invalid_request', code: 'invalid_request' }
-        : undefined,
+        : undefined;
+    },
   },
 ];

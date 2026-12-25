@@ -508,6 +508,10 @@ The comparison keeps exact identifiers and revision numbers in a disclosure.
 
 ## Copy editor
 
+A scoped inventory carries the selected subject and matching cover into creation. Only the unscoped
+form asks the owner to choose a work. Dialog and sheet cancellation use the shared header control.
+Inline forms retain their own Cancel button.
+
 The production inventory editor uses the public `ResponsiveDialog` for both the phone drawer and desktop dialog.
 Its one form stays mounted across the existing 768px presentation boundary. The shared component restores the
 same connected control and its text selection where the installed control supports selection; composition remains

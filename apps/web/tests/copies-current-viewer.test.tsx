@@ -112,10 +112,14 @@ mock.module('@rezics/ui/responsive-dialog', () => ({
     open,
     children,
     onOpenChangeComplete,
+    closeLabel,
+    onOpenChange,
     finalFocus,
   }: {
     open: boolean;
     children: ReactNode;
+    closeLabel: string;
+    onOpenChange: (open: boolean) => void;
     onOpenChangeComplete?: (open: boolean) => void;
     finalFocus?: () => HTMLElement | false;
   }) => {
@@ -128,7 +132,12 @@ mock.module('@rezics/ui/responsive-dialog', () => ({
       }
       wasOpen.current = open;
     }, [open]);
-    return open ? <div role="dialog">{children}</div> : null;
+    return open ? (
+      <div role="dialog">
+        <button type="button" onClick={() => onOpenChange(false)}>{closeLabel}</button>
+        {children}
+      </div>
+    ) : null;
   },
 }));
 mock.module('@rezics/ui/shadcn/alert-dialog', () => ({
@@ -1342,14 +1351,14 @@ test('The actual Copies route retires retained private rows and editor state on 
     );
     absent('A');
     expect(form().textContent).toContain(m.library_copy_detail_unavailable());
-    await click(m.library_copy_cancel(), form());
+    await click(m.library_copy_cancel(), form().closest<HTMLElement>('[role="dialog"]') ?? form());
     await click(m.library_copy_edit());
     await acceptDetail({ ok: false, reason: 'closed' }, 'B', {
       ...response('B', search).requested,
       cursor: 'wrong-address',
     });
     expect(host.textContent).not.toContain(m.platform_closed_message());
-    await click(m.library_copy_cancel(), form());
+    await click(m.library_copy_cancel(), form().closest<HTMLElement>('[role="dialog"]') ?? form());
     await click(m.library_copy_edit());
     await act(async () =>
       details.at(-1)!.resolve({
@@ -1360,7 +1369,7 @@ test('The actual Copies route retires retained private rows and editor state on 
       }),
     );
     expect(host.textContent).not.toContain('Wrong detail id');
-    await click(m.library_copy_cancel(), form());
+    await click(m.library_copy_cancel(), form().closest<HTMLElement>('[role="dialog"]') ?? form());
     search = { cursor: 'other-page' };
     await show(viewer('B'));
     absent('B');
