@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { recordedBookState } from '../../../kernel/fake/library-entry-states';
 import { holdClassicBookReviewPage } from '../../../kernel/fake/classic-books';
 import { chamberReviewExamples } from '../../../kernel/fake/book-review-fixtures';
@@ -547,6 +548,20 @@ export const Contents: Story = {
     await atView(context, 'contents');
     const outline = await within(context.canvasElement).findByRole('region', { name: m.book_contents_chapters() });
     await waitFor(() => expect(within(outline).getAllByRole('link')).toHaveLength(8));
+  },
+};
+
+export const PrintChapter: Story = {
+  name: 'Discuss and quote a print chapter',
+  render: () => <ClassicBookStory view="contents" accountId={catalogueContributor} />,
+  play: async (context) => {
+    await atView(context, 'contents');
+    const contents = await within(context.canvasElement).findByRole('region', { name: m.book_contents_chapters() });
+    const chapters = await within(contents).findAllByRole('link');
+    await userEvent.click(chapters[1]!);
+    const page = within(context.canvasElement);
+    await expect(await page.findByText(m.book_catalogue_unlinked())).toBeVisible();
+    await expect(await page.findByRole('button', { name: m.quote_add() })).toBeVisible();
   },
 };
 

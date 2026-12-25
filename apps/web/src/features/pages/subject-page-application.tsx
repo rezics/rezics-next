@@ -11,6 +11,7 @@ import type {
   RecipeCurrentVisitReturnProps,
   RecipeOccurrence,
   SemanticRenderPort,
+  SubjectQuotesProps,
   WorkTagReadingProps,
 } from './semantic-render-port';
 
@@ -73,6 +74,10 @@ export function CataloguePartEditor(props: CataloguePartEditorProps): ReactNode 
 
 export function HostedChapterEditor(props: CataloguePartEditorProps): ReactNode {
   return semanticRenderPort().components.hostedChapterEditor(props);
+}
+
+export function SubjectQuotes(props: SubjectQuotesProps): ReactNode {
+  return semanticRenderPort().components.subjectQuotes(props);
 }
 
 export function renderWorkTagReading(props: WorkTagReadingProps): ReactNode {

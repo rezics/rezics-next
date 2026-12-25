@@ -184,6 +184,7 @@ import {
   CataloguePartEditor,
   CharacterAssociationBridge,
   HostedChapterEditor,
+  SubjectQuotes,
   RecipeCurrentVisitReturn,
   albumCurrentVisitSourceAddress,
   consumeGameClassificationReceipt,
@@ -1446,6 +1447,23 @@ export function SubjectPage({
       : undefined;
   const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
   const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
+  const subjectQuotes =
+    readingLayout && creativeWork && read && !read.account && workAddress && read.subject.context === factsContext ? (
+      <SubjectQuotes
+        key={JSON.stringify([read.subject.id, read.subject.release, factsContext, realm, locale, page.requestedReader])}
+        id={read.subject.id}
+        title={subjectPageTitle(page, locale)}
+        subjectType={read.subject.type}
+        locale={locale}
+        context={read.subject.context}
+        realm={realm ?? factsRealm}
+        returnTo={
+          read.subject.context === candidateContext
+            ? workAddress.href
+            : workAddress.href + '?' + new URLSearchParams({ context: read.subject.context })
+        }
+      />
+    ) : null;
   const hasClassification = detailTop && (readingOverview || !!showcaseWork || creativeWork || !!mangaSubject);
   const bookNavigation = catalogueBook || read?.subject.type === 'schema:Book';
   const overviewNavigation = overview && !framed && !page.account && read && !read.account ? viewNavigation : undefined;
@@ -1528,6 +1546,7 @@ export function SubjectPage({
       : undefined;
   const readingCommunity = (
     <>
+      {subjectQuotes}
       {typeof reviewNode === 'string' ? (
         <CompositionRender
           document={readingParts.reviews}
@@ -2599,6 +2618,11 @@ export function SubjectPage({
         read &&
         !page.account &&
         !read.account &&
+        !framed &&
+        read.subject.context === factsContext &&
+        vocabulary?.types[read.subject.type]?.properties.includes(
+          read.subject.type === 'schema:MusicRecording' ? 'schema:recordingOf' : 'schema:track',
+        ) &&
         ['schema:MusicAlbum', 'schema:MusicRelease', 'schema:MusicRecording'].includes(read.subject.type) ? (
           <CataloguePartEditor
             label={subjectPageTitle(page, locale)}
@@ -2606,21 +2630,22 @@ export function SubjectPage({
             type={read.subject.type}
             locale={locale}
             context={page.context?.id ?? read.subject.context}
-            realm={realm}
+            realm={realm ?? factsRealm}
           />
         ) : null}
         {overview &&
         read &&
         !page.account &&
         !read.account &&
-        releasedDefinitions &&
+        vocabulary &&
+        read.subject.context === factsContext &&
         (read.subject.type === 'schema:MusicComposition' || read.subject.type === 'schema:MusicRecording') ? (
           <MusicRelatedOverview
             source={page}
             reader={page.requestedReader ?? null}
             locale={locale}
             public={composedSubjectRead(read)}
-            release={releasedDefinitions}
+            release={vocabulary}
             link={ContextLink}
           />
         ) : null}
@@ -2731,6 +2756,7 @@ export function SubjectPage({
             </SubjectCommunityVerificationContext.Provider>
           </SubjectCommunityContext.Provider>
         </SubjectCommunityRefreshContext.Provider>
+        {detailCommunity && subjectQuotes}
         {detailCommunity && viewNavigation && (
           <ReadingCommunity
             {...viewNavigation}

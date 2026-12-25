@@ -17,6 +17,16 @@ export type CataloguePartEditorProps = {
   realm?: string | undefined;
 };
 
+export type SubjectQuotesProps = {
+  id: string;
+  title: string;
+  subjectType: string;
+  locale: string;
+  context: string;
+  realm?: string | undefined;
+  returnTo: string;
+};
+
 export type WorkTagReadingProps = {
   previewHref?: string | undefined;
   classification?: boolean | undefined;
@@ -148,6 +158,7 @@ export type SemanticRenderPort = {
   components: {
     cataloguePartEditor: SemanticPageComponent<CataloguePartEditorProps>;
     hostedChapterEditor: SemanticPageComponent<CataloguePartEditorProps>;
+    subjectQuotes: SemanticPageComponent<SubjectQuotesProps>;
     workTagReading: SemanticPageComponent<WorkTagReadingProps>;
     recipeCurrentVisitReturn: SemanticPageComponent<RecipeCurrentVisitReturnProps>;
     albumCurrentVisitReturn: SemanticPageComponent<AlbumCurrentVisitReturnProps>;

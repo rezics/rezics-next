@@ -13,10 +13,12 @@ export const frontPageClassic = 'dream-of-the-red-chamber';
 
 export function ClassicBookStory({
   member = true,
+  accountId = accounts.accounts[0]!.id,
   view = 'overview',
   query = '',
 }: {
   member?: boolean;
+  accountId?: string;
   view?: View;
   query?: string;
 }) {
@@ -28,7 +30,7 @@ export function ClassicBookStory({
       previewNewTabs
       prepareFixture={prepareClassicBookFixture}
       visitor={member ? 'Signed In' : 'Signed Out'}
-      accountId={member ? accounts.accounts[0]!.id : undefined}
+      accountId={member ? accountId : undefined}
       credentialMode={member ? 'session' : 'anonymous'}
       path={subjectViewHref({ id, label: summary.label.value }, locale, view, query)}
       audienceFixture="classic"

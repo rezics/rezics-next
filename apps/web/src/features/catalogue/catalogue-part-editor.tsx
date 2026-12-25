@@ -2,15 +2,7 @@ import { Plus } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './candidate-context';
 import { subjectViewHref } from '../../subject/subject-href';
-
-export type CataloguePartEditorProps = {
-  id: string;
-  type: string;
-  label?: string | undefined;
-  locale: string;
-  context: string;
-  realm?: string | undefined;
-};
+import type { CataloguePartEditorProps } from '../pages/semantic-render-port';
 
 /** Intent only. The editor admits the relation against the current holder and release again. */
 export function partProperty(type: string) {

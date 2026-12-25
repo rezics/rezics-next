@@ -9676,6 +9676,7 @@
   "library_state_planned": "計畫中",
   "library_subject_add": "加入書架",
   "library_subject_add_collection": "收藏集",
+  "library_subject_music_collections": "播放清單與收藏集",
   "library_subject_add_confirm": "加入此收藏集",
   "library_subject_add_destination_changed": "收藏集已變更。請確認可見範圍後重新選取。",
   "library_subject_add_occurrence": "每次加入都會新增一筆，同一條目可重複加入。",

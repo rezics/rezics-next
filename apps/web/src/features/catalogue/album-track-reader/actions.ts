@@ -1,3 +1,4 @@
+import { getLocale } from '../../../paraglide/runtime.js';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
 import { kernelClient, requestLocale } from '../../../kernel/client';
@@ -18,7 +19,7 @@ export const loadAlbumTracks = createServerFn({ method: 'GET', strict: false })
   })
   .handler(async ({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');
-    const locale = requestLocale() ?? 'en';
+    const locale = requestLocale() ?? getLocale();
     const client = kernelClient(locale);
     return readAlbumTracks(client, fetchGuideRelease(client), data, locale);
   });

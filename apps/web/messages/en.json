@@ -9676,6 +9676,7 @@
   "library_state_planned": "Planned",
   "library_subject_add": "Add to library",
   "library_subject_add_collection": "Collections",
+  "library_subject_music_collections": "Playlists and collections",
   "library_subject_add_confirm": "Add to this collection",
   "library_subject_add_destination_changed": "This collection changed. Check its visibility and select it again.",
   "library_subject_add_occurrence": "Each add creates a new entry, even for the same subject.",

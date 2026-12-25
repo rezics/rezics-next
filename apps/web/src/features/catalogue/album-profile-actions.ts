@@ -1,3 +1,4 @@
+import { getLocale } from '../../paraglide/runtime.js';
 import { candidateAuthorization } from '../../subject/candidate-admission';
 import { originalReaderInput } from './editor-reader-input';
 import { createServerFn } from '@tanstack/react-start';
@@ -35,7 +36,7 @@ export const loadAlbumEditions = createServerFn({ method: 'GET', strict: false }
   })
   .handler(async ({ data }): Promise<AlbumEditionRead> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const locale = requestLocale() ?? 'en';
+    const locale = requestLocale() ?? getLocale();
     const client = kernelClient(locale);
     return readAlbumEditions(client, fetchGuideRelease(client), data, locale);
   });

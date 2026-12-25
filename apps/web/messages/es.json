@@ -9676,6 +9676,7 @@
   "library_state_planned": "Planeada",
   "library_subject_add": "Añadir a la biblioteca",
   "library_subject_add_collection": "Colecciones",
+  "library_subject_music_collections": "Listas de reproducción y colecciones",
   "library_subject_add_confirm": "Añadir a esta colección",
   "library_subject_add_destination_changed": "Esta colección ha cambiado. Comprueba su visibilidad y vuelve a seleccionarla.",
   "library_subject_add_occurrence": "Cada vez que añadas este tema se creará una entrada nueva.",

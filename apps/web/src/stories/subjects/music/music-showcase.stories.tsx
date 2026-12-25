@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, within } from 'storybook/test';
+import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
 import { likeVisit } from '../../support/like-visit';
 import { collectionReadStoryIds } from '../../../kernel/fake/collection-read-stories';
@@ -15,7 +17,7 @@ function MusicShowcase({ entry = 'album', member = false }: { entry?: keyof type
     <PageStory
       path={path.href}
       visitor={member ? 'Signed In' : 'Signed Out'}
-      {...(member ? { accountId: accounts.accounts[0]!.id } : {})}
+      {...(member ? { accountId: entry === 'songbook' ? catalogueContributor : accounts.accounts[0]!.id } : {})}
       credentialMode={member ? 'session' : 'anonymous'}
       audienceFixture="music"
       ratingsFixture={entry === 'sparse' ? 'subject-ratings-empty' : 'subject-ratings-global'}
@@ -54,7 +56,18 @@ export const SameTitleEditions: Story = {
   },
 };
 export const Visitor: Story = {};
-export const AlbumWithoutRecordings: Story = { args: { entry: 'songbook', member: true } };
+export const AlbumWithoutRecordings: Story = {
+  args: { entry: 'songbook', member: true },
+  play: async ({ canvasElement }) => {
+    const link = await within(canvasElement).findByRole('link', { name: /^Tide tables/ }, { timeout: 12000 });
+    const destination = new URL(link.getAttribute('href')!, location.origin);
+    await expect(destination.origin).toBe(location.origin);
+    await expect(destination.pathname).toContain('/subjects/');
+    await expect(destination.searchParams.get('via')).toContain(musicSubjects.songbook.id);
+    await expect(link).not.toHaveAttribute('target', '_blank');
+    await expect(canvasElement.querySelector('[data-slot=album-track-reader] audio')).toBeNull();
+  },
+};
 export const SparseAlbum: Story = { args: { entry: 'sparse' } };
 export const Edition: Story = { args: { entry: 'edition' } };
 export const Recording: Story = { args: { entry: 'recording' } };

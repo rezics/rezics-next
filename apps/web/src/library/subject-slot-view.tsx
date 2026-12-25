@@ -1998,6 +1998,10 @@ function SubjectLibrarySlotView({
   const openCollections = useSecondaryAction((button) => {
     if (!panelOpen && !button.disabled) button.click();
   }, !showPanel);
+  const collectionsTitle =
+    subject.type === 'schema:MusicRecording' || subject.type === 'schema:MusicComposition'
+      ? m.library_subject_music_collections()
+      : m.library_subject_add_collection();
   const collectionsTrigger = (
     <Button
       {...(showPanel ? openCollections : {})}
@@ -2015,7 +2019,7 @@ function SubjectLibrarySlotView({
       )}
     >
       <Library aria-hidden className="size-4" />
-      <span className="min-w-0 wrap-anywhere">{m.library_subject_add_collection()}</span>
+      <span className="min-w-0 wrap-anywhere">{collectionsTitle}</span>
       {showEntryState && (
         <span className="min-w-0 border-s border-current/40 ps-2 text-sm font-normal wrap-anywhere">
           {entryStateLabel}
@@ -2074,7 +2078,7 @@ function SubjectLibrarySlotView({
   const collectionSubject = subject.detail ? { ...subject, label: `${subject.label} · ${subject.detail}` } : subject;
   const collectionPanel = (like: ReactNode, onOpenChange?: (open: boolean) => void, editing = false) => (
     <Menu
-      title={m.library_subject_add_collection()}
+      title={collectionsTitle}
       closeOnNavigation
       navigationAddress={currentHref}
       onOpenChange={(open) => {
