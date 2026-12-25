@@ -190,6 +190,8 @@
   "account_security_settings": "Paramètres de sécurité",
   "account_security_unavailable": "Paramètres de sécurité indisponibles",
   "account_sign_in": "Se connecter",
+  "account_sign_in_interrupted": "Cette demande de connexion n’est plus valide",
+  "account_sign_in_restart": "Si vous avez commencé à vous connecter dans un autre onglet, terminez là-bas. Sinon, reconnectez-vous et choisissez un compte.",
   "account_sign_out": "Se déconnecter",
   "account_switch": "Changer de compte",
   "acctdirectory_details": "Détails de {handle}",

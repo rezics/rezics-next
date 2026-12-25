@@ -21,7 +21,7 @@ type Session = SessionState | 'unknown';
 type CreationMenuState = {
   pathname: string;
   session: Session;
-  /** Router-admitted public URL, including its query, without the fragment. */
+  /** Router-admitted public URL, with its query and any admitted action fragment. */
   returnTo?: string;
 };
 
@@ -78,7 +78,7 @@ export function shellSignInHref(pathname: string, returnTo?: string): string {
   const locale = getLocale();
   const path = navigationPathname({ locale, pathname });
   const destination = returnTo ?? `/${locale}${path === '/' ? '' : path}`;
-  return `/auth/sign-in?return_to=${encodeURIComponent(destination)}`;
+  return websiteSignInHref(destination);
 }
 
 /** Both responsive Inbox affordances share the localized destination and current-page policy. */

@@ -1,9 +1,11 @@
-import { useLayoutEffect, useRef, type MouseEvent } from 'react';
+import { useContext, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { AuthButton as Button, authLinkClass } from './button';
 import { ErrorAlert } from './alert';
 import { AuthPage } from './frame';
 import { AuthActions, AuthNotice, AuthTask, AuthTaskSection } from './auth-task-view';
 import { m } from './paraglide/messages.js';
+import { RecoverySignInNavigation, WebsiteExit } from './recovery-link';
+import { recoveryEntryHref, websiteSignInRequest } from './recovery-navigation';
 import { signInTarget } from './sign-in';
 import type { RegistrationPage } from './registration-page';
 import type { SignupReturnState } from './signup-return';
@@ -29,6 +31,8 @@ export function SignupReturnView({
   const summary = state.summary;
   const checking = state.status === 'restoring';
   const unavailable = state.status === 'unavailable' || page.kind === 'unavailable';
+  const { websiteOrigin } = useContext(RecoverySignInNavigation);
+  const website = websiteSignInRequest(query, websiteOrigin);
   const currentSession = page.kind === 'already-signed-in';
   const title = checking
     ? m.auth_signup_return_checking_heading()
@@ -77,21 +81,22 @@ export function SignupReturnView({
             </AuthActions>
           ) : null}
           <nav aria-label={m.auth_signup_sign_in()} className="grid gap-2 sm:flex sm:flex-wrap">
-            {!checking && !unavailable && currentSession ? (
+            {!website && !checking && !unavailable && currentSession ? (
               <a className={authLinkClass('default')} href={signInTarget(query, window.location.origin)}>
                 {m.auth_signup_return_continue_current()}
               </a>
             ) : null}
             <a
-              className={authLinkClass(currentSession || unavailable || checking ? 'outline' : 'default')}
+              className={authLinkClass((currentSession && !website) || unavailable || checking ? 'outline' : 'default')}
               href={`/login${query}`}
               onClick={follow}
             >
-              {m.auth_signup_sign_in()}
+              {website && currentSession ? m.auth_login_choose() : m.auth_signup_sign_in()}
             </a>
-            <a className={authLinkClass('outline')} href={`/recovery${query}`} onClick={follow}>
+            <a className={authLinkClass('outline')} href={recoveryEntryHref(query, websiteOrigin)} onClick={follow}>
               {m.auth_signup_recovery()}
             </a>
+            <WebsiteExit query={query} />
           </nav>
           {!checking && !unavailable && (currentSession || (page.kind === 'registration' && page.actions.register)) ? (
             <div className="border-t pt-3">

@@ -190,6 +190,8 @@
   "account_security_settings": "Security settings",
   "account_security_unavailable": "Security settings unavailable",
   "account_sign_in": "Sign in",
+  "account_sign_in_interrupted": "This sign-in request is no longer valid",
+  "account_sign_in_restart": "If you opened a newer sign-in request in another tab, finish there. Otherwise, sign in again and choose an account.",
   "account_sign_out": "Sign out",
   "account_switch": "Switch account",
   "acctdirectory_details": "Details for {handle}",

@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import {
   recoveryContinuation,
+  websiteSignInRequest,
   recoveryEntryHref,
   recoveryRestartHref,
   recoverySignInHref,
@@ -26,6 +27,9 @@ test('a standard Website sign-in offers only the fixed recovery marker', () => {
   fields.set('exp', '2000000000');
   expect(recoveryEntryHref(fields.toString(), origin)).toBe('/recovery?continue=website');
   expect(recoveryEntryHref(fields.toString(), `${origin}/`)).toBe('/recovery?continue=website');
+  expect(websiteSignInRequest(fields.toString(), origin)?.cancelHref).toBe(
+    `${origin}/auth/callback?error=access_denied&state=${fields.get('state')}`,
+  );
 });
 
 test('local, device, ambiguous, and unconfigured sign-in queries use bare recovery', () => {
@@ -46,6 +50,7 @@ test('local, device, ambiguous, and unconfigured sign-in queries use bare recove
     const fields = website();
     fields.set(key, value);
     expect(recoveryEntryHref(fields.toString(), origin)).toBe('/recovery');
+    expect(websiteSignInRequest(fields.toString(), origin)).toBeUndefined();
   }
   const ambiguous = website();
   ambiguous.append('state', 's'.repeat(43));

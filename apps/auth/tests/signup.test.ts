@@ -710,7 +710,9 @@ test(
       );
       for (const link of links.filter((value) => ['/login', '/recovery'].includes(new URL(value.href).pathname))) {
         expect(new URL(link.href).origin).toBe(origin);
-        expect(new URL(link.href).search).toBe(`?${authorizationQuery}`);
+        expect(new URL(link.href).search).toBe(
+          new URL(link.href).pathname === '/login' ? `?${authorizationQuery}` : '',
+        );
       }
       expect(signupCalls()).toHaveLength(1);
     } finally {

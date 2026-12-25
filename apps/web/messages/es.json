@@ -190,6 +190,8 @@
   "account_security_settings": "Configuración de seguridad",
   "account_security_unavailable": "Configuración de seguridad no disponible",
   "account_sign_in": "Iniciar sesión",
+  "account_sign_in_interrupted": "Esta solicitud de inicio de sesión ya no es válida",
+  "account_sign_in_restart": "Si empezaste a iniciar sesión en otra pestaña, termina allí. Si no, vuelve a iniciar sesión y elige una cuenta.",
   "account_sign_out": "Cerrar sesión",
   "account_switch": "Cambiar de cuenta",
   "acctdirectory_details": "Detalles de {handle}",

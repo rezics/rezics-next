@@ -190,6 +190,8 @@
   "account_security_settings": "安全性設定",
   "account_security_unavailable": "安全性設定無法使用",
   "account_sign_in": "登入",
+  "account_sign_in_interrupted": "此登入要求已失效",
+  "account_sign_in_restart": "如果已在其他分頁開始登入，請在該分頁完成。否則，請重新登入並選擇帳號。",
   "account_sign_out": "登出",
   "account_switch": "切換帳號",
   "acctdirectory_details": "查看 {handle} 的詳情",
