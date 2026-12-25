@@ -102,6 +102,18 @@ test('packed providers resolve by target across installation order and leave bui
     expect((await workbench.context('novel')).surfaceSlots).not.toContain('online');
     await workbench.edit({ action: 'safe-mode', enabled: true });
     expect(await ids()).toEqual([]);
+    const paused = await workbench.context('minecraft');
+    expect(paused.surfaceSources?.every((source) => source.extension === 'example.minecraft-workspace')).toBe(true);
+    expect(paused.surfaceSources?.find((source) => source.slot === 'mods')).toEqual({
+      id: 'example.minecraft-workspace/files',
+      title: 'Local mod files',
+      slot: 'mods',
+      mode: 'replace',
+      extension: 'example.minecraft-workspace',
+      name: 'Minecraft field kit',
+      version: '1.0.0',
+      activation: 'paused',
+    });
     await workbench.edit({ action: 'safe-mode', enabled: false });
     expect(await ids()).toEqual(globals);
     const slots = (await workbench.context('local')).surfaceSlots;

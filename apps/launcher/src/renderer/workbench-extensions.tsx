@@ -309,14 +309,21 @@ export function WorkbenchExtensions({
   const [review, setReview] = useState<Candidate>();
   const [hint, setHint] = useState<ExtensionDependency>();
   const usingHint = !!hint;
+  const [filter, setFilter] = useState(allExtensions);
   const [focus, setFocus] = useState<string | undefined>(initialProvider ? 'provider-' + initialProvider : undefined);
   const state = useRemote(api.listWorkbenchExtensions);
   useEffect(() => {
-    if (!focus || state.pending) return;
-    document.getElementById(focus)?.focus();
+    if (!focus || state.pending || !state.data) return;
+    const target = document.getElementById(focus);
+    if (!target && initialProvider && focus === 'provider-' + initialProvider && api.previewMarketplaceExample) {
+      setFilter({ ...allExtensions, query: initialProvider });
+      setFocus('extension-search');
+      return;
+    }
+    target?.focus();
+    if (focus === 'extension-search') target?.scrollIntoView({ block: 'start' });
     setFocus(undefined);
-  }, [focus, state.pending]);
-  const [filter, setFilter] = useState(allExtensions);
+  }, [api, focus, initialProvider, state.pending, state.data]);
   const [notice, setNotice] = useState('');
   const reload = state.reload;
   const generation = useRef(0);

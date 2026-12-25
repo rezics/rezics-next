@@ -39,6 +39,17 @@ available only when its game and slot are available. Game slots are `overview`, 
 `content`, `models`, `journal`, `catalog`, `presets`, `settings`, `saves` and `logs`. Supply `game` for each of these. Both global slots, `downloads` and `online`,
 reject `game`. The launcher reserves Play, stop, permission reviews and recovery navigation.
 
+The host resolves `surfaceSources` for matching slots and targets in the same registry snapshot.
+These records contain the declared name, version, view title, scoped ID, provider ID, slot, mode
+and activation state. Inactive records supply attribution only. Only active `surfaces` can mount blocks.
+A name or ID identifies a manifest claim and conveys no publisher verification.
+
+The view picker shows the title, provider and exact ID. **Manage extension** opens that installed
+record. Return to the original panel after resolving dependencies, enabling the package or exiting
+safe mode. An unavailable choice leaves the default in place. **Find extension** looks up the saved
+provider ID locally without installing anything. **Restore default** clears the saved choice.
+A recovery action can request the built-in view temporarily without changing that preference.
+
 Visual novels expose the [reading journal](visual-novel-journal.md), [catalog](visual-novel-catalog.md) and [launch presets](visual-novel-presets.md) in their matching slots. Reusing a host panel leaves private notes and launch arguments in host custody.
 
 For Minecraft Java, `content` covers resource packs and shaders. The `models` slot covers

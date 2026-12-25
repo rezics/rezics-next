@@ -1,11 +1,12 @@
 import {
   bundledSurfaces,
+  surfaceSource,
   reviewExtensionPermissions,
   type ExtensionManifest,
   type WorkbenchState,
 } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect } from 'storybook/test';
+import { expect, waitFor } from 'storybook/test';
 import { marketplaceExamples } from '../shared/marketplace';
 import { LauncherApp } from './main';
 import { withDesktop } from './stories/desktop';
@@ -113,18 +114,24 @@ const meta = {
             ]
           : library.providers,
       }),
+      listInstalled: async () => [],
       readMinecraftModFolder: async () => ({ exists: true, duplicates: [], files: [] }),
       runWorkbenchCommand: async () => 'River valley · 1.21.1 · fabric',
       workbenchContext: async (id) => {
         const instance = library.instances.find((game) => game.id === id);
         const surfaces = bundledSurfaces.filter((s) => s.game === 'rezics.' + instance?.kind);
         const commands = [];
-        for (const { manifest, enabled } of state.extensions) {
-          if (!enabled || state.safeMode) continue;
+        const surfaceSources = [];
+        for (const owner of state.extensions) {
+          const { manifest, enabled } = owner;
           const extension = manifest.id;
-          for (const surface of manifest.contributes.surfaces ?? [])
-            if (surface.game === 'rezics.' + instance?.kind)
-              surfaces.push({ ...surface, id: extension + '/' + surface.id, extension });
+          for (const surface of manifest.contributes.surfaces ?? []) {
+            if (surface.game !== 'rezics.' + instance?.kind) continue;
+            const source = surfaceSource(owner, surface, state.safeMode);
+            surfaceSources.push(source);
+            if (source.activation === 'enabled') surfaces.push({ ...surface, id: source.id, extension });
+          }
+          if (!enabled || state.safeMode) continue;
           for (const command of manifest.contributes.commands ?? [])
             if (command.game === 'rezics.' + instance?.kind)
               commands.push({ title: command.title, id: extension + '/' + command.id, extension });
@@ -137,6 +144,7 @@ const meta = {
           views: [],
           loaders: [],
           surfaces,
+          surfaceSources,
         };
       },
     };
@@ -155,7 +163,7 @@ export const MinecraftTools: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
     await userEvent.click(await canvas.findByRole('button', { name: 'Game support' }));
-    await expect(await canvas.findByRole('button', { name: 'Review Minecraft field kit' })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Review Minecraft field kit' })).toBeVisible());
   },
 };
 
@@ -167,5 +175,25 @@ export const NovelCheckpoints: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Install extension' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Check game support' }));
     await expect(await canvas.findByRole('button', { name: 'Open Saves' })).toBeVisible();
+  },
+};
+
+export const DisabledView: Story = {
+  play: async (context) => {
+    await NovelCheckpoints.play!(context);
+    const { canvas, userEvent } = context;
+    window.localStorage.setItem(
+      'rezics.launcher.surface.' + JSON.stringify(['game-night-train', 'saves']),
+      'example.novel-workspace/checkpoints',
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Open Saves' }));
+    await expect(await canvas.findByRole('heading', { name: 'Recent backups' })).toBeVisible();
+    await userEvent.click(await canvas.findByRole('button', { name: 'Manage extension example.novel-workspace' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Disable' }));
+    await expect(await canvas.findByRole('button', { name: 'Enable' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Back to Saves' }));
+    await expect(await canvas.findByText(/Extension disabled/)).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Save history' })).toBeVisible();
+    await expect(canvas.queryByRole('heading', { name: 'Recent backups' })).toBeNull();
   },
 };

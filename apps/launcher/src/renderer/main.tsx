@@ -76,15 +76,23 @@ import './appearance.css';
 
 type GameNavigation = { panel: string; focusId?: string };
 
-type View =
+type SurfacePage =
   | { type: 'library'; instanceId?: string }
+  | { type: 'downloads' }
+  | { type: 'game'; instance: Instance; navigation?: GameNavigation };
+type View =
+  | SurfacePage
   | { type: 'installed'; returnId?: string }
   | { type: 'open-source'; from?: Instance }
-  | { type: 'extensions'; example?: string; provider?: string; instanceId?: string }
+  | {
+      type: 'extensions';
+      origin?: { page: SurfacePage; label: string };
+      example?: string;
+      provider?: string;
+      instanceId?: string;
+    }
   | { type: 'support'; instanceId?: string }
   | { type: 'archive' }
-  | { type: 'game'; instance: Instance; navigation?: GameNavigation }
-  | { type: 'downloads' }
   | { type: 'settings' }
   | { type: 'collections' }
   | { type: 'create'; kind: string; destination?: string };
@@ -194,6 +202,16 @@ function Launcher({ account }: { account: ReactNode }) {
       unsubscribe();
     };
   }, [api, reloadInstances]);
+
+  function manageView(provider: string | undefined, page: SurfacePage, label: string) {
+    const instanceId = page.type === 'game' ? page.instance.id : page.type === 'library' ? page.instanceId : undefined;
+    setView({
+      type: 'extensions',
+      origin: { page, label },
+      ...(instanceId && { instanceId }),
+      ...(provider && { provider }),
+    });
+  }
 
   function openGame(instance: Instance) {
     setView({ type: 'game', instance });
@@ -390,7 +408,7 @@ function Launcher({ account }: { account: ReactNode }) {
         ) : view.type === 'downloads' ? (
           <>
             <h1>Task Hub</h1>
-            <DownloadsSurface api={api}>
+            <DownloadsSurface api={api} manage={(provider) => manageView(provider, view, 'Task Hub')}>
               <MinecraftPreparationActivity
                 api={api}
                 active={activePreparations}
@@ -458,6 +476,14 @@ function Launcher({ account }: { account: ReactNode }) {
           />
         ) : view.type === 'extensions' ? (
           <>
+            {view.origin && (
+              <div className="surface-return">
+                <Button size="sm" variant="outline" onClick={() => view.origin && setView(view.origin.page)}>
+                  <ArrowLeft aria-hidden="true" />
+                  Back to {view.origin.label}
+                </Button>
+              </div>
+            )}
             <div className="section-heading">
               <h1>Extensions</h1>
               <Button variant="outline" onClick={() => support(view.instanceId)}>
@@ -492,7 +518,7 @@ function Launcher({ account }: { account: ReactNode }) {
                 refresh={reloadInstances}
               />
             )}
-            <OnlineSurface api={api}>
+            <OnlineSurface api={api} manage={(provider) => manageView(provider, view, 'REZICS online')}>
               <Button className="self-start" variant="outline" onClick={() => setView({ type: 'open-source' })}>
                 Open-source games
               </Button>
@@ -552,6 +578,9 @@ function Launcher({ account }: { account: ReactNode }) {
             key={game.id}
             instance={game}
             library={library}
+            manageSurface={(provider, panel, label) =>
+              manageView(provider, { type: 'game', instance: game, navigation: { panel } }, label)
+            }
             support={() => support(game.id)}
             back={() => {
               if (!library.visible.some((candidate) => candidate.id === game.id)) library.browse();
@@ -624,6 +653,7 @@ function Launcher({ account }: { account: ReactNode }) {
 }
 
 type GameProps = {
+  manageSurface: (provider: string | undefined, panel: string, label: string) => void;
   library: LibraryState;
   openPanel: (instance: Instance, panel: string, focusId?: string) => void;
   instance: Instance;
@@ -662,6 +692,7 @@ function GameWorkspace({
   openArchive,
   openCatalogue,
   openCloud,
+  manageSurface,
   support,
   preparation,
   preparingMinecraft,
@@ -785,7 +816,7 @@ function GameWorkspace({
         content: <Component {...panelProps} />,
       })),
   ];
-  const sections = composeGameSurfaces(baseSections, { ...panelProps, focusId: navigation?.focusId });
+  const sections = composeGameSurfaces(baseSections, { ...panelProps, manageSurface, focusId: navigation?.focusId });
   const selectedPanel = sections.find(({ id }) => id === navigation?.panel)?.id ?? sections[0]?.id ?? 'saves';
   useEffect(() => {
     // Remember the initial section so installing an extension never steals a current tab.

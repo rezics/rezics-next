@@ -245,7 +245,8 @@ export function Marketplace({
           <Input
             type="search"
             name="marketplaceQuery"
-            maxLength={80}
+            id="extension-search"
+            maxLength={97}
             autoComplete="off"
             spellCheck={false}
             value={query}
