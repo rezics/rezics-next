@@ -22,6 +22,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { PageHeading } from '../shell/page-heading';
+import { LinkVisibility } from './link-visibility';
 import { favoriteHref } from './destination';
 import {
   favoriteNoteLimit,
@@ -622,10 +623,19 @@ function FavoriteRow({
         ) : (
           <p className="font-medium text-muted-foreground">{label}</p>
         )}
-        <p className="col-start-2 text-sm text-muted-foreground tabular-nums sm:col-start-3 sm:pt-0.5">
-          <time dateTime={entry.createdAt}>{dateFormat.format(new Date(entry.createdAt))}</time>
-          {!manual && ' UTC'}
-        </p>
+        <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:col-start-3 sm:-my-2 sm:min-h-10">
+          <time className="text-muted-foreground tabular-nums" dateTime={entry.createdAt}>
+            {dateFormat.format(new Date(entry.createdAt))}
+            {!manual && ' UTC'}
+          </time>
+          <LinkVisibility
+            entry={entry}
+            title={label}
+            destination={m.favorites_heading()}
+            busy={busy || open || removing}
+            onChange={canUpdate ? (audience) => onCommand({ kind: 'visibility', id: entry.id, audience }) : undefined}
+          />
+        </div>
         {selection && (
           <div className="col-start-3 row-start-1 row-span-2 inline-flex size-11 sm:col-start-4 sm:-my-2.5 items-center justify-center">
             <Checkbox

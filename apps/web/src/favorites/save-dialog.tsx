@@ -449,13 +449,24 @@ function Choices({
     selectedRow.current?.focus({ preventScroll: true });
   }, [busy, message]);
   const saved = copies.get(destination);
+  const [removal, markRemoval] = useState<Copy>();
+  const removing = saved && removal?.id === saved.id && removal.audience === saved.audience;
   const [draft, setDraft] = useState<{ id: string; value: RecordAudience }>();
   const change = saved && edit && draft?.id === saved.id && draft.value !== saved.audience ? draft.value : undefined;
+  const identifyById = (id: string, title: string) =>
+    id &&
+    (title === m.library_archive_recovery_untitled() ||
+      page.destinations.some((other) => other.id !== id && other.title === title));
+  const shortId = (id: string) =>
+    shortenIdentifier(
+      id,
+      page.destinations.map((item) => item.id),
+    );
+  const selectedTitle = destination
+    ? page.destinations.find((row) => row.id === destination)?.title
+    : m.favorites_heading();
   const row = ({ id, title }: Destination) => {
-    const identify =
-      id &&
-      (title === m.library_archive_recovery_untitled() ||
-        page.destinations.some((other) => other.id !== id && other.title === title));
+    const identify = identifyById(id, title);
     const Icon = id ? Folder : Bookmark;
     const copy = copies.get(id);
     const description = group + '-' + id;
@@ -467,14 +478,7 @@ function Choices({
         <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
         <span className="min-w-0 flex-1 wrap-anywhere">
           <bdi>{title}</bdi>
-          {identify && (
-            <bdi className="block text-xs font-normal text-muted-foreground">
-              {shortenIdentifier(
-                id,
-                page.destinations.map((item) => item.id),
-              )}
-            </bdi>
-          )}
+          {identify && <bdi className="block text-xs font-normal text-muted-foreground">{shortId(id)}</bdi>}
         </span>
         {copy && (
           <span id={description} className="max-w-[45%] shrink-0 text-end text-xs font-medium text-muted-foreground">
@@ -492,6 +496,7 @@ function Choices({
           checked={id === destination}
           onChange={() => {
             setDraft(undefined);
+            markRemoval(undefined);
             select(id);
           }}
         />
@@ -543,7 +548,23 @@ function Choices({
           </>
         )}
       </fieldset>
-      {(audience || (saved && edit)) && (
+      {removing && (
+        <p role="status" className="border-t pt-3 text-sm wrap-anywhere">
+          <span className="mb-1 block font-medium">
+            <bdi>{selectedTitle}</bdi>
+            {selectedTitle && identifyById(destination, selectedTitle) && (
+              <>
+                {' '}
+                · <bdi>{shortId(destination)}</bdi>
+              </>
+            )}
+            {' · '}
+            {audienceLabel(saved.audience)}
+          </span>
+          {m.rw_personal_remove_note()}
+        </p>
+      )}
+      {!removing && (audience || (saved && edit)) && (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm font-medium">
           {m.library_record_visibility()}
           {saved && edit ? (
@@ -557,7 +578,7 @@ function Choices({
           )}
         </div>
       )}
-      {copies.size > 1 || (copies.size && !saved) ? (
+      {!removing && copies.size > (saved ? 1 : 0) ? (
         <p className="text-xs text-muted-foreground">{m.favorites_link_visibility()}</p>
       ) : null}
       {message && !change && (
@@ -577,15 +598,26 @@ function Choices({
             type="button"
             variant="outline"
             disabled={busy || disabled}
-            onClick={confirm}
+            aria-expanded={!!removing}
+            onClick={() => markRemoval(removing ? undefined : saved)}
           >
-            {m.favorites_unsave()}
+            {removing ? m.rw_personal_undo() : m.favorites_unsave()}
           </Button>
         )}
         <Button className="ui-control" type="button" variant="ghost" onClick={cancel} disabled={busy}>
           {m.action_cancel()}
         </Button>
-        {change && edit ? (
+        {removing ? (
+          <Button
+            className="ui-control"
+            type="button"
+            variant="destructive"
+            disabled={busy || disabled}
+            onClick={confirm}
+          >
+            {m.rw_personal_confirm()}
+          </Button>
+        ) : change && edit ? (
           <Button
             className="ui-control"
             type="button"

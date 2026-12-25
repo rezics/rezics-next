@@ -31,6 +31,7 @@ type ReturnScope =
   | 'library-diary'
   | 'library-copies'
   | 'settings-collections'
+  | 'settings-records'
   | 'account-activity'
   | 'daily-activity'
   | 'library-continue'

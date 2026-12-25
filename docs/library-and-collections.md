@@ -45,8 +45,9 @@ Like. Personal notes, exact progress, dates, history, labels and holdings stay p
 | Saved link | The accessible target without notes or its save destination |
 | Upvote or downvote | No individual vote or voter identity |
 
-In Library, **Record visibility** opens the owner's records. From My Collections, open Liked and choose
-**Manage Like visibility**. Everything and individual state Collections link to status visibility, preserving
+In Library, **Record visibility** opens the owner's records. From My Collections, open Liked to browse
+Subjects. **View all likes on Subjects, discussions and posts** opens the full list with visibility controls
+and links to the original discussion or exact post. Everything and individual state Collections link to status visibility, preserving
 the selected state. Following and Favorites also link to their records. All, Public and Private filter the
 list. To change one record, open its current audience, choose a new one and save. For a rating,
 manage the answer on its original question and edit the score and visibility together or separately.

@@ -3,7 +3,8 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { prepareSavedLinks } from '../../../kernel/fake/favorite-records';
 import { m } from '../../../paraglide/messages.js';
-import { PageStory } from '../../page';
+import { settingsCurator, setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
+import { PageStory, pagePaths } from '../../page';
 
 function prepareFixture() {
   const release = prepareStoryServerRequests();
@@ -31,6 +32,38 @@ export default {
     />
   ),
 } satisfies Meta;
+
+function prepareCollection() {
+  setCollectionStoryMode('settings');
+  const release = prepareFixture();
+  return () => {
+    release();
+    setCollectionStoryMode('many');
+  };
+}
+
+export const InCollection: StoryObj = {
+  parameters: {
+    admitted: [
+      'personal_library',
+      'collections',
+      'content_favorite.list',
+      'content_favorite.update',
+      'content_favorite.remove',
+      'content_favorite.records',
+    ],
+  },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={pagePaths['library-collection']}
+      credentialMode="session"
+      accountId={settingsCurator}
+      nativeFavorites
+      prepareFixture={prepareCollection}
+    />
+  ),
+};
 
 export const Destinations: StoryObj = {};
 export const PublicLinks: StoryObj = {

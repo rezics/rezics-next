@@ -14,10 +14,11 @@ import {
   useFavoritesReader,
   type FavoritesReader,
 } from './current';
+import { LinkVisibility } from './link-visibility';
 import { favoriteHref } from './destination';
 import { SavedPagesContext } from './menu';
 
-type Destination = { collectionId: string; isCurrent: () => boolean };
+type Destination = { collectionId: string; collectionTitle: string; isCurrent: () => boolean };
 
 /** Only the hydrated curator's detail visit reads this separate, private list. */
 export function CollectionSavedLinks({ owner, ...destination }: Destination & { owner: string }) {
@@ -42,14 +43,15 @@ export function CollectionSavedLinks({ owner, ...destination }: Destination & { 
   );
 }
 
-function CurrentLinks({ reader, collectionId, isCurrent }: Destination & { reader: FavoritesReader }) {
+function CurrentLinks({ reader, collectionId, collectionTitle, isCurrent }: Destination & { reader: FavoritesReader }) {
   const client = useQueryClient();
+  const canUpdate = useFavoriteAdmission('update') === 'available' && !!reader.csrfToken;
   const canRemove = useFavoriteAdmission('remove') === 'available' && !!reader.csrfToken;
   const details = useRef<HTMLDetailsElement>(null);
   const [navigation, setNavigation] = useState<{ cursor?: string }>();
   const cursor = navigation?.cursor;
   const [removing, setRemoving] = useState<{ visit: object; entry: FavoriteEntry }>();
-  const visit = useMemo(() => ({}), [reader, cursor, canRemove]);
+  const visit = useMemo(() => ({}), [reader, cursor, canRemove, canUpdate]);
   const queryKey = [...favoritesKey, reader.id, 'collection', getLocale(), collectionId, cursor];
   const query = useQuery({
     queryKey,
@@ -75,8 +77,8 @@ function CurrentLinks({ reader, collectionId, isCurrent }: Destination & { reade
     (action, expected) => {
       const current = client.getQueryState(queryKey);
       return (
-        action.kind === 'remove' &&
-        canRemove &&
+        ((action.kind === 'remove' && canRemove) ||
+          (action.kind === 'visibility' && canUpdate && (expected?.target || action.audience === 'private'))) &&
         isCurrent() &&
         current?.status === 'success' &&
         current.fetchStatus === 'idle' &&
@@ -148,8 +150,24 @@ function CurrentLinks({ reader, collectionId, isCurrent }: Destination & { reade
                 ) : (
                   <span className="flex-1 text-muted-foreground">{label}</span>
                 )}
+                <LinkVisibility
+                  entry={entry}
+                  title={label}
+                  destination={m.favorites_destination_collection({ title: collectionTitle || collectionId })}
+                  busy={busy || confirming}
+                  onChange={
+                    canUpdate
+                      ? (audience) => void command.run({ kind: 'visibility', id: entry.id, audience }, undefined, entry)
+                      : undefined
+                  }
+                />
                 {canRemove ? (
-                  <div className="ms-auto flex flex-wrap gap-2">
+                  <div className="ms-auto flex flex-wrap items-center gap-2">
+                    {confirming && (
+                      <p role="status" className="basis-full text-sm">
+                        {m.rw_personal_remove_note()}
+                      </p>
+                    )}
                     <Button
                       size="sm"
                       type="button"
@@ -159,7 +177,7 @@ function CurrentLinks({ reader, collectionId, isCurrent }: Destination & { reade
                       disabled={busy}
                       onClick={() => setRemoving(confirming ? undefined : { visit, entry })}
                     >
-                      {confirming ? m.library_collection_cancel() : m.favorites_remove()}
+                      {confirming ? m.rw_personal_undo() : m.favorites_remove()}
                       <span className="sr-only"> {label}</span>
                     </Button>
                     {confirming ? (
@@ -203,7 +221,13 @@ function CurrentLinks({ reader, collectionId, isCurrent }: Destination & { reade
             </Button>
           ) : null}
           {next ? (
-            <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={() => changePage(next)}>
+            <Button
+              className="ui-control"
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => changePage(next)}
+            >
               {m.favorites_next()}
             </Button>
           ) : null}

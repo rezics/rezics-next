@@ -22,8 +22,49 @@ const post: LikeEntry = {
 };
 let visit: { owner: string; entries: LikeEntry[]; interrupt: boolean; failRead: boolean } | undefined;
 
-export function prepareLikes(records: boolean, owner = likeReader, failRead = false) {
-  const current = { owner, entries: records ? [subject, post] : [], interrupt: records, failRead };
+function discussionLikes(): LikeEntry[] {
+  const conversations = [
+    'A fox and a prince',
+    'The translation of apprivoiser',
+    'Reading the watercolour plates',
+    'Flying across the desert',
+    'A rose under glass',
+    'The Turkish astronomer',
+    'Meeting the snake',
+    'Letters from a pilot',
+    'Who is the narrator?',
+    'Who is the narrator?',
+    'Counting the stars',
+    'Making a desert diorama',
+    'Writing to a friend',
+    'A map of the asteroids',
+    'Adapting the final chapter',
+    'A theatre production',
+    'Why the sheep is in a box',
+    'Looking for the well',
+    'The last drawing',
+    'The dedication',
+  ];
+  return [
+    ...conversations.map((title, index) => ({
+      ...post,
+      title,
+      targetId: crypto.randomUUID(),
+      audience: index % 2 === 0 ? ('public' as const) : ('private' as const),
+      threadId: crypto.randomUUID(),
+    })),
+    { ...post, targetKind: 'thread', targetId: thread.id, audience: 'private' },
+    post,
+  ];
+}
+
+export function prepareLikes(records: boolean | 'discussions', owner = likeReader, failRead = false) {
+  const current = {
+    owner,
+    entries: records === 'discussions' ? discussionLikes() : records ? [subject, post] : [],
+    interrupt: records === true,
+    failRead,
+  };
   visit = current;
   return () => {
     if (visit === current) visit = undefined;
@@ -60,7 +101,15 @@ export const routes: FakeRoute[] = [
       const entries = current.entries.filter(
         (row) => (!target || row.targetId === target) && (!audience || row.audience === audience),
       );
-      return { status: 200, entries, nextCursor: null };
+      const cursor = query.get('cursor');
+      const start = cursor ? entries.findIndex((row) => row.targetId === cursor) + 1 : 0;
+      if (cursor && !start) return { status: 400 };
+      const page = entries.slice(start, start + 20);
+      return {
+        status: 200,
+        entries: page,
+        nextCursor: start + page.length < entries.length ? page.at(-1)!.targetId : null,
+      };
     },
   },
   ...['PUT', 'DELETE'].map((method): FakeRoute => ({
