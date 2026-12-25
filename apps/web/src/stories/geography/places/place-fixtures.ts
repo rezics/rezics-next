@@ -99,7 +99,12 @@ const saved: GeoSubscription = {
   enrolledAt: null,
 };
 
-export function subscriptionFixture({ populated = false, uncertainPause = false, failDetail = false } = {}) {
+export function subscriptionFixture({
+  pointOnly = false,
+  populated = false,
+  uncertainPause = false,
+  failDetail = false,
+} = {}) {
   let rows: GeoSubscription[] = [saved];
   if (populated)
     rows.unshift(
@@ -109,8 +114,15 @@ export function subscriptionFixture({ populated = false, uncertainPause = false,
   let pending: string | undefined;
   const read = () => ({ kind: 'ready' as const, accountId: viewer, csrfToken: 'illustrative', subscriptions: rows });
   const port: SubscriptionPort = {
-    async names(_, __, ids) {
-      return new Map(ids.includes(citySubject) ? [[citySubject, cityLabel]] : []);
+    async areas(_, __, ids) {
+      if (!ids.includes(citySubject)) return new Map();
+      const city = {
+        id: citySubject,
+        title: cityLabel,
+        boundary: !pointOnly,
+        center: pointOnly ? ([121.55, 25.04] as [number, number]) : undefined,
+      };
+      return new Map([[citySubject, city]]);
     },
     async list() {
       return read();
@@ -124,6 +136,13 @@ export function subscriptionFixture({ populated = false, uncertainPause = false,
       return subscription ? { kind: 'ready', subscription } : { kind: 'gone' };
     },
     async write(_, __, { command, key }) {
+      if (
+        pointOnly &&
+        'condition' in command &&
+        command.condition.kind === 'area' &&
+        command.condition.areaSubjectId === citySubject
+      )
+        return { kind: 'area_unavailable' };
       if (uncertainPause && command.kind === 'state') {
         const attempt = JSON.stringify([command, key]);
         if (!pending) {

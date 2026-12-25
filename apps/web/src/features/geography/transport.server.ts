@@ -17,6 +17,7 @@ import { requestLanguages } from '../../kernel/languages';
 import { parseRetryAfterDeadline } from '../../kernel/retry-after';
 import { realmSearchRequest } from '../../search/search-request';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
+import { hasAreaBoundary } from './model';
 import type { GeoArea, GeoDetails, GeoLayer, GeoPage, GeoQuery, GeoReply, GeoRow } from './model';
 import { readGeoSearchVisit } from './search-handoff';
 import type { GeoClusterReply } from './use-scoped-geo-clusters';
@@ -66,6 +67,7 @@ function mapRow(location: GeoLocation, distanceMeters?: number): GeoRow | undefi
     subjectId: location.subjectId,
     label: location.subject.label || location.subjectId,
     kind: displayLayer(location.subject.type),
+    areaBoundary: hasAreaBoundary(location.subject.type, location.geometry),
     geometry: location.geometry,
     ...(distanceMeters === undefined ? {} : { distanceMeters }),
   };

@@ -65,7 +65,7 @@ function GeographyExample({ paged = false, offlineMap = false }: { paged?: boole
   const { history } = useRouter();
   const href = useSyncExternalStore(history.subscribe, () => history.location.href);
   const [reader, setReader] = useState<Reader>('with-grant');
-  const [subscriptions] = useState(() => subscriptionFixture());
+  const [subscriptions] = useState(() => subscriptionFixture({ pointOnly: true }));
   const [denied, setDenied] = useState(false);
   const gate = useRef({ granted: true, denies: 0 });
   const venueVersion = useRef(venueId);
