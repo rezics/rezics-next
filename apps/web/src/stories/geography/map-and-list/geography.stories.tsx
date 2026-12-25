@@ -175,6 +175,7 @@ function GeographyExample({ paged = false, offlineMap = false }: { paged?: boole
       {url.pathname.endsWith('/geography/subscriptions') ? (
         <SubscriptionInventory
           {...subscriptions}
+          areaQuery={mapFixture.query}
           viewer={viewer}
           credential={subscriptions.initial.csrfToken}
           area={url.searchParams.get('area') ?? undefined}
@@ -448,7 +449,8 @@ export const FollowAreaFromVenue: Story = {
     expect(visit).toContain('selected=' + venueId);
     await userEvent.click(follow);
     await canvas.findByRole('heading', { name: m.geo_subscription_heading() });
-    expect(await canvas.findByLabelText(m.geo_subscription_area_id())).toHaveValue(citySubject);
+    expect(await canvas.findByRole('heading', { name: cityLabel })).toBeVisible();
+    expect(canvas.getByText(citySubject, { selector: 'code' })).toBeVisible();
     const release = controls.delay();
     try {
       controls.goBack();

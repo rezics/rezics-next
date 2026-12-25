@@ -33,3 +33,8 @@ A failed item read offers retry in that row. A missing item or stale revision re
 before another change. Hide other commands while editing or resolving an uncertain write. For uncertain pause,
 resume and deletion, show the action and saved condition beside retry. An account or credential mismatch
 removes the inventory, drafts and confirmation.
+
+With a current Geography read grant, a blank area editor starts with name search across cities and
+administrative areas. A selection supplies the exact Subject ID for review. Searching for a replacement
+does not submit the previous ID. The explicit ID field also works without map admission. Only the
+subscription operation can confirm that the area has an approved boundary.
