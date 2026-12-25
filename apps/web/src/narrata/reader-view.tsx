@@ -179,6 +179,22 @@ export function ReadingMaps({ copy, route, full }: { copy: NarrataReaderCopy; ro
   const [selected, setSelected] = useState<'route' | 'full'>();
   const opener = useRef<HTMLButtonElement | null>(null);
   const panelId = useId();
+  const disclosure = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = disclosure.current;
+    if (!element || !selected) return;
+    // The graph can arrive after the disclosure has expanded beneath the passage.
+    const observer = new ResizeObserver(() => {
+      if (!element.querySelector('section')) return;
+      observer.disconnect();
+      const bounds = element.getBoundingClientRect();
+      if (bounds.top < window.innerHeight && bounds.bottom > window.innerHeight) {
+        element.scrollIntoView({ block: 'start' });
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [selected]);
   if (!route && !full) return null;
   const current = selected === 'route' ? route : selected === 'full' ? full : null;
   const toggle = (kind: 'route' | 'full') => {
@@ -203,7 +219,8 @@ export function ReadingMaps({ copy, route, full }: { copy: NarrataReaderCopy; ro
   };
   return (
     <div
-      className="grid min-w-0 grid-cols-1 gap-3"
+      ref={disclosure}
+      className="grid min-w-0 grid-cols-1 gap-3 scroll-mt-4"
       onKeyDown={(event) => {
         if (
           !current ||

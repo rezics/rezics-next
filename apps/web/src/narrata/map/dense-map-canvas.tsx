@@ -24,6 +24,7 @@ interface DenseMapCanvasProps {
   readonly positions: ReadonlyMap<string, Point>;
   readonly groups?: readonly DenseMapGroup[] | undefined;
   readonly active?: string | null | undefined;
+  readonly currentNode?: string | undefined;
   readonly label?: string | undefined;
   readonly onHover: (id: string | null) => void;
   readonly onActivate: (id: string, origin: HTMLElement) => void;
@@ -32,6 +33,8 @@ interface DenseMapCanvasProps {
 
 const cellSize = 256;
 const cardThreshold = 0.48;
+// At this scale a card still has a 46px touch target and room for three lines.
+const readingScale = 0.68;
 const maxZoom = 2;
 const noGroups: readonly DenseMapGroup[] = [];
 
@@ -343,7 +346,7 @@ function drawNodes(
   const radius = pointRadius(scale);
   const halfWidth = showCards ? (card.width * scale) / 2 : radius;
   const halfHeight = showCards ? (card.height * scale) / 2 : radius;
-  const fontSize = Math.max(10.5, Math.min(17, 13 * scale));
+  const fontSize = Math.max(13, Math.min(17, 14 * scale));
   const dots = { plain: new Path2D(), visited: new Path2D(), ending: new Path2D() };
   const ink = { plain: colors.border, visited: colors.choice, ending: colors.ending };
   let selected: Point | null = null;
@@ -380,8 +383,8 @@ function drawNodes(
     context.arc(sx - halfWidth + 11, sy, 2.8, 0, 2 * Math.PI);
     context.fill();
     context.fillStyle = colors.ink;
-    const lineHeight = fontSize * 1.25;
-    const rows = Math.min(3, Math.floor((halfHeight * 2 - 10) / lineHeight));
+    const rows = Math.min(3, Math.floor((halfHeight * 2 - 6) / fontSize));
+    const lineHeight = Math.min(fontSize * 1.25, (halfHeight * 2 - 6) / rows);
     const lines = cardLines(context, node.title, halfWidth * 2 - 25, rows);
     const first = sy + fontSize * 0.35 - ((lines.length - 1) * lineHeight) / 2;
     lines.forEach((line, i) => context.fillText(line, sx - halfWidth + 18, first + i * lineHeight));
@@ -413,7 +416,7 @@ function drawNodes(
 function startCanvas(
   canvas: HTMLCanvasElement,
   scene: Scene,
-  callbacks: () => Pick<DenseMapCanvasProps, 'active' | 'onHover' | 'onActivate'>,
+  callbacks: () => Pick<DenseMapCanvasProps, 'active' | 'currentNode' | 'onHover' | 'onActivate'>,
 ) {
   const context = canvas.getContext('2d');
   if (!context) return null;
@@ -423,6 +426,7 @@ function startCanvas(
   let hovered: string | null = null;
   let frame = 0;
   let minZoom = 0.02;
+  let framing: 'entry' | 'fit' | null = 'entry';
 
   function paint() {
     frame = 0;
@@ -443,6 +447,7 @@ function startCanvas(
   }
 
   function fitView() {
+    framing = 'fit';
     const bounds = scene.bounds;
     if (bounds && camera.width && camera.height) {
       const roomX = Math.max(camera.width - 52, camera.width * 0.6);
@@ -456,6 +461,32 @@ function startCanvas(
     invalidate();
   }
 
+  function initialView() {
+    // Keep the whole graph accessible via Fit, but start with readable chapter names.
+    fitView();
+    const start = scene.byId.values().next().value;
+    if (!start) return;
+    const current = callbacks().currentNode;
+    if (current && current !== start.node.id && scene.byId.has(current)) {
+      center(current);
+      return;
+    }
+    // Frame the first fork, leaving the rest of the graph available to pan into.
+    let next: PlottedNode | undefined;
+    for (const { from, to } of scene.incident.get(start.node.id) ?? []) {
+      if (from === start && to.x > start.x && (!next || to.x < next.x)) next = to;
+    }
+    if (!next) {
+      center(start.node.id);
+      return;
+    }
+    const span = next.x - start.x + card.width;
+    camera.scale = Math.max(readingScale, Math.min(1, (camera.width - 24) / span));
+    camera.x = 12 - (start.x - card.width / 2) * camera.scale;
+    camera.y = camera.height / 2 - start.y * camera.scale;
+    framing = 'entry';
+  }
+
   function resize() {
     const width = canvas.clientWidth;
     const height = canvas.clientHeight;
@@ -467,7 +498,8 @@ function startCanvas(
     if (canvas.width !== pixelWidth) canvas.width = pixelWidth;
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     Object.assign(camera, { width, height, ratio });
-    if (!beforeWidth || !beforeHeight) fitView();
+    if (framing === 'entry') initialView();
+    else if (framing === 'fit') fitView();
     else {
       camera.x += (width - beforeWidth) / 2;
       camera.y += (height - beforeHeight) / 2;
@@ -476,6 +508,7 @@ function startCanvas(
   }
 
   function zoom(from: Point, to: Point, factor: number) {
+    framing = null;
     const next = Math.max(minZoom, Math.min(maxZoom, camera.scale * factor));
     const stretch = next / camera.scale;
     camera.x = to.x - (from.x - camera.x) * stretch;
@@ -492,6 +525,7 @@ function startCanvas(
   function center(id: string) {
     const node = scene.byId.get(id);
     if (!node) return;
+    framing = null;
     camera.scale = Math.max(camera.scale, 1);
     camera.x = camera.width / 2 - node.x * camera.scale;
     camera.y = camera.height / 2 - node.y * camera.scale;
@@ -545,6 +579,7 @@ function startCanvas(
     } else {
       if (!pointer.moved && Math.hypot(position.x - pointer.start.x, position.y - pointer.start.y) < 4) return;
       pointer.moved = true;
+      framing = null;
       camera.x += position.x - previous.x;
       camera.y += position.y - previous.y;
       invalidate();
@@ -558,8 +593,10 @@ function startCanvas(
     pointers.delete(event.pointerId);
     const position = local(event);
     const found = nodeAt(position.x, position.y, camera, scene);
-    if (event.type === 'pointerup' && event.button === 0 && !pointer.moved && !pointers.size && found)
+    if (event.type === 'pointerup' && event.button === 0 && !pointer.moved && !pointers.size && found) {
+      if (camera.scale < readingScale) center(found);
       callbacks().onActivate(found, canvas);
+    }
     hover(event.type === 'pointerup' && event.pointerType !== 'touch' && !pointers.size ? found : null);
   }
 
@@ -600,7 +637,7 @@ function startCanvas(
         });
       scene = next;
       if (sameLayout) invalidate();
-      else fitView();
+      else initialView();
     },
     fitView,
     center,

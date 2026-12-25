@@ -1,10 +1,10 @@
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { expect, fireEvent, userEvent, waitFor, within } from 'storybook/test';
 import {
   harborLightsBook,
-  harborLightsChapter,
   harborLightsCounts,
   harborLightsMap,
   harborLightsScopeTitle,
@@ -15,6 +15,7 @@ import {
   type HarborLightsLocale,
   type HarborLightsScope,
 } from './harbor-lights-map-fixture';
+import { HarborExcerpt } from './harbor-excerpt';
 import { narrataMapLabels } from './map-copy';
 import { NarrataMap } from './narrata-map';
 
@@ -25,8 +26,6 @@ function HarborLightsDemo({ initial }: DemoProps) {
     initial === 'firstWarning' ? { kind: 'section', group: 0, section: 0 } : { kind: initial },
   );
   const [locale, setLocale] = useState<HarborLightsLocale>('en');
-  const [chapter, setChapter] = useState<string>();
-  const chapterHeading = useRef<HTMLHeadingElement>(null);
   const map = useMemo(() => harborLightsMap(scope, locale), [scope, locale]);
   const mapTitle = harborLightsScopeTitle(scope, locale);
   const activeScope = scope.kind === 'group' || scope.kind === 'section' ? 'work' : scope.kind;
@@ -38,98 +37,77 @@ function HarborLightsDemo({ initial }: DemoProps) {
       ? labels
       : { ...labels, status: { ...labels.status, ending: localizedStormText(['Ending', '結局'], locale) } };
   }, [locale, revealed]);
-  const openChapter = chapter ? harborLightsChapter(chapter, locale, scope) : null;
-  const chapterDetails = openChapter ?? harborLightsChapter('storm-1-1-1', locale, scope);
   const totals = new Intl.NumberFormat(locale);
-
-  useEffect(() => {
-    function fromHash() {
-      const value = window.location.hash.match(/^#chapter-(storm-\d+-\d+-\d+)$/)?.[1];
-      setChapter(value);
-    }
-    fromHash();
-    window.addEventListener('hashchange', fromHash);
-    return () => window.removeEventListener('hashchange', fromHash);
-  }, []);
-  useEffect(() => {
-    if (!chapter || !openChapter) return;
-    chapterHeading.current?.focus();
-    chapterHeading.current?.scrollIntoView({ block: 'nearest' });
-  }, [chapter, openChapter?.title]);
 
   function back() {
     setScope(scope.kind === 'section' ? { kind: 'group', group: scope.group } : { kind: 'work' });
   }
 
   return (
-    <main lang={locale} className="mx-auto grid max-w-6xl gap-4 px-4 py-5 sm:gap-5 sm:px-8 sm:py-7">
-      <header className="grid gap-3">
+    <main lang={locale} className="mx-auto grid max-w-6xl grid-cols-1 gap-3 px-4 py-5 sm:gap-5 sm:px-8 sm:py-7">
+      <header className="grid gap-1">
         <h1 className="font-serif text-3xl font-semibold tracking-tight text-balance sm:text-4xl">
           {localizedStormText(harborLightsBook.title, locale)}
         </h1>
-        <p className="text-sm font-medium">
+        <p className="text-sm text-muted-foreground">
           {text(
             `${totals.format(harborLightsCounts.chapters)} chapters · ${harborLightsCounts.sections} sections · ${harborLightsCounts.districts} districts`,
             `${totals.format(harborLightsCounts.chapters)} 章・${harborLightsCounts.sections} 區・${harborLightsCounts.districts} 個街區`,
           )}
         </p>
       </header>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-y py-3">
-        <div role="group" aria-label={text('Map view', '地圖檢視')} className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label={text('Map view', '地圖檢視')} className="flex min-w-0 flex-wrap items-center">
           {(['work', 'every', 'revealed'] as const).map((kind) => (
             <Button
               key={kind}
               size="sm"
-              variant={activeScope === kind ? 'default' : 'outline'}
+              variant={activeScope === kind ? 'default' : 'ghost'}
               aria-pressed={activeScope === kind}
+              className="px-2.5"
               onClick={() => setScope({ kind })}
             >
-              {harborLightsScopeTitle({ kind }, locale)}
+              {kind === 'work'
+                ? text('Atlas', '港口全圖')
+                : kind === 'every'
+                  ? text('All chapters', '所有章節')
+                  : text('My route', '我的路線')}
             </Button>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          {text('Map language', '地圖語言')}
-          <select
-            value={locale}
-            className="min-h-9 rounded-md border bg-background px-2"
-            onChange={(event) => setLocale(event.target.value === 'zh-Hant' ? 'zh-Hant' : 'en')}
-          >
-            <option value="en" lang="en">
-              English
-            </option>
-            <option value="zh-Hant" lang="zh-Hant">
-              繁體中文
-            </option>
-          </select>
-        </label>
+        <NativeSelect
+          aria-label={text('Map language', '地圖語言')}
+          value={locale}
+          onChange={(event) => setLocale(event.target.value === 'zh-Hant' ? 'zh-Hant' : 'en')}
+        >
+          <NativeSelectOption value="en" lang="en">
+            English
+          </NativeSelectOption>
+          <NativeSelectOption value="zh-Hant" lang="zh-Hant">
+            繁體中文
+          </NativeSelectOption>
+        </NativeSelect>
       </div>
-      <div className="grid gap-2">
-        <h2 className="font-heading text-lg font-semibold">{mapTitle}</h2>
-        {scope.kind === 'work' && (
-          <p className="text-sm text-muted-foreground">
-            {text('Start with Old Quay, then open The First Warning.', '先打開舊碼頭，再進入第一道警訊。')}
-          </p>
-        )}
-        {revealed && (
-          <p className="text-sm text-muted-foreground">{localizedStormText(harborLightsBook.route, locale)}</p>
-        )}
-        <NarrataMap
-          {...map}
-          label={mapTitle}
-          scope={JSON.stringify(scope)}
-          labels={labels}
-          onBack={scope.kind === 'group' || scope.kind === 'section' ? back : undefined}
-          onDrillDown={({ enter }) => {
-            if (enter)
-              setScope(
-                enter.partition === undefined
-                  ? { kind: 'group', group: enter.cluster }
-                  : { kind: 'section', group: enter.cluster, section: enter.partition },
-              );
-          }}
-        />
-      </div>
+      <NarrataMap
+        currentNode={revealed ? map.nodes.at(-1)?.id : undefined}
+        {...map}
+        label={mapTitle}
+        scope={JSON.stringify(scope)}
+        labels={labels}
+        onBack={scope.kind === 'group' || scope.kind === 'section' ? back : undefined}
+        onDrillDown={({ enter }) => {
+          if (enter)
+            setScope(
+              enter.partition === undefined
+                ? { kind: 'group', group: enter.cluster }
+                : { kind: 'section', group: enter.cluster, section: enter.partition },
+            );
+        }}
+      />
+      {revealed && (
+        <p className="text-sm text-muted-foreground">{localizedStormText(harborLightsBook.route, locale)}</p>
+      )}
+      <HarborExcerpt locale={locale} scope={scope} />
       <nav aria-label={text('Book demos', '作品展示')} className="flex flex-wrap items-center gap-2">
         <a
           className={buttonVariants({ size: 'sm', variant: 'outline' })}
@@ -146,19 +124,6 @@ function HarborLightsDemo({ initial }: DemoProps) {
           {text('Edit the storm choices', '編輯風暴選項')}
         </a>
       </nav>
-      {chapterDetails && (
-        <article className="grid max-w-3xl gap-2 rounded-xl border bg-card p-4 sm:p-5">
-          <h2
-            id={openChapter ? `chapter-${chapter}` : undefined}
-            ref={chapterHeading}
-            tabIndex={-1}
-            className="font-serif text-xl font-medium focus-visible:outline-none"
-          >
-            {chapterDetails.title}
-          </h2>
-          <p className="max-w-prose text-sm leading-relaxed">{chapterDetails.excerpt}</p>
-        </article>
-      )}
     </main>
   );
 }
@@ -215,7 +180,7 @@ export const AtlasWalk: Story = {
     const signalDetails = within(await dialog(stormSignalTitle[0]));
     await waitFor(() => expect(signalDetails.getByText('Wait for the waterline to fall')).toBeVisible());
     await expect(signalDetails.getByText('Relay the warning before dawn')).toBeVisible();
-    await userEvent.click(signalDetails.getAllByRole('button', { name: stormHiddenEndingTitle[0] })[0]!);
+    await userEvent.click(signalDetails.getByRole('button', { name: stormHiddenEndingTitle[0] }));
     const sealed = within(await dialog(stormHiddenEndingTitle[0]));
     await expect(sealed.queryByRole('link', { name: 'Open chapter' })).toBeNull();
     await userEvent.click(sealed.getByRole('button', { name: 'Close details' }));
@@ -286,9 +251,9 @@ export const DenseMapWalk: Story = {
     await userEvent.click(map.getByRole('button', { name: 'Zoom in' }));
     await waitFor(() => expect(Number(dense.dataset.zoom)).toBeGreaterThan(wheelZoom));
     await userEvent.click(map.getByRole('button', { name: 'Fit map to view' }));
-    await waitFor(() => expect(Number(dense.dataset.zoom)).toBeCloseTo(initialZoom, 4));
+    await waitFor(() => expect(Number(dense.dataset.zoom)).toBeLessThan(initialZoom));
 
-    const search = map.getByRole('combobox', { name: 'Find a chapter' });
+    const search = map.getByRole('combobox', { name: 'Find chapter' });
     await userEvent.type(search, 'flood sirens fall silent');
     const page = within(canvasElement.ownerDocument.body);
     await userEvent.click(await page.findByRole('option', { name: stormSignalTitle[0] }));
@@ -296,7 +261,7 @@ export const DenseMapWalk: Story = {
     await waitFor(() => expect(dialog.getByText('Go back for the runner')).toBeVisible());
     await userEvent.click(dialog.getByRole('button', { name: 'Close details' }));
     await waitFor(() => expect(page.queryByRole('dialog')).toBeNull());
-    await userEvent.click(canvas.getByRole('button', { name: 'My storm route' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'My route' }));
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('.react-flow__node')).toHaveLength(harborLightsCounts.visited),
     );

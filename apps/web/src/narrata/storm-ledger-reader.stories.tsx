@@ -29,6 +29,7 @@ import { m } from '../paraglide/messages.js';
 import { AppShell } from '../shell/app-shell';
 import { PatternStory } from '../stories/page';
 import { harborLightsMap, stormHiddenEndingTitle } from './map/harbor-lights-map-fixture';
+import { HarborExcerpt } from './map/harbor-excerpt';
 import { NarrataMap } from './map/narrata-map';
 import { openStormLedger } from './storm-ledger-reader-fixture';
 
@@ -232,8 +233,29 @@ function SavedRoutePreview() {
     <main className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 px-3 py-5">
       <ReadingMaps
         copy={copy}
-        route={<NarrataMap {...route} label={copy.route} scope="saved" labels={copy.mapLabels} />}
-        full={<NarrataMap {...section} label={copy.full} scope="section" labels={copy.mapLabels} />}
+        route={
+          <>
+            <NarrataMap
+              {...route}
+              currentNode={route.nodes.at(-1)?.id}
+              label={copy.route}
+              scope="saved"
+              labels={copy.mapLabels}
+            />
+            <HarborExcerpt locale="en" scope={{ kind: 'revealed' }} />
+          </>
+        }
+        full={
+          <>
+            <NarrataMap
+              {...section}
+              label={copy.full}
+              scope="section"
+              labels={{ ...copy.mapLabels, status: { ...copy.mapLabels.status, ending: 'Ending' } }}
+            />
+            <HarborExcerpt locale="en" scope={{ kind: 'section', group: 0, section: 0 }} />
+          </>
+        }
       />
     </main>
   );

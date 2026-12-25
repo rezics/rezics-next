@@ -28,6 +28,7 @@ export default function NarrataFullGraph({
   copy: NarrataReaderCopy;
 }) {
   const [view, setView] = useState<View>();
+  const [headings, setHeadings] = useState<ReadonlyMap<string, string>>(() => new Map());
   const [issue, setIssue] = useState<'error' | 'limit'>();
   const [choices, setChoices] = useState<{ frame: GraphScreen; byNode: ReadonlyMap<string, NarrataMapChoice[]> }>();
   const active = useRef<Controller | null>(null);
@@ -146,18 +147,20 @@ export default function NarrataFullGraph({
     <>
       {issue ? <p role="alert">{issue === 'limit' ? copy.graphLimit : copy.mapUnavailable}</p> : null}
       <NarrataMap
-        label={copy.full}
+        label={headings.get(`${screen.cluster}/${screen.partition}`) ?? copy.full}
         nodes={nodes}
         edges={screen.edges}
         coordinates="publication"
         labels={copy.mapLabels}
         scope={`${artifact}/${screen.level}/${screen.cluster}/${screen.partition}`}
         onBack={screen.level === 'work' ? undefined : () => void controller.back()}
-        onDrillDown={({ enter }) => {
-          if (enter)
-            void (enter.partition === undefined
-              ? controller.enterCluster(enter.cluster)
-              : controller.enterPartition(enter.cluster, enter.partition));
+        onDrillDown={({ enter, title }) => {
+          if (!enter) return;
+          // A GraphScreen has coordinates but no title. Keep the admitted label from its parent.
+          setHeadings((previous) => new Map(previous).set(`${enter.cluster}/${enter.partition ?? null}`, title));
+          void (enter.partition === undefined
+            ? controller.enterCluster(enter.cluster)
+            : controller.enterPartition(enter.cluster, enter.partition));
         }}
       />
     </>

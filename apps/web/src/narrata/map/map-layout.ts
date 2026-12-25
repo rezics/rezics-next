@@ -159,3 +159,30 @@ function placeComponent(
     height: (maxRows - 1) * rowPitch + mapNodeSize.height,
   };
 }
+
+// Keep the order of the computed branches. A phone has room for two short names across,
+// but almost none for five successive ranks side by side.
+export function readingLayout(layout: ReadonlyMap<string, Point>, available: number, overview: boolean) {
+  const points = Array.from(layout.values());
+  const ranks = 1 + Math.max(0, ...points.map(({ x }) => x / rankPitch));
+  const rows = 1 + Math.max(0, ...points.map(({ y }) => y / rowPitch));
+  const minWidth = overview ? 112 : 154;
+  const across = 44 + ranks * minWidth + (ranks - 1) * 40;
+  const vertical = ranks > 1 && (available < 780 || (ranks <= 6 && available < across));
+  const columns = vertical ? rows : ranks;
+  const gap = vertical ? 14 : 40;
+  const room = available - (vertical ? 48 : 44) - gap * (columns - 1);
+  const width = Math.min(columns === 1 ? 300 : 196, Math.max(minWidth, Math.floor(room / columns)));
+  const height = overview ? 52 : vertical ? 76 : 96;
+  const positions = new Map<string, Point>();
+  for (const [id, point] of layout) {
+    const rank = point.x / rankPitch;
+    const row = point.y / rowPitch;
+    positions.set(id, {
+      x: (vertical ? row : rank) * (width + gap),
+      y: (vertical ? rank : row) * (height + (vertical ? 32 : 42)),
+    });
+  }
+  const contentHeight = (vertical ? ranks - 1 : rows - 1) * (height + (vertical ? 32 : 42)) + height;
+  return { positions, size: { width, height }, vertical, contentHeight };
+}
