@@ -1,12 +1,13 @@
 /// <reference types="chrome" />
 import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { Entry, State, View } from '@rezics/vault';
+import type { State, View } from '@rezics/vault';
 import { Button } from '@rezics/ui/shadcn/button';
 import { access } from './messages';
 import { NewItem, destinations } from './new-item';
 import { SiteLoginPicker } from './site-login-picker';
+import { PasswordChange } from './login-password';
 import { origin } from './site-origin';
-import { logins, type Login } from './site-logins';
+import { matchesLogin, logins, type Login } from './site-logins';
 import { blocked, exceptionsUnavailable, SiteControl } from './site-exceptions';
 import { Editor, type Draft } from './editor';
 import { group, itemAudience, writable } from './model';
@@ -142,26 +143,6 @@ function fill(target: Target, username: string, password: string) {
   return true;
 }
 
-function matchesLogin(
-  entry: Entry | undefined,
-  login: Login,
-  site: string,
-): entry is Entry & { value: { secret: string } } {
-  return (
-    !!entry &&
-    entry.id === login.revision &&
-    entry.item === login.item &&
-    !entry.deleted &&
-    !entry.redacted &&
-    !entry.destroyed &&
-    !entry.invalid &&
-    entry.value.kind === 'login' &&
-    !!entry.value.secret &&
-    entry.value.username === login.username &&
-    origin(entry.value.url) === site
-  );
-}
-
 type SiteActions = {
   active: () => boolean;
   state: State;
@@ -179,9 +160,11 @@ function Choose({
   confirm,
   dismiss,
   edit,
+  password,
   update,
   restore,
 }: SiteActions & {
+  password: (login: Login) => void;
   update: (login: Login, signal: AbortSignal) => Promise<void>;
   restore: boolean;
   current?: View;
@@ -279,6 +262,10 @@ function Choose({
           failed={failed}
           close={() => setOpen(false)}
           edit={(login, signal) => void run(login, () => update(login, signal))}
+          password={(login) => {
+            if (active() && !document.hidden && !document.documentElement.hasAttribute('data-vault-covered'))
+              password(login);
+          }}
           fill={(login) => void run(login, () => confirm(login))}
         />
       )}
@@ -364,7 +351,7 @@ export function SiteLogins({
 }: SiteRequest & { state: State; view?: View; createVault?: () => void }) {
   const client = useClient();
   const key = requestKey ?? site;
-  const [editor, setEditor] = useState<{ key?: string; draft?: Draft; saved?: ReactNode }>();
+  const [editor, setEditor] = useState<{ key?: string; password?: Login; draft?: Draft; saved?: ReactNode }>();
   const draft = editor?.draft;
   const edit = (draft: Draft) => setEditor({ key, draft });
   if (state.locked || !state.profileId) return null;
@@ -395,6 +382,9 @@ export function SiteLogins({
 
   // A draft is a local edit. Keep it bound to its original vault and site even
   // if the user navigates away from the page or the separate fill grant expires.
+  if (editor?.password) {
+    return <PasswordChange login={editor.password} fromSite close={() => setEditor({ key: editor.key })} />;
+  }
   if (editor && draft?.site) {
     const close = () => setEditor({ key: editor.key });
     const destination = state.vaults.find((candidate) => candidate.directory.id === draft.site?.vault);
@@ -463,6 +453,7 @@ export function SiteLogins({
       )}
       <Choose
         restore={editor?.key === key}
+        password={(password) => setEditor({ key, password })}
         update={update}
         active={active}
         key={key}

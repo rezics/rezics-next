@@ -1,14 +1,19 @@
-import { origin } from './site-origin';
-import type { State } from '@rezics/vault';
+import type { Entry, State } from '@rezics/vault';
 import { group, itemAudience, writable } from './model';
+import { origin } from './site-origin';
 import { blocked } from './site-exceptions';
 import { folderPath } from './folders';
 
 export type Login = ReturnType<typeof logins>[number];
 
 export function logins(state: State, site: string) {
+  return blocked(state, site) ? [] : savedLogins(state, site);
+}
+
+// Manual item management remains available for sites with a blocked toolbar action.
+export function savedLogins(state: State, site: string) {
   const profile = state.profileId;
-  if (state.locked || !profile || blocked(state, site)) return [];
+  if (state.locked || !profile) return [];
   const counts = new Map<string, number>();
   const prefixes = new Map<string, number>();
   const items = new Map<string, number>();
@@ -51,6 +56,9 @@ export function logins(state: State, site: string) {
           readOnly,
           label,
           prefix,
+          site,
+          prior: current.parents.length === 1 ? current.parents[0] : undefined,
+          recorded: current.moment?.recorded,
           revision: current.id,
           vaultId: view.directory.id,
           vault: view.name,
@@ -64,4 +72,24 @@ export function logins(state: State, site: string) {
     shortId: prefixes.get(prefix) === 1 ? prefix : login.item,
     repeatedItem: items.get(login.item)! > 1,
   }));
+}
+
+export function matchesLogin(
+  entry: Entry | undefined,
+  login: Login,
+  site: string,
+): entry is Entry & { value: { secret: string } } {
+  return (
+    !!entry &&
+    entry.id === login.revision &&
+    entry.item === login.item &&
+    !entry.deleted &&
+    !entry.redacted &&
+    !entry.destroyed &&
+    !entry.invalid &&
+    entry.value.kind === 'login' &&
+    !!entry.value.secret &&
+    entry.value.username === login.username &&
+    origin(entry.value.url) === site
+  );
 }

@@ -73,6 +73,17 @@ access epoch, write rights and readers before opening the editor. Site requests 
 require the live request and permitted origin. An in-page navigation command waits for an open
 item editor to close. Session boundaries still clear drafts.
 
+A password-only update starts with an empty field on a single writable HTTPS Login. Bind
+the selection to its profile, vault, item, revision, origin, username, folder, access epoch
+and audience. Check the current selection again after reads. Append a revision using the
+current full item with only the password replaced. Saving never fills the site.
+
+Password-only recovery copies from the single direct parent on explicit confirmation. Require
+the same item, username and HTTPS origin. Never compare or display historical passwords in
+this flow. Keep older versions, conflicts and items with other readers or standby contacts
+in History review. A member added without historical access could otherwise receive an old
+password through an ordinary update.
+
 ### Folders and Authenticator
 
 Folders are ordinary versioned items. Keep parent links inside a vault, reject moves into descendants

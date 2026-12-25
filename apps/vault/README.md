@@ -31,7 +31,11 @@ Open a result to check its vault and readers. Editing stays in that vault. Read-
 action. Use **Back to logins** to keep your search or **All items** to browse that vault.
 **New item** starts with Login selected. Review where the new item will be stored and who can read it.
 Locking or restarting clears the search and any unsaved draft. Nothing from the list is sent to a site.
-For an explicit website request, see [Fill a saved login in Chromium](AUTOFILL.md).
+For a Login with a username, password and complete HTTPS address, choose **Update password**
+to change only its saved password. For a personal login, **Use previous version** recovers the
+password from the immediately preceding version when the account and origin match.
+See [Update a saved login](AUTOFILL.md#update-a-saved-login) for recovery limits and
+[Fill a saved login in Chromium](AUTOFILL.md) for explicit website requests.
 
 ## Open Authenticator
 

@@ -110,6 +110,32 @@ export const UnreadableSites: Story = { name: 'Unavailable site exceptions', ren
 
 export const BusySite: Story = { name: 'Multiple vaults on one site', render: () => <Website many /> };
 
+export const PreviousPassword: Story = {
+  name: 'Undo a password update for one account',
+  render: () => <Website many />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    async function openPassword() {
+      await userEvent.click(await canvas.findByRole('button', { name: /Choose a login/ }));
+      const picker = within(await body.findByRole('dialog'));
+      await userEvent.click(
+        await picker.findByRole('button', { name: /mina@example.invalid.*North Quay.*Only this profile/ }),
+      );
+      await userEvent.click(await picker.findByRole('button', { name: 'Update password' }));
+      return within(await body.findByRole('dialog', { name: 'Update password' }));
+    }
+    const update = await openPassword();
+    const field = update.getByLabelText('New password');
+    await expect(field).toHaveValue('');
+    await expect(update.getByRole('button', { name: 'Save password' })).toBeDisabled();
+    await userEvent.type(field, 'fictional-sample');
+    await userEvent.click(update.getByRole('button', { name: 'Save password' }));
+    await userEvent.click(await body.findByRole('button', { name: 'Review undo' }));
+    const review = within(await body.findByRole('dialog', { name: 'Restore saved password' }));
+    await expect(review.getByRole('button', { name: 'Restore password' })).toBeEnabled();
+  },
+};
+
 export const SameSiteUsername: Story = {
   name: 'Adding a username already saved in several vaults',
   render: () => <Website many />,
@@ -133,6 +159,7 @@ export const SharedSiteLogin: Story = {
     await userEvent.click(await panel.findByRole('button', { name: /mina@example\.invalid.*Read-only/ }));
     await expect(await panel.findByRole('button', { name: 'Fill login' })).toBeEnabled();
     await expect(panel.queryByRole('button', { name: 'Edit login' })).toBeNull();
+    await expect(panel.queryByRole('button', { name: 'Update password' })).toBeNull();
     await expect(panel.getByText(/Read-only · You can fill/)).toBeVisible();
   },
 };
