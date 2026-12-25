@@ -51,9 +51,11 @@ of Details. Measurements, identifiers, other editorial destinations and provenan
 before restoring its surviving opener. Missing or withheld biographies never borrow supplied prose from
 another record. Sparse optional groups stay out of primary reading; requested unsupported Person fields remain named in Details.
 
-The profile refinement uses the source-only delivery window: focused regression sources and routed synthetic
-stories are authored here; test, typing, build, browser and capture verification run in the dev verifier.
-Use the existing reading components as the design reference.
+The [book byline visit](../../../stories/book/works/dream-of-the-red-chamber.stories.tsx) exercises the
+author link, Follow audience dialog, cancellation and return to the same work. The
+[Person profile examples](../../../stories/subjects/people/people-profile-reading.stories.tsx) include
+a supplied name alone, limited facts with a real credit and independent relation failure. A single spelling
+keeps Copy and Sources without a redundant filter. A confirmed title-only profile omits empty connections.
 
 Complete routed examples for all three families serve invented, contract-shaped profiles through the installed
 page plan and route tree. Each has rich, sparse and independently failed relation states; the rich examples include

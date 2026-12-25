@@ -28,7 +28,10 @@ export function SubjectDetailLead({
         data-slot="subject-header"
         data-detail-lead=""
         data-subject-family={family}
-        className="relative grid min-w-0 items-start gap-4 sm:gap-x-10 lg:grid-cols-[minmax(0,1fr)_15rem]"
+        className={cn(
+          'relative grid min-w-0 items-start gap-4 sm:gap-x-10',
+          !!actions && 'lg:grid-cols-[minmax(0,1fr)_15rem]',
+        )}
       >
         <div data-slot="subject-identity" className="flex min-w-0 flex-col items-start gap-1.5 pe-10">
           {identity}
@@ -37,12 +40,14 @@ export function SubjectDetailLead({
         <div data-slot="subject-description" className="min-w-0 space-y-3 empty:hidden lg:col-start-1">
           {children}
         </div>
-        <div
-          data-slot="subject-primary-actions"
-          className={cn(actionLayout, 'lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-12')}
-        >
-          {actions}
-        </div>
+        {actions && (
+          <div
+            data-slot="subject-primary-actions"
+            className={cn(actionLayout, 'lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-12')}
+          >
+            {actions}
+          </div>
+        )}
       </header>
     );
   return (
@@ -61,7 +66,7 @@ export function SubjectDetailLead({
         data-slot="subject-identity"
         className={cn(
           'col-start-2 row-start-1 flex min-w-0 flex-col items-start gap-1.5 text-start',
-          menu && '[&_h1]:pe-9',
+          menu && (actions ? '[&_h1]:pe-9' : 'pe-9'),
         )}
       >
         {identity}
@@ -84,13 +89,21 @@ export function SubjectDetailLead({
         >
           {cover}
         </div>
-        <div data-slot="subject-primary-actions" className={cn(actionLayout, 'col-span-full row-start-2 lg:row-auto')}>
-          {actions}
-        </div>
+        {actions && (
+          <div
+            data-slot="subject-primary-actions"
+            className={cn(actionLayout, 'col-span-full row-start-2 lg:row-auto')}
+          >
+            {actions}
+          </div>
+        )}
       </div>
       <div
         data-slot={book ? 'book-reading-lead' : 'subject-description'}
-        className="col-span-full row-start-3 min-w-0 space-y-3 lg:col-start-2 lg:row-start-2 lg:col-end-3"
+        className={cn(
+          'col-span-full min-w-0 space-y-3 lg:col-start-2 lg:row-start-2 lg:col-end-3',
+          actions ? 'row-start-3' : 'row-start-2',
+        )}
       >
         {children}
       </div>

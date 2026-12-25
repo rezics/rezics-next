@@ -1,4 +1,4 @@
-import { CollectionVisitLink } from './collection-visit-link';
+import { CollectionVisitLink, SubjectVisitLink } from './collection-visit-link';
 export { PageReadError, pageReadError } from './page-read-failure';
 import { PageStreamHeadingContext } from './view-heading';
 import { selectedStreamDocument } from './subject-streams';
@@ -64,6 +64,7 @@ import { agentPublicationReading } from './agent-publication/model';
 import { gamePublicationReading } from './game-publication/model';
 import { publicationOverlayKind, publicPublicationStatements, type PublicationDefinitions } from './subject-metadata';
 import { PeopleProfileEntry } from '../catalogue/people-profile-entry';
+import { personCreditOrigin } from '../catalogue/person-reader/credit-origin';
 import { PersonOverview } from '../catalogue/person-reader/reader';
 import { CharacterOverview } from './showcase-people/character';
 import { PeopleProfileContext, peopleOverviewFamily, peopleOverviewParts } from './showcase-people/profile';
@@ -1280,8 +1281,9 @@ export function SubjectPage({
             ).href,
         }
       : undefined;
+  const titleOnly = overview && (invitation || peopleFamily === 'person') && hasOnlyTitle(page);
   const invite =
-    overview && invitation && hasOnlyTitle(page) ? (
+    titleOnly && invitation ? (
       <Empty data-slot="invitation" className="bg-muted/40 p-6">
         <EmptyHeader>
           <EmptyTitle className="text-sm font-normal text-muted-foreground">{invitation}</EmptyTitle>
@@ -1346,6 +1348,13 @@ export function SubjectPage({
   const CompositionRoot = readingOverview ? BookOverviewRoot : PageRoot;
   const composition = overview && !framed ? splitHeaderDocument(renderedDocument) : { remaining: renderedDocument };
   const detailTop = readingLayout && !!composition.header && placesType(composition.header.content, 'SubjectHeader');
+  const profileLead = detailTop && peopleFamily;
+  const profileCredit =
+    profileLead === 'person' && read
+      ? personCreditOrigin(currentHref, read.subject.id, locale, page.context?.id ?? read.subject.context, realm)
+      : undefined;
+  const profileReturn =
+    profileCredit ?? (profileLead && visitReturn?.endsWith('#literary-reader') ? visitReturn : undefined);
   const music =
     !!read &&
     (read.subject.type === 'schema:MusicAlbum' ||
@@ -1438,14 +1447,26 @@ export function SubjectPage({
   )?.props.id;
   const detailCommunity = detailTop && !readingOverview;
   const communityLinks =
-    inlineViews && detailCommunity ? readingCommunityDestinations(typeof reviewNode === 'string') : [];
+    (inlineViews || profileLead) && detailCommunity ? readingCommunityDestinations(typeof reviewNode === 'string') : [];
+  // The profile's Details disclosure owns the full record. Keep the directory available on other views.
+  const profileDetails =
+    profileLead &&
+    read &&
+    (Object.values(read.subject.statements).some((rows) => rows?.length) ||
+      Object.values(read.subject.resolution ?? {}).includes('unresolved') ||
+      read.subject.sourceRecords?.length)
+      ? viewHref('details')
+      : undefined;
+  const leadTabs = overviewNavigation?.tabs.filter(
+    (tab) => !(profileLead && tab.view === 'details') && !communityLinks.some(({ view }) => view === tab.view),
+  );
   // Game and Recording readers own their destinations and their visit-specific recovery.
   const factLinks =
     overviewNavigation && (inlineViews || (readingDomain !== 'game' && read?.subject.type !== recordingType)) ? (
       <OverviewFactLinks
         {...overviewNavigation}
         includeOtherViews={inlineViews}
-        tabs={overviewNavigation.tabs.filter((tab) => !communityLinks.some(({ view }) => view === tab.view))}
+        tabs={leadTabs ?? overviewNavigation.tabs}
       />
     ) : null;
   const summaryFacts =
@@ -1560,6 +1581,7 @@ export function SubjectPage({
   const bar = tabNavigation ? (
     <ViewTabs
       {...tabNavigation}
+      tabs={leadTabs ?? tabNavigation.tabs}
       local={detailTop}
       classification={hasClassification}
       contentsTab={contentsTab}
@@ -1832,11 +1854,7 @@ export function SubjectPage({
           summary: gameDescription?.text ? (
             <DescriptionPassage book text={gameDescription.text} language={gameDescription.lang} locale={locale} />
           ) : peopleFamily ? (
-            <PeopleProfileContext
-              descriptions={read.subject.descriptions}
-              locale={locale}
-              detailsHref={viewHref('details')}
-            >
+            <PeopleProfileContext descriptions={read.subject.descriptions} locale={locale} detailsHref={profileDetails}>
               {peopleProfiles}
             </PeopleProfileContext>
           ) : (
@@ -2319,7 +2337,7 @@ export function SubjectPage({
             {...(onWorkContinue ? { onContinue: onWorkContinue } : {})}
           />
         ) : null}
-        {visitReturn && !framed && !screenReturn && !collectionVisit && !seriesOrigin ? (
+        {visitReturn && !framed && !screenReturn && !collectionVisit && !seriesOrigin && !profileReturn ? (
           <p>
             <a
               className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
@@ -2499,14 +2517,15 @@ export function SubjectPage({
                       components={pageComponents(framed)}
                       root={PageRoot}
                     />
-                    {connections && (
-                      <NativeDisclosure
-                        label={m.subject_connections_title({}, { locale: locale as never })}
-                        open={currentAddress.includes('#connections')}
-                      >
-                        {connections}
-                      </NativeDisclosure>
-                    )}
+                    {connections &&
+                      (profileLead !== 'person' || !titleOnly || currentAddress.includes('#connections')) && (
+                        <NativeDisclosure
+                          label={m.subject_connections_title({}, { locale: locale as never })}
+                          open={currentAddress.includes('#connections')}
+                        >
+                          {connections}
+                        </NativeDisclosure>
+                      )}
                   </CharacterAssociationBridge>
                   <CompositionRender
                     document={peopleParts.discussion}
@@ -2744,6 +2763,15 @@ export function SubjectPage({
                         (gameOverview || software) && 'mx-auto max-w-[78rem] px-4 sm:px-6 sm:pt-2',
                       )}
                     >
+                      {profileReturn && (
+                        <div className="-mb-6 min-w-0">
+                          <SubjectVisitLink href={profileReturn}>
+                            {profileCredit
+                              ? m.rwcreditorigin_return({}, { locale: locale as never })
+                              : m.literary_visit_return({}, { locale: locale as never })}
+                          </SubjectVisitLink>
+                        </div>
+                      )}
                       {collectionVisit ? (
                         <div className="-mb-6 min-w-0">
                           <CollectionVisitLink href={collectionVisit} locale={locale} />

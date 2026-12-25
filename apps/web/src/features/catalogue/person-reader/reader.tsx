@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { pageDocumentReferences, pickText } from '@rezics/composition';
@@ -25,7 +25,6 @@ import {
 } from './model';
 import { PeopleFactField } from '../people-facts/field';
 import { FactInspectionEntry, PeopleFacts, ProfileFactDetails, useFactVisit } from '../people-facts/visit';
-import { SuppliedNames } from '../../pages/showcase-people/names';
 import { ProfileDetailsLink, ProfilePassage } from '../../pages/showcase-people/presentation';
 import { peopleOccupationConcept } from '../people-biography';
 import { SubjectDetailContext } from '../../pages/reading-overview';
@@ -244,13 +243,9 @@ function PersonFacts(reading: Reading) {
   const href = subjectHref({ id: read.subject.id, label }, locale).href;
   const page = overview?.subject === read.subject.id && overview.locale === locale ? overview : undefined;
   const realm = page?.context?.population.kind === 'realm' ? page.context.population.id : page?.realm;
-  const creditOrigin = personCreditOrigin(
-    page?.currentHref,
-    read.subject.id,
-    locale,
-    page?.context?.id ?? read.subject.context,
-    realm,
-  );
+  const creditOrigin =
+    !lead &&
+    personCreditOrigin(page?.currentHref, read.subject.id, locale, page?.context?.id ?? read.subject.context, realm);
   const correction = peopleCurrentVisitHref({
     id: read.subject.id,
     label,
@@ -272,10 +267,21 @@ function PersonFacts(reading: Reading) {
     }))
     .filter((group) => (!lead && group.kind === 'biography') || group.fields.length > 0);
   const primaryFields = new Set(primary.flatMap((group) => group.fields.map((field) => field.id)));
+  const unsupported = groups.flatMap((group) =>
+    group.fields.filter((field) => !field.admitted && !primaryFields.has(field.id)),
+  );
   const secondary = groups
     .map((group) => ({
       ...group,
-      fields: group.fields.filter((field) => !primaryFields.has(field.id)),
+      fields: group.fields.filter(
+        (field) =>
+          field.admitted &&
+          !primaryFields.has(field.id) &&
+          (!lead ||
+            field.facts.length ||
+            read.subject.resolution[field.id] === 'suppressed' ||
+            read.subject.resolution[field.id] === 'unresolved'),
+      ),
     }))
     .filter((group) => group.fields.length > 0);
   const scalars = profileFields(release, read, personScalarFields(release, read), locale);
@@ -347,15 +353,20 @@ function PersonFacts(reading: Reading) {
           ))}
         </div>
       )}
-      <SuppliedNames reading={reading} />
-      <ProfileFactDetails locale={locale}>
+      <ProfileFactDetails reading={reading}>
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium">
           <ProfileDetailsLink locale={locale} />
-          <a
-            className={cn(linkClass, linkColor, 'ui-touch-target inline-flex items-center hover:underline')}
-            href="#connections"
-          >
-            {m.showcase_people_credits({}, o)}
+          {!lead && (
+            <a
+              className={cn(linkClass, linkColor, 'ui-touch-target inline-flex items-center hover:underline')}
+              href="#connections"
+            >
+              {m.showcase_people_credits({}, o)}
+            </a>
+          )}
+          {/* This visit already carries the Realm and one return. A second frame-level via is invalid. */}
+          <a className={control} href={correction}>
+            {m.person_reader_correct({}, o)}
           </a>
         </div>
         {identity === 'unconfirmed' && (
@@ -364,16 +375,21 @@ function PersonFacts(reading: Reading) {
           </p>
         )}
         {secondary.map(renderGroup)}
+        {unsupported.length > 0 && (
+          <NativeDisclosure label={m.rw_relations_fields({}, o)}>
+            <dl className="space-y-2 text-sm">
+              {unsupported.map((field) => (
+                <div key={field.id}>
+                  <dt className="font-medium">{field.label.text || field.id}</dt>
+                  <dd className="text-muted-foreground">{m.people_biography_unsupported({}, o)}</dd>
+                </div>
+              ))}
+            </dl>
+          </NativeDisclosure>
+        )}
         {secondaryFields.length > 0 && (
           <div className="min-w-0 border-t border-border pt-4">{renderScalars(secondaryFields)}</div>
         )}
-
-        <div className="border-t border-border pt-3">
-          {/* The bounded visit already carries the Realm and one return. A second frame-level via is invalid. */}
-          <a className={control} href={correction}>
-            {m.person_reader_correct({}, o)}
-          </a>
-        </div>
       </ProfileFactDetails>
     </div>
   );

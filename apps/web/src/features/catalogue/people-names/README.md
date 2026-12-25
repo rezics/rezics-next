@@ -2,7 +2,7 @@
 
 `PeopleNamesEntry` reads only the supplied public labels and aliases through the bounded
 [model](model.ts). Person and Character mount it through
-[SuppliedNames](../../pages/showcase-people/names.tsx). The entry never fetches names or infers spellings,
+[ProfileFactDetails](../people-facts/visit.tsx). The entry never fetches names or infers spellings,
 language roles or permissions.
 
 Preparing reader preferences, including default values, and refreshing equal-valued preferences
