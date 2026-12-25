@@ -12,6 +12,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
+import { selectSharedOption } from '../../support/shared-select-interaction';
 import { PageStory } from '../../page';
 
 // Open the same disclosed address in another fixture-backed renderer, leaving filters and spoiler choices mounted.
@@ -90,6 +91,24 @@ export const Main: Story = {
   },
 };
 
+export const WindowsReleases: Story = {
+  name: 'Two Windows releases',
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('link', { name: m.subject_releases() }, { timeout: 15000 }));
+    const platform = await page.findByRole(
+      'combobox',
+      { name: m.game_reader_compare_platform_label() },
+      { timeout: 15000 },
+    );
+    await selectSharedOption(platform, 'Windows');
+    const matches = page.getAllByRole('link', { name: /Windows/ });
+    await expect(matches).toHaveLength(2);
+    await expect(matches[0]).toHaveAttribute('href', expect.stringContaining(letterReleases[0]!.id));
+    await expect(matches[1]).toHaveAttribute('href', expect.stringContaining(letterReleases[2]!.id));
+  },
+};
+
 export const Exact: Story = {
   name: 'Translated Windows release',
   args: { entry: 'exact' },
@@ -101,6 +120,10 @@ export const Characters: Story = {
     const page = within(canvasElement);
     await userEvent.click(await page.findByRole('link', { name: m.subject_characters() }, { timeout: 15000 }));
     const roster = await page.findByRole('group', { name: m.settings_spoiler_legend() }, { timeout: 15000 });
+    const captain = page.getByRole('link', { name: /Tariq, the ferry captain/ }).closest('article')!;
+    const voice = within(captain).getByRole('link', { name: /Mei Lin|林美/ });
+    await expect(voice).toHaveAttribute('target', '_blank');
+    await expect(voice).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('/characters')));
     await expect(page.queryByText(/Jun, keeper/)).toBeNull();
     await userEvent.click(within(roster).getByText(m.settings_spoiler_1_title()));
     await expect(page.getByRole('link', { name: /Jun, keeper/ })).toHaveAttribute('target', '_blank');

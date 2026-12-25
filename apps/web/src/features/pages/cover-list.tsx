@@ -84,7 +84,7 @@ export function ItemCard({
   gatedDetails,
   returnTo,
 }: {
-  item: Item;
+  item: Item & { release?: { platforms: string[]; languages: string[] } };
   value: RowValue & { subject?: string | null; subjectLabel?: string | undefined };
   link?: RowValue['link'];
   listPresentationFor?: (types: readonly string[]) => ListPresentation | undefined;
@@ -152,6 +152,7 @@ export function ItemCard({
       : value;
   const exactEdition = openExactEdition && isExactEdition(item, value.subject);
   const software = exactEdition && item.summary?.type === gameReleaseType;
+  const fit = software && item.release ? [...item.release.platforms, ...item.release.languages] : [];
   const TitleLink = link ?? (exactEdition ? ExactEditionLink : value.link);
   const renderCard = (preview: boolean) =>
     credit ? (
@@ -190,7 +191,7 @@ export function ItemCard({
         <div
           className={
             software
-              ? 'grid min-w-0 flex-1 items-center gap-x-5 gap-y-1 @2xl:grid-cols-[2fr_3fr]'
+              ? 'grid min-w-0 flex-1 items-baseline gap-x-5 gap-y-1 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]'
               : 'min-w-0 flex-1 space-y-1'
           }
         >
@@ -201,7 +202,9 @@ export function ItemCard({
               <ContentItemTitleLink
                 as={TitleLink}
                 data-slot="cover-card-title"
-                aria-label={software && item.notes.length ? [title, ...item.notes].join(' · ') : undefined}
+                aria-label={
+                  software && (fit.length || item.notes.length) ? [title, ...fit, ...item.notes].join(' · ') : undefined
+                }
                 href={href}
                 lang={item.label.lang}
                 className="focus-visible:outline-2 focus-visible:outline-ring"
@@ -210,6 +213,28 @@ export function ItemCard({
               </ContentItemTitleLink>
             )}
           </ContentItemHeading>
+          {fit.length > 0 && item.release && (
+            <div className="min-w-0 text-sm wrap-anywhere @2xl:row-span-2 @2xl:self-center">
+              <MetaLine
+                className="font-semibold"
+                items={item.release.platforms.map((platform) => (
+                  <bdi key={platform}>{platform}</bdi>
+                ))}
+              />
+              {item.release.platforms.length > 0 && item.release.languages.length > 0 && (
+                <span aria-hidden className="@2xl:hidden">
+                  {' '}
+                  ·{' '}
+                </span>
+              )}
+              <MetaLine
+                className="@2xl:block"
+                items={item.release.languages.map((language) => (
+                  <bdi key={language}>{language}</bdi>
+                ))}
+              />
+            </div>
+          )}
           {notes.length > 0 && <MetaLine items={notes} className="block text-sm text-muted-foreground wrap-anywhere" />}
         </div>
       </ContentItemFrame>

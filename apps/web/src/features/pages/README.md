@@ -449,10 +449,20 @@ characters on distinct statements keep those statement identities. The three dis
 appearance and profile spoiler qualifiers before rendering. A malformed spoiler qualifier stays hidden.
 The controls apply to the current visit. The routed Subject and Zone use the already admitted overview
 identity when the Characters document contains only the relationship stream. The signed-in reader's initial
-preference read settles before the page offers spoiler choices or release filters. Open a character in another
-tab to leave the roster and its display level intact. The link carries the admitted source address, without
-any spoiler choice. A fresh visit starts from reader preferences. The character's own profile binds the first
-prepared preference once, preserving its public facts through initial preparation.
+preference read settles before the page offers spoiler choices or release filters. Open a character or
+performer in another tab to leave the roster and its display level intact. Each link carries the admitted
+source address, without any spoiler choice. A fresh visit starts from reader preferences. Both profiles bind the first
+prepared preference once, preserving their public facts through initial preparation.
+
+Put the displayed and original names beside any voice credits. On a dense page, keep detailed
+profiles in individual disclosures. Changing the spoiler level closes them. Two admitted entries can have
+the same name in both scripts and the same actor. Show their admitted descriptions with those names,
+checking duplicates within the visible group only. Never use the size of a higher-spoiler roster as a total.
+
+The native visit reuses the exact same work and Context read for `wdt:P725` credits. Match only an
+explicit `wdt:P453` qualifier to a character on this page. Preserve the statement's languages and enforce
+its own spoiler level as well as that of the appearance. No voice is inferred from the character profile,
+another work or release language. Absent or unqualified cast records leave the character visit usable.
 
 The frame, native cursor, retry and stale-visit rules remain in the existing RelationStream. The Web
 loader may admit up to 24 exact character profile reads for that one window, in batches of at most six,
@@ -466,8 +476,8 @@ Recurring birthdays on a Character display the localized month and day. The rele
 is a profile fact with years as its unit. Appearance ages continue to come from the exact relationship qualifier.
 
 The attributed Ever17 Storybook recording preserves the 8, 10 and 16 visible character records at the
-three source preferences. Database metadata, locally written descriptions and placeholder portraits
-carry the separate provenance described in the fixture owner notes.
+three source preferences. See [fixture provenance](../../stories/support/vndb/README.md) for the
+database metadata and locally written descriptions.
 
 ## Work relation region returns
 

@@ -1,5 +1,6 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useState, useRef, type Ref } from 'react';
 import type { WorkReleaseCardField } from '@rezics/client';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -10,6 +11,8 @@ import { timePresentation, readingDateText } from '../../subject/time-presentati
 import { spoilerLevel } from '../pages/shared';
 import { admitWorkReleaseCards } from './work-release-cards';
 
+// A missing field is a separate choice. A withheld or unreadable field never supplies a filter.
+const missingLanguage = 'missing-language';
 const properties = [
   'schema:inLanguage',
   'wdt:P437',
@@ -72,7 +75,9 @@ function EditionFilter({
   options,
   value,
   change,
+  trigger,
 }: {
+  trigger?: Ref<HTMLButtonElement> | undefined;
   label: string;
   options: Attribute[];
   value: string;
@@ -85,8 +90,13 @@ function EditionFilter({
         {label}
       </FieldLabel>
       <Select value={value} items={options} onValueChange={(next) => change(next ?? '')}>
-        <SelectTrigger id={id} aria-label={label} className="w-full min-w-0">
-          <SelectValue className="min-w-0 truncate" />
+        <SelectTrigger
+          ref={trigger}
+          id={id}
+          aria-label={label}
+          className="w-full min-w-0 data-[size=default]:h-auto min-h-9 pointer-coarse:min-h-11 whitespace-normal"
+        >
+          <SelectValue className="min-w-0 wrap-anywhere" />
         </SelectTrigger>
         <SelectContent align="start" alignItemWithTrigger={false}>
           <SelectGroup>
@@ -110,6 +120,7 @@ type Source = { work: string; software?: boolean; rows: readonly unknown[]; card
 export function useEditionFilters(source: Source | undefined, locale: string, level: number) {
   const [filters, setFilters] = useState<Filters>({});
   const [title, setTitle] = useState('');
+  const languageTrigger = useRef<HTMLButtonElement>(null);
   const o = { locale: locale as never };
   const cards = useMemo(() => {
     const byMembership = new Map<string, Attributes>();
@@ -117,34 +128,55 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     const read = admitWorkReleaseCards(source.cards, source.rows, source.work);
     if (read.state === 'available') {
       for (const card of read.cards) {
-        if (spoilerLevel(card.membership) <= level)
-          byMembership.set(`${card.subject}:${card.membership.id}`, attributes(card.fields, locale, level));
+        if (spoilerLevel(card.membership) > level) continue;
+        const fields = attributes(card.fields, locale, level);
+        if (source.software && card.fields['schema:inLanguage']?.state === 'missing') {
+          fields['schema:inLanguage'] = [
+            { value: missingLanguage, label: m.book_reader_language_unknown({}, { locale: locale as never }) },
+          ];
+        }
+        byMembership.set(`${card.subject}:${card.membership.id}`, fields);
       }
     }
     return byMembership;
-  }, [source?.cards, source?.rows, source?.work, locale, level]);
+  }, [source?.cards, source?.rows, source?.work, source?.software, locale, level]);
   const values = (item: Edition, property: Property) => (item.gated ? undefined : cards.get(key(item))?.[property]);
   const ordered: readonly Property[] = source?.software
     ? ['schema:gamePlatform', 'schema:inLanguage', 'wdt:P437', 'schema:datePublished', 'schema:publisher']
     : properties;
-  const notes = (item: Edition) =>
-    ordered.flatMap((property) => {
+  const lines = (item: Edition, properties: readonly Property[]) =>
+    properties.flatMap((property) => {
       const selected = values(item, property);
-      if (source?.software && !item.gated && property === 'schema:inLanguage' && cards.has(key(item)) && !selected)
-        return [m.book_reader_language_unknown({}, o)];
       return selected ? [...new Set(selected.map(({ label, date }) => (source?.software && date) || label))] : [];
     });
+  const notes = (item: Edition) => lines(item, ordered);
+  const release = (item: Edition) => ({
+    platforms: lines(item, ['schema:gamePlatform']),
+    languages: lines(item, ['schema:inLanguage']),
+    publication: lines(item, ['schema:datePublished', 'wdt:P437', 'schema:publisher']),
+  });
   const query = title.trim().toLocaleLowerCase(locale);
   const active = properties.filter((property) => !!filters[property]);
   const filtered = !!query || active.length > 0;
-  const matches = (item: Edition) =>
-    !filtered ||
-    (!item.gated &&
-      (!query || item.label.text.toLocaleLowerCase(locale).includes(query)) &&
-      active.every((property) => values(item, property)?.some(({ value }) => value === filters[property])));
+  const matches = (item: Edition) => matchesSelection(item, filters);
+  function matchesSelection(item: Edition, selection: Filters) {
+    return (
+      !filtered ||
+      (!item.gated &&
+        (!query || item.label.text.toLocaleLowerCase(locale).includes(query)) &&
+        active.every((property) => values(item, property)?.some(({ value }) => value === selection[property])))
+    );
+  }
   const items = source?.items ?? [];
-  if (items.length < 2) return { controls: null, matches: () => true, notes, selectionKey: '' };
+  if (items.length < 2) return { controls: null, matches: () => true, notes, release, selectionKey: '' };
 
+  const shown = items.filter(matches).length;
+  const showUnspecified = { ...filters, 'schema:inLanguage': missingLanguage };
+  const canRecover =
+    source?.software &&
+    !shown &&
+    filters['schema:inLanguage'] &&
+    items.some((item) => matchesSelection(item, showUnspecified));
   const labels: Record<Property, string> = {
     'schema:inLanguage': m.catalogue_file_language({}, o),
     'schema:datePublished': m.correction_year({}, o),
@@ -152,43 +184,67 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
     'wdt:P437': m.literary_edition_compare_format({}, o),
     'schema:gamePlatform': m.game_reader_compare_platform_label({}, o),
   };
+  const selectors = ordered.flatMap((property) => {
+    const distinct = new Map<string, Attribute>();
+    for (const item of items) for (const option of values(item, property) ?? []) distinct.set(option.value, option);
+    if (!distinct.size || (distinct.size === 1 && items.every((item) => values(item, property)?.length))) return [];
+    const options = [...distinct.values()].sort((left, right) =>
+      property === 'schema:datePublished'
+        ? Number(right.value) - Number(left.value)
+        : left.label.localeCompare(right.label, locale),
+    );
+    return [
+      {
+        property,
+        active: options.find((option) => option.value === filters[property])?.label,
+        control: (
+          <EditionFilter
+            key={property}
+            trigger={property === 'schema:inLanguage' ? languageTrigger : undefined}
+            label={labels[property]}
+            options={[{ value: '', label: m.library_state_all({}, o) }, ...options]}
+            value={filters[property] ?? ''}
+            change={(value) => setFilters((previous) => ({ ...previous, [property]: value }))}
+          />
+        ),
+      },
+    ];
+  });
+  const primary = selectors.filter(
+    ({ property }) => property === 'schema:gamePlatform' || property === 'schema:inLanguage',
+  );
+  const extra = selectors.filter((row) => !primary.includes(row));
+  const compact = !!source?.software && !!primary.length && (items.length > 4 || extra.length > 1);
+  const selectorGrid = 'grid min-w-0 grid-cols-2 gap-3 empty:hidden sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]';
+  const find = (!source?.software || items.length > 4) && (
+    <Input
+      aria-label={m.thread_saved_discussions_search({}, o)}
+      placeholder={m.thread_saved_discussions_search({}, o)}
+      type="search"
+      value={title}
+      onChange={(event) => setTitle(event.currentTarget.value)}
+    />
+  );
   const controls = (
     <fieldset className="min-w-0 space-y-3" data-slot="edition-page-filters">
       <legend className="sr-only">{m.favorites_filter_page({}, o)}</legend>
-      {(!source?.software || items.length > 4) && (
-        <Input
-          aria-label={m.thread_saved_discussions_search({}, o)}
-          placeholder={m.thread_saved_discussions_search({}, o)}
-          type="search"
-          value={title}
-          onChange={(event) => setTitle(event.currentTarget.value)}
-        />
+      {!compact && find}
+      <div className={selectorGrid}>{(compact ? primary : selectors).map(({ control }) => control)}</div>
+      {compact && (
+        <NativeDisclosure
+          label={[
+            ...(find ? [query ? title : m.library_column_title({}, o)] : []),
+            ...extra.map(({ property, active }) => active ?? labels[property]),
+          ].join(' · ')}
+        >
+          <div className="space-y-3">
+            {find}
+            <div className={selectorGrid}>{extra.map(({ control }) => control)}</div>
+          </div>
+        </NativeDisclosure>
       )}
-      <div className="grid min-w-0 grid-cols-2 gap-3 empty:hidden sm:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
-        {ordered.map((property) => {
-          const distinct = new Map<string, Attribute>();
-          for (const item of items)
-            for (const option of values(item, property) ?? []) distinct.set(option.value, option);
-          if (!distinct.size || (distinct.size === 1 && items.every((item) => values(item, property)?.length)))
-            return null;
-          const options = [...distinct.values()].sort((left, right) =>
-            property === 'schema:datePublished'
-              ? Number(right.value) - Number(left.value)
-              : left.label.localeCompare(right.label, locale),
-          );
-          return (
-            <EditionFilter
-              key={property}
-              label={labels[property]}
-              options={[{ value: '', label: m.library_state_all({}, o) }, ...options]}
-              value={filters[property] ?? ''}
-              change={(value) => setFilters((previous) => ({ ...previous, [property]: value }))}
-            />
-          );
-        })}
-      </div>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
-        <p role="status">{m.favorites_filter_count({ shown: items.filter(matches).length, total: items.length }, o)}</p>
+        <p role="status">{m.favorites_filter_count({ shown, total: items.length }, o)}</p>
         <Button
           className="ui-control-sm"
           size="sm"
@@ -203,7 +259,20 @@ export function useEditionFilters(source: Source | undefined, locale: string, le
           {m.favorites_filter_clear({}, o)}
         </Button>
       </div>
+      {canRecover && (
+        <Button
+          type="button"
+          variant="link"
+          className="ui-control h-auto max-w-full text-start px-0 whitespace-normal underline"
+          onClick={() => {
+            setFilters(showUnspecified);
+            languageTrigger.current?.focus();
+          }}
+        >
+          {m.game_reader_missing_language({}, o)}
+        </Button>
+      )}
     </fieldset>
   );
-  return { controls, matches, notes, selectionKey: JSON.stringify([query, filters]) };
+  return { controls, matches, notes, release, selectionKey: JSON.stringify([query, filters]) };
 }

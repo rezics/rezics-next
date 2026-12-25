@@ -415,6 +415,7 @@ const readSubjectViewPages = createServerFn({ method: 'GET', strict: false })
         authorization,
         signal,
         subjectRead(loaded.overview)?.subject.type,
+        loaded.overview,
       );
       const overview =
         page.subject === loaded.overview.subject && page.catalogue
