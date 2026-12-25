@@ -9,7 +9,9 @@ action shares. The reader observation scopes private data and drafts. `RecordDef
 choices on demand for a matching account. Failed or absent defaults fall back to private.
 
 **Save** always starts private. The owner can change an individual record’s audience in Favorites
-or Record visibility. Removing a bookmark also removes its private note and leaves curated entries intact.
+or Record visibility. Removing a bookmark leaves curated entries intact.
+A removal without a note needs one tap. If the server reports a private note, ask before deleting both.
+The Favorites list already asks for confirmation, so its confirmed removal includes permission to delete the note.
 **Add to collection** lists the reader’s editable curated collections with their current audiences.
 Confirming adds a new occurrence with the reviewed visibility. Retry an uncertain result with the same key.
 The picker appends near the end of its scroll area. Later results keep the selected row and its reviewed

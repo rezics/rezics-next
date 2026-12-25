@@ -28,7 +28,7 @@ export type FavoriteCommand =
   | { kind: 'annotate'; id: string; note: string | null; expectedNote: string | null }
   | { kind: 'visibility'; id: string; audience: 'public' | 'private' }
   | { kind: 'move'; id: string }
-  | { kind: 'remove'; id: string };
+  | { kind: 'remove'; id: string; removeNote?: true };
 export type FavoriteWrite = FavoriteCommand & {
   subject: string;
   csrfFingerprint: string;
@@ -105,7 +105,14 @@ export function validateFavoriteWrite(value: unknown): FavoriteWrite {
   if (input.kind === 'visibility' && (audience === 'public' || audience === 'private'))
     return { ...owner, kind: 'visibility', id: id(input.id), audience };
   if (input.kind === 'move' && ('expectedNote' in input || 'note' in input)) throw new Error('Invalid favorite move');
-  if (input.kind === 'move' || input.kind === 'remove') return { ...owner, kind: input.kind, id: id(input.id) };
+  if (input.kind === 'remove')
+    return {
+      ...owner,
+      kind: 'remove',
+      id: id(input.id),
+      ...(input.removeNote === true ? { removeNote: true as const } : {}),
+    };
+  if (input.kind === 'move') return { ...owner, kind: input.kind, id: id(input.id) };
   if (input.kind === 'annotate' && isFavoriteNote(input.note) && isFavoriteNote(input.expectedNote))
     return {
       ...owner,

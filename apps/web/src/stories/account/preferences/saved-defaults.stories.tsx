@@ -7,7 +7,7 @@ import { defaultAudienceQuery } from '../../../library/record-audience';
 import { selectSharedOption } from '../../support/shared-select-interaction';
 import { prepareRecords } from '../../../kernel/fake/library-records';
 import { prepareSavedLinks } from '../../../kernel/fake/favorite-records';
-import { prepareFavoriteChoices } from '../../../kernel/fake/favorite-defaults';
+import { prepareFavoriteChoices, savedAudience } from '../../../kernel/fake/favorite-defaults';
 import { storyViewerId } from '../../../kernel/fake/identities';
 import { prepareLikes } from '../../../kernel/fake/like-choice';
 import {
@@ -174,6 +174,31 @@ export const ExistingCollection: Story = {
 export const PrivateSave: Story = { render: () => render(book) };
 const existing = () => prepare(false, false, storyViewerId, true);
 export const ExistingSave: Story = { render: () => render(book, existing) };
+export const ProtectPrivateNote: Story = {
+  ...ExistingSave,
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const more = await page.findByRole('button', { name: m.report_more() });
+    for (const action of [m.action_cancel(), m.favorites_remove()]) {
+      await userEvent.click(more);
+      const menu = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
+        ? await body.findByRole('dialog', { name: m.report_more() })
+        : await body.findByRole('menu');
+      const saved = await within(menu).findByText(m.favorites_saved());
+      if (menu.getAttribute('role') === 'dialog')
+        await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      await userEvent.click(saved);
+      const dialog = within(await body.findByRole('alertdialog'));
+      await expect(dialog.getByText(m.rw_personal_remove_note())).toBeVisible();
+      await expect(savedAudience()).toBe('public');
+      await userEvent.click(dialog.getByRole('button', { name: action }));
+      await waitFor(() => expect(more).toHaveFocus());
+    }
+    await waitFor(() => expect(savedAudience()).toBeUndefined());
+  },
+};
 export const NewCollection: Story = { render: () => render('/collections/new') };
 
 const delayed = () => prepare(true, true);

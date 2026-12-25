@@ -159,10 +159,10 @@ export function ThreadSaveButton(props: ThreadSaveProps) {
   const { threadId, postId, current } = props;
   const target = postId ? { family: 'post' as const, id: postId } : { family: 'thread' as const, id: threadId };
   const card = props.placement === 'card';
-  const { label, saved, available, disabled, toggle } = useBookmark(
+  const { label, saved, available, disabled, toggle, confirmation } = useBookmark(
     target,
     current,
-    card ? {} : { batch: props.saved, refreshing: props.refreshing },
+    card ? { source: props.source } : { source: props.source, batch: props.saved, refreshing: props.refreshing },
   );
   const add = useOperationAdmission('collection_member.create', undefined, true) === 'available';
   return (
@@ -184,6 +184,7 @@ export function ThreadSaveButton(props: ThreadSaveProps) {
           {!card && <span className="hidden sm:inline">{label}</span>}
         </Button>
       )}
+      {confirmation}
       {!card && !postId && add && <AddToCollection compact target={target} source={props.source} current={current} />}
     </>
   );

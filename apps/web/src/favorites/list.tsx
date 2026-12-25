@@ -848,7 +848,7 @@ function FavoriteRow({
                 variant="destructive"
                 className="ui-control-sm"
                 disabled={busy}
-                onClick={() => onCommand({ kind: 'remove', id: entry.id })}
+                onClick={() => onCommand({ kind: 'remove', id: entry.id, removeNote: true })}
               >
                 {m.rw_personal_confirm()}
               </Button>

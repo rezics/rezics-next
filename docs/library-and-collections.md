@@ -218,7 +218,7 @@ output. Canonical browsing may combine matching originals into one card but neve
 Presentation kind and client layout do not change membership or authorization.
 
 **Save** bookmarks the selected resource privately in Favorites. Saving a reply keeps the exact Post,
-independently of its discussion or opening Post. **Saved** removes that bookmark and its private note.
+independently of its discussion or opening Post. **Saved** removes that bookmark. If it has a private note, confirm before deleting both.
 The owner can share an individual save from Favorites or Record visibility. Notes stay private.
 [Private favorites](../services/kernel/src/content/private-favorites.md) owns storage and removal.
 
