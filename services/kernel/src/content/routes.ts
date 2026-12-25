@@ -1619,7 +1619,9 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
           security: readSecurity,
         },
       },
-      async ({ params: { accountId }, query, actor, admission, job, session }) => {
+      async ({ params: { accountId }, query, actor, admission, job, session, set }) => {
+        if (query.reviewSubjectId !== undefined || query.reviewPlaceId !== undefined)
+          set.headers['cache-control'] = 'private, no-store';
         existingId(accountId);
         return contentOperation(() =>
           admission.run('normal', job, async () => {
@@ -1630,6 +1632,8 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               {
                 ...(query.order ? { order: query.order } : {}),
                 kind: query.kind ?? 'discussion',
+                ...(query.reviewSubjectId === undefined ? {} : { reviewSubjectId: query.reviewSubjectId }),
+                ...(query.reviewPlaceId === undefined ? {} : { reviewPlaceId: query.reviewPlaceId }),
                 ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
                 ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
                 ...(query.limit === undefined ? {} : { limit: Number(query.limit) }),

@@ -1,3 +1,6 @@
+import { limit as pageLimit, orderBy, where } from 'reylo';
+import { nativeSourceQuery } from '../database/native-source-query.ts';
+import workReviews from './author-work-reviews.sql';
 import { readPublicViews } from '../access/public-views.ts';
 import { allowRealmRead } from '../community/realm.ts';
 import { prepareRealmRead } from './boards.ts';
@@ -32,7 +35,12 @@ import {
 
 export type AuthorThreadKind = 'discussion' | 'review';
 export type AuthorPageInput = { order?: 'oldest' | 'newest'; cursor?: string; limit?: number; realmId?: string };
-export type AuthorThreadPageInput = AuthorPageInput & { kind?: AuthorThreadKind };
+export type AuthorThreadPageInput = AuthorPageInput & {
+  kind?: AuthorThreadKind;
+  reviewSubjectId?: string;
+  reviewPlaceId?: string;
+};
+type AuthorSelection = AuthorPageInput & { work?: { subjectId: string; placeId?: string } };
 export type AuthorPostEntry = Extract<ItemView, { availability: 'available' }> & {
   thread: { id: string; title: string | null };
 } & Partial<AuthorItemContext>;
@@ -57,12 +65,14 @@ function binding(
   actor: Actor,
   order: string,
   realmId?: string,
+  work?: AuthorSelection['work'],
 ): CursorBinding {
   return {
     operation: 'author.items.list',
     parameters: {
       accountId,
       ...(realmId !== undefined ? { realmId } : {}),
+      ...(work ? { reviewSubjectId: work.subjectId, reviewPlaceId: work.placeId ?? null } : {}),
       list,
       kind,
       order,
@@ -75,7 +85,7 @@ async function candidates(
   dependencies: AuthorItemDependencies,
   accountId: string,
   context: ReadContext,
-  input: AuthorPageInput,
+  input: AuthorSelection,
   list: List,
   kind: AuthorThreadKind | null,
   limit: number,
@@ -105,6 +115,24 @@ async function candidates(
         return { candidates: [], anchor: { partition, epoch: partition.epoch, position: partition.position } };
       }
     }
+    if (input.work) {
+      const { subjectId, placeId } = input.work;
+      const order = orderBy`${workReviews.$createdAt} DESC, ${workReviews.$id} DESC`;
+      const query = placeId
+        ? workReviews.extend(where`${workReviews.$placeId} = ${placeId}::uuid`, pageLimit(1))
+        : after
+          ? workReviews.extend(
+              where`(${workReviews.$createdAt}, ${workReviews.$id}) < (${after.createdAt}::timestamptz, ${after.itemId}::uuid)`,
+              order,
+              pageLimit(limit),
+            )
+          : workReviews.extend(order, pageLimit(limit));
+      const rows = await nativeSourceQuery(client, query, { route, author_id: accountId, subject_id: subjectId });
+      return {
+        candidates: rows.map((row) => ({ itemId: row.id, threadId: row.id, createdAt: row.cursorAt! })),
+        anchor: { partition, epoch: partition.epoch, position: partition.position },
+      };
+    }
     return {
       candidates: await readAuthorItemCandidates(client, {
         route,
@@ -128,7 +156,7 @@ async function listAuthorItems(
   dependencies: AuthorItemDependencies,
   accountId: string,
   request: ReadContext,
-  selection: AuthorPageInput,
+  selection: AuthorSelection,
   list: List,
   kind: AuthorThreadKind | null,
 ): Promise<AuthorPage<AuthorThreadEntry | AuthorPostEntry>> {
@@ -138,7 +166,7 @@ async function listAuthorItems(
   if (!Number.isInteger(limit) || limit < 1 || limit > PAGE_LIMIT) throw new RangeError('Page limit must be 1 to 20');
   const now = dependencies.cursorNow();
   if (!Number.isSafeInteger(now)) throw new TypeError('Invalid content cursor');
-  const scope = binding(accountId, list, kind, context.actor, input.order ?? 'newest', input.realmId);
+  const scope = binding(accountId, list, kind, context.actor, input.order ?? 'newest', input.realmId, input.work);
   const realmCheck =
     input.realmId === undefined
       ? null
@@ -184,6 +212,13 @@ async function listAuthorItems(
     anchors.push(result.anchor);
     const thread = result.value;
     if (!thread || !listed(thread)) continue;
+    if (
+      input.work &&
+      (thread.subjectIds.length !== 1 ||
+        thread.subjectIds[0] !== input.work.subjectId ||
+        (input.work.placeId !== undefined && thread.placeId !== input.work.placeId))
+    )
+      continue;
     if (list === 'threads') {
       if (thread.authorId === accountId && thread.kind === kind && listed(thread.firstPost)) {
         entries.push(thread);
@@ -278,8 +313,18 @@ export async function listAuthorThreads(
   input: AuthorThreadPageInput = {},
 ): Promise<AuthorPage<AuthorThreadEntry>> {
   const pageContext: ReadContext = { actor: context.actor, deadline: context.deadline };
-  const { cursor, limit, kind: requestedKind } = input;
-  const pageInput: AuthorPageInput = {
+  const { cursor, limit, kind: requestedKind, reviewSubjectId, reviewPlaceId } = input;
+  if (reviewPlaceId !== undefined && (!reviewSubjectId || cursor !== undefined))
+    throw new ProblemError('invalid_request');
+  if (reviewSubjectId !== undefined) {
+    if (requestedKind !== 'review' || input.order !== undefined || input.realmId !== undefined)
+      throw new ProblemError('invalid_request');
+    if (context.actor.kind !== 'account' || context.actor.accountId !== accountId) throw new ContentNotFoundError();
+  }
+  const pageInput: AuthorSelection = {
+    ...(reviewSubjectId
+      ? { work: { subjectId: reviewSubjectId, ...(reviewPlaceId ? { placeId: reviewPlaceId } : {}) } }
+      : {}),
     ...(input.order ? { order: input.order } : {}),
     ...(cursor === undefined ? {} : { cursor }),
     ...(limit === undefined ? {} : { limit }),

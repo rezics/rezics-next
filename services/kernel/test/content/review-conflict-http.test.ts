@@ -113,6 +113,24 @@ function expectCreationRolledBack(statements: readonly SqlExecution[]) {
   expect(end?.statement).toBe('ROLLBACK');
 }
 
+test('the author can find an older review of one work before composing, within its exact place', async () => {
+  const work = await review();
+  const older = await call('POST', '/v1/threads', work);
+  expect(older.response.status).toBe(201);
+  expect((await call('POST', '/v1/threads', await review())).response.status).toBe(201);
+  const mine = `/v1/accounts/${authorId}/threads?kind=review&limit=1&reviewSubjectId=${work.subjectId}`;
+  const exact = mine + '&reviewPlaceId=' + GLOBAL_CONTEXT;
+  for (const url of [mine, exact]) {
+    const result = await call('GET', url);
+    expect(result.response.status).toBe(200);
+    expect(result.response.headers.get('cache-control')).toContain('no-store');
+    expect(result.body).toMatchObject({ threads: [{ id: older.body.thread.id, placeId: GLOBAL_CONTEXT }], next: null });
+    expect((await call('GET', url, undefined, otherBearer)).response.status).toBe(404);
+  }
+  expect((await call('GET', mine + '&reviewPlaceId=' + newId(0x6d50))).body.threads).toEqual([]);
+  expect((await call('GET', exact + '&cursor=from-another-page')).response.status).toBe(400);
+});
+
 test("a second live review of the same subject in the same place answers 409 conflict carrying the author's existing review thread id", async () => {
   const input = await review();
   const first = await call('POST', '/v1/threads', input);

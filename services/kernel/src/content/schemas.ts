@@ -1835,6 +1835,8 @@ export const AuthorPostsQuerySchema = t.Object(
 export const AuthorThreadsQuerySchema = t.Object(
   {
     ...AuthorPostsQuerySchema.properties,
+    reviewSubjectId: t.Optional(ContentIdSchema),
+    reviewPlaceId: t.Optional(ContentIdSchema),
     kind: t.Optional(t.Union([t.Literal('discussion'), t.Literal('review')])),
   },
   closed,
