@@ -29,6 +29,8 @@ export type FollowControlProps = {
   locale?: (typeof locales)[number];
   labelContext?: string;
   panelTarget?: string;
+  /** When the caller already owns a dialog, render the shared choices there. */
+  dismissPanel?: (() => void) | undefined;
   allowPublic?: boolean;
   targetId: string;
   initial: FollowState;
@@ -127,6 +129,7 @@ function FollowControlState({
   locale,
   labelContext,
   panelTarget,
+  dismissPanel,
   allowPublic = true,
   targetId,
   initial,
@@ -155,7 +158,7 @@ function FollowControlState({
   if (!intentOwner && !localIntent.current) localIntent.current = createFollowIntent();
   const intent = intentOwner ?? localIntent.current!;
   const [failure, setFailure] = useState<Exclude<FollowWriteResult, { ok: true }>['reason'] | null>(
-    intent.conflicted ? 'conflict' : null,
+    intent.conflicted ? 'conflict' : intent.current ? 'unavailable' : null,
   );
   const [removed, setRemoved] = useState(false);
   const conflict = useRef(intent.conflicted);
@@ -343,7 +346,7 @@ function FollowControlState({
   const active = current.state === 'ready' && current.following;
   const manageOnly = !signedOut && active && !action && canFollow && !intent.current;
   const label = manageOnly
-    ? m.library_following({}, options)
+    ? m.library_follow_visibility({}, options)
     : action === 'follow'
       ? m.library_follow({}, options)
       : m.library_follow_unfollow({}, options);
@@ -398,8 +401,13 @@ function FollowControlState({
       className="flex min-w-0 flex-wrap items-center gap-2"
       aria-busy={pending || reviewing || current.state === 'pending'}
     >
-      {active && !manageOnly && !menuTitle && !renderAction ? (
-        <span className="text-sm text-muted-foreground">{m.library_following({}, options)}</span>
+      {active && !menuTitle && !renderAction ? (
+        <span
+          role="status"
+          className={action && !dismissPanel && !intent.current ? 'sr-only' : 'text-sm text-muted-foreground'}
+        >
+          {m.library_following({}, options)}
+        </span>
       ) : null}
       {action || manageOnly ? (
         <FollowAction
@@ -411,6 +419,7 @@ function FollowControlState({
           locale={locale}
           context={labelContext}
           panelTarget={panelTarget}
+          dismissPanel={dismissPanel}
           label={label}
           creating={action === 'follow'}
           following={active}

@@ -20,6 +20,7 @@ whole. A lock means private. A public default adds Public to the action and a gl
 A missing or unresolved preference starts private.
 Focus or pointer down holds that choice so a late preference cannot change the action under the reader.
 
+Open Visibility to choose a different audience for this target without changing the default.
 Right-click, hold or press Shift+F10 on the button for [options](../../../../../packages/ui/secondary-actions.md).
 Work and Realm menus offer Follow visibility separately from the command. Both paths open the same panel.
 It identifies the target when supplied, explains both audiences and
@@ -33,9 +34,11 @@ on opening. A missing or unavailable observation offers no editable choice. Save
 transaction ID and verifies the audience against the same episode, including after a lost response.
 Closing discards unsaved edits. A new-record preference never supplies a current audience.
 
-Review and post bylines resolve the active account's Subject near the viewport and read the signed-in
-viewer's edge before offering a command, even on a public review. Check the current session, author ID and
-handle together. A concealed, deleted or self byline offers no action.
+Opening a review or post byline's Follow dialog resolves the active account's Subject and reads the
+signed-in viewer's edge. Check the current session, author ID and handle together. A concealed, deleted
+or self byline offers no action. Put the audience choices directly in this dialog. The shortcuts focus
+the selected choice. After creation show the same editor used by Following. An interrupted write retains
+its target and audience across dismissal. Retry sends only the original command.
 
 Use Manage visibility in Following to review or filter existing records. A hidden target can still be
 made private. A visitor gets the [public projection](../../../../../services/kernel/src/library/README.md#following-visibility)
