@@ -1,9 +1,9 @@
 import { useOperationAdmission } from '../kernel/exposure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { useBlocker, useRouter, useRouterState } from '@tanstack/react-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { RouteState } from '../shell/route-state';
@@ -24,7 +24,7 @@ type FavoritesNavigation = { address: FavoriteAddress };
 type FavoriteReturn = {
   key: string;
   href: string;
-  pages: FavoriteAddress[];
+  depth: number;
   filters: FavoriteFilters;
   entryId?: string;
 };
@@ -52,7 +52,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
     const location = router.history.location;
     return saved && saved.key === location.state.__TSR_key && saved.href === location.href ? saved : undefined;
   });
-  const [pages, setPages] = useState<FavoriteAddress[]>(arrival?.pages ?? []);
+
   const [editing, setEditing] = useState(false);
   const [noteConflict, setNoteConflict] = useState<{ id: string; phase: 'reload' | 'compare' } | null>(null);
   const trackEditing = useCallback((open: boolean) => {
@@ -69,16 +69,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
   });
   // Store committed filters only. A trip to global search may come back to this exact history entry.
   const resolved = useRouterState({ select: (state) => state.resolvedLocation });
-  const trackFilters = useCallback(
-    (filters: FavoriteFilters) => {
-      const location = router.history.location;
-      const key = location.state.__TSR_key;
-      if (key && key === resolved?.state.__TSR_key && location.href === resolved.publicHref && reader.current())
-        returns.set(reader.snapshot, { key, href: location.href, pages, filters });
-    },
-    [reader, router, resolved, pages],
-  );
-  function change(search: FavoriteAddress, stack: FavoriteAddress[]) {
+  function change(search: FavoriteAddress) {
     if (!linkVisit() || editing) return;
     const saved = returns.get(reader.snapshot);
     const filters =
@@ -90,34 +81,31 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
       stop();
       const key = location.state.__TSR_key;
       if (action.type === 'REPLACE' && key && location.href === href && reader.current() && filters)
-        returns.set(reader.snapshot, { key, href, pages: stack, filters });
+        returns.set(reader.snapshot, { key, href, depth: 1, filters });
     });
-    setPages(stack);
     void router.navigate({ ...destination, replace: true, resetScroll: false }).finally(stop);
   }
   function first() {
-    change(favoriteAddress({ sort }), []);
-  }
-  function previous() {
-    change(pages.at(-1) ?? favoriteAddress({ sort }), pages.slice(0, -1));
+    change(favoriteAddress({ sort }));
   }
   const canAdd =
     useOperationAdmission('collection_member.create', undefined, true) === 'available' && !!reader.csrfToken;
   const canUpdate = useFavoriteAdmission('update') === 'available' && !!reader.csrfToken;
   const canRemove = useFavoriteAdmission('remove') === 'available' && !!reader.csrfToken;
-  const query = useQuery({
+  const query = useInfiniteQuery({
     queryKey: [...favoritesKey, reader.id, 'list', getLocale(), sort, cursor],
-    queryFn: ({ signal }) =>
-      readCurrentFavorites(
+    initialPageParam: cursor as string | undefined,
+    queryFn: async ({ signal, pageParam }) => {
+      const response = await readCurrentFavorites(
         reader,
-        {
-          subject: reader.subject,
-          kind: 'list',
-          sort,
-          ...(cursor === undefined ? {} : { cursor }),
-        },
+        { subject: reader.subject, kind: 'list', sort, ...(pageParam ? { cursor: pageParam } : {}) },
         signal,
-      ),
+      );
+      if (response.kind !== 'list') throw new Error(response.kind);
+      return response.page;
+    },
+    getNextPageParam: (last, _pages, _current, seen) =>
+      last.nextCursor && !seen.includes(last.nextCursor) ? last.nextCursor : undefined,
     enabled: reader.current(),
     gcTime: 0,
     retry: false,
@@ -127,11 +115,41 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
     refetchOnReconnect: 'always',
   });
   useLoadingFeedback(query.isPending && query.isFetching);
-  const result = query.data;
-  const page = result?.kind === 'list' ? result.page : null;
+  const depth = query.data?.pages.length ?? 0;
+  const page = useMemo(() => {
+    if (!query.data) return null;
+    const seen = new Set<string>();
+    const entries = query.data.pages.flatMap((part) =>
+      part.entries.filter((entry) => {
+        if (seen.has(entry.id)) return false;
+        seen.add(entry.id);
+        return true;
+      }),
+    );
+    return { entries, nextCursor: query.data.pages.at(-1)?.nextCursor };
+  }, [query.data]);
+  const trackFilters = useCallback(
+    (filters: FavoriteFilters) => {
+      const location = router.history.location;
+      const key = location.state.__TSR_key;
+      if (
+        depth &&
+        key &&
+        key === resolved?.state.__TSR_key &&
+        location.href === resolved.publicHref &&
+        reader.current()
+      )
+        returns.set(reader.snapshot, { key, href: location.href, depth, filters });
+    },
+    [reader, router, resolved, depth],
+  );
+  const failure = query.error?.message;
+  const refreshing = query.isFetching && !query.isFetchingNextPage;
+  const appendFailed = query.isFetchNextPageError && failure !== 'closed' && failure !== 'missing';
+  const unavailable = query.isError && !appendFailed;
   const historyKey = useRouterState({ select: (state) => state.location.state.__TSR_key });
   // A transient list failure pauses recovery without retiring the same visit's command key.
-  const manual = canUpdate && sort === 'manual' && result?.kind !== 'closed' && result?.kind !== 'missing';
+  const manual = canUpdate && sort === 'manual' && failure !== 'closed' && failure !== 'missing';
   const visit = useMemo(() => ({}), [manual, canUpdate, reader, historyKey, sort, cursor]);
   const linkVisit = useCallback(
     () => reader.current() && router.history.location.state.__TSR_key === historyKey,
@@ -140,7 +158,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
   const command = useFavoriteCommand(
     reader,
     (action, expected, replayingMove) => {
-      if (!linkVisit() || !page || query.isError || query.isFetching || action.kind === 'save') return false;
+      if (!linkVisit() || !page || unavailable || refreshing || action.kind === 'save') return false;
       if (action.kind === 'remove' ? !canRemove : !canUpdate) return false;
       // A prepend whose receipt was lost may already have taken that row off this page.
       // Only the identical request with its original receipt key may then be retried.
@@ -160,7 +178,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
     (id) => setNoteConflict({ id, phase: 'reload' }),
   );
   async function refresh() {
-    if (!linkVisit() || query.isFetching) return;
+    if (!linkVisit() || refreshing) return;
     try {
       const next = await query.refetch({ throwOnError: true });
       // A background read, failed read or missing row cannot unlock a rejected edit.
@@ -168,8 +186,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
         noteConflict?.phase === 'reload' &&
         linkVisit() &&
         next.isSuccess &&
-        next.data.kind === 'list' &&
-        next.data.page.entries.some((entry) => entry.id === noteConflict.id)
+        next.data.pages.some((part) => part.entries.some((entry) => entry.id === noteConflict.id))
       ) {
         setNoteConflict((current) => (current === noteConflict ? { ...noteConflict, phase: 'compare' } : current));
       }
@@ -177,8 +194,16 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
       // The query owns the retry surface. Preserve the draft and the explicit reload requirement.
     }
   }
-  if (!reader.current() || result?.kind === 'closed') return <RouteState kind="closed" />;
-  const unavailable = query.isError || (result !== undefined && !page);
+  // Rebuild the visited prefix from current cursors. Store no private rows or continuation tokens on departure.
+  const restoring = arrival?.key === historyKey && depth < (arrival?.depth ?? 0) && query.hasNextPage && !query.isError;
+  const append = useCallback(() => {
+    if (!linkVisit() || query.isFetching || !query.hasNextPage || command.busy || command.batch || editing) return;
+    void query.fetchNextPage({ cancelRefetch: false });
+  }, [query.fetchNextPage, query.hasNextPage, query.isFetching, command.busy, command.batch, editing, linkVisit]);
+  useEffect(() => {
+    if (restoring) append();
+  }, [restoring, append, depth]);
+  if (!reader.current() || failure === 'closed') return <RouteState kind="closed" />;
   const recovery = unavailable ? (
     <RouteState
       kind="unavailable"
@@ -219,7 +244,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
         const href = event.currentTarget.getAttribute('href');
         if (!href) return;
         event.preventDefault();
-        if (!linkVisit() || !page || query.isFetching || command.busy || command.batch) return;
+        if (!linkVisit() || !page || refreshing || command.busy || command.batch) return;
         if (editing) {
           document.querySelector<HTMLTextAreaElement>('[data-favorite-editor]')?.focus();
           return;
@@ -227,12 +252,12 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
         const location = router.history.location;
         const key = location.state.__TSR_key;
         if (key && location.href === router.state.resolvedLocation?.publicHref)
-          returns.set(reader.snapshot, { key, href: location.href, pages, filters, entryId });
+          returns.set(reader.snapshot, { key, href: location.href, depth, filters, entryId });
         void router.navigate({ href });
       }}
       entries={unavailable ? [] : (page?.entries ?? [])}
       sort={sort}
-      loading={query.isFetching || !page}
+      loading={refreshing || restoring || !page}
       updating={command.busy || !!command.batch}
       moves={
         manual && page && !unavailable
@@ -241,7 +266,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
               progress: command.batch,
               dismiss: command.dismissBatch,
               submit: (ids, done) => {
-                if (editing || query.isFetching || command.busy) return;
+                if (editing || refreshing || command.busy) return;
                 const selected = page.entries
                   .filter((entry, index) => (cursor || index > 0) && ids.includes(entry.id))
                   .map((entry) => entry.id);
@@ -256,20 +281,18 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
           : undefined
       }
       failed={command.failed}
-      hasPrevious={!!cursor}
-      previousIsFirst={!pages.length}
-      hasNext={!!page?.nextCursor}
+      fromCursor={!!cursor}
+      onFirst={first}
+      continuation={
+        query.hasNextPage && page?.nextCursor
+          ? { cursor: page.nextCursor, append, loading: query.isFetchingNextPage, failed: appendFailed }
+          : undefined
+      }
       canUpdate={canUpdate}
       canRemove={canRemove}
       onSort={(next) => {
         if (command.busy) return;
-        change(favoriteAddress({ sort: next }), []);
-      }}
-      onPrevious={previous}
-      onNext={() => {
-        const next = page?.nextCursor;
-        if (!next) return;
-        change(favoriteAddress({ sort, cursor: next }), [...pages, address].slice(-20));
+        change(favoriteAddress({ sort: next }));
       }}
       onCommand={(action, onSuccess) => {
         if (action.kind === 'save') return;
@@ -279,7 +302,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
           action,
           () => {
             if (action.kind === 'move') first();
-            if (action.kind === 'remove' && page?.entries.length === 1 && cursor && !page.nextCursor) previous();
+            if (action.kind === 'remove' && page?.entries.length === 1 && cursor && !page.nextCursor) first();
             onSuccess?.();
           },
           expected,

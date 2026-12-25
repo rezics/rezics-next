@@ -23,11 +23,7 @@ function render(entries: FavoriteEntry[], { manual = false, edit = false, remove
       loading={loading}
       updating={false}
       failed={false}
-      hasPrevious={false}
-      hasNext={false}
       onSort={() => {}}
-      onNext={() => {}}
-      onPrevious={() => {}}
       onCommand={() => {}}
     />,
   );

@@ -12,6 +12,13 @@ choices on demand for a matching account. Failed or absent defaults fall back to
 or Record visibility. Removing a bookmark also removes its private note and leaves curated entries intact.
 **Add to collection** lists the reader’s editable curated collections with their current audiences.
 Confirming adds a new occurrence with the reviewed visibility. Retry an uncertain result with the same key.
+The picker appends near the end of its scroll area. Later results keep the selected row and its reviewed
+audience. Restarting after a visibility change discards that selection.
+
+Favorites continues automatically as the reader approaches the end. Filters apply to loaded entries and
+remain local to the reader. Selections survive an append. Changing the filter, sorting or refreshing clears
+them. A return from a source rebuilds the previous depth from fresh cursors before focusing the saved row.
+An active note draft pauses automatic reads until the editor closes.
 
 **New collection** uses the first settled suggestion. A reader can choose a visibility before the default
 loads. An untouched suggestion alone never triggers a departure warning. Unlisted stays available as

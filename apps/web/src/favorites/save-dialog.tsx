@@ -1,3 +1,4 @@
+import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
 import { FolderPlus } from 'lucide-react';
 import { toast } from '@rezics/ui/toaster';
 import type { CollectionTarget } from '@rezics/operations/resource';
@@ -218,21 +219,49 @@ function Choices({
   create,
 }: {
   create?: (() => void) | undefined;
-  page: Pick<Page, 'destinations' | 'loading' | 'failed' | 'retry' | 'next' | 'previous'>;
+  page: Pick<Page, 'destinations' | 'loading' | 'failed' | 'retry' | 'next' | 'append'>;
   busy: boolean;
   error?: PlacementFailure | undefined;
   cancel: () => void;
   submit: (list: List) => void;
 }) {
   const [choice, select] = useState<List>();
+  const region = useRef<HTMLDivElement>(null);
+  const edge = useRef<HTMLDivElement>(null);
+  const enabled = !busy && error !== 'uncertain' && !page.failed && !page.loading;
+  function append() {
+    const list = region.current;
+    // The picker scrolls inside the dialog. Its own edge can still be far below the visible rows.
+    if (enabled && list && list.scrollHeight - list.scrollTop - list.clientHeight <= 96) page.append?.();
+  }
+  useContinuousList({
+    region,
+    edge,
+    enabled,
+    automatic: true,
+    next: page.next,
+    onNext: append,
+    rowAttribute: 'data-list-id',
+  });
+  const titles = new Set<string>();
+  const ambiguous = new Set([m.library_archive_recovery_untitled()]);
+  for (const { title } of page.destinations) {
+    if (titles.has(title)) ambiguous.add(title);
+    titles.add(title);
+  }
+  const ids = page.destinations.map((row) => row.id);
+  function identifier(list: List) {
+    return ambiguous.has(list.title) ? <bdi className="ms-1 text-xs">{shortenIdentifier(list.id, ids)}</bdi> : null;
+  }
   const selected = page.destinations.find((row) => row === choice);
   return (
     <div className="grid min-w-0 gap-3 text-sm">
       <fieldset disabled={busy || error === 'uncertain'} className="min-w-0">
         <legend className="sr-only">{m.library_subject_chooser_heading()}</legend>
-        <div className="max-h-[35dvh] overflow-y-auto">
+        <div ref={region} onScroll={append} className="max-h-[35dvh] overflow-y-auto">
           {page.destinations.map((list) => (
             <label
+              data-list-id={list.id}
               key={list.id}
               className="flex min-h-12 cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-muted has-checked:bg-accent has-focus-visible:inset-ring-2"
             >
@@ -245,19 +274,12 @@ function Choices({
               />
               <span className="min-w-0 flex-1 wrap-anywhere">
                 <bdi>{list.title}</bdi>
-                {(list.title === m.library_archive_recovery_untitled() ||
-                  page.destinations.some((other) => other !== list && other.title === list.title)) && (
-                  <bdi className="block text-xs">
-                    {shortenIdentifier(
-                      list.id,
-                      page.destinations.map((row) => row.id),
-                    )}
-                  </bdi>
-                )}
+                {identifier(list)}
               </span>
               <span className="text-muted-foreground">{visibilityLabel(list.visibility)}</span>
             </label>
           ))}
+          <div ref={edge} aria-hidden className="h-px" />
         </div>
         {page.loading ? (
           <p role="status">{m.favorites_checking_content()}</p>
@@ -268,24 +290,15 @@ function Choices({
               {m.status_retry()}
             </Button>
           </p>
-        ) : !page.destinations.length ? (
+        ) : !page.next && !page.destinations.length ? (
           <p>{m.library_subject_chooser_empty_page()}</p>
         ) : null}
-        {page.previous && (
-          <Button variant="ghost" onClick={page.previous}>
-            {m.favorites_previous()}
-          </Button>
-        )}
-        {page.next && (
-          <Button variant="ghost" onClick={page.next}>
-            {m.favorites_next()}
-          </Button>
-        )}
       </fieldset>
       {selected && (
         <p role="status" className="border-t pt-3 wrap-anywhere">
           <strong>
-            <bdi>{selected.title}</bdi> · {visibilityLabel(selected.visibility)}
+            <bdi>{selected.title}</bdi>
+            {identifier(selected)} · {visibilityLabel(selected.visibility)}
           </strong>
           <br />
           {selected.visibility === 'public'
