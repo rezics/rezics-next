@@ -58,13 +58,6 @@ export function matchesResolvedCheckpoint(checkpoint: Extract<CheckpointView, { 
   );
 }
 
-export function sameCheckpointPosition(
-  left: CheckpointAddress['documentPosition'],
-  right: CheckpointAddress['documentPosition'],
-): boolean {
-  return left === right || (left?.blockId === right?.blockId && left?.offset === right?.offset);
-}
-
 function checkpointInsets(viewport: Window, controls: HTMLElement | null) {
   const frame = controls?.closest<HTMLElement>('[data-slot="reading-position"]');
   const header = frame ? Number.parseFloat(viewport.getComputedStyle(frame).scrollMarginTop) || 0 : 0;

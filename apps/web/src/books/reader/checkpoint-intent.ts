@@ -1,6 +1,10 @@
 import type { Locale } from '../../paraglide/runtime.js';
-import { sameReadingTarget, type CheckpointCommand, type CheckpointView, type CheckpointWrite } from './checkpoint-api';
-import { sameCheckpointPosition } from './checkpoint-position';
+import {
+  sameCheckpointAddress,
+  type CheckpointCommand,
+  type CheckpointView,
+  type CheckpointWrite,
+} from './checkpoint-api';
 import type { CheckpointObservation } from './native-checkpoint';
 
 export type CheckpointReadRequest = {
@@ -62,13 +66,5 @@ export function captureCheckpointIntent(input: {
 export function checkpointConfirmsIntent(intent: CheckpointIntent, value: CheckpointView): boolean {
   const command = intent.request.data.command;
   if (command.kind === 'clear') return value.state === 'none';
-  return (
-    value.state === 'saved' &&
-    value.address.catalogueId === command.address.catalogueId &&
-    value.address.publicationRevisionId === command.address.publicationRevisionId &&
-    value.address.occurrenceId === command.address.occurrenceId &&
-    value.address.bodyLanguage === command.address.bodyLanguage &&
-    sameReadingTarget(value.address, command.address) &&
-    sameCheckpointPosition(value.address.documentPosition, command.address.documentPosition)
-  );
+  return value.state === 'saved' && sameCheckpointAddress(value.address, command.address);
 }

@@ -22,8 +22,8 @@ export type HostedBookCheckpointControlsProps = {
     details?: ReactNode;
     reveal?: (keyboard: boolean) => boolean;
     sameChapter?: boolean;
-    navigate?: ((href: string, keyboard: boolean) => void) | undefined;
   } | null;
+  navigate?: ((href: string, keyboard: boolean) => void) | undefined;
   publicContentsHref?: string | undefined;
   busy: boolean;
   blocked: boolean;
@@ -52,6 +52,7 @@ export function HostedBookCheckpointControls({
   withheld,
   replacement,
   resume,
+  navigate,
   publicContentsHref,
   busy,
   blocked,
@@ -74,6 +75,24 @@ export function HostedBookCheckpointControls({
   const details = useRef<HTMLButtonElement>(null);
   const status = useRef<HTMLDivElement>(null);
   const focus = useRef<HTMLButtonElement | null>(null);
+  const follow = (href: string, reveal?: (keyboard: boolean) => boolean) => (event: MouseEvent<HTMLAnchorElement>) => {
+    if (!isCurrent()) return event.preventDefault();
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    const keyboard = event.detail === 0;
+    if (reveal?.(keyboard)) event.preventDefault();
+    else if (navigate) {
+      event.preventDefault();
+      navigate(href, keyboard);
+    }
+  };
   const activate = (run: () => void) => (event: MouseEvent<HTMLButtonElement>) => {
     if (!isCurrent()) return;
     // Pointer activation leaves focus alone. Keyboard activation owns only its original control.
@@ -199,24 +218,7 @@ export function HostedBookCheckpointControls({
               variant: chapter ? 'ghost' : 'outline',
               className: chapter ? `${control} min-w-11 gap-2 px-2` : control,
             })}
-            onClick={(event) => {
-              if (!isCurrent()) return event.preventDefault();
-              if (
-                event.defaultPrevented ||
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              const keyboard = event.detail === 0;
-              if (resume.reveal?.(keyboard)) event.preventDefault();
-              else if (resume.navigate) {
-                event.preventDefault();
-                resume.navigate(resume.href, keyboard);
-              }
-            }}
+            onClick={follow(resume.href, resume.reveal)}
           >
             {chapter && <BookMarked aria-hidden="true" className="size-[1.125rem] shrink-0" />}
             <span className={chapter ? 'sr-only md:not-sr-only' : undefined}>
@@ -234,9 +236,7 @@ export function HostedBookCheckpointControls({
           <a
             href={publicContentsHref}
             className={buttonVariants({ size: 'sm', variant: 'outline', className: control })}
-            onClick={(event) => {
-              if (!isCurrent()) event.preventDefault();
-            }}
+            onClick={follow(publicContentsHref)}
           >
             {m.book_reader_root({}, options)}
           </a>

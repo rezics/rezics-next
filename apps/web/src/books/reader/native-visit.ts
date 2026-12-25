@@ -53,7 +53,12 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
       m.book_reader_title({}, { locale: data.locale }),
       (env as ChapterPrintBinding).HOSTED_BOOK_PRINT_OFFER,
     );
-    if (visit.state !== 'ready') return visit;
+    if (visit.state !== 'ready') {
+      // Bind a possible Library exit. Failures must never set the shell's successful sessionReader marker.
+      if (subject && data.search.subject && visit.state !== 'opening' && visit.state !== 'catalogues')
+        return { ...visit, returnViewer: subject };
+      return visit;
+    }
     const release = visit.address.publication.releaseRevisionId;
     if (visit.address.kind === 'chapter' && 'documentId' in visit.address.selection.body) {
       const reportVerification = reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]);

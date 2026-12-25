@@ -143,16 +143,26 @@ export const SavedChapterReturn: Story = {
     const restored = await (await books()).findByRole('link', options);
     await expect(restored).toHaveAttribute('href', href);
     await waitFor(() => expect(restored).toHaveFocus());
+    await expect((await books()).getByRole('button', { name: m.library_continue_previous_window() })).toBeEnabled();
     canvasElement.ownerDocument.defaultView!.history.forward();
-    await expect(await canvas.findByRole('article')).toBeVisible();
+    const nextChapter = catalogueStressChapterTitle(
+      novelCatalogueStress,
+      20 * novelCatalogueStress.chaptersPerVolume + 3,
+    );
+    const steps = await canvas.findAllByRole('link', { name: `${m.book_reader_next()} ${nextChapter}` });
+    await userEvent.click(steps[0]!);
+    await expect(await canvas.findByRole('heading', { level: 1, name: nextChapter })).toBeVisible();
+    const save = await canvas.findByRole('button', { name: m.book_reader_checkpoint_save() });
+    await waitFor(() => expect(save).toBeEnabled());
+    await userEvent.click(save);
+    await canvas.findByText(m.book_reader_checkpoint_saved());
     await userEvent.click(await canvas.findByRole('link', { name: m.library_hosted_return() }));
-    const returned = await (await books()).findByRole('link', options);
-    await expect(returned).toHaveAttribute('href', href);
+    const newest = await books();
+    const returned = await newest.findByRole('link', options);
+    await expect(returned).toHaveTextContent(nextChapter);
+    await expect(returned).not.toHaveAttribute('href', href);
     await waitFor(() => expect(returned).toHaveFocus());
-    await userEvent.click((await books()).getByRole('button', { name: m.library_continue_previous_window() }));
-    await expect(
-      await (await books()).findByRole('link', { name: /The Meridian Register, Volume 01.*Chapter 2/ }),
-    ).toBeVisible();
+    await expect(newest.getByRole('link', { name: /The Meridian Register, Volume 01.*Chapter 2/ })).toBeVisible();
   },
 };
 

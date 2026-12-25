@@ -98,6 +98,7 @@ function IllustrativeCheckpoint({
         chapter={page.kind === 'chapter'}
         saved={!unavailable && saved !== null}
         withheld={withheld}
+        navigate={saved && !withheld ? (_href, keyboard) => open(saved.address, keyboard) : undefined}
         {...(withheld
           ? {
               publicContentsHref: hostedBookAddressHref(
@@ -118,7 +119,6 @@ function IllustrativeCheckpoint({
                 href,
                 title: saved.title,
                 sameChapter: page.kind === 'chapter' && hostedBookAddressHref(page.address, locale) === href,
-                navigate: (_href, keyboard) => open(saved.address, keyboard),
               }
             : null
         }
