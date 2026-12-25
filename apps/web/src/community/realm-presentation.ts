@@ -334,6 +334,20 @@ export function createRealmAppearance(
       pendingUpload: null,
     });
   }
+  function undo(slot: RealmImageSlot | 'rules') {
+    if (!editable() || !state.draft || !admitted(state.read)) return;
+    const saved = state.read.snapshot;
+    const key = slot === 'rules' ? 'rules' : slot === 'avatar' ? 'avatarMediaId' : 'bannerMediaId';
+    update({
+      draft: {
+        ...state.draft,
+        [slot]: saved[slot],
+        presentation: { ...state.draft.presentation, [key]: saved.presentation[key] },
+      },
+      phase: 'idle',
+      notice: 'none',
+    });
+  }
   async function refresh() {
     if (state.busy) return;
     const ticket = operation();
@@ -540,6 +554,7 @@ export function createRealmAppearance(
     observe,
     choose,
     clear,
+    undo,
     refresh,
     save,
     resolveSelection,

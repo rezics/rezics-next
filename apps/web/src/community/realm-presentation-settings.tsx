@@ -1,4 +1,6 @@
-import { cn } from '@rezics/ui/utils';
+import { initials } from '@rezics/ui/avatar-initials';
+import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
+import { Link2Icon, UploadIcon, Undo2Icon } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -24,6 +26,7 @@ import {
   realmAppearanceHasUnsavedChanges,
   realmImageSource,
   type RealmAppearanceAdapter,
+  type RealmAppearanceDraft,
   type RealmAppearanceRead,
   type RealmAppearanceSelection,
   type RealmImageSlot,
@@ -43,12 +46,15 @@ function ImagePreview({
   title,
   banner = false,
   pending,
+  children,
 }: {
   image: RealmPresentationOptional<RealmPresentationImage>;
   title: string;
   banner?: boolean;
+  children?: ReactNode;
   pending?: string | undefined;
 }) {
+  const failureId = useId();
   const src = realmImageSource(image);
   const [attempt, setAttempt] = useState<{
     generation: number;
@@ -81,52 +87,143 @@ function ImagePreview({
   }
   const value = image.state === 'available' ? image.value : null;
   const loaded = src !== null && attempt.state === 'loaded';
-  const fallback = !src || attempt.state === 'failed' || attempt.state === 'recovering';
+  const position = value?.focalPoint ? `${value.focalPoint.x * 100}% ${value.focalPoint.y * 100}%` : undefined;
+  const imageProps = {
+    alt: '',
+    style: { objectPosition: position, visibility: attempt.state === 'failed' ? ('hidden' as const) : undefined },
+    onLoad: () => settle('loaded'),
+    onError: () => settle('failed'),
+  };
+  if (banner && image.state === 'none') return null;
   return (
-    <div className="space-y-2">
-      <div
-        className={`flex items-center justify-center overflow-hidden bg-muted text-2xl font-semibold text-muted-foreground ${banner ? 'aspect-[3/1] w-full rounded-xl' : 'size-20 rounded-2xl'}`}
-        style={value?.placeholder ? { backgroundColor: value.placeholder.color } : undefined}
-      >
-        {src ? (
-          <img
-            key={attempt.generation}
-            src={src}
-            alt=""
-            className="size-full object-cover"
-            style={
-              value?.focalPoint
-                ? {
-                    objectPosition: `${value.focalPoint.x * 100}% ${value.focalPoint.y * 100}%`,
-                    visibility: fallback ? 'hidden' : undefined,
-                  }
-                : fallback
-                  ? { visibility: 'hidden' }
-                  : undefined
-            }
-            onLoad={() => settle('loaded')}
-            onError={() => settle('failed')}
-          />
-        ) : null}
-        {fallback ? <span aria-hidden="true">{title.trim().slice(0, 2).toLocaleUpperCase()}</span> : null}
-      </div>
+    <div className="min-w-0 space-y-2">
+      {banner ? (
+        src && (
+          <div
+            hidden={attempt.state === 'failed' || attempt.state === 'recovering'}
+            className="h-24 overflow-hidden rounded-xl bg-muted sm:h-36"
+            style={value?.placeholder ? { backgroundColor: value.placeholder.color } : undefined}
+          >
+            <img key={attempt.generation} {...imageProps} src={src} className="size-full object-cover" />
+          </div>
+        )
+      ) : (
+        <div className="flex min-w-0 items-center gap-3 sm:gap-4">
+          <Avatar className="size-14 sm:size-16">
+            {src && (
+              <AvatarImage
+                key={attempt.generation}
+                keepMounted
+                {...imageProps}
+                src={src}
+                className="absolute inset-0"
+              />
+            )}
+            <AvatarFallback className="text-2xl sm:text-3xl">{initials(title)}</AvatarFallback>
+          </Avatar>
+          {children}
+        </div>
+      )}
       {pending ? (
         <p className="text-sm text-muted-foreground">{pending}</p>
       ) : image.state === 'unavailable' ||
         attempt.state === 'failed' ||
         attempt.state === 'recovering' ||
         (image.state === 'available' && !src) ? (
-        <p className="text-sm text-muted-foreground">{m.realm_appearance_image_unavailable()}</p>
-      ) : image.state === 'none' ? (
-        <p className="text-sm text-muted-foreground">{m.realm_appearance_no_image()}</p>
+        <p id={failureId} className="text-sm text-muted-foreground">
+          {banner ? m.realm_appearance_banner() : m.realm_appearance_icon()} · {m.realm_appearance_image_unavailable()}
+        </p>
       ) : null}
       {src && attempt.state === 'failed' && !pending ? (
-        <Button type="button" variant="outline" className={appearanceButtonClass} onClick={retry}>
+        <Button
+          type="button"
+          variant="outline"
+          className={appearanceButtonClass}
+          aria-describedby={failureId}
+          onClick={retry}
+        >
           {m.realm_appearance_retry_image_preview()}
         </Button>
       ) : null}
       {value && loaded ? <ImageCredit full image={value} slot={banner ? 'banner' : 'avatar'} /> : null}
     </div>
+  );
+}
+
+function IdentityPreview({
+  title,
+  images,
+  pending,
+  children,
+}: {
+  title: string;
+  images: RealmAppearanceDraft;
+  children?: ReactNode;
+  pending?: (slot: RealmImageSlot) => string | undefined;
+}) {
+  return (
+    <div className="min-w-0 space-y-4 wrap-anywhere">
+      <ImagePreview
+        key={'banner-' + imagePreviewKey(images.banner)}
+        image={images.banner}
+        title={title}
+        banner
+        pending={pending?.('banner')}
+      />
+      <ImagePreview
+        key={'avatar-' + imagePreviewKey(images.avatar)}
+        image={images.avatar}
+        title={title}
+        pending={pending?.('avatar')}
+      >
+        <p dir="auto" className="min-w-0 text-xl leading-tight font-semibold tracking-tight sm:text-3xl">
+          {children ?? title}
+        </p>
+      </ImagePreview>
+    </div>
+  );
+}
+
+function ImageUpload({
+  label,
+  describedBy,
+  disabled,
+  onFile,
+}: {
+  label: string;
+  describedBy: string;
+  disabled: boolean;
+  onFile: (file: File) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="ui-control-sm shrink px-2 sm:px-3"
+        aria-describedby={describedBy}
+        disabled={disabled}
+        onClick={() => input.current?.click()}
+      >
+        <UploadIcon aria-hidden className="hidden min-[22rem]:block" />
+        {m.realm_appearance_upload()}
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        disabled={disabled}
+        accept="image/avif,image/gif,image/jpeg,image/png,image/webp"
+        aria-label={label + ': ' + m.realm_appearance_upload()}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (file) onFile(file);
+        }}
+      />
+    </>
   );
 }
 
@@ -142,49 +239,44 @@ function RulesPreview({ rules }: { rules: RealmPresentationOptional<RealmRulesSu
   }
   const href = rulesHref(rules.value.postId, rules.value.revisionId);
   return (
-    <div
-      className="min-w-0 space-y-2 rounded-xl bg-muted p-4 [overflow-wrap:anywhere]"
-      data-rules-preview-state="available"
-    >
+    <div className="min-w-0 space-y-1 wrap-anywhere" data-rules-preview-state="available">
       <p id={id + '-title'} className="font-medium">
         {rules.value.title}
       </p>
-      <p className="whitespace-pre-wrap text-sm">{rules.value.summary}</p>
-      <div className="grid min-w-0 items-start gap-x-4 sm:grid-cols-2">
-        <div className="min-w-0 space-y-1">
-          <a
-            href={href}
-            aria-describedby={id + '-title ' + id + '-return'}
-            className="inline-flex ui-control items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            onClick={(event) => {
-              if (
-                !router ||
-                event.defaultPrevented ||
-                event.button ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.altKey ||
-                event.shiftKey
-              )
-                return;
-              event.preventDefault();
-              void router.navigate({ href });
-            }}
-          >
-            {m.realm_appearance_open_revision()}
-          </a>
+      <p className="max-w-prose whitespace-pre-wrap text-muted-foreground">{rules.value.summary}</p>
+      <div className="flex min-w-0 flex-wrap items-start gap-x-5">
+        <a
+          href={href}
+          aria-describedby={id + '-title ' + id + '-return'}
+          className="inline-flex min-w-0 ui-control items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+          onClick={(event) => {
+            if (
+              !router ||
+              event.defaultPrevented ||
+              event.button ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.altKey ||
+              event.shiftKey
+            )
+              return;
+            event.preventDefault();
+            void router.navigate({ href });
+          }}
+        >
+          {m.realm_appearance_open_revision()}
+        </a>
+        <NativeDisclosure key={href} label={m.rwrealmrevision_address()}>
           <p id={id + '-return'} className="text-sm text-muted-foreground">
             {m.rwrealmrevision_return()}
           </p>
-        </div>
-        <NativeDisclosure key={href} label={m.rwrealmrevision_address()}>
           <Textarea
             aria-label={m.rwrealmrevision_address()}
             value={href}
             readOnly
             dir="ltr"
             rows={4}
-            className="bg-background font-mono [overflow-wrap:anywhere]"
+            className="mt-2 bg-background font-mono [overflow-wrap:anywhere]"
             onFocus={(event) => event.currentTarget.select()}
           />
         </NativeDisclosure>
@@ -239,9 +331,9 @@ export function RealmAppearanceSettings({
   initial,
   adapter,
   lifetime,
-  workspace = false,
+  renderWorkspaceTitle,
 }: {
-  workspace?: boolean;
+  renderWorkspaceTitle?: ((title: string) => ReactNode) | undefined;
   realmId: string;
   initial: RealmAppearanceRead;
   adapter: RealmAppearanceAdapter;
@@ -528,7 +620,7 @@ export function RealmAppearanceSettings({
   useEffect(() => () => control.disconnect(), [control]);
   if (!visible || (lifetime && !lifetime.current())) return withDeparture(null);
   const heading = (
-    <h2 id={`${ids}-heading`} className={workspace ? 'sr-only' : 'text-xl font-semibold'}>
+    <h2 id={`${ids}-heading`} className={renderWorkspaceTitle ? 'sr-only' : 'text-xl font-semibold'}>
       {m.realm_appearance_heading()}
     </h2>
   );
@@ -837,85 +929,108 @@ export function RealmAppearanceSettings({
       </>
     );
   }
-  function renderImageSlot(slot: RealmImageSlot) {
-    const reference = usedReference(slot);
-    const presentationKey = slot === 'avatar' ? 'avatarMediaId' : 'bannerMediaId';
-    const isDraft = draft.presentation[presentationKey] !== snapshot.presentation[presentationKey];
+  function slotHeader(slot: RealmImageSlot | 'rules', change: string | null, canClear: boolean) {
+    const headingId = ids + '-' + slot + '-heading';
     return (
-      <div
-        key={slot}
-        role="group"
-        aria-labelledby={ids + '-' + slot + '-heading'}
-        className="min-w-0 space-y-4"
-        data-appearance-slot={slot}
-      >
-        <h3 id={ids + '-' + slot + '-heading'} className="font-medium">
-          {appearanceLabel(slot)}
-        </h3>
-        {isDraft ? <p className="text-sm text-muted-foreground">{m.realm_appearance_preview()}</p> : null}
-        <ImagePreview
-          key={imagePreviewKey(draft[slot])}
-          image={draft[slot]}
-          title={snapshot.title}
-          banner={slot === 'banner'}
-          pending={imagePreviewPending(slot)}
-        />
-        {reference ? (
-          <a className="text-sm text-primary underline" href={reference.href}>
-            {m.realm_appearance_source_link()}
-          </a>
-        ) : null}
-        {snapshot.canManage ? (
-          <div className="flex min-w-0 flex-wrap items-start gap-3">
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <div className="flex min-w-14 flex-wrap items-center gap-x-3">
+          <h3 id={headingId} className="font-semibold">
+            {appearanceLabel(slot)}
+          </h3>
+          {change && snapshot.canManage && (
+            <>
+              <span className="text-sm text-muted-foreground">{change}</span>
+              <Button
+                type="button"
+                className="ui-control-sm"
+                size="sm"
+                variant="ghost"
+                aria-describedby={headingId}
+                disabled={!editable || Boolean(clear)}
+                onClick={() => {
+                  control.undo(slot);
+                  selectionTriggers.current[slot]?.focus();
+                }}
+              >
+                <Undo2Icon aria-hidden />
+                {m.editor_undo()}
+              </Button>
+            </>
+          )}
+        </div>
+        {snapshot.canManage && (
+          <div className="flex min-w-0 items-center gap-1 sm:gap-2">
+            {slot !== 'rules' && (
+              <ImageUpload
+                describedBy={headingId}
+                label={appearanceLabel(slot)}
+                disabled={!selectable}
+                onFile={(file) => void control.upload(slot, file)}
+              />
+            )}
             <Button
               type="button"
               ref={(element) => {
                 selectionTriggers.current[slot] = element;
               }}
               variant="outline"
-              className={appearanceButtonClass}
+              size="sm"
+              className="ui-control-sm shrink px-2 sm:px-3"
+              aria-describedby={headingId}
               disabled={!selectable}
               onClick={() => openSelection(slot)}
             >
-              {m.realm_appearance_choose()}
+              {slot !== 'rules' && <Link2Icon aria-hidden className="hidden sm:block" />}
+              {slot === 'rules' ? m.realm_appearance_select_rules() : m.realm_appearance_from_link()}
             </Button>
-            <Field className="w-full min-w-0 max-w-72">
-              <FieldLabel htmlFor={ids + '-' + slot + '-upload'} className="text-sm">
-                {m.realm_appearance_upload()}
-              </FieldLabel>
-              <Input
-                id={ids + '-' + slot + '-upload'}
-                type="file"
-                className="w-full min-w-0"
-                disabled={!selectable}
-                accept="image/avif,image/gif,image/jpeg,image/png,image/webp"
-                aria-label={appearanceLabel(slot) + ': ' + m.realm_appearance_upload()}
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = '';
-                  if (file) void control.upload(slot, file);
+            {canClear && (
+              <Button
+                type="button"
+                ref={(element) => {
+                  clearTriggers.current[slot] = element;
                 }}
-              />
-            </Field>
-            <Button
-              type="button"
-              ref={(element) => {
-                clearTriggers.current[slot] = element;
-              }}
-              variant="ghost"
-              className={appearanceButtonClass}
-              disabled={
-                !selectable ||
-                (draft.presentation[presentationKey] === null &&
-                  state.pendingUpload?.slot !== slot &&
-                  state.uploadSlot !== slot)
-              }
-              onClick={() => setClear(slot)}
-            >
-              {m.realm_appearance_clear()}
-            </Button>
+                variant="ghost"
+                size="sm"
+                className="ui-control-sm px-2 sm:px-3"
+                aria-describedby={headingId}
+                disabled={!selectable}
+                onClick={() => setClear(slot)}
+              >
+                {m.realm_appearance_clear()}
+              </Button>
+            )}
           </div>
-        ) : null}
+        )}
+      </div>
+    );
+  }
+  function renderImageSlot(slot: RealmImageSlot) {
+    const reference = usedReference(slot);
+    const key = slot === 'avatar' ? 'avatarMediaId' : 'bannerMediaId';
+    const changed = draft.presentation[key] !== snapshot.presentation[key];
+    const canClear = draft.presentation[key] || state.pendingUpload?.slot === slot || state.uploadSlot === slot;
+    return (
+      <div
+        key={slot}
+        role="group"
+        aria-labelledby={ids + '-' + slot + '-heading'}
+        className="min-w-0 space-y-3 border-t py-3"
+        data-appearance-slot={slot}
+      >
+        {slotHeader(
+          slot,
+          changed ? (draft.presentation[key] ? m.realm_appearance_unsaved() : m.realm_appearance_no_image()) : null,
+          Boolean(canClear),
+        )}
+        {changed && reference && (
+          <a
+            className="text-sm text-primary underline"
+            href={reference.href}
+            aria-describedby={ids + '-' + slot + '-heading'}
+          >
+            {m.realm_appearance_source_link()}
+          </a>
+        )}
         {referenceEditor(slot)}
         {clearConfirmation(slot)}
         {uploadStatus(slot)}
@@ -930,58 +1045,13 @@ export function RealmAppearanceSettings({
       <div
         role="group"
         aria-labelledby={ids + '-rules-heading'}
-        className="min-w-0 space-y-4 sm:col-span-2"
+        className="min-w-0 space-y-3 border-t pt-3"
         data-appearance-slot="rules"
       >
-        <h3 id={ids + '-rules-heading'} className="font-medium">
-          {appearanceLabel('rules')}
-        </h3>
-        {rulesChanged ? <p className="text-sm text-muted-foreground">{m.realm_appearance_preview()}</p> : null}
+        {slotHeader('rules', rulesChanged ? m.realm_appearance_unsaved() : null, Boolean(draft.presentation.rules))}
         <RulesPreview rules={draft.rules} />
-        {snapshot.canManage ? (
-          <>
-            <div className="flex min-w-0 flex-wrap items-start gap-2">
-              <Button
-                type="button"
-                ref={(element) => {
-                  selectionTriggers.current.rules = element;
-                }}
-                variant="outline"
-                className={appearanceButtonClass}
-                disabled={!selectable}
-                onClick={() => openSelection('rules')}
-              >
-                {m.realm_appearance_select_rules()}
-              </Button>
-              <Button
-                type="button"
-                ref={(element) => {
-                  clearTriggers.current.rules = element;
-                }}
-                variant="ghost"
-                className={appearanceButtonClass}
-                disabled={!selectable || draft.presentation.rules === null}
-                onClick={() => setClear('rules')}
-              >
-                {m.realm_appearance_clear()}
-              </Button>
-            </div>
-            {referenceEditor('rules')}
-            {clearConfirmation('rules')}
-          </>
-        ) : null}
-        <div className="min-w-0" data-rules-authoring-owner>
-          <RealmRulesAuthoringPanel
-            selectionChanged={rulesChanged}
-            realmId={realmId}
-            snapshot={snapshot}
-            state={state}
-            adapter={adapter}
-            control={control}
-            {...(lifetime ? { lifetime } : {})}
-            onModeChange={(active) => setRulesAuthoringActive(active)}
-          />
-        </div>
+        {referenceEditor('rules')}
+        {clearConfirmation('rules')}
       </div>
     );
   }
@@ -990,16 +1060,15 @@ export function RealmAppearanceSettings({
     <section aria-labelledby={ids + '-heading'} className="space-y-6" data-appearance-workspace>
       {heading}
       {!snapshot.canManage ? <p className="text-sm text-muted-foreground">{m.realm_appearance_readonly()}</p> : null}
-      <div className="grid min-w-0 items-start gap-4 sm:grid-cols-2 lg:gap-6">
-        {renderImageSlot('avatar')}
-        {renderImageSlot('banner')}
+      <IdentityPreview title={snapshot.title} images={draft} pending={imagePreviewPending}>
+        {renderWorkspaceTitle?.(snapshot.title)}
+      </IdentityPreview>
+      <div className="min-w-0">
+        {snapshot.canManage && renderImageSlot('avatar')}
+        {snapshot.canManage && renderImageSlot('banner')}
         {renderRulesSlot()}
       </div>
-      <div
-        className={cn('min-w-0 space-y-4', hasDraftWork && 'border-t border-border pt-4')}
-        data-appearance-save
-        data-dirty={hasDraftWork}
-      >
+      <div className="min-w-0 space-y-4 empty:hidden" data-appearance-save data-dirty={hasDraftWork}>
         {state.phase === 'uncertain' ? (
           <div role="alert" className="min-w-0 space-y-2">
             <p>{m.realm_appearance_uncertain()}</p>
@@ -1043,17 +1112,7 @@ export function RealmAppearanceSettings({
                     <h5 id={ids + '-conflict-current'} className="font-medium">
                       {m.realm_appearance_current()}
                     </h5>
-                    <ImagePreview
-                      key={imagePreviewKey(snapshot.avatar)}
-                      image={snapshot.avatar}
-                      title={snapshot.title}
-                    />
-                    <ImagePreview
-                      key={imagePreviewKey(snapshot.banner)}
-                      image={snapshot.banner}
-                      title={snapshot.title}
-                      banner
-                    />
+                    <IdentityPreview title={snapshot.title} images={snapshot} />
                     <RulesPreview rules={snapshot.rules} />
                   </section>
                   <section
@@ -1064,19 +1123,7 @@ export function RealmAppearanceSettings({
                     <h5 id={ids + '-conflict-draft'} className="font-medium">
                       {m.realm_appearance_preview()}
                     </h5>
-                    <ImagePreview
-                      key={imagePreviewKey(draft.avatar)}
-                      image={draft.avatar}
-                      title={snapshot.title}
-                      pending={imagePreviewPending('avatar')}
-                    />
-                    <ImagePreview
-                      key={imagePreviewKey(draft.banner)}
-                      image={draft.banner}
-                      title={snapshot.title}
-                      banner
-                      pending={imagePreviewPending('banner')}
-                    />
+                    <IdentityPreview title={snapshot.title} images={draft} pending={imagePreviewPending} />
                     <RulesPreview rules={draft.rules} />
                   </section>
                 </div>
@@ -1094,7 +1141,7 @@ export function RealmAppearanceSettings({
         ) : null}
         {state.notice !== 'none' ? <p role="alert">{m.realm_appearance_selection_unavailable()}</p> : null}
         {state.phase === 'saved' ? <p role="status">{m.realm_appearance_saved()}</p> : null}
-        {snapshot.canManage ? (
+        {snapshot.canManage && hasDraftWork && state.phase !== 'uncertain' && state.phase !== 'conflict' ? (
           <Button
             type="button"
             className={appearanceButtonClass}
@@ -1105,6 +1152,21 @@ export function RealmAppearanceSettings({
           </Button>
         ) : null}
       </div>
+      {snapshot.canManage && adapter.prepareRules && (
+        <div className="min-w-0" data-rules-authoring-owner>
+          <RealmRulesAuthoringPanel
+            selectionChanged={rulesChanged}
+            settingsPending={hasDraftWork || !control.editable() || Boolean(selection || clear)}
+            realmId={realmId}
+            snapshot={snapshot}
+            state={state}
+            adapter={adapter}
+            control={control}
+            {...(lifetime ? { lifetime } : {})}
+            onModeChange={(active) => setRulesAuthoringActive(active)}
+          />
+        </div>
+      )}
     </section>,
   );
 }

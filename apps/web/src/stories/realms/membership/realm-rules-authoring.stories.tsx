@@ -1,6 +1,6 @@
 import { fromPlainText } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { RealmAppearanceSettings } from '../../../community/realm-presentation-settings';
 import type { RealmAppearanceAdapter } from '../../../community/realm-presentation';
@@ -130,7 +130,15 @@ export const VisitLocalDraftExit: Story = {
   render,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(view.getByRole('button', { name: m.realm_rules_authoring_create() }));
+    const write = await view.findByRole('button', { name: m.realm_rules_authoring_create() });
+    const banner = within(view.getByRole('group', { name: m.realm_appearance_banner() }));
+    await userEvent.click(banner.getByRole('button', { name: m.realm_appearance_clear() }));
+    const confirm = within(view.getByRole('group', { name: m.realm_appearance_clear_confirm() }));
+    await userEvent.click(confirm.getByRole('button', { name: m.realm_appearance_clear() }));
+    await expect(write).toBeDisabled();
+    await userEvent.click(banner.getByRole('button', { name: m.editor_undo() }));
+    await expect(view.queryByRole('button', { name: m.realm_appearance_save() })).toBeNull();
+    await userEvent.click(write);
     await userEvent.type(view.getByLabelText(m.thread_title_label()), 'A multilingual rules update');
     await userEvent.type(
       view.getByRole('textbox', { name: m.thread_new_body_label() }),
@@ -138,8 +146,8 @@ export const VisitLocalDraftExit: Story = {
     );
     await userEvent.keyboard('{Tab}');
     await userEvent.click(view.getByRole('button', { name: m.thread_edit_cancel() }));
-    const dialog = await view.findByRole('alertdialog');
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('alertdialog');
     await userEvent.click(within(dialog).getByRole('button', { name: m.thread_authoring_discard() }));
-    await expect(view.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(view.getByRole('button', { name: m.realm_rules_authoring_create() })).toHaveFocus());
   },
 };

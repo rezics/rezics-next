@@ -283,45 +283,68 @@ export function RealmManagement({
     m.realm_reading_schedule_add()
   );
 
+  function realmTitle(name: string) {
+    return currentRealm && !restriction ? (
+      <a
+        className="hover:underline underline-offset-4"
+        href={home}
+        onClick={(event) => {
+          if (!authority.isCurrent()) event.preventDefault();
+        }}
+      >
+        {name}
+      </a>
+    ) : (
+      name
+    );
+  }
+  const sectionHeading = (
+    <>
+      <h1
+        ref={title}
+        data-section={selected}
+        tabIndex={-1}
+        className={cn(
+          selected === 'appearance' && 'max-md:order-last max-md:w-full',
+          'w-fit text-2xl font-semibold tracking-tight outline-none sm:text-3xl',
+          (selected === 'bans' || selected === 'lifecycle') && 'sr-only',
+        )}
+      >
+        {selected ? labels[selected]() : m.rw_realm_manage()}
+      </h1>
+      {selected && <WorkspaceSectionButton compact label={m.rw_realm_manage()} current={labels[selected]()} />}
+    </>
+  );
+  const appearance = selected === 'appearance';
   return (
     <article
       data-slot="community-management-workspace"
       className="mx-auto w-full min-w-0 max-w-4xl space-y-6 text-foreground wrap-anywhere [&_button]:max-w-full [&_button]:whitespace-normal"
     >
       <header className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-4">
-          <div className="flex min-w-0 flex-1 basis-44 items-center gap-3">
-            <CommunityAvatar
-              compact
-              avatar={community?.avatar.state === 'available' ? community.avatar.value : null}
-              name={realm.title}
-              realmId={realm.id}
-            />
-            <div className="min-w-0">
-              <p className="font-semibold leading-snug">
-                {currentRealm && !restriction ? (
-                  <a
-                    className="hover:underline underline-offset-4"
-                    href={home}
-                    onClick={(event) => {
-                      if (!authority.isCurrent()) event.preventDefault();
-                    }}
-                  >
-                    {realm.title}
-                  </a>
-                ) : (
-                  realm.title
-                )}
-              </p>
-              {selected === 'bans'
-                ? sectionLink('overview', undefined, 'return')
-                : allowed.length > 0 && (
-                    <p className="mt-0.5 hidden text-xs font-medium text-muted-foreground md:block">
-                      {m.rw_realm_manage()}
-                    </p>
-                  )}
+        <div className={cn('flex flex-wrap items-center justify-between gap-2', !appearance && 'border-b pb-4')}>
+          {appearance ? (
+            sectionHeading
+          ) : (
+            <div className="flex min-w-0 flex-1 basis-44 items-center gap-3">
+              <CommunityAvatar
+                compact
+                avatar={community?.avatar.state === 'available' ? community.avatar.value : null}
+                name={realm.title}
+                realmId={realm.id}
+              />
+              <div className="min-w-0">
+                <p className="font-semibold leading-snug">{realmTitle(realm.title)}</p>
+                {selected === 'bans'
+                  ? sectionLink('overview', undefined, 'return')
+                  : allowed.length > 0 && (
+                      <p className="mt-0.5 hidden text-xs font-medium text-muted-foreground md:block">
+                        {m.rw_realm_manage()}
+                      </p>
+                    )}
+              </div>
             </div>
-          </div>
+          )}
           {restriction !== 'removed' && (
             <a
               className={buttonVariants({ variant: 'ghost', className: 'ui-control' })}
@@ -341,20 +364,9 @@ export function RealmManagement({
             </a>
           )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <h1
-            ref={title}
-            data-section={selected}
-            tabIndex={-1}
-            className={cn(
-              'w-fit text-2xl font-semibold tracking-tight outline-none sm:text-3xl',
-              (selected === 'appearance' || selected === 'bans' || selected === 'lifecycle') && 'sr-only',
-            )}
-          >
-            {selected ? labels[selected]() : m.rw_realm_manage()}
-          </h1>
-          {selected && <WorkspaceSectionButton compact label={m.rw_realm_manage()} current={labels[selected]()} />}
-        </div>
+        {!appearance && (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">{sectionHeading}</div>
+        )}
       </header>
       {allowed.length > 0 && (
         <ShellContextNavigation workspace label={m.rw_realm_manage()}>
@@ -562,7 +574,7 @@ export function RealmManagement({
         )}
         {manage && (
           <RetainedPanel active={selected === 'appearance'}>
-            <RealmAppearancePanel realmId={realm.id} workspace />
+            <RealmAppearancePanel realmId={realm.id} renderWorkspaceTitle={realmTitle} />
           </RetainedPanel>
         )}
         {(manage || recovering) && (
