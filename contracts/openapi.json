@@ -407658,6 +407658,16 @@
           },
           {
             "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
             "name": "state",
             "required": false,
             "schema": {
@@ -408695,6 +408705,33 @@
                         ]
                       },
                       "type": "array"
+                    },
+                    "navigation": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "page": {
+                          "minimum": 1,
+                          "type": "integer"
+                        },
+                        "pages": {
+                          "minimum": 0,
+                          "type": "integer"
+                        },
+                        "sparse": {
+                          "type": "boolean"
+                        },
+                        "through": {
+                          "minimum": 0,
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "pages",
+                        "through",
+                        "sparse"
+                      ],
+                      "type": "object"
                     },
                     "next": {
                       "type": [
