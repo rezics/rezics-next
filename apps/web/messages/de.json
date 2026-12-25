@@ -8133,6 +8133,7 @@
   "library_follow_counts_heading": "Folgezahlen",
   "library_follow_counts_invalid_context": "Diese Ressourcenauswahl ist ungültig. Öffne die Follower-Zahlen erneut im Verwaltungsmenü der Ressource.",
   "library_follow_counts_loading": "Private Zahlen werden geladen…",
+  "library_follow_counts_own": "Deine Follower",
   "library_follow_counts_outgoing": "Du folgst",
   "library_follow_counts_reload": "Zahlen neu laden",
   "library_follow_counts_retry_after": "Versuche es in {value} Sekunden erneut.",

@@ -8133,6 +8133,7 @@
   "library_follow_counts_heading": "팔로우 수",
   "library_follow_counts_invalid_context": "리소스 선택이 올바르지 않습니다. 리소스의 관리 메뉴에서 팔로워 수를 다시 여세요.",
   "library_follow_counts_loading": "비공개 집계 불러오는 중…",
+  "library_follow_counts_own": "내 팔로워",
   "library_follow_counts_outgoing": "내가 팔로우하는 수",
   "library_follow_counts_reload": "집계 새로고침",
   "library_follow_counts_retry_after": "{value}초 후에 다시 시도해 주세요.",

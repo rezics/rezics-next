@@ -11,13 +11,6 @@ export const readPostAuthorFollowTarget = createServerFn({ method: 'GET' })
   .handler(async ({ data: handle }) => {
     setResponseHeader('Cache-Control', 'private, no-store');
     const { kernelClient } = await import('../kernel/client');
-    const { accountOf } = await import('../features/pages/account-profile-reading');
-    const result = await kernelClient().accounts.get({
-      query: { handle },
-      fetch: { cache: 'no-store', redirect: 'manual', signal: getRequest().signal },
-    });
-    if (result.status !== 200 || result.error || result.data?.accounts.length !== 1) return null;
-    const current = accountOf(result.data);
-    if (!current || current.handle !== handle || current.movedTo !== undefined || !current.subject) return null;
-    return { authorId: current.id, handle: current.handle, targetId: current.subject.id };
+    const { accountFollowTarget } = await import('../library/account-follow-target');
+    return accountFollowTarget(kernelClient(), handle, getRequest().signal);
   });

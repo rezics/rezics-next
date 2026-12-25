@@ -8133,6 +8133,7 @@
   "library_follow_counts_heading": "追蹤數量",
   "library_follow_counts_invalid_context": "這個資源選取無效。請從該資源的管理選單重新開啟追蹤人數。",
   "library_follow_counts_loading": "正在載入私人數量…",
+  "library_follow_counts_own": "你的追蹤者",
   "library_follow_counts_outgoing": "你追蹤的數量",
   "library_follow_counts_reload": "重新載入數量",
   "library_follow_counts_retry_after": "請在 {value} 秒後重試。",

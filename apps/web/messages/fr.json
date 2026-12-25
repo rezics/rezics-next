@@ -8133,6 +8133,7 @@
   "library_follow_counts_heading": "Nombre de suivis",
   "library_follow_counts_invalid_context": "Cette sélection de ressource n’est pas valable. Ouvrez à nouveau le nombre d’abonnés depuis le menu de gestion de la ressource.",
   "library_follow_counts_loading": "Chargement des totaux privés…",
+  "library_follow_counts_own": "Vos abonnés",
   "library_follow_counts_outgoing": "Vos suivis",
   "library_follow_counts_reload": "Recharger les totaux",
   "library_follow_counts_retry_after": "Réessayez dans {value} secondes.",
