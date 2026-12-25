@@ -225,7 +225,7 @@ const openingThreads = classicBooks.flatMap((book) => {
 
 const chamber = classicBooks.find((book) => book.key === 'dream-of-the-red-chamber')!;
 const chamberSubject = { id: chamber.id, label: chamber.title.en! };
-const chamberRealm = {
+export const chamberRealm = {
   id: classicFixtureId(chamber.id, 7000),
   title: 'Red Chamber Reading Circle',
   official: true,
@@ -818,22 +818,33 @@ export const routes: FakeRoute[] = [
         return { status: 200, collections: [], count: { value: 0, exact: true }, next: null };
       if (target === 'threads' && id === chamber.id && query.get('place') === chamberRealm.id) {
         const kind = query.get('kind') === 'review' ? 'review' : 'discussion';
-        const result = communityThreadPage(
+        const result = communityThreadPage(kind, chamberSubject, [], null, chamberRealm.id);
+        const entry = communityCurrentEntry(
           kind,
           chamberSubject,
-          [],
-          null,
           chamberRealm.id,
-          communityCurrentEntry(
-            kind,
-            chamberSubject,
-            chamberRealm.id,
-            request.headers.has('authorization') ? 'allowed' : 'sign-in',
-          ),
+          request.headers.has('authorization') ? 'allowed' : 'sign-in',
         );
         return {
           status: 200,
           ...result,
+          entry: {
+            ...entry,
+            policy: {
+              ...entry.policy,
+              community: {
+                realmId: chamberRealm.id,
+                contextId: null,
+                name: chamberRealm.title,
+                description: 'A slow read of the novel, one chapter at a time.',
+                avatar: { state: 'none', value: null },
+                banner: { state: 'none', value: null },
+                members: { state: 'unknown', count: null, version: null },
+                rules: { state: 'none', value: null },
+                join: { membership: request.headers.has('authorization') ? 'member' : 'unknown', action: null },
+              },
+            },
+          },
           context: { ...result.context, place: { ...result.context.place, title: chamberRealm.title } },
         };
       }
