@@ -30,7 +30,7 @@ import { largeShelfCount, shelfVolumeTitle } from '../../../kernel/fake/library-
 import { PERSONAL_SHELF_PAGE_LIMIT } from '../../../library/entries-read';
 
 const meta = {
-  title: 'Library/Personal Library/Personal Library Page',
+  title: 'Library/Personal Library/Books and reading progress',
   id: 'pages-library-entries',
   parameters: { layout: 'fullscreen' },
   beforeEach: () => {
@@ -61,6 +61,30 @@ const ownerParameters = {
     'library_operation.confirm',
   ],
 };
+function prepareMixedShelf() {
+  const chapter = prepareLibraryChapter();
+  const progress = prepareIndependentSession('measures');
+  return () => {
+    chapter();
+    progress();
+  };
+}
+
+export const MixedShelf: Story = {
+  name: 'Library · Saved books and reading progress',
+  parameters: ownerParameters,
+  beforeEach: () => memberShelf('populated'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library"
+      prepareFixture={prepareMixedShelf}
+    />
+  ),
+};
+
 export const SignedIn: Story = {
   name: 'Owner',
   parameters: ownerParameters,
@@ -117,30 +141,6 @@ export const ChapterRetry: Story = {
     await expect(await within(region).findByRole('link')).toHaveAttribute('hreflang', 'fr');
     await expect(canvas.getByRole('button', { name: m.library_selection_page() })).toBeVisible();
   },
-};
-
-function prepareMixedShelf() {
-  const chapter = prepareLibraryChapter();
-  const progress = prepareIndependentSession('measures');
-  return () => {
-    chapter();
-    progress();
-  };
-}
-
-export const MixedShelf: Story = {
-  name: 'Owner, saved chapter, independent progress and tracked works',
-  parameters: ownerParameters,
-  beforeEach: () => memberShelf('populated'),
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      accountId={chapterReaderId}
-      credentialMode="session"
-      path="/library"
-      prepareFixture={prepareMixedShelf}
-    />
-  ),
 };
 
 export const ExposureOpen: Story = exposureStory(pagePaths['library-entries']);
@@ -489,7 +489,7 @@ export const OwnerProgressRoundTrip: Story = {
 };
 
 export const OwnerProgressWithheld: Story = {
-  name: 'Library destinations with reading progress withheld',
+  name: 'Reading progress withheld',
   parameters: { admitted: ['personal_library', 'collections'] },
   render: () => (
     <PageStory
