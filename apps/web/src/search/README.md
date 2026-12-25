@@ -180,8 +180,11 @@ conditions from the focus panel and remove active badges in the field. The callb
 trimmed draft so the owner can keep the other conditions and restart from the first matching row.
 
 Use the badge’s remove button or a single Backspace or Delete with empty text. Keyboard deletion removes
-the last condition before the scope and ignores held keys and composition. Leaving a list starts a clean
-global draft on the same input. Dismissing that detour with Escape, the close button or an outside
+the last condition before the scope and ignores held keys and composition. Leaving a list opens a separate global draft on the same input. The first visit
+starts blank. While the composer stays open, explicitly switching back resumes that field’s own text and
+the global quick type. Only the active field supplies form data. Dismissal, page changes and session
+changes discard the alternate draft. Exact workspace lookups and Subject pickers always start fresh.
+Show the full local matching rule beside the switch action when a scoped list field is active. Dismissing that detour with Escape, the close button or an outside
 click restores the mounted list and its committed query together. Keep both drafts separate. A submitted
 global visit uses only the text entered after switching. Ordinary list text stays out of
 global suggestions, syntax parsing, Recent and saved searches. The pathname, session, committed text and

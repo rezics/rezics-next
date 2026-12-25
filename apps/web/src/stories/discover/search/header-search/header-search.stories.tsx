@@ -507,12 +507,19 @@ export const ListBoundary: Story = {
     await expect(global).toHaveFocus();
     await expect(global).toHaveValue('');
     await expect(global.closest('form')?.querySelector('input[type=hidden][name=filter]')).toBeNull();
+    await userEvent.type(global, 'The');
+    await userEvent.click(header.getByRole('button', { name: m.work_franchise_kind_book() }));
     await userEvent.click(
       header.getByRole('button', {
         name: m.header_search_in_scope({ scope: m.library_labels_address_prefix_label() }),
       }),
     );
     await expect(field).toHaveFocus();
+    await expect(field).toHaveValue('private title');
+    await userEvent.click(header.getByRole('button', { name: m.header_search_global() }));
+    await expect(global).toHaveValue('The');
+    await expect(new FormData(global.closest('form')!).get('type')).toBe('schema:Book');
+    await userEvent.keyboard('{Escape}');
     await expect(field).toHaveValue('Winter');
     await userEvent.clear(field);
     for (const flags of [{ isComposing: true }, { repeat: true }]) {
