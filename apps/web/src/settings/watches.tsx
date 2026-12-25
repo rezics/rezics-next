@@ -10,6 +10,8 @@ import {
 } from 'react';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ChevronLeft, ChevronRight, ChevronsLeft } from 'lucide-react';
+import { Pagination } from '@rezics/ui/shadcn/pagination';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { getLocale } from '../paraglide/runtime.js';
@@ -116,6 +118,7 @@ function OwnedWatches({
 }) {
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
 
+  const rows = useRef<HTMLUListElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const progress = useRef<HTMLParagraphElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -299,6 +302,15 @@ function OwnedWatches({
     state.read === 'ready' && state.kind === 'publication' && (state.write === 'removed' || state.write === 'removed_current')
       ? boardConfirmation.current
       : null;
+  const movePage = (event: MouseEvent<HTMLButtonElement>, move: () => Promise<void>) => {
+    if (!controller.ownsPage(state)) return;
+    rememberWindowFocus(event);
+    // A sticky control can be used halfway through a long list. Start the new page at its first row.
+    if (event.detail !== 0) rows.current?.scrollIntoView?.({ block: 'start' });
+    void move();
+  };
+  const pagingDisabled = readWaiting || state.write === 'sending';
+  const pageLabel = (page: number) => m.subject_connections_page_status({ page });
   const guardPage = (event: SyntheticEvent) => {
     if (controller.ownsPage(state)) return;
     event.preventDefault();
@@ -586,6 +598,75 @@ function OwnedWatches({
                   </Button>
                 </div>
               ) : null}
+              {(state.cursor !== null || state.next !== null) && (
+                <Pagination
+                  aria-label={m.settings_watches_heading()}
+                  className="sticky top-[var(--shell-header-height,4rem)] z-10 items-center gap-1 border-y bg-background py-1"
+                >
+                  {state.cursor !== null && (
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="ui-touch-target"
+                      title={m.settings_watches_first()}
+                      disabled={pagingDisabled}
+                      onClick={(event) => movePage(event, controller.first)}
+                    >
+                      <ChevronsLeft aria-hidden className="rtl:rotate-180" />
+                      <span className="sr-only">{m.settings_watches_first()}</span>
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="ui-touch-target"
+                    title={m.settings_watches_previous()}
+                    disabled={pagingDisabled || !state.previous.length}
+                    onClick={(event) => movePage(event, controller.previous)}
+                  >
+                    <ChevronLeft aria-hidden className="rtl:rotate-180" />
+                    <span className="sr-only">{m.settings_watches_previous()}</span>
+                  </Button>
+                  {state.position !== null && state.previous.length ? (
+                    <select
+                      className="ui-control min-w-0 rounded-full bg-muted px-3 text-sm font-medium"
+                      aria-label={m.catalogue_page_jump()}
+                      value={0}
+                      disabled={pagingDisabled}
+                      onChange={(event) => {
+                        if (!controller.ownsPage(state)) return;
+                        continuation.current = { kind: 'window', movement: focusMovement.current };
+                        void controller.previous(Number(event.currentTarget.value));
+                      }}
+                    >
+                      {state.previous.map((_, index) => {
+                        const distance = state.previous.length - index;
+                        return (
+                          <option key={distance} value={distance}>
+                            {pageLabel(state.position! - distance)}
+                          </option>
+                        );
+                      })}
+                      <option value={0}>{pageLabel(state.position)}</option>
+                    </select>
+                  ) : (
+                    <span className="px-2 text-sm font-medium" aria-current="page">
+                      {state.position === null ? m.subject_connections_current_page() : pageLabel(state.position)}
+                    </span>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="ui-touch-target"
+                    title={m.settings_watches_next()}
+                    disabled={pagingDisabled || state.next === null}
+                    onClick={(event) => movePage(event, controller.next)}
+                  >
+                    <ChevronRight aria-hidden className="rtl:rotate-180" />
+                    <span className="sr-only">{m.settings_watches_next()}</span>
+                  </Button>
+                </Pagination>
+              )}
               {state.rows.length === 0 ? (
                 <p role="status">
                   {state.next !== null
@@ -598,7 +679,8 @@ function OwnedWatches({
                 <p role="status">{m.settings_watches_filter_empty()}</p>
               ) : (
                 <ul
-                  className="divide-y divide-border"
+                  ref={rows}
+                  className="scroll-mt-32 divide-y divide-border [&_a]:scroll-mt-32 [&_button]:scroll-mt-32"
                   onClickCapture={guardPage}
                   onAuxClickCapture={guardPage}
                   onContextMenuCapture={guardPage}
@@ -732,45 +814,6 @@ function OwnedWatches({
                 >
                   {m.settings_watches_refresh()}
                 </Button>
-                {state.previous.length > 0 ? (
-                  <Button
-                    className={controlClass}
-                    variant="outline"
-                    disabled={readWaiting || state.write === 'sending'}
-                    onClick={(event) => {
-                      rememberWindowFocus(event);
-                      void controller.previous();
-                    }}
-                  >
-                    {m.settings_watches_previous()}
-                  </Button>
-                ) : null}
-                {state.next !== null ? (
-                  <Button
-                    className={controlClass}
-                    variant="outline"
-                    disabled={readWaiting || state.write === 'sending'}
-                    onClick={(event) => {
-                      rememberWindowFocus(event);
-                      void controller.next();
-                    }}
-                  >
-                    {m.settings_watches_next()}
-                  </Button>
-                ) : null}
-                {state.cursor !== null ? (
-                  <Button
-                    className={controlClass}
-                    variant="outline"
-                    disabled={readWaiting || state.write === 'sending'}
-                    onClick={(event) => {
-                      rememberWindowFocus(event);
-                      void controller.first();
-                    }}
-                  >
-                    {m.settings_watches_first()}
-                  </Button>
-                ) : null}
               </div>
             </>
           ) : null}

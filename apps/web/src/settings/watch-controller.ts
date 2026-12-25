@@ -27,6 +27,7 @@ export type WatchReturnReceipt = Readonly<{
 export type WatchReturnOutcome = 'restored' | 'missing' | 'changed' | 'withheld';
 
 type ReadRequest = Readonly<{
+  position?: number | null;
   kind: WatchKind;
   cursor: string | null;
   previousAfter: readonly WatchAddress[];
@@ -109,6 +110,7 @@ type WatchSequence = {
 };
 
 export type WatchState = Readonly<{
+  position: number | null;
   kind: WatchKind;
   read: 'idle' | 'loading' | 'ready' | 'failed' | 'unavailable' | 'denied' | 'invalid_cursor';
   rows: readonly ManagedWatch[];
@@ -129,6 +131,7 @@ export type WatchState = Readonly<{
   retired: boolean;
 }>;
 const initial: WatchState = {
+  position: 1,
   kind: 'thread',
   read: 'idle',
   rows: [],
@@ -239,6 +242,7 @@ export class WatchController {
     const request = this.recovery ?? {
       kind: this.state.kind,
       cursor: this.state.cursor,
+      position: this.state.position,
       previousAfter: this.state.previous,
     };
     return this.load(request);
@@ -249,18 +253,21 @@ export class WatchController {
       ? this.load({
           kind: this.state.kind,
           cursor: this.state.next,
+          position: this.state.position === null ? null : this.state.position + 1,
           previousAfter: [...this.state.previous, { kind: this.state.kind, cursor: this.state.cursor }].slice(
             -watchPreviousLimit,
           ),
         })
       : Promise.resolve();
-  previous = () => {
-    const address = this.state.previous.at(-1);
+  previous = (distance = 1) => {
+    if (!Number.isSafeInteger(distance) || distance < 1) return Promise.resolve();
+    const address = this.state.previous.at(-distance);
     if (this.state.read !== 'ready' || !address || address.kind !== this.state.kind) return Promise.resolve();
     return this.load({
       kind: address.kind,
       cursor: address.cursor,
-      previousAfter: this.state.previous.slice(0, -1),
+      position: this.state.position === null ? null : this.state.position - distance,
+      previousAfter: this.state.previous.slice(0, -distance),
     });
   };
 
@@ -398,6 +405,12 @@ export class WatchController {
           rows: result.page.watches,
           next: result.page.next,
           previous: request.previousAfter,
+          // A returned locator can lack the start of the trail. Never infer an absolute page from its length alone.
+          position:
+            request.cursor === null
+              ? 1
+              : (request.position ??
+                (request.previousAfter[0]?.cursor === null ? request.previousAfter.length + 1 : null)),
           viewer: result.page.viewer,
           actions: result.page.actions,
           readProblem: null,

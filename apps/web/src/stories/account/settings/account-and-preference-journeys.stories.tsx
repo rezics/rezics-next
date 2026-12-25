@@ -1,9 +1,9 @@
+import { SettingsWorkspacePage } from '../../../routes/-settings-workspace';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { m } from '../../../paraglide/messages.js';
-import { SettingsPageView } from '../../../settings/settings-page';
 import { settingsContent } from '../../../settings/adapters/presentation';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, pageReady, PatternStory } from '../../page';
@@ -87,7 +87,7 @@ export const SignedOut: Story = {
   render: () => (
     <PatternStory visitor="Signed Out" path="/settings">
       <AppShell>
-        <SettingsPageView page={{ signedIn: false }} csrfToken={null} content={settingsContent} />
+        <SettingsWorkspacePage page={{ signedIn: false }} csrfToken={null} content={settingsContent} />
       </AppShell>
     </PatternStory>
   ),
@@ -170,7 +170,7 @@ function PreferenceTransition() {
       </div>
       <AppShell>
         {page ? (
-          <SettingsPageView page={page} csrfToken={null} preferenceIO={transport} content={settingsContent} />
+          <SettingsWorkspacePage page={page} csrfToken={null} preferenceIO={transport} content={settingsContent} />
         ) : null}
       </AppShell>
     </>

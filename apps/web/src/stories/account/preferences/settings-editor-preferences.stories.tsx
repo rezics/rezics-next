@@ -1,3 +1,4 @@
+import { SettingsWorkspacePage } from '../../../routes/-settings-workspace';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { fromPlainText, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { useState, type ComponentProps } from 'react';
@@ -6,7 +7,6 @@ import { PreferredRichTextEditor } from '../../../editor/preferred-rich-text-edi
 import { localizedEditorPreferences } from '../../../editor/labels';
 import { readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { m } from '../../../paraglide/messages.js';
-import { SettingsPageView } from '../../../settings/settings-page';
 import { settingsContent } from '../../../settings/adapters/presentation';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
@@ -18,7 +18,7 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type PreferenceIO = NonNullable<ComponentProps<typeof SettingsPageView>['preferenceIO']>;
+type PreferenceIO = NonNullable<ComponentProps<typeof SettingsWorkspacePage>['preferenceIO']>;
 type Consumer = 'writing' | 'compact';
 const consumers = ['writing', 'compact'] as const;
 const viewer = 'story-viewer';
@@ -80,7 +80,7 @@ function EditorSettingsComposition() {
       }}
     >
       <AppShell>
-        <SettingsPageView page={page} csrfToken={null} preferenceIO={bound.io} content={settingsContent} />
+        <SettingsWorkspacePage page={page} csrfToken={null} preferenceIO={bound.io} content={settingsContent} />
         {showConsumers ? (
           <div className="mx-auto grid max-w-6xl gap-6 p-4 md:grid-cols-2">
             <div data-editor-consumer="writing">

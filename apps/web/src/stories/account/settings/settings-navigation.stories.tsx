@@ -119,11 +119,11 @@ export const TransportUnavailable: Story = {
   render: () => <Example state="unavailable" />,
   play: async ({ canvasElement }) => {
     const nav = within(within(canvasElement).getByRole('navigation'));
-    await expect(
-      nav.getByRole('link', { name: `${m.settings_reading_heading()} ${m.settings_unavailable_title()}` }),
-    ).toBeVisible();
     await userEvent.click(nav.getByRole('link', { name: m.settings_account_heading() }));
     await expect(window.location.hash).toBe('#account');
+    await expect(
+      await nav.findByRole('link', { name: `${m.settings_reading_heading()} ${m.settings_unavailable_title()}` }),
+    ).toBeVisible();
   },
 };
 

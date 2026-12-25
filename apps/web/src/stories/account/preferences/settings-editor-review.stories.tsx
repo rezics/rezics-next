@@ -1,7 +1,7 @@
+import { SettingsWorkspacePage } from '../../../routes/-settings-workspace';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState, type ComponentProps } from 'react';
 import { readingFixture, type ReadingScenario } from '../../../kernel/fake/settings-preferences-reading';
-import { SettingsPageView } from '../../../settings/settings-page';
 import { settingsContent } from '../../../settings/adapters/presentation';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
@@ -15,7 +15,7 @@ const accountEditor = { writingWidth: 64 } as const;
 /** Contract-shaped concurrent account editor used by the next-save conflict fixture. */
 const concurrentEditor = { textSize: 24, writingWidth: 68 } as const;
 
-type PreferenceIO = NonNullable<ComponentProps<typeof SettingsPageView>['preferenceIO']>;
+type PreferenceIO = NonNullable<ComponentProps<typeof SettingsWorkspacePage>['preferenceIO']>;
 
 function isolateEditorStorage() {
   const stores = [
@@ -71,7 +71,7 @@ function EditorSettingsReview({
     <PatternStory visitor="Signed In" path="/settings#display">
       <AppShell>
         {instruction ? <aside role="note">{instruction}</aside> : null}
-        <SettingsPageView page={page} csrfToken={null} preferenceIO={bound.io} content={settingsContent} />
+        <SettingsWorkspacePage page={page} csrfToken={null} preferenceIO={bound.io} content={settingsContent} />
       </AppShell>
     </PatternStory>
   );
@@ -85,7 +85,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Ordinary review of the Account Settings editor-preferences region through SettingsPageView and AppShell. Preference payloads are contract-shaped synthetic fixtures, not recorded responses or native acceptance. Account defaults open as loaded. Device/session, save failure and version conflict are manual next-save scenarios. Width and theme stay on the Storybook toolbar.',
+          'Ordinary review of the Account Settings editor-preferences region through SettingsWorkspacePage and AppShell. Preference payloads are contract-shaped synthetic fixtures, not recorded responses or native acceptance. Account defaults open as loaded. Device/session, save failure and version conflict are manual next-save scenarios. Width and theme stay on the Storybook toolbar.',
       },
     },
   },

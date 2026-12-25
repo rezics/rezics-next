@@ -250,33 +250,28 @@ export const SectionFinder: Story = {
     const { canvasElement } = context;
     const main = within(within(canvasElement).getByRole('main'));
     await main.findByRole('region', { name: m.settings_reading_heading() });
-    const navigation = await settingsNavigation(canvasElement);
+    const canvas = within(canvasElement);
     const search = { name: m.rwsettingsearch_label() };
     const display = { name: m.settings_display_heading() };
     const notifications = { name: m.settings_notifications_heading() };
-    const finder = await navigation.findByRole('searchbox', search);
-    const menu = finder.closest('[role="dialog"]');
-    await expect(await navigation.findByRole('link', notifications)).toHaveAttribute('href', '#notifications');
-
+    const finder = await canvas.findByRole('searchbox', search);
     await userEvent.type(finder, 'zzzxqv');
-    await expect(navigation.queryByRole('link', notifications)).toBeNull();
-    await expect(navigation.queryByRole('link', display)).toBeNull();
-    await userEvent.click(navigation.getByRole('button', { name: m.rwsettingsearch_clear() }));
+    await main.findByText(m.rwsettingsearch_none());
+    await userEvent.click(canvas.getByRole('button', { name: m.rwsettingsearch_clear() }));
     await expect(finder).toHaveValue('');
-    await expect(navigation.getByRole('link', display)).toBeVisible();
-
+    await expect(main.queryByRole('navigation', search)).toBeNull();
     await userEvent.type(finder, notifications.name);
-    await expect(navigation.queryByRole('link', display)).toBeNull();
-    await expect(navigation.getByRole('link', notifications)).toBeVisible();
+    const results = within(await main.findByRole('navigation', search));
+    await expect(results.queryByRole('link', display)).toBeNull();
+    await expect(results.getByRole('link', notifications)).toHaveAttribute('href', '#notifications');
     await expect(finder).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    if (menu) await waitFor(() => expect(menu).not.toBeInTheDocument());
     const panel = within(await main.findByRole('region', { name: m.inbox_notification_preferences() }));
     await waitFor(() => expect(panel.getByRole('heading', notifications)).toHaveFocus());
     await expect(await panel.findByRole('switch', { name: m.settings_notification_reply() })).toBeVisible();
 
     const reopened = await settingsNavigation(canvasElement);
-    await expect(reopened.getByRole('searchbox', search)).toHaveValue('');
+    await expect(finder).toHaveValue('');
     await expect(reopened.getByRole('link', display)).toBeVisible();
     const selected = reopened.getByRole('link', { ...notifications, current: 'location' });
     await expect(selected).toHaveAttribute('href', '#notifications');
