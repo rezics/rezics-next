@@ -8805,7 +8805,7 @@
   "library_next_page": "次のページ",
   "library_occurrence_acknowledged": "変更は受け付けられましたが、現在の値は確認できませんでした。同じ操作を再試行して、もう一度読み取ってください。",
   "library_occurrence_assessment": "この記録の非公開評価",
-  "library_occurrence_assessment_help": "0～10を0.5刻みで入力します。空欄は評価なし、0は評価値です。作品への投票は変更されません。",
+  "library_occurrence_assessment_help": "0～10の範囲で、8.5のように0.5刻みで入力してください。0も評価です。取り消すには「評価を消去」を選びます。作品への投票は変わりません。",
   "library_occurrence_assessment_unavailable": "この記録の非公開の評価は利用できません。取り込んだスコアや作品への投票から、評価は作られません。",
   "library_occurrence_clear_assessment": "評価を消去",
   "library_occurrence_clear_date": "日付を消去",

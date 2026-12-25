@@ -27,9 +27,13 @@ import {
   useSyncExternalStore,
   useId,
   type FormEvent,
+  type Ref,
   type ReactNode,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { LibraryTitle } from '../title';
+import { SubjectCover, rowRatio } from '../subject-row';
 import { diaryPeriodTitle } from './reading-period';
 import { useOperation } from '../application';
 import { useSession } from '../application';
@@ -287,11 +291,26 @@ function OccurrenceControls({
   const [editing, setEditing] = useState(Boolean(retained));
   const refreshButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
-  const reflectionField = useRef<HTMLDivElement>(null);
+  const journalForm = useRef<HTMLFormElement>(null);
+  const editorHeading = useRef<HTMLHeadingElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const savedStatus = useRef<HTMLDivElement>(null);
+  const focusSaved = useRef(false);
+  const editField = useRef<JournalField | null>(null);
   const returningToRead = useRef(false);
   useEffect(() => {
-    if (editing && !retained) reflectionField.current?.querySelector('textarea')?.focus();
-  }, [editing]);
+    if (!editing || retained) return;
+    if (review) {
+      reviewHeading.current?.focus({ preventScroll: true });
+      reviewHeading.current?.scrollIntoView?.({ block: 'start' });
+    } else if (editField.current) {
+      const field = editField.current;
+      editField.current = null;
+      const group = journalForm.current?.querySelector<HTMLElement>(`[data-journal-field="${field}"]`);
+      group?.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true });
+      (field === 'reflection' ? editorHeading.current : group)?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [editing, review]);
   useEffect(() => {
     if (!editing && returningToRead.current && !query.isFetching) {
       returningToRead.current = false;
@@ -306,10 +325,26 @@ function OccurrenceControls({
         assessment: journalDraftText(journal, draft, 'assessment'),
       }
     : { startDate: '', finishDate: '', reflection: '', assessment: '' };
-  const parsedDraft = buildJournalDraftPatch(journal?.revision ?? 0, draft);
+  // Decimal keyboards may only offer the locale separator. Keep the input and selection
+  // identity intact, and let the shared half-point parser validate the canonical text.
+  const score = draft.assessment;
+  const parsedDraft = buildJournalDraftPatch(
+    journal?.revision ?? 0,
+    score.kind === 'set' && score.text.includes(',') && new Intl.NumberFormat(getLocale()).format(0.5) === '0,5'
+      ? { ...draft, assessment: { kind: 'set', text: score.text.replace(',', '.') } }
+      : draft,
+  );
   const body = parsedDraft.ok && parsedDraft.changedFields.length ? parsedDraft.patch : null;
   const [journalCommand, setJournalCommand] = useState<JournalCommand | null>(retained);
   const [journalNotice, setJournalNotice] = useState<'saved' | 'invalid' | 'denied' | null>(null);
+  useEffect(() => {
+    if (journalNotice !== 'saved' || !focusSaved.current) return;
+    focusSaved.current = false;
+    const result = savedStatus.current;
+    if (!result || result.ownerDocument.activeElement !== result.ownerDocument.body) return;
+    result.focus({ preventScroll: true });
+    result.scrollIntoView?.({ block: 'start' });
+  }, [journalNotice]);
   const acceptedRevision = journalCommand ? custody.acknowledgedRevision : undefined;
   const awaitingReadback = acceptedRevision !== undefined && (!journal || journal.revision < acceptedRevision);
   const [refusedField, setRefusedField] = useState<string | null>(null);
@@ -527,6 +562,9 @@ function OccurrenceControls({
         assessment: current.assessment === submitted.assessment ? { kind: 'untouched' } : current.assessment,
       }));
       submittedDraft.current = null;
+      focusSaved.current =
+        document.activeElement === document.body ||
+        reviewHeading.current?.parentElement?.contains(document.activeElement) === true;
       setJournalNotice('saved');
       setConflictRevision(null);
       return;
@@ -776,6 +814,7 @@ function OccurrenceControls({
           onClick={() => {
             if (!enabled || !isCurrent() || rejected) return;
             setConflictRevision(null);
+            editField.current = 'reflection';
             setEditing(true);
           }}
         >
@@ -783,15 +822,18 @@ function OccurrenceControls({
         </Button>
       ) : null}
       {journal && editing ? (
-        <form className="min-w-0 space-y-5" onSubmit={submitJournal} noValidate>
-          <h3 className="text-lg font-semibold">{m.library_journal_edit_entry()}</h3>
+        <form ref={journalForm} className="min-w-0 space-y-5" onSubmit={submitJournal} noValidate>
+          <h3 ref={editorHeading} className="scroll-mt-24 text-lg font-semibold">
+            {m.library_journal_edit_entry()}
+          </h3>
+          <JournalTarget session={session} />
           <p className="text-sm text-muted-foreground">{m.library_journal_selection_help()}</p>
           <div className="grid gap-4 @min-[32rem]/journal:grid-cols-2">
             {(['reflection', 'startDate', 'finishDate', 'assessment'] as const).map((field) => (
               <div
                 key={field}
-                ref={field === 'reflection' ? reflectionField : undefined}
-                className={field === 'reflection' ? 'min-w-0 @min-[32rem]/journal:col-span-2' : 'min-w-0'}
+                data-journal-field={field}
+                className={field === 'reflection' ? 'min-w-0 @min-[32rem]/journal:col-span-2' : 'min-w-0 scroll-mt-24'}
               >
                 <JournalFieldEditor
                   field={field}
@@ -824,6 +866,8 @@ function OccurrenceControls({
           ) : null}
           {review && !changedDuringReview ? (
             <JournalDraftReview
+              heading={reviewHeading}
+              session={session}
               journal={reviewBasis ?? journal}
               draft={draftFromPatch(review.body)}
               revision={review.body.revision}
@@ -843,7 +887,13 @@ function OccurrenceControls({
                   variant="outline"
                   disabled={busy}
                   onClick={() => {
-                    if (isCurrent() && !custody.command) setReview(null);
+                    if (isCurrent() && !custody.command) {
+                      editField.current =
+                        (['reflection', 'startDate', 'finishDate', 'assessment'] as const).find(
+                          (field) => draft[field].kind !== 'untouched',
+                        ) ?? 'reflection';
+                      setReview(null);
+                    }
                   }}
                 >
                   {m.library_journal_correct_draft()}
@@ -926,7 +976,8 @@ function OccurrenceControls({
             </div>
           ) : null}
           {journalNotice === 'saved' ? (
-            <div className="space-y-2">
+            <div ref={savedStatus} tabIndex={-1} className="scroll-mt-24 space-y-2">
+              <JournalTarget session={session} />
               <p role="status">
                 {m.library_journal_saved()} {hasJournalDraft(draft) ? m.library_journal_saved_with_draft() : null}
               </p>
@@ -959,7 +1010,7 @@ function OccurrenceControls({
               </Button>
               {!rejected ? (
                 <>
-                  <JournalDraftReview journal={journal} draft={draft} revision={journal.revision} />
+                  <JournalDraftReview session={session} journal={journal} draft={draft} revision={journal.revision} />
                   <Button
                     className="ui-control"
                     type="button"
@@ -1127,6 +1178,47 @@ function OccurrenceControls({
   );
 }
 
+function JournalTarget({ session }: { session: ProgressSessionView }) {
+  const locale = getLocale();
+  return (
+    <div className="flex items-start gap-3 text-sm">
+      <SubjectCover subject={session.subject} ratio={rowRatio([session.subject])} size="xs" />
+      <div className="min-w-0 space-y-1">
+        <p className="font-semibold">
+          {session.subject ? (
+            <LibraryTitle label={session.subject.label} locale={locale} />
+          ) : (
+            m.library_diary_subject_unavailable()
+          )}
+        </p>
+        {session.versionSubjectId !== null ? (
+          <p>
+            {session.versionSubject ? (
+              <LibraryTitle label={session.versionSubject.label} locale={locale} />
+            ) : (
+              m.library_diary_version_unavailable()
+            )}
+          </p>
+        ) : null}
+        <p className="text-muted-foreground">
+          {session.state === 'active'
+            ? m.library_progress_state_active()
+            : session.state === 'completed'
+              ? m.library_progress_state_completed()
+              : m.library_progress_state_abandoned()}{' '}
+          ·{' '}
+          <time dateTime={session.startedAt}>
+            {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' }).format(
+              new Date(session.startedAt),
+            )}{' '}
+            UTC
+          </time>
+        </p>
+      </div>
+    </div>
+  );
+}
+
 function LifecycleObservation({ session }: { session: ProgressSessionView }) {
   const state =
     session.state === 'active'
@@ -1187,6 +1279,8 @@ function JournalFieldEditor({
       : field === 'assessment'
         ? m.library_occurrence_assessment_help()
         : m.library_occurrence_date_help();
+  const showHelp = !invalid || date;
+  const describedBy = [showHelp && help, status, (invalid || refused) && error].filter(Boolean).join(' ');
   const characters = field === 'reflection' ? Array.from(value).length : 0;
   const bytes = field === 'reflection' ? new TextEncoder().encode(value).byteLength : 0;
   const clearLabel = date
@@ -1196,12 +1290,14 @@ function JournalFieldEditor({
       : m.library_occurrence_clear_assessment();
   return (
     <div className={field === 'reflection' ? 'space-y-2 @min-[32rem]/journal:col-span-2' : 'space-y-2'}>
-      <label htmlFor={id} className="block text-sm font-medium">
+      <label id={id + '-label'} htmlFor={id} className="block text-sm font-medium">
         {journalFieldLabel(field)}
       </label>
-      <p id={help} className="text-sm text-muted-foreground">
-        {description}
-      </p>
+      {!showHelp ? null : (
+        <p id={help} className="text-sm text-muted-foreground">
+          {description}
+        </p>
+      )}
       {field === 'reflection' ? (
         <Textarea
           id={id}
@@ -1211,7 +1307,7 @@ function JournalFieldEditor({
           className="h-auto min-h-64 resize-y text-base leading-relaxed [overflow-wrap:anywhere]"
           dir="auto"
           aria-invalid={invalid || refused}
-          aria-describedby={`${help} ${status}${invalid || refused ? ` ${error}` : ''}`}
+          aria-describedby={describedBy}
           onChange={(event) => onChange({ kind: 'set', text: event.currentTarget.value })}
         />
       ) : (
@@ -1221,7 +1317,7 @@ function JournalFieldEditor({
           disabled={disabled}
           inputMode={date ? 'text' : 'decimal'}
           aria-invalid={invalid || refused}
-          aria-describedby={`${help} ${status}${invalid || refused ? ` ${error}` : ''}`}
+          aria-describedby={describedBy}
           onChange={(event) => onChange({ kind: 'set', text: event.currentTarget.value })}
         />
       )}
@@ -1258,6 +1354,7 @@ function JournalFieldEditor({
           className="ui-control"
           type="button"
           variant="outline"
+          aria-describedby={id + '-label'}
           disabled={disabled || selection.kind === 'clear'}
           onClick={() => onChange({ kind: 'clear' })}
         >
@@ -1268,6 +1365,7 @@ function JournalFieldEditor({
             className="ui-control"
             type="button"
             variant="ghost"
+            aria-describedby={id + '-label'}
             disabled={disabled}
             onClick={() => onChange({ kind: 'untouched' })}
           >
@@ -1294,6 +1392,8 @@ function JournalValue({ value }: { value: string | null }) {
 
 /** Review shows every preserved field as well as the deliberately addressed changes. */
 function JournalDraftReview({
+  heading,
+  session,
   journal,
   draft,
   revision,
@@ -1302,19 +1402,25 @@ function JournalDraftReview({
   journal: PrivateJournal;
   draft: JournalDraft;
   revision: number;
+  heading?: Ref<HTMLHeadingElement>;
+  session: ProgressSessionView;
   children?: ReactNode;
 }) {
   return (
     <section className="space-y-4 border-t border-border pt-4" aria-label={m.library_journal_review()}>
-      <h3 className="font-semibold">{m.library_journal_review()}</h3>
+      <h3 ref={heading} tabIndex={-1} className="scroll-mt-24 font-semibold">
+        {m.library_journal_review()}
+      </h3>
+      <JournalTarget session={session} />
       <p className="text-sm text-muted-foreground">{m.library_journal_review_basis({ revision })}</p>
       <dl className="space-y-4">
-        {reviewJournalDraft(journal, draft).map((field) => (
-          <div key={field.field} className="space-y-2 border-b pb-3 last:border-0">
-            <dt className="font-medium">{journalFieldLabel(field.field)}</dt>
-            <dd className="space-y-2">
-              <p className="text-sm font-medium">{journalSelectionLabel(draft[field.field])}</p>
-              {field.kind !== 'untouched' ? (
+        {reviewJournalDraft(journal, draft)
+          .filter((field) => field.kind !== 'untouched')
+          .map((field) => (
+            <div key={field.field} className="space-y-2 border-b pb-3 last:border-0">
+              <dt className="font-medium">{journalFieldLabel(field.field)}</dt>
+              <dd className="space-y-2">
+                <p className="text-sm font-medium">{journalSelectionLabel(draft[field.field])}</p>
                 <div className="grid gap-2 @min-[32rem]/journal:grid-cols-2">
                   <div className="min-w-0 space-y-1">
                     <p className="text-sm text-muted-foreground">{m.library_journal_original_value()}</p>
@@ -1325,15 +1431,14 @@ function JournalDraftReview({
                     <JournalValue value={field.after} />
                   </div>
                 </div>
-              ) : (
-                <JournalValue value={field.before} />
-              )}
-            </dd>
-          </div>
-        ))}
+              </dd>
+            </div>
+          ))}
       </dl>
       {children ? (
-        <div className="h-auto sticky bottom-0 flex flex-wrap gap-2 border-t bg-background py-3">{children}</div>
+        <div className="h-auto sticky bottom-[var(--bottom-nav-height,0px)] flex flex-wrap gap-2 border-t bg-background py-3">
+          {children}
+        </div>
       ) : null}
     </section>
   );

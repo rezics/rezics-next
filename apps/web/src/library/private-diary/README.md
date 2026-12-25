@@ -13,7 +13,11 @@ retry. If the page also failed, the page retry refreshes both reads.
 Direct visits return to the localized Library by default. A supplied safe caller survives period and page changes.
 On wide screens the timeline leads beside the totals. On narrow screens the period precedes the timeline.
 Each occurrence opens its recording details directly. Its title opens the session only with read permission.
-On days with several entries the recorded UTC start time and state distinguish repeated titles.
+Group the title, version, state and recorded UTC start time together so repeat readings can be distinguished.
+The bounded diary label supplies the shared decorative cover placeholder when available. Never fetch
+additional catalogue data for the timeline or derive a cover from a withheld identity. In the session,
+use its admitted subject cover and repeat the reading identity beside editing, review and the outcome.
+Show the same target before a lifecycle change. Keep native identifiers and revisions in technical details.
 
 Web serializes string search values. History, Insights and Goals keep year and month as URL strings through
 route validation, navigation and return. Convert to numbers for the selected period and native reads.
@@ -70,12 +74,19 @@ deferred to integration verification, followed by the existing mounted history/j
 
 ## Journal revision and draft recovery
 
+Review shows only selected fields, with their original and proposed values. Correct returns to the first
+selected field in editor order. A decimal keyboard may type a local comma in a half-point score. Normalize
+that separator for the shared parser while preserving the typed draft. Zero remains a score and a blank edit
+requires correction or explicit Clear.
+
 A rejected revision belongs to the occurrence, independently of the draft. Hide that obsolete readout and
 block another save until a newer read arrives. Cancel discards the draft and requests current values if
 needed. A failed refresh retains retry and any selections the reader kept. A fresh read during review
 also requires comparison before sending. Never replace the sealed comparison for an uncertain command.
 Use the same private occurrence query for accepted readback and later reads so older responses cannot
-replace a newer revision.
+replace a newer revision. An acknowledged command keeps its receipt revision through retry. Suppress
+earlier values until the current read catches up. A fresh permission refusal leaves the draft available
+for correction or Cancel. Refusal of a replay cannot prove what happened to the first dispatch.
 
 After a settled correction, offer a fresh timeline visit for the accepted finish month. A year without
 a month belongs in unallocated finishes. Sessions without a completed finish return to all time.

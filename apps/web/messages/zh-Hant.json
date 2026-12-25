@@ -8805,7 +8805,7 @@
   "library_next_page": "下一頁",
   "library_occurrence_acknowledged": "變更已接受，但目前的值無法確認。請重試相同操作以再次讀取。",
   "library_occurrence_assessment": "本次紀錄的私密評分",
-  "library_occurrence_assessment_help": "請以半分為單位使用 0–10。空白表示沒有評分；零也是一個值。這不會變更你的條目投票。",
+  "library_occurrence_assessment_help": "請輸入 0 到 10 分，可以打半分，例如 8.5。0 分也是評分。若要移除評分，請選擇「清除評分」。這不會變更你對作品的投票。",
   "library_occurrence_assessment_unavailable": "私人記錄評分無法使用。匯入的分數與條目投票不能提供這項評分。",
   "library_occurrence_clear_assessment": "清除評分",
   "library_occurrence_clear_date": "清除日期",

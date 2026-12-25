@@ -8805,7 +8805,7 @@
   "library_next_page": "Page suivante",
   "library_occurrence_acknowledged": "La modification a été acceptée, mais les valeurs actuelles n’ont pas pu être confirmées. Réessayez la même action pour les relire.",
   "library_occurrence_assessment": "Évaluation privée de cette occurrence",
-  "library_occurrence_assessment_help": "De 0 à 10 par demi-points. Un champ vide signifie aucune évaluation ; zéro est une valeur. Votre vote sur l’œuvre reste inchangé.",
+  "library_occurrence_assessment_help": "Saisissez une note de 0 à 10 par demi-points, par exemple 8,5. Zéro compte. Pour retirer la note, choisissez « Effacer l’évaluation ». Votre vote public reste inchangé.",
   "library_occurrence_assessment_unavailable": "L’évaluation privée de cette occurrence est indisponible. Les notes importées et les votes sur l’œuvre ne fournissent pas cette évaluation.",
   "library_occurrence_clear_assessment": "Effacer l’évaluation",
   "library_occurrence_clear_date": "Effacer la date",

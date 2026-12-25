@@ -8805,7 +8805,7 @@
   "library_next_page": "Página siguiente",
   "library_occurrence_acknowledged": "Se aceptó el cambio, pero no se pudieron confirmar los valores actuales. Reintenta la misma acción para volver a leerlos.",
   "library_occurrence_assessment": "Valoración privada de esta ocurrencia",
-  "library_occurrence_assessment_help": "De 0 a 10 en medios puntos. Vacío significa sin valoración; cero es un valor. No cambia tu voto sobre la obra.",
+  "library_occurrence_assessment_help": "Escribe de 0 a 10 en medios puntos, por ejemplo 8,5. El cero cuenta. Para quitar la puntuación, elige «Borrar valoración». Tu voto público no cambia.",
   "library_occurrence_assessment_unavailable": "La valoración privada de la ocurrencia no está disponible. Las puntuaciones importadas y los votos de la obra no aportan una valoración.",
   "library_occurrence_clear_assessment": "Borrar valoración",
   "library_occurrence_clear_date": "Borrar fecha",

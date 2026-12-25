@@ -83,6 +83,11 @@ function diaryRoute(scenario: PrivateDiaryScenario, path = '/library/history', i
   };
 }
 const occurrencePath = `/library/progress/${diarySessionId}`;
+export const BusyHistory = diaryRoute(
+  'busy',
+  '/library/history',
+  'Open the morning reading instead of the completed paperback on the same day. Review and save a private reflection, then return to its entry in Activity history.',
+);
 export const ReadingTimeline: Story = {
   ...diaryRoute(
     'reading',

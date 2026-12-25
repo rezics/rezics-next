@@ -8805,7 +8805,7 @@
   "library_next_page": "Nächste Seite",
   "library_occurrence_acknowledged": "Die Änderung wurde angenommen, aber die aktuellen Werte konnten nicht bestätigt werden. Wiederhole dieselbe Aktion, um sie erneut zu lesen.",
   "library_occurrence_assessment": "Private Bewertung dieses Verlaufs",
-  "library_occurrence_assessment_help": "Verwende 0–10 in halben Schritten. Leer bedeutet keine Bewertung; Null ist ein Wert. Das ändert deine Stimme zum Werk nicht.",
+  "library_occurrence_assessment_help": "Gib 0 bis 10 in halben Punkten ein, etwa 8,5. Auch 0 zählt. Mit „Bewertung löschen“ entfernst du die Bewertung. Deine öffentliche Stimme bleibt unverändert.",
   "library_occurrence_assessment_unavailable": "Die private Bewertung dieses Verlaufs ist nicht verfügbar. Importierte Bewertungen und Stimmen zum Werk liefern keine solche Bewertung.",
   "library_occurrence_clear_assessment": "Bewertung löschen",
   "library_occurrence_clear_date": "Datum löschen",
