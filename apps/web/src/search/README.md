@@ -135,6 +135,9 @@ The mounted public Collection directory uses `CatalogueFilterTextField` for pres
 It retains the directory's sort control and identity disclosure. Its form hands submitted values to the existing
 directory selection callback, which validates the operands and commits a cursor-free address. Continuation carries
 that committed selection and order through the existing anonymous Search reader.
+When a reader revisits a public Collection preview with Forward and Back, restore the last opener at its
+previous viewport position on each return to that exact entry. Match the directory row and link together.
+A repeated title elsewhere cannot stand in for a missing occurrence.
 
 `PublicResultWindow` renders the caller's ready rows or a terminal or sparse empty state. Localized copy and
 clear-filter actions can describe the caller's resource. Supply sparse when a next window is reachable. Supply

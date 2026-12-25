@@ -17,6 +17,12 @@ resource actions. Image credits belong on [About](../realm-page-lifetime.md#publ
 Sort changes belong to a new Search reader. Continue and Retry keep a successful window visible while
 waiting. A sparse page can continue. Closure removes every row.
 
+The directory keeps the latest continued window or selected row for each ranking in this tab. Back after
+a sort change or a repeated trip through Forward reads the current rows at the saved cursor. Only the
+same history entry, address, session and reader may reuse the position. Focus the selected Realm if still
+available, otherwise the retry action or results region. Moving away while loading cancels that focus
+attempt without losing the window. Restart and closure discard the position.
+
 The directory observes the installed session only for its destinations. Signed-out Create Realm opens the
 account dialog with the localized creation destination. A signed-in reader can open Your Realms or creation
 without preloading private data. Unknown session state offers neither. No row performs a membership read.
