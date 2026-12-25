@@ -4,7 +4,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import * as v from 'valibot';
 import { kernelClient } from '../kernel/client';
 import { dynamicCollectionTitle } from '../library/dynamic-collection';
-import { libraryListQuery, readLibraryResult } from '../library/reads';
+import { libraryListQuery, readLibraryResult, StaleCursorError } from '../library/reads';
 import { locales } from '../paraglide/runtime.js';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
@@ -48,9 +48,10 @@ export const loadFeed = createServerFn({ method: 'POST' })
       input,
     ),
   )
-  .handler(async ({ data }): Promise<FeedPage> => {
-    const reader = await context(data);
-    const { readFeedPage } = await import('./read');
+  .handler(async ({ data }): Promise<FeedPage | null | 'stale'> => {
+    const reader = await context(data).catch(() => null);
+    if (!reader) return null;
+    const { readFeedPage, FeedAccessChanged } = await import('./read');
     const { follows, organizations, members } = data.cursor;
     return readFeedPage(
       reader,
@@ -61,7 +62,11 @@ export const loadFeed = createServerFn({ method: 'POST' })
         ...(members !== undefined ? { members } : {}),
       },
       data.preview,
-    );
+    ).catch((error: unknown) => {
+      if (error instanceof FeedAccessChanged) return null;
+      if (error instanceof StaleCursorError) return 'stale' as const;
+      throw error;
+    });
   });
 
 export const feedCollections = createServerFn({ method: 'POST' })

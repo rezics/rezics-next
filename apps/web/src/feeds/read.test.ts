@@ -1,7 +1,8 @@
 import { test, expect } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import { mergePages, preset, type FeedDefinition, type FeedSource } from './model';
-import { readFeedPage } from './read';
+import { FeedAccessChanged, readFeedPage } from './read';
+import { activityGroups, appendActivity, firstPosition, windowSize, type Reading } from './reading';
 
 const id = (n: number) => '019344aa-bbbb-7ccc-8ddd-' + String(n).padStart(12, '0');
 
@@ -10,7 +11,8 @@ function reader(respond: (url: URL) => unknown) {
     fetch: Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) => {
         const request = new Request(input, init);
-        return Response.json(respond(new URL(request.url)));
+        const result = respond(new URL(request.url));
+        return result instanceof Response ? result : Response.json(result);
       },
       { preconnect() {} },
     ),
@@ -69,6 +71,7 @@ test('a Collection selects authors independently of followed books and never ext
     if (url.pathname === '/v1/collections/' + id(5) + '/members')
       return { members: [author, author, { ...book, id: id(6) }].map((subject) => ({ subject })), next: null };
     if (url.pathname === '/v1/accounts') return { accounts: [] };
+    if (url.pathname === '/v1/collections/' + id(7) + '/members') return new Response(null, { status: 404 });
     throw new Error('Unexpected source');
   });
   const feed: FeedDefinition = {
@@ -85,6 +88,10 @@ test('a Collection selects authors independently of followed books and never ext
   const missing = await readFeedPage(input, { ...feed, collectionId: id(7) }, {}, true);
   expect(missing.partial).toBe(true);
   expect(missing.sources.map((source) => source.id)).toEqual([book.id]);
+  // On a continuation the same refusal must also retire the previously admitted members.
+  await expect(
+    readFeedPage(input, { ...feed, collectionId: id(7) }, { follows: 'more', members: 'more' }, true),
+  ).rejects.toBeInstanceOf(FeedAccessChanged);
 });
 
 test('overlapping sources add one activity and later pages can introduce a newer event', () => {
@@ -111,12 +118,36 @@ test('overlapping sources add one activity and later pages can introduce a newer
     href: '/en/books/' + id(3) + '/read',
     at: '2025-04-04T00:00:00Z',
   };
-  const view = mergePages([
-    { sources: [source], entries: [release], next: { members: 'next' }, partial: false },
-    { sources: [author], entries: [{ ...release, source: author }, chapter], next: null, partial: true },
-  ]);
+  const first = {
+    sources: [source],
+    entries: [release],
+    next: { members: 'next' },
+    partial: false,
+    position: firstPosition(),
+  };
+  const second = {
+    sources: [author],
+    entries: [{ ...release, source: author }, chapter],
+    next: null,
+    partial: true,
+    position: firstPosition(),
+  };
+  const view = mergePages([first, second]);
   expect(view.entries).toEqual([chapter, { ...release, also: [author] }]);
-  const again = mergePages([{ ...view, next: null }, { ...view, next: null }]);
+  const again = mergePages([
+    { ...view, next: null },
+    { ...view, next: null },
+  ]);
   expect(again.entries).toEqual(view.entries);
   expect(view.partial).toBe(true);
+
+  let reading: Reading = appendActivity({ pages: [first] }, second);
+  const groups = () => activityGroups(reading, 'new', 'en').map((group) => group.items);
+  expect(groups()).toEqual([[{ ...release, also: [author] }], [chapter]]);
+  // Removing the original batch must not move the same release into the reader's path again.
+  const empty = { ...second, entries: [], partial: false };
+  for (let i = 0; i < windowSize - 1; i++) reading = appendActivity(reading, empty);
+  expect(groups()).toHaveLength(windowSize);
+  expect(groups().flat()).toEqual([chapter]);
+  expect(appendActivity(reading, empty).omitted).toEqual([]);
 });

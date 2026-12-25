@@ -6,7 +6,9 @@ import { feedPath, type FeedDefinition } from './model';
 import { useFeed } from './use-feed';
 
 export function FeedShortcuts({ feed }: { feed: FeedDefinition }) {
-  const { query, data, enabled } = useFeed(feed, true);
+  const { unavailable: failed, data: reading, enabled, next } = useFeed(feed, 'shortcuts');
+  const data = reading?.pages[0];
+  const unavailable = failed || data?.partial || data?.stalled;
   const path = feedPath(feed.id);
   return (
     <ul className="grid min-w-0 gap-0.5 ps-2">
@@ -17,16 +19,16 @@ export function FeedShortcuts({ feed }: { feed: FeedDefinition }) {
           </a>
         </li>
       ))}
-      {!enabled || query.isError || data?.partial ? (
+      {!enabled || unavailable ? (
         <li className="px-3 text-xs text-muted-foreground">{m.shell_shortcuts_unavailable()}</li>
       ) : !data ? (
         <li className="px-3 text-xs text-muted-foreground" role="status">
           {m.candidate_loading()}
         </li>
-      ) : !data.sources.length && !query.hasNextPage ? (
+      ) : !data.sources.length && !next ? (
         <li className="px-3 text-xs text-muted-foreground">{m.feeds_no_sources()}</li>
       ) : null}
-      {enabled && (query.isError || data?.partial || query.hasNextPage || (data && data.sources.length > 6)) && (
+      {enabled && (unavailable || next || (data && data.sources.length > 6)) && (
         <li>
           <ShellPathLink
             path={path}
@@ -34,7 +36,7 @@ export function FeedShortcuts({ feed }: { feed: FeedDefinition }) {
             href={'/' + getLocale() + path + '?view=sources'}
             className={shellNavigationLinkClass}
           >
-            {query.isError || data?.partial || !data?.sources.length ? m.feeds_sources() : m.disclosure_show_more()}
+            {unavailable || !data?.sources.length ? m.feeds_sources() : m.disclosure_show_more()}
           </ShellPathLink>
         </li>
       )}
