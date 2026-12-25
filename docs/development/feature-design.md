@@ -255,6 +255,17 @@ terms. Keep authors, curators, cast and citations with the content they describe
 
 ### Page structure
 
+A page example opens the same routed screen people use. Keep the app frame, page header, navigation
+and real controls. Make the first example a representative populated visit. Group isolated component
+states and editor exercises separately. Open the first example from the sidebar and from its direct link.
+
+For a work or person, lead with the shared identity and its admitted cover or portrait. Give each
+related item a recognizable visual, a linked title and enough context to choose it. Use the shared
+fallback for missing artwork. Keep the choice legible without images. Compare the full view with its
+compact rows and the editor. Editing should start with the same recognizable target, the changed
+property and a clear way back. Put the working fields together and defer inspection of raw evidence
+until requested. Check the effect on the public view after saving.
+
 Put what almost everyone needs (roughly 90%) on the overview.
 For a Book, show identity, synopsis, ratings and a few reviews. Link to the full list and a separate related works view.
 
@@ -277,9 +288,11 @@ Explain actions, outcomes and recovery. Preserve uncertainty, privacy, licensing
 Remove repeated headings and obvious instructions. Keep technical mechanics in owner docs and disclose useful
 uncommon details inline.
 
-Use the action's label on a control that requires an account. Activating it while signed out opens the shared
-account dialog. For gated content or a gated composer, explain what is available there and provide a sign-in link
-that returns to the same destination.
+On a public page render the same action component, label, icon, size and placement for a guest and
+a member about to start. For example, both see Write a review. Resolve sign-in on activation through
+the account dialog or sign-in route with the exact destination. Return to the intended task and
+recheck access. Leave submission to the user. A private page can explain what signing in unlocks
+once at the page boundary. Never expose private state in a guest preview.
 
 Keep a few essential global sidebar destinations and a compact list of actual subscriptions. Take subscription
 destinations solely from the shared native follow contract. Keep task-specific tools in their views or menus.
