@@ -68,7 +68,11 @@ if (import.meta.env.MODE === 'extension' && location.protocol === 'chrome-extens
   });
   chrome.tabs.onRemoved.addListener(revoke);
   chrome.tabs.onReplaced.addListener((_, removed) => revoke(removed));
-  const refresh = () => void claim();
+  const refresh = () => {
+    // A background page may resume before its expiry timer runs.
+    if (typeof request === 'object' && Date.now() >= request.expires) publish(expiredSiteRequest);
+    void claim();
+  };
   chrome.runtime.onMessage.addListener((message, sender) => {
     if (message === 'vault-target-ready' && sender.id === chrome.runtime.id && !sender.tab) refresh();
   });
@@ -482,6 +486,7 @@ export function SiteLogins({
   const key = requestKey ?? site;
   const [editor, setEditor] = useState<{
     key?: string;
+    receipt?: Draft['site'];
     password?: Login;
     draft?: Draft;
     saved?: ReactNode;
@@ -516,6 +521,39 @@ export function SiteLogins({
     setEditor((current) => (current === editor ? { key, draft: next } : current));
   }
 
+  if (editor?.receipt) {
+    const receipt = editor.receipt;
+    const vault = state.vaults.find(
+      ({ directory }) => directory.id === receipt.vault && directory.epoch === receipt.epoch,
+    );
+    const ambiguous = vault && state.vaults.some((other) => other !== vault && other.name === vault.name);
+    const close = () => setEditor(undefined);
+    return (
+      <Prompt
+        title="Login saved in Vault"
+        description={<bdi className="wrap-anywhere">{receipt.origin}</bdi>}
+        close={close}
+      >
+        <div className="grid gap-4 wrap-anywhere">
+          {vault && (
+            <p>
+              Saved in <bdi className="font-semibold">{vault.name}</bdi>
+              {ambiguous && (
+                <>
+                  {' '}
+                  · Vault ID <bdi>{vault.directory.id}</bdi>
+                </>
+              )}
+              .
+            </p>
+          )}
+          <p>The original page request ended. Nothing was sent to the website.</p>
+          <p>Find the saved login under Logins. To fill a sign-in form, open Vault from the sign-in page again.</p>
+          <Button onClick={close}>Done</Button>
+        </div>
+      </Prompt>
+    );
+  }
   // A draft is a local edit. Keep it bound to its original vault and site even
   // if the user navigates away from the page or the separate fill grant expires.
   if (editor?.password) {
@@ -563,19 +601,22 @@ export function SiteLogins({
         draft={draft}
         close={close}
         done={() => {
+          if (!site || editor.key !== key || draft.site?.origin !== site || !active()) {
+            setEditor({ receipt: draft.site });
+            return;
+          }
           // Bind the shortcut to the first saved revision and this request. No draft secret survives.
-          const created =
-            !draft.parents.length && site && editor.key === key && draft.site?.origin === site
-              ? logins(client.snapshot(), site).find(
-                  (login) =>
-                    login.item === draft.item &&
-                    login.vaultId === destination.directory.id &&
-                    login.epoch === destination.directory.epoch &&
-                    login.audience.key === itemAudience(destination, state.profileId!, draft.item).key &&
-                    login.initial &&
-                    !login.readOnly,
-                )
-              : undefined;
+          const created = !draft.parents.length
+            ? logins(client.snapshot(), site).find(
+                (login) =>
+                  login.item === draft.item &&
+                  login.vaultId === destination.directory.id &&
+                  login.epoch === destination.directory.epoch &&
+                  login.audience.key === itemAudience(destination, state.profileId!, draft.item).key &&
+                  login.initial &&
+                  !login.readOnly,
+              )
+            : undefined;
           setEditor({
             created: created?.id,
             key: editor.key,

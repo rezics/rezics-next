@@ -1,6 +1,6 @@
 import { expect, within } from 'storybook/test';
 import { useState, useSyncExternalStore } from 'react';
-import { SiteLogins as Panel } from '../autofill';
+import { expiredSiteRequest, SiteLogins as Panel } from '../autofill';
 import { SiteExceptions } from '../site-exceptions';
 import { VaultSession } from '../session';
 import { ClientContext } from '../ui';
@@ -83,16 +83,22 @@ function Website({
   damaged = false,
   many = false,
   trash = false,
+  replaceOnSave = false,
 }: {
   damaged?: boolean;
   many?: boolean;
   trash?: boolean;
+  replaceOnSave?: boolean;
 }) {
   const [client] = useState(() =>
     previewClient(trash ? 'siteTrash' : many ? 'siteAccounts' : damaged ? 'damagedSites' : 'similar'),
   );
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [result, finish] = useState('');
+  const [ended, end] = useState(false);
+  // The save publishes a new snapshot before its promise settles. Simulate a second
+  // same-origin page taking over the request at that exact point.
+  const [original] = useState(state);
   return (
     <ClientContext value={client}>
       {result ? (
@@ -101,8 +107,10 @@ function Website({
         <Panel
           state={state}
           view={state.vaults[0]}
-          site="https://mail.example.invalid"
-          active={() => true}
+          site={ended ? undefined : 'https://mail.example.invalid'}
+          message={ended ? expiredSiteRequest : undefined}
+          requestKey={replaceOnSave && original !== state ? 'second' : 'first'}
+          active={() => !ended && (!replaceOnSave || client.snapshot() === state)}
           dismiss={() => finish('Dismissed')}
           confirm={async (_, purpose) =>
             finish(
@@ -113,7 +121,16 @@ function Website({
           }
         />
       )}
-      <div className="mx-auto mt-6 max-w-2xl px-4">
+      <div
+        className="mx-auto mt-6 max-w-2xl px-4"
+        data-site-fixture
+        ref={(node) => {
+          if (!node) return;
+          const expire = () => end(true);
+          node.addEventListener('expire', expire);
+          return () => node.removeEventListener('expire', expire);
+        }}
+      >
         <SiteExceptions state={state} />
       </div>
     </ClientContext>
@@ -122,21 +139,57 @@ function Website({
 
 export const SiteLogins: Story = { name: 'Website logins', render: () => <Website /> };
 
+async function generate({ canvas, canvasElement, userEvent }: Parameters<NonNullable<Story['play']>>[0]) {
+  const body = within(canvasElement.ownerDocument.body);
+  await userEvent.click(await canvas.findByRole('button', { name: 'Add login for this site' }));
+  const editor = within(await body.findByRole('dialog'));
+  await userEvent.type(editor.getByLabelText('Username or email'), 'reader@example.invalid');
+  await userEvent.click(editor.getByRole('button', { name: 'Generate password' }));
+  return { body, editor };
+}
+
 export const SignUp: Story = {
   name: 'Generate and review a new sign-up',
   render: () => <Website />,
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    const body = within(canvasElement.ownerDocument.body);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Add login for this site' }));
-    const editor = within(await body.findByRole('dialog'));
-    await userEvent.type(editor.getByLabelText('Username or email'), 'reader@example.invalid');
-    await userEvent.click(editor.getByRole('button', { name: 'Generate password' }));
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const { body, editor } = await generate(context);
     await userEvent.click(editor.getByRole('button', { name: 'Save' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Review sign-up' }));
     const review = within(await body.findByRole('dialog', { name: 'Review sign-up' }));
     await expect(review.getByText('reader@example.invalid')).toBeVisible();
     await expect(review.getByRole('button', { name: 'Fill sign-up form' })).toBeEnabled();
     await expect(review.queryByRole('button', { name: 'Fill login' })).toBeNull();
+  },
+};
+
+export const ExpiredDraft: Story = {
+  name: 'Finish a draft after the page request ends',
+  render: () => <Website />,
+  play: async (context) => {
+    const { canvasElement, userEvent } = context;
+    const { body, editor } = await generate(context);
+    canvasElement.querySelector('[data-site-fixture]')!.dispatchEvent(new Event('expire'));
+    await expect(await editor.findByText(/The page request ended/)).toBeVisible();
+    await expect(editor.queryByText(/Review sign-up/)).toBeNull();
+    await expect(editor.getByLabelText('Username or email')).toHaveValue('reader@example.invalid');
+    await userEvent.click(editor.getByRole('button', { name: 'Save' }));
+    const receipt = within(await body.findByRole('dialog', { name: 'Login saved in Vault' }));
+    await expect(receipt.getByText('https://mail.example.invalid')).toBeVisible();
+    await expect(receipt.queryByRole('button', { name: /Fill|Review sign-up/ })).toBeNull();
+  },
+};
+
+export const ReplacedOnSave: Story = {
+  name: 'Another request for the same site while saving',
+  render: () => <Website replaceOnSave />,
+  play: async (context) => {
+    const { body, editor } = await generate(context);
+    await context.userEvent.click(editor.getByRole('button', { name: 'Save' }));
+    const receipt = within(await body.findByRole('dialog', { name: 'Login saved in Vault' }));
+    await context.userEvent.click(receipt.getByRole('button', { name: 'Done' }));
+    await expect(await context.canvas.findByRole('button', { name: /Choose a login/ })).toBeVisible();
+    await expect(body.queryByRole('button', { name: 'Review sign-up' })).toBeNull();
   },
 };
 

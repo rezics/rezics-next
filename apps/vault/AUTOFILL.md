@@ -81,7 +81,10 @@ are case-sensitive. A different port is a different origin. Vault does not compa
 
 Saving a new login never overwrites a match or fills a website. Choose a login
 and confirm separately. If the page changes or the fill request expires while you edit, you can
-still save the draft for its original site. Invoke Vault again to request a new fill.
+still save the draft for its original site. Check the original address and destination before
+you save. **Login saved in Vault** confirms the save even when the page request has ended.
+Choose **Done** and find the entry under **Logins**. To fill a sign-in form, open Vault from
+the sign-in page again. A new page request cannot resume the old sign-up review.
 Locking clears unsaved drafts. A change of vault access cancels the editor.
 
 ## Create an account on a website

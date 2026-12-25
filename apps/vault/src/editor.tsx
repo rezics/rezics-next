@@ -1,6 +1,6 @@
 import { CertificateEditor, certificatePem } from './certificates';
 import { IdleWarning, useEditorActivity } from './editor-activity';
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { defaultOtp } from './authenticator';
 import { AuthenticatorFields } from './authenticator-setup';
 import type { Content, Entry, Kind, View } from '@rezics/vault';
@@ -191,6 +191,13 @@ function SaveOptions({
 export function Editor({ editExisting, view, groups, draft, done, close, destinations }: EditorProps) {
   const client = useClient();
 
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const [value, setValue] = useState(draft.value);
   const [show, setShow] = useReveal();
   const [generated, setGenerated] = useState(false);
@@ -215,6 +222,10 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
   const attached = !standalone && value.otp !== undefined;
   const supportsOtp = attached || ['login', 'password', 'server', 'website', 'database'].includes(kind);
   const { site } = draft;
+  // Only a live site request can open another saved login from this draft.
+  const ended = site && !editExisting;
+  const addLogin = ended ? 'Add login to Vault' : 'Add login for this site';
+  const editLogin = ended ? 'Edit saved login' : 'Edit login for this site';
   useEditorActivity(site ? 'site' : ['login', 'password', 'website'].includes(kind) ? 'login' : 'item');
   const duplicates = useSiteDuplicates(
     client.snapshot(),
@@ -260,12 +271,14 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
     );
   return (
     <Prompt
-      title={site ? (draft.parents.length ? 'Edit login for this site' : 'Add login for this site') : title}
+      title={site ? (draft.parents.length ? editLogin : addLogin) : title}
       description={
         <span role="status" className="block pb-2 sm:pb-0">
           <ItemAudience audience={audience} />
           {site
-            ? 'Saving a login does not fill or submit a form.'
+            ? ended
+              ? 'The page request ended. You can still save this login in Vault.'
+              : 'Saving a login does not fill or submit a form.'
             : merging
               ? changed
                 ? items.changed
@@ -303,6 +316,9 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
             const attachment = file instanceof File && file.name ? file : undefined;
             if (content.kind === 'certificate') content.secret = certificatePem(content.secret);
             if (content.otp && (!content.localOtp || content.localOtp.seed !== undefined)) await client.otp(content);
+            if (site && !(await client.siteAllowed(site.origin)))
+              throw Error('Site access changed. Review blocked sites in Vault.');
+            if (!mounted.current) return;
             identity.check();
             const state = client.snapshot();
             const latest = state.vaults.find((v) => v.directory.id === view.directory.id);
@@ -350,7 +366,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
             )
               throw Error(items.folderInvalid);
             await client.save(view.directory.id, [{ item: draft.item, parents, value: content, attachment }]);
-            done(draft.item);
+            if (mounted.current) done(draft.item);
           });
         }}
       >
@@ -496,7 +512,7 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
                     {show ? items.hide : items.reveal}
                   </Button>
                 </PasswordGenerator>
-                {site && !draft.parents.length && generated && (
+                {site && !ended && !draft.parents.length && generated && (
                   <p role="status" className="text-sm text-muted-foreground">
                     Password generated. Save the login first. If you’re creating an account, choose Review sign-up while
                     the page request is active.
@@ -640,6 +656,11 @@ export function Editor({ editExisting, view, groups, draft, done, close, destina
               {access.reviewed}
             </Label>
           </div>
+        )}
+        {ended && (
+          <p className="wrap-anywhere text-sm" role="status">
+            Saving only changes Vault. Nothing will be sent to <bdi className="font-semibold">{site.origin}</bdi>.
+          </p>
         )}
         <Failure message={error} />
         {incomplete && <ReadStatus retry={failed || rows ? retry : undefined} />}
