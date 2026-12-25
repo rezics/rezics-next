@@ -24,6 +24,7 @@ export type EditorRead =
       source: EditorStatement | null;
       /** Missing action data is never treated as a confirmed empty permission set. */
       actions?: CandidateViewerActions;
+      artworkSuitability?: 'show' | 'blur';
     };
 
 export type ProposalCommand = { id: string; key: string; statement: StatementInput };

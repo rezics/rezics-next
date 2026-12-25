@@ -1,8 +1,11 @@
 import { EditionCorrectionIdentity } from './edition-correction-identity';
 import { CatalogueLanguageInput } from './catalogue-name-fields';
 import { CorrectionEntry } from './correction-entry';
+import type { CorrectionSubjectIdentity } from './correction-subject';
 import { CorrectionIdentityDetails } from './correction-identity-details';
 import { cn } from '@rezics/ui/utils';
+import { galleryItemHref } from './subject-gallery/return';
+import { defaultReader } from '../../subject/reader';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { AboutPostFields } from './about-post-fields';
 import { CitedWorkPicker, citedWorkProperty, referenceProperties } from './cited-work-picker';
@@ -1571,6 +1574,7 @@ function StatementEditorLive({
   lifecycle,
   onLifecycleClear,
   sourceReturn: suppliedReturn,
+  galleryReturn,
 }: {
   initial: EditorRead;
   guestReturnTo?: string | undefined;
@@ -1579,6 +1583,7 @@ function StatementEditorLive({
   review: (session: string | undefined) => CandidateTransport;
   lifecycle?: ContributionTransport;
   sourceReturn?: ReactNode;
+  galleryReturn?: CorrectionSubjectIdentity | undefined;
   onLifecycleClear?: () => void | Promise<void>;
 }) {
   const mount = useEditorLifetime();
@@ -1643,8 +1648,10 @@ function StatementEditorLive({
   const original = address.current?.source;
   const galleryHref =
     href && original && ['rezics:galleryImage', 'rezics:galleryVideo'].includes(original.property.id)
-      ? `${href}/gallery#media-${original.id}`
-      : undefined;
+      ? galleryItemHref(`${href}/gallery`, original.id)
+      : cleared
+        ? undefined
+        : galleryReturn?.href;
   const sourceReturn =
     suppliedReturn ??
     (galleryHref ? (
@@ -1793,12 +1800,18 @@ function StatementEditorLive({
           )}
         </div>
         {galleryImage && current.source.value.type === 'value' ? (
-          <GalleryProposalImage media={current.source.value.content} locale={locale} />
+          <GalleryProposalImage current media={current.source.value.content} locale={locale} />
         ) : (
           <PartValue part={current.source} read={current} locale={locale} />
         )}
         {current.source.qualifiers.map((part, index) => (
-          <div key={index} className="grid min-w-0 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-3">
+          <div
+            key={index}
+            className={cn(
+              'grid min-w-0 gap-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:gap-3',
+              galleryImage && 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3',
+            )}
+          >
             <span className="text-sm text-muted-foreground">
               {pageText(current.release.properties[part.property.id]?.labels, locale).text ||
                 m.subject_value_unlabelled({}, o)}
@@ -1838,7 +1851,9 @@ function StatementEditorLive({
                 lang: pageText(subject.labels, locale).lang,
                 type: pageText(current?.release.types[subject.type]?.labels, locale).text,
               }
-            : undefined
+            : cleared
+              ? undefined
+              : galleryReturn
         }
       >
         {current && <EditionCorrectionIdentity reading={current.public} locale={locale} />}
@@ -1859,7 +1874,11 @@ function StatementEditorLive({
       </SubjectEditHeading>
       {!read.ok && !result && !busy && (
         <div ref={recovery} tabIndex={-1}>
-          <EditorFailure reason={read.reason} locale={locale} />
+          {galleryHref && (read.reason === 'unavailable' || read.reason === 'stale') ? (
+            <p role="alert">{m.own_media_container_unavailable({}, o)}</p>
+          ) : (
+            <EditorFailure reason={read.reason} locale={locale} />
+          )}
         </div>
       )}
       {busy && <p role="status">{m.correction_saving({}, o)}</p>}
@@ -1958,7 +1977,7 @@ function StatementEditorLive({
         >
           {evidence}
           <fieldset disabled={busy || !!pending.current} className="min-w-0 space-y-6">
-            <legend className={galleryImage ? headingClassName : 'text-xl font-semibold'}>
+            <legend className={galleryImage ? cn(headingClassName, 'mb-3') : 'text-xl font-semibold'}>
               {m.facts_private({}, o)}
             </legend>
             <StatementFields
@@ -2023,7 +2042,7 @@ function StatementEditorLive({
         </form>
       ) : (
         <div className="space-y-3">
-          {draft ? (
+          {galleryHref ? null : draft ? (
             <section className="min-w-0 space-y-3 rounded-xl bg-card p-4">
               <h2 className={headingClassName}>{m.facts_private({}, o)}</h2>
               <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words text-sm">
@@ -2052,8 +2071,13 @@ function StatementEditorLive({
       )}
     </article>
   );
-  return galleryImage && subject ? (
-    <GalleryProposal subject={subject.id} locale={locale}>
+  return galleryImage && subject && current?.source ? (
+    <GalleryProposal
+      subject={subject.id}
+      locale={locale}
+      statement={current.source.id}
+      suitability={current.artworkSuitability ?? defaultReader.suitability}
+    >
       {editor}
     </GalleryProposal>
   ) : (

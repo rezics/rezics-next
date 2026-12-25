@@ -1,7 +1,7 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { EyeOff } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { pickText } from '@rezics/composition';
-import { Cover, type CoverRatio } from '@rezics/ui/cover';
+import { Cover, useIncarnationState, type CoverRatio } from '@rezics/ui/cover';
 import { Button } from '@rezics/ui/shadcn/button';
 import { createContext, useContext, type ReactNode, useEffect, useState, useSyncExternalStore } from 'react';
 import type { StatementFieldsRead, StatementInput } from '../features/catalogue/statement-editor-contract';
@@ -32,7 +32,7 @@ function patch(draft: StatementInput, changes: Record<string, string | undefined
   return { ...draft, qualifiers };
 }
 
-function useArtwork(subject: string | undefined, locale: string) {
+function useArtwork(subject: string | undefined, locale: string, statement?: string, suitability?: 'blur' | 'show') {
   const owner = useSyncExternalStore(
     browserSessionOwner.subscribe,
     browserSessionOwner.getSnapshot,
@@ -40,21 +40,37 @@ function useArtwork(subject: string | undefined, locale: string) {
   );
   const [retry, setRetry] = useState(0);
   const [read, setRead] = useState<{ key: string; record: SubjectPreviewRecord | null }>();
-  const key = JSON.stringify([subject, locale, owner.revision, retry]);
+  const scope = JSON.stringify([subject, locale, statement, suitability, owner.revision]);
+  const revealed = useIncarnationState<string[]>(scope, () => []);
+  const waiting = suitability === 'blur' && !revealed.value.length;
+  const key = JSON.stringify([scope, revealed.generation, retry]);
   useEffect(() => {
-    if (!subject) return;
+    if (!subject || waiting) return;
     const controller = new AbortController();
-    void lookupSubjectPreviews([subject], controller.signal)
+    void lookupSubjectPreviews([subject], controller.signal, statement)
       .then((records) => {
-        if (!controller.signal.aborted) setRead({ key, record: records.get(subject) ?? null });
+        if (controller.signal.aborted) return;
+        const record = records.get(subject);
+        setRead({ key, record: record?.id === subject ? record : null });
       })
       .catch(() => {
         if (!controller.signal.aborted) setRead({ key, record: null });
       });
     return () => controller.abort();
-  }, [subject, key]);
+  }, [subject, key, statement, waiting]);
   const record = read?.key === key ? read.record : undefined;
-  return { record, retry: () => setRetry((n) => n + 1) };
+  return {
+    record,
+    key,
+    waiting,
+    concealed: (media: string) =>
+      (suitability === 'blur' ||
+        (!!statement && record?.artwork.some(({ cover }) => cover.media === media && !!cover.withheld))) &&
+      !revealed.value.includes(media),
+    revealed: (media: string) => revealed.value.includes(media),
+    reveal: (media: string) => revealed.setValue([...revealed.value, media]),
+    retry: () => setRetry((n) => n + 1),
+  };
 }
 
 const Artwork = createContext<ReturnType<typeof useArtwork> | null>(null);
@@ -64,39 +80,76 @@ export function GalleryProposal({
   subject,
   locale,
   children,
+  statement,
+  suitability,
 }: {
+  statement: string;
+  suitability: 'blur' | 'show';
   subject: string;
   locale: string;
   children: ReactNode;
 }) {
-  const value = useArtwork(subject, locale);
+  const value = useArtwork(subject, locale, statement, suitability);
   return <Artwork value={value}>{children}</Artwork>;
 }
 
-export function GalleryProposalImage({ media, locale }: { media: unknown; locale: string }) {
-  const shared = useContext(Artwork);
-  return <ArtworkImage media={media} record={shared?.record} locale={locale} />;
+export function GalleryProposalImage({
+  media,
+  locale,
+  current = false,
+}: {
+  media: unknown;
+  locale: string;
+  current?: boolean;
+}) {
+  const artwork = useContext(Artwork);
+  if (!artwork || typeof media !== 'string') return null;
+  return <ArtworkImage artwork={artwork} media={media} locale={locale} current={current} />;
 }
 
 function ArtworkImage({
+  artwork,
   media,
-  record,
   locale,
+  current,
 }: {
-  media: unknown;
-  record: SubjectPreviewRecord | null | undefined;
+  artwork: ReturnType<typeof useArtwork>;
+  media: string;
   locale: string;
+  current?: boolean;
 }) {
+  const { record, retry } = artwork;
+  const failed = useIncarnationState(JSON.stringify([artwork.key, media]), () => false);
   const cover = record?.artwork.find((item) => item.cover.media === media)?.cover;
   const o = { locale: locale as never };
+  if (artwork.waiting || (cover && artwork.concealed(media)))
+    return (
+      <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-lg bg-muted px-4 text-center">
+        <span className="text-sm text-muted-foreground">{m.subject_artwork_withheld({}, o)}</span>
+        <Button className="ui-control" type="button" onClick={() => artwork.reveal(media)}>
+          {m.subject_artwork_reveal({}, o)}
+        </Button>
+      </div>
+    );
   if (record === undefined) return <p role="status">{m.candidate_loading({}, o)}</p>;
-  if (!record || !cover) return <p role="status">{m.editor_media_image_unavailable({}, o)}</p>;
+  if (!record || !cover || failed.value)
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <span role="status">{m.editor_media_image_unavailable({}, o)}</span>
+        {(current || failed.value) && (
+          <Button className="ui-control" type="button" variant="outline" onClick={retry}>
+            {m.subject_view_retry({}, o)}
+          </Button>
+        )}
+      </div>
+    );
   return (
-    <div className="w-full font-normal">
+    <div className="w-full font-normal" onErrorCapture={() => failed.setValue(true)}>
       <Cover
         size="fill"
         subject={record}
         cover={cover}
+        suitability={artwork.revealed(media) ? 'show' : 'blur'}
         src={coverSrc}
         ratio="16:9"
         crop={{ fit: 'contain' }}
@@ -123,7 +176,8 @@ export function SubjectArtworkEditor({
 }) {
   const shared = useContext(Artwork);
   const local = useArtwork(shared ? undefined : subject, locale);
-  const { record, retry } = shared ?? local;
+  const preview = shared ?? local;
+  const { record, retry, concealed } = preview;
   const labels = artworkRoleLabels();
   const options = { locale: locale as never };
   const gallery = draft.property.id === 'rezics:galleryImage';
@@ -131,8 +185,10 @@ export function SubjectArtworkEditor({
   const role = content(draft, roleKey);
   const chosen: Role | 'auto' = role && Object.hasOwn(labels, role) ? (role as Role) : 'auto';
   const artwork = record?.artwork ?? [];
-  const images = new Map(artwork.map(({ cover }) => [cover.media, cover]));
+  const images = new Map<string, (typeof artwork)[number]['cover']>();
+  for (const { cover } of artwork) if (!images.has(cover.media)) images.set(cover.media, cover);
   const choices = [...images.values()];
+  const original = gallery && current.source?.value.type === 'value' ? current.source.value.content : undefined;
   const imageName = (index: number) =>
     m.subject_gallery_entry({ kind: m.subject_gallery_image({}, options), index: index + 1 }, options);
   const selected =
@@ -154,8 +210,8 @@ export function SubjectArtworkEditor({
   const description = pickText(current.release.properties[roleKey]?.descriptions ?? {}, locale).text;
   return (
     <div className="grid min-w-0 gap-4">
-      {gallery && typeof media === 'string' && media && !!images.size && (
-        <ArtworkImage media={media} record={record} locale={locale} />
+      {gallery && typeof media === 'string' && media && (shared || !!images.size) && (
+        <ArtworkImage media={media} artwork={preview} locale={locale} />
       )}
       {record && images.size ? (
         <div
@@ -163,51 +219,81 @@ export function SubjectArtworkEditor({
           role="group"
           aria-label={m.realm_appearance_choose({}, options)}
         >
-          {choices.map((cover, index) => (
-            <div key={cover.media} className={gallery ? 'grid min-w-0 gap-1' : 'grid max-w-28 gap-1'}>
-              <Button
-                type="button"
-                variant="ghost"
-                className={
-                  gallery
-                    ? 'h-auto w-full rounded-lg p-1 aria-pressed:ring-2 aria-pressed:ring-primary'
-                    : 'size-16 rounded-lg p-1 aria-pressed:ring-2 aria-pressed:ring-primary'
-                }
-                aria-label={
-                  gallery
-                    ? [imageName(index), !cover.withheld && cover.credit?.via?.name].filter(Boolean).join(' · ')
-                    : m.facts_selected_value({ number: index + 1 }, options)
-                }
-                aria-pressed={media === cover.media}
-                onClick={() => {
-                  if (media !== cover.media)
-                    change({
-                      ...(gallery ? draft : patch(draft, clear)),
-                      value: { type: 'value', content: cover.media },
-                    });
-                }}
-              >
-                {cover.withheld ? (
-                  <span className="grid aspect-video w-full place-items-center rounded-lg bg-muted">
-                    <EyeOff aria-hidden />
-                  </span>
-                ) : (
-                  <Cover
-                    size={gallery ? 'fill' : 'xs'}
-                    subject={record}
-                    cover={cover}
-                    src={coverSrc}
-                    ratio={gallery ? '16:9' : '1:1'}
-                    decorative
-                    inline
-                  />
-                )}
-              </Button>
-              {!gallery && <CoverCredit cover={cover} locale={locale} />}
-            </div>
-          ))}
+          {choices.map((cover, index) => {
+            const hidden = concealed(cover.media);
+            const restore = original === cover.media && media !== original;
+            return (
+              <div key={cover.media} className={gallery ? 'grid min-w-0 gap-1' : 'grid max-w-28 gap-1'}>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={
+                    gallery
+                      ? 'relative h-auto w-full rounded-lg p-1 aria-pressed:ring-2 aria-pressed:ring-primary'
+                      : 'size-16 rounded-lg p-1 aria-pressed:ring-2 aria-pressed:ring-primary'
+                  }
+                  aria-label={
+                    hidden
+                      ? [m.subject_artwork_reveal({}, options), imageName(index)].join(' · ')
+                      : gallery
+                        ? [
+                            restore && m.catalogue_terms_original({}, options),
+                            imageName(index),
+                            !cover.withheld && cover.credit?.via?.name,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : m.facts_selected_value({ number: index + 1 }, options)
+                  }
+                  aria-pressed={hidden ? undefined : media === cover.media}
+                  onClick={() => {
+                    if (hidden) return preview.reveal(cover.media);
+                    if (media !== cover.media)
+                      change({
+                        ...(gallery ? draft : patch(draft, clear)),
+                        value: { type: 'value', content: cover.media },
+                      });
+                  }}
+                >
+                  {hidden ? (
+                    <span className="flex aspect-video w-full flex-wrap items-center justify-center gap-1 rounded-lg bg-muted text-xs whitespace-normal">
+                      <Eye aria-hidden />
+                      {imageName(index)}
+                    </span>
+                  ) : !shared && cover.withheld ? (
+                    <span className="grid aspect-video w-full place-items-center rounded-lg bg-muted">
+                      <EyeOff aria-hidden />
+                    </span>
+                  ) : (
+                    <Cover
+                      className={gallery ? 'peer data-[state=placeholder]:hidden' : ''}
+                      size={gallery ? 'fill' : 'xs'}
+                      subject={record}
+                      cover={cover}
+                      src={coverSrc}
+                      ratio={gallery ? '16:9' : '1:1'}
+                      suitability={preview.revealed(cover.media) ? 'show' : 'blur'}
+                      decorative
+                      inline
+                    />
+                  )}
+                  {gallery && (
+                    <span className="hidden aspect-video w-full place-items-center rounded-lg bg-muted px-1 text-xs whitespace-normal peer-data-[state=placeholder]:grid">
+                      {m.editor_media_image_unavailable({}, options)}
+                    </span>
+                  )}
+                  {restore && !hidden && (
+                    <span className="absolute inset-x-1 bottom-1 z-10 rounded-b-lg bg-background/90 px-1 text-xs leading-5 whitespace-normal peer-data-[state=placeholder]:hidden">
+                      {m.catalogue_terms_original({}, options)}
+                    </span>
+                  )}
+                </Button>
+                {!gallery && <CoverCredit cover={cover} locale={locale} />}
+              </div>
+            );
+          })}
         </div>
-      ) : record === undefined ? (
+      ) : shared ? null : record === undefined ? (
         <p role="status">{m.candidate_loading({}, options)}</p>
       ) : (
         <div role="status">
@@ -217,11 +303,14 @@ export function SubjectArtworkEditor({
           </Button>
         </div>
       )}
-      {gallery && choices.some((cover) => cover.credit && !cover.withheld) && (
+      {gallery && choices.some((cover) => !concealed(cover.media) && cover.credit && !cover.withheld) && (
         <NativeDisclosure label={m.subject_sources({}, options)}>
-          {choices.map((cover, index) => (
-            <CoverCredit key={cover.media} cover={cover} locale={locale} label={imageName(index)} full />
-          ))}
+          {choices.map(
+            (cover, index) =>
+              !concealed(cover.media) && (
+                <CoverCredit key={cover.media} cover={cover} locale={locale} label={imageName(index)} full />
+              ),
+          )}
         </NativeDisclosure>
       )}
       {!gallery && (
