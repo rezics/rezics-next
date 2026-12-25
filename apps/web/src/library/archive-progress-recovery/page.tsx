@@ -1,3 +1,5 @@
+import { ImportTarget } from '../personal-list-import/catalogue-target';
+import { PreviewScope } from '../../threads/subject-boards/preview-scope';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -130,6 +132,9 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
     }
   }, [snap.busy, submitted, snap.result, snap.notice]);
   const [consent, setConsent] = useState('');
+  useEffect(() => {
+    if (!snap.review) setConsent('');
+  }, [snap.review]);
   const locked = snap.busy || snap.pending;
   useLoadingFeedback(snap.busy);
   useEffect(() => {
@@ -372,6 +377,9 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
             {m.library_archive_progress_retry()}
           </Button>
         ) : null}
+        {snap.review ? (
+          <ImportTarget target={snap.result?.progressSession?.subjectId ?? snap.review.subjectId} />
+        ) : null}
         {applyAction}
         <RecoveryResult application={snap.application} result={snap.result} pending={snap.pending} />
         {restoredSession}
@@ -446,14 +454,16 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
       </p>
       {intake}
       {snap.upload ? (
-        <ProgressWorkspace
-          sourceContext={sourceContext}
-          occurrenceBrowser={occurrenceBrowser}
-          plan={plan}
-          operation={operation}
-          outcomeFirst={submitted || retryable}
-          archiveActions={archiveActions}
-        />
+        <PreviewScope identity={snap.upload.uploadId}>
+          <ProgressWorkspace
+            sourceContext={sourceContext}
+            occurrenceBrowser={occurrenceBrowser}
+            plan={plan}
+            operation={operation}
+            outcomeFirst={submitted || retryable}
+            archiveActions={archiveActions}
+          />
+        </PreviewScope>
       ) : null}
       <ArchiveRecoveryDestinations current="progress" />
       <ShellPathLink

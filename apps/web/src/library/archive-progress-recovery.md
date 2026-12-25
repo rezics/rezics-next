@@ -19,6 +19,10 @@ Progress intake checks its 32 MiB limit before reading the file or offering comp
 occurrence brings its mapping into focus if the reader has kept focus on the selection. No selection or mapping
 is inferred from a sparse page.
 
+Choose a current work or edition from the catalogue, or enter its exact ID. A search string and an archived ID
+are never current destinations. Replacing the destination clears the loaded profile, selected units, review and
+consent. The confirmation and result identify the destination of the reviewed or acknowledged Session.
+
 One occurrence, review and confirmation creates one Session. Recovery reads the actual native result after apply;
 recoverable replies hide facts until original checkpoint reconciliation. Put the original retry or the result
 and restored-session link before occurrence selection in both reading and keyboard order. Keep the submitted

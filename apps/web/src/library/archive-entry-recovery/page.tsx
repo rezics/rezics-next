@@ -1,3 +1,5 @@
+import { SubjectDestination } from '../subject-destination';
+import { PreviewScope } from '../../threads/subject-boards/preview-scope';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { ArchiveIntake } from '../private-export/archive-intake';
@@ -694,6 +696,10 @@ export function ArchiveEntryRecoveryView({
                     />
                   ) : (
                     <MappingForm
+                      onEdit={() => {
+                        if (state!.choices.some((choice) => choice.ordinal === row.ordinal))
+                          journey!.unselect(row.ordinal);
+                      }}
                       key={row.ordinal + ':' + state!.upload!.id}
                       row={row}
                       disabled={selectionBlocked(row.ordinal)}
@@ -1056,49 +1062,53 @@ export function ArchiveEntryRecoveryView({
     </>
   );
   return (
-    <ArchiveEntryWorkspace
-      mainRef={workspace}
-      header={header}
-      areaNavigation={areaNavigation}
-      status={statusContent}
-      upload={hasUpload ? null : uploadPanel}
-      scope={hasUpload ? null : scopePanel}
-      inventory={
-        state?.upload ? (
-          <p className="text-sm text-muted-foreground">
-            {m.library_archive_entry_expiry({
-              date: new Date(state.upload.metadata.expiresAt).toLocaleString(getLocale(), {
-                dateStyle: 'medium',
-                timeStyle: 'short',
-              }),
-            })}
-          </p>
-        ) : null
-      }
-      beforeBodyActions={!terminal && locked ? operation : null}
-      windowNavigation={windowNavigation}
-      windowNavigationLabel={area === 'results' ? m.library_archive_results_step() : m.library_archive_entry_records()}
-      records={records}
-      review={reviewPanel}
-      results={resultsPanel}
-      afterBodyActions={afterBodyActions}
-      footer={
-        <div className="min-w-0 space-y-4 border-t pt-4">
-          {hasUpload && (
-            <>
-              {inventory}
-              {scopePanel}
-              {uploadPanel}
-            </>
-          )}
-          {passageNotebook}
-          <ArchiveRecoveryDestinations current="entries" />
-          <a href={localizeHref('/library')} className={buttonVariants({ variant: 'link', className: control })}>
-            {phase === 'complete' ? m.library_archive_entry_open_library() : m.library_archive_return()}
-          </a>
-        </div>
-      }
-    />
+    <PreviewScope identity={state?.upload?.id}>
+      <ArchiveEntryWorkspace
+        mainRef={workspace}
+        header={header}
+        areaNavigation={areaNavigation}
+        status={statusContent}
+        upload={hasUpload ? null : uploadPanel}
+        scope={hasUpload ? null : scopePanel}
+        inventory={
+          state?.upload ? (
+            <p className="text-sm text-muted-foreground">
+              {m.library_archive_entry_expiry({
+                date: new Date(state.upload.metadata.expiresAt).toLocaleString(getLocale(), {
+                  dateStyle: 'medium',
+                  timeStyle: 'short',
+                }),
+              })}
+            </p>
+          ) : null
+        }
+        beforeBodyActions={!terminal && locked ? operation : null}
+        windowNavigation={windowNavigation}
+        windowNavigationLabel={
+          area === 'results' ? m.library_archive_results_step() : m.library_archive_entry_records()
+        }
+        records={records}
+        review={reviewPanel}
+        results={resultsPanel}
+        afterBodyActions={afterBodyActions}
+        footer={
+          <div className="min-w-0 space-y-4 border-t pt-4">
+            {hasUpload && (
+              <>
+                {inventory}
+                {scopePanel}
+                {uploadPanel}
+              </>
+            )}
+            {passageNotebook}
+            <ArchiveRecoveryDestinations current="entries" />
+            <a href={localizeHref('/library')} className={buttonVariants({ variant: 'link', className: control })}>
+              {phase === 'complete' ? m.library_archive_entry_open_library() : m.library_archive_return()}
+            </a>
+          </div>
+        }
+      />
+    </PreviewScope>
   );
 }
 
@@ -1117,12 +1127,15 @@ function MappingForm({
   row,
   disabled,
   onChoose,
+  onEdit,
 }: {
   row: ArchiveRow;
   disabled: boolean;
+  onEdit: () => void;
   onChoose: (choice: ArchiveReviewItem) => void;
 }) {
   const [action, setAction] = useState('preserve');
+  const [destination, setDestination] = useState('');
   const [mode, setMode] = useState('existing');
   const prefix = `archive-map-${row.ordinal}`;
   const labelModeOptions = [
@@ -1175,17 +1188,19 @@ function MappingForm({
     >
       <fieldset disabled={disabled} className="space-y-3">
         {row.section !== 'labels' && (
-          <>
-            <label htmlFor={`${prefix}-subject`}>{m.library_archive_entry_subject_id()}</label>
-            <Input
-              id={`${prefix}-subject`}
-              className="block w-full"
-              name="subjectId"
-              required
-              pattern={uuidPattern}
-              autoComplete="off"
-            />
-          </>
+          <SubjectDestination
+            required
+            value={destination}
+            disabled={disabled}
+            label={m.library_archive_entry_subject_id()}
+            onChange={(next) => {
+              if (destination !== next) {
+                onEdit();
+                setAction('preserve');
+              }
+              setDestination(next);
+            }}
+          />
         )}
         {row.section === 'labels' ? (
           <>
@@ -1196,9 +1211,14 @@ function MappingForm({
               <Select<string, false>
                 items={labelModeOptions}
                 value={mode}
-                onValueChange={(value) => value !== null && setMode(value)}
+                onValueChange={(value) => {
+                  if (value !== null && value !== mode) {
+                    onEdit();
+                    setMode(value);
+                  }
+                }}
               >
-                <SelectTrigger id={`${prefix}-mode`} aria-labelledby={`${prefix}-mode-label`} className="block w-full">
+                <SelectTrigger id={`${prefix}-mode`} aria-labelledby={`${prefix}-mode-label`} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
@@ -1217,8 +1237,9 @@ function MappingForm({
                 <label htmlFor={`${prefix}-label`}>{m.library_archive_entry_label_id()}</label>
                 <Input
                   id={`${prefix}-label`}
-                  className="block w-full"
+                  className="w-full"
                   name="labelId"
+                  onChange={onEdit}
                   pattern={uuidPattern}
                   required
                   autoComplete="off"
@@ -1235,13 +1256,14 @@ function MappingForm({
               <Select<string, false>
                 items={entryActionOptions}
                 value={action}
-                onValueChange={(value) => value !== null && setAction(value)}
+                onValueChange={(value) => {
+                  if (value !== null && value !== action) {
+                    onEdit();
+                    setAction(value);
+                  }
+                }}
               >
-                <SelectTrigger
-                  id={`${prefix}-action`}
-                  aria-labelledby={`${prefix}-action-label`}
-                  className="block w-full"
-                >
+                <SelectTrigger id={`${prefix}-action`} aria-labelledby={`${prefix}-action-label`} className="w-full">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent alignItemWithTrigger={false}>
@@ -1261,8 +1283,9 @@ function MappingForm({
                 {action === 'update' ? <p>{m.library_archive_present_replacement()}</p> : null}
                 <Input
                   id={`${prefix}-state`}
-                  className="block w-full"
+                  className="w-full"
                   name="stateId"
+                  onChange={onEdit}
                   required
                   maxLength={64}
                   autoComplete="off"
