@@ -44,7 +44,7 @@ export default function SavedPreview({
     request.current = null;
     if (!target || !trigger || (active && active !== target.ownerDocument.body && active !== trigger)) return;
     target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'nearest' });
+    target.closest('section')?.querySelector('#zone-preview-heading')?.scrollIntoView({ block: 'start' });
   }, [page, request]);
   const received = receiveZonePage(page);
   const saved = page.document as CompositionDocument;
@@ -144,9 +144,10 @@ export default function SavedPreview({
         tabIndex={-1}
         role="group"
         aria-label={m.zone_editor_preview()}
-        className="min-w-0 scroll-my-24 overflow-hidden rounded-lg bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
+        aria-describedby="zone-reader-note"
+        className="min-w-0 scroll-my-24 overflow-hidden rounded-lg border bg-background px-3 pb-3 focus-visible:outline-2 focus-visible:outline-ring sm:px-4"
       >
-        <div className="@container space-y-2 border-b px-4 py-3">
+        <div className="@container -mx-3 space-y-2 border-b bg-muted/40 px-3 py-3 sm:-mx-4 sm:px-4">
           <div className="flex min-w-0 items-center gap-3">
             <SiteAvatar zone={page.zone} />
             <ZoneHeaderTitle

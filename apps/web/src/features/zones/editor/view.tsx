@@ -23,6 +23,7 @@ import { Alert, AlertTitle, AlertDescription } from '@rezics/ui/shadcn/alert';
 import { m } from '../../../paraglide/messages.js';
 import { ArrowRight, ExternalLink } from 'lucide-react';
 import { zonePageTitle } from '../../../zones/zone-title';
+import { ShareLinkField } from '../../../media/share-link-field';
 import { PageHeading } from '../../../shell/page-heading';
 import { ZoneLifecycleControls } from '../../catalogue/lifecycle-zone.tsx';
 import { savedReaderHref, type Visibility, type ZoneEditorSession } from './model';
@@ -255,6 +256,7 @@ export function ZoneConfigurationEditor({
   const previewRequest = useRef<HTMLElement | null>(null);
   const lastField = useRef<HTMLElement | null>(null);
   const copyRequest = useRef(0);
+  const copyTrigger = useRef<HTMLButtonElement>(null);
   const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
   const [uploads, setUploads] = useState<ReadonlySet<ZoneImagePurpose>>(() => new Set());
   const { saved, draft, loaded } = state;
@@ -304,10 +306,12 @@ export function ZoneConfigurationEditor({
   useEffect(() => {
     previewOrigin.current = null;
     previewRequest.current = null;
-    copyRequest.current++;
-    setCopied(null);
     setBlock(null);
   }, [state.generation, route, locale]);
+  useEffect(() => {
+    copyRequest.current++;
+    setCopied(null);
+  }, [state.generation, route, locale, saved?.zone.revision, state.preview]);
   function current() {
     return session.isCurrent() && session.snapshot().generation === state.generation;
   }
@@ -444,8 +448,13 @@ export function ZoneConfigurationEditor({
     else
       session.edit({ ...draft, mounts: checked ? [...draft.mounts, id] : draft.mounts.filter((item) => item !== id) });
   }
+  const guest =
+    state.preview?.kind === 'ready' && state.preview.value.template.key === route ? state.preview.guest : undefined;
+  const unavailable = state.preview?.kind === 'failure' && [401, 403, 404].includes(state.preview.status);
+  const canLink = !!href && !unavailable && !state.conflict && state.preview?.kind !== 'changed';
+  const canCopy = canLink && guest !== 'missing';
   async function copy() {
-    if (!href || !enabled || !currentDraft()) return;
+    if (!href || !canCopy || disabled || !currentDraft() || session.snapshot().preview !== state.preview) return;
     const request = ++copyRequest.current;
     try {
       await navigator.clipboard.writeText(new URL(href, window.location.origin).href);
@@ -482,7 +491,24 @@ export function ZoneConfigurationEditor({
   if (!session.isCurrent()) return <EditorLoading />;
   const name = saved && pickZoneName(saved.zone, locale);
   const homeHref =
-    saved && !state.conflict && state.preview?.kind !== 'changed' ? savedReaderHref(saved, '', locale) : undefined;
+    saved && (route !== '' || !unavailable) && !state.conflict && state.preview?.kind !== 'changed'
+      ? savedReaderHref(saved, '', locale)
+      : undefined;
+  const savedVisibility = saved?.zone.visibility;
+  const visibilityName =
+    savedVisibility === 'private'
+      ? m.zones_owner_private()
+      : savedVisibility === 'unlisted'
+        ? m.zones_owner_unlisted()
+        : m.zones_owner_public();
+  function linkAudience() {
+    if (savedVisibility === 'private') return m.zone_editor_visibility_private();
+    if (guest === 'open') return m.zone_editor_guest_open();
+    if (guest === 'missing') return m.zone_editor_guest_missing();
+    if (guest === 'unconfirmed') return m.zone_editor_guest_unconfirmed();
+    return dirty ? undefined : m.zone_editor_guest_check();
+  }
+  const audienceHint = linkAudience();
   const returnToEditor = (
     <Button
       variant="link"
@@ -593,13 +619,7 @@ export function ZoneConfigurationEditor({
                 </a>
               </PageHeading>
               <p className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-                <span>
-                  {saved.zone.visibility === 'private'
-                    ? m.zones_owner_private()
-                    : saved.zone.visibility === 'unlisted'
-                      ? m.zones_owner_unlisted()
-                      : m.zones_owner_public()}
-                </span>
+                <span>{visibilityName}</span>
                 <span>
                   {m.rw_curation_visible_pages({
                     count: new Intl.NumberFormat(locale).format(saved.zone.navigation.length),
@@ -629,7 +649,8 @@ export function ZoneConfigurationEditor({
                 aria-controls={id}
                 onClick={(event) => {
                   if (!currentDraft()) return;
-                  if (id === 'zone-preview-heading') previewOrigin.current = event.currentTarget;
+                  if (id === 'zone-preview-heading')
+                    previewOrigin.current = lastField.current?.isConnected ? lastField.current : event.currentTarget;
                   const target = editor.current?.querySelector<HTMLElement>(`#${id}`);
                   target?.focus({ preventScroll: true });
                   target?.scrollIntoView({ block: 'start' });
@@ -1331,7 +1352,7 @@ export function ZoneConfigurationEditor({
                 tabIndex={-1}
                 className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
               >
-                {m.zone_editor_preview()}
+                {m.rwzonehandoff_review()}
               </h2>
               {returnToEditor}
             </div>
@@ -1357,98 +1378,107 @@ export function ZoneConfigurationEditor({
                   {m.zone_editor_refresh()}
                 </Button>
               </div>
-            ) : href ? (
-              <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 border-b pb-3">
-                <div className="min-w-0 max-w-prose">
-                  {dirty && <p className="max-w-3xl text-sm text-muted-foreground">{m.zone_editor_preview_note()}</p>}
-                  <h3>
-                    <a
-                      className="ui-touch-target inline-flex min-h-11 max-w-full items-center font-semibold wrap-anywhere underline underline-offset-4"
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      title={m.zone_editor_open()}
-                      aria-describedby="zone-reader-note"
-                    >
-                      <bdi lang={route ? undefined : name?.lang}>{zonePageTitle(saved.zone, route, locale)}</bdi>
-                      <ExternalLink aria-hidden className="ms-2 size-4 shrink-0" />
-                    </a>
-                  </h3>
-                  <p className="text-sm text-muted-foreground wrap-anywhere select-text">{href}</p>
-                  <p id="zone-reader-note" className="mt-1 text-sm text-muted-foreground">
-                    {audience(saved.zone.visibility)} {m.guide_new_tab()}
-                  </p>
-                </div>
-                <Button
-                  className={actionButtonClass}
-                  variant="outline"
-                  aria-describedby="zone-reader-note"
-                  disabled={!enabled}
-                  onClick={() => void copy()}
-                >
-                  {m.zone_editor_copy()}
-                </Button>
-                {copied && (
-                  <p role="status">{copied === 'copied' ? m.zone_editor_copied() : m.zone_editor_copy_failed()}</p>
-                )}
-              </div>
             ) : (
-              <p role="status" className="text-sm text-muted-foreground">
-                {m.rwzonehandoff_unsaved()}
-              </p>
-            )}
-
-            <Button
-              className={actionButtonClass}
-              variant="outline"
-              disabled={disabled || dirty || !href || state.preview?.kind === 'changed'}
-              onClick={(event) => {
-                if (current()) {
-                  previewRequest.current = event.currentTarget;
-                  editor.current
-                    ?.querySelector<HTMLElement>('#zone-preview-heading')
-                    ?.scrollIntoView({ block: 'start' });
-                  void session.preview(route);
-                }
-              }}
-            >
-              {m.zone_editor_preview()}
-            </Button>
-            {state.preview?.kind === 'failure' ? (
               <>
-                <EditorFailure failure={state.preview} locale={locale} context="preview" />
-                <Button
-                  className={actionButtonClass}
-                  variant="outline"
-                  disabled={disabled || dirty}
-                  onClick={(event) => {
-                    if (!current()) return;
-                    previewRequest.current = event.currentTarget;
-                    void session.preview(route);
-                  }}
-                >
-                  {m.zone_editor_retry()}
-                </Button>
+                {canLink ? (
+                  <div className="min-w-0 max-w-prose space-y-1">
+                    <h3>
+                      <a
+                        className="ui-touch-target inline-flex min-h-11 max-w-full items-center text-lg font-semibold wrap-anywhere underline underline-offset-4"
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={m.zone_editor_open()}
+                        aria-describedby="zone-reader-note zone-reader-new-tab"
+                      >
+                        <bdi lang={route ? undefined : name?.lang}>{zonePageTitle(saved.zone, route, locale)}</bdi>
+                        <ExternalLink aria-hidden className="ms-2 size-4 shrink-0" />
+                      </a>
+                    </h3>
+                    <p dir="ltr" className="text-sm text-muted-foreground wrap-anywhere select-text">
+                      {href}
+                    </p>
+                    <p id="zone-reader-note" role="status" className="text-sm">
+                      <strong className="font-medium">{visibilityName}</strong>
+                      {audienceHint && (
+                        <span className={guest === 'missing' ? 'font-medium' : 'text-muted-foreground'}>
+                          {' '}
+                          · {audienceHint}
+                        </span>
+                      )}
+                    </p>
+                    <span id="zone-reader-new-tab" className="sr-only">
+                      {m.guide_new_tab()}
+                    </span>
+                    {dirty && <p className="text-sm text-muted-foreground">{m.zone_editor_preview_note()}</p>}
+                  </div>
+                ) : (
+                  <p role="status" className="text-sm text-muted-foreground">
+                    {unavailable
+                      ? zonePageTitle(saved.zone, route, locale)
+                      : !ambiguous && saved.configuration.pages.some((savedPage) => savedPage.route === route)
+                        ? m.zone_recovery_preview()
+                        : m.rwzonehandoff_unsaved()}
+                  </p>
+                )}
+                {state.preview?.kind === 'failure' && (
+                  <EditorFailure failure={state.preview} locale={locale} context="preview" />
+                )}
+                {state.preview?.kind === 'preparing' && (
+                  <div role="status">
+                    <p>{m.zone_preparing_message()}</p>
+                    <p>{m.zone_editor_retry_after({ seconds: state.preview.retryAfter })}</p>
+                  </div>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    className={actionButtonClass}
+                    variant={state.preview?.kind === 'ready' ? 'outline' : 'default'}
+                    disabled={disabled || dirty || !href}
+                    onClick={(event) => {
+                      if (!current()) return;
+                      previewRequest.current = event.currentTarget;
+                      editor.current
+                        ?.querySelector<HTMLElement>('#zone-preview-heading')
+                        ?.scrollIntoView({ block: 'start' });
+                      void session.preview(route);
+                    }}
+                  >
+                    {state.preview?.kind === 'preparing' || state.preview?.kind === 'failure'
+                      ? m.zone_editor_retry()
+                      : m.zone_editor_preview()}
+                  </Button>
+                  {canCopy && (
+                    <Button
+                      className={actionButtonClass}
+                      ref={copyTrigger}
+                      variant={guest === 'open' ? 'default' : 'outline'}
+                      aria-describedby="zone-reader-note"
+                      disabled={disabled}
+                      onClick={() => void copy()}
+                    >
+                      {m.zone_editor_copy()}
+                    </Button>
+                  )}
+                  {canCopy && copied && (
+                    <p role="status" className="text-sm" id="zone-copy-status">
+                      {copied === 'copied' ? m.zone_editor_copied() : m.report_copy_recovery_description()}
+                    </p>
+                  )}
+                </div>
+                {canCopy && copied === 'failed' && href && (
+                  <ShareLinkField
+                    aria-label={m.report_copy_recovery_link_label()}
+                    aria-describedby="zone-copy-status"
+                    value={new URL(href, window.location.origin).href}
+                    onDismiss={() => {
+                      setCopied(null);
+                      copyTrigger.current?.focus();
+                    }}
+                  />
+                )}
               </>
-            ) : null}
-            {state.preview?.kind === 'preparing' ? (
-              <div role="status">
-                <p>{m.zone_preparing_message()}</p>
-                <p>{m.zone_editor_retry_after({ seconds: state.preview.retryAfter })}</p>
-                <Button
-                  className={actionButtonClass}
-                  variant="outline"
-                  disabled={disabled || dirty}
-                  onClick={(event) => {
-                    if (!current()) return;
-                    previewRequest.current = event.currentTarget;
-                    void session.preview(route);
-                  }}
-                >
-                  {m.zone_editor_retry()}
-                </Button>
-              </div>
-            ) : null}
+            )}
             {state.preview?.kind === 'ready' && state.preview.value.template.key === route ? (
               <Suspense fallback={<EditorLoading />}>
                 <SavedPreview

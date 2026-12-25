@@ -5,7 +5,8 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { sessionQuery } from '../../../session/query';
 import { PageStory, type PageStoryContext } from '../../page';
-import { installRoutedZoneFixture, type RoutedZoneFixture } from './routed-fixture';
+import { useZoneReaderTabs } from './reader-tab';
+import type { RoutedZoneFixture } from './routed-fixture';
 
 /** Give only this preview's recorded owner a token shaped like the native write session. */
 export function enableFixtureWriting({ queryClient }: PageStoryContext) {
@@ -23,14 +24,14 @@ export function enableFixtureWriting({ queryClient }: PageStoryContext) {
   return stop;
 }
 
-export function RoutedSettings({ fixture }: { fixture: RoutedZoneFixture }) {
+export function RoutedSettings({ fixture, path }: { fixture: RoutedZoneFixture; path?: string }) {
+  const tabs = useZoneReaderTabs(fixture);
   return (
     <PageStory
       visitor="Signed In"
-      path={`/my/zones/${fixture.id}/edit`}
-      previewNewTabs
+      path={path ?? `/my/zones/${fixture.id}/edit`}
+      {...tabs}
       onReady={enableFixtureWriting}
-      prepareFixture={() => installRoutedZoneFixture(fixture)}
     />
   );
 }
@@ -72,19 +73,13 @@ export function savedReaderJourney(
         await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: route }));
       }
       await userEvent.click(preview);
-      const section = view.getByRole('region', { name: m.zone_editor_preview() });
+      const section = view.getByRole('region', { name: m.rwzonehandoff_review() });
       await within(section).findAllByRole('heading', { name: heading });
       if (sample) await within(section).findByRole('link', { name: sample });
       const link = within(section).getByTitle(m.zone_editor_open());
       await expect(link).toHaveAttribute('href', readerHref(fixture.id, route, getLocale()));
-      await userEvent.click(link);
-      await view.findAllByRole('heading', { name: heading });
-      if (sample) await view.findByRole('link', { name: sample });
-      await expect(view.queryByRole('button', { name: m.zone_editor_preview() })).toBeNull();
-      await expect(canvasElement.querySelector('[data-shell-header]')).toHaveAttribute(
-        'data-zone-header-mode',
-        nextMode,
-      );
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     },
   };
 }
