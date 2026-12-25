@@ -1,4 +1,5 @@
-import { createFileRoute, useLocation } from '@tanstack/react-router';
+import { returnToShelf } from '../../library/shelf-return';
+import { createFileRoute, useLocation, useRouter } from '@tanstack/react-router';
 import { ArrowLeftIcon } from 'lucide-react';
 import { useRef } from 'react';
 import { prepareExposure, useOperationAdmission } from '../../kernel/exposure';
@@ -60,6 +61,7 @@ function EntryRoute() {
   const { subjectId } = Route.useParams();
   const locale = getLocale();
   const location = useLocation();
+  const router = useRouter();
   const path = `/library/entries/${subjectId}`;
   const provenance = loaded.state === 'ready' ? loaded.data.provenance : undefined;
   const origin = useReaderCurrentOrigin(path, entryReads, provenance?.viewer);
@@ -139,7 +141,13 @@ function EntryRoute() {
   };
   return (
     <section aria-labelledby="entry-title" className="mx-auto w-full min-w-0 max-w-2xl space-y-6 pb-12">
-      {fromShelf ? <PersonalToolReturn locale={locale} view={fromShelf} /> : null}
+      {fromShelf && shelf ? (
+        <PersonalToolReturn
+          locale={locale}
+          view={fromShelf}
+          onClick={(event) => returnToShelf(router, shelf.viewer, event)}
+        />
+      ) : null}
       <header className="flex min-w-0 items-center gap-4 sm:gap-6">
         <SubjectCover subject={subject} ratio={rowRatio([subject])} priority />
         <div className="min-w-0 space-y-1">

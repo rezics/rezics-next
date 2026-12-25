@@ -32,6 +32,7 @@ type ReturnScope =
   | 'uploaded-media'
   | 'library-diary'
   | 'library-copies'
+  | 'library-shelf'
   | 'settings-collections'
   | 'settings-records'
   | 'account-activity'
@@ -164,6 +165,7 @@ export function rememberHistoryReturnTarget(
         scope === 'uploaded-media' ||
         scope === 'library-diary' ||
         scope === 'library-copies' ||
+        scope === 'library-shelf' ||
         scope === 'account-activity' ||
         scope === 'daily-activity' ||
         scope === 'library-continue' ||

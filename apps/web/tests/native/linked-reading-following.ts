@@ -104,14 +104,13 @@ export async function followAndReturn(
     await following.click();
     await first();
   });
-  await step('next', async () => {
-    await home.getByRole('button', { name: m.library_next_page({}, { locale: 'en' }), exact: true }).click();
-    await expectThreads(newest.slice(20), older);
-    expect(await link.count()).toBe(0);
-  });
-  await step('previous', async () => {
-    await page.goBack({ waitUntil: 'commit' });
-    await first();
+  await step('continue-following', async () => {
+    const entries = await page.evaluate(() => history.length);
+    await rows.nth(18).evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await title(newest[20]!).waitFor({ state: 'visible' });
+    await expectThreads(newest, older);
+    expect(await link.count()).toBe(1);
+    expect(await page.evaluate(() => history.length)).toBe(entries);
   });
   await link.evaluate((node) => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
   if (device === 'desktop') await link.focus();

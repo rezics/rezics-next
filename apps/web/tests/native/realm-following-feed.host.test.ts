@@ -454,7 +454,9 @@ nativeTest(
       await browserExpect(feed.locator('[data-feed-source="following"]')).toHaveCount(20, { timeout: 30_000 });
       await browserExpect(olderLink(page)).toHaveCount(0);
       const start = (await stack.sampleKernelRequests()).length;
-      await feed.getByRole('button', { name: m.library_next_page({}, en), exact: true }).click();
+      const more = feed.getByRole('button', { name: m.home_feed_older({}, en), exact: true });
+      await more.focus();
+      await more.press('Enter');
       await olderLink(page).waitFor({ state: 'visible' });
       const reads = await followingReads(start);
       const cursor = reads[0]?.cursor;

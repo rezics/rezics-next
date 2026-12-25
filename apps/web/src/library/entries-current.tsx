@@ -135,7 +135,10 @@ export function DisplayControls({
   });
   const choice = (patch: Partial<ShelfPresentationIntent>, clearCursor = false): ShelfPresentationIntent => {
     const next = presentation ? shelfIntentWith(presentation, patch, { clearCursor }) : { ...stateSearch, ...patch };
-    if (clearCursor) delete next.cursor;
+    if (clearCursor) {
+      delete next.cursor;
+      delete next.page;
+    }
     return next;
   };
   const navigateToChoice = (patch: Partial<ShelfPresentationIntent>) => {
@@ -478,7 +481,7 @@ export function SortControls({
 
 /** A document navigation deliberately performs a fresh read even when already on the first page. */
 export function EntriesFirstPage({ locale, view }: { locale: string; view: ShelfSearch }) {
-  const { cursor: _cursor, ...first } = view;
+  const { cursor: _cursor, page: _page, ...first } = view;
   return (
     <a href={shelfHref(locale, first)} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
       {m.library_entries_first_page()}

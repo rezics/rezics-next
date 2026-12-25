@@ -53,8 +53,6 @@ export type FeedResultsProps<T> = {
   /** Retain the displayed rows without allowing interaction under a different request. */
   inert?: boolean;
   messages: FeedResultsMessages;
-  getItemKey: (item: T) => string | number;
-  itemPresentation: (item: T) => FeedItemPresentation;
   onRetry?: (() => void) | undefined;
   onRestart?: (() => void) | undefined;
   /** The caller's existing cursor-bound Button, RouterLink or anchor. */
@@ -69,7 +67,19 @@ export type FeedResultsProps<T> = {
   emptyHeadingLevel?: 1 | 2 | 3 | 4 | 5 | 6 | undefined;
   className?: string | undefined;
   listClassName?: string | undefined;
-};
+} & (
+  | {
+      getItemKey: (item: T) => string | number;
+      itemPresentation: (item: T) => FeedItemPresentation;
+      rows?: never;
+    }
+  | {
+      /** A stream can bind ContentItem rows to separate, independently retired native responses. */
+      rows: ReactNode;
+      getItemKey?: never;
+      itemPresentation?: never;
+    }
+);
 
 /** A flat list of feed rows, also used when the page owns its status and continuation. */
 export function FeedRows({
@@ -90,6 +100,7 @@ export function FeedResults<T>({
   busy = false,
   inert = false,
   messages,
+  rows,
   getItemKey,
   itemPresentation,
   onRetry,
@@ -167,9 +178,11 @@ export function FeedResults<T>({
       {result.state === 'ready' ? (
         <>
           <FeedRows as={listAs} aria-label={regionLabel} className={listClassName} data-feed-has-next={result.hasNext}>
-            {result.items.map((item) => (
-              <ContentItem key={getItemKey(item)} {...itemPresentation(item)} headingLevel={itemHeadingLevel} />
-            ))}
+            {itemPresentation
+              ? result.items.map((item) => (
+                  <ContentItem key={getItemKey(item)} {...itemPresentation(item)} headingLevel={itemHeadingLevel} />
+                ))
+              : rows}
           </FeedRows>
           {noItems ? (
             <FeedEmptyState

@@ -197,7 +197,10 @@ export function shelfIntentWith(
   options: { clearCursor?: boolean } = {},
 ): ShelfPresentationIntent {
   const intent = { ...presentation.intent, ...patch };
-  if (options.clearCursor) delete intent.cursor;
+  if (options.clearCursor) {
+    delete intent.cursor;
+    delete intent.page;
+  }
   return intent;
 }
 
@@ -218,6 +221,7 @@ export function replaceShelfAddress(
     'size',
     'columns',
     'cursor',
+    'page',
   ] as const;
   for (const key of addressKeys) delete result[key];
   for (const key of addressKeys) {

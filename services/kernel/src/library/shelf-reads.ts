@@ -1,3 +1,4 @@
+import { locateShelfPage } from './shelf-page-boundary.ts';
 import { shelfTitlePrefix } from './shelf-title-key.ts';
 import { sameLibraryProfilePin } from './profile-pin.ts';
 import { presentProgressDiscovery, PROGRESS_DISCOVERY_BATCH } from './progress-discovery-presentation.ts';
@@ -327,6 +328,7 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
         'direction',
         'limit',
         'cursor',
+        'page',
         'languages',
         'titlePrefix',
       ]);
@@ -342,6 +344,14 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
       if (value.orderBy === 'personalScore' && (actor.kind !== 'account' || !actor.scopes.includes('rating:vote')))
         throw new ProblemError('forbidden');
       const selected = page(value);
+      const number = value.page;
+      if (
+        number !== undefined &&
+        (typeof number !== 'number' ||
+          selected.cursor !== undefined ||
+          !['lastActivity', 'createdAt', 'finishedAt'].includes(String(value.orderBy)))
+      )
+        throw new ProblemError('invalid_argument');
       const type = publicType(value.type);
       let languages: string[] = [];
       try {
@@ -409,7 +419,23 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
               throw new ProblemError('invalid_cursor');
             after = { key: keys[0], subjectId: keys[1] };
           }
-          const result = await deps.pageReader.page(client, route, accountId, query, after);
+          const position =
+            number === undefined
+              ? undefined
+              : await locateShelfPage(client, deps.summaryReader, route, accountId, query, number);
+          if (position && position.navigation.page > Math.max(1, position.navigation.through)) {
+            return {
+              rows: { entries: [], more: false },
+              page: { entries: [], next: null, navigation: position.navigation },
+            };
+          }
+          const result = await deps.pageReader.page(client, route, accountId, query, position?.after ?? after);
+          if (
+            position &&
+            (result.entries.length !== position.expected ||
+              result.more !== position.navigation.page < position.navigation.pages)
+          )
+            throw new (ShelfReadUnavailableError())('tracked shelf count and page disagree');
           const last = result.entries.at(-1);
           if (
             query.orderBy === 'title' &&
@@ -440,6 +466,7 @@ export function createShelfReads(deps: ShelfReadDependencies): ShelfReads {
             rows: result,
             page: {
               entries: result.entries,
+              ...(position ? { navigation: position.navigation } : {}),
               ...(score ? { scoreQuestion: score.question } : {}),
               next:
                 result.more && last && key !== undefined

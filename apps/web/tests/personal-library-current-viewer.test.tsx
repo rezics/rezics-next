@@ -500,13 +500,14 @@ async function personalLibraryBoundaryJourney(windowsOnly = false) {
         terminal.page = { ...terminal.page, entries: [], next: null };
         await settle(index, terminal);
         expect(link(m.library_next_page())).toBeUndefined();
-        expect(link(m.library_window_first())).toBeDefined();
+        const visited = host.querySelector<HTMLSelectElement>('[data-shelf-pages] select');
+        expect(Array.from(visited!.options, (option) => option.value)).toEqual(['1', '2', '3']);
         expect(windows.previous).toBe('next-C');
         display = { layout: 'grid', size: 'm' };
         await show(session('C', 'csrf-rotated-again'), true, true);
         expect(windows.previous).toBe('next-C');
         await moveWindow(m.library_window_previous(), 'next-C');
-        await moveWindow(m.library_window_first());
+        await moveWindow(m.library_window_previous());
         expect(link(m.library_window_previous())).toBeUndefined();
         // Fresh later address has no invented predecessor, then private replacement cancels a staged move.
         search = { ...search, cursor: 'fresh-later' };

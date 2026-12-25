@@ -273,7 +273,7 @@ test('Label window navigation admits three windows, keeps terminal recovery and 
   windows = admitLabelShelfWindow(windows, 'window-two');
   windows = stageLabelShelfWindow(windows, 'next', 'window-three');
   windows = admitLabelShelfWindow(windows, 'window-three');
-  expect(windows).toEqual({ predecessors: [null, 'window-two'], current: 'window-three', pending: null });
+  expect(windows).toEqual({ number: 3, predecessors: [null, 'window-two'], current: 'window-three', pending: null });
   expect(previousLabelShelfWindow(windows)).toBe('window-two');
 
   const beforeFailedTarget = windows;
@@ -319,10 +319,10 @@ test('Label window navigation admits three windows, keeps terminal recovery and 
         },
       }),
     );
-    expect(html).toContain('No works have this label yet.');
+    expect(html).toContain('No works are shown on this page.');
     expect(html).toContain('Previous page');
     expect(html).toContain('First page');
-    expect(html).not.toContain('More</a>');
+    expect(html).not.toContain('Next page');
     expect(html).toContain(`href="/en/library?label=${labelId}&amp;cursor=window-two"`);
     expect(html).toContain(`href="/en/library?label=${labelId}"`);
   } finally {
@@ -363,7 +363,7 @@ test('an unknown or another owner’s label is not found', async () => {
   expect(requests.filter((request) => request.path === '/v1/libraryLabelAssignments')).toHaveLength(1);
 });
 
-test('an empty label still has its name, layout controls and an empty state', async () => {
+test('an empty first label page keeps the label name without empty layout controls', async () => {
   requests.length = 0;
   pageSize = 0;
   try {
@@ -373,8 +373,8 @@ test('an empty label still has its name, layout controls and an empty state', as
     );
     expect(html).toContain('Reading list');
     expect(html).toContain('No works have this label yet.');
-    expect(html).toContain('aria-label="Layout"');
-    expect(html).toContain('aria-label="Size"');
+    expect(html).not.toContain('aria-label="Layout"');
+    expect(html).not.toContain('aria-label="Size"');
   } finally {
     pageSize = 10;
   }

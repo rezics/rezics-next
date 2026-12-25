@@ -16,6 +16,7 @@ function fieldLabel(field: ShelfAddressField): string {
       return m.library_shelf_address_state();
     case 'label':
       return m.library_shelf_address_label();
+    case 'page':
     case 'cursor':
       return m.library_shelf_address_cursor();
   }

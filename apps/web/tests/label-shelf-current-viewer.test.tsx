@@ -709,7 +709,7 @@ test('The actual named-label Library renders private FULL assignments and remove
 
     hold = C;
     const more = Array.from(host.querySelectorAll<HTMLAnchorElement>('a')).find(
-      (link) => link.textContent === m.library_more(),
+      (link) => link.textContent === m.library_next_page(),
     )!;
     const secondAddress = new URL(more.href);
     expect(secondAddress.searchParams.get('cursor')).toBe('window-two');
@@ -751,7 +751,7 @@ test('The actual named-label Library renders private FULL assignments and remove
     expect(fields().every((form) => form.intent === 'unassign')).toBe(true);
 
     const nextMore = Array.from(host.querySelectorAll<HTMLAnchorElement>('a')).find(
-      (link) => link.textContent === m.library_more(),
+      (link) => link.textContent === m.library_next_page(),
     )!;
     expect(new URL(nextMore.href).searchParams.get('cursor')).toBe('window-three');
     await act(async () => {

@@ -580,6 +580,7 @@ export const MemberSparse: Story = {
 };
 
 export const MemberLarge: Story = {
+  parameters: ownerParameters,
   name: `Owner, ${largeShelfCount} entries`,
   beforeEach: () => memberShelf('large'),
   render: () => (
@@ -590,7 +591,7 @@ export const MemberLarge: Story = {
     await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(1) })).toBeVisible();
     await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(15) })).toBeNull();
-    await expect(canvas.getByRole('link', { name: m.library_next_page() })).toBeVisible();
+    await expect(canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() })).toBeVisible();
     const activityDate = canvasElement.querySelector('[data-personal-library-shelf-focus] tbody td:last-child time');
     if (activityDate) {
       const dateText = document.createRange();
@@ -608,17 +609,18 @@ export const MemberLargePaging: Story = {
     await MemberLarge.play!(context);
     const { canvasElement } = context;
     const canvas = within(canvasElement);
-    const move = async (name: string) => {
-      await waitFor(() => expect(canvas.getByRole('link', { name })).toHaveAttribute('aria-disabled', 'false'));
-      canvas.getByRole('link', { name }).focus();
-      await userEvent.keyboard('{Enter}');
-    };
-    await move(m.library_next_page());
-    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(15) })).toBeVisible();
+    const jump = canvas.getByRole('combobox', { name: m.library_shelf_address_cursor() });
+    await waitFor(() => expect(jump).toBeEnabled());
+    await userEvent.selectOptions(jump, '20');
+    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(373) })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(1) })).toBeNull();
     await expect(mountedShelfRows(canvasElement)).toHaveLength(PERSONAL_SHELF_PAGE_LIMIT);
     await waitFor(() => expect(canvas.getByRole('heading', { name: m.library_tracked_entries() })).toHaveFocus());
-    await move(m.library_window_previous());
+    const first = canvasElement.querySelector<HTMLAnchorElement>(
+      '[data-shelf-pages=bottom] a[aria-label="' + m.library_window_number({ page: 1 }) + '"]',
+    )!;
+    first.focus();
+    await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(1) })).toBeVisible();
     await expect(canvas.queryByRole('link', { name: shelfVolumeTitle(15) })).toBeNull();
   },
@@ -629,23 +631,55 @@ export const MemberLargeFinalPage: Story = {
   tags: ['!dev'],
   beforeEach: () => memberShelf('large'),
   render: () => {
-    const offset = Math.floor((largeShelfCount - 1) / PERSONAL_SHELF_PAGE_LIMIT) * PERSONAL_SHELF_PAGE_LIMIT;
-    return (
-      <PageStory
-        visitor="Signed In"
-        credentialMode="session"
-        path={`/library?layout=table&cursor=member-shelf%3A${offset}`}
-      />
-    );
+    const page = Math.ceil(largeShelfCount / PERSONAL_SHELF_PAGE_LIMIT);
+    return <PageStory visitor="Signed In" credentialMode="session" path={`/library?layout=table&page=${page}`} />;
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(240) })).toBeVisible();
+    await expect(await canvas.findByRole('link', { name: shelfVolumeTitle(620) })).toBeVisible();
     await expect(mountedShelfRows(canvasElement)).toHaveLength(largeShelfCount % PERSONAL_SHELF_PAGE_LIMIT);
     await expect(canvas.queryByRole('link', { name: m.library_next_page() })).toBeNull();
   },
 };
 
+export const MemberInvalidatedPage: Story = {
+  name: 'Owner, saved page no longer available',
+  beforeEach: () => memberShelf('large'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library?layout=list&page=33&orderBy=lastActivity&direction=desc"
+    />
+  ),
+};
+
+export const MemberExtended: Story = {
+  name: 'Owner, beyond direct page range',
+  beforeEach: () => memberShelf('extended'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library?layout=list&page=205&orderBy=lastActivity&direction=desc"
+    />
+  ),
+};
+
+export const MemberTitlePages: Story = {
+  name: 'Owner, browsing by title',
+  beforeEach: () => memberShelf('large'),
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={chapterReaderId}
+      credentialMode="session"
+      path="/library?layout=grid&orderBy=title&direction=asc&titlePrefix=Atlas"
+    />
+  ),
+};
 export const MemberFiltered: Story = {
   name: 'Owner, status and type selected',
   beforeEach: () => memberShelf('populated'),

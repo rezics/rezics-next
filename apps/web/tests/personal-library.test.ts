@@ -225,4 +225,18 @@ test('tracked window coordinates cap predecessors, reset predicates, and preserv
     '/en/library?x=a%20b&size=m&cursor=raw%2B%2F%3D%3D#heading',
   );
   expect(entriesWindowHref('/en/library?x=a%20b&cursor=old#heading', null)).toBe('/en/library?x=a%20b#heading');
+  expect(entriesWindowHref('/en/library?x=a%20b&cursor=old#heading', 20, first)).toBe(
+    '/en/library?x=a%20b&orderBy=lastActivity&direction=desc&page=20#heading',
+  );
+  windows.admit(205, false);
+  windows.stage('next', 'after-bound', true);
+  windows.admit('after-bound', false);
+  expect(windows.previous).toBe(205);
+  expect(windows.number).toBe(206);
+  windows.stage('previous', 205, true);
+  windows.admit(205, false);
+  expect(windows.takeFocus(205)).toBe(true);
+  expect(windows.number).toBe(205);
+  windows.bind('viewer', { ...first, direction: 'asc' });
+  expect(windows.number).toBeUndefined();
 });

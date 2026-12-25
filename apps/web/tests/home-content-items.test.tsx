@@ -236,7 +236,7 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     };
     await act(async () => root.render(<HomeFeed result={followingSparse} locale="en" onNext={onNext} />));
     const next = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === m.library_next_page(),
+      (button) => button.textContent === m.home_feed_more(),
     )!;
     await act(async () => {
       next.click();
@@ -244,11 +244,11 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     });
     expect(nextCalls).toBe(1);
     await act(async () => root.render(<HomeFeed result={followingSparse} locale="en" busy onNext={onNext} />));
-    expect(next.disabled).toBe(true);
+    expect(next.getAttribute('aria-disabled')).toBe('true');
     expect(next.textContent).toBe(m.home_feed_loading());
     await act(async () => root.render(<HomeFeed result={empty} locale="en" onNext={onNext} />));
     expect(window.document.activeElement).toBe(host.querySelector('[data-feed-result-state]'));
-    expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.library_next_page())).toBe(
+    expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.home_feed_more())).toBe(
       false,
     );
 
@@ -257,7 +257,7 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
       root.render(<HomeFeed result={followingSparse} locale="en" input={{ stream: 'home' }} onNext={onNext} />),
     );
     const pendingNext = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-      (button) => button.textContent === m.library_next_page(),
+      (button) => button.textContent === m.home_feed_more(),
     )!;
     await act(async () => pendingNext.click());
     await act(async () =>

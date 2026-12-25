@@ -623,11 +623,11 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(query().has('cursor')).toBe(false);
     expect(lastFeed().headers.has('authorization')).toBe(false);
     expect(sessionReads).toBe(personalReads);
-    await click(m.library_next_page());
+    await click(m.home_feed_more());
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().get('cursor')).toBe('illustrative-signed-frontier');
-    // A sparse selected window is shown as received, never refilled or broadened.
-    expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
+    // A sparse continuation leaves the admitted book in place without an automatic scan.
+    expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(1);
     feedStatus = 503;
     await choose('');
     expect(query().has('kind')).toBe(false);
@@ -689,15 +689,15 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(lastFeed().headers.get('authorization')).toBe('Bearer private-token');
     expect(headers['Cache-Control']).toBe('private, no-store');
     expect(host.querySelector('[data-feed-source="continue"]')).not.toBeNull();
-    await click(m.library_next_page());
+    await click(m.home_feed_more());
     await click(m.home_feed_following());
     expect(query().get('stream')).toBe('following');
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
-    expect(button(m.library_next_page()).disabled).toBe(false); // Empty with next is not exhaustion.
+    expect(button(m.home_feed_older()).disabled).toBe(false); // Empty with next is not exhaustion.
     feedStatus = 409;
-    await click(m.library_next_page());
+    await click(m.home_feed_older());
     expect(host.textContent).toContain(m.home_feed_cursor());
     feedStatus = 200;
     await click(m.home_feed_restart());
@@ -850,12 +850,13 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(selectValue(questionControl())).toBe(firstQuestion.id); // Absence from another page is not lost identity.
     expect(pointCalls()).toHaveLength(1);
     expect(button(m.home_questions_next()).disabled).toBe(true); // Actual next=null.
-    await click(m.library_next_page());
+    const existing = [...host.querySelectorAll('[data-feed-id]')];
+    await click(m.home_feed_more());
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
     expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().get('cursor')).toBe('illustrative-signed-frontier');
-    expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0); // Sparse is not refilled.
+    expect([...host.querySelectorAll('[data-feed-id]')]).toEqual(existing);
     const pointsBeforeRefresh = pointCalls().length;
     questionRevision = 2;
     await click(m.home_question_refresh());
@@ -944,7 +945,7 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(pointCalls().at(-1)!.headers.get('authorization')).toBe('Bearer private-token');
     expect(questionCalls().at(-1)!.headers.get('authorization')).toBe('Bearer private-token');
     expect(headers['Cache-Control']).toBe('private, no-store');
-    await click(m.library_next_page());
+    await click(m.home_feed_more());
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
     expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     await click(m.home_feed_following());
@@ -954,9 +955,9 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
     expect(host.querySelectorAll('[data-feed-id]')).toHaveLength(0);
-    expect(button(m.library_next_page()).disabled).toBe(false); // Empty-with-next stays usable.
+    expect(button(m.home_feed_older()).disabled).toBe(false); // Empty-with-next stays usable.
     feedStatus = 409;
-    await click(m.library_next_page());
+    await click(m.home_feed_older());
     feedStatus = 200;
     await click(m.home_feed_restart());
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
@@ -964,17 +965,16 @@ test('The default home route renders a bounded mixed discovery Following and Con
     expect(query().get('kind')).toBe(nativeKind);
     expect(query().has('cursor')).toBe(false);
     feedStatus = 503;
-    await click(m.library_next_page());
-    // A selected question's refusal is explained by its own control, not duplicated as a generic Home error.
-    expect(host.textContent).not.toContain(m.home_feed_unavailable());
-    expect(host.textContent).toContain(m.home_questions_unavailable());
+    await click(m.home_feed_older());
+    // A failed continuation is recoverable at the reading edge. It does not retire the question.
+    expect(host.textContent).toContain(m.home_feed_unavailable());
     feedStatus = 200;
     await click(m.home_question_refresh()); // The question's own recovery re-reads and restarts the feed.
     expect(query().get('ratingQuestionId')).toBe(firstQuestion.id);
     expect(query().get('realmId')).toBe(homeStorySpace.realmId);
     expect(query().has('cursor')).toBe(false);
     await click(m.nav_home());
-    await click(m.library_next_page());
+    await click(m.home_feed_more());
     questionStatus = 409;
     await click(m.home_questions_next());
     expect(host.textContent).toContain(m.home_questions_restart());
@@ -1334,10 +1334,10 @@ test.each([
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', ...owner });
     await mount(client);
     await fixture.click(m.home_feed_following());
-    await fixture.click(m.library_next_page());
+    await fixture.click(m.home_feed_older());
     const entry = browser.history.state;
     expect(entry.__TSR_key).toBeTruthy();
-    expect(entry.__TSR_index).toBe(2);
+    expect(entry.__TSR_index).toBe(1);
     expect(historyInput()).toEqual(frontier);
     expect(JSON.stringify(entry)).not.toContain(owner.subject);
     expect(JSON.stringify(entry)).not.toContain(owner.csrfToken);
@@ -1384,7 +1384,7 @@ test.each([
           : [],
       );
       expect(historyInput()).toEqual(observation === 'unavailable session' ? frontier : { stream: 'home' });
-      expect(browser.history.state.__TSR_index).toBe(2);
+      expect(browser.history.state.__TSR_index).toBe(1);
       expect(link()).toBeUndefined();
     }
   } finally {
@@ -1485,7 +1485,7 @@ test('Default Home keeps question details optional and recovers partial, refused
     await settle();
     expect(selectValue(fixture.trigger(m.home_question_label()))).toBe('');
 
-    await click(m.library_next_page());
+    await click(m.home_feed_more());
     expect(host.textContent).toContain(m.home_feed_cursor());
     expect(m.home_feed_cursor()).not.toMatch(/cursor/i);
     expect(selected.textContent).toContain('Book');

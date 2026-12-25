@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createHomeFeedWindow, type FeedInput, type HomeFeedResult } from '../src/features/pages/home-feed-read';
 
 const initial: HomeFeedResult = { state: 'loading', code: 'loading' };
-test('same-selection Next is one request; retiring a viewer discards late private pages', async () => {
+test('same-selection load is one request; retiring a viewer discards late private pages', async () => {
   const calls: FeedInput[] = [];
   let resolve!: (page: HomeFeedResult) => void;
   let signal!: AbortSignal;
@@ -39,7 +39,7 @@ test('same-selection Next is one request; retiring a viewer discards late privat
   expect(window.snapshot()).toEqual({ result: initial, busy: false, input: { stream: 'home' } });
 });
 
-test('coalesced Next waits for the selected sparse page and replaces it without broadening any dimension', async () => {
+test('coalesced history restore waits for the selected sparse page and replaces it without broadening any dimension', async () => {
   const sparse: HomeFeedResult = {
     state: 'ready',
     page: {
@@ -85,4 +85,39 @@ test('coalesced Next waits for the selected sparse page and replaces it without 
   finish({ state: 'denied', code: 'forbidden' });
   await refresh;
   expect(window.snapshot().result).toEqual({ state: 'denied', code: 'forbidden' });
+});
+
+test('Home joins a pending continuation, leaves the window usable through failure and retires a late retry', async () => {
+  const first = {
+    state: 'ready',
+    page: {
+      feedItems: [],
+      next: 'native-next',
+      asOf: '2026-11-03T00:00:00Z',
+      sources: { discovery: 'ready', following: 'ready', continue: 'ready' },
+    },
+  } satisfies HomeFeedResult;
+  const failure = Promise.withResolvers<HomeFeedResult>();
+  const late = Promise.withResolvers<HomeFeedResult>();
+  const signals: AbortSignal[] = [];
+  const stream = createHomeFeedWindow(first, async (input, signal) => {
+    expect(input).toEqual({ stream: 'home', cursor: 'native-next' });
+    signals.push(signal);
+    return signals.length === 1 ? failure.promise : late.promise;
+  });
+  const loading = stream.append('native-next');
+  expect(stream.append('native-next')).toBe(loading);
+  expect(stream.snapshot().busy).toBe(false);
+  failure.resolve({ state: 'deadline', code: 'deadline_exceeded' });
+  await loading;
+  expect(stream.snapshot().result).toBe(first);
+  expect(stream.snapshot().appendFailure?.state).toBe('deadline');
+  await stream.append('native-next', () => true);
+  expect(signals).toHaveLength(1);
+  const retry = stream.append('native-next');
+  stream.retire(undefined, { stream: 'following' });
+  expect(signals[1]!.aborted).toBe(true);
+  late.resolve(first);
+  await retry;
+  expect(stream.snapshot()).toEqual({ input: { stream: 'following' }, result: initial, busy: false });
 });

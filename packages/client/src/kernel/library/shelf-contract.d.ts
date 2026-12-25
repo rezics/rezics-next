@@ -66,6 +66,11 @@ export type ShelfScoreQuestion = {
     lifecycleRevision: number;
 };
 export type ShelfPage = {
+    navigation?: {
+        page: number;
+        pages: number;
+        through: number;
+    };
     entries: ShelfEntry[];
     next: string | null;
     scoreQuestion?: ShelfScoreQuestion;
