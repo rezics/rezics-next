@@ -1,3 +1,4 @@
+import { musicPlaylists } from './music-showcase';
 import type { FakeRoute } from '../fake-modules';
 import collections from '../recorded/library-collections.json';
 import book from '../recorded/subject-page.json';
@@ -10,9 +11,9 @@ import { fixtureId, fixtureWindow } from './collection-search-window';
 // The owner list reports occurrences. Retrying the same command must not increment the count twice.
 let visit: Map<string, { placements: Map<string, string>; visibility: string; publishOnAdd: boolean }> | undefined;
 
-type OwnerResponse = 'counts' | 'denied' | 'library' | 'game' | 'first';
+type OwnerResponse = 'counts' | 'denied' | 'library' | 'game' | 'first' | 'music';
 function detailedVisit(response: OwnerResponse | undefined) {
-  return response === 'library' || response === 'game' || response === 'first';
+  return response === 'music' || response === 'library' || response === 'game' || response === 'first';
 }
 let ownerResponse: OwnerResponse | undefined;
 
@@ -65,11 +66,29 @@ export async function createSubjectCollectionFixture(request: Request) {
   creations.set(key, row.id);
   return { status: 201, collection: { id: row.id } };
 }
+function musicSubject(id: string | undefined) {
+  if (ownerResponse === 'music')
+    return [...musicPlaylists.playlist, ...musicPlaylists.compositions].find((item) => item.id === id);
+}
 function supportedSubject(id: string | undefined): id is string {
-  return id === book.subject || (detailedVisit(ownerResponse) && (id === namesakeBook.id || id === game.id));
+  return (
+    !!musicSubject(id) ||
+    id === book.subject ||
+    (detailedVisit(ownerResponse) && (id === namesakeBook.id || id === game.id))
+  );
 }
 const original = collectionStoryMembers.find((row) => row.subjectId === book.subject)!;
 function placement(index: number, subjectId: string, locale = 'en') {
+  const subject = musicSubject(subjectId);
+  if (subject)
+    return {
+      id: fixtureId('occurrence', index),
+      target: { family: 'subject', id: subjectId },
+      subjectId,
+      subject,
+      note: null,
+      addedAt: original.addedAt,
+    };
   if (subjectId === namesakeBook.id)
     return { ...reviewMember(namesakeBook, 7241, locale), id: fixtureId('occurrence', index), note: null };
   if (subjectId === game.id)
@@ -84,6 +103,8 @@ function placement(index: number, subjectId: string, locale = 'en') {
   return { ...original, id: fixtureId('occurrence', index), note: null };
 }
 function initialMembers(index: number, locale: string) {
+  if (ownerResponse === 'music' && index === club.length)
+    return musicPlaylists.playlist.slice(0, 3).map((subject, i) => placement(7300 + i, subject.id, locale));
   if (index >= club.length) return [];
   if (index === 0) return mediaReviewMembers(locale).filter((item) => item.subject?.type === 'schema:VideoGame');
   if (index === 1)
@@ -108,6 +129,16 @@ function contents(index: number, locale: string) {
 
 export function prepareSubjectCollections(publishOnAdd = false, response?: OwnerResponse) {
   library.length = club.length;
+  if (response === 'music')
+    library.push(
+      shelf(
+        'Low Water, twice',
+        'schema:MusicRecording',
+        'Add another take of the opening piece.',
+        library.length,
+        'public',
+      ),
+    );
   creations.clear();
   const current = new Map(
     (response === 'first' ? [] : detailedVisit(response) ? library : collections.collections).map(

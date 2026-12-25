@@ -20,6 +20,7 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
   const release = structuredClone(bundledRelease);
   // This configured source example exposes only the part stream it supplies.
   delete release.properties['wdt:P1433'];
+  delete release.properties['schema:track'];
   release.types['schema:MusicRecording'] = {
     iri: 'https://schema.org/MusicRecording',
     labels: { en: 'recording' },

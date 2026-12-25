@@ -10,7 +10,7 @@ Multiple visible places have a count and an expandable list next to the date. Us
 same Subject read under the selected Context, the current location definition and admitted forward direction.
 Apply the public rank and spoiler policy before counting distinct places. The title and district never substitute for a
 missing venue. The relationship reader keeps its separate statements, credits, qualifiers and sources. Both paths open
-the exact related Subject in a new tab with the current Context and Realm. No additional read runs for the lead.
+the exact related Subject with the current Context and Realm. No additional read runs for the lead.
 
 Only a released Type admits a music-context identity. Forward properties must be admitted on that Type; inverse
 properties must be admitted on a released source Type and target the current identity. Relationship labels, direction,
@@ -20,8 +20,7 @@ and unsupported coordinate strings never become invented values or links. No map
 provider mapping is added.
 
 Decision: previous navigation evicts the oldest address first at eight addresses; Start explicitly reads the selected
-stream again. Related Subjects open in a same-locale new tab; a keyboard return within 30 seconds restores the source
-link only after the window lost focus and while the exact accepted reading and focus origin remain current.
+stream again. Related Subjects open in the same tab with a localized return to the source Subject.
 
 ## Cost
 
@@ -30,8 +29,7 @@ Release reads, and at most one native relation or links page: at most four addit
 or writes. The Subject response is limited to 2 MiB. A Release keeps the existing 1,024-Type and 4,096-property bounds;
 at most 64 relation streams are accepted. Each native page has at most 20 rows, each at most 128 KiB serialized UTF-8
 JSON, and at most 2,686,976 total bytes. Opaque cursors are at most 4,096 UTF-16 units and an immediate repeat is
-unavailable. The reader retains one accepted page, up to eight accepted navigation addresses, one pending address and one keyboard
-origin. No historical response bodies are retained. Previous reads the original opaque address and session, with no
+unavailable. The reader retains one accepted page, up to eight accepted navigation addresses, one pending address. No historical response bodies are retained. Previous reads the original opaque address and session, with no
 calculated offsets. After oldest-first eviction, Previous stops at the earliest retained address. First page discards that
 trail on success. Stream selection discards the old cursor and trail immediately, reads that stream's start, and shows
 any retained response explicitly as the last accepted reading. Only dependency-unavailable permits that retained page;

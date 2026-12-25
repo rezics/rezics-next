@@ -193,7 +193,7 @@ test('current Person credit returns from work, Character and Sources with exact 
     for (const target of targets) {
       expect(new URL(target.href).searchParams.get('via')).toBe(origin);
       expect(new URL(target.href).searchParams.get('realm')).toBe(visit.realm!);
-      expect(target.target).toBe('_blank');
+      expect(target.target).toBe('');
       expect(target.hash).toBe(target.pathname.split('/')[3] === relationActor ? '#person-biography' : '');
     }
     await act(async () => {
@@ -206,7 +206,9 @@ test('current Person credit returns from work, Character and Sources with exact 
     await act(async () => inspect(fixture.sibling.id).click());
     expect(window.document.querySelector('[role="dialog"]')?.textContent).toContain('The narrator');
     expect(window.document.querySelector('[role="dialog"]')?.textContent).not.toContain('The traveler');
-    const personLink = window.document.querySelector<HTMLAnchorElement>('[role="dialog"] a[href$="#person-biography"]')!;
+    const personLink = window.document.querySelector<HTMLAnchorElement>(
+      '[role="dialog"] a[href$="#person-biography"]',
+    )!;
     const personHref = personLink.getAttribute('href')!;
     const secondOrigin = new URL(personLink.href).searchParams.get('via')!;
     expect(creditReturn(new URL(secondOrigin, 'https://site.test').hash)).toMatchObject({

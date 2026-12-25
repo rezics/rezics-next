@@ -22,7 +22,7 @@ import {
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
 import { subjectHref } from '../../subject/subject-href';
-import { CatalogueTargetLink } from '../pages/catalogue-list-context/secondary';
+import { PlainLink } from '../pages/shared';
 import { publicationHref } from './definition-publication/model';
 import { unitSymbols } from './statement-editor';
 import { DefinitionMeaning as Meaning } from './definition-meaning';
@@ -588,7 +588,7 @@ function GuideFields({
               <ContentItemFrame as="div" className="min-w-0 rounded-none bg-transparent py-1">
                 {release.properties[id] ? (
                   <ContentItemTitleLink
-                    as={CatalogueTargetLink}
+                    as={PlainLink}
                     className="flex min-h-11 w-full min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-md px-3 py-2 text-sm font-medium text-primary before:inset-0 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                     href={definitionGuideHref(locale, { ...address, property: id })}
                   >

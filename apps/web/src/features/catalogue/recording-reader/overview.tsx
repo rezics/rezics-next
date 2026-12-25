@@ -1,4 +1,5 @@
-import type { SelectedContext } from '@rezics/composition';
+import { MusicPlayback } from '../music-playback';
+import { pickText, type SelectedContext } from '@rezics/composition';
 import type { SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { loadRecordingRelease } from './actions';
@@ -38,21 +39,31 @@ export function RecordingOverview({
   });
   const release: Release | undefined = episode.release;
 
+  const title = pickText(publicRead.subject.labels, locale).text;
   return (
-    <RecordingReader
-      visit={episode.visit}
-      read={publicRead}
-      {...(release ? { release } : {})}
-      locale={locale}
-      {...(context ? { context } : {})}
-      {...(returnTo ? { returnTo } : {})}
-      {...(currentHref ? { currentHref } : {})}
-      retryAvailable={episode.retryAvailable}
-      retrying={episode.retrying}
-      onRetry={episode.retry}
-      scope={episode.generation}
-      active={episode.active}
-      {...(link ? { link } : {})}
-    />
+    <>
+      {title && (episode.visit.state === 'ready' || episode.visit.state === 'empty') && (
+        <MusicPlayback
+          key={episode.generation}
+          locale={locale}
+          tracks={[{ recording: publicRead.subject.id, occurrence: publicRead.subject.id, title }]}
+        />
+      )}
+      <RecordingReader
+        visit={episode.visit}
+        read={publicRead}
+        {...(release ? { release } : {})}
+        locale={locale}
+        {...(context ? { context } : {})}
+        {...(returnTo ? { returnTo } : {})}
+        {...(currentHref ? { currentHref } : {})}
+        retryAvailable={episode.retryAvailable}
+        retrying={episode.retrying}
+        onRetry={episode.retry}
+        scope={episode.generation}
+        active={episode.active}
+        {...(link ? { link } : {})}
+      />
+    </>
   );
 }

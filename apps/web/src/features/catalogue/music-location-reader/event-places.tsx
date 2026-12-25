@@ -1,12 +1,10 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ChevronDown, ExternalLink, MapPin } from 'lucide-react';
-import { m } from '../../../paraglide/messages.js';
+import { ChevronDown, MapPin } from 'lucide-react';
 import type { Reader } from '../../../subject/reader';
-import { subjectHref } from '../../../subject/subject-href';
 import type { SubjectPageData } from '../../pages/page-model';
 import { fieldLabel, pageText, type Related, type Subject } from '../../pages/shared';
 import { publicPublicationStatements } from '../../pages/subject-metadata';
-import { addressedMusicSubject } from '../music-navigation';
+import { musicLocationHref } from '../music-navigation';
 import { releaseUuid } from '../release-fidelity/model';
 import { musicEventLocation } from './model';
 
@@ -57,16 +55,18 @@ export function eventPlaces(
     return [
       <a
         key={id}
-        href={addressedMusicSubject(subjectHref({ id, label: title.text }, locale).href, subject.context, realm)}
-        target="_blank"
-        rel="noopener"
+        href={musicLocationHref(
+          { id, label: title.text },
+          { id: subject.id, label: pageText(subject.labels, locale).text },
+          locale,
+          subject.context,
+          realm,
+        )}
         className="ui-touch-target inline-flex max-w-full min-w-0 items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
-        aria-description={m.catalogue_context_new_tab({}, { locale: locale as never })}
       >
         <bdi lang={title.lang} className="min-w-0 wrap-anywhere">
           {title.text}
         </bdi>
-        <ExternalLink aria-hidden className="size-3 shrink-0" />
       </a>,
     ];
   });

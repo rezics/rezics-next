@@ -69,7 +69,17 @@ export type ProfileLibrary = {
 type EditionLinks = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['subjects']>['links']['get']>>['data']>;
 export const albumEditionProperty = 'schema:releaseOf';
 export const albumEditionLimit = 20;
-export type AlbumEditionAddress = { id: string; context: string; cursor?: string };
+export type AlbumEditionAddress = {
+  id: string;
+  context: string;
+  cursor?: string;
+  type?: 'schema:MusicComposition' | 'schema:MusicRecording';
+};
+export const musicBacklinks = {
+  'schema:MusicAlbum': albumEditionProperty,
+  'schema:MusicRecording': 'schema:track',
+  'schema:MusicComposition': 'schema:recordingOf',
+} as const;
 export type AlbumEditionRead =
   | { ok: false; reason: 'unavailable' | 'withheld' | 'invalid' }
   | {
@@ -142,7 +152,6 @@ export type MusicReaderVisit = {
   type: typeof albumType;
   grain: { text: string; lang: string | null };
   library: ProfileLibrary;
-  unpublished: { tracks: true; library: true };
   groups: ProfileGroup[];
   sources: ProfileSourceRecord[];
   bounds: ProfileBound[];
@@ -332,6 +341,9 @@ export function albumEditionsAdmitted(release: Pick<Release, 'types' | 'properti
 export function validAlbumEditionAddress(address: AlbumEditionAddress): boolean {
   return (
     !!address &&
+    (address.type === undefined ||
+      address.type === 'schema:MusicComposition' ||
+      address.type === 'schema:MusicRecording') &&
     albumUuid.test(address.id) &&
     albumUuid.test(address.context) &&
     (address.cursor === undefined ||
@@ -344,7 +356,7 @@ const editionFailure = (status: number): AlbumEditionRead => ({
   reason: [403, 404, 308].includes(status) ? 'withheld' : 'unavailable',
 });
 
-/** One 20-row inverse edition window. No target hydration, refill or provider calls. */
+/** One 20-row inverse music window, chosen from the admitted holder type. No target hydration, refill or provider calls. */
 export async function readAlbumEditions(
   client: KernelClient,
   definitions: GuideRelease | Promise<GuideRelease>,
@@ -357,19 +369,31 @@ export async function readAlbumEditions(
       client.subjects({ id: address.id }).get({ query: { context: address.context, language: locale } }),
       definitions,
     ]);
+    const type = address.type ?? albumType;
+    const property = musicBacklinks[type];
     if (current.status !== 200 || !current.data) return editionFailure(current.status);
     if (
       current.data.subject.id !== address.id ||
       current.data.subject.context !== address.context ||
-      current.data.subject.type !== albumType
+      current.data.subject.type !== type
     )
       return { ok: false, reason: 'withheld' };
-    const admitted = albumEditionsAdmitted(release);
+    const descriptor = release.properties[property];
+    const admitted =
+      type === albumType
+        ? albumEditionsAdmitted(release)
+        : !!release.types[type] &&
+          !!descriptor?.targets?.includes(type) &&
+          !!descriptor.relation?.inverse &&
+          descriptor.relation.inverse !== 'none' &&
+          (type === 'schema:MusicRecording' ? [albumType, 'schema:MusicRelease'] : ['schema:MusicRecording']).some(
+            (source) => release.types[source]?.properties.includes(property),
+          );
     if (address.cursor && !admitted) return { ok: false, reason: 'invalid' };
     if (!admitted) return { ok: true, admitted: false, rows: [], next: null, caughtUp: true };
     const response = await client.subjects({ id: address.id }).links.get({
       query: {
-        property: albumEditionProperty,
+        property,
         context: address.context,
         language: locale,
         limit: albumEditionLimit,
@@ -393,11 +417,11 @@ export async function readAlbumEditions(
         seen.has(key) ||
         !albumUuid.test(row.subject) ||
         !albumUuid.test(row.statement) ||
-        row.property !== albumEditionProperty ||
+        row.property !== property ||
         (row.summary && row.summary.id !== row.subject) ||
         (row.assertion &&
           (row.assertion.id !== row.statement ||
-            row.assertion.property.id !== albumEditionProperty ||
+            row.assertion.property.id !== property ||
             row.assertion.value.type !== 'value' ||
             row.assertion.value.content !== address.id))
       )
@@ -434,7 +458,6 @@ export function musicReaderVisit(input: {
   loading?: boolean;
 }): MusicReaderVisit {
   const library: ProfileLibrary = { admitted: false, states: [], copies: false, progress: false };
-  const unpublished = { tracks: true as const, library: true as const };
   const editions = input.editions;
   const bounds = [
     ...(input.bounds ?? []),
@@ -455,7 +478,6 @@ export function musicReaderVisit(input: {
       type: albumType,
       grain: { text: albumType, lang: null },
       library,
-      unpublished,
       groups: [],
       sources: [],
       bounds,
@@ -468,7 +490,6 @@ export function musicReaderVisit(input: {
       type: albumType,
       grain: { text: albumType, lang: null },
       library,
-      unpublished,
       groups: [],
       sources: [],
       bounds,
@@ -483,7 +504,6 @@ export function musicReaderVisit(input: {
       type: albumType,
       grain: { text: albumType, lang: null },
       library,
-      unpublished,
       groups: [],
       sources: publicRead ? profileSourceRecords(publicRead.subject) : [],
       bounds,
@@ -496,7 +516,6 @@ export function musicReaderVisit(input: {
       type: albumType,
       grain: pickText(release.types[albumType]?.labels ?? {}, input.locale),
       library,
-      unpublished,
       groups: [],
       sources: profileSourceRecords(publicRead.subject),
       bounds,
@@ -510,7 +529,6 @@ export function musicReaderVisit(input: {
       type: albumType,
       grain,
       library,
-      unpublished,
       groups: [],
       sources: [],
       bounds,
@@ -528,7 +546,6 @@ export function musicReaderVisit(input: {
     type: albumType,
     grain,
     library,
-    unpublished,
     groups,
     sources: profileSourceRecords(publicRead.subject),
     bounds,

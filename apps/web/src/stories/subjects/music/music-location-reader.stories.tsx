@@ -77,7 +77,7 @@ export const AdmittedPlace: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Venue for' }));
     const target = await canvas.findByRole('link', { name: /concert/i });
     await expect(target).toHaveAttribute('href', expect.stringContaining('/en/subjects/'));
-    await expect(target).toHaveAttribute('target', '_blank');
+    await expect(target).not.toHaveAttribute('target');
     await expect(canvas.getByRole('button', { name: 'Venue for' })).toBeVisible();
     await expect(canvas.getByText(/2024/)).toBeVisible();
   },

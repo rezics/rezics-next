@@ -1,4 +1,4 @@
-import { catalogueExamples } from './catalogue-showcase';
+import { catalogueExamples, catalogueSummary } from './catalogue-showcase';
 
 const source = 'https://north-quay.example/music/harbour-sessions';
 const {
@@ -22,8 +22,25 @@ const abstract = synopsis(
   81,
   'On a spring evening, Mina Kato wheeled an upright piano into the old ferry terminal. The Harbour Ensemble joined her at dusk. The ten pieces follow the tide from the first boats leaving the quay to the ferries coming home.\n\nA pair of microphones picked up the hall as well as the musicians. Listen for the ropes knocking against the masts in the space between the last two chords of Low Water.',
 );
+const composition = item(
+  70,
+  'schema:MusicComposition',
+  'Low Water',
+  [fact('schema:musicBy', id(10)), date('2021-03-24')],
+  'Mina Kato wrote this piece for solo piano before arranging it for the Harbour Ensemble.',
+);
+const tide = item(72, 'schema:MusicComposition', 'Tide tables', [fact('schema:musicBy', id(10))]);
+const early = item(71, 'schema:MusicRecording', 'Low Water · Piano solo', [
+  fact('schema:recordingOf', composition.id),
+  fact('schema:byArtist', id(10)),
+  date('2021-03-24'),
+  duration(215),
+]);
 const album = item(1, 'schema:MusicAlbum', 'Harbour Sessions', [
   ...contributors(),
+  fact('schema:byArtist', id(10)),
+  fact('schema:byArtist', id(11)),
+  ...Array.from({ length: 10 }, (_, index) => fact('schema:track', id(30 + index), [position(index + 1)])),
   date('2024-05-17'),
   fact('schema:inLanguage', 'ja'),
   ...tags(),
@@ -52,7 +69,7 @@ const recordings = [
       fact('schema:byArtist', id(10)),
       fact('schema:byArtist', id(11)),
       fact('schema:musicBy', id(10)),
-      fact('wdt:P361', album.id),
+      ...(index === 0 ? [fact('schema:recordingOf', composition.id)] : []),
       fact('schema:inLanguage', 'ja'),
       ...tags(),
     ],
@@ -72,6 +89,7 @@ const editions = ['Compact disc', 'Digital download', 'Vinyl'].map((format, inde
       fact('wdt:P437', id(20 + index)),
       fact('schema:recordLabel', id(12)),
       ...contributors(),
+      fact('schema:byArtist', id(10)),
       ...recordings.map((recording, i) => fact('schema:track', recording.id, [position(i + 1)])),
     ],
     'The full evening set, issued by North Quay Records.',
@@ -162,6 +180,8 @@ export const musicSubjects = {
   sparse,
   edition: editions[0]!,
   recording: recordings[0]!,
+  composition,
+  early,
   venue,
   event,
   festival,
@@ -169,6 +189,9 @@ export const musicSubjects = {
   instrument,
 };
 const items = [
+  composition,
+  tide,
+  early,
   album,
   reissue,
   ...pressings,
@@ -196,7 +219,32 @@ const items = [
   ...['Compact disc', 'Digital download', 'Vinyl'].map((label, i) => item(20 + i, 'skos:Concept', label)),
 ];
 
-export const musicIdentities = new Set(items.map((item) => item.id));
+const musicCover = (item: Parameters<typeof catalogueSummary>[0]): Parameters<typeof catalogueSummary>[1] =>
+  item === album || editions.includes(item) || recordings.includes(item)
+    ? {
+        media: id(80),
+        width: 640,
+        height: 640,
+        placeholder: { thumbhash: '', color: '#112e39' },
+        variants: [
+          { format: 'webp', width: 320 },
+          { format: 'webp', width: 640 },
+        ],
+        focalPoint: null,
+        credit: {
+          rightsHolder: 'REZICS music showcase',
+          license: 'CC0-1.0',
+          obligations: [],
+          via: { name: 'Original Harbour Sessions cover', url: source },
+        },
+      }
+    : null;
+export const musicPlaylists = {
+  playlist: [early, recordings[0]!, recordings[3]!, recordings[0]!].map((entry) =>
+    catalogueSummary(entry, musicCover(entry)),
+  ),
+  compositions: [composition, tide].map((entry) => catalogueSummary(entry, null)),
+};
 export const routes = catalogueRoutes({
   items,
   conversation: (subject, kind) =>
@@ -211,24 +259,5 @@ export const routes = catalogueRoutes({
             title: 'Which edition includes the notes from the concert?',
             body: 'I saw the handwritten programme at a show and would love a copy of the arrangements.',
           },
-  cover: (item) =>
-    item === album || editions.includes(item) || recordings.includes(item)
-      ? {
-          media: id(80),
-          width: 640,
-          height: 640,
-          placeholder: { thumbhash: '', color: '#112e39' },
-          variants: [
-            { format: 'webp', width: 320 },
-            { format: 'webp', width: 640 },
-          ],
-          focalPoint: null,
-          credit: {
-            rightsHolder: 'REZICS music showcase',
-            license: 'CC0-1.0',
-            obligations: [],
-            via: { name: 'Original Harbour Sessions cover', url: source },
-          },
-        }
-      : null,
+  cover: musicCover,
 });

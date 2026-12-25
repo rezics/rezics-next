@@ -1,3 +1,4 @@
+import { MusicPlayback, PlayRecording } from '../features/catalogue/music-playback';
 import { ResourceDetails } from '../resource-details';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CoverGrid } from '@rezics/ui/cover-card';
@@ -279,6 +280,25 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
 
   const titleAt = (index: number) =>
     labels[index]?.text || (members[index]!.subject ? m.subject_value_unlabelled() : m.library_subject_unavailable());
+  const playlist =
+    pageReady &&
+    positions.some((index) => members[index]!.subject) &&
+    positions.every((index) => {
+      const { subject, resource } = members[index]!;
+      return (
+        !resource &&
+        (!subject || subject.type === 'schema:MusicComposition' || subject.type === 'schema:MusicRecording')
+      );
+    });
+  const tracks = playlist
+    ? positions.flatMap((index) => {
+        const { subject, id } = members[index]!;
+        const title = labels[index]?.text;
+        return id && title && subject?.type === 'schema:MusicRecording'
+          ? [{ recording: subject.id, occurrence: id, title }]
+          : [];
+      })
+    : [];
   const items = positions.map((index) => {
     const member = members[index]!;
     const subject = member.subject;
@@ -358,6 +378,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         }
         evidence={
           <>
+            {member.id && <PlayRecording occurrence={member.id} />}
             {savedItem && savedItem.id === member.id ? (
               <div className="flex flex-wrap items-center gap-x-3 text-sm font-medium">
                 <span role="status" className="inline-flex items-center gap-1">
@@ -583,35 +604,40 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
           )}
         </div>
       ) : null}
-      {visibleMemberCount === 0 ? null : layout === 'grid' ? (
-        <div
-          role="list"
-          className="min-w-0"
-          data-collection-members
-          data-collection-layout={layout}
-          onClickCapture={onReadNavigate}
-        >
-          <CoverGrid
-            ratio={collectionMemberRatio(
-              presentationKind ? { type: presentationKind } : null,
-              typeRatios,
-              listPresentations,
-            )}
+      {playlist && !exactOccurrence && (
+        <h2 className="text-xl font-semibold">{m.music_playback_playlist({}, { locale: locale as never })}</h2>
+      )}
+      <MusicPlayback source={returnSource ?? members} locale={locale} tracks={tracks}>
+        {visibleMemberCount === 0 ? null : layout === 'grid' ? (
+          <div
+            role="list"
+            className="min-w-0"
+            data-collection-members
+            data-collection-layout={layout}
+            onClickCapture={onReadNavigate}
+          >
+            <CoverGrid
+              ratio={collectionMemberRatio(
+                presentationKind ? { type: presentationKind } : null,
+                typeRatios,
+                listPresentations,
+              )}
+            >
+              {items}
+            </CoverGrid>
+          </div>
+        ) : (
+          <ul
+            className="min-w-0 divide-y divide-border [&_[data-slot=list-row]]:max-w-none [&_[data-slot=member-list-row-cover]]:max-w-[28vw] sm:[&_[data-slot=member-list-row-cover]]:max-w-none"
+            data-collection-members
+            data-collection-layout={layout}
+            onClickCapture={onReadNavigate}
           >
             {items}
-          </CoverGrid>
-        </div>
-      ) : (
-        <ul
-          className="min-w-0 divide-y divide-border [&_[data-slot=list-row]]:max-w-none [&_[data-slot=member-list-row-cover]]:max-w-[28vw] sm:[&_[data-slot=member-list-row-cover]]:max-w-none"
-          data-collection-members
-          data-collection-layout={layout}
-          onClickCapture={onReadNavigate}
-        >
-          {items}
-        </ul>
-      )}
-      {!selected && <div id={detailId} hidden />}
+          </ul>
+        )}
+        {!selected && <div id={detailId} hidden />}
+      </MusicPlayback>
     </section>
   );
 }

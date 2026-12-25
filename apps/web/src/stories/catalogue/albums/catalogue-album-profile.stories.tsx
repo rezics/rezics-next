@@ -592,8 +592,7 @@ function editionWindowStory(sparseRetry = false): Story {
         await userEvent.keyboard('{Enter}');
       }
       const destination = await editions.findByRole('link', { name: 'Digital edition' });
-      await expect(destination).toHaveAttribute('target', '_blank');
-      await expect(editions.getByText(m.album_tracks_return())).toBeVisible();
+      await expect(destination).not.toHaveAttribute('target');
       await expect(editions.getByText(m.album_tracks_current())).toBeVisible();
       await expect(next).toBeDisabled();
       await expect(section.querySelector('h2, h3')).toHaveFocus();

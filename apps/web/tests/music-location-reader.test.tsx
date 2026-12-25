@@ -118,7 +118,7 @@ test('sparse, unsupported, hidden and retired observations never invent destinat
   expect(retired).toEqual({ ok: false, reason: 'stale' });
 });
 
-test('exact disclosed destinations open in the route locale and return focus to their source relation', async () => {
+test('exact disclosed destinations open in the route locale with a return to the source Subject', async () => {
   const fixture = musicLocationExample('admitted-place');
   const initial = await fixture.read({ ...fixture.address, stream: 'in:schema:location' });
   if (!initial.ok) throw new Error('expected admitted venue relationship');
@@ -136,16 +136,10 @@ test('exact disclosed destinations open in the route locale and return focus to 
     const target = mounted.host.querySelector<HTMLAnchorElement>(`a[href*="${musicEventId}"]`);
     expect(target).not.toBeNull();
     expect(target?.href).toContain('/en/subjects/');
-    expect(target?.target).toBe('_blank');
-    expect(target?.rel).toBe('noopener');
+    expect(target?.target).toBe('');
+    expect(new URL(target!.href).searchParams.get('via')).toContain(fixture.address.id);
     expect(mounted.host.textContent).toContain('Venue for');
     expect(mounted.host.textContent).toContain('2024');
-    target!.focus();
-    target!.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-    window.dispatchEvent(new Event('blur'));
-    target!.blur();
-    window.dispatchEvent(new Event('focus'));
-    expect(document.activeElement).toBe(target);
   } finally {
     await mounted.close();
   }
@@ -249,7 +243,7 @@ test('bounded native reads preserve withheld forward rows, original occurrence i
       transport: fixture.read,
       initial: page,
     });
-    expect(mounted.host.querySelector('a[target="_blank"]')).toBeNull();
+    expect(mounted.host.querySelector('a[data-occurrence]')).toBeNull();
     expect(mounted.host.querySelector('[data-slot="music-location-row"]')).not.toBeNull();
   } finally {
     await mounted.close();
@@ -313,7 +307,7 @@ test('time qualifiers retain signed native evidence for supported, unsupported, 
     expect(mounted.host.textContent).toContain('"precision": 9');
     expect(mounted.host.textContent).toContain('"before": 1');
     expect(mounted.host.textContent).toContain('"after": 2');
-    expect(mounted.host.querySelector('a[target="_blank"]')).not.toBeNull();
+    expect(mounted.host.querySelector('a[data-occurrence]')).not.toBeNull();
   } finally {
     await mounted.close();
   }

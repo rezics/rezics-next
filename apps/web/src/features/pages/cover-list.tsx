@@ -30,11 +30,11 @@ import { QualifiedCredit } from './qualified-credit';
 import { SpoilerBlur } from '@rezics/ui/spoiler-blur';
 import { m } from '../../paraglide/messages.js';
 import type { LinkProps } from './shared';
-import { CatalogueSecondary, CatalogueTargetLink } from './catalogue-list-context/secondary';
+import { CatalogueSecondary } from './catalogue-list-context/secondary';
 import { catalogueText, type CatalogueRowContext } from './catalogue-list-context/model';
 
 export function ExactEditionLink(props: LinkProps) {
-  return <a {...props} target="_blank" rel="noopener noreferrer" />;
+  return <a {...props} />;
 }
 
 export function isExactEdition(item: Item, work?: string | null): boolean {
@@ -142,12 +142,7 @@ export function ItemCard({
     creditVisit && item.credit
       ? {
           ...value,
-          link: (props: LinkProps) =>
-            item.label.text.trim().length > 0 ? (
-              <a {...props} href={creditHref(props.href)} target="_blank" rel="noopener noreferrer" />
-            ) : (
-              <value.link {...props} href={creditHref(props.href)} />
-            ),
+          link: (props: LinkProps) => <value.link {...props} href={creditHref(props.href)} />,
         }
       : value;
   const exactEdition = openExactEdition && isExactEdition(item, value.subject);
@@ -169,7 +164,6 @@ export function ItemCard({
         creditRole={creditRole}
         linkLabel={creditLinkLabel}
         value={creditValue}
-        openInNewTab={exactEdition || (!!inspect && item.label.text.trim().length > 0)}
         inspection={
           !preview && inspect ? (
             <div hidden={!showSources}>
@@ -250,7 +244,7 @@ export function ItemCard({
       </ContentItemFrame>
     ) : (
       <CoverCard
-        link={link ?? (catalogue ? (props) => <CatalogueTargetLink {...props} locale={value.locale} /> : TitleLink)}
+        link={TitleLink}
         {...(!preview && (!catalogue || catalogue.context.target) ? { href } : {})}
         title={title}
         {...(item.label.lang ? { titleLang: item.label.lang } : {})}
