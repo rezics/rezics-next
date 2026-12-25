@@ -133,18 +133,19 @@ export const ReviewInvitation: Story = {
 };
 
 export const MemberReadback: Story = {
-  parameters: { __id: 'pages-library-books--member-readback' },
-  name: 'Saved rating and reading status',
+  name: 'Edit a saved rating',
   render: () => <BookStory />,
   play: async (context) => {
     await bookReady(context);
-    const canvas = within(context.canvasElement);
-    const shelf = await openBookShelf(context);
-    await expectSelectValue(shelf.state, recordedBookState(1)!);
-    await shelf.close();
     const saved = bookRatingText(8.5, getLocale());
-    await expect(await coverActions(context).findByText(saved)).toBeVisible();
-    await expect(canvas.getAllByText(saved)).toHaveLength(1);
+    await coverActions(context).findByText(saved);
+    const { editor } = await openRating(context);
+    await waitFor(() => expect(editor.getByText(saved)).toBeVisible());
+    await waitFor(() =>
+      expect(editor.getByRole('combobox', { name: m.rating_visibility() })).toHaveTextContent(
+        m.library_visibility_private(),
+      ),
+    );
   },
 };
 
@@ -185,7 +186,6 @@ export const NoReviewMatches: Story = {
 };
 
 export const PermissionLimited: Story = {
-  parameters: { __id: 'pages-library-books--permission-limited' },
   name: 'Member with limited contribution permission',
   render: () => <BookStory state="limited" />,
   play: async (context) => {
@@ -199,7 +199,6 @@ export const PermissionLimited: Story = {
 
 export const RateBook: Story = {
   name: 'Interaction · save, edit and clear a personal rating',
-  parameters: { __id: 'book-works-dream-of-the-red-chamber--rate-book' },
   tags: ['!dev', 'interaction'],
   render: () => <ClassicBookStory />,
   play: async (context) => {
@@ -233,7 +232,6 @@ export const RateBook: Story = {
 };
 
 export const PublicRatingRetry: Story = {
-  parameters: { __id: 'pages-library-books--public-rating-retry' },
   name: 'Interaction · recover the public score alongside a saved rating',
   render: () => <BookStory state="rating-retry" />,
   tags: ['!dev', 'interaction'],
@@ -260,7 +258,6 @@ export const PublicRatingRetry: Story = {
 };
 
 export const CommunityReviewDisclosure: Story = {
-  parameters: { __id: 'pages-library-books--community-review-disclosure' },
   name: 'Interaction · read the rest of a community review',
   tags: ['!dev', 'interaction'],
   render: () => <BookStory />,
@@ -298,7 +295,6 @@ export const CommunityReviewDisclosure: Story = {
 };
 
 export const CommunityReviewSearch: Story = {
-  parameters: { __id: 'pages-library-books--community-review-search' },
   name: 'Interaction · search published reviews',
   tags: ['!dev', 'interaction'],
   render: () => <BookStory />,
@@ -329,7 +325,6 @@ export const CommunityReviewSearch: Story = {
 };
 
 export const CommunityReviewFilter: Story = {
-  parameters: { __id: 'pages-library-books--community-review-filter' },
   name: 'Interaction · filter by a published rating criterion',
   tags: ['!dev', 'interaction'],
   render: () => <BookStory view="reviews" />,
@@ -361,7 +356,6 @@ export const CommunityReviewFilter: Story = {
 };
 
 export const SignedOutNavigationInteraction: Story = {
-  parameters: { __id: 'pages-library-books--signed-out-navigation-interaction' },
   name: 'Interaction · signed-out reviews and return',
   render: () => <BookStory member={false} />,
   tags: ['!dev', 'interaction'],
@@ -435,7 +429,6 @@ export const SummaryReturnInteraction: Story = {
 };
 
 export const ReviewReturnInteraction: Story = {
-  parameters: { __id: 'pages-library-books--review-return-interaction' },
   name: 'Interaction · review continuation, reader and return',
   render: () => <BookStory view="reviews" />,
   tags: ['!dev', 'interaction'],
@@ -450,11 +443,19 @@ export const ReviewReturnInteraction: Story = {
     await waitFor(() => expect(canvas.getByRole('link', { name: 'Every borrowed day has a cost' })).toHaveFocus());
     await visit(context, 'overview');
     await bookReady(context);
+    const band = () => context.canvasElement.querySelector<HTMLAnchorElement>('[data-star-band="10"]');
+    await waitFor(() => expect(band()).toBeVisible());
+    band()!.focus();
+    await userEvent.keyboard('{Enter}');
+    await atView(context, 'reviews');
+    await waitFor(() => expect(band()).toHaveAttribute('aria-current', 'true'));
+    await historyTo(context, 'back', 'overview');
+    await bookReady(context);
+    await waitFor(() => expect(band()).toHaveFocus());
   },
 };
 
 export const PermissionLimitedInteraction: Story = {
-  parameters: { __id: 'pages-library-books--permission-limited-interaction' },
   name: 'Interaction · denied rating and saved readback',
   render: () => <BookStory state="limited" />,
   tags: ['!dev', 'interaction'],
@@ -478,13 +479,16 @@ export const PermissionLimitedInteraction: Story = {
   },
 };
 export const MemberReadbackInteraction: Story = {
-  parameters: { __id: 'pages-library-books--member-readback-interaction' },
   name: 'Interaction · library and rating writes read back',
   render: () => <BookStory />,
   tags: ['!dev', 'interaction'],
   play: async (context) => {
     await bookReady(context);
+    const saved = bookRatingText(8.5, getLocale());
+    await expect(await coverActions(context).findByText(saved)).toBeVisible();
+    await expect(within(context.canvasElement).getAllByText(saved)).toHaveLength(1);
     const shelf = await openBookShelf(context);
+    await expectSelectValue(shelf.state, recordedBookState(1)!);
     await chooseSelectValue(shelf.state, recordedBookState(2)!);
     await waitFor(() =>
       expectSelectValue(

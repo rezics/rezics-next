@@ -7540,7 +7540,6 @@
   "library_copy_filter_unavailable": "Historical explanation unavailable",
   "library_copy_filter_unsupported": "Historical explanation unsupported",
   "library_copy_filtered_empty": "You have no copies of this item.",
-  "library_copy_filtered_heading": "Your copies of {title}",
   "library_copy_filters_active": "Active copy filters",
   "library_copy_find_id": "Find by copy ID",
   "library_copy_heading": "Copies",

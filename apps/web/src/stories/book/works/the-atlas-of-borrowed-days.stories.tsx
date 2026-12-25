@@ -38,7 +38,7 @@ import { pageReady } from '../../page';
 import { selectSharedOption } from '../../support/shared-select-interaction';
 
 const meta = {
-  title: 'Book/Works/Editions and Translations',
+  title: 'Book/Works/The Atlas of Borrowed Days',
   id: 'pages-library-books',
   parameters: {
     layout: 'fullscreen',
@@ -66,6 +66,7 @@ function viaAddress(destination: URL) {
 }
 
 export const Home: Story = {
+  name: 'Book overview',
   parameters: {
     reportPreview: true,
     docs: { description: { story: 'Reviewer totals and following are local Storybook samples.' } },
@@ -309,6 +310,7 @@ export const CreditsAndReviewActions: Story = {
   },
 };
 export const Editions: Story = {
+  name: 'Editions and translations',
   render: () => <BookStory view="editions" />,
   play: async (context) => {
     await atView(context, 'editions');

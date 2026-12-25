@@ -331,10 +331,8 @@ test('Complete Manga correction groups and deliberate submission family retains 
       const reference = header.querySelector('[data-slot="resource-details"] button')!;
       expect(identity.compareDocumentPosition(reference) & 4).toBeTruthy();
       const details = await openResourceDetails(header, m.specialist_identity_reference());
-      expect([...details.querySelectorAll('code')].map((node) => node.textContent)).toEqual([
-        mangaVolumeId,
-        'schema:PublicationVolume',
-      ]);
+      expect(details.textContent).toContain(mangaVolumeId);
+      expect(details.textContent).toContain('schema:PublicationVolume');
       await closeResourceDetails(details);
       expect(mount.querySelector('a a, a button')).toBeNull();
     }

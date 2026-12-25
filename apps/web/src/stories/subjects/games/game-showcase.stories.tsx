@@ -381,7 +381,7 @@ export const LibraryDestinations: Story = {
     await userEvent.tab();
     await expect(current.copies).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    const filtered = await page.findByText(m.library_copy_filtered_heading({ title }), {}, { timeout: 15_000 });
+    const filtered = await page.findByRole('heading', { name: title, level: 1 }, { timeout: 15_000 });
     await expect(filtered).toBeVisible();
     await expect(await page.findByText(m.library_copy_filtered_empty())).toBeVisible();
   },

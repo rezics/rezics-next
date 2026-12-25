@@ -324,6 +324,7 @@ function ReviewRatings({
   const distribution =
     question && figure ? (
       <WorkRatingDistribution
+        onOverview={onOverview}
         question={question}
         figure={figure}
         headline={headline}

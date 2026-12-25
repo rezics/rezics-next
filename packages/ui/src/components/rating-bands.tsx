@@ -1,10 +1,11 @@
-import type { CSSProperties, MouseEventHandler } from 'react';
+import type { CSSProperties, MouseEventHandler, Ref } from 'react';
 import { cn } from '../utils.ts';
 
 export type RatingBand = { min: number; max: number; count: number };
 
 /** The caller admits the population and assigns each vote to exactly one displayed range. */
 export function RatingBands({
+  ref,
   bands,
   label,
   countLabel,
@@ -14,6 +15,7 @@ export function RatingBands({
   className,
   linkFor,
 }: {
+  ref?: Ref<HTMLElement> | undefined;
   bands: readonly RatingBand[];
   label: string;
   countLabel: string;
@@ -43,7 +45,7 @@ export function RatingBands({
   const compact = !!linkFor && bands.length === 10;
   const peak = Math.max(1, ...bands.map(({ count }) => count));
   return (
-    <figure aria-label={label} data-slot={slot} className={cn('@container/chart m-0 min-w-0', className)}>
+    <figure ref={ref} aria-label={label} data-slot={slot} className={cn('@container/chart m-0 min-w-0', className)}>
       {linkFor && actionLabel && <figcaption className="mb-1 text-sm font-medium">{actionLabel}</figcaption>}
       <ol
         className={cn(
@@ -79,7 +81,7 @@ export function RatingBands({
                   compact && '@[18rem]/chart:text-center',
                 )}
               >
-                <span className="sr-only">{countLabel} </span>
+                {(!link || !actionLabel) && <span className="sr-only">{countLabel} </span>}
                 {number.format(band.count)}
                 <span className={cn('text-xs @xl/chart:block', compact && '@[18rem]/chart:block')}>
                   {' '}
@@ -96,11 +98,6 @@ export function RatingBands({
                 <a
                   href={link.href}
                   onClick={link.onClick}
-                  aria-label={
-                    actionLabel
-                      ? `${actionLabel} · ${range} · ${countLabel} ${number.format(band.count)} (${share(band.count)})`
-                      : undefined
-                  }
                   aria-current={link.active || undefined}
                   data-star-band={link.band}
                   className={cn(
@@ -111,6 +108,7 @@ export function RatingBands({
                   )}
                 >
                   {content}
+                  {actionLabel && <span className="sr-only">{actionLabel}</span>}
                 </a>
               ) : (
                 <div className={grid}>{content}</div>

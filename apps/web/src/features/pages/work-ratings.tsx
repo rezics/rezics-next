@@ -301,6 +301,7 @@ export function WorkRatings({
             </div>
             {activeQuestion && figure && (
               <WorkRatingDistribution
+                onOverview
                 starFilter={
                   reviewsHref && activeQuestion.id === QUESTION
                     ? {

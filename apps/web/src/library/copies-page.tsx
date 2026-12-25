@@ -1614,7 +1614,8 @@ function LoadedCopiesPage({
   const selectedSubject = page.selectedSubject?.id === page.subjectId ? (page.selectedSubject ?? null) : null;
   const filteredLabel =
     selectedSubject?.label ?? page.copies.find((copy) => copy.subject?.id === page.subjectId)?.subject?.label;
-  const filteredTitle = filteredLabel ? displayLibraryTitle(filteredLabel, locale()).text : undefined;
+  const filteredName = filteredLabel ? displayLibraryTitle(filteredLabel, locale()) : undefined;
+  const filteredTitle = filteredName?.text;
   const predicateFilters = [
     ...(page.platformId ? [m.library_copy_platform() + ' · ' + (page.platformLabel ?? page.platformId)] : []),
     ...(page.kind ? [`${m.library_copy_kind()}: ${page.kind}`] : []),
@@ -1658,14 +1659,20 @@ function LoadedCopiesPage({
             </div>
           )}
           <div className="min-w-0 space-y-1">
-            {selectedSubject?.typeLabel && <p className="text-sm text-muted-foreground">{selectedSubject.typeLabel}</p>}
+            {page.subjectId && filteredTitle && (
+              <p className="text-sm text-muted-foreground">
+                {m.library_copy_heading()}
+                {selectedSubject?.typeLabel && <> · {selectedSubject.typeLabel}</>}
+              </p>
+            )}
             <PageHeading id="copies-inventory-heading" tabIndex={-1}>
               {page.subjectId && filteredTitle ? (
                 <a
+                  lang={filteredName?.lang}
                   className="hover:underline underline-offset-4"
                   href={subjectHref({ id: page.subjectId, label: filteredTitle }, locale()).href}
                 >
-                  {m.library_copy_filtered_heading({ title: filteredTitle })}
+                  {filteredTitle}
                 </a>
               ) : (
                 m.library_copy_heading()

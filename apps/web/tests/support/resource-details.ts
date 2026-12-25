@@ -5,7 +5,7 @@ export async function openResourceDetails(root: Element, label: string) {
   const control = Array.from(root.querySelectorAll('[data-slot="resource-details"]')).find(
     (entry) => entry.getAttribute('data-details-label') === label,
   );
-  if (!control) throw new Error(`Missing resource menu for ${label}`);
+  if (!control) throw new Error(`Missing resource details for ${label}`);
   return openPostPanel(control, label);
 }
 

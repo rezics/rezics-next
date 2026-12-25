@@ -295,7 +295,7 @@ test(
     const { page, origin } = await open(path, await signIn(path));
     try {
       const main = page.locator('main');
-      await main.getByText('Your copies of Zebra story', { exact: true }).waitFor();
+      await main.getByRole('heading', { name: 'Zebra story', level: 1 }).waitFor();
       const all = main.locator('a').filter({ hasText: /^All copies$/ });
       expect(await all.getAttribute('href')).toBe('/en/library/copies');
       await all.click();
@@ -311,8 +311,10 @@ test(
         await page.goto(`${origin}/en/library/copies?subjectId=${subjectId}`, { waitUntil: 'networkidle' });
         await all.waitFor();
         expect(await main.locator(copyRows).count()).toBe(0);
-        expect(await main.innerText()).toContain('Your copies of this edition');
-        expect(await main.innerText()).toContain('You have no copies of this edition.');
+        await main
+          .getByRole('heading', { name: subjectId === unownedEdition ? 'Unowned story' : 'Copies', level: 1 })
+          .waitFor();
+        expect(await main.innerText()).toContain('You have no copies of this item.');
         if (subjectId === unownedEdition) {
           await main.getByRole('button', { name: 'Add a copy', exact: true }).click();
           expect(await editor.locator('input[name="subjectId"]').inputValue()).toBe(subjectId);

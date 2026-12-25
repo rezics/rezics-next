@@ -20,7 +20,7 @@ const openingTail = /The household looks different when the poems lead the way/;
 const reviewActions = ['content_favorite.states', 'content_favorite.save', 'content_favorite.remove'];
 
 const meta = {
-  title: 'Book/Works/Complete Book Overview',
+  title: 'Book/Works/Dream of the Red Chamber',
   id: 'book-works-dream-of-the-red-chamber',
   parameters: {
     layout: 'fullscreen',
@@ -36,9 +36,35 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const SignedOut: Story = {
+  name: 'Book',
+  render: () => <ClassicBookStory member={false} />,
+  play: async (context) => {
+    await classicBookReady(false)(context);
+    const canvas = within(context.canvasElement);
+    const start = await canvas.findByRole('link', { name: m.book_subject_read() });
+    await expect(start).toHaveAttribute('href', expect.stringContaining(catalogueStressId(220201)));
+    const invitation = within(await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() }));
+    const rate = await canvas.findByRole('link', { name: m.subject_book_rate_label(), exact: true });
+    const ratingLogin = new URL(rate.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(ratingLogin.pathname).toBe('/auth/sign-in');
+    await expect(ratingLogin.searchParams.get('return_to')).toContain(classicBook(frontPageClassic).id);
+    const link = await invitation.findByRole('link', { name: m.subject_book_review_write(), exact: true });
+    const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(signIn.pathname).toBe('/auth/sign-in');
+    const composer = new URL(signIn.searchParams.get('return_to')!, signIn);
+    const id = classicBook(frontPageClassic).id;
+    await expect(composer.pathname).toBe(`/${getLocale()}/subjects/${id}/publish/${PAGE_GLOBAL_CONTEXT}/review`);
+    const reviews = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
+    const origin = new URL(composer.searchParams.get('returnTo')!, composer);
+    await expect(origin.hash).toBe(`#${reviews.id}`);
+    await expect(reviews.querySelector('[data-slot=community-entry]')).toBeNull();
+  },
+};
+
 export const Home: Story = {
+  name: 'Continue reading',
   parameters: {
-    __id: 'pages-library-books--rich-member',
     admitted: ['personal_library', 'collections', ...reviewActions],
   },
   render: () => <ClassicBookStory />,
@@ -487,26 +513,34 @@ export const ReadCommunityQuotation: Story = {
 };
 
 export const Contents: Story = {
-  parameters: { __id: 'pages-library-books--contents' },
   render: () => <ClassicBookStory view="contents" />,
   play: async (context) => {
     await atView(context, 'contents');
     const outline = context.canvasElement.querySelector<HTMLElement>('[data-slot="literary-window"]')!;
     await expect(outline).toBeVisible();
     await expect(outline.querySelectorAll('li[data-statement-id]')).toHaveLength(8);
+  },
+};
+
+export const ExpandContents: Story = {
+  name: 'Interaction · expand and collapse the chapter list',
+  tags: ['!dev', 'interaction'],
+  render: () => <ClassicBookStory view="contents" />,
+  play: async (context) => {
+    await atView(context, 'contents');
+    const outline = context.canvasElement.querySelector<HTMLElement>('[data-slot="literary-window"]')!;
     await revealRows(outline, 16);
     await revealRows(outline, 8, true);
   },
 };
 
 export const Characters: Story = {
-  parameters: { __id: 'pages-library-books--characters' },
   render: () => <ClassicBookStory view="characters" />,
   play: (context) => atView(context, 'characters'),
 };
 
 export const Reviews: Story = {
-  parameters: { __id: 'pages-library-books--reviews' },
+  name: 'Book reviews',
   render: () => <ClassicBookStory view="reviews" />,
   play: async (context) => {
     await atView(context, 'reviews');
@@ -526,33 +560,6 @@ export const Reviews: Story = {
       'href',
       expect.stringContaining('cursor='),
     );
-  },
-};
-
-export const SignedOut: Story = {
-  name: 'Guest',
-  parameters: { __id: 'pages-library-books--rich-signed-out' },
-  render: () => <ClassicBookStory member={false} />,
-  play: async (context) => {
-    await classicBookReady(false)(context);
-    const canvas = within(context.canvasElement);
-    const start = await canvas.findByRole('link', { name: m.book_subject_read() });
-    await expect(start).toHaveAttribute('href', expect.stringContaining(catalogueStressId(220201)));
-    const invitation = within(await canvas.findByRole('region', { name: m.subject_book_ratings_authoring() }));
-    const rate = await canvas.findByRole('link', { name: m.subject_book_rate_label(), exact: true });
-    const ratingLogin = new URL(rate.getAttribute('href')!, 'https://rezics.invalid');
-    await expect(ratingLogin.pathname).toBe('/auth/sign-in');
-    await expect(ratingLogin.searchParams.get('return_to')).toContain(classicBook(frontPageClassic).id);
-    const link = await invitation.findByRole('link', { name: m.subject_book_review_write(), exact: true });
-    const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
-    await expect(signIn.pathname).toBe('/auth/sign-in');
-    const composer = new URL(signIn.searchParams.get('return_to')!, signIn);
-    const id = classicBook(frontPageClassic).id;
-    await expect(composer.pathname).toBe(`/${getLocale()}/subjects/${id}/publish/${PAGE_GLOBAL_CONTEXT}/review`);
-    const reviews = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
-    const origin = new URL(composer.searchParams.get('returnTo')!, composer);
-    await expect(origin.hash).toBe(`#${reviews.id}`);
-    await expect(reviews.querySelector('[data-slot=community-entry]')).toBeNull();
   },
 };
 

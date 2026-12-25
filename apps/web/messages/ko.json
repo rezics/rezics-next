@@ -7540,7 +7540,6 @@
   "library_copy_filter_unavailable": "과거 설명 확인 불가",
   "library_copy_filter_unsupported": "과거 설명 미지원",
   "library_copy_filtered_empty": "이 항목의 소장본이 없습니다.",
-  "library_copy_filtered_heading": "{title}의 내 복본",
   "library_copy_filters_active": "활성 복본 필터",
   "library_copy_find_id": "소장본 ID로 찾기",
   "library_copy_heading": "복본",

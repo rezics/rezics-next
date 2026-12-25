@@ -1,5 +1,7 @@
 import { BOOK_REVIEW_STAR_BANDS, bookReviewStarBand, type BookReviewStarBand } from '@rezics/composition';
-import type { MouseEventHandler } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { useLayoutEffect, useRef, type MouseEventHandler } from 'react';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 import { RatingBands } from '@rezics/ui/rating-bands';
 import { m } from '../../paraglide/messages.js';
 import {
@@ -71,6 +73,7 @@ export function WorkRatingDistribution({
   headline,
   locale,
   starFilter,
+  onOverview,
 }: {
   question: RatingQuestion;
   figure: Figure;
@@ -78,12 +81,27 @@ export function WorkRatingDistribution({
   headline?: PublicFigure | undefined;
   locale: string;
   starFilter?: BookReviewStarFilter | undefined;
+  onOverview?: boolean | undefined;
 }) {
+  const router = useRouter({ warn: false });
+  const chart = useRef<HTMLElement>(null);
   const bands = workRatingBands(question, figure, population, headline);
+  const linked =
+    !!onOverview && !!starFilter && question.id === QUESTION && bands?.length === BOOK_REVIEW_STAR_BANDS.length;
+  useLayoutEffect(() => {
+    const group = chart.current;
+    if (!linked || !router || !group) return;
+    restoreHistoryReturnFocus(router, 'work-rating-band', group, population, (href) =>
+      Array.from(group.querySelectorAll<HTMLAnchorElement>('a[data-star-band]')).find(
+        (link) => link.getAttribute('href') === href,
+      ),
+    );
+  }, [router, population, linked]);
   if (!bands || (question.id === QUESTION && bands.length !== BOOK_REVIEW_STAR_BANDS.length)) return null;
   const options = { locale: locale as never };
   return (
     <RatingBands
+      ref={chart}
       key={population}
       bands={bands}
       locale={locale}
@@ -100,7 +118,13 @@ export function WorkRatingDistribution({
                 band,
                 href: starFilter.href(band),
                 active: starFilter.selected === band,
-                onClick: starFilter.onClick,
+                onClick: (event) => {
+                  const link = event.currentTarget;
+                  const key = link.getAttribute('href');
+                  if (onOverview && router && key)
+                    rememberHistoryReturnFocus(router, 'work-rating-band', event, population, { link, key });
+                  starFilter.onClick?.(event);
+                },
               };
             }
           : undefined

@@ -161,7 +161,6 @@ async function copiesPageBody(input: unknown, current: boolean): Promise<CopiesC
     };
   }
   if (page.signedIn && page.inventoryState !== 'forbidden') {
-    await nameSubjectTypes(page.copies.map((copy) => copy.subject));
     const release = await readRelease().catch(() => ({ types: {}, properties: {} }));
     page.copies = page.copies.map(({ nativeReadingContext, ...copy }) => ({
       ...copy,
@@ -173,12 +172,13 @@ async function copiesPageBody(input: unknown, current: boolean): Promise<CopiesC
     }));
     const pageSubject = page.subjectId
       ? (page.copies.find((copy) => copy.subject?.id === page.subjectId)?.subject ??
-        (await readCopySubjectSummary(page.subjectId, origin?.authorization ?? null)))
+        (await readCopySubjectSummary(page.subjectId, origin?.authorization ?? null, requested.locale)))
       : null;
-    if (pageSubject) await nameSubjectTypes([pageSubject]);
+    await nameSubjectTypes([pageSubject, ...page.copies.map((copy) => copy.subject)], requested.locale);
     if (page.platformId && !page.inventoryState)
       page.platformLabel =
-        page.copies[0]?.platformLabel ?? (await platformLabel(page.platformId, origin?.authorization));
+        page.copies[0]?.platformLabel ??
+        (await platformLabel(page.platformId, requested.locale, origin?.authorization));
     for (const copy of page.copies) {
       if (!copy.subject && pageSubject) copy.subject = pageSubject;
     }
@@ -219,7 +219,7 @@ async function copyDetailBody(input: unknown, current: boolean): Promise<CopyDet
   });
   const result = await loadCopyDetail(client, request, env as Partial<SessionEnv>, input);
   if (result.ok && result.copy.platformId)
-    result.copy.platformLabel = await platformLabel(result.copy.platformId, origin?.authorization);
+    result.copy.platformLabel = await platformLabel(result.copy.platformId, requested.locale, origin?.authorization);
   return {
     sessionSubject: origin?.subject ?? null,
     requested,
@@ -271,15 +271,19 @@ export const undoCopy = createServerFn({ method: 'POST' })
     return restoreCopy(kernelClient(), getRequest(), env as Partial<SessionEnv>, data);
   });
 
-async function platformLabel(id: string, authorization?: string) {
-  const subject = await readCopySubjectSummary(id, authorization ?? null).catch(() => null);
+async function platformLabel(id: string, locale: string, authorization?: string) {
+  const subject = await readCopySubjectSummary(id, authorization ?? null, locale).catch(() => null);
   if (subject?.type !== 'rezics:Platform') return undefined;
   return typeof subject.label === 'string' ? subject.label : subject.label.value;
 }
 
-async function readCopySubjectSummary(id: string, authorization: string | null): Promise<LibrarySubject | null> {
+async function readCopySubjectSummary(
+  id: string,
+  authorization: string | null,
+  locale: string,
+): Promise<LibrarySubject | null> {
   if (!copiesSubjectId(id) || !authorization) return null;
-  const result = await kernelClient()
+  const result = await kernelClient(locale)
     .subjects({ id })
     .get({
       headers: { authorization },
@@ -289,7 +293,6 @@ async function readCopySubjectSummary(id: string, authorization: string | null):
   const subject = result.data.subject;
   const summary = result.data.summary;
   const matched = summary?.id === subject.id && summary.type === subject.type ? summary : null;
-  const locale = getLocale();
   return presentSubject({
     id: subject.id,
     type: subject.type,
@@ -324,7 +327,7 @@ async function resolveSubject(
     const raw = result.data.subject;
     const summary = result.data.summary;
     const matched = summary?.id === raw.id && summary.type === raw.type ? summary : null;
-    const locale = getLocale();
+    const locale = requestedLocale ?? getLocale();
     const subject = presentSubject({
       id: raw.id,
       type: raw.type,

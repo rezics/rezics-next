@@ -261,7 +261,12 @@ export const ResumeChapter: Story = {
     const drafts = within(await canvas.findByRole('region', { name: copy.chapters }));
     const matches = await drafts.findAllByText('The crossing');
     expect(matches).toHaveLength(2);
-    await userEvent.click(matches[1]!);
+    const previews = matches.map((title) => title.closest('button')!);
+    const labels = previews.map((button) => button.innerText.replace(/\s+/g, ' ').trim());
+    expect(labels[0]).not.toBe(labels[1]);
+    await expect(previews[1]).toHaveAccessibleName(labels[1]);
+    previews[1]!.focus();
+    await userEvent.keyboard('{Enter}');
     const preview = await drafts.findByRole('region', { name: m.studio_workspace_preview_region() });
     await expect(preview).toHaveTextContent('Mara waited');
     await userEvent.click(drafts.getByRole('button', { name: m.studio_release_edit_draft() }));
