@@ -35,7 +35,7 @@ export function sessionIdentity(row: SecuritySession) {
   const device =
     row.device?.name ?? (parsedDevice ? m.auth_security_device(parsedDevice) : m.auth_security_unknown_device());
   const rawClientId = !row.client_display_name?.trim() && !['login', 'rezics-website'].includes(row.client_id);
-  return { device, clientName, rawClientId };
+  return { device, clientName, rawClientId, knownDevice: !!(row.device?.name || parsedDevice) };
 }
 
 function TargetDescription({ selected, locale }: { selected: TargetRow; locale: string }) {
@@ -63,25 +63,41 @@ function TargetDescription({ selected, locale }: { selected: TargetRow; locale: 
       </div>
     );
   }
-  const { row } = selected;
-  const { device, clientName, rawClientId } = sessionIdentity(row);
+  return <SessionSummary session={selected.row} locale={locale} />;
+}
+
+export function SessionSummary({
+  session,
+  locale,
+  historical,
+  id,
+}: {
+  session: SecuritySession;
+  locale: string;
+  historical?: boolean;
+  id?: string;
+}) {
+  const { device, clientName, rawClientId, knownDevice } = sessionIdentity(session);
+  const client = <bdi className={rawClientId ? 'font-mono text-xs' : undefined}>{clientName}</bdi>;
+  const equipment = <bdi>{device}</bdi>;
   return (
-    <div className="space-y-2 wrap-anywhere">
-      <p className="font-semibold">
-        <bdi className={rawClientId ? 'font-mono text-xs' : undefined}>{clientName}</bdi>{' '}
-        {row.current ? <Badge variant="secondary">{m.auth_security_this_device()}</Badge> : null}
-      </p>
-      <p>
-        <bdi>{device}</bdi>
-      </p>
-      <p>
-        {m.auth_security_created_at()}{' '}
-        <time dateTime={row.created_at}>{formatSecurityDate(row.created_at, locale)}</time>
-      </p>
-      <p>
-        {m.auth_security_expires_at()}{' '}
-        <time dateTime={row.expires_at}>{formatSecurityDate(row.expires_at, locale)}</time>
-      </p>
+    <div id={id} className="grid min-w-0 gap-1 text-sm wrap-anywhere">
+      <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold">
+        {knownDevice ? equipment : client}
+        {session.current && <Badge variant="secondary">{m.auth_security_this_device()}</Badge>}
+      </h3>
+      {historical && <span>{m.auth_security_target_historical()}</span>}
+      <span>{knownDevice ? client : equipment}</span>
+      <span className="flex flex-wrap gap-x-4 text-muted-foreground">
+        <span>
+          {m.auth_security_created_at()}{' '}
+          <time dateTime={session.created_at}>{formatSecurityDate(session.created_at, locale)}</time>
+        </span>
+        <span>
+          {m.auth_security_expires_at()}{' '}
+          <time dateTime={session.expires_at}>{formatSecurityDate(session.expires_at, locale)}</time>
+        </span>
+      </span>
     </div>
   );
 }

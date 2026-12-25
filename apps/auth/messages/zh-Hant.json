@@ -818,6 +818,8 @@
   "auth_security_inventory_truncated": "部分工作階段或密碼金鑰可能沒有顯示。變更後請重新整理清單。",
   "auth_security_launcher_session_consequence": "此啟動器工作階段將立即失去存取權限。其他工作階段會保持登入。",
   "auth_security_new_password": "新密碼",
+  "auth_security_all_ended": "已在所有裝置上登出此帳號。其他帳號不受影響。",
+  "auth_security_all_unknown": "無法確認是否已登出。請重新載入並檢查目前工作階段後再試。",
   "auth_security_all_sessions": "登出所有裝置",
   "auth_security_all_sessions_help": "結束此帳號的所有工作階段，包括目前的瀏覽器及已連線的 Vault 裝置。裝置上的本機加密副本會保留。",
   "auth_security_other_sessions_action": "登出其他工作階段",

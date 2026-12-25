@@ -818,6 +818,8 @@
   "auth_security_inventory_truncated": "Puede que no se muestren algunas sesiones o llaves de acceso. Actualiza la lista después de hacer cambios.",
   "auth_security_launcher_session_consequence": "Esta sesión de Launcher perderá el acceso de inmediato. Las demás sesiones seguirán abiertas.",
   "auth_security_new_password": "Contraseña nueva",
+  "auth_security_all_ended": "Se cerró la sesión de esta cuenta en todas partes. Las demás cuentas siguen igual.",
+  "auth_security_all_unknown": "No se pudo confirmar el cierre de sesión. Vuelve a cargar la página para comprobar la sesión actual antes de intentarlo de nuevo.",
   "auth_security_all_sessions": "Cerrar sesión en todas partes",
   "auth_security_all_sessions_help": "Finaliza todas las sesiones de esta cuenta, también en este navegador y en los dispositivos conectados a Vault. Las copias locales cifradas se conservan en tus dispositivos.",
   "auth_security_other_sessions_action": "Cerrar las demás sesiones",

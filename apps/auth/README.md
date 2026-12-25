@@ -1076,7 +1076,10 @@ by ending that session. The page never receives a grant ID, access token or refr
 Show each device and its own sign-out action before the group actions. **Sign out everywhere** includes
 this browser and connected Vault devices. Encrypted local copies remain. **Sign out other sessions**
 keeps this browser signed in, even when the displayed list shows only one other session. Both reviews
-require the Security page's complete session window and native action advice.
+require the Security page's complete session window and native action advice. Repeat the verified account
+or its ID in the group review. Use the same device and client labels in the list and single-session review.
+After an acknowledged all-session sign-out, clear private data and offer sign-in back to Security.
+Keep an interrupted sign-out unconfirmed across the next session read.
 
 The review for **Sign out other sessions** holds the shared Security operation boundary and binds the
 exact account and current session in memory.

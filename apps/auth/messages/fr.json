@@ -818,6 +818,8 @@
   "auth_security_inventory_truncated": "Certaines sessions ou clés d’accès peuvent ne pas être affichées. Actualisez la liste après vos modifications.",
   "auth_security_launcher_session_consequence": "Cette session Launcher perdra immédiatement son accès. Les autres sessions resteront ouvertes.",
   "auth_security_new_password": "Nouveau mot de passe",
+  "auth_security_all_ended": "Ce compte a été déconnecté partout. Les autres comptes restent inchangés.",
+  "auth_security_all_unknown": "La déconnexion n’a pas pu être confirmée. Rechargez la page pour vérifier la session actuelle avant de réessayer.",
   "auth_security_all_sessions": "Se déconnecter partout",
   "auth_security_all_sessions_help": "Fermer toutes les sessions de ce compte, y compris dans ce navigateur et sur les appareils connectés à Vault. Les copies locales chiffrées restent sur vos appareils.",
   "auth_security_other_sessions_action": "Fermer les autres sessions",

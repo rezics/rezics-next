@@ -818,6 +818,8 @@
   "auth_security_inventory_truncated": "Some sessions or passkeys may not be shown. Refresh the list after making changes.",
   "auth_security_launcher_session_consequence": "This Launcher session will lose access immediately. Other sessions stay signed in.",
   "auth_security_new_password": "New password",
+  "auth_security_all_ended": "Signed out of this account everywhere. Other accounts are unchanged.",
+  "auth_security_all_unknown": "We couldn’t confirm sign-out. Reload to check the current session before trying again.",
   "auth_security_all_sessions": "Sign out everywhere",
   "auth_security_all_sessions_help": "End all sessions for this account, including this browser and connected Vault devices. Encrypted local copies stay on your devices.",
   "auth_security_other_sessions_action": "Sign out other sessions",
