@@ -42,18 +42,20 @@ def screen(xml):
         return "tab-crash"
     # Only dismiss these two native education prompts on the disposable device.
     # Never act on a system permission dialog or a label inside web content.
-    for title, button in (
-        ("Notifications from REZICS Browser", "No thanks"),
-        ("A new look for easy access to your essentials", "Got it"),
-    ):
-        if title not in labels:
-            continue
-        targets = [n for n in elements if n.get("text") == button and n.get("enabled") == "true"
-                   and n.get("clickable") == "true" and n.get("resource-id", "").startswith(PACKAGE + ":id/")]
+    prefix = PACKAGE + ":id/"
+    if any(n.get("resource-id") == prefix + "notification_permission_rationale_title" for n in elements):
+        targets = [n for n in elements if n.get("resource-id") == prefix + "negative_button"
+                   and n.get("enabled") == "true" and n.get("clickable") == "true"]
+        return center(targets[0]) if len(targets) == 1 else None
+    if "A new look for easy access to your essentials" in labels:
+        targets = [n for n in elements if n.get("text") == "Got it" and n.get("enabled") == "true"
+                   and n.get("clickable") == "true" and n.get("resource-id", "").startswith(prefix)]
         return center(targets[0]) if len(targets) == 1 else None
     if "Pin site" in labels and "Add server" in labels:
         return "ready"
-    if "Web View" in labels and "REZICS Browser menu" in labels:
+    # A toolbar marks the renderer as visible. The caller still checks
+    # package, engine, single new-tab URL and title before accepting it.
+    if "Web View" in labels and any(n.get("resource-id") == prefix + "menu_button" for n in elements):
         return "web-view"
     return None
 
