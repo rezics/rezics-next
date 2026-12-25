@@ -465,7 +465,7 @@ async function open(path: string, options: { sub?: string; javaScript?: boolean 
           const ready = path.endsWith('/collections/new')
             ? page.getByRole('button', { name: 'Create collection' })
             : options.sub === 'blake'
-              ? page.getByRole('button', { name: 'Follow', exact: true })
+              ? page.getByRole('button', { name: 'Follow · Private', exact: true })
               : page.getByRole('button', { name: 'More actions' });
           try {
             await ready.waitFor({ state: 'visible', timeout: 15_000 });
@@ -626,7 +626,7 @@ test(
     try {
       expect(await page.getByRole('heading', { level: 1 }).innerText()).toBe('Night reading');
       await page.locator('[data-visibility="public"]').waitFor();
-      expect(await page.getByRole('button', { name: 'Follow', exact: true }).count()).toBe(0);
+      expect(await page.getByRole('button', { name: /^Follow(?: · (?:Private|Public))?$/ }).count()).toBe(0);
       expect(await page.getByRole('button', { name: 'Move up' }).count()).toBe(0);
       expect(await page.locator('[data-member] textarea').count()).toBe(0);
       expect(await page.locator('[data-member] input[type=checkbox]').count()).toBe(0);
@@ -925,7 +925,7 @@ test(
       javaScript: false,
     });
     try {
-      expect(await plain.page.getByRole('button', { name: 'Follow', exact: true }).count()).toBe(0);
+      expect(await plain.page.getByRole('button', { name: /^Follow(?: · (?:Private|Public))?$/ }).count()).toBe(0);
     } finally {
       await closeContext(plain.page.context());
     }
@@ -947,8 +947,8 @@ test(
         authorization: `Bearer ${access}`,
       });
       calls.length = 0;
-      await page.getByRole('button', { name: 'Follow', exact: true }).click();
-      await page.getByRole('button', { name: 'Unfollow', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Follow · Private', exact: true }).click();
+      await page.getByRole('button', { name: 'Following', exact: true }).waitFor();
       const followed = writes().find((call) => call.path === `/v1/follows/${shelf.id}`);
       expect(followed).toMatchObject({
         method: 'PUT',
@@ -957,8 +957,9 @@ test(
       expect(followed?.key).toMatch(uuid);
       expect(await mainText(page)).toContain('Following');
       calls.length = 0;
-      await page.getByRole('button', { name: 'Unfollow', exact: true }).click();
-      await page.getByRole('button', { name: 'Follow', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Following', exact: true }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Unfollow', exact: true }).click();
+      await page.getByRole('button', { name: 'Follow · Private', exact: true }).waitFor();
       const unfollowed = writes().find((call) => call.path === `/v1/follows/${shelf.id}`);
       expect(unfollowed).toMatchObject({
         method: 'DELETE',
