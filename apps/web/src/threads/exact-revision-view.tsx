@@ -1,3 +1,5 @@
+import type { MenuEntry } from '@rezics/ui/menu';
+import { ResourceMoreActions } from '../report/content-actions';
 import { PreviewImages } from '../editor/preview-images';
 import { PreviewScope } from './subject-boards/preview-scope';
 import { renderSubjectExtension } from './subject-boards/reader';
@@ -67,6 +69,7 @@ export function ExactRevisionView({
       : undefined;
   const returnHref =
     page.state === 'ready' ? threadLocation(locale, page.thread, undefined, page.revision.id) : undefined;
+  const verification = page.state === 'ready' ? page.verification : undefined;
   const realm = page.state === 'ready' ? page.rulesRealm : undefined;
   const realmHref = realm ? `/${locale}${realmHomePath(realm.id)}` : undefined;
   const historyLink = historyReturn ? (
@@ -186,6 +189,26 @@ export function ExactRevisionView({
                     copyOnly
                     extraEntries={entries}
                     triggerRef={triggerRef}
+                    {...(!comparison && verification?.sitekey
+                      ? {
+                          renderMenu: (items: MenuEntry[]) => (
+                            <ResourceMoreActions
+                              target={{ kind: 'post', id: identity.postId }}
+                              revisionId={identity.revisionId}
+                              verification={verification}
+                              showCopyLink={false}
+                              triggerRef={triggerRef}
+                              extraEntries={items}
+                              labels={{
+                                moreActions: m.thread_content_more_actions(),
+                                report: m.modversion_report(),
+                                target: m.exact_revision_id() + ' ' + identity.revisionId,
+                              }}
+                              {...(isReadingCurrent ? { sourceIsCurrent: isReadingCurrent } : {})}
+                            />
+                          ),
+                        }
+                      : {})}
                   />
                 )}
               </PostInspection>

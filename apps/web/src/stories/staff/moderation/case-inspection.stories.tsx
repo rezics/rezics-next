@@ -120,6 +120,23 @@ export const ReportedAndCurrent: Story = {
   },
 };
 
+export const VersionRestrictionRetry: Story = {
+  args: {
+    actionAdvice: { dismiss: true, takeDown: true, restrictRevision: true },
+    reportedRevisionState: 'available',
+  },
+  beforeEach: ({ args }) => {
+    let original: Parameters<ReportQueueAction>[0] | undefined;
+    args.onAction = fn<ReportQueueAction>(async (input) => {
+      if (!original) {
+        original = input;
+        return { ok: false, state: 'uncertain' };
+      }
+      return JSON.stringify(input) === JSON.stringify(original) ? { ok: true } : { ok: false, state: 'conflict' };
+    });
+  },
+};
+
 export const CurrentTargetWithheld: Story = {
   args: {
     target: { ...current, value: null },
@@ -183,7 +200,7 @@ const prepareCase = prepareReportReads((url) => {
         },
         destination: currentDestination,
       },
-      viewer: { canDismiss: true, canTakeDown: true },
+      viewer: { canDismiss: true, canTakeDown: true, canRestrictRevision: true },
     },
   };
 });
@@ -213,9 +230,14 @@ export const CurrentRevisionReview: Story = {
     );
     await expect(original).toHaveAttribute('target', '_blank');
     const form = within(await view.findByRole('form', { name: m.moderation_queue_review() }));
+    await expect(form.getByRole('button', { name: m.modversion_choose() })).toBeDisabled();
+    await userEvent.click(form.getByRole('radio', { name: m.modversion_whole() }));
     await expect(form.getByText('0192f3a0-6c1e-7b2a-9d4e-000000000206')).toBeVisible();
     await expect(form.queryByText(report.revisionId!)).toBeNull();
     await expect(form.getByRole('textbox')).toBeRequired();
-    await expect(form.getByRole('button', { name: m.moderation_take_down() })).toBeEnabled();
+    await expect(form.getByRole('button', { name: m.modversion_whole() })).toBeEnabled();
+    await userEvent.click(form.getByRole('radio', { name: m.modversion_public() }));
+    await expect(form.getByText(report.revisionId!)).toBeVisible();
+    await expect(form.queryByText('0192f3a0-6c1e-7b2a-9d4e-000000000206')).toBeNull();
   },
 };

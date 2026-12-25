@@ -128,6 +128,8 @@ export async function readManuscriptAppeals(
         !id(row.decisionId) ||
         row.decision.target.kind !== 'manuscript' ||
         row.decision.target.id !== documentId ||
+        (row.decision.revisionId !== undefined && !id(row.decision.revisionId)) ||
+        row.decision.postRestriction !== undefined ||
         row.targetContext.state !== 'unavailable' ||
         typeof row.statement !== 'string' ||
         typeof row.decision.statement !== 'string' ||
@@ -159,7 +161,10 @@ export async function readManuscriptAppeals(
         decisionId: selected.decisionId,
         createdAt: selected.createdAt,
         statement: appellantIdentity.state === 'available' ? selected.statement : '',
-        decision: { statement: selected.decision.statement },
+        decision: {
+          statement: selected.decision.statement,
+          ...(selected.decision.revisionId ? { revisionId: selected.decision.revisionId } : {}),
+        },
         appellantIdentity,
         targetContext: { state: 'unavailable' },
         canResolve: selected.canResolve,

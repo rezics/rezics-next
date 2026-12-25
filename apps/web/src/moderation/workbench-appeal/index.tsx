@@ -98,7 +98,7 @@ export type AppealReview = Pick<
   Appeal,
   'id' | 'decisionId' | 'createdAt' | 'statement' | 'appellantIdentity' | 'canResolve' | 'targetContext' | 'resolution'
 > & {
-  decision: Pick<Appeal['decision'], 'statement' | 'appeal'>;
+  decision: Pick<Appeal['decision'], 'statement' | 'appeal' | 'revisionId' | 'postRestriction'>;
 };
 
 export function AppealReviewDetail({
@@ -170,7 +170,8 @@ export function AppealReviewDetail({
           {...(onUnresolvedChange ? { onUnresolvedChange } : {})}
         />
       </ModerationActionRegion>
-      <ModerationReference label={m.moderation_workbench_case_reference()}
+      <ModerationReference
+        label={m.moderation_workbench_case_reference()}
         fields={[
           { label: m.moderation_case_details_appeal_id(), value: appeal.id },
           { label: m.moderation_case_details_decision_id(), value: appeal.decisionId },
