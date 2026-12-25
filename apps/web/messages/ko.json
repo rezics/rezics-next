@@ -1307,7 +1307,7 @@
   "book_overview_words": "{count}자",
   "book_contents_manga_chapters": "화",
   "book_contents_manga_volumes": "단행본",
-  "book_contents_published_volumes": "단행본판",
+  "book_contents_published_volumes": "출간된 단행본",
   "book_contents_web": "웹판",
   "book_curate_duplicate_day": "이 날짜에는 이미 추천 도서가 있습니다. 다른 날짜(UTC)를 선택하세요.",
   "book_curate_duplicate_work": "이미 선정된 작품입니다. 다른 책을 선택하세요.",
