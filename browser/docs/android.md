@@ -204,6 +204,28 @@ The checker locks Vault and
 returns to Workspace. The encrypted fixture remains in the disposable image.
 Discard it after inspection. The optional GitHub report covers startup only.
 
+### Check offline Vault transfer
+
+Use two fresh English emulators, one phone and one tablet. Install the same trusted APK
+with the fresh launch command on each. Use only synthetic credentials, keep the devices
+offline and leave camera and microphone permissions unset. A first-use permission prompt
+for either capability while choosing a backup is a failure. A previous denial can hide it.
+
+1. Open **Vault passwords** from the phone Workspace. Create a local profile and a vault,
+   keep the recovery code separately and save a fictional login. In **Settings → Backups**,
+   choose **Export backup** and save the suggested JSON file to Downloads.
+2. Choose **Check backup**. The system document picker must open directly. Choose the saved
+   file and run **Check file**. Confirm that the copy belongs to this profile, then lock Vault.
+3. Transfer the encrypted file and a separately named truncated copy to the tablet.
+   Open **Vault passwords → Import backup** and choose the truncated copy first.
+   Expect an incomplete file warning before any password or recovery field appears.
+4. Select the intact file, choose **Use a recovery code** and set a different master password.
+   Verify the saved login. Restart the tablet browser and unlock with the replacement password.
+   Unlock the phone with its original password and verify the login there too.
+
+Discard both disposable profiles and the temporary copies. Keep codes and login values
+out of command lines, screenshots and logs.
+
 ### Check reader permissions
 
 Add `--reader` to the fresh launch command to run the [reader check](agents.md#check-a-desktop-build)
