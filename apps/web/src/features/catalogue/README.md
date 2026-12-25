@@ -126,6 +126,16 @@ for the mounted metadata reading, last good release, retained term/fact types, a
 refresh exclusion and review revision. Profiles retain native preparation, commands, field admission
 and labels. `CreateSubjectForm` remains the term editor and review/command authority.
 
+Creation receipts identify the subject by its submitted name, even when the reader is unavailable.
+`CreatedSubjectIdentity` uses the frozen submission and the acknowledged ID. Show the compact
+reference for inspection and exact copy. Links and further commands always use the complete ID.
+When adding an edition the header identifies the existing work. The relation field repeats its
+title and only needs the ID as a fallback for an unlabelled work.
+
+New empty date fields show the Gregorian calendar when the active property accepts it. Editing a
+date keeps the selected calendar, including a deliberately cleared selection. Opening a supplied
+record never fills in missing calendar data.
+
 Decision: a refresh attempt retires review authority even if recovery returns the same digest;
 archived choices remain available during a failed refresh so retained drafts can be recovered explicitly.
 The existing `useCatalogueLifetime` boundary fences reader/address replacement without another observer.

@@ -225,7 +225,6 @@ function ScalarControl({
   const control = (field: ScalarField) => ({ id: id(field), ...invalid(field) });
   const o = { locale: locale as never };
   const content = part.value.type === 'value' ? part.value.content : undefined;
-  const record = isRecord(content) ? content : {};
   const schema = definition && isRecord(definition.value) ? definition.value : {};
   const codeOptions = definition?.datatype === 'string' ? assetCodeOptions(part.property.id, schema.pattern) : [];
   const properties = isRecord(schema.properties) ? schema.properties : {};
@@ -236,6 +235,12 @@ function ScalarControl({
       ? [calendarSchema.const]
       : [];
   const supportedCalendars: string[] = calendars.filter((value) => value === gregorian || value === julian);
+  // A new empty date can start with a visible calendar. Never reinterpret a supplied or cleared record.
+  const record: Record<string, unknown> = isRecord(content)
+    ? content
+    : definition?.datatype === 'time' && content === '' && supportedCalendars.includes(gregorian)
+      ? { calendarmodel: gregorian }
+      : {};
   // Unknown compound datatypes and schemas without an admitted calendar remain intact and visible.
   if (!editableScalar(definition) || (definition?.datatype === 'time' && !supportedCalendars.length))
     return (

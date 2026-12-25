@@ -11082,7 +11082,6 @@
   "people_occupations_help": "Occupations are accepted concepts chosen separately, not free-text job titles.",
   "people_occupations_title": "Occupations",
   "people_profile_add_fact": "Add {field}",
-  "people_profile_created_id": "Created catalogue identity:",
   "people_profile_credit": "Credit on the work",
   "people_profile_credit_help": "Create or open the catalogue identity first. Then, on the work, choose that identity and enter the cited credit, role, and qualifiers. Creating an identity does not add a credit.",
   "people_profile_disclosure": "Use public evidence for personal facts and relationships. Disclosure, consent, and the owner's eligibility decide whether a contribution is allowed. A citation does not grant permission or rights.",

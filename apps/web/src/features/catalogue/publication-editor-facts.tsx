@@ -349,8 +349,13 @@ export function PublicationFacts({
               heading="h4"
               valueControl={
                 <p id={controlId(publicationWorkId(id), 'fact', 'value')} className="text-sm">
-                  {workTitle || m.subject_value_unlabelled({}, o)}
-                  <span className="mt-1 block font-mono text-xs text-muted-foreground">{work}</span>
+                  {workTitle ? (
+                    <bdi>{workTitle}</bdi>
+                  ) : (
+                    <bdi dir="ltr" className="font-mono">
+                      {work}
+                    </bdi>
+                  )}
                 </p>
               }
               partControl={partControl(publicationWorkId(id))}

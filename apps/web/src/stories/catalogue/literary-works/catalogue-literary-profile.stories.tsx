@@ -1,3 +1,4 @@
+import { inspectCreatedSubject } from '../../support/created-subject';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { CandidateReaderBoundary } from '../../../subject/candidate-lifetime';
 import { inspectCorrectionIdentity } from '../../support/correction-identity';
@@ -183,8 +184,7 @@ export const CreateOriginalLanguageWork: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     const link = await canvas.findByRole('link', { name: m.catalogue_create_open() });
-    const id = canvasElement.querySelector('[role="status"] code')?.textContent;
-    await expect(id).toBeTruthy();
+    const id = await inspectCreatedSubject(canvas);
     await expect(link).toHaveAttribute('href', expect.stringContaining(`/subjects/${id}/`));
     await expect(canvas.getByRole('link', { name: m.publication_add() })).toHaveAttribute(
       'href',
@@ -238,8 +238,7 @@ export const CreateBookSeries: Story = {
     );
     await confirmEntry(canvas);
     const link = await canvas.findByRole('link', { name: m.catalogue_create_open() });
-    const id = canvasElement.querySelector('[role="status"] code')?.textContent;
-    await expect(id).toBeTruthy();
+    const id = await inspectCreatedSubject(canvas);
     await expect(link).toHaveAttribute('href', expect.stringContaining(`/subjects/${id}/`));
     await expect(canvas.queryByRole('link', { name: m.publication_add() })).toBeNull();
   },

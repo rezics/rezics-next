@@ -1,7 +1,7 @@
 import { ResourceIdentifier } from '../../resource-identifier';
 import { creditLabel, distinguishTargets, roleFirst, targetPeers, type ScopedTargetSearch } from './credit-fields';
 import { firstStatementControl } from './statement-focus';
-import { CreateSubjectActions } from './create-subject-layout';
+import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
@@ -456,15 +456,15 @@ function AlbumProfileCreateLive({
 
   if (created)
     return (
-      <section className="min-w-0">
+      <section className="min-w-0" aria-labelledby={`${termsId}-created`}>
         <ContentItemFrame as="div" className={panelClassName}>
           <ContentItemHeading className="text-xl font-semibold">
-            <span role="status">{m.catalogue_create_created({}, o)}</span>
+            <span id={`${termsId}-created`} role="status">
+              {m.catalogue_create_created({}, o)}
+            </span>
           </ContentItemHeading>
           <div data-content-item-slot="preview" className="min-w-0 space-y-4">
-            <code className="block min-w-0 max-w-full whitespace-normal break-all text-sm" dir="ltr">
-              {created.id}
-            </code>
+            <CreatedSubjectIdentity id={created.id} item={pending.current?.item} locale={locale} />
             {created.reader.state === 'ready' ? (
               <a className={buttonVariants({ className: actionClassName })} href={created.reader.href}>
                 {m.catalogue_create_open({}, o)}

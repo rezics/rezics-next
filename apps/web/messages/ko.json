@@ -11082,7 +11082,6 @@
   "people_occupations_help": "직업은 각각 따로 선택한 인정된 개념이며, 자유롭게 입력한 직함이 아닙니다.",
   "people_occupations_title": "직업",
   "people_profile_add_fact": "{field} 추가",
-  "people_profile_created_id": "생성된 카탈로그 식별 정보:",
   "people_profile_credit": "작품 크레딧",
   "people_profile_credit_help": "먼저 카탈로그 식별 정보를 만들거나 여세요. 그런 다음 작품에서 그 식별 정보를 선택하고, 인용된 크레딧, 역할, 한정자를 입력하세요. 식별 정보를 만들어도 크레딧은 추가되지 않습니다.",
   "people_profile_disclosure": "개인에 관한 사실과 관계에는 공개된 근거를 사용하세요. 공개 범위, 동의, 소유자의 자격에 따라 기여 허용 여부가 정해집니다. 인용은 권한이나 권리를 부여하지 않습니다.",

@@ -4,6 +4,7 @@ import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
   creationReadStatuses,
+  inspectCreatedSubjectId,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
@@ -20,8 +21,7 @@ async function confirmAlbum(page: Page) {
 }
 
 async function createdAlbumId(page: Page) {
-  await page.getByRole('status').filter({ hasText: m.catalogue_create_created() }).waitFor({ state: 'visible' });
-  return (await page.getByText(/^[0-9a-f-]{36}$/i).innerText()).trim();
+  return inspectCreatedSubjectId(page.getByRole('region', { name: m.catalogue_create_created(), exact: true }));
 }
 
 async function subjectPosts(label?: string) {

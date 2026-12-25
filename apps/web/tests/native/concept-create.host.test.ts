@@ -8,6 +8,7 @@ import {
   creationJson,
   creationPosts,
   creationReadStatuses,
+  inspectCreatedSubjectId,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
@@ -62,9 +63,9 @@ suite.test('eligible Concept create retries unknown delivery with the same key a
   await confirmIdentity(page, recoveredLabel);
   await stack.injectCreatedSubjectReadFailureOnce({ status: 503, body: '{"title":"Reader temporarily unavailable"}' });
   await reviewAndCreate(page, m.concept_create_review_title());
-  const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  const outcome = page.getByRole('region', { name: m.catalogue_create_created(), exact: true });
   await outcome.getByText(m.catalogue_create_reader_unavailable()).waitFor();
-  const recoveredId = (await outcome.locator('code').innerText()).trim();
+  const recoveredId = await inspectCreatedSubjectId(outcome);
   expect(recoveredId).toMatch(/^[0-9a-f-]{36}$/i);
   expect(await creationPosts(stack, recoveredLabel)).toHaveLength(1);
   expect(await creationReadStatuses(stack, recoveredId)).toEqual([503]);
@@ -207,9 +208,9 @@ suite.test('an acknowledged detour resumes by UUID and returns a fresh suggestio
   await page.getByRole('button', { name: m.rw_catalogue_review(), exact: true }).click();
   await page.getByRole('region', { name: m.concept_create_review_title(), exact: true }).waitFor();
   await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).click();
-  const result = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  const result = page.getByRole('region', { name: m.catalogue_create_created(), exact: true });
   await result.getByText(m.catalogue_create_reader_unavailable()).waitFor();
-  const createdId = (await result.locator('code').innerText()).trim();
+  const createdId = await inspectCreatedSubjectId(result);
   expect(createdId).toMatch(/^[0-9a-f-]{36}$/i);
   expect(await creationPosts(stack, label)).toHaveLength(1);
 
