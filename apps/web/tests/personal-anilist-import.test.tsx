@@ -558,6 +558,25 @@ test('preview does not apply, explicit replacement and exact uncertain retry kee
   expect(host.textContent).toContain('extra_unknown');
 });
 
+test('editing only the destination withdraws a reviewed AniList row even after paging back', async () => {
+  const { port } = recordingPort(21, { replace: true });
+  const journey = createAniListJourney({ port, visit: visit() });
+  await journey.preview(envelope(21), 'POINT_10');
+  await journey.review(0, subject);
+  const other = '0192f3a0-6c1e-7b2a-9d4e-00000000dddd';
+  journey.choose(0, { target: other });
+  await journey.nextPage();
+  const returned = await journey.previousPage();
+  expect(returned.meta.find((row) => row.ordinal === 0)).toMatchObject({
+    target: other,
+    reviewId: null,
+    current: null,
+    replace: false,
+    nativeVoteConsent: null,
+  });
+  expect(returned.page[0]?.review).toBeNull();
+});
+
 test('native zero vote review, explicit replacement consent, exact uncertain retry and mixed readback stay distinct', async () => {
   const { port, applies, reviews } = recordingPort(1, {
     failApplyOnce: true,

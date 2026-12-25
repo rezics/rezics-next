@@ -467,6 +467,17 @@ test('preview does not apply, explicit target replacement and exact uncertain re
   expect(host.textContent).toContain('extra_unknown');
 });
 
+test('replacing one Bangumi entry does not authorize replacing a different match', async () => {
+  const { port } = recordingPort(1, { replace: true });
+  const journey = createBangumiJourney({ port, visit: visit() });
+  await journey.preview(envelope(1));
+  await journey.review(0, subject);
+  journey.choose(0, { state: 'replace' });
+  journey.choose(0, { target: secondSubject, state: 'replace' });
+  const saved = await journey.review(0, secondSubject);
+  expect(saved.meta[0]).toMatchObject({ target: secondSubject, conflict: true, choice: { state: 'preserve' } });
+});
+
 test('score set and clear require row consent, retry exact choices, and keep point reads separate', async () => {
   const { port, applies, reviews, inspections } = recordingPort(2, { failApplyOnce: true });
   const journey = createBangumiJourney({ port, visit: visit() });

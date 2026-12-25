@@ -228,6 +228,9 @@ per bounded render, without fetching more private rows or refilling the page. Re
 together through the reader-scoped subject preview. Only subject IDs go into that lookup. Keep the original
 provider title and selected ID authoritative through editing, confirmation and results. A missing preview or a
 redirect never changes the command, and catalogue links open separately to preserve the draft.
+Changing the destination withdraws prior approval to replace its Library state or vote. Show current facts only
+for the observed target. A destination awaiting review is not evidence that no entry exists. Label reviews
+with independent destinations show their own subject beside the label choices.
 Preserve replacement/privacy warnings and unknown-command
 custody at confirmation. Empty pages and unacknowledged results offer review and Library return.
 

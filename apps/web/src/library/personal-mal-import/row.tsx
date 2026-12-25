@@ -201,7 +201,8 @@ export function MalRowReview({
     sourceUnits >= row.score.scale.min &&
     sourceUnits <= row.score.scale.max;
   const target = draft.target;
-  const reviewedQuestion = row.review?.score?.question;
+  const targetChanged = target !== (row.review?.target ?? row.target);
+  const reviewedQuestion = targetChanged ? undefined : row.review?.score?.question;
   const questionText = question
     ? questionLabel(question)
     : reviewedQuestion
@@ -233,7 +234,8 @@ export function MalRowReview({
       <header className="space-y-1">
         <h3 className="h-auto text-lg font-medium [overflow-wrap:anywhere]">{row.title}</h3>
         <p className="text-sm text-muted-foreground">
-          {malKindLabel(row.kind)} · {malMatchLabel(row.match, draft.skip)}
+          {malKindLabel(row.kind)}
+          {targetChanged ? null : ' · ' + malMatchLabel(row.match, draft.skip)}
         </p>
         <p className="h-auto text-sm [overflow-wrap:anywhere]">
           {m.library_mal_identifier({ namespace: row.identifier.namespace, value: row.identifier.value })}
@@ -241,31 +243,26 @@ export function MalRowReview({
         <ImportTarget target={target} />
       </header>
       <ImportChoice title={m.library_import_state()}>
-        {row.current ? (
-          <p>
-            {m.library_mal_current({
-              state: row.current.state,
-              revision: row.current.revision,
-            })}
-          </p>
-        ) : null}
-        {row.state ? (
-          <p>{m.library_mal_proposed({ state: row.state })}</p>
+        {targetChanged ? (
+          <p role="status">{m.library_mal_review_unsaved()}</p>
         ) : (
-          <p>{m.library_mal_unsupported_status()}</p>
+          <>
+            {row.current ? (
+              <p>
+                {m.library_mal_current({
+                  state: row.current.state,
+                  revision: row.current.revision,
+                })}
+              </p>
+            ) : null}
+            {row.state ? (
+              <p>{m.library_mal_proposed({ state: row.state })}</p>
+            ) : (
+              <p>{m.library_mal_unsupported_status()}</p>
+            )}
+            {row.review?.conflict ? <p>{m.library_mal_conflict_entry()}</p> : null}
+          </>
         )}
-        {row.review?.conflict ? <p>{m.library_mal_conflict_entry()}</p> : null}
-        {canTarget && !draft.skip ? (
-          <ImportTargetById
-            help={m.library_mal_target_help()}
-            label={m.library_mal_target_id()}
-            validId={SUBJECT_ID}
-            inputMarker="data-mal-target"
-            disabled={busy}
-            value={target}
-            onChange={(value) => onChange({ ...draft, target: value })}
-          />
-        ) : null}
         <ImportCheck
           id={`${base}-skip`}
           checked={draft.skip}
@@ -287,7 +284,7 @@ export function MalRowReview({
             })
           }
         />
-        {row.review?.conflict || row.match === 'already-matched' ? (
+        {!targetChanged && (row.review?.conflict || row.match === 'already-matched') ? (
           <ImportCheck
             id={`${base}-replace`}
             checked={draft.replace}
@@ -312,6 +309,17 @@ export function MalRowReview({
             }
           />
         ) : null}
+        {canTarget && !draft.skip ? (
+          <ImportTargetById
+            help={m.library_mal_target_help()}
+            label={m.library_mal_target_id()}
+            validId={SUBJECT_ID}
+            inputMarker="data-mal-target"
+            disabled={busy}
+            value={target}
+            onChange={(value) => onChange({ ...draft, target: value })}
+          />
+        ) : null}
       </ImportChoice>
       <ImportChoice title={m.library_import_score()}>
         <p className="text-sm">{m.library_mal_source_score({ value: malOriginalScoreLabel(row.score) })}</p>
@@ -321,9 +329,9 @@ export function MalRowReview({
             <h4 className="font-medium">{m.library_mal_native_score_question()}</h4>
             <p className="h-auto whitespace-normal [overflow-wrap:anywhere]">{questionText}</p>
             <p>{m.library_mal_current_vote_label({ value: voteLabel(row, draft.target, voteReadback) })}</p>
-            {row.review?.score && row.scoreReviewState === 'stale' ? (
+            {!targetChanged && row.review?.score && row.scoreReviewState === 'stale' ? (
               <p role="status">{m.library_mal_score_review_stale()}</p>
-            ) : row.review?.score && row.scoreReviewState === 'unavailable' ? (
+            ) : !targetChanged && row.review?.score && row.scoreReviewState === 'unavailable' ? (
               <p role="status">{m.library_mal_score_review_unavailable()}</p>
             ) : null}
             {canChooseQuestion ? (

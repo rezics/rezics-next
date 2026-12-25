@@ -30,12 +30,12 @@ export function AniListWorkspace({
   return (
     <ImportPageContent upload={upload} className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 sm:py-6">
       <header className="min-w-0 space-y-4">
-        <PageHeading>{m.library_anilist_title()}</PageHeading>
         <div
           ref={focusRef}
           tabIndex={-1}
-          className="scroll-mt-20 space-y-1 focus-visible:outline-2 focus-visible:outline-ring"
+          className="space-y-4 scroll-mt-20 focus-visible:outline-2 focus-visible:outline-ring"
         >
+          <PageHeading>{m.library_anilist_title()}</PageHeading>
           <ImportJourney stage={stage} allowSourceChange={allowSourceChange} />
         </div>
         {completeness ? (

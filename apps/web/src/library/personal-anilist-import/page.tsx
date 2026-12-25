@@ -70,6 +70,7 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
   async function saveReview(draft: RowDraft) {
     await act(async (current) => {
       current.choose(draft.ordinal, {
+        target: draft.target,
         skip: draft.skip,
         replace: draft.replace,
         applyStatus: draft.applyStatus,
@@ -262,14 +263,6 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
           />
         </section>
       ) : null}
-      {snap.importId && snap.stage !== 'upload' && !snap.cleanupPending ? (
-        <ImportDetails title={m.library_import_retained()}>
-          <p>{m.library_import_reopen_help()}</p>
-          <p className="break-all">
-            {m.library_anilist_retained_id()}: {snap.importId}
-          </p>
-        </ImportDetails>
-      ) : null}
       {snap.importId && !snap.cleanupPending && snap.stage !== 'upload' && snap.stage !== 'removed' ? (
         <div hidden={snap.stage !== 'review' && !(snap.stage === 'cancelled' && inspectCancelled)}>
           <AniListReviewPage
@@ -280,6 +273,7 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
             onChoose={(draft) =>
               act((current) =>
                 current.choose(draft.ordinal, {
+                  target: draft.target,
                   skip: draft.skip,
                   replace: draft.replace,
                   applyStatus: draft.applyStatus,
@@ -335,6 +329,14 @@ function AniListImportSession({ visit }: { visit: AniListVisit }) {
       ) : null}
       {snap.stage === 'cancelled' ? <AniListCancelledNotice onReturn={() => setInspectCancelled(true)} /> : null}
       {snap.stage === 'removed' ? <AniListRemovedNotice /> : null}
+      {snap.importId && snap.stage !== 'upload' && !snap.cleanupPending ? (
+        <ImportDetails title={m.library_import_retained()}>
+          <p>{m.library_import_reopen_help()}</p>
+          <p className="break-all">
+            {m.library_anilist_retained_id()}: {snap.importId}
+          </p>
+        </ImportDetails>
+      ) : null}
       <ImportDeparture
         title={m.library_anilist_leave_title()}
         description={locked ? m.library_anilist_leave_pending() : m.library_anilist_leave_help()}

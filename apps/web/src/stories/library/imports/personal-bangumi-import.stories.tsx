@@ -67,7 +67,7 @@ const books = collections.map((entry, index) => ({
   subject: { name: reviewBooks[index]!.labels.en! },
 }));
 function prepareBooks() {
-  return cataloguePreviews({ [subjectId]: reviewBooks[0]! });
+  return cataloguePreviews({ [subjectId]: reviewBooks[0]!, [reviewBooks[1]!.id]: reviewBooks[1]! });
 }
 function makePort(navigation?: NavigationState, cleanup?: CleanupState, catalogue = false): BangumiImportPort {
   let cleanupAttempts = 0;
@@ -148,6 +148,7 @@ function makePort(navigation?: NavigationState, cleanup?: CleanupState, catalogu
       row.review = {
         ...row.review!,
         token: command.key,
+        ...(catalogue && command.target ? { current: { state: 'planned', revision: 3 }, conflict: true } : {}),
         target: command.target ?? row.review!.target,
         match: command.target ? 'chosen' : row.review!.match,
         score: {

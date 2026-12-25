@@ -37,7 +37,6 @@ export function AniListReviewPage({
     <section className="space-y-6" data-anilist-stage="review">
       <ImportReviewHeader
         statusRef={pageStatus}
-        help={m.library_import_review_help()}
         status={m.library_anilist_page_status({ shown: snap.page.length, total: snap.count, after: snap.after + 1 })}
       />
       {snap.cancelled ? <p role="status">{m.library_anilist_canceled()}</p> : null}
