@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError } from '../kernel/platform-closed';
+import { knowledgeVisitHref } from './discovery-visit';
 import { knowledgeExactHref, knowledgeId } from './public-read';
 
 export const KNOWLEDGE_DISCOVERY_PAGE_LIMIT = 20;
@@ -212,12 +213,12 @@ export async function readKnowledgeDiscovery(
 
 export function knowledgeDiscoveryExactHref(
   locale: string,
-  document: Pick<KnowledgeDiscoveryDocument, 'documentId' | 'revisionId'>,
+  document: Pick<KnowledgeDiscoveryDocument, 'documentId' | 'revisionId' | 'publicationId' | 'sha256'>,
   returnTo?: string,
 ): string {
-  const href = knowledgeExactHref(locale, document.documentId, document.revisionId);
-  if (!returnTo) return href;
-  const url = new URL(href, 'https://rezics.invalid');
-  url.searchParams.set('returnTo', returnTo);
-  return `${url.pathname}${url.search}`;
+  const href = knowledgeExactHref(locale, document.documentId, document.revisionId, {
+    publicationId: document.publicationId,
+    sha256: document.sha256,
+  });
+  return knowledgeVisitHref(href, returnTo);
 }

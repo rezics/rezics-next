@@ -10,6 +10,7 @@ import {
   knowledgeLongTitle,
   knowledgePublicationId,
   knowledgeRevisionId,
+  knowledgeSourceSha256,
   knowledgeSubjectId,
   knowledgeTitle,
   knowledgeViewports,
@@ -29,7 +30,7 @@ function published(overrides: Partial<KnowledgeDiscoveryDocument> = {}): Knowled
     title: knowledgeTitle,
     language: 'en',
     licence: knowledgeLicence,
-    sha256: 'a'.repeat(64),
+    sha256: knowledgeSourceSha256,
     ...overrides,
   };
 }
@@ -87,14 +88,7 @@ export const Populated: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { name: m.knowledge_discovery_heading() })).toBeVisible();
     const first = canvas.getByRole('link', { name: knowledgeLongTitle });
-    await expect(first).toHaveAttribute(
-      'href',
-      knowledgeDiscoveryExactHref(
-        getLocale(),
-        { documentId: knowledgeDocumentId, revisionId: knowledgeRevisionId },
-        visitHref(),
-      ),
-    );
+    await expect(first).toHaveAttribute('href', knowledgeDiscoveryExactHref(getLocale(), published(), visitHref()));
     await expect(canvas.getByRole('link', { name: knowledgeTitle })).toBeVisible();
     await expect(canvas.queryByText(/author|anonymous|notebook/i)).toBeNull();
     await expect(canvas.queryByText(knowledgeLicence)).toBeNull();

@@ -21,9 +21,10 @@ import {
   knowledgeDocumentId,
   knowledgeRevisionId,
   knowledgePublicationId,
-  knowledgeSubjectId,
   knowledgeViewports,
 } from './knowledge-document-fixtures';
+import prince from '../../../kernel/recorded/subject.json';
+import flight from '../../../kernel/recorded/subject-uncovered.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 
@@ -31,7 +32,7 @@ const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const revisionB = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
 const viewer = '0192f3a0-6c1e-7b2a-9d4e-000000000099';
 const csrfToken = 'illustrative-publication-session';
-const documentTitle = 'How a promise at the station changes the last scene of the journey';
+const documentTitle = 'What can a pilot see from above?';
 const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   state: 'ready',
   viewer,
@@ -45,24 +46,25 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
   revise: 'available',
   publication: 'available',
 };
-type Scenario = 'Review' | 'PublishedWithNewDraft' | 'Conflict' | 'Uncertain' | 'Withdrawn';
+type Scenario = 'Review' | 'PublishedWithNewDraft' | 'Conflict' | 'Uncertain' | 'Withdrawn' | 'InterruptedWithdrawal';
 
 function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations {
+  let interrupted: Parameters<KnowledgePrivateOperations['selectPublication']>[0] | undefined;
   let head: KnowledgePrivateHead = {
     accountId: viewer,
     notebookId,
     documentId: knowledgeDocumentId,
     revisionId: knowledgeRevisionId,
-    publicationId: scenario === 'Withdrawn' ? knowledgePublicationId : null,
+    publicationId: scenario === 'Withdrawn' || scenario === 'InterruptedWithdrawal' ? knowledgePublicationId : null,
     title: documentTitle,
     language: 'en',
     licence: 'CC-BY-SA-4.0',
-    subjectIds: [knowledgeSubjectId],
+    subjectIds: [prince.subject.id, flight.subject.id],
     body: knowledgeBody(
       [
-        'At the station, Mira says she will wait until the last train. It sounds like a way to put off a decision. She keeps one hand on the handle of her case.',
-        'The clock above the ticket window is broken. Each time a train arrives, she has to ask someone on the platform how late it is. By the third train she knows the porter by name.',
-        'The final scene repeats the opening image of an empty bench. This time the case is under it, and Mira has gone to meet the train. The promise has changed what she is willing to risk.',
+        'In Night Flight, a light on the ground tells the pilot that someone is awake below him. From the cockpit he can see the light but cannot know what is happening in the room.',
+        'The pilot in The Little Prince faces the same distance in reverse. A star looks like any other star until he knows who lives there.',
+        'Both stories ask the reader to hold two scales in mind at once. A point of light is almost nothing on a map and the centre of a life to the person who lit it.',
       ].join('\n\n'),
     ),
   };
@@ -83,7 +85,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
           body: head.body,
           references: [],
           sourceSha256: 'a'.repeat(64),
-          subjectId: knowledgeSubjectId,
+          subjectId: prince.subject.id,
         },
       },
     }),
@@ -98,6 +100,7 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
         language: intent.language,
         body: intent.body,
         licence: intent.licence,
+        subjectIds: intent.subjectIds,
         revisionId: revisionB,
       };
       return { state: 'acknowledged', receipt: { documentId: head.documentId, revisionId: head.revisionId } };
@@ -105,7 +108,13 @@ function illustrativeOperations(scenario: Scenario): KnowledgePrivateOperations 
     selectPublication: async (intent) => {
       if (scenario === 'Conflict') return { state: 'conflict', status: 412 };
       if (scenario === 'Uncertain') return { state: 'uncertain' };
+      if (interrupted && intent !== interrupted) return { state: 'conflict', status: 412 };
       head = { ...head, publicationId: intent.revisionId === null ? null : knowledgePublicationId };
+      if (scenario === 'InterruptedWithdrawal' && intent.revisionId === null && !interrupted) {
+        // The write committed before the connection dropped.
+        interrupted = intent;
+        return { state: 'uncertain' };
+      }
       return {
         state: 'acknowledged',
         receipt: { documentId: head.documentId, publicationId: head.publicationId, revisionId: intent.revisionId },
@@ -246,5 +255,23 @@ export const Withdrawn: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_publication_confirm_withdraw() }));
     await expect(await canvas.findByText(m.knowledge_publication_withdrawn())).toBeVisible();
     await expect(canvas.queryByRole('link', { name: m.knowledge_publication_exact() })).toBeNull();
+  },
+};
+
+export const InterruptedWithdrawal: Story = {
+  args: { scenario: 'InterruptedWithdrawal' },
+  play: async ({ canvas }) => {
+    await userEvent.click(await canvas.findByText(m.knowledge_workspace_tools(), { selector: 'summary' }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_publication_withdraw_review() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_publication_confirm_withdraw() }));
+    await expect(await canvas.findByText(m.knowledge_publication_withdraw_uncertain())).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.knowledge_publication_reread() }));
+    await expect(canvas.queryByText(m.knowledge_publication_withdrawn())).toBeNull();
+    canvas.getByRole('button', { name: m.knowledge_publication_withdraw_replay() }).focus();
+    await userEvent.keyboard('{Enter}');
+    const receipt = await canvas.findByText(m.knowledge_publication_withdrawn());
+    await expect(receipt).toBeVisible();
+    await expect(receipt.parentElement).toHaveFocus();
+    await expect(canvas.queryByText(m.knowledge_publication_observed())).toBeNull();
   },
 };

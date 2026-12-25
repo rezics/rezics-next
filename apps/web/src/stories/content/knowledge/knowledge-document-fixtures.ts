@@ -7,6 +7,7 @@ export const knowledgeRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
 export const knowledgeOtherRevisionId = '0192f3a0-6c1e-7b2a-9d4e-000000000012';
 export const knowledgePublicationId = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
 export const knowledgeSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
+export const knowledgeSharedSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000005';
 export const knowledgeAuthorId = '0192f3a0-6c1e-7b2a-9d4e-000000000090';
 export const knowledgeTitle = 'The last ferry and the timing of a choice';
 export const knowledgeLongTitle =
@@ -77,6 +78,7 @@ export function knowledgeAdmitted(overrides: Partial<KnowledgePublicDocument> = 
     revisionId: knowledgeRevisionId,
     publicationId: knowledgePublicationId,
     subjectId: knowledgeSubjectId,
+    subjectIds: [knowledgeSubjectId],
     title: knowledgeTitle,
     language: 'en',
     licence: knowledgeLicence,

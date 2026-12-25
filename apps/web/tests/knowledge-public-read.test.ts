@@ -8,7 +8,9 @@ import {
   knowledgeLiveRequest,
   knowledgeOtherRevisionId,
   knowledgePublicDto,
+  knowledgePublicationId,
   knowledgePublicationText,
+  knowledgeSourceSha256,
   knowledgeRevisionId,
   knowledgeSubjectId,
 } from '../src/stories/content/knowledge/knowledge-document-fixtures';
@@ -95,7 +97,7 @@ test('live and exact public reads admit the supplied canonical body once with an
   expect(new URL(calls[0]!.url).searchParams.get('revisionId')).toBeNull();
 
   const exact = await readKnowledgePublicDocument(client, knowledgeExactRequest);
-  expect(exact.state).toBe('ready');
+  expect(exact).toMatchObject({ state: 'ready', document: { subjectIds: dto.document.subjectIds } });
   expect(calls).toHaveLength(2);
   expect(new URL(calls[1]!.url).searchParams.get('revisionId')).toBe(knowledgeRevisionId);
   expect(knowledgeLiveHref('en', knowledgeDocumentId)).toBe(`/en/knowledge/documents/${knowledgeDocumentId}`);
@@ -125,6 +127,12 @@ test('native outcome states and malformed HTTP stay unavailable at the exact add
   );
   expect(mismatched).toEqual({ state: 'unavailable', status: 502 });
   expect(JSON.stringify(mismatched)).not.toContain(knowledgePublicationText);
+  // The same revision published again must not silently replace the selection a viewer followed.
+  const republished = admitKnowledgePublicResponse(200, knowledgePublicDto({ publicationId: knowledgeOtherRevisionId }), {
+    ...exact,
+    citation: { publicationId: knowledgePublicationId, sha256: knowledgeSourceSha256 },
+  });
+  expect(republished).toEqual({ state: 'not-found', status: 404 });
 
   for (const body of [
     knowledgePublicDto({ canonicalBytes: '@@@' }),
