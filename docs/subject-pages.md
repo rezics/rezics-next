@@ -2831,6 +2831,12 @@ The compact headline uses the standard question's eligible Global figure. Show t
 maximum. A numeric score without stars needs a visible scale. Display the rating count and any exact
 review total independently. The initial Overview and Reviews reads request the bounded
 [review count](../services/kernel/src/content/README.md). An incomplete count supplies no total.
+Keep the published average and distribution together. On phones use one row of ten bars beside the
+standard score when they fit. The ticks mark upper bounds. The first covers 0–1 and the ninth covers
+8.5–9. Keep the exact range and vote count in the accessible label and show the selected range in Reviews.
+A bar finds reviews that cite a score in that range. Its height counts votes, including votes without
+a review. At wider sizes print the intervals, counts and shares. Custom questions keep their original scale.
+
 Compare Global with named Realm members side by side for the standard Work question. Show each score,
 scale and vote count together. Keep other questions separate with their own wording and native scale.
 A Realm visit selects its own admitted standard result when present. Global stays labeled Global,

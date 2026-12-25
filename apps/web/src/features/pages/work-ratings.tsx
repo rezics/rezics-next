@@ -6,7 +6,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs
 import { cn } from '@rezics/ui/utils';
 import { websiteSignInHref } from '../../session/return-target';
 import { m } from '../../paraglide/messages.js';
-import { BookRatingAverage, formatBookRating } from './book-rating-stars';
+import { WorkRatingSummary } from './work-rating-summary';
+import { formatBookRating } from './book-rating-stars';
 import { SubjectRatingControl } from './rating-control';
 import { WorkRatingDistribution, workRatingBands } from './work-rating-distribution';
 import {
@@ -252,77 +253,60 @@ export function WorkRatings({
           data-source={active.key}
           className="flex min-w-0 flex-col gap-3"
         >
-          <div className="flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 @xl/ratings:gap-x-8">
-            <div className="flex min-w-0 max-w-full flex-col items-start gap-1 wrap-anywhere @xl/ratings:max-w-60">
-              {chosen && chosen.id === press?.id && (
-                <p className="text-xs text-muted-foreground">{m.work_rating_media({}, options)}</p>
+          <div className="min-w-0 space-y-1 wrap-anywhere">
+            {chosen && chosen.id === press?.id && (
+              <p className="text-xs text-muted-foreground">{m.work_rating_media({}, options)}</p>
+            )}
+            <h3
+              className={
+                domain !== 'asset' && !hasRatingComparison(owned) && !realm ? 'sr-only' : 'text-sm font-semibold'
+              }
+            >
+              {caption}
+            </h3>
+            <WorkRatingSummary mean={mean} count={count} locale={locale} source={!!chosen} reviewCount={reviewCount}>
+              {activeQuestion && figure && (
+                <WorkRatingDistribution
+                  onOverview
+                  starFilter={
+                    reviewsHref && activeQuestion.id === QUESTION
+                      ? {
+                          href: (band) => {
+                            const url = new URL(
+                              placedReviewsHref(reviewsHref, chosen?.id ?? GLOBAL),
+                              'https://rezics.invalid',
+                            );
+                            url.searchParams.set('stars', String(band));
+                            return url.pathname + url.search;
+                          },
+                          onClick: (event) => followReviewLink(router, true, event),
+                        }
+                      : undefined
+                  }
+                  figure={figure}
+                  question={activeQuestion}
+                  population={chosen?.id ?? GLOBAL}
+                  headline={chosen ? undefined : headline}
+                  locale={locale}
+                />
               )}
-              <h3
-                className={
-                  domain !== 'asset' && !hasRatingComparison(owned) && !realm ? 'sr-only' : 'text-sm font-semibold'
-                }
-              >
-                {caption}
-              </h3>
-              {(mean !== undefined || count !== undefined) && (
-                <div className="flex max-w-full flex-col gap-1">
-                  {mean !== undefined && (
-                    <div data-slot={chosen ? 'source-rating-figure' : 'public-rating-figure'}>
-                      <BookRatingAverage single mean={mean} locale={locale} />
-                    </div>
-                  )}
-                  {count !== undefined && (
-                    <p className="text-xs text-muted-foreground tabular-nums sm:text-sm">
-                      {count === 0
-                        ? m.subject_ratings_empty({}, options)
-                        : m.work_rating_count({ count: number.format(count) }, options)}
-                      {!chosen && count > 0 && reviewCount && ` · ${reviewCount}`}
-                    </p>
-                  )}
-                </div>
-              )}
-              {updating ? (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {m.rating_public_updating({}, options)}
-                </p>
-              ) : mean === undefined && (chosen || headline) && (count ?? 0) > 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {figure?.remaining
-                    ? m.subject_ratings_remaining({ count: number.format(figure.remaining) }, options)
-                    : m.rating_public_insufficient({}, options)}
-                </p>
-              ) : null}
-              {activeQuestion && members.length > 0 && (
-                <p className="text-sm text-muted-foreground">{activeQuestion.label}</p>
-              )}
-              {chosen && date && (
-                <p className="text-xs text-muted-foreground">{m.rating_population_as_of({ date }, options)}</p>
-              )}
-            </div>
-            {activeQuestion && figure && (
-              <WorkRatingDistribution
-                onOverview
-                starFilter={
-                  reviewsHref && activeQuestion.id === QUESTION
-                    ? {
-                        href: (band) => {
-                          const url = new URL(
-                            placedReviewsHref(reviewsHref, chosen?.id ?? GLOBAL),
-                            'https://rezics.invalid',
-                          );
-                          url.searchParams.set('stars', String(band));
-                          return url.pathname + url.search;
-                        },
-                        onClick: (event) => followReviewLink(router, true, event),
-                      }
-                    : undefined
-                }
-                figure={figure}
-                question={activeQuestion}
-                population={chosen?.id ?? GLOBAL}
-                headline={chosen ? undefined : headline}
-                locale={locale}
-              />
+            </WorkRatingSummary>
+            {updating ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.rating_public_updating({}, options)}
+              </p>
+            ) : mean === undefined && (chosen || headline) && (count ?? 0) > 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {figure?.remaining
+                  ? m.subject_ratings_remaining({ count: number.format(figure.remaining) }, options)
+                  : m.rating_public_insufficient({}, options)}
+              </p>
+            ) : null}
+            {activeQuestion && members.length > 0 && (
+              <p className="text-sm text-muted-foreground">{activeQuestion.label}</p>
+            )}
+            {chosen && date && (
+              <p className="text-xs text-muted-foreground">{m.rating_population_as_of({ date }, options)}</p>
             )}
           </div>
           {!chosen && sources && sources.figure.kind !== 'ready' && (
