@@ -22,11 +22,11 @@ const series = '00000000-0000-4000-8000-000000000301';
 const episode = '00000000-0000-4000-8000-000000000302';
 const ready: CreatedReader = { state: 'ready', href: `/en/subjects/${episode}/pilot` };
 
-test('series context ignores unrelated route text and only TVSeries may open episode membership', () => {
+test('series context ignores unrelated route text and series and seasons accept episodes', () => {
   expect(screenSeriesId('not-a-uuid')).toBeUndefined();
   expect(screenSeriesId(series)).toBe(series);
   expect(seriesEpisodeEntry(release, 'schema:TVSeries')).toBe(true);
-  expect(seriesEpisodeEntry(release, 'schema:TVSeason')).toBe(false);
+  expect(seriesEpisodeEntry(release, 'schema:TVSeason')).toBe(true);
   expect(seriesEpisodeEntry(release, 'schema:Movie')).toBe(false);
   expect(episodeMembershipAdmission(release, 'schema:TVSeries')).toEqual({
     property: 'schema:isPartOf',
@@ -34,6 +34,17 @@ test('series context ignores unrelated route text and only TVSeries may open epi
     positionAdmitted: true,
     seriesAdmitted: true,
   });
+});
+
+test('seasons attach only to series and special episode positions survive creation', () => {
+  const membership = { target: series, position: 'Special 0.5' };
+  expect(membershipCreateStatement(release, 'schema:TVSeries', membership, 'schema:TVSeason')?.property.id).toBe(
+    'schema:isPartOf',
+  );
+  expect(membershipCreateStatement(release, 'schema:TVSeason', membership, 'schema:TVSeason')).toBeUndefined();
+  expect(membershipCreateStatement(release, 'schema:TVSeason', membership)?.qualifiers).toMatchObject([
+    { value: { content: 'Special 0.5' } },
+  ]);
 });
 
 test('episode positions require an admitted qualifier in the active release', () => {

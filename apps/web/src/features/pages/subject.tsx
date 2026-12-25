@@ -30,6 +30,7 @@ import { AuthoredFieldEntry } from '../catalogue/authored-field-entry';
 import { RecipeEditorEntry } from '../catalogue/recipe-editor-entry';
 import { CharacterProfileEntry } from '../catalogue/character-profile-entry';
 import { CharacterRelationshipsEntry } from '../catalogue/character-relationships/entry';
+import { ScreenPartEntry } from '../catalogue/screen-part-actions';
 import { ScreenProfileEntry } from '../catalogue/screen-profile-entry';
 import { screenEpisodeReturnTarget } from '../catalogue/screen-episode-reader/navigation';
 import { ScreenProfileOverview } from '../catalogue/screen-profile-reader';
@@ -2342,6 +2343,20 @@ export function SubjectPage({
               }
             />
           )}
+        {view === 'contents' &&
+          bookRead &&
+          !page.account &&
+          !framed &&
+          (bookRead.subject.type === 'schema:TVSeries' || bookRead.subject.type === 'schema:TVSeason') && (
+            <ScreenPartEntry
+              id={bookRead.subject.id}
+              type={bookRead.subject.type}
+              label={subjectLabel ?? pageText(bookRead.subject.labels, locale).text}
+              locale={locale}
+              context={bookRead.subject.context}
+              realm={realm}
+            />
+          )}
         {view === 'contents' && bookRead && (literarySubject || mangaSubject) ? (
           <BookContentsFormats
             page={page}
@@ -2524,6 +2539,7 @@ export function SubjectPage({
           (read.subject.relationCounts?.['rezics:storyArc'] ?? 0) > 0 ||
           (read.subject.statements['rezics:storyArc']?.length ?? 0) > 0) ? (
           <StoryArcOverview
+            address={currentAddress}
             arcSubject={read.subject.type === 'wd:Q2620972'}
             source={page}
             reader={page.requestedReader ?? null}

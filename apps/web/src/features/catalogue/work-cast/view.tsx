@@ -157,8 +157,6 @@ function InspectTab({ href, lang, className, children }: LinkProps) {
         'ms-0 size-8 shrink-0 justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring',
       )}
       title={typeof children === 'string' ? children : undefined}
-      target="_blank"
-      rel="noopener noreferrer"
     >
       <Info className="size-4" aria-hidden="true" />
       <span className="sr-only">{children}</span>
@@ -355,13 +353,17 @@ export function WorkCastWindow({
           </span>
         );
       const address = returnAddress(value, navigation, presentation, focus);
+      const destination = new URL(href, 'https://rezics.invalid');
+      const realm =
+        value.realm ?? (value.context?.population.kind === 'realm' ? value.context.population.id : undefined);
+      if (realm) destination.searchParams.set('realm', realm);
+      if (value.context) destination.searchParams.set('context', value.context.id);
+      const target = destination.pathname + destination.search + destination.hash;
       return (
         <a
-          href={address ? withSubjectVisitReturn(href, address, value.locale) : href}
+          href={address ? withSubjectVisitReturn(target, address, value.locale) : target}
           lang={lang}
           className={className}
-          target="_blank"
-          rel="noopener noreferrer"
         >
           {children}
         </a>

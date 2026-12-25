@@ -1,3 +1,4 @@
+import { arcReturn } from '../catalogue/story-arc-reader/navigation';
 import { encyclopediaFieldForFragment } from '../catalogue/encyclopedia-sections';
 import { questionListReturn } from '../../threads/publication-return';
 import { realmReadingReturn } from '../../community/realm-reading-return';
@@ -1055,6 +1056,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       !(subject && !subject[2] && fragment === '#supplied-names') &&
       !(subject && connectionReturnWindow(fragment)) &&
       !(subject && workCastVisitReturn(fragment)) &&
+      !(subject && !subject[2] && arcReturn(fragment)) &&
       !(subject && summaryReadingReturn(fragment)) &&
       !(subject && !subject[2] && gameReturn) &&
       fragment !== '#manga-reader' &&

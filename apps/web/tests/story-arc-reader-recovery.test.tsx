@@ -131,7 +131,7 @@ test('member excursion preserves the parent opener and exact arc filter through 
     await mounted.click(m.arc_reader_inspect(), child(mounted.host));
     expect(child(mounted.host).textContent).toContain('原典の範囲');
     const target = child(mounted.host).querySelector<HTMLAnchorElement>(`a[href*="${characterId}"]`)!;
-    expect(target.target).toBe('_blank');
+    expect(target.target).toBe('');
     expect(target.href).toContain('/en/');
     expect(target.href).toContain('realm');
     await mounted.click(m.work_parts_more(), child(mounted.host));

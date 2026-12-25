@@ -130,10 +130,8 @@ function CharacterWorkAppearance({
       )}
       <nav className="flex min-w-0 flex-wrap gap-3" aria-label={m.character_work_original({}, o)}>
         {row.statement ? (
-          <a
+          <WorkLink
             className={action}
-            target="_blank"
-            rel="noopener noreferrer"
             href={valueExplanationHref(
               {
                 id: row.holder,
@@ -145,8 +143,8 @@ function CharacterWorkAppearance({
               value.locale,
             )}
           >
-            {m.character_work_original({}, o)} <span className="ms-1">{m.character_work_new_tab({}, o)}</span>
-          </a>
+            {m.character_work_original({}, o)}
+          </WorkLink>
         ) : (
           <p role="status">{m.character_work_unavailable({}, o)}</p>
         )}

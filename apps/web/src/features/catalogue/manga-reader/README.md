@@ -4,7 +4,10 @@ The ordinary Subject remains the identity for each Manga series, volume and disc
 current composition rows whose relation definitions admit membership or edition meaning. It preserves the native
 statement association, direction, source order, disclosed labels and qualifiers. Partial dates stay with the generic
 Subject facts and heading because relation summaries do not supply them. Each link uses the exact target Subject ID.
-Missing specialized chapter configuration stays unsupported while generic facts and relations remain available.
+The shared catalogue Contents reader admits direct chapter memberships on a Comic Series and on each
+Publication Volume. A chapter can occur in both orders with independent positions and one Subject identity.
+Switching to that volume from the chapter selects its own order. A serialization-only special needs no volume.
+Hosted reading has its own tab and is optional for every catalogue chapter.
 
 The existing `pages:read` composition supplies the Subject and bounded relation rows. The reader adds no part lookup,
 definition fetch, progress overlay, write or private session read. `WORK_PARTS_PAGE_CAP` bounds rows at twenty. The

@@ -1,3 +1,4 @@
+import { episodeMembershipAdmission, seriesEpisodeEntry, seasonType } from './screen-episode-membership';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { pickText } from '@rezics/composition';
@@ -43,6 +44,7 @@ export type WorkPartsRead =
       caughtUp: boolean;
       session?: string;
       episodeCreate?: boolean;
+      seasonCreate?: boolean;
     };
 
 // These are existing canonical part relations, not their display-only inverse aliases.
@@ -118,16 +120,6 @@ export function partSlot(stream: PartStream, statement: RelationDraft): Relation
   return slot.property === stream.property && validRelationSlot(slot) ? slot : undefined;
 }
 
-function seriesEpisodeCreate(release: Definitions, type: string): boolean {
-  const property = release.properties['schema:isPartOf'];
-  return (
-    isType(release, type, 'schema:TVSeries') &&
-    !!release.types['schema:Episode']?.properties.includes('schema:isPartOf') &&
-    !!property?.relation &&
-    !!property.targets?.some((target) => target === type || isType(release, type, target))
-  );
-}
-
 /** Clone the complete assertion; no row index, sorting or qualifier reconstruction supplies order. */
 export function partCorrection(row: PartRow, stream: PartStream) {
   if (!row.statement) return;
@@ -153,9 +145,13 @@ export async function readWorkParts(
     if (current.data.subject.id !== id || current.data.subject.context !== candidateContext)
       return candidateFailure(400);
     const streams = partStreams(definitions, current.data.subject.type, locale);
-    const stream = streamKey ? streams.find((item) => item.key === streamKey) : streams[0];
+    const episodeStream = seriesEpisodeEntry(definitions, current.data.subject.type)
+      ? streams.find((item) => item.direction === 'inverse' && item.property === 'schema:isPartOf')
+      : undefined;
+    const stream = streamKey ? streams.find((item) => item.key === streamKey) : (episodeStream ?? streams[0]);
     if ((streamKey && !stream) || (cursor && !streamKey)) return candidateFailure(400);
-    const episodeCreate = seriesEpisodeCreate(definitions, current.data.subject.type);
+    const episodeCreate = seriesEpisodeEntry(definitions, current.data.subject.type);
+    const seasonCreate = episodeMembershipAdmission(definitions, current.data.subject.type, seasonType).seriesAdmitted;
     if (!stream)
       return {
         ok: true,
@@ -166,6 +162,7 @@ export async function readWorkParts(
         next: null,
         caughtUp: true,
         episodeCreate,
+        seasonCreate,
       };
     const query = {
       property: stream.property,
@@ -219,6 +216,7 @@ export async function readWorkParts(
       caughtUp: page.freshness.caught_up,
       ...(token ? { session: token } : {}),
       episodeCreate,
+      seasonCreate,
     };
   } catch {
     return candidateFailure(503);

@@ -5,6 +5,13 @@ import type { StatementInput } from './statement-editor';
 import type { PartRow } from './work-parts';
 
 export const episodeType = 'schema:Episode';
+export const seasonType = 'schema:TVSeason';
+export type ScreenPartType = typeof episodeType | typeof seasonType;
+export function createScreenPartHref(series: string, locale: string, part: ScreenPartType) {
+  const query = new URLSearchParams({ series });
+  if (part === seasonType) query.set('part', 'season');
+  return `/${locale}/catalogue/screen?${query}`;
+}
 export const episodeMembershipProperty = 'schema:isPartOf';
 export const seriesUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -28,32 +35,38 @@ function isType(release: Pick<Release, 'types'>, type: string, target: string, s
   return (release.types[type]?.bases ?? []).some((base) => isType(release, base, target, seen));
 }
 
-export function episodeMembershipAdmission(release: Pick<Release, 'types' | 'properties'>, seriesType?: string) {
+export function episodeMembershipAdmission(
+  release: Pick<Release, 'types' | 'properties'>,
+  seriesType?: string,
+  part: ScreenPartType = episodeType,
+) {
   const property = release.properties[episodeMembershipProperty];
-  const admitted = !!release.types[episodeType]?.properties.includes(episodeMembershipProperty) && !!property?.relation;
+  const admitted = !!release.types[part]?.properties.includes(episodeMembershipProperty) && !!property?.relation;
   const positionAdmitted =
     admitted &&
     !!property?.qualifiers.includes('schema:position') &&
     release.properties['schema:position']?.datatype === 'string';
   const seriesAdmitted =
     !!seriesType &&
+    (seriesType === 'schema:TVSeries' || (part === episodeType && seriesType === seasonType)) &&
     admitted &&
     !!property?.targets?.some((target) => target === seriesType || isType(release, seriesType, target));
   return { property: episodeMembershipProperty, admitted, positionAdmitted, seriesAdmitted };
 }
 
 export function seriesEpisodeEntry(release: Pick<Release, 'types' | 'properties'>, type: string): boolean {
-  return isType(release, type, 'schema:TVSeries') && episodeMembershipAdmission(release, type).seriesAdmitted;
+  return episodeMembershipAdmission(release, type).seriesAdmitted;
 }
 
-/** Membership enters POST only when the contributor confirmed it and Episode creation admits the property and target. */
+/** Membership enters POST only when the contributor confirmed it and child creation admits the property and target. */
 export function membershipCreateStatement(
   release: Pick<Release, 'types' | 'properties'>,
   seriesType: string | undefined,
   draft: MembershipDraft | undefined,
+  part: ScreenPartType = episodeType,
 ): StatementInput | undefined {
   if (!draft) return;
-  const admission = episodeMembershipAdmission(release, seriesType);
+  const admission = episodeMembershipAdmission(release, seriesType, part);
   if (!admission.admitted || !admission.seriesAdmitted || !seriesUuid.test(draft.target)) return;
   const position = draft.position.trim();
   return {

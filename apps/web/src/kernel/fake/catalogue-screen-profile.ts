@@ -1,3 +1,4 @@
+import { allowedCreateAuthority } from '../../features/catalogue/identity-intake';
 import { releaseDigest, type Release } from '@rezics/definitions';
 import { catalogueCreateFixture, type CreateScenario } from './catalogue-create';
 import { subjectFactsFixture } from './subject-facts';
@@ -15,6 +16,7 @@ export function screenProfileFixture(
   locale = 'en',
   correction = false,
   type = 'schema:Movie',
+  parent?: 'schema:TVSeries' | 'schema:TVSeason',
 ) {
   const creation = catalogueCreateFixture(scenario === 'stale' || scenario === 'partial' ? 'ready' : scenario, locale);
   const facts = subjectFactsFixture(
@@ -31,7 +33,7 @@ export function screenProfileFixture(
   for (const fixture of [facts.date, facts.language, relations]) {
     Object.assign(fixture.publicRead.subject, {
       release: digest,
-      type,
+      type: parent ?? type,
       labels: { en: 'The observatory' },
       descriptions: {},
       aliases: {},
@@ -54,13 +56,15 @@ export function screenProfileFixture(
       ok: true,
       release,
       public: correction ? current.public : null,
-      series: null,
+      series: parent ? current.public : null,
+      ...(parent ? { seriesId: current.public.subject.id } : {}),
       ...(correction && current.actions ? { actions: current.actions } : {}),
     };
   };
   const transport: ScreenTransport = {
     load,
     create: creation.transport.submit,
+    ...(parent ? { eligibility: async () => allowedCreateAuthority } : {}),
     read: creation.transport.read,
     facts: facts.transport,
     review: facts.review,

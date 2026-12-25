@@ -42,11 +42,14 @@ export function BookContentsFormats({
   children: ReactNode;
 }) {
   const reading = useContext(BookReadActionContext);
-  const catalogue = ['schema:Book', 'bf:Instance', 'schema:PublicationVolume'].includes(book.type);
+  const catalogue = ['schema:Book', 'bf:Instance', 'schema:PublicationVolume', 'schema:ComicSeries'].includes(
+    book.type,
+  );
   const hasChapters = !!book.relationCounts?.[chapterMembership] || !!book.statements[chapterMembership]?.length;
   const scope = { id: subjectId, context: book.context, locale, realm: subjectPageRealm(page), spoiler };
   const showOnline = onlineFirst || (!chapterFocus && !hasChapters && kind === 'book' && !!reading);
-  const catalogueFirst = catalogue && (chapterFocus || hasChapters || onlineOnly);
+  const catalogueFirst =
+    catalogue && (chapterFocus || (hasChapters && book.type !== 'schema:ComicSeries') || onlineOnly);
   const [format, setFormat] = useState(showOnline ? 'chapters' : catalogueFirst ? 'catalogue' : 'volumes');
   const visited = useVisitedTabs(format);
   const chapters = <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />;
