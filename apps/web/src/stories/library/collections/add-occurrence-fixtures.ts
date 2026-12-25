@@ -6,6 +6,7 @@ import recorded from '../../../kernel/recorded/library-collection-members.json';
 
 // These local HTTP responses exercise the owner form and BFF with recorded read fixtures.
 const id = collection.collection.id;
+export const addedOccurrenceId = '01a17a3b-6ea0-7370-82d5-f4ccb3199f99';
 export const originalOccurrence = recorded.members[0]!;
 export const longSubjectTitle = `Selected subject 0 — ${'A long reading title 閱讀 読書 '.repeat(10)}${'界'.repeat(180)}`;
 export const longOccurrenceNote = `  Exact occurrence note 0\n\t${'界'.repeat(971)}\n `;
@@ -50,7 +51,7 @@ export function supplyAddOccurrence(outcome: Outcome) {
       if (!accepted)
         created = {
           ...originalOccurrence,
-          id: '01a17a3b-6ea0-7370-82d5-f4ccb3199f99',
+          id: addedOccurrenceId,
           subjectId: body.subjectId,
           note: body.note ?? null,
           subject: { ...originalOccurrence.subject, label: { value: longSubjectTitle, language: 'en' } },

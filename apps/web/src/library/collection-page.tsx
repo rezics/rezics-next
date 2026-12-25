@@ -39,7 +39,7 @@ import { ResourceMoreActions } from '../report/content-actions';
 import { CollectionSavedLinks } from '../favorites/collection-links';
 import type { CollectionPageOrder } from './collection-page-order';
 import { savedQueryReturnTo } from './saved-query-management/return-to';
-import { ArrowLeftIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, ChevronsLeftIcon } from 'lucide-react';
+import { ArrowLeftIcon, ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, CheckIcon, ChevronsLeftIcon } from 'lucide-react';
 import { CollectionReadMembers, CollectionReadingTools } from './collection-reading';
 import {
   collectionPageIsFiltered,
@@ -360,6 +360,7 @@ function CollectionPageLifetime({
   const writeKeys = useRef(new Map<string, string>());
   const commandCredentials = useRef(new Map<string, string>());
   const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState<{ snapshot: string; id: string; title: string }>();
   const [editing, setEditing] = useState(false);
   const [validationAttempt, setValidationAttempt] = useState(0);
   const draftList = useRef<HTMLElement>(null);
@@ -893,6 +894,7 @@ function CollectionPageLifetime({
       setConflictBasisState('idle');
       setRebaseIssue(null);
       setTextSubmitted(false);
+      setAdded(undefined);
       setEditing(true);
     } catch {
       if (isCurrent()) setFailure(m.error_message());
@@ -1715,23 +1717,39 @@ function CollectionPageLifetime({
   );
   // Only navigation within this reading carries the directory return admitted by the route.
   const find = hydrated ? collectionFindTarget(`#${hash}`) : undefined;
-  function readingAddress(nextLayout: 'grid' | 'list', nextCursor: string | undefined, clearFilters = false) {
+  function readingAddress(
+    nextLayout: 'grid' | 'list',
+    nextCursor: string | undefined,
+    clearFilters = false,
+    target = find,
+  ) {
     const href = collectionViewAddress(page.id, nextLayout, nextCursor, clearFilters ? undefined : search);
     const origin = returnTo ? (href.includes('?') ? '&' : '?') + new URLSearchParams({ returnTo }).toString() : '';
-    return href + origin + (find?.hash ?? '');
+    return href + origin + (target?.hash ?? '');
   }
 
+  const addition = !editing && !adding && ownerCurrent && added?.snapshot === snapshot ? added : undefined;
+  const addedTarget = addition && collectionFindTarget(`#find-member-${addition.id}`);
+  const addedHere = addition && readMembers.some((row) => row.id === addition.id && row.subject);
+  // Appends can land beyond this window. Follow the next admitted cursor or restart outside a filter.
+  const addedCursor = addedHere
+    ? cursor
+    : !collectionPageIsFiltered(page, search)
+      ? (page.next ?? undefined)
+      : undefined;
+
+  function plainClick(event: MouseEvent<HTMLAnchorElement>) {
+    return (
+      !event.defaultPrevented &&
+      event.button === 0 &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !event.shiftKey
+    );
+  }
   function openPage(event: MouseEvent<HTMLAnchorElement>) {
-    if (
-      !navigateReading ||
-      event.defaultPrevented ||
-      event.button !== 0 ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.altKey ||
-      event.shiftKey
-    )
-      return;
+    if (!navigateReading || !plainClick(event)) return;
     event.preventDefault();
     navigateReading(event.currentTarget.getAttribute('href')!);
   }
@@ -1890,7 +1908,9 @@ function CollectionPageLifetime({
                       type="button"
                       disabled={!hydrated || pending || adding || !isCurrent('collection_member.create')}
                       onClick={() => {
-                        if (isCurrent('collection_member.create')) setAdding(true);
+                        if (!isCurrent('collection_member.create')) return;
+                        setAdded(undefined);
+                        setAdding(true);
                       }}
                     >
                       {m.library_collection_add_items()}
@@ -2079,14 +2099,47 @@ function CollectionPageLifetime({
           </p>
         ) : null}
 
+        {addition ? (
+          <div
+            className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 rounded-lg bg-muted/50 px-3 py-2 text-sm"
+            data-collection-added
+          >
+            <p role="status" className="flex min-w-0 flex-1 basis-56 items-center gap-2">
+              <CheckIcon className="size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 wrap-anywhere">
+                {m.library_subject_collection_added()} <bdi className="font-medium">{addition.title}</bdi>
+              </span>
+            </p>
+            {addedTarget ? (
+              <a
+                href={readingAddress(layout, addedCursor, !addedHere, addedTarget)}
+                className="ui-control inline-flex items-center gap-2 font-medium underline underline-offset-4"
+                onClick={(event) => {
+                  if (!plainClick(event)) return;
+                  const row = article.current?.querySelector<HTMLElement>(`#collection-member-${addedTarget.id}`);
+                  if (!addedHere || !row) return openPage(event);
+                  if (find) openPage(event);
+                  else event.preventDefault();
+                  row.focus({ preventScroll: true });
+                  row.scrollIntoView({ block: 'center' });
+                }}
+              >
+                {m.library_subject_chooser_find()}
+                <ArrowRightIcon aria-hidden className="size-4 rtl:rotate-180" />
+              </a>
+            ) : null}
+          </div>
+        ) : null}
         {adding ? (
           <CollectionAddMembers
             key={page.id}
             collectionId={page.id}
             pasteAllowed={page.visibility === 'private'}
             isCurrent={() => isCurrent('collection_member.create')}
-            onAdded={async () => {
-              await reloadCollection();
+            onAdded={async (item) => {
+              const refreshed = await reloadCollection();
+              if (item && refreshed && isCurrent('collection_member.create'))
+                setAdded({ ...item, snapshot: collectionSnapshot(refreshed) });
             }}
             onClose={() => {
               if (isCurrent()) setAdding(false);
