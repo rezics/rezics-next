@@ -51,22 +51,24 @@ let releaseLateSubjects: (() => void) | undefined;
 
 async function replyControls(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
+  if (!canvas.queryByRole('region', { name: m.thread_reply_label() })) {
+    const write = await canvas.findByRole('button', { name: m.thread_reply_placeholder() });
+    write.focus();
+    await userEvent.keyboard('{Enter}');
+  }
   const region = await canvas.findByRole('region', { name: m.thread_reply_label() });
   const composer = within(region);
   const editor = await mountedReplyEditor(composer);
   const send = await composer.findByRole('button', { name: m.thread_write_send() });
-  return { canvas, composer, editor, send };
+  return { composer, editor, send };
 }
 
 const emptyReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
-  const { canvas, composer, editor, send } = await replyControls(canvasElement);
+  const { composer, editor, send } = await replyControls(canvasElement);
   await expect(composer.queryByRole('toolbar')).toBeNull();
   await expect(composer.queryByRole('button', { name: m.thread_inspection_open() })).toBeNull();
   await expect(composer.queryByRole('button', { name: m.editor_workbench_command_palette() })).toBeNull();
   await expect(composer.queryByRole('button', { name: m.board_preview_board() })).toBeNull();
-  const write = canvas.getByRole('button', { name: m.thread_reply_placeholder() });
-  write.focus();
-  await userEvent.keyboard('{Enter}');
   await waitFor(() => expect(editor).toHaveFocus());
   await expect(send).toBeDisabled();
 };

@@ -30,7 +30,7 @@ const touchedLabels = [
   'thread_new_heading',
   'thread_title_label',
   'thread_new_body_label',
-  'thread_reply_label',
+  'thread_reply_placeholder',
   'thread_write_send',
   'editor_image',
   'editor_upload_file',
@@ -333,6 +333,7 @@ async function publishAttachmentAndReply(signal: AbortSignal) {
   await replyPage.setViewportSize({ width: 1280, height: 800 });
   await hydrate(replyPage);
   await expectVisible(replyPage.getByRole('img', { name: 'Opening chart' }));
+  await replyPage.getByRole('button', { name: en.thread_reply_placeholder, exact: true }).click();
   const replyEditor = await editor(replyPage);
   await replyEditor.fill('A second reading of the same chart.');
 

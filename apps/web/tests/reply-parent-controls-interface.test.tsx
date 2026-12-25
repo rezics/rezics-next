@@ -201,7 +201,7 @@ test('reply parent controls keep independent associations, private failures and 
         </>,
       ),
     );
-    expect(host.querySelector('[data-disclosed] .line-clamp-2')!.textContent).toBe(replyParentExcerpt(longBody));
+    expect(host.querySelector('[data-disclosed] bdi')!.textContent).toBe(replyParentExcerpt(longBody));
     for (const hidden of host.querySelectorAll('[data-private]')) {
       expect(hidden.textContent).not.toContain('PRIVATE BODY');
       expect(hidden.textContent).not.toContain(author.displayName);
@@ -212,9 +212,10 @@ test('reply parent controls keep independent associations, private failures and 
     expect(reads).toHaveLength(3);
 
     const first = { ...thread.thread.firstPost, availability: 'available' as const, body: longBody };
+    const target = { ...first, id: id(21), parentId: first.id };
     const page: ThreadReadingPage = {
       thread: { ...thread.thread, firstPost: first } as ThreadReadingPage['thread'],
-      posts: { posts: [first], next: null },
+      posts: { posts: [first, target], next: null },
       authors: { [first.authorId]: { ...author, id: first.authorId } },
       subjects: [],
       provenanceSubjects: [],
@@ -222,7 +223,9 @@ test('reply parent controls keep independent associations, private failures and 
       verification: { sitekey: '', scriptUrl: '' },
       now: first.createdAt,
     };
-    const personalQuery = threadPersonalQuery(thread.thread.id, undefined, [first.id], { readReviewVotes: true });
+    const personalQuery = threadPersonalQuery(thread.thread.id, undefined, [first.id, target.id], {
+      readReviewVotes: true,
+    });
     const authority = {};
     let refresh!: () => Promise<unknown>;
     function Reading() {
@@ -269,6 +272,7 @@ test('reply parent controls keep independent associations, private failures and 
     const editor = () => host.querySelector<HTMLElement>(selector);
     await settle(() => editor()?.getAttribute('aria-readonly') === 'false');
     expect(personalReads).toBe(1);
+    await click(button(host, m.thread_reply_placeholder()));
     const node = editor()!;
     const region = node.closest('section')!;
     const form = region.querySelector('form');
@@ -281,7 +285,7 @@ test('reply parent controls keep independent associations, private failures and 
       await user.tab();
     });
     const draft = instance().getJSON();
-    const ownPost = host.querySelector<HTMLElement>(`#post-${first.id}`)!;
+    const ownPost = host.querySelector<HTMLElement>(`#post-${target.id}`)!;
     const reply = button(ownPost, m.thread_reply_to_post());
     await act(async () => {
       reply.focus();
@@ -298,7 +302,7 @@ test('reply parent controls keep independent associations, private failures and 
       expect(instance().getJSON()).toEqual(draft);
       expect(host.querySelectorAll(selector)).toHaveLength(1);
     };
-    expect(exactParent()!.getAttribute('href')).toBe(`#post-${first.id}`);
+    expect(exactParent()!.getAttribute('href')).toBe(`#post-${target.id}`);
     unchanged();
     const initialKey = client.getQueryData(personalQuery.queryKey)!.idempotencyKey;
     await act(async () => {
@@ -306,20 +310,20 @@ test('reply parent controls keep independent associations, private failures and 
     });
     expect(personalReads).toBe(2);
     expect(client.getQueryData(personalQuery.queryKey)!.idempotencyKey).not.toBe(initialKey);
-    expect(exactParent()!.getAttribute('href')).toBe(`#post-${first.id}`);
+    expect(exactParent()!.getAttribute('href')).toBe(`#post-${target.id}`);
     unchanged();
     await click(button(region, m.thread_write_send()));
     await settle(() => cancel.disabled);
     expect(reply.disabled).toBe(true);
     await act(async () => cancel.click()); // Disabled native buttons cannot dispatch cancellation.
-    expect(exactParent()!.getAttribute('href')).toBe(`#post-${first.id}`);
+    expect(exactParent()!.getAttribute('href')).toBe(`#post-${target.id}`);
     unchanged();
     await act(async () => pendingWrite.resolve({ ok: false, reason: 'unavailable' }));
     await settle(() => !!region.querySelector('[role="alert"]'));
     await click(button(region, m.thread_recovery_retry_original()));
     await settle(() => commands.length === 2 && !cancel.disabled);
     expect(commands[1]).toEqual(commands[0]);
-    expect(commands[0]).toMatchObject({ parentId: first.id });
+    expect(commands[0]).toMatchObject({ parentId: target.id });
     unchanged();
     await act(async () => {
       cancel.focus();

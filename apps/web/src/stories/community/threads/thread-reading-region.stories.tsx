@@ -6,6 +6,7 @@ import { openPostDetails } from '../post-details-interaction';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { ThreadReadingPreview } from './thread-reading-preview';
 import thread from '../../../kernel/recorded/thread.json';
+import recordedPosts from '../../../kernel/recorded/thread-posts.json';
 import owned from '../../../kernel/recorded/thread-owned.json';
 import subject from '../../../kernel/recorded/subject.json';
 import historyThread from '../../../kernel/recorded/thread-history-thread.json';
@@ -57,7 +58,7 @@ async function populatedReading({ canvasElement }: { canvasElement: HTMLElement 
 export const Populated: Story = {
   play: async (context) => {
     const canvas = await populatedReading(context);
-    await mountedReplyEditor(canvas);
+    await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
   },
 };
 export const LongDocument: Story = {
@@ -122,12 +123,16 @@ const selectedReply = 'The relationship matters as much as the journey.';
 
 async function selectParent({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
+  await canvas.findByRole('button', { name: m.thread_reply_placeholder() });
+  const parentId = recordedPosts.posts[1]!.id;
+  const parent = canvasElement.querySelector<HTMLElement>(`#post-${parentId}`)!;
+  const reply = await within(parent).findByRole('button', { name: m.thread_reply_to_post() });
+  await waitFor(() => expect(reply).toBeEnabled());
+  await userEvent.click(reply);
   const editor = await mountedReplyEditor(canvas);
-  const parent = canvasElement.querySelector<HTMLElement>(`#post-${thread.thread.firstPost.id}`);
-  if (!parent) throw new Error('The recorded opening post must be loaded before selecting a reply.');
-  await userEvent.click(await within(parent).findByRole('button', { name: m.thread_reply_to_post() }));
   await waitFor(() => expect(editor).toHaveFocus());
   const composer = canvas.getByRole('region', { name: m.thread_reply_label() });
+  await expect(parent.closest('[data-conversation-row]')?.nextElementSibling).toContainElement(composer);
   await within(composer).findByRole('button', { name: m.thread_reply_cancel_target() });
   await userEvent.keyboard(selectedReply);
   // Blur flushes the native snapshot before target cancellation or another query render.
@@ -138,10 +143,10 @@ async function selectParent({ canvasElement }: { canvasElement: HTMLElement }) {
   await expect(within(composer).getByRole('button', { name: m.thread_reply_cancel_target() })).toBeVisible();
   await expect(within(composer).getByRole('link', { name: m.thread_reply_parent() })).toHaveAttribute(
     'href',
-    `#post-${thread.thread.firstPost.id}`,
+    `#post-${parentId}`,
   );
   await expect(canvas.getAllByRole('textbox', { name: m.thread_reply_label() })).toHaveLength(1);
-  return { canvas, editor, composer };
+  return { canvas, editor, composer, reply };
 }
 export const SelectedParent: Story = {
   tags: ['interaction'],
@@ -152,7 +157,17 @@ export const SelectedParent: Story = {
 export const CancelledParent: Story = {
   tags: ['interaction'],
   play: async (context) => {
-    const { canvas, editor, composer } = await selectParent(context);
+    const { canvas, editor, composer, reply } = await selectParent(context);
+    await userEvent.click(within(composer).getByRole('button', { name: m.action_cancel(), exact: true }));
+    await expect(reply).toHaveFocus();
+    await expect(canvas.queryByRole('textbox', { name: m.thread_reply_label() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.conversation_resume_reply() }));
+    await waitFor(() => expect(editor).toHaveFocus());
+    await expect(editor).toHaveTextContent(selectedReply);
+    await expect(within(composer).getByRole('link', { name: m.thread_reply_parent() })).toHaveAttribute(
+      'href',
+      `#post-${recordedPosts.posts[1]!.id}`,
+    );
     await userEvent.click(canvas.getByRole('button', { name: m.thread_reply_cancel_target() }));
     await waitFor(() => expect(editor).toHaveFocus());
     await expect(await mountedReplyEditor(canvas)).toBe(editor);
@@ -180,7 +195,7 @@ export const OwnEdit: Story = {
   args: { state: 'own' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('textbox', { name: m.thread_reply_label() });
+    await canvas.findByRole('button', { name: m.thread_reply_placeholder() });
     await userEvent.click(
       await canvas.findByRole('button', { name: `${m.thread_content_more_actions()}: ${owned.thread.title}` }),
     );
