@@ -479,11 +479,11 @@ function AlbumOverviewWindow({
 }: Parameters<typeof MusicAlbumReader>[0] & {
   transport: (address: AlbumEditionAddress) => Promise<AlbumEditionRead>;
   isCurrent: () => boolean;
-  related?: { type: NonNullable<AlbumEditionAddress['type']>; label: string };
+  related?: Required<Pick<AlbumEditionAddress, 'type' | 'property'>> & { label: string };
 }) {
   const [window, setWindow] = useState<AlbumEditionWindow>(() => {
     const address = {
-      ...(related ? { type: related.type } : {}),
+      ...(related ? { type: related.type, property: related.property } : {}),
       id: props.public!.subject.id,
       context: props.public!.subject.context!,
     };
@@ -549,7 +549,7 @@ function AlbumOverviewWindow({
   );
 }
 
-/** The recording links back to the albums and editions that list it. The composition links to individual takes. */
+/** A composition may have recordings, direct placements, or both. Keep their cursors independent. */
 export function MusicRelatedOverview({
   source,
   reader,
@@ -572,8 +572,6 @@ export function MusicRelatedOverview({
     descriptor: JSON.stringify([id, context, type, locale]),
   });
   if (!reading.available || (type !== 'schema:MusicComposition' && type !== 'schema:MusicRecording')) return null;
-  const property = musicBacklinks[type];
-  const label = fieldLabel(pageText(release.properties[property]?.relation?.inverseLabels, locale), locale);
   const credits =
     type === 'schema:MusicComposition'
       ? profileFields(
@@ -594,17 +592,27 @@ export function MusicRelatedOverview({
           ))}
         </FactRows>
       )}
-      {label.text && (
-        <AlbumOverviewWindow
-          key={reading.key}
-          locale={locale}
-          public={read}
-          release={release}
-          related={{ type, label: label.text }}
-          transport={nativeAlbumEditions}
-          isCurrent={reading.isCurrent}
-        />
-      )}
+      {musicBacklinks[type].map((property) => {
+        const descriptor = release.properties[property];
+        if (
+          !descriptor?.targets?.includes(type) ||
+          !descriptor.relation?.inverse ||
+          descriptor.relation.inverse === 'none'
+        )
+          return null;
+        const label = fieldLabel(pageText(descriptor.relation.inverseLabels, locale), locale);
+        return label.text ? (
+          <AlbumOverviewWindow
+            key={reading.key + property}
+            locale={locale}
+            public={read}
+            release={release}
+            related={{ type, property, label: label.text }}
+            transport={nativeAlbumEditions}
+            isCurrent={reading.isCurrent}
+          />
+        ) : null;
+      })}
     </>
   );
 }

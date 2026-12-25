@@ -74,11 +74,11 @@ export type AlbumEditionAddress = {
   context: string;
   cursor?: string;
   type?: 'schema:MusicComposition' | 'schema:MusicRecording';
+  property?: 'schema:track' | 'schema:recordingOf';
 };
 export const musicBacklinks = {
-  'schema:MusicAlbum': albumEditionProperty,
-  'schema:MusicRecording': 'schema:track',
-  'schema:MusicComposition': 'schema:recordingOf',
+  'schema:MusicRecording': ['schema:track'],
+  'schema:MusicComposition': ['schema:recordingOf', 'schema:track'],
 } as const;
 export type AlbumEditionRead =
   | { ok: false; reason: 'unavailable' | 'withheld' | 'invalid' }
@@ -344,6 +344,9 @@ export function validAlbumEditionAddress(address: AlbumEditionAddress): boolean 
     (address.type === undefined ||
       address.type === 'schema:MusicComposition' ||
       address.type === 'schema:MusicRecording') &&
+    (address.type
+      ? musicBacklinks[address.type].some((property) => property === address.property)
+      : address.property === undefined) &&
     albumUuid.test(address.id) &&
     albumUuid.test(address.context) &&
     (address.cursor === undefined ||
@@ -370,7 +373,7 @@ export async function readAlbumEditions(
       definitions,
     ]);
     const type = address.type ?? albumType;
-    const property = musicBacklinks[type];
+    const property = address.property ?? albumEditionProperty;
     if (current.status !== 200 || !current.data) return editionFailure(current.status);
     if (
       current.data.subject.id !== address.id ||
@@ -386,7 +389,7 @@ export async function readAlbumEditions(
           !!descriptor?.targets?.includes(type) &&
           !!descriptor.relation?.inverse &&
           descriptor.relation.inverse !== 'none' &&
-          (type === 'schema:MusicRecording' ? [albumType, 'schema:MusicRelease'] : ['schema:MusicRecording']).some(
+          (property === 'schema:track' ? [albumType, 'schema:MusicRelease'] : ['schema:MusicRecording']).some(
             (source) => release.types[source]?.properties.includes(property),
           );
     if (address.cursor && !admitted) return { ok: false, reason: 'invalid' };

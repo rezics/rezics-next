@@ -46,6 +46,10 @@ const album = item(1, 'schema:MusicAlbum', 'Harbour Sessions', [
   ...tags(),
   abstract,
 ]);
+const songbook = item(73, 'schema:MusicAlbum', 'Songs from the harbour', [
+  fact('schema:track', composition.id, [position(1)]),
+  fact('schema:track', tide.id, [position(2)]),
+]);
 const sparse = item(2, 'schema:MusicAlbum', 'A Quiet Crossing');
 const recordings = [
   ['Low Water', 259],
@@ -178,6 +182,7 @@ export const musicSubjects = {
   album,
   reissue,
   sparse,
+  songbook,
   edition: editions[0]!,
   recording: recordings[0]!,
   composition,
@@ -203,6 +208,7 @@ const items = [
   item(57, 'skos:Concept', 'Opening'),
   item(58, 'skos:Concept', 'Reprise'),
   sparse,
+  songbook,
   ...editions,
   ...recordings,
   venue,

@@ -34,7 +34,8 @@ statement. Return rereads the exact window and opens that occurrence only if the
 A missing label gives no title link. A changed revision offers a fresh start.
 
 The Recording overview lists albums and editions containing that recording. The Composition overview lists
-individual recordings. Each uses the same bounded inverse window as album editions, retaining disclosed
+individual recordings and the albums or editions that list the composition directly. Keep these windows
+independent. Each uses the same bounded inverse read as album editions, retaining disclosed
 positions for repeated slots and the current reading's access rules. A listener can choose the performance
 they want on the composition page and play it on the recording page.
 

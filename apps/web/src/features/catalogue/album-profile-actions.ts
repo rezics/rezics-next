@@ -29,7 +29,7 @@ export const loadAlbumEditions = createServerFn({ method: 'GET', strict: false }
     return {
       id: input.id,
       context: input.context,
-      ...(input.type ? { type: input.type } : {}),
+      ...(input.type && input.property ? { type: input.type, property: input.property } : {}),
       ...(input.cursor ? { cursor: input.cursor } : {}),
     };
   })

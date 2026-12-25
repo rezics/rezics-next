@@ -54,6 +54,7 @@ export const SameTitleEditions: Story = {
   },
 };
 export const Visitor: Story = {};
+export const AlbumWithoutRecordings: Story = { args: { entry: 'songbook', member: true } };
 export const SparseAlbum: Story = { args: { entry: 'sparse' } };
 export const Edition: Story = { args: { entry: 'edition' } };
 export const Recording: Story = { args: { entry: 'recording' } };

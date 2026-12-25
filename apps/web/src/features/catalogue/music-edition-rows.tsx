@@ -197,7 +197,7 @@ export function MusicEditionRows({
               </ListRow>
             );
           const position =
-            address?.type === 'schema:MusicRecording' &&
+            row.property === 'schema:track' &&
             row.assertion?.qualifiers.find(
               (part) => part.property.id === 'schema:position' && part.property.data_type === 'string',
             )?.value;
