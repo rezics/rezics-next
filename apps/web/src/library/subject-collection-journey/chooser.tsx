@@ -461,6 +461,20 @@ function ChooserVisit({
     };
   }, [hydrated, loaded, problem, page.generation]);
 
+  // A conflict retires the audience shown on the old row. Rediscover the destination
+  // through the private title search, even if the change moved it to another page.
+  // Never select a result by title or retry the command with a new audience.
+  const rechecked = useRef<CapturedChooserTarget | null>(null);
+  useLayoutEffect(() => {
+    if (!destinationChanged || !selected) {
+      rechecked.current = null;
+      return;
+    }
+    if (pending || busy || rechecked.current === selected || !heading.current || !callbacks.current.current()) return;
+    rechecked.current = selected;
+    void load(firstCollectionVisit(), heading.current, false, selected.title);
+  }, [destinationChanged, selected, pending, busy]);
+
   function choose(row: ChooserCollectionRow, source: BoundCollectionPage<ChooserCollectionRow>, episode: number) {
     const admission = callbacks.current;
     if (
@@ -476,7 +490,8 @@ function ChooserVisit({
       return;
     // A newer selection retires a pending heading redirect from an older read.
     focusIntent.current = null;
-    const distinction = comparisons.get(row.id)?.label;
+    const distinction =
+      comparisons.get(row.id)?.label ?? (row.presentationLabel ? `${row.title} · ${row.presentationLabel}` : undefined);
     const target = {
       id: row.id,
       title: row.title,
@@ -489,8 +504,25 @@ function ChooserVisit({
     callbacks.current.onSelect(target);
   }
 
+  // The next selection replaces the receipt. Keep its exact placement for this
+  // visit even when a fresh count puts it beyond the three preview members.
+  const [placed, setPlaced] = useState<{ id: string; memberId: string | undefined } | null>(null);
+  const memberId = receipt?.id === addedId ? receipt?.addedMemberId : undefined;
+  if (addedId && (placed?.id !== addedId || placed.memberId !== memberId)) {
+    setPlaced({ id: addedId, memberId });
+  }
   const confirmed = useConfirmedPlacements(page.rows, addedId);
-  const destinations = issue ? [] : chooserDestinations(page.rows, subject, publicRows, addedId, confirmed);
+  const includedId =
+    addedId ?? (placed && page.rows.some((row) => row.id === placed.id && row.memberCount !== 0) ? placed.id : null);
+  const destinations = issue ? [] : chooserDestinations(page.rows, subject, publicRows, includedId, confirmed);
+  function placementHref(id: string) {
+    return collectionFindHref(
+      locale,
+      id,
+      subject.id,
+      placed?.id === id && id === includedId ? placed.memberId : undefined,
+    );
+  }
   const comparisons = compareCollectionTitles(destinations.map((item) => item.row));
   const searchable = hydrated && (prefix || page.next || page.visit.page > 1 || destinations.length > 4);
   const collapsed = hydrated && !prefix && destinations.length > 5 && expandedPage !== page.generation;
@@ -692,7 +724,7 @@ function ChooserVisit({
                       variant="ghost"
                       className={rowClass}
                       type="button"
-                      aria-pressed={!addedId && selected?.id === collection.id}
+                      aria-pressed={!addedId && !destinationChanged && selected?.id === collection.id}
                       disabled={!canChoose || !collection.visibility}
                       // Effect replay can advance the episode without replacing the received page.
                       onClick={(event) => {
@@ -728,7 +760,7 @@ function ChooserVisit({
                     {included && (
                       <a
                         className="ui-control inline-flex max-w-[35%] shrink-0 items-center text-sm font-medium text-primary hover:underline"
-                        href={collectionFindHref(locale, collection.id, subject.id)}
+                        href={placementHref(collection.id)}
                       >
                         {count ? m.library_subject_multiplicity({ count }) : m.library_subject_chooser_included()}
                         <span className="sr-only">
@@ -760,7 +792,7 @@ function ChooserVisit({
                     <ReceivedCollectionDetails
                       row={inspected.row}
                       countStale={confirmed.has(collection.id)}
-                      href={collectionFindHref(locale, inspected.row.id, subject.id)}
+                      href={placementHref(inspected.row.id)}
                       canChoose={canChoose && !!inspected.row.visibility}
                       onClose={() => closeInspection(inspected)}
                       onChoose={() => {

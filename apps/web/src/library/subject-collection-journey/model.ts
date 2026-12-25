@@ -208,8 +208,11 @@ export function chooserDestinations(
   confirmed?: ReadonlySet<string>,
 ) {
   const occurrences = new Map(publicRows?.map((row) => [row.id, row.multiplicity]));
-  // Lead with one matching type. Keep mixed collections in reach even among many similar titles.
+  // Leave room in the four quick choices for a new matching list and a mixed list,
+  // even when several previews already include this exact Subject.
+  let placements = 0;
   let suggested = false;
+  let mixed = false;
   return rows
     .filter(isCuratedWriteDestination)
     .map((row) => {
@@ -217,8 +220,16 @@ export function chooserDestinations(
       const count = row.visibility === 'public' && !added ? occurrences.get(row.id) : undefined;
       const included = !!count || added || row.previewSubjectId === subject.id;
       const match = row.presentationKind === subject.type;
-      const rank = included ? 0 : match && !suggested ? 1 : match || row.presentationKind == null ? 2 : 3;
-      if (match && !included) suggested = true;
+      let rank = match || row.presentationKind == null ? 4 : 5;
+      if (included) {
+        rank = placements++ < 2 ? 0 : 3;
+      } else if (match && !suggested) {
+        rank = 1;
+        suggested = true;
+      } else if (row.presentationKind === null && !mixed) {
+        rank = 2;
+        mixed = true;
+      }
       return { row, included, count, rank };
     })
     .sort((a, b) => a.rank - b.rank);

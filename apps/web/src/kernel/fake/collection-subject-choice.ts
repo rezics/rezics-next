@@ -3,12 +3,12 @@ import collections from '../recorded/library-collections.json';
 import book from '../recorded/subject-page.json';
 import { game, gameSummary } from '../fixtures/game-showcase';
 import { likeReader } from './like-choice';
-import { collectionStoryMembers } from './collection-stories';
-import { bookReviewMembers, mediaReviewMembers } from '../fixtures/collection-showcase';
+import { collectionStoryMembers, namesakeBook } from './collection-stories';
+import { bookReviewMembers, mediaReviewMembers, reviewMember } from '../fixtures/collection-showcase';
 import { fixtureId, fixtureWindow } from './collection-search-window';
 
 // The owner list reports occurrences. Retrying the same command must not increment the count twice.
-let visit: Map<string, { keys: Set<string>; visibility: string; publishOnAdd: boolean }> | undefined;
+let visit: Map<string, { placements: Map<string, string>; visibility: string; publishOnAdd: boolean }> | undefined;
 
 type OwnerResponse = 'counts' | 'denied' | 'library' | 'game' | 'first';
 function detailedVisit(response: OwnerResponse | undefined) {
@@ -20,9 +20,9 @@ const club = [
   ['Harbour club', 'schema:VideoGame', 'Play together on Sundays.'],
   ['Adaptations', null, 'Compare the original with the screen version.'],
   ['Harbour club', 'schema:Book', 'Read in chapter order.'],
-  ['Books in translation', 'schema:Book', null],
+  ['Harbour club', 'schema:Book', 'Compare the translations.'],
   ['For a rainy day', null, null],
-  ...Array.from({ length: 22 }, (_, i) => [`Reading log · ${2026 - i}`, 'schema:Book', null] as const),
+  ...Array.from({ length: 22 }, (_, i) => [`Winter picks · ${2026 - i}`, 'rezics:AnimeRelease', null] as const),
 ] as const;
 function shelf(
   title: string,
@@ -61,13 +61,18 @@ export async function createSubjectCollectionFixture(request: Request) {
   };
   const row = shelf(title, presentationKind, description, library.length, visibility);
   library.push(row);
-  visit.set(row.id, { keys: new Set<string>(), visibility, publishOnAdd: false });
+  visit.set(row.id, { placements: new Map<string, string>(), visibility, publishOnAdd: false });
   creations.set(key, row.id);
   return { status: 201, collection: { id: row.id } };
 }
+function supportedSubject(id: string | undefined): id is string {
+  return id === book.subject || (detailedVisit(ownerResponse) && (id === namesakeBook.id || id === game.id));
+}
 const original = collectionStoryMembers.find((row) => row.subjectId === book.subject)!;
-function placement(index: number, locale = 'en') {
-  if (ownerResponse === 'game')
+function placement(index: number, subjectId: string, locale = 'en') {
+  if (subjectId === namesakeBook.id)
+    return { ...reviewMember(namesakeBook, 7241, locale), id: fixtureId('occurrence', index), note: null };
+  if (subjectId === game.id)
     return {
       id: fixtureId('occurrence', index),
       subjectId: game.id,
@@ -77,25 +82,26 @@ function placement(index: number, locale = 'en') {
     };
   return { ...original, id: fixtureId('occurrence', index), note: null };
 }
+function initialMembers(index: number, locale: string) {
+  if (index >= club.length) return [];
+  if (index === 0) return mediaReviewMembers(locale).filter((item) => item.subject?.type === 'schema:VideoGame');
+  if (index === 1)
+    return [
+      { ...original, note: 'Start with the original.' },
+      ...mediaReviewMembers(locale).slice(0, 3),
+      { ...original, note: 'Read again after watching the adaptation.' },
+    ];
+  if (index === 2) return [reviewMember(namesakeBook, 7241, locale), ...bookReviewMembers(locale).slice(1, 3)];
+  if (index === 3) return [original, ...bookReviewMembers(locale).slice(0, 2)];
+  if (index === 4) return mediaReviewMembers(locale);
+  return mediaReviewMembers(locale).filter((item) => item.subject?.type === 'rezics:AnimeRelease');
+}
 function contents(index: number, locale: string) {
-  const items =
-    index >= club.length
-      ? []
-      : index === 0
-        ? mediaReviewMembers(locale).filter((item) => item.subject?.type === 'schema:VideoGame')
-        : index === 1
-          ? [
-              { ...original, note: 'Start with the original.' },
-              ...mediaReviewMembers(locale).slice(0, 3),
-              { ...original, note: 'Read again after watching the adaptation.' },
-            ]
-          : index === 3
-            ? [original, ...bookReviewMembers(locale).slice(0, 2)]
-            : bookReviewMembers(locale);
-  const keys = visit?.get(library[index]!.id)?.keys;
+  const items = initialMembers(index, locale);
+  const added = visit?.get(library[index]!.id)?.placements.values();
   return [
     ...items.map((row, i) => ({ ...row, id: fixtureId('occurrence', 72000 + index * 100 + i) })),
-    ...[...(keys ?? [])].map((_, i) => placement(80000 + index * 100 + i, locale)),
+    ...[...(added ?? [])].map((id, i) => placement(80000 + index * 100 + i, id, locale)),
   ];
 }
 
@@ -104,7 +110,7 @@ export function prepareSubjectCollections(publishOnAdd = false, response?: Owner
   creations.clear();
   const current = new Map(
     (response === 'first' ? [] : detailedVisit(response) ? library : collections.collections).map(
-      ({ id, visibility }) => [id, { keys: new Set<string>(), visibility, publishOnAdd }] as const,
+      ({ id, visibility }) => [id, { placements: new Map<string, string>(), visibility, publishOnAdd }] as const,
     ),
   );
   visit = current;
@@ -120,13 +126,14 @@ export function prepareSubjectCollections(publishOnAdd = false, response?: Owner
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: `/v1/subjects/${book.subject}/collections`,
-    story: () => {
-      if (!visit) return;
+    path: /^\/v1\/subjects\/([^/]+)\/collections$/,
+    story: ({ match }) => {
+      const target = match?.[1];
+      if (!visit || !supportedSubject(target)) return;
       if (detailedVisit(ownerResponse)) {
         const rows = library.flatMap((row, index) => {
-          if (!visit?.has(row.id) || row.visibility !== 'public') return [];
-          const multiplicity = contents(index, 'en').filter((item) => item.subjectId === book.subject).length;
+          if (visit?.get(row.id)?.visibility !== 'public') return [];
+          const multiplicity = contents(index, 'en').filter((item) => item.subjectId === target).length;
           return multiplicity
             ? [{ id: row.id, title: row.title, curatorAccountId: likeReader, curator: row.curator, multiplicity }]
             : [];
@@ -144,7 +151,7 @@ export const routes: FakeRoute[] = [
             title: row.title,
             curatorAccountId: likeReader,
             curator: { ...row.curator, id: likeReader },
-            multiplicity: 1 + visit.get(row.id)!.keys.size,
+            multiplicity: 1 + visit.get(row.id)!.placements.size,
           },
         ],
       };
@@ -165,17 +172,36 @@ export const routes: FakeRoute[] = [
       if (detailedVisit(ownerResponse)) {
         const query = new URL(request.url).searchParams;
         const prefix = query.get('title')?.normalize('NFKC').toLowerCase() ?? '';
-        const matched = library.filter((item) => commands.has(item.id) && item.title.toLowerCase().startsWith(prefix));
-        if (prefix) matched.sort((a, b) => a.title.localeCompare(b.title));
+        const type = query.get('destinationType');
+        const limit = Number(query.get('limit') ?? 20);
+        // All three Harbour club lists are older than the first recent window.
+        const recent = [library[1]!, ...library.slice(4), library[0]!, library[2]!, library[3]!]
+          .filter((item) => commands.has(item.id))
+          .sort(
+            (a, b) => Number(!!commands.get(b.id)?.placements.size) - Number(!!commands.get(a.id)?.placements.size),
+          );
+        const promoted =
+          type && !prefix
+            ? [
+                ...recent.filter((item) => item.presentationKind === type).slice(0, 2),
+                ...recent.filter((item) => item.presentationKind === null).slice(0, 1),
+              ].slice(0, limit - 1)
+            : [];
+        const matched = prefix
+          ? recent
+              .filter((item) => item.title.toLowerCase().startsWith(prefix))
+              .sort((a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id))
+          : [...promoted, ...recent.filter((item) => !promoted.includes(item))];
         const page = fixtureWindow(
-          { key: `chooser-${prefix}`, size: matched.length },
+          { key: `chooser-${type}-${prefix}`, size: matched.length },
           query.get('cursor'),
-          Number(query.get('limit') ?? 20),
+          limit,
           (i) => {
             const row = matched[i]!;
             const members = contents(library.indexOf(row), 'en');
             return {
               ...row,
+              visibility: commands.get(row.id)!.visibility,
               memberCount: members.length,
               ...(query.get('preview') === '3'
                 ? {
@@ -200,7 +226,7 @@ export const routes: FakeRoute[] = [
         curatorAccountId: likeReader,
         curator: { ...row.curator, id: likeReader },
         visibility: commands.get(row.id)!.visibility,
-        memberCount: row.memberCount + commands.get(row.id)!.keys.size,
+        memberCount: row.memberCount + commands.get(row.id)!.placements.size,
       }));
       if (ownerResponse === 'counts') {
         const empty = rows[0]!;
@@ -210,12 +236,13 @@ export const routes: FakeRoute[] = [
           next: null,
           collections: [
             { ...incomplete, id: '01a17a3b-6ef3-71cc-80d0-f4ccb5814bda', title: 'Missing classification' },
-            { ...empty, memberCount: commands.get(empty.id)!.keys.size },
+            { ...empty, memberCount: commands.get(empty.id)!.placements.size },
             { ...rows[1]!, membershipKind: 'curated', memberCount: undefined },
           ],
         };
       }
-      return { status: 200, next: null, collections: rows };
+      const prefix = new URL(request.url).searchParams.get('title')?.normalize('NFKC').toLowerCase() ?? '';
+      return { status: 200, next: null, collections: rows.filter((row) => row.title.toLowerCase().startsWith(prefix)) };
     },
   },
   {
@@ -247,17 +274,21 @@ export const routes: FakeRoute[] = [
       if (!commands || !request.headers.has('authorization')) return;
       const key = request.headers.get('idempotency-key');
       const body = (await request.json()) as { subjectId?: string; expectedVisibility?: string };
-      if (!key || body.subjectId !== (ownerResponse === 'game' ? game.id : book.subject))
-        return { status: 400, code: 'invalid_request' };
-      if (!commands.keys.has(key)) {
+      if (!key || !supportedSubject(body.subjectId)) return { status: 400, code: 'invalid_request' };
+      if (commands.placements.has(key) && commands.placements.get(key) !== body.subjectId)
+        return { status: 409, code: 'conflict' };
+      if (!commands.placements.has(key)) {
         if (commands.publishOnAdd) commands.visibility = 'public';
         if (commands.visibility !== body.expectedVisibility) return { status: 409, code: 'conflict' };
-        commands.keys.add(key);
+        commands.placements.set(key, body.subjectId);
       }
       const index = detailedVisit(ownerResponse)
         ? library.findIndex((row) => row.id === match?.[1])
         : 100 + collections.collections.findIndex((row) => row.id === match?.[1]);
-      const { id, subjectId, note, addedAt } = placement(80000 + index * 100 + [...commands.keys].indexOf(key));
+      const { id, subjectId, note, addedAt } = placement(
+        80000 + index * 100 + [...commands.placements.keys()].indexOf(key),
+        body.subjectId,
+      );
       return { status: 201, member: { id, subjectId, note, addedAt } };
     },
   },

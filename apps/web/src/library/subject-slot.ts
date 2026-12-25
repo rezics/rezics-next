@@ -229,7 +229,7 @@ async function readPublicCollections(
   return projectPublicPage(readLibraryResult<unknown>(result as never));
 }
 
-type SubjectCollectionSearch = { subjectId: string; title?: string };
+type SubjectCollectionSearch = { subjectId: string; subjectType?: string; title?: string };
 
 async function readCollections(
   client: KernelClient,
@@ -244,6 +244,7 @@ async function readCollections(
       ...subjectCollectionListQuery(cursor),
       curatorAccountId: accountId,
       ...(search ? { ownerManagement: true, preview: 3 as const } : {}),
+      ...(search?.subjectType ? { destinationType: search.subjectType } : {}),
       ...(search?.title ? { title: search.title } : {}),
     },
     headers: { authorization },
@@ -458,7 +459,17 @@ export async function loadSubjectLibrarySlot(
     });
     const collectionPromise =
       loadCollections && identity.subject
-        ? readCollections(client, identity.subject, identity.authorization, undefined, { subjectId }, locale).then(
+        ? readCollections(
+            client,
+            identity.subject,
+            identity.authorization,
+            undefined,
+            {
+              subjectId,
+              ...(subjectType ? { subjectType } : {}),
+            },
+            locale,
+          ).then(
             (value) => ({ loaded: true as const, value }),
             () => ({ loaded: false as const, value: null }),
           )

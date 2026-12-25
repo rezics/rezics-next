@@ -34,6 +34,7 @@ import { subjectProgressEntryLocationState, subjectSlotReturnTo } from './subjec
 import { AccountActionDialog } from '../session/account-action-dialog';
 import { useSession } from '../session';
 import type { SubjectReference } from './subject-ref';
+import type { SubjectFrameData } from '../features/pages/subject-frame-model';
 import {
   mutateSubjectLabelAction,
   mutateSubjectLibrarySlot,
@@ -113,8 +114,16 @@ import {
 import { libraryEntryTitle } from './entry-title';
 export { useSubjectLibraryObservation } from './subject-library-current-origin';
 
+/** Carry the page's disclosed identity into the picker without changing links or personal records. */
+export function subjectSlotName(frame: SubjectFrameData | undefined, locale: string) {
+  return {
+    label: frame?.title.text || m.subject_value_unlabelled({}, { locale: locale as never }),
+    detail: frame?.date ?? frame?.original?.text,
+  };
+}
+
 type SubjectSlotProps = {
-  subject: SubjectReference;
+  subject: SubjectReference & { detail?: string | undefined };
   locale: string;
   data: SubjectLibrarySlotData;
   documentLabels?: SubjectLabelDocument | undefined;
@@ -1359,7 +1368,12 @@ function SubjectLibrarySlotView({
     const visit = ++pickerVisit.current;
     try {
       const response = await readSubjectLibraryCollections({
-        data: { subjectId: subject.id, ...(cursor ? { cursor } : {}), ...(title ? { title } : {}) },
+        data: {
+          subjectId: subject.id,
+          subjectType: subject.type,
+          ...(cursor ? { cursor } : {}),
+          ...(title ? { title } : {}),
+        },
       });
       if (visit !== pickerVisit.current || !collectionLifetime.current())
         return { state: 'unavailable' as const, collections: null, next: null };
@@ -2057,6 +2071,7 @@ function SubjectLibrarySlotView({
       <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
     </Link>
   );
+  const collectionSubject = subject.detail ? { ...subject, label: `${subject.label} · ${subject.detail}` } : subject;
   const collectionPanel = (like: ReactNode, onOpenChange?: (open: boolean) => void, editing = false) => (
     <Menu
       title={m.library_subject_add_collection()}
@@ -2083,7 +2098,7 @@ function SubjectLibrarySlotView({
       trigger={collectionsTrigger}
       content={
         <div className="max-h-[70dvh] w-full min-w-0 overflow-y-auto px-1 py-1 text-sm wrap-anywhere sm:w-96 sm:py-0">
-          <p className="mb-1 text-base font-semibold">{subject.label}</p>
+          <p className="mb-1 text-base font-semibold">{collectionSubject.label}</p>
           <div hidden={showingLabels}>
             {stateInCollections && !editing && (
               <div className="mb-1 grid min-w-0 gap-1 empty:hidden">
@@ -2172,7 +2187,7 @@ function SubjectLibrarySlotView({
                     </Exposure>
                   }
                   visit={collectionVisit}
-                  subject={subject}
+                  subject={collectionSubject}
                   locale={locale}
                   action={action}
                   readerHref={returnTo}

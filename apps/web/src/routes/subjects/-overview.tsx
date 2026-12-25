@@ -8,6 +8,7 @@ import { useContext, type ComponentProps } from 'react';
 import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { SubjectPage } from '../../features/pages/subject';
 import { subjectBody } from '../../features/pages/subject-read';
+import { subjectFrame } from '../../features/pages/subject-frame-model';
 import { pageRelationProperties, subjectPageTitle, subjectPageType } from '../../features/pages/subject-page-summary';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/pages/route-support';
 import { SubjectHeaderActions } from '../../features/pages/subject-reactions-view';
@@ -30,7 +31,7 @@ import {
   subjectRelationsQuery,
   subjectReactionsQuery,
 } from '../../features/pages/subject-queries';
-import { SubjectLibrarySlot } from '../../library/subject-slot-view';
+import { SubjectLibrarySlot, subjectSlotName } from '../../library/subject-slot-view';
 import { ClassificationAssessmentProviders } from '../../features/pages/subject-classification-assessment-view';
 import { useClassificationAssessmentVisit } from '../../features/pages/subject-classification-assessment-live';
 import { shareCardPath } from '../../media/share-card';
@@ -256,7 +257,11 @@ export function SubjectOverview({
                     {...(subject.type === 'schema:Book' || subject.type === 'schema:BookSeries'
                       ? { presentation: 'book' as const }
                       : { presentation: 'detail' as const })}
-                    subject={{ id: subject.id, type: subject.type, label: subjectPageTitle(page, subject.locale) }}
+                    subject={{
+                      id: subject.id,
+                      type: subject.type,
+                      ...subjectSlotName(subjectFrame(page, subject.locale), subject.locale),
+                    }}
                     locale={subject.locale}
                     documentLabels={data.documentLabels}
                     data={

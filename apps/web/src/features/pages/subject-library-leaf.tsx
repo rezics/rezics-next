@@ -6,7 +6,7 @@ import { m } from '../../paraglide/messages.js';
 import { useOperation } from '../../kernel/exposure';
 import { subjectSlotReturnTo } from '../../library/subject-slot-return-context';
 import type { SubjectLibrarySlotData } from '../../library/subject-slot';
-import { SubjectLibrarySlot } from '../../library/subject-slot-view';
+import { SubjectLibrarySlot, subjectSlotName } from '../../library/subject-slot-view';
 import { RichPrivateEntry } from '../../library/rich-private-entry/view';
 import { useSubjectLibraryObservation } from '../../library/subject-library-current-origin';
 import { ConfiguredProfileControls } from '../../library/configured-profile-controls';
@@ -226,7 +226,7 @@ export function SubjectLibraryLeaf({
       <SubjectLibrarySlot
         allowLike={!!frame.allowLike}
         presentation={frame.type === 'schema:Book' || frame.type === 'schema:BookSeries' ? 'book' : 'detail'}
-        subject={{ id: frame.id, type: frame.type, label: frame.title.text }}
+        subject={{ id: frame.id, type: frame.type, ...subjectSlotName(frame, locale) }}
         locale={locale}
         data={current}
       />

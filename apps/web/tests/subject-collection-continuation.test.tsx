@@ -327,7 +327,7 @@ test('a Subject reader continues three public pages, adds a later curated Collec
   expect(publics).toHaveLength(4);
   panel.open = false;
   expect(pickers).toHaveLength(1);
-  expect(pickers[0]!.data).toEqual({ subjectId: subject.id });
+  expect(pickers[0]!.data).toEqual({ subjectId: subject.id, subjectType: subject.type });
   await act(async () =>
     pickers[0]!.resolve({
       state: 'loaded',
@@ -340,7 +340,7 @@ test('a Subject reader continues three public pages, adds a later curated Collec
   expect(window.document.body.textContent).not.toContain('Owned 2');
   expect(window.document.body.textContent).not.toContain('Owned 3');
   await click(m.library_subject_continuation_next());
-  expect(pickers[1]!.data).toEqual({ subjectId: subject.id, cursor: 'owned-2' });
+  expect(pickers[1]!.data).toEqual({ subjectId: subject.id, subjectType: subject.type, cursor: 'owned-2' });
   await act(async () =>
     pickers[1]!.resolve({
       state: 'loaded',
@@ -576,6 +576,11 @@ test('subject collection pages stay O(page) at 32, 256 and 2048 Collections', as
         const url = new URL(new Request(input).url);
         if (url.pathname.startsWith('/auth/')) return new Response(null, { status: 404 });
         recorded.push({ path: url.pathname, cursor: url.searchParams.get('cursor') });
+        if (url.pathname === '/v1/collections') {
+          expect(url.searchParams.get('destinationType')).toBe(subject.type);
+          expect(url.searchParams.get('ownerManagement')).toBe('true');
+          expect(url.searchParams.get('preview')).toBe('3');
+        } else expect(url.searchParams.has('destinationType')).toBe(false);
         expect(url.searchParams.get('limit')).toBe('20');
         const offset =
           url.searchParams.get('cursor') === 'empty' ? catalogue : Number(url.searchParams.get('cursor') ?? 0);
@@ -641,7 +646,10 @@ test('subject collection pages stay O(page) at 32, 256 and 2048 Collections', as
     const restart = await loadSubjectPublicCollections(client, subject.id);
     expect(restart.collections).toHaveLength(20);
     expect(restart.collections![0]!.id).toBe('row-0');
-    const ownedPage = await loadSubjectLibraryCollections(client, new Request(request), env, deepCursor);
+    const ownedPage = await loadSubjectLibraryCollections(client, new Request(request), env, deepCursor, {
+      subjectId: subject.id,
+      subjectType: subject.type,
+    });
     expect(ownedPage.collections).toHaveLength(Math.min(20, Math.max(0, size - Number(deepCursor))));
     const replacement = await loadSubjectPublicCollections(client, id(8));
     expect(replacement.collections).toHaveLength(20);

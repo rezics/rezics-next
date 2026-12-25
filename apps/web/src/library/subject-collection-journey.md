@@ -84,18 +84,29 @@ exact multiplicity only from the matching public row. Neither a missing match no
 absence. A confirmed add is also positive evidence for this visit. Retire the destination’s old
 member count in the current chooser and inspection. Suppress its prior public multiplicity on a
 confirmed public add. Each fresh page supplies its own counts. Never increment a received count locally.
+Keep the latest accepted occurrence link through a cancelled repeat in this visit, even when the new
+occurrence falls outside the preview. Retire it with the chooser or a different personal context.
 
-Lead with existing placements, then a destination with the present Subject’s Type. Keep mixed and
-unclassified Collections in reach alongside further matches. Any curated destination can accept another
-Type. Only the current window participates. Expand the short list to reach every choice. A private title
-prefix starts a new native window, with its own continuation. The browser sends the search to Web in the
-request body. Omit it from the address, public destinations and shared search.
+On a Subject, send its Type as `destinationType` on the owner read, including continuations. Kernel
+limits this mode to the authenticated curator's active, manually managed Collections before paging.
+The first window brings forward the two most recently updated explicit presentation matches and the
+most recent mixed list from anywhere in that directory. Reserve at least one ordinary recent slot.
+Continue by updated time and ID, binding the Type and skipping the promoted IDs carried by the cursor.
+No other Type is excluded. The same private title prefix searches all eligible destinations in title
+order without promotion. Send the search to Web in the request body. Omit it from the address, public
+destinations and shared search.
 
+Lead the four quick choices with up to two known placements, leaving room for a new matching
+destination and a mixed list when present. Expand to reach every choice. Use only the curator’s
+explicit presentation for Type preferences. A preview does not classify a list.
+
+Carry the Subject's displayed date or original title into the choice and review when available.
 Where titles coincide, distinguish the Collections by their descriptions or by distinct identifiers.
 Selecting a row captures its id, title, distinction and visibility for review. Show the new occurrence consequence before confirmation. Cancel returns to the initiating row.
 Send the reviewed visibility as `expectedVisibility` on the member command. Verify the reader and credential
 against the current session. Kernel binds the visibility to the idempotency key and checks it under the
-Collection lock before placement. A conflict requires reopening Collections and choosing again. After success,
+Collection lock before placement. On a visibility conflict, retire the old choices and reopen the private
+search at the selected title. Require a new selection and confirmation even for a single match. After success,
 show the receipt and destination link. The link requests the accepted member ID when supplied.
 Keyboard confirmation focuses the receipt so Tab reaches Open.
 Keep that focus through the list refresh. Cancel the transfer if the reader moves away while the write

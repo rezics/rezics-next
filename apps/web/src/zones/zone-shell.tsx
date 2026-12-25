@@ -30,7 +30,7 @@ import { subjectHref } from '../subject/subject-href';
 import { SubjectHeaderActions, SubjectMoreActions } from '../features/pages/subject-reactions-view';
 import { useSubjectReactionReader } from '../features/pages/subject-reaction-reader';
 import { loadSubjectReactions } from '../features/pages/subject-reactions';
-import { SubjectLibrarySlot } from '../library/subject-slot-view';
+import { SubjectLibrarySlot, subjectSlotName } from '../library/subject-slot-view';
 import { loadSubjectLibrarySlot } from '../library/subject-slot';
 import type { SubjectReactions } from '../features/pages/subject-reactions';
 import type { SubjectLibrarySlotData } from '../library/subject-slot';
@@ -1038,7 +1038,11 @@ function ZoneSubjectPage({
         <SubjectLibrarySlot
           allowLike={subject.allowLike}
           presentation={subject.type === 'schema:Book' || subject.type === 'schema:BookSeries' ? 'book' : 'detail'}
-          subject={{ id: subject.id, type: subject.type, label: subjectPageTitle(page, subject.locale) }}
+          subject={{
+            id: subject.id,
+            type: subject.type,
+            ...subjectSlotName(subjectFrame(page, subject.locale), subject.locale),
+          }}
           locale={subject.locale}
           data={personal.library}
         />
