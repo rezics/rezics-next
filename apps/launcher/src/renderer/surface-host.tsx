@@ -1,8 +1,10 @@
 import {
   bundledSurfaces,
+  extensionIdPattern,
   gameSurfaceSlots,
   type GlobalSurfaceSlot,
   type SurfaceSlot,
+  type SurfaceSource,
   type WorkbenchContext,
   type WorkbenchSurface,
 } from '@rezics/launcher-contract';
@@ -16,10 +18,13 @@ import { ProviderGames, WorkbenchGame } from './workbench-game';
 import { Contributions, WorkbenchCommand, useContributions, type ContributionsApi } from './workbench-library';
 
 type Section = { id: string; label: string; content: ReactNode };
+type Manage = (provider?: string) => void;
 type GameHost = WidgetHost & {
+  manageSurface?: ((provider: string | undefined, panel: string, label: string) => void) | undefined;
   focusId?: string | undefined;
 };
 type SurfaceProps = {
+  manage?: Manage | undefined;
   api: ContributionsApi;
   context: WorkbenchContext | undefined;
   game?: GameHost & { sections: Section[] };
@@ -35,6 +40,58 @@ function readChoice(key: string) {
     return window.localStorage.getItem(key) || standard;
   } catch {
     return standard;
+  }
+}
+
+function Attribution({
+  id,
+  source,
+  manage,
+}: {
+  id: string;
+  source: SurfaceSource | undefined;
+  manage?: Manage | undefined;
+}) {
+  const prefix = id.split('/')[0]!;
+  const provider = source?.extension ?? (extensionIdPattern.test(prefix) ? prefix : undefined);
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <div className="min-w-0 text-xs text-muted-foreground wrap-anywhere">
+        {source && (
+          <p>
+            Extension · <bdi className="font-medium text-foreground">{source.name}</bdi> · <bdi>{source.version}</bdi>
+          </p>
+        )}
+        <p>
+          {!source && 'Extension view · '}
+          <bdi dir="ltr">{id}</bdi>
+        </p>
+      </div>
+      {manage && (
+        <Button
+          size="sm"
+          variant="link"
+          className="px-0 text-[var(--tint)] underline underline-offset-4"
+          aria-label={source ? 'Manage extension ' + source.extension : 'Find extension'}
+          onClick={() => manage(provider)}
+        >
+          {source ? 'Manage extension' : 'Find extension'}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+function fallbackMessage(source: SurfaceSource | undefined) {
+  switch (source?.activation) {
+    case 'paused':
+      return 'Safe mode paused this extension. Showing the default view.';
+    case 'disabled':
+      return 'Extension disabled. To use this view again, open Manage extension and choose Enable.';
+    case 'blocked':
+      return 'This extension needs dependencies. Showing the default view.';
+    default:
+      return 'Selected view unavailable. Showing the default and keeping your choice.';
   }
 }
 
@@ -103,7 +160,9 @@ function OnlineLayout({ host, selected }: { host: SurfaceProps; selected: Workbe
         key={selected.id + ':' + start}
         className="grid min-w-0 gap-2 border-s-2 border-border ps-3 wrap-anywhere"
       >
-        <p className="muted">Extension · {selected.id}</p>
+        <p className="muted">
+          Extension · <bdi>{selected.title}</bdi> · <bdi dir="ltr">{selected.id}</bdi>
+        </p>
         <Blocks surface={{ ...selected, blocks }} host={host} />
       </section>
     );
@@ -131,7 +190,13 @@ function Surface(host: SurfaceProps) {
   const recovering = !!focus && focus !== override && !focus.startsWith('game-panel-');
   const offers = (context?.surfaces ?? []).filter((item) => !item.builtin && item.slot === slot);
   const replacements = offers.filter((item) => item.mode === 'replace');
-  const selected = recovering ? undefined : replacements.find((item) => item.id === choice);
+  const preferred = replacements.find((item) => item.id === choice);
+  const selected = recovering ? undefined : preferred;
+  const sources = new Map(
+    context?.surfaceSources?.filter((source) => source.slot === slot).map((source) => [source.id, source]),
+  );
+  const saved = sources.get(choice);
+  const source = saved?.mode === 'replace' ? saved : undefined;
   const extensions = offers.filter((item) => item.mode === 'extend');
   const builtin =
     game &&
@@ -141,7 +206,10 @@ function Surface(host: SurfaceProps) {
   const fallback = builtin ? <Blocks surface={builtin} host={host} /> : children;
   const items = [
     { value: standard, label: 'Default view' },
-    ...replacements.map(({ id, title }) => ({ value: id, label: title + ' · ' + id })),
+    ...replacements.map(({ id, title }) => ({
+      value: id,
+      label: [title, sources.get(id)?.name].filter(Boolean).join(' · '),
+    })),
   ];
 
   function choose(next: string | null) {
@@ -159,18 +227,27 @@ function Surface(host: SurfaceProps) {
 
   return (
     <div className="stack min-w-0" tabIndex={-1} ref={area}>
-      {(replacements.length > 0 || (context && choice !== standard)) && (
+      {(temporary || replacements.length > 0 || (context && choice !== standard)) && (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {replacements.length > 0 && (
             <Select items={items} value={selected?.id ?? standard} onValueChange={choose}>
               <SelectTrigger ref={trigger} aria-label={label + ' view'} className="max-w-full sm:max-w-80">
-                <SelectValue className="min-w-0 truncate">{selected?.title ?? 'Default view'}</SelectValue>
+                <SelectValue className="min-w-0 truncate">
+                  <bdi>{selected?.title ?? 'Default view'}</bdi>
+                </SelectValue>
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false} className="w-80 max-w-(--available-width)">
                 <SelectGroup>
                   {items.map((item) => (
                     <SelectItem key={item.value} value={item.value} className="[&>span]:min-w-0 [&>span]:shrink">
-                      <span className="whitespace-normal wrap-anywhere">{item.label}</span>
+                      <span className="whitespace-normal wrap-anywhere">
+                        <bdi>{item.label}</bdi>
+                        {item.value !== standard && (
+                          <bdi dir="ltr" className="block text-xs">
+                            {item.value}
+                          </bdi>
+                        )}
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -180,11 +257,16 @@ function Surface(host: SurfaceProps) {
           {choice !== standard && (
             <>
               {!selected && (
-                <p className="muted" role="status">
-                  {recovering
-                    ? 'Opened the default view for this action.'
-                    : 'Selected view unavailable. Showing the default.'}
-                </p>
+                <div className="min-w-0 grid gap-1 wrap-anywhere" role="status">
+                  {source && (
+                    <strong className="text-sm">
+                      <bdi>{source.title}</bdi>
+                    </strong>
+                  )}
+                  <p className="muted">
+                    {recovering && preferred ? 'Opened the default view for this action.' : fallbackMessage(source)}
+                  </p>
+                </div>
               )}
               <Button
                 variant="ghost"
@@ -198,6 +280,11 @@ function Surface(host: SurfaceProps) {
               </Button>
             </>
           )}
+          {choice !== standard && (
+            <div className="basis-full min-w-0">
+              <Attribution id={choice} source={source} manage={host.manage} />
+            </div>
+          )}
           {temporary && (
             <p className="muted" role="alert">
               Could not save this choice for next time.
@@ -209,7 +296,6 @@ function Surface(host: SurfaceProps) {
         <OnlineLayout host={host} selected={selected} />
       ) : selected ? (
         <section key={selected.id} className="grid min-w-0 gap-3 wrap-anywhere" aria-label={selected.title}>
-          <p className="muted">{selected.id}</p>
           <Blocks surface={selected} host={host} fallback={fallback} />
         </section>
       ) : (
@@ -217,8 +303,10 @@ function Surface(host: SurfaceProps) {
       )}
       {extensions.map((surface) => (
         <section key={surface.id} className="grid min-w-0 gap-2 border-t border-border py-4 wrap-anywhere">
-          <h2>{surface.title}</h2>
-          <p className="muted">{surface.id}</p>
+          <h2>
+            <bdi>{surface.title}</bdi>
+          </h2>
+          <Attribution id={surface.id} source={sources.get(surface.id)} manage={host.manage} />
           <Blocks surface={surface} host={host} />
         </section>
       ))}
@@ -235,7 +323,10 @@ export function composeGameSurfaces(
 ): Section[] {
   const game = { ...host, sections };
   return sections.map((section) => {
-    const { context, api, instance, running } = host;
+    const { context, api, instance, running, manageSurface } = host;
+    const manage: Manage | undefined = manageSurface
+      ? (provider) => manageSurface(provider, section.id, section.label)
+      : undefined;
     if (section.id === 'workbench' && instance.kind === 'local' && context?.loaders.length) {
       // Keep unrelated commands and views outside a replacement for the loader controls.
       return {
@@ -249,7 +340,15 @@ export function composeGameSurfaces(
               games={context.games}
               running={running}
             />
-            <Surface key={instance.id + '/mods'} api={api} context={context} game={game} slot="mods" label="Mods">
+            <Surface
+              manage={manage}
+              key={instance.id + '/mods'}
+              api={api}
+              context={context}
+              game={game}
+              slot="mods"
+              label="Mods"
+            >
               <WorkbenchGame
                 api={api}
                 instance={instance}
@@ -268,6 +367,7 @@ export function composeGameSurfaces(
       ...section,
       content: (
         <Surface
+          manage={manage}
           key={host.instance.id + '/' + slot}
           api={host.api}
           context={host.context}
@@ -282,14 +382,20 @@ export function composeGameSurfaces(
   });
 }
 
-type GlobalProps = { api: ContributionsApi; children: ReactNode };
+type GlobalProps = { manage?: Manage | undefined; api: ContributionsApi; children: ReactNode };
 
-function GlobalSurface({ api, children, slot, label }: GlobalProps & { slot: GlobalSurfaceSlot; label: string }) {
+function GlobalSurface({
+  api,
+  children,
+  slot,
+  label,
+  manage,
+}: GlobalProps & { slot: GlobalSurfaceSlot; label: string }) {
   const { context, error, reload } = useContributions(api);
   return (
     <>
       <Failure error={error} retry={reload} />
-      <Surface api={api} context={context} slot={slot} label={label}>
+      <Surface manage={manage} api={api} context={context} slot={slot} label={label}>
         {children}
       </Surface>
     </>

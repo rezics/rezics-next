@@ -6,6 +6,8 @@ import {
   loaderRoots,
   overlayPanelLimit,
   surfaceWidgets,
+  extensionActivation,
+  surfaceSource,
   type SurfaceWidget,
   type SurfaceSlot,
   type CommandInvocation,
@@ -69,9 +71,7 @@ async function resolveContributions(state: WorkbenchState, profile: string, inst
   const loaders = new Map<string, Provider<ExtensionLoader>>();
   const targets = new Map<string, string>();
   if (instance) targets.set('rezics.' + instance.kind, 'builtin');
-  const active = state.safeMode
-    ? []
-    : state.extensions.filter((entry) => entry.enabled && !entry.dependencyPlan?.blocked);
+  const active = state.extensions.filter((entry) => extensionActivation(entry, state.safeMode) === 'enabled');
   // Resolve game registrations first so load order never determines which providers are visible.
   if (instance && instance.kind !== 'minecraft') {
     for (const { manifest, revision, activationRevision } of active) {
@@ -150,10 +150,13 @@ async function resolveContributions(state: WorkbenchState, profile: string, inst
   context.surfaces = bundledSurfaces.filter(
     ({ slot, game }) => surfaceSlots.includes(slot) && game && targets.has(game),
   );
-  for (const { manifest } of active) {
-    for (const surface of manifest.contributes.surfaces ?? []) {
+  for (const owner of state.extensions) {
+    for (const surface of owner.manifest.contributes.surfaces ?? []) {
       if (!surfaceSlots.includes(surface.slot) || (surface.game && !targets.has(surface.game))) continue;
-      context.surfaces.push({ ...surface, id: manifest.id + '/' + surface.id, extension: manifest.id });
+      const source = surfaceSource(owner, surface, state.safeMode);
+      (context.surfaceSources ??= []).push(source);
+      if (source.activation === 'enabled')
+        context.surfaces.push({ ...surface, id: source.id, extension: source.extension });
     }
   }
   return { context, targets, commands, loaders };
@@ -405,7 +408,11 @@ export class Workbench {
       const files = [];
       for (const { name, enabled } of view.mods) {
         const suffix = access.loader.strategy === 'rename' && !enabled ? '.disabled' : '';
-        files.push({ name, enabled, digest: await verifiedDigest(join(await destination(access, name), name + suffix), signal) });
+        files.push({
+          name,
+          enabled,
+          digest: await verifiedDigest(join(await destination(access, name), name + suffix), signal),
+        });
       }
       await checkSnapshot();
       return { files, game: access.loader.game, owner: access.owner.manifest.id, revision: view.revision };

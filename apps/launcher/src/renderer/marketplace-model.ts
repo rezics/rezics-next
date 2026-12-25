@@ -1,5 +1,6 @@
 import {
   loaderRoots,
+  extensionActivation,
   type ExtensionManifest,
   type WorkbenchExtension,
   type WorkbenchState,
@@ -21,9 +22,9 @@ export type MarketplaceFilter = { query: string; category: (typeof categories)[n
 export const allExtensions: MarketplaceFilter = { query: '', category: 'All' };
 
 export function extensionStatus(extension: WorkbenchExtension, safeMode: boolean) {
-  if (!extension.enabled) return 'Disabled';
-  if (safeMode) return 'Paused';
-  return extension.dependencyPlan?.blocked ? 'Blocked' : 'Enabled';
+  return { disabled: 'Disabled', paused: 'Paused', blocked: 'Blocked', enabled: 'Enabled' }[
+    extensionActivation(extension, safeMode)
+  ];
 }
 
 export function describeExtension(manifest: ExtensionManifest) {
