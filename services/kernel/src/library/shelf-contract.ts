@@ -297,6 +297,7 @@ export interface ShelfReader extends ShelfPageReader, ShelfSummaryReader, ShelfF
 /** Private to one ordered HTTP response and its sequential currentness checks. */
 export type ShelfProgressObservation = { pin: LibraryProfilePin | null; presentation: ProgressPresentation };
 export type ShelfProgressWindow = {
+  languages?: readonly string[];
   observed?: ReadonlyMap<string, ShelfProgressObservation>;
 };
 

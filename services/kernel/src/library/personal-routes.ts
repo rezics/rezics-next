@@ -1528,7 +1528,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         if (query.orderBy !== undefined) {
           shelfOwner(actor);
           const pageQuery = basicQuery(query);
-          const progressWindow: ShelfProgressWindow = {};
+          set.headers['vary'] = 'Authorization, Accept-Language';
+          const progressWindow: ShelfProgressWindow = { languages };
           const readPage = () =>
             admission.run('normal', job, async () => {
               await admitShelfRead({ ...config(), clock: dependencies.clock ?? systemClock }, actor, job.deadline);

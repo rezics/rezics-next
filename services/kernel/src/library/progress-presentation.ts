@@ -1,5 +1,5 @@
 import { sameLibraryProfilePin } from './profile-pin.ts';
-import type { Release } from '@rezics/definitions';
+import { chooseLabel, type Release } from '@rezics/definitions';
 import { AccessUnavailableError, requireAccessDeadline } from '../access/unavailable.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -50,6 +50,7 @@ export function presentProgressSession(
   fact: { session: Pick<ProgressSession, 'unit' | 'mode'>; pin: LibraryProfilePin | null },
   snapshot: Snapshot,
   source: LibraryProfileSource,
+  languages: readonly string[] = [],
 ): ProgressPresentation {
   const base = { structure: 'unverified', recording: { state: 'unavailable' } } as const;
   if (!fact.pin) return { ...base, meaning: 'unknown' };
@@ -64,12 +65,21 @@ export function presentProgressSession(
         ? { state: 'supported', inputRules: progressInputRules(current) }
         : { state: 'unsupported' };
   if (!original) return { ...base, meaning: 'unknown', recording };
-  // English is the native default, from the exact release; no label from a current head or fixed dictionary.
-  const forms = original.countForms?.en;
+  return presentAcceptedUnit(original, languages, recording);
+}
+
+/** The accepted descriptor requires an English label. Keep any count forms in the selected label's language. */
+export function presentAcceptedUnit(
+  original: LibraryProgressUnitDescriptor,
+  languages: readonly string[],
+  recording: ProgressPresentation['recording'] = { state: 'unavailable' },
+): ProgressPresentation {
+  const label = chooseLabel(original.labels, languages)!;
+  const forms = original.countForms?.[label.language as keyof typeof original.labels];
   return {
     meaning: 'known',
-    unitLabel: original.labels.en,
-    unitLabelLanguage: 'en',
+    unitLabel: label.value,
+    unitLabelLanguage: label.language,
     ...(forms === undefined ? {} : { unitCountForms: { ...forms } }),
     ...(original.dimension === undefined ? {} : { dimension: original.dimension }),
     structure: 'unverified',
@@ -78,7 +88,11 @@ export function presentProgressSession(
 }
 
 /** One detail, one exact release, one current profile; all owning/foreign snapshots are released between reads. */
-export async function prepareProgressPresentation(deps: LibraryProfileSourceDependencies, fact: Fact) {
+export async function prepareProgressPresentation(
+  deps: LibraryProfileSourceDependencies,
+  fact: Fact,
+  languages: readonly string[] = [],
+) {
   requireAccessDeadline(deps.deadline);
   const { session, pin } = fact;
   let snapshot: Snapshot = null;
@@ -125,13 +139,14 @@ export async function prepareProgressPresentation(deps: LibraryProfileSourceDepe
     'presentation-values',
     sessionPresentationWork(session.measures?.length ?? 1),
     async () => ({
-      presentation: presentProgressSession(fact, snapshot, source),
+      presentation: presentProgressSession(fact, snapshot, source, languages),
       measurePresentations: (session.measures ?? []).map((measure): ProgressMeasurePresentation => ({
         unit: measure.unit,
         presentation: presentProgressSession(
           { ...fact, session: { mode: session.mode, unit: measure.unit } },
           snapshot,
           source,
+          languages,
         ),
       })),
       disclosure: { subject: source !== null, versionSubject: version !== null },

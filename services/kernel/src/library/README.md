@@ -3160,7 +3160,10 @@ The owner detail additionally accepts `presentation=FULL`, independently of summ
 [profile consumer contract](../../../../docs/library-profile-consumers.md#owner-session-display-and-current-recording)
 owns the exact display/advisory DTO and preservation rules. `progress-presentation.ts` uses the stored pin's exact
 immutable release, resolved by digest through Library's composed identity-disclosure capability, for historic
-English labels/count forms and the existing current source/profile and native validators for recording hints. It
+labels and count forms. Session discovery, owner detail, ordered shelves and FULL Continue all use
+`Accept-Language` with the same historical fallback. FULL Continue presents the single value on its
+session from the existing eligibility observation. Only detail consults the current source/profile and native
+validators for recording hints. It
 never relabels from the active head, exposes pins, or changes old values.
 Missing original release means unavailable; unknown old pair means raw unknown; only actual readable current
 profile/pair absence or incompatible meaning proves unsupported. Source uncertainty remains unavailable.

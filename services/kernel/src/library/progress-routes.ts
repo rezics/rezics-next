@@ -16,6 +16,7 @@ import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Access, Actor } from '../request/access.ts';
+import { languageRanges } from '../semantic/language.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { ProgressIntent, ProgressPresentation, ProgressScalarMeasure, ProgressSession } from './progress-model.ts';
@@ -780,6 +781,8 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
                 ),
               ),
             ];
+            set.headers['vary'] = 'Authorization, Accept-Language';
+            const languages = languageRanges(request.headers.get('accept-language'));
             const [subjects, presentations] = await Promise.all([
               readCurrentSubjectSummaries(
                 {
@@ -790,8 +793,9 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
                   deadline: job.deadline,
                 },
                 subjectIds,
+                { languages },
               ),
-              presentProgressDiscovery(pool, result.sessions, job.deadline),
+              presentProgressDiscovery(pool, result.sessions, job.deadline, languages),
             ]);
             await subjects.verify();
             await sessionCommands().verifyOwnerDiscoveryCurrent(actor, result.generation, result.partitionEpoch);
@@ -868,12 +872,13 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
         },
         detail: detail('progress_session.read', 'progress_session:read', false, false),
       },
-      async ({ params, query, actor, admission, job, set }) =>
+      async ({ params, query, actor, admission, job, set, request }) =>
         admission.run('normal', job, () =>
           mapped(async () => {
             requireProgressScope(actor, 'progress_session:read');
             set.headers['cache-control'] = 'private, no-store';
             if (query.presentation === 'FULL') {
+              set.headers['vary'] = 'Authorization, Accept-Language';
               return sessionCommands().readPresentedSession(
                 actor,
                 params.sessionId,
@@ -907,7 +912,10 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
                     },
                   };
                 },
-                { includeHostedSource: query.view === 'FULL' },
+                {
+                  includeHostedSource: query.view === 'FULL',
+                  languages: languageRanges(request.headers.get('accept-language')),
+                },
               );
             }
             return fullView(config(), actor, query.view, {
