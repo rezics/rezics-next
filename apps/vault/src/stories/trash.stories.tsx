@@ -8,3 +8,11 @@ export const DeletedNote: Story = {
   args: { page: 'trash' },
   play: openItem(/^Old printer setup/),
 };
+
+export const LoginCopies: Story = {
+  name: 'Recover a login by item ID',
+  args: { page: 'trash', scenario: 'siteTrash' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.type(await canvas.findByRole('searchbox'), 'mina');
+  },
+};

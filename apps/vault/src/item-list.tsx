@@ -8,6 +8,20 @@ import { folderPath } from './folders';
 import { references, type Groups } from './model';
 import { items, kinds } from './messages';
 
+// Free-form URLs can include credentials, invitation links or session parameters.
+// Only the parsed host belongs in the list or the search index.
+export function itemAddress({ kind, url: address }: Entry['value']) {
+  if (!['login', 'password', 'website'].includes(kind)) return address ?? '';
+  if (!address?.trim()) return '';
+  try {
+    const url = new URL(address.includes('://') ? address : 'https://' + address);
+    if (url.protocol === 'http:' || url.protocol === 'https:') return url.host;
+  } catch {
+    // A display name or malformed address has no searchable host.
+  }
+  return '';
+}
+
 // Index only summary fields. Rebuild when this vault's visible heads change.
 export function searchIndex(groups: Groups) {
   const index = new Map<string, string>();
@@ -18,7 +32,7 @@ export function searchIndex(groups: Groups) {
         [
           value.title,
           value.username,
-          value.url,
+          itemAddress(value),
           kinds[value.kind],
           ...folderPath(groups, value.folder).map((row) => row.value.title),
           ...references(value).flatMap((id) => groups.get(id)?.map((row) => row.value.title) ?? []),

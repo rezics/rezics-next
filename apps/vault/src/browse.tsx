@@ -22,9 +22,9 @@ import { cn } from '@rezics/ui/utils';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
 import { folderCounts, folderPath, hasCode, inFolder, liveFolder } from './folders';
-import { searchIndex, useItemList } from './item-list';
+import { itemAddress, searchIndex, useItemList } from './item-list';
 import { group, writable } from './model';
-import { kinds } from './ui';
+import { date, kinds } from './ui';
 import { codes, items } from './messages';
 
 export type Filter = 'all' | 'trash' | 'conflicts' | 'folders' | `folder:${string}`;
@@ -36,7 +36,9 @@ function match(rows: Entry[], filter: Filter, query: string, words: ReturnType<t
     if (filter !== 'conflicts' && (filter === 'trash') !== deleted) return false;
     if (filter === 'folders' && value.kind !== 'folder') return false;
     if (filter.startsWith('folder:') && filter.slice(7) !== value.folder) return false;
-    return !query || words(row).includes(query);
+    return (
+      !query || words(row).includes(query) || (filter === 'trash' && query.length >= 8 && row.item.startsWith(query))
+    );
   });
 }
 
@@ -236,7 +238,11 @@ export function Browse({
               </>
             )}
           </div>
-          {list.input(items.search, index ? items.searchFolders : items.searchHint, () => setSelected(''))}
+          {list.input(
+            items.search,
+            index ? items.searchFolders : filter === 'trash' ? 'Search trash or enter an item ID' : items.searchHint,
+            () => setSelected(''),
+          )}
         </div>
         {results.length ? (
           <>
@@ -247,8 +253,9 @@ export function Browse({
                 const directory = row.value.kind === 'folder' && !row.deleted && filter !== 'conflicts';
                 const Icon = icon(row.value.kind, conflict);
                 const similar = repeated.has(row.value.title);
+                const address = itemAddress(row.value);
                 const path =
-                  index || similar
+                  index || similar || filter === 'trash'
                     ? folderPath(groups, row.value.folder)
                         .map((e) => e.value.title)
                         .join(' / ')
@@ -281,11 +288,21 @@ export function Browse({
                             [items.count(counts.get(row.item) ?? 0), path].filter(Boolean).join(' · ')
                           ) : (
                             <>
-                              <bdi>{row.value.username || row.value.url || kinds[row.value.kind]}</bdi>
-                              {similar && row.value.username && row.value.url && (
-                                <bdi className="block">{row.value.url}</bdi>
-                              )}
+                              <bdi>{row.value.username || address || kinds[row.value.kind]}</bdi>
+                              {(similar || filter === 'trash') &&
+                                row.value.username &&
+                                address &&
+                                address !== row.value.title && <bdi className="block">{address}</bdi>}
                               {path && <bdi className="block">{path}</bdi>}
+                              {filter === 'trash' && row.moment && (
+                                <span className="block">{date(row.moment.recorded)}</span>
+                              )}
+                              {filter === 'trash' &&
+                                (similar || (list.query.length >= 8 && row.item.startsWith(list.query))) && (
+                                  <span className="block">
+                                    {items.id} · <bdi className="font-mono">{row.item}</bdi>
+                                  </span>
+                                )}
                             </>
                           )}
                         </span>

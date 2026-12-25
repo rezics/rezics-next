@@ -5,10 +5,18 @@ import type { Login } from './site-logins';
 import { useItemList } from './item-list';
 import { ItemAudience } from './item-audience';
 import { ProfileIdentity } from './vault-profile';
-import { CancelPrompt, Prompt, useClient } from './ui';
+import { CancelPrompt, date, Prompt, useClient } from './ui';
 import { access, items } from './messages';
 
-export function Account({ login, review = false }: { login: Login; review?: boolean }) {
+export function Account({
+  login,
+  review = false,
+  restored = false,
+}: {
+  login: Login;
+  review?: boolean;
+  restored?: boolean;
+}) {
   return (
     <span className="grid min-w-0 flex-1 gap-1 wrap-anywhere whitespace-normal text-left font-normal">
       <bdi className="font-semibold">{login.username}</bdi>
@@ -29,7 +37,10 @@ export function Account({ login, review = false }: { login: Login; review?: bool
           {login.readOnly && ' · Read-only'}
         </span>
       )}
-      {login.duplicate && (
+      {login.deleted && login.recorded && (
+        <span className="text-xs text-muted-foreground">In trash · {date(login.recorded)}</span>
+      )}
+      {(login.duplicate || restored || (login.deleted && review)) && (
         <span className="text-xs text-muted-foreground">
           {items.id} · <bdi className="font-mono">{review ? login.item : login.shortId}</bdi>
           {login.repeatedItem && (
@@ -44,30 +55,9 @@ export function Account({ login, review = false }: { login: Login; review?: bool
   );
 }
 
-export function SiteLoginPicker({
-  site,
-  matches,
-  busy,
-  failed,
-  close,
-  password,
-  edit,
-  fill,
-}: {
-  site: string;
-  matches: Login[];
-  busy: boolean;
-  failed?: string;
-  close: () => void;
-  password?: (login: Login) => void;
-  edit?: (login: Login, signal: AbortSignal) => void;
-  fill?: (login: Login) => void;
-}) {
-  const client = useClient();
-  const list = useItemList(5);
-  const editing = useRef<AbortController | null>(null);
-  useEffect(() => () => editing.current?.abort(), []);
-  const [choice, select] = useState(matches.length === 1 ? matches[0]!.id : '');
+export function useLoginChoice(matches: Login[], initial?: string) {
+  const list = useItemList(matches[0]?.deleted ? 4 : 5);
+  const [choice, select] = useState(initial ?? (matches.length === 1 ? matches[0]!.id : ''));
   const last = useRef('');
   const focusReview = useCallback((node: HTMLDivElement | null) => {
     if (last.current) node?.focus();
@@ -87,6 +77,84 @@ export function SiteLoginPicker({
       .toLocaleLowerCase()
       .includes(list.query),
   );
+  return {
+    selected,
+    focusReview,
+    back: (busy: boolean) =>
+      matches.length > 1 && (
+        <Button variant="ghost" className="mr-auto" disabled={busy} onClick={() => select('')}>
+          Back
+        </Button>
+      ),
+    choices: (
+      <section className="grid min-w-0 gap-2">
+        {choice && <p role="alert">The login changed. Choose again.</p>}
+        {list.input('Search logins', 'Search account, title, vault or folder')}
+        {results.length ? (
+          <>
+            <ul className="grid min-w-0 divide-y">
+              {list.slice(results).map((login) => (
+                <li key={login.id} className="min-w-0">
+                  <Button
+                    variant="ghost"
+                    className="h-auto w-full gap-3 rounded-lg px-2 py-2"
+                    ref={(node) => {
+                      if (node && login.id === last.current) {
+                        last.current = '';
+                        node.focus();
+                      }
+                    }}
+                    onClick={() => {
+                      last.current = login.id;
+                      select(login.id);
+                    }}
+                  >
+                    <Account login={login} />
+                    <ChevronRight aria-hidden />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {list.controls(results.length)}
+          </>
+        ) : (
+          <div className="grid justify-items-start gap-3 py-3">
+            <p role="status">No matching login on this site.</p>
+            <Button variant="outline" onClick={list.clear}>
+              Clear search
+            </Button>
+          </div>
+        )}
+      </section>
+    ),
+  };
+}
+
+export function SiteLoginPicker({
+  site,
+  matches,
+  restored,
+  busy,
+  failed,
+  close,
+  password,
+  edit,
+  fill,
+}: {
+  site: string;
+  matches: Login[];
+  restored?: string;
+  busy: boolean;
+  failed?: string;
+  close: () => void;
+  password?: (login: Login) => void;
+  edit?: (login: Login, signal: AbortSignal) => void;
+  fill?: (login: Login) => void;
+}) {
+  const client = useClient();
+  const editing = useRef<AbortController | null>(null);
+  useEffect(() => () => editing.current?.abort(), []);
+  const { selected, focusReview, back, choices } = useLoginChoice(matches, restored);
   return (
     <Prompt
       title={selected ? 'Review login' : 'Choose a login'}
@@ -100,7 +168,7 @@ export function SiteLoginPicker({
         <div className="grid gap-4">
           {fill && <ProfileIdentity state={client.snapshot()} />}
           <div tabIndex={-1} ref={focusReview} className="rounded-lg bg-muted p-3">
-            <Account login={selected} review />
+            <Account login={selected} review restored={selected.id === restored} />
             {selected.readOnly && (
               <p className="mt-1 text-sm">
                 {fill
@@ -152,11 +220,7 @@ export function SiteLoginPicker({
             <p role="alert">Could not open this login. Try again or check your access in Vault.</p>
           )}
           <div className="flex flex-wrap items-center justify-end gap-2">
-            {matches.length > 1 && (
-              <Button variant="ghost" className="mr-auto" disabled={busy} onClick={() => select('')}>
-                Back
-              </Button>
-            )}
+            {back(busy)}
             {!fill && edit && !selected.readOnly && (
               <Button
                 variant="outline"
@@ -178,45 +242,7 @@ export function SiteLoginPicker({
           </div>
         </div>
       ) : (
-        <section className="grid min-w-0 gap-2">
-          {choice && <p role="alert">The login changed. Choose again.</p>}
-          {list.input('Search logins', 'Search account, title, vault or folder')}
-          {results.length ? (
-            <>
-              <ul className="grid min-w-0 divide-y">
-                {list.slice(results).map((login) => (
-                  <li key={login.id} className="min-w-0">
-                    <Button
-                      variant="ghost"
-                      className="h-auto w-full gap-3 rounded-lg px-2 py-2"
-                      ref={(node) => {
-                        if (node && login.id === last.current) {
-                          last.current = '';
-                          node.focus();
-                        }
-                      }}
-                      onClick={() => {
-                        last.current = login.id;
-                        select(login.id);
-                      }}
-                    >
-                      <Account login={login} />
-                      <ChevronRight aria-hidden />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-              {list.controls(results.length)}
-            </>
-          ) : (
-            <div className="grid justify-items-start gap-3 py-3">
-              <p role="status">No matching login on this site.</p>
-              <Button variant="outline" onClick={list.clear}>
-                Clear search
-              </Button>
-            </div>
-          )}
-        </section>
+        choices
       )}
     </Prompt>
   );

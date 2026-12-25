@@ -25,6 +25,25 @@ The picker shows a unique prefix where possible and the full ID at review. Searc
 the ID for those entries. If you are unsure which login to use, cancel and give the items
 distinct names in Vault. **Back** returns to your search without sending anything to the site.
 
+## Recover a deleted login
+
+From the sign-in page, open Vault and choose **Review trash**. It lists deleted logins for
+this HTTPS origin across the unlocked profile’s readable vaults. A missing login may be in
+a different profile or in **Conflicts**. Blocked sites have no site recovery action.
+
+1. Search by username, vault or folder. Check the profile, account, deletion time and item ID.
+   If an active login has the same username, restoring keeps both.
+2. Choose **Restore login** to return the whole item to the original vault, including its
+   other fields. This sends nothing to the site. Choose **Done** to stop here.
+3. To sign in now, choose **Review restored login**, check the account and choose **Fill login**.
+   If the page or request changed, open Vault from the website again.
+
+This shortcut requires write access and no other readers or emergency contacts. For a shared
+item, check who would receive the restored password in its original vault before restoring
+from **Trash**. Search there with the first eight characters of the item ID or the full ID.
+For read-only items, contact an editor. If Vault cannot recover a password, check **History**
+in that vault. A permanently destroyed value cannot be recovered this way.
+
 ## First login on a new profile
 
 From the login page, open Vault. Create your local profile, save the recovery code and confirm it.
@@ -129,7 +148,7 @@ from a website or submits a form.
 
 **Dismiss** ends the current request. To remember an exception, open Vault from an HTTPS page,
 choose **Block site**, check the exact origin and confirm **Block logins**. This hides matching
-accounts and stops adding, editing and filling from the site panel. You can still manage the
+accounts and stops adding, editing, restoring and filling from the site panel. You can still manage the
 saved items directly in Vault. Subdomains and different ports have their own settings.
 
 You can also block a site without opening it. Under **Settings → Blocked sites**, enter a host

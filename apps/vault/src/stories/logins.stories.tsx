@@ -79,8 +79,18 @@ export const SimilarLogins: Story = {
   args: { scenario: 'similar' },
 };
 
-function Website({ damaged = false, many = false }: { damaged?: boolean; many?: boolean }) {
-  const [client] = useState(() => previewClient(many ? 'siteAccounts' : damaged ? 'damagedSites' : 'similar'));
+function Website({
+  damaged = false,
+  many = false,
+  trash = false,
+}: {
+  damaged?: boolean;
+  many?: boolean;
+  trash?: boolean;
+}) {
+  const [client] = useState(() =>
+    previewClient(trash ? 'siteTrash' : many ? 'siteAccounts' : damaged ? 'damagedSites' : 'similar'),
+  );
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
   const [result, finish] = useState('');
   return (
@@ -159,6 +169,24 @@ export const RejectedPassword: Story = {
 export const UnreadableSites: Story = { name: 'Unavailable site exceptions', render: () => <Website damaged /> };
 
 export const BusySite: Story = { name: 'Multiple vaults on one site', render: () => <Website many /> };
+
+export const DeletedLogins: Story = { name: 'Deleted accounts on this website', render: () => <Website trash /> };
+
+export const RecoverLogin: Story = {
+  name: 'Restore a duplicate and review before filling',
+  render: () => <Website trash />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review trash (26)' }));
+    const picker = within(await body.findByRole('dialog'));
+    const deleted = await picker.findAllByRole('button', { name: /mina@example.invalid.*Archive.*Item ID/ });
+    await userEvent.click(deleted[1]!);
+    await expect(picker.getByText(/Existing logins will be kept/)).toBeVisible();
+    await userEvent.click(picker.getByRole('button', { name: 'Restore login' }));
+    await expect(await body.findByRole('button', { name: 'Review restored login' })).toBeEnabled();
+    await expect(body.queryByRole('button', { name: 'Fill login' })).toBeNull();
+  },
+};
 
 export const PreviousPassword: Story = {
   name: 'Undo a password update for one account',

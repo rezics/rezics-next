@@ -12,6 +12,14 @@ export function logins(state: State, site: string) {
 
 // Manual item management remains available for sites with a blocked toolbar action.
 export function savedLogins(state: State, site: string) {
+  return siteEntries(state, site, false);
+}
+
+export function trashedLogins(state: State, site: string) {
+  return state.delegation || blocked(state, site) ? [] : siteEntries(state, site, true);
+}
+
+function siteEntries(state: State, site: string, deleted: boolean) {
   const profile = state.profileId;
   if (state.locked || !profile) return [];
   const counts = new Map<string, number>();
@@ -24,14 +32,21 @@ export function savedLogins(state: State, site: string) {
       if (
         !current ||
         versions.length !== 1 ||
-        current.deleted ||
+        current.deleted !== deleted ||
         current.destroyed ||
         current.redacted ||
         current.invalid
       )
         return [];
       const { kind, title, username, url, folder } = current.value;
-      if (kind !== 'login' || typeof username !== 'string' || !username || !current.hasSecret || origin(url) !== site)
+      // Trash summaries retain the visible account metadata but never promise a recoverable secret.
+      if (
+        kind !== 'login' ||
+        typeof username !== 'string' ||
+        !username ||
+        (!deleted && !current.hasSecret) ||
+        origin(url) !== site
+      )
         return [];
       const path = folderPath(groups, folder)
         .map((row) => row.value.title)
@@ -47,6 +62,7 @@ export function savedLogins(state: State, site: string) {
         {
           // A change to the reviewed location or audience also invalidates the choice.
           id: JSON.stringify([current.id, current.item, view.directory.epoch, audience.key, label]),
+          deleted,
           item: current.item,
           epoch: view.directory.epoch,
           title,
@@ -79,12 +95,13 @@ export function matchesLogin(
   entry: Entry | undefined,
   login: Login,
   site: string,
+  deleted = false,
 ): entry is Entry & { value: { secret: string } } {
   return (
     !!entry &&
     entry.id === login.revision &&
     entry.item === login.item &&
-    !entry.deleted &&
+    entry.deleted === deleted &&
     !entry.redacted &&
     !entry.destroyed &&
     !entry.invalid &&
