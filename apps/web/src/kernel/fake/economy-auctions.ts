@@ -27,7 +27,7 @@ const sellerActions = [
 
 const open: Auction = {
   auctionId: auctionFixtureId,
-  itemId: 'fixture-item-auction-release',
+  itemId: 'Harbor-Atlas-042',
   generation: '4',
   closesAt: '1893456000000',
   openingAmount: '100',
@@ -45,6 +45,28 @@ const open: Auction = {
   custodyReleaseStatus: null,
 };
 const bid = { bidId: auctionFixtureBid, amount: '215', feeAmount: '5', sellerAmount: '210' };
+
+const second: Auction = {
+  ...open,
+  auctionId: 'ae'.repeat(32),
+  itemId: 'Winter-Print-108',
+  generation: '2',
+  openingAmount: '45',
+  assetId: 'points',
+  scale: 0,
+  canBid: false,
+  closesAt: '1893542400000',
+};
+const past: Auction = {
+  ...open,
+  auctionId: 'af'.repeat(32),
+  itemId: open.itemId,
+  generation: '3',
+  status: 'sold',
+  canBid: false,
+  closesAt: '1704067200000',
+  ownBid: { ...bid, bidId: 'bd'.repeat(32), status: 'refunded' },
+};
 
 type SellerFixture = {
   kind: 'seller';
@@ -158,6 +180,7 @@ export const routes: FakeRoute[] = [
       const fixture = admitted(request);
       if (!fixture) return;
       const auction = auctionView(fixture);
+      if (fixture.kind === 'buyer') return { status: 200, auctions: [open, second], next: null };
       return { status: 200, auctions: auction?.status === 'open' ? [auction] : [], next: null };
     },
   },
@@ -168,6 +191,8 @@ export const routes: FakeRoute[] = [
       const fixture = admitted(request);
       if (!fixture) return;
       const auction = auctionView(fixture);
+      if (fixture.kind === 'buyer')
+        return { status: 200, auctions: auction?.ownBid ? [auction, past] : [past], next: null };
       return { status: 200, auctions: auction && (auction.isSeller || auction.ownBid) ? [auction] : [], next: null };
     },
   },
@@ -186,6 +211,10 @@ export const routes: FakeRoute[] = [
       const fixture = admitted(request);
       if (!fixture) return;
       const auction = auctionView(fixture);
+      if (fixture.kind === 'buyer') {
+        const other = [second, past].find((entry) => entry.auctionId === match?.[1]);
+        if (other) return { status: 200, __responseBody: other };
+      }
       if (!auction || auction.auctionId !== match?.[1]) return { status: 404, code: 'not_found' };
       if (fixture.kind === 'seller' && auction.custodyReleaseStatus === 'pending') {
         // The synthetic custody owner acknowledges after the first pending receipt is read.

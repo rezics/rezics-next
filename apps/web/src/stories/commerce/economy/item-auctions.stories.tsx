@@ -11,6 +11,8 @@ import {
   sellerAuctionItem,
   sellerAuctionOpening,
 } from '../../../kernel/fake/economy-auctions';
+import { formatEconomyAmount } from '../../../economy/amount';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { storyViewerId } from '../../../kernel/fake/identities';
 import { m } from '../../../paraglide/messages.js';
 import { preparePrivateRoute } from './private-route-fixture';
@@ -81,13 +83,17 @@ const seller = changingAuctionAccess(unlisted);
 async function placeUncertainBid(canvas: ReturnType<typeof within>) {
   await userEvent.type(
     await canvas.findByLabelText(m.economy_auction_bid_input({ asset: auctionFixtureAsset })),
-    '215',
+    formatEconomyAmount(getLocale(), '215', 2),
   );
   await userEvent.click(canvas.getByRole('button', { name: m.economy_auction_review_bid() }));
   await expect(canvas.getByText(m.economy_auction_sealed())).toBeVisible();
   await userEvent.click(canvas.getByRole('button', { name: m.economy_auction_confirm_bid() }));
   await expect(await canvas.findByText(m.economy_command_uncertain())).toBeVisible();
 }
+
+export const Browse: Story = {
+  render: () => <PageStory visitor="Signed In" path={market} prepareFixture={prepareAuctionFixture} />,
+};
 
 export const SealedBidReceipt: Story = {
   name: 'Sealed Bid Receipt (250 bps example)',
@@ -109,9 +115,11 @@ export const SealedBidReceipt: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await placeUncertainBid(canvas);
-    await userEvent.click(canvas.getByRole('button', { name: m.economy_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.economy_auction_retry_bid() }));
     const receipt = within(await canvas.findByRole('region', { name: m.economy_auction_detail() }));
-    await expect(await receipt.findByText(auctionFixtureBid)).toBeVisible();
+    await expect(await receipt.findByText(m.economy_reserve())).toBeVisible();
+    await expect(receipt.getByText(auctionFixtureBid)).not.toBeVisible();
+    await expect(receipt.queryByText(m.economy_command_accepted())).toBeNull();
     await expect(receipt.queryByRole('button', { name: m.economy_cancel_listing() })).toBeNull();
   },
 };
@@ -126,17 +134,17 @@ export const BidAccessChanges: Story = {
     await placeUncertainBid(canvas);
     buyer.set('receipts');
     await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
-    await expect(await canvas.findByText(auctionFixtureBid)).toBeVisible();
+    await expect(await canvas.findByText(m.economy_reserve())).toBeVisible();
     await expect(canvas.queryByText(m.economy_command_uncertain())).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.economy_retry() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.economy_auction_retry_bid() })).toBeNull();
     await expect(canvas.queryByLabelText(m.economy_auction_bid_input({ asset: auctionFixtureAsset }))).toBeNull();
 
     buyer.set('available');
     await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
     await expect(await canvas.findByText(m.economy_command_uncertain())).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.economy_retry() }));
-    await expect(await canvas.findByText(m.economy_command_accepted())).toBeVisible();
-    await expect(canvas.queryByRole('button', { name: m.economy_retry() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.economy_auction_retry_bid() }));
+    await waitFor(() => expect(canvas.queryByText(m.economy_command_uncertain())).toBeNull());
+    await expect(canvas.queryByRole('button', { name: m.economy_auction_retry_bid() })).toBeNull();
   },
 };
 
@@ -184,7 +192,7 @@ export const SellerLifecycle: Story = {
     await userEvent.click(review.getByRole('button', { name: m.economy_auction_confirm_list() }));
 
     const initial = within(await canvas.findByRole('region', { name: m.economy_auction_detail() }));
-    await expect(initial.getByText(sellerAuctionId)).toBeVisible();
+    await expect(initial.getByText(sellerAuctionId)).toBeInTheDocument();
     const navigation = within(canvas.getByRole('navigation', { name: m.economy_navigation() }));
     await userEvent.click(navigation.getByRole('link', { name: m.economy_auctions() }));
     await waitFor(() => expect(canvas.queryByRole('region', { name: m.economy_auction_detail() })).toBeNull());
@@ -194,17 +202,17 @@ export const SellerLifecycle: Story = {
     await userEvent.click(auction);
 
     const reopened = within(await canvas.findByRole('region', { name: m.economy_auction_detail() }));
-    await expect(reopened.getByText(sellerAuctionId)).toBeVisible();
+    await expect(reopened.getByText(sellerAuctionId)).toBeInTheDocument();
     await userEvent.click(reopened.getByRole('button', { name: m.economy_cancel_listing() }));
     await expect(await canvas.findByText(m.economy_releasing_item(), { exact: true })).toBeVisible();
     const pending = within(canvas.getByRole('region', { name: m.economy_auction_detail() }));
     await expect(pending.getByText(m.economy_cancelled(), { exact: true })).toBeVisible();
-    await expect(pending.getByText(sellerAuctionId)).toBeVisible();
+    await expect(pending.getByText(sellerAuctionId)).toBeInTheDocument();
 
     await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
     await expect(await canvas.findByText(m.economy_auction_item_released())).toBeVisible();
     const released = within(canvas.getByRole('region', { name: m.economy_auction_detail() }));
-    await expect(released.getByText(sellerAuctionId)).toBeVisible();
+    await expect(released.getByText(sellerAuctionId)).toBeInTheDocument();
     await expect(released.queryByRole('button', { name: m.economy_cancel_listing() })).toBeNull();
     await expect(released.queryByText(m.economy_trade_receipt())).toBeNull();
     await expect(
@@ -237,7 +245,7 @@ export const SellerCancellationRejected: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.economy_refresh() }));
     await waitFor(() => expect(canvas.queryByRole('button', { name: m.economy_cancel_listing() })).toBeNull());
     const current = within(await canvas.findByRole('region', { name: m.economy_auction_detail() }));
-    await expect(current.getByText(sellerAuctionId)).toBeVisible();
+    await expect(current.getByText(sellerAuctionId)).toBeInTheDocument();
     await expect(current.getByText(m.economy_resting())).toBeVisible();
     await expect(current.queryByRole('button', { name: m.economy_cancel_listing() })).toBeNull();
     await expect(current.queryByText(m.economy_auction_your_bid())).toBeNull();
