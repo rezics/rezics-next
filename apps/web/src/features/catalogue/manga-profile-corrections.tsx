@@ -291,6 +291,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
       {subject && current && groups && (
         <>
           <WorkIdentity
+            summary={read?.public?.summary}
             heading="h1"
             caption={m.context_global({}, o)}
             fallbackType={

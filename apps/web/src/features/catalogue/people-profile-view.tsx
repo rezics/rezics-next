@@ -535,6 +535,7 @@ function PeopleProfileEditorLive({
             <>
               <div ref={correctionHeader} className="space-y-2 border-b border-border pb-2">
                 <WorkIdentity
+                  summary={privateRead.public?.summary}
                   heading="h1"
                   subject={subject}
                   release={privateRead.release}

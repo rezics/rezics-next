@@ -896,6 +896,7 @@ function ScreenCorrection({
             {inspectionRetired ? <p role="status">{m.screen_visit_occurrence_missing({}, o)}</p> : null}
             {visible ? (
               <WorkIdentity
+                summary={current?.public?.summary}
                 subject={subject}
                 release={current.release}
                 locale={locale}

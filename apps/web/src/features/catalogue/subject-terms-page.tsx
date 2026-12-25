@@ -780,7 +780,7 @@ function SubjectTermsPageLive({
           : reason === 'concealed'
             ? m.catalogue_create_concealed({}, options)
             : reason === 'signed-out'
-              ? m.catalogue_create_signed_out({}, options)
+              ? m.catalogue_terms_sign_in({}, options)
               : reason === 'invalid'
                 ? m.catalogue_create_invalid({}, options)
                 : m.catalogue_terms_uncertain({}, options);
@@ -1113,6 +1113,9 @@ function SubjectTermsPageLive({
         identity={
           base && identity
             ? {
+                id: base.subject.id,
+                typeId: base.subject.type,
+                summary: base.summary,
                 href: base.href,
                 label: identity.text || m.subject_value_unlabelled({}, options),
                 lang: identity.lang ?? undefined,

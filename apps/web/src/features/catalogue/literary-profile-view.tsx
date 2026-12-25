@@ -1062,6 +1062,7 @@ function LiteraryCorrection({
         {!current && !pending && <EditorFailure locale={locale} reason={failure ?? 'unavailable'} />}
         {subject && read && (
           <WorkIdentity
+            summary={current?.public?.summary}
             heading="h1"
             actions={reloadFields}
             subject={subject}
