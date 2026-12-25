@@ -34,6 +34,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/
 import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
+import { languageName } from '../subject/language';
 import { FeedEditor, type Edit } from './editor';
 import { FeedNavigation } from './navigation';
 import {
@@ -243,6 +244,12 @@ function SourceContext({ source }: { source: FeedSource }) {
 }
 
 function Entry({ item, boundary }: { item: Activity; boundary: boolean }) {
+  const { chapter } = item;
+  const titles = chapter
+    ? [...new Set([chapter.book, chapter.publication])].filter(
+        (title) => title && title !== item.source.title && title !== item.title,
+      )
+    : [];
   const dateOnly = item.at.length === 10;
   const date = new Intl.DateTimeFormat(getLocale(), {
     dateStyle: 'medium',
@@ -265,23 +272,36 @@ function Entry({ item, boundary }: { item: Activity; boundary: boolean }) {
     >
       <div className="flex flex-wrap items-baseline gap-x-2 text-xs text-muted-foreground">
         <span>
-          {item.event === 'releases'
-            ? m.discovery_work_context_kind_release()
-            : item.event === 'posts'
-              ? m.exact_revision_post()
-              : item.event === 'replies'
-                ? m.home_card_kind_reply()
-                : item.event === 'discussions'
-                  ? m.home_card_kind_discussion()
-                  : eventLabel(item.event)}
+          {chapter
+            ? m.book_reader_chapter()
+            : item.event === 'releases'
+              ? m.discovery_work_context_kind_release()
+              : item.event === 'posts'
+                ? m.exact_revision_post()
+                : item.event === 'replies'
+                  ? m.home_card_kind_reply()
+                  : item.event === 'discussions'
+                    ? m.home_card_kind_discussion()
+                    : eventLabel(item.event)}
+          {chapter?.language && (
+            <>
+              {' '}
+              · <bdi>{languageName(chapter.language, getLocale()) ?? chapter.language}</bdi>
+            </>
+          )}
         </span>
         <time className="ms-auto" dateTime={item.at}>
           {date.format(new Date(item.at))}
         </time>
       </div>
       <h2 className="text-lg leading-snug font-semibold">
-        <a className="hover:underline" href={item.href}>
-          <bdi>{item.title}</bdi>
+        <a className={chapter ? 'grid w-fit gap-1 hover:underline' : 'hover:underline'} href={item.href}>
+          {titles.length > 0 && (
+            <span className="text-sm font-normal text-muted-foreground">
+              <bdi>{titles.join(' · ')}</bdi>
+            </span>
+          )}
+          <bdi lang={chapter ? (chapter.language ?? '') : undefined}>{item.title}</bdi>
         </a>
       </h2>
       {paths.slice(0, 2)}
@@ -363,6 +383,8 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const groups = manual ?? tuning.groups;
   const entries = groups.flatMap((group) => group.items);
   const last = data?.pages.at(-1);
+  const bookUpdates = !sources && feed.sources.includes('books') && feed.events.includes('updates');
+  const hasChapters = bookUpdates && entries.some((entry) => entry.chapter);
   const directory = last?.sources ?? [];
   const partial = data?.pages.some((page) => page.partial);
   const stalled = stale || (!!last?.next && !next);
@@ -510,11 +532,13 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
   const empty =
     next || failed || partial || busy || stalled
       ? null
-      : directory.length
-        ? m.feeds_no_activity()
-        : position.cursor
-          ? m.feeds_sparse()
-          : m.feeds_no_sources();
+      : bookUpdates && position.cursor
+        ? m.feeds_activity_empty_page()
+        : directory.length
+          ? m.feeds_no_activity()
+          : position.cursor
+            ? m.feeds_sparse()
+            : m.feeds_no_sources();
   const startOver = !stalled && (continuous || !data) && !!(data?.pages[0]?.position ?? position).cursor;
   const navigation = (footer: boolean) =>
     !continuous &&
@@ -620,7 +644,11 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
         )}
         {!!next && !failed && !partial && (
           <p className="py-2 text-sm text-muted-foreground" role="status">
-            {!groups.at(-1)?.items.length ? m.feeds_more_activity() : m.feeds_window()}
+            {last?.next?.books
+              ? m.feeds_book_window()
+              : !groups.at(-1)?.items.length
+                ? m.feeds_more_activity()
+                : m.feeds_window()}
           </p>
         )}
       </TabsContent>
@@ -671,11 +699,16 @@ function Timeline({ feed, sources }: { feed: FeedDefinition; sources: boolean })
           {busy ? m.candidate_loading() : failed ? m.library_follow_retry() : m.home_feed_more()}
         </Button>
       )}
-      {continuous && position.cursor && entries.length > 0 && !next && !partial && !stalled && !failed && (
-        <p role="status" className="text-center text-sm text-muted-foreground">
-          {m.home_empty_end_title()}
-        </p>
-      )}
+      {(hasChapters || (continuous && position.cursor)) &&
+        entries.length > 0 &&
+        !next &&
+        !partial &&
+        !stalled &&
+        !failed && (
+          <p role="status" className="text-center text-sm text-muted-foreground">
+            {hasChapters ? m.feeds_book_scope() : m.home_empty_end_title()}
+          </p>
+        )}
       {navigation(true)}
     </Tabs>
   );

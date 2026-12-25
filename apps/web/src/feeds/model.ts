@@ -30,11 +30,23 @@ export type FeedEntry = {
   href: string;
   at: string;
   detail?: string;
+  chapter?: { language: string | null; publication: string; book: string };
   credits?: Credit[];
 };
 
 export type Activity = Omit<FeedEntry, 'credits'> & { source: FeedSource; also?: FeedSource[] };
-export type Frontier = { follows?: string | null; organizations?: string | null; members?: string | null };
+// Reopen the same source and link page before using a publication cursor. No titles or links survive a visit.
+export type BookPosition = {
+  source: string;
+  links: string | null;
+  catalogues: { subject: string; cursor: string }[];
+};
+export type Frontier = {
+  follows?: string | null;
+  organizations?: string | null;
+  members?: string | null;
+  books?: BookPosition[];
+};
 export type FeedPage = {
   sources: FeedSource[];
   entries: Activity[];

@@ -14,6 +14,14 @@ const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
 const subject = v.pipe(v.string(), v.uuid());
 const locale = v.picklist(locales);
 const step = v.optional(v.nullable(cursor));
+const bookPosition = v.pipe(
+  v.strictObject({
+    source: subject,
+    links: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(8192))),
+    catalogues: v.pipe(v.array(v.strictObject({ subject, cursor })), v.maxLength(3)),
+  }),
+  v.check(({ links, catalogues }) => !!links || catalogues.length > 0),
+);
 const rule = v.custom<FeedDefinition>((value) =>
   isSidebarSettings({ sections: [], favorites: [], hidden: [], directories: {}, feeds: [value] }),
 );
@@ -43,7 +51,12 @@ export const loadFeed = createServerFn({ method: 'POST' })
         locale,
         feed: rule,
         preview: v.boolean(),
-        cursor: v.strictObject({ follows: step, organizations: step, members: step }),
+        cursor: v.strictObject({
+          follows: step,
+          organizations: step,
+          members: step,
+          books: v.optional(v.pipe(v.array(bookPosition), v.minLength(1), v.maxLength(4))),
+        }),
       }),
       input,
     ),
@@ -52,7 +65,7 @@ export const loadFeed = createServerFn({ method: 'POST' })
     const reader = await context(data).catch(() => null);
     if (!reader) return null;
     const { readFeedPage, FeedAccessChanged } = await import('./read');
-    const { follows, organizations, members } = data.cursor;
+    const { follows, organizations, members, books } = data.cursor;
     return readFeedPage(
       reader,
       data.feed,
@@ -60,6 +73,7 @@ export const loadFeed = createServerFn({ method: 'POST' })
         ...(follows !== undefined ? { follows } : {}),
         ...(organizations !== undefined ? { organizations } : {}),
         ...(members !== undefined ? { members } : {}),
+        ...(books ? { books } : {}),
       },
       data.preview,
     ).catch((error: unknown) => {

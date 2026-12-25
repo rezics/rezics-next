@@ -98,7 +98,7 @@ own destination. A reader can open a reply at the exact post or resume a chapter
 | Preset | Activity |
 | --- | --- |
 | Channels | Posts and reviews by followed accounts of either kind. Enable replies separately. |
-| Book updates | Dated book and edition releases, series members and the latest readable chapter of a selected publication. |
+| Book updates | Dated releases of books, editions and series members, plus the latest readable chapter found for each linked publication. |
 | Authors | Dated books credited to an author and public Hosted publications from an associated account. |
 | Game updates | Dated games, versions, replacements and add-ons. |
 | Game developers and publishers | Game releases and updates carrying a direct developer or publisher credit. |
@@ -169,6 +169,29 @@ timestamp cannot stand in for a release date. Distinguish Following from selecte
 Show author, developer and publisher roles only for a confirmed credit or the author's own Hosted publication.
 An empty source page with more candidates offers continuation. A quiet set of sources leads to Sources.
 A partial or failed read keeps its own recovery. Current account attribution determines authorship. A mention alone cannot put a post in Channels.
+
+### Reading Book updates
+
+Follow a book to see its direct editions, or a series to see its direct volumes. A single edition
+stays on that edition. A book selected through a Collection follows the same rule. The chapter link
+names the volume or publication when it differs from the source and shows the body language when
+known. It opens the exact publication, occurrence, language and body revision with its digest.
+The timestamp is the occurrence's first release. The reader checks access again on open.
+
+With Updates selected, each activity read takes one page of up to two current direct relationships
+per book. Check the source itself once and each child on its own page. For each target, ask for up to
+two public catalogues and the latest eligible chapter that Content found in each. Use **Load more** or
+the next numbered page to continue, including after a page with no eligible chapters. Finish the
+remaining catalogues for those targets before moving to the next relationships. Other Follow or
+Collection populations can advance independently. Sources and sidebar shortcuts do no chapter reads.
+
+Keep the original source page and relationship position with unfinished catalogue cursors in the
+private reading position. Reread both selections before using those cursors. An expired or repeated
+cursor, a missing source or a lost association with a pending publication requires a fresh start.
+A temporary failure while advancing leaves the last batch in place for retry. Refresh and return
+reread current evidence. A publication without a disclosed chapter supplies no substitute text.
+The [Book updates story](../apps/web/src/stories/library/following/book-updates.stories.tsx)
+follows four volumes, including a later publication of the third volume.
 
 ## Home and Following streams
 

@@ -69,7 +69,10 @@ test('a Collection selects authors independently of followed books and never ext
         next: null,
       };
     if (url.pathname === '/v1/collections/' + id(5) + '/members')
-      return { members: [author, author, { ...book, id: id(6) }].map((subject) => ({ subject })), next: null };
+      return {
+        members: [author, author, { ...book, id: id(6) }].map((subject) => ({ subject, subjectId: subject.id })),
+        next: null,
+      };
     if (url.pathname === '/v1/accounts') return { accounts: [] };
     if (url.pathname === '/v1/collections/' + id(7) + '/members') return new Response(null, { status: 404 });
     throw new Error('Unexpected source');
