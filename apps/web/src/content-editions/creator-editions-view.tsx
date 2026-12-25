@@ -8,6 +8,7 @@ import { ListRowControl } from '@rezics/ui/list-row';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
+import { websiteSignInHref } from '../session/return-target';
 import { PageHeading } from '../shell/page-heading';
 import type { CreatorEditionsPage } from './creator-editions';
 import { useSession } from '../session/query';
@@ -192,7 +193,11 @@ export function CreatorEditionsOriginView({ page, cursor }: CreatorEditionsViewP
 
   return (
     <div onClickCapture={navigateFromInventory}>
-      {origin ? (
+      {origin?.kind === 'current' && returnedEdition === 'present' ? (
+        <p role="status" className="sr-only">
+          {m.creator_edition_origin_present()}
+        </p>
+      ) : origin && !(origin.kind === 'current' && !origin.receipt.cursor && !origin.receipt.editionId) ? (
         <CreatorEditionOriginPanel
           resolution={origin}
           {...(returnedEdition ? { occurrence: returnedEdition } : {})}
@@ -207,16 +212,17 @@ export function CreatorEditionsOriginView({ page, cursor }: CreatorEditionsViewP
 
 export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) {
   const href = creatorEditionsHref(cursor);
+  const guest = page.kind === 'sign-in';
+  const start = localizeHref('/editions/new');
+  const first = guest || (page.kind === 'ready' && !cursor && !page.next && !page.editions.length);
   const notice =
-    page.kind === 'sign-in'
-      ? m.creator_editions_sign_in_help()
-      : page.kind === 'denied'
-        ? m.creator_editions_denied()
-        : page.kind === 'loading'
-          ? m.creator_editions_loading()
-          : page.kind === 'stale'
-            ? m.creator_editions_stale()
-            : m.creator_editions_unavailable();
+    page.kind === 'denied'
+      ? m.creator_editions_denied()
+      : page.kind === 'loading'
+        ? m.creator_editions_loading()
+        : page.kind === 'stale'
+          ? m.creator_editions_stale()
+          : m.creator_editions_unavailable();
   return (
     <section
       id={page.kind === 'ready' ? inventoryBoundaryId : undefined}
@@ -225,15 +231,31 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
       aria-labelledby="creator-editions-heading"
       aria-describedby={page.kind === 'ready' && page.editions.length === 0 ? 'creator-editions-empty' : undefined}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-5">
-        <div className="min-w-0">
-          <PageHeading id="creator-editions-heading">{m.creator_editions_heading()}</PageHeading>
+      <header
+        className={
+          first
+            ? 'mx-auto max-w-2xl space-y-5 py-5 sm:py-12'
+            : 'flex flex-wrap items-center justify-between gap-3 border-b pb-5'
+        }
+      >
+        <PageHeading id="creator-editions-heading">{m.creator_editions_heading()}</PageHeading>
+        {first && (
+          <p id="creator-editions-empty" className="max-w-prose leading-relaxed text-muted-foreground">
+            {m.creator_editions_empty()}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-3">
+          <a className={inventoryLink()} href={guest ? websiteSignInHref(start) : start}>
+            {m.creator_editions_create()}
+          </a>
+          {guest && (
+            <a className={inventoryLink('outline')} href={websiteSignInHref(href)}>
+              {m.creator_editions_open()}
+            </a>
+          )}
         </div>
-        <a className={inventoryLink()} href={localizeHref('/editions/new')}>
-          {m.creator_editions_create()}
-        </a>
-      </div>
-      {page.kind === 'loading' ? (
+      </header>
+      {first ? null : page.kind === 'loading' ? (
         <div>
           <p role="status" className="text-sm text-muted-foreground">
             {notice}
@@ -254,30 +276,24 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
           tone="attention"
           role="alert"
           actions={
-            page.kind === 'sign-in' ? (
-              <a className={inventoryLink('outline')} href={`/auth/sign-in?return_to=${encodeURIComponent(href)}`}>
-                {m.creator_editions_sign_in()}
+            <>
+              <a
+                className={inventoryLink('outline')}
+                href={page.kind === 'stale' ? creatorEditionsContinuationHref() : href}
+                data-creator-origin-restart={page.kind === 'stale' ? '' : undefined}
+              >
+                {page.kind === 'stale' ? m.creator_editions_restart() : m.creator_editions_retry()}
               </a>
-            ) : (
-              <>
+              {page.kind === 'unavailable' && cursor && (
                 <a
-                  className={inventoryLink('outline')}
-                  href={page.kind === 'stale' ? creatorEditionsContinuationHref() : href}
-                  data-creator-origin-restart={page.kind === 'stale' ? '' : undefined}
+                  className={inventoryLink('ghost')}
+                  href={creatorEditionsContinuationHref()}
+                  data-creator-origin-restart=""
                 >
-                  {page.kind === 'stale' ? m.creator_editions_restart() : m.creator_editions_retry()}
+                  {m.creator_editions_restart()}
                 </a>
-                {page.kind === 'unavailable' && cursor && (
-                  <a
-                    className={inventoryLink('ghost')}
-                    href={creatorEditionsContinuationHref()}
-                    data-creator-origin-restart=""
-                  >
-                    {m.creator_editions_restart()}
-                  </a>
-                )}
-              </>
-            )
+              )}
+            </>
           }
         />
       ) : (
@@ -313,16 +329,21 @@ export function CreatorEditionsView({ page, cursor }: CreatorEditionsViewProps) 
                       ? { href: localizeHref(`/editions/new?editionId=${encodeURIComponent(edition.editionId)}`) }
                       : {})}
                   state={
-                    <span className="text-sm font-medium text-muted-foreground">
-                      {edition.state === 'draft'
-                        ? m.creator_editions_resume()
-                        : edition.state === 'published'
+                    edition.state === 'draft' ? null : (
+                      <span className="text-sm font-medium text-muted-foreground">
+                        {edition.state === 'published'
                           ? m.creator_editions_published()
                           : m.creator_editions_withdrawn()}
-                    </span>
+                      </span>
+                    )
                   }
                   metadata={
                     <div className="flex w-full min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 tabular-nums">
+                      {edition.state === 'draft' && (
+                        <span className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4">
+                          {m.creator_editions_resume()}
+                        </span>
+                      )}
                       {edition.identity?.revisionCreatedAt && (
                         <p>
                           {m.edition_identity_revision_date({

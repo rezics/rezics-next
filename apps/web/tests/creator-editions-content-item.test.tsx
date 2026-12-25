@@ -90,7 +90,11 @@ test('Shared creator edition summaries preserve fixed identity state licence and
     expect(publishedRow.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
       m.creator_editions_published(),
     );
-    expect(draftRow.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(m.creator_editions_resume());
+    // Resume belongs to the primary hit area. The independent state rail intercepts taps.
+    expect(draftRow.querySelector('[data-content-item-slot="metadata"]')?.textContent).toContain(
+      m.creator_editions_resume(),
+    );
+    expect(draftRow.querySelector('[data-content-item-slot="state"]')).toBeNull();
     expect(withdrawnRow.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
       m.creator_editions_withdrawn(),
     );

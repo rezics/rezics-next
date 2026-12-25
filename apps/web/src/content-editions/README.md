@@ -19,6 +19,11 @@ The document, creator, subject link and edition details require a matching publi
 refusal, withdrawal and mismatch conceal the previous text, images and attribution. Use a fresh
 authorization for retry. Preserve image credits with the illustration and return focus on close.
 
+On a new edition, browse the current account’s public reviews, discussions and replies by subject-linked
+revision. Use the authenticated session to select the account and a public read for discovery. Titles,
+excerpts and dates help identify candidates. Only selecting a candidate starts exact source admission.
+Keep the same-site revision link for older versions and posts outside public lists.
+
 Draft titles resume the exact draft. Published titles open the edition. Withdrawn titles have no destination.
 Inventory rows identify the original subject, state, known revision date and licence. Version numbers and
 copyable references belong in the disclosure. Explain a missing publication prerequisite at the blocked

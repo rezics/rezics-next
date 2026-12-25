@@ -1,3 +1,4 @@
+import type { ReadCandidates } from './edition-candidates';
 import { useLoaderData, useSearch } from '@tanstack/react-router';
 import {
   editionCreateNavigationContext,
@@ -9,9 +10,11 @@ import { AuthoringDepartureProvider } from '../threads/authoring-departure';
 import { m } from '../paraglide/messages.js';
 
 export function EditionCreateRoute({
+  candidates,
   api,
   controller,
 }: {
+  candidates?: ReadCandidates;
   api?: EditionCreateApi;
   controller?: EditionPublicationController;
 }) {
@@ -32,6 +35,7 @@ export function EditionCreateRoute({
         initialEditionId={editionId}
         initialResume={resumed}
         initialOriginToken={editionOrigin}
+        candidates={candidates}
         api={api}
         controller={controller}
         initialSource={postId && revisionId ? { postId, revisionId } : undefined}
