@@ -12,7 +12,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { BookOpen } from 'lucide-react';
-import { Suspense, useCallback, useContext, useEffect, useId, useState, type FormEvent } from 'react';
+import { Suspense, useCallback, useContext, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { InstallSourceField, InstanceNameField, PathField } from '../../renderer/instance-fields';
 import { useOfflineMode } from '../../renderer/launcher-mode';
@@ -37,8 +37,14 @@ type SettingsApi = Pick<
 type ReadSettingsApi = Pick<SettingsApi, 'readVisualNovelSettings' | 'onInstalledChanged'>;
 
 function useVisualNovelSettings(api: ReadSettingsApi, id: string) {
+  const checks = useContext(LaunchPresetContext)?.checks;
   const remote = useRemote(useCallback(() => api.readVisualNovelSettings(id), [api, id]));
   const reload = remote.reload;
+  const lastCheck = useRef(checks);
+  useEffect(() => {
+    if (lastCheck.current !== checks) reload();
+    lastCheck.current = checks;
+  }, [checks, reload]);
   useEffect(() => api.onInstalledChanged(reload), [api, reload]);
   return remote;
 }
@@ -78,7 +84,9 @@ function VisualNovelSettingsPanel({
   instance,
   running,
   refresh,
+  selectPanel,
 }: {
+  selectPanel: (panel: string, focusId: string) => void;
   api: SettingsApi;
   instance: Instance;
   running: boolean;
@@ -92,12 +100,18 @@ function VisualNovelSettingsPanel({
       <h2 id={id}>Visual novel settings</h2>
       {remote.pending && !remote.data && <Pending>Loading game settings…</Pending>}
       <Failure error={remote.error} retry={remote.reload} />
+      {!remote.pending && !remote.error && remote.data?.metadata?.version && (
+        <p className="muted wrap-anywhere">
+          Game version · <bdi>{remote.data.metadata.version}</bdi>
+        </p>
+      )}
       {remote.data && (
         <VisualNovelForm
           key={instance.id}
           api={api}
           instance={instance.id}
           settings={remote.data}
+          openPresets={() => selectPanel('presets', 'vn-launch-presets')}
           running={running}
           refresh={() => {
             launch?.read.reload();
@@ -118,15 +132,18 @@ function VisualNovelForm({
   api,
   instance,
   settings,
+  openPresets,
   running,
   refresh,
 }: {
   api: SettingsApi;
   instance: string;
   settings: VisualNovelSettings;
+  openPresets: () => void;
   running: boolean;
   refresh: () => void;
 }) {
+  const launch = useContext(LaunchPresetContext);
   const fields = useId();
   const [draft, setDraft] = useState<{ patch: VisualNovelSettingsPatch; revision: string }>();
   const [saved, setSaved] = useState(false);
@@ -137,6 +154,8 @@ function VisualNovelForm({
   const name = patch.name ?? settings.name;
   const work = edited(patch.workingDirectory, settings.workingDirectory);
   const save = edited(patch.saveDirectory, settings.saveDirectory);
+  const moving = patch.executable !== undefined && patch.executable !== settings.executable;
+  const saveIssue = launch?.read.data?.saveIssue;
   const saveName = edited(patch.renpySaveName, settings.renpySaveName) ?? '';
   const detectedSaveFolder =
     patch.executable === undefined && patch.workingDirectory === undefined && patch.renpySaveName === undefined
@@ -190,11 +209,17 @@ function VisualNovelForm({
   }
 
   return (
-    <form className="form" onSubmit={submit}>
+    <form className="form vn-settings" onSubmit={submit}>
       <FieldGroup>
         {running && (
           <p role="status" className="muted">
             Close the visual novel before changing its settings.
+          </p>
+        )}
+        {(launch?.directIssue || moving) && (
+          <p className="muted wrap-anywhere">
+            Choose the original game file for this edition. Its journal and backups stay here. Check custom folders and
+            review any patch presets after the move.
           </p>
         )}
         <InstanceNameField
@@ -215,6 +240,11 @@ function VisualNovelForm({
           disabled={locked}
           pick={() => pick('executable')}
         />
+        {moving && (
+          <p className="muted wrap-anywhere">
+            Previous executable · <bdi>{settings.executable}</bdi>
+          </p>
+        )}
         <PathField
           name="Working folder (optional)"
           path={work}
@@ -235,6 +265,11 @@ function VisualNovelForm({
           pick={() => pick('saveDirectory')}
           clear={() => update({ saveDirectory: null })}
         />
+        {patch.saveDirectory === undefined && saveIssue && (
+          <p className="text-sm text-destructive">
+            {saveIssue} Choose the new folder or clear the selection to use game detection. This does not move saves.
+          </p>
+        )}
         {!save && ([undefined, 'unknown', 'renpy'].includes(settings.metadata?.engine) || settings.renpySaveName) && (
           <Field>
             <FieldLabel htmlFor={fields + '-save'}>Ren’Py save folder name (optional)</FieldLabel>
@@ -277,12 +312,22 @@ function VisualNovelForm({
           <Failure error="Settings changed while you were editing. Discard your draft to review the current settings." />
         )}
         {saved && <p role="status">Settings saved.</p>}
+        {saved && !launch?.read.pending && !launch?.read.error && !launch?.directIssue && launch?.active?.issue && (
+          <div className="actions">
+            <p className="muted wrap-anywhere">
+              <bdi>{launch.active.label}</bdi> needs a new review before Play.
+            </p>
+            <Button variant="outline" type="button" onClick={openPresets}>
+              Review preset paths
+            </Button>
+          </div>
+        )}
         <div className="actions">
           <Button type="submit" disabled={locked || !name.trim() || !Object.keys(patch).length}>
             Save settings
           </Button>
-          {stale && (
-            <Button type="button" variant="outline" onClick={() => setDraft(undefined)}>
+          {draft && (
+            <Button type="button" variant="outline" disabled={action.pending} onClick={() => setDraft(undefined)}>
               Discard draft
             </Button>
           )}

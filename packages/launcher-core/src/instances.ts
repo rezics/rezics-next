@@ -668,6 +668,26 @@ export class Instances {
     return folder;
   }
 
+  async relinkVisualNovel(next: LocalInstance, signal?: AbortSignal) {
+    if (next.kind !== 'visual-novel') throw new Error('Choose a visual novel.');
+    return this.localChanges.run(
+      'installations',
+      async () => {
+        const key = visualNovelInstallationKey(next.executable, next.workingDirectory);
+        const registrations = await this.readInstallations(false, true);
+        for (const other of registrations) {
+          if (!other.archived && next.id === other.instance.id) continue;
+          if (visualNovelInstallationKey(other.executable, other.workingDirectory) === key) {
+            throw new Error('Another game already uses this installation. Check your library and archived instances.');
+          }
+        }
+        signal?.throwIfAborted();
+        return this.write(next);
+      },
+      signal,
+    );
+  }
+
   async editVisualNovel(instance: LocalInstance, patch: VisualNovelSettingsPatch): Promise<LocalInstance> {
     const next = { ...instance };
     if (patch.name !== undefined) next.name = humanText(patch.name, 120, 'game name');

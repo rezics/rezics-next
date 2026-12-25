@@ -27,11 +27,24 @@ type Props = { api: Port; instance: Instance; running: boolean };
 export function useVisualNovelLaunch(api: VisualNovelPresetsApi, instance: Instance) {
   const { id } = instance;
   const read = useRemote(useCallback(async () => api.readVisualNovelPresets(id), [api, id]));
+  const [checks, setChecks] = useState(0);
+  function recheck() {
+    read.reload();
+    setChecks((previous) => previous + 1);
+  }
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const active = read.data?.presets.find((item) => item.id === read.data?.active);
+  const directIssue = !active || active.issue ? read.data?.directIssue : undefined;
   const blocked =
-    editing || saving || read.pending || !read.data || !!read.error || read.data.damaged || !!active?.issue;
+    editing ||
+    saving ||
+    read.pending ||
+    !read.data ||
+    !!read.error ||
+    read.data.damaged ||
+    !!active?.issue ||
+    !!directIssue;
   async function apply(change: VisualNovelPresetChange, revision: string) {
     setSaving(true);
     try {
@@ -40,7 +53,7 @@ export function useVisualNovelLaunch(api: VisualNovelPresetsApi, instance: Insta
       setSaving(false);
     }
   }
-  return { read, active, blocked, apply, setEditing };
+  return { read, checks, recheck, active, directIssue, blocked, apply, setEditing };
 }
 
 type LaunchState = ReturnType<typeof useVisualNovelLaunch>;
@@ -60,15 +73,29 @@ export function VisualNovelSetup({ api, instance, children }: LaunchSetupProps) 
         revision: launch.read.data?.revision,
         refresh: launch.read.reload,
         control: (open) => (
-          <VisualNovelLaunchChoice launch={launch} open={() => open('presets', 'vn-launch-presets')} />
+          <VisualNovelLaunchChoice
+            launch={launch}
+            open={() => open('presets', 'vn-launch-presets')}
+            settings={() => open('settings', 'game-panel-settings')}
+          />
         ),
       })}
     </LaunchPresetContext>
   );
 }
 
-function VisualNovelLaunchChoice({ launch, open }: { launch: LaunchState; open: () => void }) {
+function VisualNovelLaunchChoice({
+  launch,
+  open,
+  settings,
+}: {
+  launch: LaunchState;
+  open: () => void;
+  settings: () => void;
+}) {
   const { active, read } = launch;
+  const locate = !read.error && !read.data?.damaged && launch.directIssue;
+  const saveIssue = !read.error && read.data?.saveIssue;
   const issue = read.error || read.data?.damaged || active?.issue;
   const name = read.error || read.data?.damaged ? 'Launch presets' : active ? identity(active) : 'Direct launch';
   if (read.pending)
@@ -88,10 +115,10 @@ function VisualNovelLaunchChoice({ launch, open }: { launch: LaunchState; open: 
           variant="link"
           size="sm"
           className="h-auto px-0 text-[var(--tint)] underline underline-offset-4"
-          aria-label={(issue ? 'Review ' : 'Change setup · ') + name}
-          onClick={open}
+          aria-label={locate ? 'Locate game' : (issue ? 'Review ' : 'Change setup · ') + name}
+          onClick={locate ? settings : open}
         >
-          {issue ? 'Review' : 'Change setup'}
+          {locate ? 'Locate game' : issue ? 'Review' : 'Change setup'}
         </Button>
       </div>
       {known && (known.language || known.patch) && (
@@ -105,10 +132,26 @@ function VisualNovelLaunchChoice({ launch, open }: { launch: LaunchState; open: 
           )}
         </div>
       )}
-      {issue && (
+      {(locate || issue) && (
         <p role="status" className="text-xs text-destructive">
-          {known && known.issue ? known.issue : 'Setup unavailable. Review the launch presets before playing.'}
+          {locate ||
+            (known && known.issue ? known.issue : 'Setup unavailable. Review the launch presets before playing.')}
         </p>
+      )}
+      {(locate || saveIssue) && (
+        <div className="flex flex-wrap items-center gap-x-3">
+          {!locate && saveIssue && (
+            <>
+              <span className="text-xs">{saveIssue}</span>
+              <Button variant="link" className="h-auto px-0" size="sm" onClick={settings}>
+                Check save folder
+              </Button>
+            </>
+          )}
+          <Button variant="outline" size="xs" onClick={launch.recheck}>
+            Check again
+          </Button>
+        </div>
       )}
     </div>
   );
@@ -443,7 +486,10 @@ function Presets({
             Presets share this installation’s journal, play time and backup settings. A patch can write saves elsewhere.
           </p>
           {notice && <p role="status">{notice}</p>}
-          {current?.issue && <Failure error={current.issue + ' Edit this preset or switch to direct launch.'} />}
+          {data.directIssue && <Failure error={'Direct launch · ' + data.directIssue + ' Check Settings.'} />}
+          {current?.issue && !data.directIssue && (
+            <Failure error={current.issue + ' Edit this preset or switch to direct launch.'} />
+          )}
           <article className="grid gap-3 border-b pb-4">
             <div className="section-heading">
               <h3>Direct launch</h3>
@@ -451,7 +497,7 @@ function Presets({
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={disabled}
+                  disabled={disabled || !!data.directIssue}
                   onClick={() => setReview({ action: 'select', id: null })}
                 >
                   Switch to direct

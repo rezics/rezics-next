@@ -14,6 +14,7 @@ import { LaunchFailure, visualNovelExecutableIssue } from '../launch-issues.ts';
 import { readBounded, revisionOf } from '../extensions/registry.ts';
 import type { Instances, LocalInstance } from '../instances.ts';
 import { fileInfo, pathnameId, writeJson, type Locks } from '../storage.ts';
+import { checkedPath } from './local-game-paths.ts';
 import { PresetLocationError, presetPath, presetTarget } from './visual-novel-presets-paths.ts';
 
 const idSchema = v.pipe(v.string(), v.uuid());
@@ -105,11 +106,23 @@ export function createVisualNovelPresets(
     return { executable, workingDirectory, args: preset.args };
   }
 
+  async function directIssue(instance: LocalInstance) {
+    try {
+      await checkedPath(instance.executable, 'executable', root);
+      await checkedPath(instance.workingDirectory, 'workingDirectory', root);
+    } catch (error) {
+      return error instanceof Error ? error.message : 'Check the game executable and working folder.';
+    }
+  }
+
   async function view(
     instance: LocalInstance,
     snapshot: Awaited<ReturnType<typeof read>>,
   ): Promise<VisualNovelPresets> {
     const { state, damaged, revision } = snapshot;
+    const issue = await directIssue(instance);
+    const missingSave =
+      instance.saveDirectory && !(await checkedPath(instance.saveDirectory, 'saveDirectory', root).catch(() => null));
     const presets = await Promise.all(
       state.presets.map(async (preset) => {
         const { id, label, language, patch, executable, workingDirectory, args } = preset;
@@ -132,6 +145,8 @@ export function createVisualNovelPresets(
     return {
       revision,
       damaged,
+      ...(issue && { directIssue: issue }),
+      ...(missingSave && { saveIssue: 'The selected save folder is unavailable.' }),
       ...(instance.saveDirectory && { saveDirectory: instance.saveDirectory }),
       direct: { executable: instance.executable, workingDirectory: instance.workingDirectory },
       active: state.active,
@@ -217,7 +232,11 @@ export function createVisualNovelPresets(
         summary: 'Launch setup changed. Review the current preset before playing.',
       });
     if (damaged) throw new Error(damagedMessage);
-    if (!state.active) return;
+    if (!state.active) {
+      const issue = await directIssue(instance);
+      if (issue) throw new LaunchFailure({ ...visualNovelExecutableIssue, summary: issue });
+      return;
+    }
     const current = await instances.visualNovel(instance.id);
     if (current.executable !== instance.executable || current.workingDirectory !== instance.workingDirectory) {
       throw new Error(changed);
