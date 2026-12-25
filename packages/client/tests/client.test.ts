@@ -1,6 +1,7 @@
 import { expect, expectTypeOf, test } from 'bun:test';
 import { json, recordingClient } from './recording-client.ts';
 import {
+  withPlatformClosedRecognition,
   reviewedPersonRequests,
   identityOperationLocation,
   identityOperationId,
@@ -44,6 +45,18 @@ const subject = {
   aliases: {},
   statements: {},
 };
+
+test('an asynchronous reader can return the client before requesting subject previews', async () => {
+  const { client, sent } = recordingClient();
+  const reader = withPlatformClosedRecognition(client);
+  // Fail immediately if Eden invents a then route. Awaiting one would never settle.
+  expect(Reflect.get(reader, 'then')).toBeUndefined();
+  const resolved = await Promise.resolve(reader);
+  expect(resolved).toBe(reader);
+  expect(sent).toHaveLength(0);
+  await resolved.subjects.previews.get({ query: { ids: ID } });
+  expect(sent.map(({ url }) => url)).toEqual([`${ORIGIN}/v1/subjects/previews?ids=${ID}`]);
+});
 
 test('a subject read answers like an Eden Treaty call, with the JSON as the kernel sent it', async () => {
   const { sent, client } = recordingClient([json(200, { subject, account: null, summary: null, related: {} })]);
