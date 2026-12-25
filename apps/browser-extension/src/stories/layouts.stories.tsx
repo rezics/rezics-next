@@ -9,6 +9,8 @@ import { useRecord } from './record';
 const guide = 'f8ab281e-eaa9-4899-82fa-7d0b4cb79c9e';
 const schedule = 'd125c385-3908-44a6-aec9-19728484bdb6';
 const archive = '59ff19df-6182-4ba3-9627-c5daca9f3387';
+const log = 'ca92a165-124f-4023-9429-8d3eebdf964e';
+const observations = '63cb4eca-4e84-4e8d-9d9f-8739b1296de4';
 const coast: Workspace = {
   id: 'coast',
   name: 'Coastal survey',
@@ -35,7 +37,24 @@ const coast: Workspace = {
       url: 'https://charts.example.invalid/tides?day=7',
     },
   ],
+  notes: [
+    {
+      id: log,
+      name: 'Dawn sound map',
+      updated: 1788307200000,
+      body: 'Compare wind in the two channels.',
+      references: [archive, guide],
+    },
+    {
+      id: observations,
+      name: 'Observations · North Bay',
+      updated: 1788317200000,
+      body: 'Listen for sandpipers.',
+      references: [guide],
+    },
+  ],
   layouts: [
+    { id: 'listen', name: 'Listening review', itemIds: [archive, log, schedule], split: true },
     { id: 'record', name: 'Recording session', itemIds: [guide, schedule, archive], split: true },
     { id: 'upload', name: 'Upload recordings', itemIds: [schedule, archive], split: false },
   ],
@@ -50,7 +69,7 @@ const live = [
     id: 4,
     index: 4,
     title: 'Observations · North Bay',
-    url: component + 'index.html#note=63cb4eca-4e84-4e8d-9d9f-8739b1296de4',
+    url: component + 'index.html#note=' + observations,
   },
 ].map(
   (tab) => ({ ...tab, windowId: 1, groupId: -1, splitViewId: -1, pinned: false, incognito: false }) as chrome.tabs.Tab,
@@ -64,7 +83,7 @@ function LayoutPreview({
 }: {
   unsupported?: boolean;
   removed?: boolean;
-  removeWhileOpening?: boolean;
+  removeWhileOpening?: 'file' | 'note';
 }) {
   const record = useRecord();
   const [space, setSpace] = useState<Workspace>();
@@ -106,13 +125,19 @@ function LayoutPreview({
           setTabs(list);
         },
         create: async ({ url, splitWithTabId, index }: chrome.tabs.CreateProperties) => {
-          const item = current.items.find((i) => (i.kind === 'site' ? i.url === url : url?.endsWith('#item=' + i.id)));
+          const item =
+            current.notes?.find((note) => url === component + 'index.html#note=' + note.id) ??
+            current.items.find((i) => (i.kind === 'site' ? i.url === url : url?.endsWith('#item=' + i.id)));
           const id = next++;
           const place = index ?? (splitWithTabId == null ? list.length + 1 : get(splitWithTabId).index + 1);
           list = [...list];
           list.splice(place - 1, 0, { ...live[0]!, id, index: place, title: item?.name, url });
           list = list.map((t, i) => ({ ...t, index: i + 1 }));
-          if (removeWhileOpening && item?.id === guide) {
+          if (removeWhileOpening === 'note' && item?.id === archive) {
+            current = { ...current, notes: current.notes?.filter((note) => note.id !== log) };
+            setSpace(current);
+          }
+          if (removeWhileOpening === 'file' && item?.id === guide) {
             current = { ...current, items: current.items.filter((saved) => saved.id !== schedule) };
             setSpace(current);
           }
@@ -154,7 +179,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Split two tabs from the survey window, pair an open tab with a saved link, or review a group of sites, files and servers. A simulated browser records the outcome here.',
+          'Split two tabs from the survey window, pair an open tab with a saved link, or review a group of research notes, sites, files and servers. A simulated browser records the outcome here.',
       },
     },
   },
@@ -179,7 +204,7 @@ export const ReplacedFile: Story = {
 };
 
 export const ChangedWhileOpening: Story = {
-  args: { removeWhileOpening: true },
+  args: { removeWhileOpening: 'file' },
   play: async (context) => {
     await ReviewDestinations.play!(context);
     const review = within(await within(context.canvasElement.ownerDocument.body).findByRole('dialog'));
@@ -187,5 +212,22 @@ export const ChangedWhileOpening: Story = {
     await context.userEvent.click(open);
     await expect(await review.findByRole('alert')).toHaveTextContent('Opened 1 of 3');
     await expect(open).toBeDisabled();
+  },
+};
+
+export const ListeningReview: Story = {
+  play: async ({ canvas, userEvent, canvasElement }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /^Listening review/ }));
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: 'Open layout' });
+  },
+};
+
+export const NoteRemovedWhileOpening: Story = {
+  args: { removeWhileOpening: 'note' },
+  play: async (context) => {
+    await ListeningReview.play!(context);
+    const review = within(await within(context.canvasElement.ownerDocument.body).findByRole('dialog'));
+    await context.userEvent.click(review.getByRole('button', { name: 'Open 3 tabs' }));
+    await expect(await review.findByRole('alert')).toHaveTextContent(/Opened 1 of 3.*research note/);
   },
 };
