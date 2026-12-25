@@ -204,9 +204,15 @@ export function minecraftUpgradeMode(value: unknown) {
   return value;
 }
 
-export function manualModChange({ name, enabled, revision }: Record<string, unknown>) {
+export function manualModChange({ name, enabled, revision, undo }: Record<string, unknown>) {
   if (typeof enabled !== 'boolean') throw new Error('Choose whether to enable the mod file.');
-  return { name: text(name, 255), enabled, revision: text(revision, 64) };
+  if (undo !== undefined && undo !== true) throw new Error('Use true to undo the last manual change.');
+  return {
+    name: text(name, 255),
+    enabled,
+    revision: text(revision, 64),
+    undo: undo === true ? (true as const) : undefined,
+  };
 }
 
 export function managedModEnabled(value: unknown) {

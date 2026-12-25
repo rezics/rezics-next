@@ -61,8 +61,13 @@ export const KeepInstalledMods: Story = {
   },
 };
 
-function localFiles(): Partial<DesktopApi> {
+function localFiles(returning = false): Partial<DesktopApi> {
+  const changes = new Map<string, { revision: string; changedAt: number }>();
   const revisions = new Map<string, number>();
+  if (returning) {
+    revisions.set('game-river', 2);
+    changes.set('game-river', { revision: 'game-river-2', changedAt: Date.parse('2026-05-14T18:30:00Z') });
+  }
   const revisionOf = (id: string) => revisions.get(id) ?? 1;
   return {
     listInstalled: async () => [],
@@ -70,6 +75,7 @@ function localFiles(): Partial<DesktopApi> {
       const revision = revisionOf(id);
       const enabled = revision % 2 === 0;
       return {
+        ...(changes.has(id) && { lastChange: changes.get(id)! }),
         exists: true,
         duplicates: [],
         files: [
@@ -117,9 +123,12 @@ function localFiles(): Partial<DesktopApi> {
         ],
       };
     },
-    async setMinecraftManualModEnabled(id, _name, enabled, reviewed) {
+    async setMinecraftManualModEnabled(id, _name, enabled, reviewed, undo) {
       const revision = revisionOf(id);
       if (id + '-' + revision !== reviewed) throw new Error('Rescan before changing this file.');
+      if (undo && changes.get(id)?.revision !== reviewed) throw new Error('Rescan before undoing.');
+      if (undo) changes.delete(id);
+      else changes.set(id, { revision: id + '-' + (revision + 1), changedAt: Date.now() });
       revisions.set(id, revision + 1);
       return { name: 'bridge.jar' + (enabled ? '' : '.disabled'), enabled, revision: id + '-' + (revision + 1) };
     },
@@ -143,6 +152,18 @@ export const LocalRequirements: Story = {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
     await userEvent.click(await canvas.findByRole('tab', { name: 'Mods' }));
     await expect(await canvas.findByText('Trail atlas')).toBeVisible();
+  },
+};
+
+export const UndoAfterRestart: Story = {
+  beforeEach: withDesktop('returning', () => localFiles(true)),
+  play: async (context) => {
+    await LocalRequirements.play!(context);
+    const undo = await context.canvas.findByRole('button', { name: 'Undo' });
+    await context.userEvent.click(undo);
+    await expect(
+      await within(context.canvasElement.ownerDocument.body).findByRole('button', { name: 'Disable file' }),
+    ).toBeVisible();
   },
 };
 

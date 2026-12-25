@@ -15,9 +15,9 @@ export const minecraftModCommands = {
   'set-minecraft-mod-file': {
     async run(core, argument) {
       const fields = record(argument);
-      const { name, enabled, revision } = manualModChange(fields);
+      const { name, enabled, revision, undo } = manualModChange(fields);
       const instanceId = text(fields.instanceId);
-      const value = await core.setMinecraftManualModEnabled(instanceId, name, enabled, revision);
+      const value = await core.setMinecraftManualModEnabled(instanceId, name, enabled, revision, undo);
       return { value, modFolderChanged: instanceId };
     },
   },

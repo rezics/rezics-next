@@ -394,11 +394,26 @@ test('changes only the reviewed manual JAR and finishes an interrupted name chan
   const change = await launcher.setMinecraftManualModEnabled(instance.id, name, false, interrupted);
   expect(change).toEqual({ name: disabled, enabled: false, revision: await revisionOf(disabled) });
   expect(await readdir(mods)).toEqual([disabled]);
-  const undo = await launcher.setMinecraftManualModEnabled(instance.id, disabled, true, change.revision);
+  expect((await launcher.readMinecraftModFolder(instance.id)).lastChange?.revision).toBe(change.revision);
+  const undo = await launcher.setMinecraftManualModEnabled(instance.id, disabled, true, change.revision, true);
+  expect((await launcher.readMinecraftModFolder(instance.id)).lastChange).toBeUndefined();
   expect(await readdir(mods)).toEqual([name]);
   expect(await readFile(activePath, 'utf8')).toBe('replacement archive bytes');
-  await writeFile(activePath, 'another mod');
-  await expect(launcher.setMinecraftManualModEnabled(instance.id, name, false, undo.revision)).rejects.toThrow(
+  // A different manual change supersedes Undo even when the original file is still identical.
+  const previous = await launcher.setMinecraftManualModEnabled(instance.id, name, false, undo.revision);
+  await writeFile(join(mods, 'other.jar'), 'another file');
+  const newer = await launcher.setMinecraftManualModEnabled(
+    instance.id,
+    'other.jar',
+    false,
+    await revisionOf('other.jar'),
+  );
+  await expect(
+    launcher.setMinecraftManualModEnabled(instance.id, disabled, true, previous.revision, true),
+  ).rejects.toThrow('last manual change');
+  expect((await launcher.readMinecraftModFolder(instance.id)).lastChange?.revision).toBe(newer.revision);
+  await writeFile(disabledPath, 'another mod');
+  await expect(launcher.setMinecraftManualModEnabled(instance.id, disabled, true, previous.revision)).rejects.toThrow(
     'Rescan Mods',
   );
 

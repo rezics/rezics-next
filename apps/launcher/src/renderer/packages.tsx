@@ -373,9 +373,7 @@ function PackageList(props: PackagesProps) {
           running={props.running ?? false}
           rescan={folder.reload}
           open={() => api.openMinecraftModFolder(instanceId)}
-          setEnabled={(name, enabled, revision) =>
-            api.setMinecraftManualModEnabled(instanceId, name, enabled, revision)
-          }
+          setEnabled={(...args) => api.setMinecraftManualModEnabled(instanceId, ...args)}
         />
       )}
     </div>
