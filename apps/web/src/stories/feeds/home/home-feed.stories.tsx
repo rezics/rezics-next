@@ -224,7 +224,7 @@ export const MemberStreamReturn: Story = {
     const following = canvas.getByRole('button', { name: m.home_feed_following() });
     const toolbar = following.closest('nav');
     if (!toolbar) throw new Error('Expected the Home stream switcher');
-    const home = within(toolbar).getByRole('button', { name: m.nav_home() });
+    const home = within(toolbar).getByRole('button', { name: m.feeds_tabs_for_you() });
     const switchStream = async (from: HTMLElement, to: HTMLElement, stream: 'home' | 'following') => {
       const rows = () => [...canvasElement.querySelectorAll('[data-feed-id]')];
       const previous = rows();

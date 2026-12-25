@@ -45,6 +45,8 @@ import { HomeFeedRealmControl } from './home-feed-realm-control';
 import { HomeFeedKindControl } from './home-feed-kind-control';
 import { HomeFeedQuestionControl } from './home-feed-question-control';
 import { HomeFeedControls } from './home-feed-controls';
+import { HOME_TAB_KEY, useHomeTab } from '../../feeds/use-home-tab';
+import type { SelectHomeFeed } from '../../feeds/navigation';
 import type { HomeFeedFilterSummary } from './home-feed-filter-summary';
 import {
   createHomeQuestionChoices,
@@ -190,7 +192,7 @@ export function HomeFeed({
   refreshFailure?: FeedWindow['refreshFailure'];
   /** Explicit continuation may move focus only within the same selection. */
   input?: FeedInput;
-  onSelect?: (stream: FeedStream, tabId?: string) => void;
+  onSelect?: SelectHomeFeed;
   filterSelections?: readonly HomeFeedFilterSummary[];
   selectedKind?: HomeKindChoice | undefined;
   onClearFilters?: (() => void) | undefined;
@@ -276,7 +278,7 @@ export function HomeFeed({
     input &&
     (stream !== 'following' || page.sources.following === 'ready') &&
     (signedIn ? reader && readerReady : signedOut)
-      ? JSON.stringify([locale, reader ?? null, requestKey])
+      ? JSON.stringify([locale, reader ?? null, tabId, requestKey])
       : undefined;
   const matchesEntry = (browser: Window) => {
     const selection = readHomeFeedNavigationDescriptor(browser.history.state, browser.location, locale);
@@ -615,6 +617,7 @@ export function HomeFeed({
         <HomeFeedControls
           locale={locale}
           stream={stream}
+          tabId={tabId}
           signedIn={signedIn}
           busy={busy}
           pendingStream={background || (applied && applied.stream !== input?.stream) ? input?.stream : undefined}
@@ -907,17 +910,24 @@ export function HomeFeedConsumer({
   catalogueObservation?: string;
 }) {
   const router = useRouter({ warn: false });
+  const tabs = useHomeTab(locale, signedIn && !!reader);
   const window = useState(() => createHomeFeedWindow(initial, read))[0];
   const seed = useRef(initial);
   const choices = useState(() => createHomeKindChoices(readKinds))[0];
   const restoreGeneration = useRef(0);
   const captureReading = useRef<CaptureReading>(null);
   const clearingSelections = useRef(false);
-  const saveNavigation = (input: FeedInput, mode: 'push' | 'replace') => {
+  const saveNavigation = (input: FeedInput, mode: 'push' | 'replace', tabId?: string) => {
     if (typeof globalThis.window === 'undefined') return;
     const browser = globalThis.window;
     const descriptor = homeFeedNavigationDescriptor(input, browser.location, locale);
     const state = homeFeedHistoryState(browser.history.state, descriptor);
+    if (tabId !== undefined) {
+      tabs.select(input.stream, tabId);
+      if (descriptor && tabId !== input.stream) state[HOME_TAB_KEY] = tabId;
+      else delete state[HOME_TAB_KEY];
+    }
+    if (!descriptor && !Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) return;
     saveReadingEntry(browser, mode, state);
     if (descriptor?.input.stream === 'following' && reader) followingEntryForReader(browser, reader, true);
   };
@@ -977,9 +987,14 @@ export function HomeFeedConsumer({
     }
     return false;
   }
-  const loadSelection = (input: FeedInput, historyMode: 'push' | 'replace' = 'push', trail?: PageTrail) => {
+  const loadSelection = (
+    input: FeedInput,
+    historyMode: 'push' | 'replace' = 'push',
+    trail?: PageTrail,
+    tabId?: string,
+  ) => {
     restoreGeneration.current++;
-    saveNavigation(input, historyMode);
+    saveNavigation(input, historyMode, tabId);
     choices.retire();
     realms.retire();
     questions.retire();
@@ -1178,21 +1193,23 @@ export function HomeFeedConsumer({
     const following = descriptor?.input.stream === 'following';
     const replaced = following && signedIn && reader && !followingEntryForReader(browser, reader);
     const selection = following && (!signedIn || replaced) ? undefined : descriptor;
-    const entry = selection?.input ?? { stream: 'home' as const };
+    const invalid = !descriptor && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY);
+    const tab = signedIn
+      ? tabs.restore(browser, invalid || replaced ? 'home' : selection?.input.stream)
+      : { id: 'home', stream: 'home' as const };
+    if (!tab) return;
+    const entry = selection?.input ?? { stream: tab.stream };
+    tabs.select(entry.stream, tab.id);
     const saved = router && returnReading.get(router);
     const resume =
       !force &&
       saved &&
       saved.key === router.history.location.state.__TSR_key &&
-      saved.owner === JSON.stringify([locale, reader ?? null, selectionIdentity(entry)]) &&
+      saved.owner === JSON.stringify([locale, reader ?? null, tab.id, selectionIdentity(entry)]) &&
       !selection?.frontierUnavailable;
     const input = resume && saved ? saved.input : entry;
-    if (
-      (!descriptor && Object.hasOwn(browser.history.state ?? {}, HOME_FEED_HISTORY_KEY)) ||
-      (following && signedOut) ||
-      replaced
-    ) {
-      saveNavigation(input, 'replace');
+    if (invalid || (following && signedOut) || replaced || (signedIn && !descriptor)) {
+      saveNavigation(input, 'replace', tab.id);
     }
     const current = window.snapshot();
     // Both member streams carry private selections and advice which may have changed while frozen.
@@ -1249,6 +1266,7 @@ export function HomeFeedConsumer({
     if (!signedIn) window.adoptSeed(initial);
   }, [initial, signedIn, window]);
   useEffect(() => {
+    if (tabs.waiting) return;
     const popstate = () => restoreFromHistory(true);
     const pageshow = (event: PageTransitionEvent) => {
       if (event.persisted) restoreFromHistory(true, true);
@@ -1265,7 +1283,7 @@ export function HomeFeedConsumer({
       questions.retire();
       window.clear();
     };
-  }, [window, signedIn, locale]);
+  }, [window, signedIn, locale, tabs.waiting]);
   useEffect(() => {
     if (!signedOut || signedIn || typeof globalThis.window === 'undefined') return;
     const browser = globalThis.window;
@@ -1288,7 +1306,8 @@ export function HomeFeedConsumer({
       signedOut={!!signedOut}
       readerReady={snapshot.result !== initial}
       stream={displayed.stream}
-      busy={snapshot.busy}
+      tabId={tabs.active(displayed.stream)}
+      busy={snapshot.busy || tabs.waiting}
       background={snapshot.background === true}
       input={snapshot.input}
       applied={snapshot.applied}
@@ -1321,13 +1340,15 @@ export function HomeFeedConsumer({
           }}
         />
       }
-      onSelect={(stream) => {
-        if (stream === snapshot.input.stream && !snapshot.input.cursor) {
+      onSelect={(stream, tabId = stream) => {
+        const changedTab = tabId !== tabs.active(stream);
+        if (stream === snapshot.input.stream && (changedTab || !snapshot.input.cursor)) {
+          if (changedTab) saveNavigation(snapshot.input, 'push', tabId);
           if (snapshot.refreshFailure || result.state !== 'ready') retry();
           return;
         }
         const { cursor: _cursor, ...selection } = snapshot.input;
-        loadSelection({ ...selection, stream });
+        loadSelection({ ...selection, stream }, 'push', undefined, tabId);
       }}
       onRetry={retry}
       onRestart={() => {

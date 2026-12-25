@@ -7,7 +7,7 @@ import { feedPath, feedsFor, type FeedDefinition } from '../feeds/model';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { shellFollowingQueryKey } from '../library/mine-following-refresh';
-import { useReaderCurrentOrigin } from '../session/reader';
+import { useOperationAdmission, useReaderCurrentOrigin } from '../session/reader';
 import { navigationPathMatches, navigationPathname, type NavigationVisit } from './navigation';
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { ShellPathLink } from './path-link';
@@ -327,6 +327,9 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
     !!origin.subject &&
     origin.allowed[0] === true;
   const controller = useSidebarSettings(origin, enabled);
+  const following = useOperationAdmission('follow.list');
+  // A fresh Home visit must not choose the built-in default while account preferences are still gated.
+  const preparing = !workspace && origin.session.state === 'signed-in' && following === 'unknown';
   const { settings, enabled: visible } = controller;
   const types = settings.sections.flatMap((s) => {
     const kind = subscription(s.id);
@@ -479,7 +482,7 @@ function ShellCommunitiesProvider({ children }: { children: ReactNode }) {
     </>
   );
   return (
-    <SidebarContext value={controller}>
+    <SidebarContext value={preparing ? { ...controller, pending: true } : controller}>
       <SharedDisclosure
         scope={
           origin.lifetime(0) +

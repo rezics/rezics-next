@@ -35,6 +35,7 @@ import { PageHeading } from '../shell/page-heading';
 import { ShellPathLink } from '../shell/path-link';
 import { SidebarContext } from '../shell/sidebar-controls';
 import { FeedEditor, type Edit } from './editor';
+import { FeedNavigation, homeFeedTabHref } from './navigation';
 import {
   eventLabel,
   feedPath,
@@ -49,7 +50,6 @@ import {
 } from './model';
 import { activityGroups, targetPosition, windowSize, type ActivityOrder, type Movement } from './reading';
 import { useFeedTuning } from './use-tuning';
-import { homeFeedTabHref } from './navigation';
 import { useFeed, type ReadingOrigin } from './use-feed';
 
 const icons = {
@@ -673,6 +673,9 @@ function Workspace({ id, sources = false }: { id?: string; sources?: boolean }) 
         <Directory feeds={feeds} edit={setEdit} />
       ) : (
         <>
+          <div className="mb-1 border-b">
+            <FeedNavigation active={id} locale={locale} />
+          </div>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <ShellPathLink
               path="/feeds"

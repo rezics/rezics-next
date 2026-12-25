@@ -53,7 +53,7 @@ export const ProjectionStates: Story = {
     const toolbar = within(following.closest('nav')!);
     await userEvent.click(following);
     await canvas.findByRole('link', { name: 'Books I come back to' });
-    await userEvent.click(toolbar.getByRole('button', { name: m.nav_home() }));
+    await userEvent.click(toolbar.getByRole('button', { name: m.feeds_tabs_for_you() }));
     await expect(await canvas.findByText(rating)).toBeVisible();
     await expect(await continued().findByRole('button', upvote(43))).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(await canvas.findByRole('button', manage));
