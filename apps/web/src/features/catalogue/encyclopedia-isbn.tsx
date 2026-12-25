@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { normalizeBookIsbn, type IsbnEdition, type ReadBookIsbn } from '../../books/catalogue/isbn-intake';
 import { readBookIsbn } from '../../books/catalogue/server';
@@ -11,19 +11,6 @@ import { taskLink } from './encyclopedia-tasks';
 import { SourceValue } from './source-value';
 import type { SourcesResult } from './subject-sources';
 import { loadSubjectSources, readCurrentSubjectSources } from './subject-sources-actions';
-
-/** Only an explicit ISBN address can identify a book. Never extract arbitrary digits from a source URL. */
-export function catalogueIsbn(text: string): string | null | undefined {
-  const value = text.trim();
-  if (/^https?:/iu.test(value)) {
-    const isbn = /^https:\/\/openlibrary\.org\/isbn\/([0-9X-]+)(?:\.json|\/)?$/iu.exec(value)?.[1];
-    return (isbn && normalizeBookIsbn(isbn)) || null;
-  }
-  const digits = value.replace(/^(?:urn:)?ISBN(?:-1[03])?[\s:]+/iu, '');
-  const isbn = normalizeBookIsbn(digits);
-  if (isbn) return isbn;
-  if (digits !== value || /^97[89][0-9]{10}$/u.test(value.replace(/[\s-]/gu, ''))) return null;
-}
 
 type Visit = {
   isbn: string;
@@ -44,7 +31,15 @@ const properties = new Set([
   'schema:gtin',
 ]);
 
-function Edition({
+type BookChoice = {
+  locale: Locale;
+  isbn: string;
+  title: ReactNode;
+  copy: ReactNode;
+};
+
+/** Books compares the same public facts, with its own reading and copy destinations. */
+export function IsbnEditionRow({
   edition,
   number,
   visit,
@@ -52,16 +47,21 @@ function Edition({
 }: {
   edition: IsbnEdition;
   number: number;
-  visit: Visit;
+  visit: Visit | BookChoice;
   retry: () => void;
 }) {
-  const { locale, isbn, reader, csrf, current } = visit;
+  const { locale, isbn } = visit;
+  const choice = 'copy' in visit ? visit : undefined;
+  const editor = 'reader' in visit ? visit : undefined;
+  const current = editor?.current;
+  const reader = editor?.reader;
+  const csrf = editor?.csrf ?? '';
   const o = { locale };
   const id = useId();
   const [show, setShow] = useState(false);
   const [reading, setReading] = useState<SourcesResult>();
   useEffect(() => {
-    if (!show || !current()) return;
+    if (!show || current?.() === false) return;
     const operation = new AbortController();
     const reading = reader
       ? readCurrentSubjectSources({
@@ -73,7 +73,7 @@ function Edition({
     void reading
       .catch((): SourcesResult => ({ kind: 'unavailable' }))
       .then((result) => {
-        if (!operation.signal.aborted && current()) setReading(result);
+        if (!operation.signal.aborted && current?.() !== false) setReading(result);
       });
     return () => operation.abort();
   }, [show, edition.id, locale, reader, csrf, current]);
@@ -94,7 +94,7 @@ function Edition({
       ? reading.page
       : null;
   const viewer = page?.viewer;
-  const { guest } = visit;
+  const guest = editor?.guest;
   const failed = reading && !page;
   const allowed =
     viewer?.state === 'signed-in' &&
@@ -112,15 +112,17 @@ function Edition({
   );
   const edit = page && page.href + '/edit';
   return (
-    <li className="min-w-0 space-y-2 border-t py-3 text-sm wrap-anywhere">
+    <li data-isbn-edition={edition.id} className="min-w-0 space-y-2 border-t py-3 text-sm wrap-anywhere">
       <div className="flex flex-wrap items-center gap-x-3">
         <span className="text-muted-foreground">{label}</span>
         {!failed && (
           <h3 className="me-auto text-base font-semibold">
-            <a {...open} href={page?.href ?? subjectHref(edition, locale).href}>
-              <bdi>{title}</bdi>
-              {tab}
-            </a>
+            {choice?.title ?? (
+              <a {...open} href={page?.href ?? subjectHref(edition, locale).href}>
+                <bdi>{title}</bdi>
+                {tab}
+              </a>
+            )}
           </h3>
         )}
         <Button
@@ -166,28 +168,31 @@ function Edition({
                     </div>
                   ))}
               </dl>
-              <div className="flex flex-wrap items-center gap-x-4">
-                <a {...open} href={page.sourcesHref}>
-                  {m.wikientry_sources({}, o)}
-                  {tab}
-                </a>
-                {!guest && !allowed && (
-                  <span className="text-muted-foreground">
-                    {viewer?.actions.state === 'available'
-                      ? m.sources_correction_denied({}, o)
-                      : m.sources_actions_unavailable({}, o)}
-                  </span>
-                )}
-                {edit && (guest || allowed) && (
-                  <a {...open} href={guest ? websiteSignInHref(edit) : edit}>
-                    {m.correction_title({}, o)}
+              {editor && (
+                <div className="flex flex-wrap items-center gap-x-4">
+                  <a {...open} href={page.sourcesHref}>
+                    {m.wikientry_sources({}, o)}
                     {tab}
                   </a>
-                )}
-              </div>
+                  {!guest && !allowed && (
+                    <span className="text-muted-foreground">
+                      {viewer?.actions.state === 'available'
+                        ? m.sources_correction_denied({}, o)
+                        : m.sources_actions_unavailable({}, o)}
+                    </span>
+                  )}
+                  {edit && (guest || allowed) && (
+                    <a {...open} href={guest ? websiteSignInHref(edit) : edit}>
+                      {m.correction_title({}, o)}
+                      {tab}
+                    </a>
+                  )}
+                </div>
+              )}
             </>
           ))}
       </div>
+      {!failed && choice?.copy}
     </li>
   );
 }
@@ -239,7 +244,7 @@ export function IsbnComparison(visit: Visit) {
       {result?.state === 'ready' && result.editions.length > 0 && (
         <ol className="grid items-start gap-x-6 lg:grid-cols-2">
           {result.editions.map((edition, index) => (
-            <Edition key={edition.id} edition={edition} number={index + 1} visit={visit} retry={reload} />
+            <IsbnEditionRow key={edition.id} edition={edition} number={index + 1} visit={visit} retry={reload} />
           ))}
         </ol>
       )}

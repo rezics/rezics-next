@@ -1,75 +1,84 @@
-import { ChevronDown } from 'lucide-react';
+import type { AnyRouter } from '@tanstack/react-router';
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
 import { catalogueEntries } from '../../features/catalogue/catalogue-entry';
+import { IsbnEditionRow } from '../../features/catalogue/encyclopedia-isbn';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { subjectHref } from '../../subject/load-subject';
+import { useSearchComposer } from '../../search/header-search/filter-region';
+import { websiteSignInHref } from '../../session/return-target';
+import { subjectHref } from '../../subject/subject-href';
+import { catalogueIsbn, lookUpBookIsbn, type IsbnEdition, type ReadBookIsbn } from './isbn-intake';
 import {
-  BOOK_ISBN_INPUT_LIMIT,
-  lookUpBookIsbn,
-  normalizeBookIsbn,
-  type IsbnEdition,
-  type ReadBookIsbn,
-} from './isbn-intake';
-import { bookIsbnReturn, writeBookIsbnReturn, type BookIsbnBookmark } from './isbn-intake-history';
+  bookIsbnReturn,
+  changeBookIsbn,
+  consumeBookGesture,
+  writeBookIsbnReturn,
+  type BookIsbnBookmark,
+} from './isbn-intake-history';
+
+function restingFocus() {
+  return document.activeElement === document.body || document.activeElement === document.getElementById('main-content');
+}
 
 type IntakeResult = { bookmark?: BookIsbnBookmark } & (
   | { state: 'idle' | 'pending' | 'invalid' | 'unavailable' }
   | { state: 'unknown'; isbn: string }
-  | { state: 'candidates'; isbn: string; editions: readonly IsbnEdition[] }
+  | { state: 'candidates'; isbn: string; editions: readonly IsbnEdition[]; complete: boolean }
 );
 
-export function BookIsbnIntake({
-  locale,
-  read,
-  initialIsbn,
-}: {
-  locale: Locale;
-  read: ReadBookIsbn;
+export type BookLookup = {
+  readIsbn?: ReadBookIsbn | undefined;
   initialIsbn?: string | undefined;
-}) {
-  const disclosure = useRef<HTMLDetailsElement>(null);
-  const inputId = useId();
-  const statusId = useId();
-  const linked = useRef(initialIsbn);
-  const [input, setInput] = useState(initialIsbn ?? '');
+  router?: AnyRouter | undefined;
+};
+
+/** The header owns unsubmitted text. This reader owns only an explicitly admitted lookup. */
+export function useBookLookup({
+  locale,
+  readIsbn,
+  initialIsbn,
+  router,
+  guest,
+  titles,
+}: BookLookup & { locale: Locale; guest: boolean; titles: boolean }) {
+  const [query, setQuery] = useState(initialIsbn ?? '');
   const [result, setResult] = useState<IntakeResult>({ state: 'idle' });
   const active = useRef<AbortController | null>(null);
+  const composer = useSearchComposer();
+  const applied = useRef(initialIsbn);
   const hidden = useRef(false);
+  const statusId = useId();
   const candidates = useRef<HTMLUListElement>(null);
   const contribute = useRef<HTMLAnchorElement>(null);
   const statusElement = useRef<HTMLParagraphElement>(null);
   const options = { locale };
 
   const lookup = useCallback(
-    async (value: string, source: 'submit' | 'link' | BookIsbnBookmark) => {
+    async (isbn: string, source: 'submit' | 'link' | BookIsbnBookmark) => {
+      if (!readIsbn) return;
       active.current?.abort();
-      const isbn = normalizeBookIsbn(value);
-      if (!isbn) {
-        active.current = null;
-        setResult({ state: 'invalid' });
-        return;
-      }
+      const key = router?.history.location.state.__TSR_key;
       const operation = new AbortController();
       active.current = operation;
+      applied.current = isbn;
+      setQuery(isbn);
       setResult({ state: 'pending' });
-      const next = await lookUpBookIsbn(isbn, read, locale, operation.signal).catch(() => undefined);
-      if (!next || operation.signal.aborted || active.current !== operation) return;
-      active.current = null;
-      // The native toggle event may still be queued when the resolver settles.
-      if (!disclosure.current?.open) {
-        setResult({ state: 'idle' });
+      const next = await lookUpBookIsbn(isbn, readIsbn, locale, operation.signal).catch(() => undefined);
+      if (
+        !next ||
+        operation.signal.aborted ||
+        active.current !== operation ||
+        key !== router?.history.location.state.__TSR_key
+      )
         return;
-      }
-      // A link or a history return must never navigate again without a choice.
+      active.current = null;
       if (next.state === 'unique' && source === 'submit') {
         writeBookIsbnReturn(window.history, { isbn, action: 'edition', editionId: next.edition.id });
-        window.location.assign(subjectHref(next.edition, locale).href);
+        const href = subjectHref(next.edition, locale).href;
+        if (router) void router.navigate({ href });
+        else window.location.assign(href);
         return;
       }
       const returned = typeof source === 'object' ? { bookmark: source } : {};
@@ -78,6 +87,7 @@ export function BookIsbnIntake({
           state: 'candidates',
           isbn,
           editions: next.state === 'unique' ? [next.edition] : next.editions,
+          complete: next.state === 'unique' || next.complete,
           ...returned,
         });
         return;
@@ -85,21 +95,29 @@ export function BookIsbnIntake({
       const { state } = next;
       setResult(state === 'unknown' ? { state, isbn, ...returned } : { state, ...returned });
     },
-    [locale, read],
+    [locale, readIsbn, router],
   );
 
   useEffect(() => {
-    function restore() {
-      const bookmark = bookIsbnReturn(window.history.state);
+    if (!readIsbn) return;
+    let focusFrame: number | undefined;
+    function restore(isbn?: string) {
       if (hidden.current) return;
-      const isbn = bookmark?.isbn ?? linked.current;
-      if (!isbn) {
-        setResult((current) => (current.state === 'idle' ? current : { state: 'idle' }));
-        return;
+      const bookmark = bookIsbnReturn(window.history.state);
+      const returned = bookmark && ((!router && !isbn) || bookmark.isbn === isbn) ? bookmark : undefined;
+      const value = returned?.isbn ?? isbn;
+      const explicit = router && consumeBookGesture(router);
+      if (value) void lookup(value, returned ?? (explicit ? 'submit' : 'link'));
+      else {
+        applied.current = undefined;
+        setQuery('');
+        setResult({ state: 'idle' });
+        if (explicit && composer) {
+          focusFrame = requestAnimationFrame(() => {
+            if (restingFocus()) composer.current?.editQuery();
+          });
+        }
       }
-      if (disclosure.current) disclosure.current.open = true;
-      setInput(isbn);
-      void lookup(isbn, bookmark ?? 'link');
     }
     function hide(event: PageTransitionEvent) {
       hidden.current = true;
@@ -111,22 +129,60 @@ export function BookIsbnIntake({
     function show(event: PageTransitionEvent) {
       if (!event.persisted) return;
       hidden.current = false;
-      restore();
+      restore(applied.current);
     }
-    restore();
+    restore(initialIsbn);
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', show);
     return () => {
+      if (focusFrame !== undefined) cancelAnimationFrame(focusFrame);
       active.current?.abort();
       active.current = null;
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', show);
     };
-  }, [lookup]);
+  }, [initialIsbn, lookup, readIsbn, router, composer]);
+
+  const retire = useCallback(() => {
+    active.current?.abort();
+    active.current = null;
+    applied.current = undefined;
+    writeBookIsbnReturn(window.history);
+    setResult({ state: 'idle' });
+  }, []);
+
+  const edit = useCallback(
+    (draft: string | null) => {
+      // Leaving Books for global search must also cancel a pending automatic opening.
+      if (draft === null ? active.current : applied.current !== undefined && draft !== applied.current) retire();
+    },
+    [retire],
+  );
+
+  const submit = useCallback(
+    (text: string) => {
+      const isbn = readIsbn && text ? catalogueIsbn(text) : undefined;
+      if (isbn === undefined && text && titles) return false;
+      retire();
+      if (isbn) {
+        if (router && isbn !== initialIsbn) changeBookIsbn(router, locale, isbn);
+        else void lookup(isbn, 'submit');
+      } else if (text) {
+        applied.current = text;
+        setQuery(text);
+        setResult({ state: 'invalid' });
+      } else {
+        setQuery('');
+        if (router && initialIsbn) changeBookIsbn(router, locale);
+      }
+      return true;
+    },
+    [initialIsbn, lookup, router, locale, readIsbn, retire, titles],
+  );
 
   useEffect(() => {
     const { bookmark } = result;
-    if (!bookmark || document.activeElement !== document.body) return;
+    if (!bookmark || !restingFocus()) return;
     const link =
       bookmark.action === 'contribute'
         ? contribute.current
@@ -153,6 +209,7 @@ export function BookIsbnIntake({
     writeBookIsbnReturn(window.history, bookmark);
   }
 
+  const partial = result.state === 'candidates' && !result.complete;
   const status =
     result.state === 'invalid'
       ? m.search_reader_condition_invalid({ field: 'ISBN' }, options)
@@ -163,65 +220,39 @@ export function BookIsbnIntake({
           : result.state === 'pending'
             ? m.library_copy_lookup_loading({}, options)
             : result.state === 'candidates'
-              ? m.release_search_intro({}, options)
+              ? partial
+                ? m.wikidesk_isbn_partial({}, options)
+                : m.release_search_intro({}, options)
               : '';
   const contribution = result.state === 'unknown' ? catalogueEntries.publication({ locale, isbn: result.isbn }) : null;
-
-  return (
-    <details
-      ref={disclosure}
-      data-slot="book-isbn-intake"
-      className="group space-y-2"
-      onToggle={(event) => {
-        if (event.currentTarget.open) return;
-        linked.current = undefined;
-        if (!active.current) return;
-        active.current.abort();
-        active.current = null;
-        setResult({ state: 'idle' });
-      }}
-    >
-      <NativeDisclosureSummary className="flex w-fit cursor-pointer items-center gap-1 text-sm font-medium hover:underline">
-        {m.books_catalogue_isbn({}, options)}{' '}
-        <ChevronDown aria-hidden="true" className="size-4 group-open:rotate-180" />
-      </NativeDisclosureSummary>
-      <form
-        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-end gap-2 sm:gap-3"
-        aria-busy={result.state === 'pending'}
-        onSubmit={(event) => {
-          event.preventDefault();
-          writeBookIsbnReturn(window.history);
-          linked.current = undefined;
-          void lookup(input, 'submit');
-        }}
+  const retry = () => void lookup(query, 'link');
+  const results = result.state !== 'idle' && (
+    <section data-slot="book-isbn-intake" className="space-y-2" aria-busy={result.state === 'pending'}>
+      <h2 className="text-sm font-medium text-muted-foreground wrap-anywhere">
+        ISBN
+        {result.state !== 'invalid' && (
+          <>
+            {' '}
+            <bdi dir="ltr">{query}</bdi>
+          </>
+        )}
+      </h2>
+      <p
+        ref={statusElement}
+        id={statusId}
+        role="status"
+        tabIndex={-1}
+        className={
+          result.state === 'candidates' && !partial ? 'sr-only focus:not-sr-only' : 'text-sm text-muted-foreground'
+        }
       >
-        <Field className="min-w-0 gap-1">
-          <FieldLabel htmlFor={inputId}>ISBN-10 / ISBN-13</FieldLabel>
-          <Input
-            id={inputId}
-            value={input}
-            maxLength={BOOK_ISBN_INPUT_LIMIT}
-            autoComplete="off"
-            spellCheck={false}
-            aria-invalid={result.state === 'invalid'}
-            aria-describedby={status ? statusId : undefined}
-            onChange={(event) => {
-              active.current?.abort();
-              active.current = null;
-              writeBookIsbnReturn(window.history);
-              linked.current = undefined;
-              setInput(event.currentTarget.value);
-              setResult({ state: 'idle' });
-            }}
-          />
-        </Field>
-        <Button className="ui-control" type="submit" variant="outline" disabled={result.state === 'pending'}>
-          {m.nav_search({}, options)}
-        </Button>
-      </form>
-      <p ref={statusElement} id={statusId} role="status" tabIndex={-1} className="text-sm empty:hidden">
         {status}
       </p>
+      {(partial || result.state === 'unavailable') && (
+        <Button variant="outline" className="ui-control" onClick={retry}>
+          {m.sources_retry({}, options)}
+        </Button>
+      )}
       {contribution && result.state === 'unknown' && (
         <a
           ref={contribute}
@@ -233,46 +264,63 @@ export function BookIsbnIntake({
         </a>
       )}
       {result.state === 'candidates' && (
-        <ul ref={candidates} aria-labelledby={statusId} className="divide-y">
-          {result.editions.map((edition) => {
+        <ul ref={candidates} aria-labelledby={statusId} className="grid items-start gap-x-6 lg:grid-cols-2">
+          {result.editions.map((edition, index) => {
             const { isbn } = result;
             const label = edition.label || m.subject_value_unlabelled({}, options);
             const copiesHref = `/${locale}/library/copies?subjectId=${encodeURIComponent(edition.id)}`;
-            return (
+            const entry = result.editions.length > 1 ? m.gapnewcomer_entry({ number: index + 1 }, options) : '';
+            const title = (
+              <a
+                className="underline underline-offset-4 wrap-anywhere"
+                href={subjectHref(edition, locale).href}
+                aria-label={entry ? `${label} · ${entry}` : undefined}
+                data-isbn-action="edition"
+                onClick={(event) => remember(event, { isbn, action: 'edition', editionId: edition.id })}
+              >
+                <bdi>{label}</bdi>
+              </a>
+            );
+            const copy = (
+              <a
+                className="ui-touch-target inline-flex items-center text-sm underline underline-offset-4"
+                href={guest ? websiteSignInHref(copiesHref) : copiesHref}
+                data-isbn-action="copy"
+                onClick={(event) => remember(event, { isbn, action: 'copy', editionId: edition.id })}
+                aria-label={[m.library_copy_add({}, options), label, entry].filter(Boolean).join(' · ')}
+              >
+                {m.library_copy_add({}, options)}
+              </a>
+            );
+            return entry ? (
+              <IsbnEditionRow
+                key={edition.id}
+                visit={{ locale, isbn, title, copy }}
+                edition={edition}
+                number={index + 1}
+                retry={retry}
+              />
+            ) : (
               <li
                 key={edition.id}
                 data-isbn-edition={edition.id}
-                className="flex flex-wrap items-start justify-between gap-2 py-2"
+                className="flex flex-wrap items-center justify-between gap-x-4 lg:col-span-2"
               >
-                <div className="min-w-0">
-                  <a
-                    className="underline underline-offset-4"
-                    href={subjectHref(edition, locale).href}
-                    data-isbn-action="edition"
-                    onClick={(event) => remember(event, { isbn, action: 'edition', editionId: edition.id })}
-                  >
-                    {label}
-                  </a>
+                <div className="min-w-0 font-semibold">
+                  {title}
                   {(edition.format || edition.language) && (
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-sm font-normal text-muted-foreground">
                       {[edition.format, edition.language].filter(Boolean).join(' · ')}
                     </p>
                   )}
                 </div>
-                <a
-                  className="text-sm underline underline-offset-4"
-                  href={copiesHref}
-                  data-isbn-action="copy"
-                  onClick={(event) => remember(event, { isbn, action: 'copy', editionId: edition.id })}
-                  aria-label={`${m.library_copy_add({}, options)} — ${label}`}
-                >
-                  {m.library_copy_add({}, options)}
-                </a>
+                {copy}
               </li>
             );
           })}
         </ul>
       )}
-    </details>
+    </section>
   );
+  return { query, edit, submit, results };
 }

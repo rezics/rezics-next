@@ -25,13 +25,17 @@ filtering, sorting or pagination is implemented here. Search owns admission, its
 page retry, explicit restart, sparse continuation, result rendering and its existing destination-return lifetime.
 The entry does not imply that an available definition makes Search's production source ready.
 
-The mounted header owns the title draft. Its chip shows the selected type and the expanded header
-offers the other ready types as replacements. Changing the type keeps the title. A hidden GET form
-submits the query and exact type to a separate tab. Without a mounted header the form exposes its own
-input and selector. Replacing the ready set resets the selection. By default ISBN lookup follows the browse links. A reader coming
-from an ISBN search can open `/{locale}/books?isbn=…` with one valid ISBN-10 or ISBN-13. That visit opens
-the disclosure first and checks the normalized number through the same anonymous resolver. As on Back,
-the reader chooses the Edition even when only one matches.
+The header has one **Title or ISBN** field. For titles the chip shows the selected type. The expanded
+header offers the other ready types as replacements. Changing the type keeps the title. A hidden GET form
+opens the query and exact type in a separate tab. Without a mounted header the same form supplies the
+input and selector. Replacing the ready set resets the selection. ISBN lookup remains available when
+none of the type descriptors can be read.
+
+Books and the Encyclopedia use [one identifier rule](isbn-intake.ts) for ISBN-10, ISBN-13, labelled
+numbers and Open Library ISBN links. A title such as *1984* stays a title. The chip identifies an exact
+lookup before submission. Only the normalized number enters `/{locale}/books?isbn=…`. Editing retires
+the previous matches and any pending automatic opening. Clear returns to the plain Books entry and
+keeps the field ready for the next query.
 
 The installed Search recovery distinguishes a row-sparse page, whose native continuation remains usable, from an
 empty continuable page, which offers an explicit restart. That restart retains the admitted query, Type, filters and
@@ -44,10 +48,12 @@ The ordinary Subject composition supplies covers, names, facts and admitted cont
 the actual work, series or Edition identity and directed bibliography windows. Semantic bibliography does not
 become Content's authored chapter table of contents. Missing creator or publication context is not hydrated here.
 
-Closing the ISBN disclosure cancels any pending read and keeps the entered number for another attempt. The disclosure keeps the secondary form out of the title search. An explicit ISBN lookup checks the pasted number and sends its normalized ISBN-13 to the anonymous
-Semantic Edition resolver. A complete single match from an explicit submission opens the exact canonical
-Edition. Distinct matches remain selectable. A reader can send a deliberately chosen Edition to the existing
-private copy draft with only its Subject ID. The draft owns editing, cancellation and submission.
+The anonymous Semantic resolver supplies the currently readable Editions. A complete single match
+from a fresh submission opens the canonical Edition. An ISBN link or history return always presents
+the results in place. Distinct matches use the same on-demand [current facts](../../features/catalogue/encyclopedia-isbn.tsx)
+as the Encyclopedia. Books offers the reading and copy destinations for each identified Edition.
+Add a copy carries only the selected Subject ID into the private inventory. Guests sign in on that
+action. Library owns editing, cancellation and submission.
 
 A complete zero result offers the Catalogue Publication contribution entry with the normalized ISBN as
 editable draft input. The reader chooses the exact readable Work in Catalogue before continuing the edition
@@ -55,7 +61,7 @@ draft. An unavailable or incomplete zero result keeps the lookup retryable.
 
 The Books history entry keeps the normalized ISBN and the initiating action when the current tab opens an
 Edition, Add Copy or a new publication contribution. The first two also keep the chosen Edition ID. This
-includes direct navigation after a single complete match. Back reopens the disclosure, rechecks the ISBN and presents the current
+includes direct navigation after a single complete match. Back restores the header, rechecks the ISBN and presents the current
 results as a list even if there is now only one match. Only explicit submission can open an Edition
 automatically. The original link regains focus when still available and the reader has not moved focus.
 If the link is gone, focus can move to the result status. A persisted departure removes the results

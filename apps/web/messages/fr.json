@@ -1528,6 +1528,7 @@
   "books_catalogue_kind": "Type",
   "books_catalogue_missing": "Ce type ne peut pas être parcouru.",
   "books_catalogue_new_tab": "S’ouvre dans un nouvel onglet",
+  "books_catalogue_query": "Titre ou ISBN",
   "books_catalogue_retry": "Recharger les choix du catalogue",
   "books_catalogue_series_hint": "Voir les livres d’une série",
   "books_catalogue_shelf": "Mon étagère pour ce type",

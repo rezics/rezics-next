@@ -1,7 +1,7 @@
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { normalizeBookIsbn } from '../books/catalogue/isbn-intake';
+import { catalogueIsbn } from '../books/catalogue/isbn-intake';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
@@ -15,7 +15,7 @@ const bookTypes = new Set<string>(BOOK_CATALOGUE_TYPES);
 export function bookIsbnLookupHref(state: SearchLoaderDeps, locale: string) {
   if (state.invalidInput || state.syntax || state.resourceScope || state.ratingPopulation || state.cursor !== undefined)
     return;
-  const isbn = normalizeBookIsbn(state.query);
+  const isbn = catalogueIsbn(state.query);
   if (!isbn) return;
   if (!bookCatalogueSelection(state) && hasResultSearchIntent({ ...state, query: '', languages: undefined })) return;
   return `/${locale}/books?isbn=${isbn}`;

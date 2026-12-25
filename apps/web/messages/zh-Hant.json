@@ -1528,6 +1528,7 @@
   "books_catalogue_kind": "類型",
   "books_catalogue_missing": "此類型無法瀏覽。",
   "books_catalogue_new_tab": "在新分頁中開啟",
+  "books_catalogue_query": "書名或 ISBN",
   "books_catalogue_retry": "重新載入目錄選項",
   "books_catalogue_series_hint": "查看系列中的各冊",
   "books_catalogue_shelf": "我的此類型書架",

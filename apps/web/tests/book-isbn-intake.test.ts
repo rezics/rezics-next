@@ -52,6 +52,8 @@ test('canonical duplicates remain one result and distinct disclosed editions req
   expect(await lookUpBookIsbn(isbn13, duplicate, 'en', signal)).toEqual({ state: 'unique', edition });
 
   const editions = [edition, anotherEdition];
-  const ambiguous: ReadBookIsbn = async () => ({ state: 'ready', complete: true, editions });
-  expect(await lookUpBookIsbn(isbn13, ambiguous, 'en', signal)).toEqual({ state: 'ambiguous', editions });
+  for (const complete of [true, false]) {
+    const ambiguous: ReadBookIsbn = async () => ({ state: 'ready', complete, editions });
+    expect(await lookUpBookIsbn(isbn13, ambiguous, 'en', signal)).toEqual({ state: 'ambiguous', editions, complete });
+  }
 });

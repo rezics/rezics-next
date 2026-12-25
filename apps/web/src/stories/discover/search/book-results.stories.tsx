@@ -99,6 +99,22 @@ export const IsbnEdition: Story = {
     const match = await within(canvasElement).findByRole('link', { name: edition.labels.en });
     await expect(match).toBeVisible();
     await expect(match.getAttribute('href')).toContain(`/subjects/${edition.id}/`);
+    await expect(within(canvasElement).getByRole('searchbox')).toHaveValue(editionSpecs[2][4]);
+    const add = canvasElement.querySelector<HTMLAnchorElement>('[data-isbn-action="copy"]')!;
+    await waitFor(() => expect(new URL(add.href).pathname).toBe('/auth/sign-in'));
+    const signIn = new URL(add.href);
+    await expect(signIn.searchParams.get('return_to')).toBe(`/${getLocale()}/library/copies?subjectId=${edition.id}`);
+
+    // A direct link stops at the match. Only a fresh submission opens a unique Edition.
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.header_search_clear() }));
+    await waitFor(() => expect(canvas.getByRole('searchbox')).toHaveFocus());
+    await userEvent.paste('ISBN-10: 4-9910000-2-5');
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: edition.labels.en })).toBeVisible();
+    // The Books return target belongs to the browser entry, which is restored on popstate.
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await waitFor(() => expect(canvas.getByRole('link', { name: edition.labels.en })).toHaveFocus());
   },
 };
 export const Sparse: Story = {

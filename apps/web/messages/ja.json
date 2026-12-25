@@ -1528,6 +1528,7 @@
   "books_catalogue_kind": "種類",
   "books_catalogue_missing": "この種類は閲覧できません。",
   "books_catalogue_new_tab": "新しいタブで開きます",
+  "books_catalogue_query": "書名・ISBN",
   "books_catalogue_retry": "カタログの選択肢を再読み込み",
   "books_catalogue_series_hint": "シリーズの各巻を見る",
   "books_catalogue_shelf": "この種類の自分の本棚",

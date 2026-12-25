@@ -1528,6 +1528,7 @@
   "books_catalogue_kind": "Typ",
   "books_catalogue_missing": "Dieser Typ ist nicht zum Durchsuchen verfügbar.",
   "books_catalogue_new_tab": "Öffnet in einem neuen Tab",
+  "books_catalogue_query": "Titel oder ISBN",
   "books_catalogue_retry": "Katalogauswahl neu laden",
   "books_catalogue_series_hint": "Bände einer Reihe ansehen",
   "books_catalogue_shelf": "Mein Regal für diesen Typ",
