@@ -73,6 +73,14 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
     authCsrfToken === csrfToken
       ? authNavigation
       : undefined;
+  const names = managedAccountActionNames(target, viewerId);
+  const unavailable = names.filter(
+    (name) =>
+      name !== 'profile' && (navigation ? navigation.actions[name].state === 'unavailable' : result?.state === 'ready'),
+  );
+  const visible = names.filter((name) =>
+    name === 'profile' ? result?.state === 'ready' : navigation && !unavailable.includes(name),
+  );
   useEffect(() => {
     void read.load();
   }, [read]);
@@ -91,9 +99,10 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-3">
         {result?.state !== 'ready' ? (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {navigation ? <p className="font-medium">{m.managed_actions_profile()}</p> : null}
             <p
+              className="text-sm text-muted-foreground"
               role="status"
               data-response-status={result?.status ?? ''}
               data-response-code={result?.code ?? ''}
@@ -108,16 +117,22 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
             {result?.state === 'unavailable' ? (
               <>
                 {waiting ? <p role="status">{m.settings_retry_wait()}</p> : null}
-                <Button className="ui-control" type="button" variant="outline" disabled={pending || waiting} onClick={() => void read.retry()}>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  disabled={pending || waiting}
+                  onClick={() => void read.retry()}
+                >
                   {m.managed_actions_retry()}
                 </Button>
               </>
             ) : null}
           </div>
         ) : null}
-        {result?.state === 'ready' || navigation ? (
+        {visible.length ? (
           <ul className="space-y-3" aria-label={m.managed_actions_title()}>
-            {managedAccountActionNames(target, viewerId).map((name) => {
+            {visible.map((name) => {
               // Profile and Auth entry observations have independent sources and failure/retry lifetimes.
               if (name === 'profile' && result?.state !== 'ready') return null;
               const authAction = name === 'profile' ? undefined : navigation?.actions[name];
@@ -139,10 +154,7 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
                     <a
                       href={href}
                       referrerPolicy="no-referrer"
-                      className={cn(
-                        buttonVariants({ variant: 'outline' }),
-                        'ui-control text-start',
-                      )}
+                      className={cn(buttonVariants({ variant: 'outline' }), 'ui-control text-start')}
                     >
                       {labels[name]()}
                     </a>
@@ -161,6 +173,18 @@ function TargetActions({ viewerId, csrfToken, authCsrfToken, io, authNavigation,
               );
             })}
           </ul>
+        ) : null}
+        {unavailable.length ? (
+          <div className="space-y-1 border-t pt-3">
+            <p role="status" className="text-sm text-muted-foreground">
+              {unavailable.length === 1 ? m.managed_actions_unavailable() : m.managed_actions_rights_unknown()}
+            </p>
+            <ul className="list-disc ps-5 text-sm">
+              {unavailable.map((name) => (
+                <li key={name}>{labels[name]()}</li>
+              ))}
+            </ul>
+          </div>
         ) : null}
       </ContentSectionBody>
     </ContentSection>

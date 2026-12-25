@@ -84,3 +84,18 @@ export const OPERATOR_OPENING_PAGE_MAX_RESPONSE_BYTES = Math.max(
     OPERATOR_PAGE_MAX_VERSION_BYTES,
   OPERATOR_OPENING_PAGE_MAX_ERROR_BYTES,
 );
+
+/** Public selectors only. Auth must independently observe the human and current relation. */
+export function operatorOpeningFragment(subject: string, operator: string): string | null {
+  return isOperatorPageId(subject) && isOperatorPageId(operator) && subject !== operator
+    ? `#subject=${subject}&operator=${operator}`
+    : null;
+}
+
+export function operatorOpeningSelection(hash: string) {
+  if (hash.length !== '#subject=&operator='.length + 2 * OPERATOR_PAGE_ID_BYTES) return null;
+  const selection = new URLSearchParams(hash.slice(1));
+  const subject = selection.get('subject');
+  const operator = selection.get('operator');
+  return subject && operator && operatorOpeningFragment(subject, operator) === hash ? { subject, operator } : null;
+}

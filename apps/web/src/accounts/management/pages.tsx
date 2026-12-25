@@ -1,3 +1,4 @@
+import { operatorOpeningFragment } from '@rezics/auth-contract';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
@@ -849,6 +850,11 @@ export function AccountManagementPage({
       </a>,
     ];
   });
+  const opening = issuerPage(page.issuer, '/automated/open');
+  const selection =
+    !value.self && value.operator && value.operator.id === value.relation?.operatorAccountId
+      ? operatorOpeningFragment(value.account.id, value.operator.id)
+      : null;
   const deletion = value.self ? issuerPage(page.issuer, '/account/delete') : null;
   return (
     <article className="@container mx-auto min-w-0 max-w-4xl space-y-5 pb-8 wrap-anywhere">
@@ -860,6 +866,9 @@ export function AccountManagementPage({
             <PageHeading className="text-2xl sm:text-3xl">{name(value.account)}</PageHeading>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
               <AccountProfile account={value.account} className={quietLink} />
+              {opening && selection && value.operator ? (
+                <ResourceIdentifier value={value.account.id} peers={[value.operator.id]} />
+              ) : null}
               {value.self ? (
                 <a href={`/${getLocale()}/settings#profile`} className={quietLink}>
                   <Pencil aria-hidden="true" className="size-4 shrink-0" />
@@ -883,7 +892,19 @@ export function AccountManagementPage({
                 <ContentItemHeading level={2} className="font-medium">
                   {m.managed_operator_title()}
                 </ContentItemHeading>
-                <Operator account={value.operator} />
+                <div className="flex flex-wrap items-start gap-x-4">
+                  <Operator account={value.operator} />
+                  {opening && selection && value.operator ? (
+                    <ResourceIdentifier value={value.operator.id} peers={[value.account.id]} />
+                  ) : null}
+                </div>
+                {opening && selection ? (
+                  <a className={actionClass} href={opening + selection} referrerPolicy="no-referrer">
+                    {m.managed_actions_switch({
+                      account: value.account.handle ? '@' + value.account.handle : name(value.account),
+                    })}
+                  </a>
+                ) : null}
               </div>
             ) : null}
             <AccountStaffLinks accountId={value.account.id} />

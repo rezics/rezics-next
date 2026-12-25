@@ -19,13 +19,13 @@ const organizationId = '019a0000-0000-7000-8000-000000000002';
 const operatedId = '019a0000-0000-7000-8000-000000000003';
 const sourceId = '019a0000-0000-7000-8000-123400000004';
 type Outcome = 'available' | 'denied' | 'unavailable' | 'failed-then-ready' | 'delayed-retry';
-type AuthEntry = 'self' | 'organization' | 'transfer' | 'undeployed' | 'unavailable';
+type AuthEntry = 'members-only' | 'self' | 'organization' | 'transfer' | 'undeployed' | 'unavailable';
 async function unusedCapability(): Promise<never> {
   throw new Error('This action story does not consume other account capabilities');
 }
 function Example({ outcome = 'available', authEntry }: { outcome?: Outcome; authEntry?: AuthEntry }) {
   const ambient = useSettingsAmbient();
-  const organization = authEntry === 'organization' || authEntry === 'undeployed';
+  const organization = authEntry === 'members-only' || authEntry === 'organization' || authEntry === 'undeployed';
   const operated = authEntry === 'transfer';
   const accountId = organization ? organizationId : operated ? operatedId : viewerId;
   const reader = useMemo(
@@ -40,7 +40,9 @@ function Example({ outcome = 'available', authEntry }: { outcome?: Outcome; auth
           const operations = organization
             ? [
                 { operationId: 'auth.organization.membership', action: 'organization:membership', resource },
-                { operationId: 'auth.organization.delete', action: 'account:delete', resource },
+                ...(authEntry === 'members-only'
+                  ? []
+                  : [{ operationId: 'auth.organization.delete', action: 'account:delete', resource }]),
               ]
             : operated
               ? [
@@ -312,4 +314,8 @@ export const AuthEntriesUnavailable: Story = {
     await expect(canvas.queryByRole('link', { name: m.managed_actions_rename() })).toBeNull();
     await expect(canvas.getByText(m.managed_actions_unavailable())).toBeVisible();
   },
+};
+
+export const IndependentAccess: Story = {
+  args: { authEntry: 'members-only', outcome: 'failed-then-ready' },
 };

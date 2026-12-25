@@ -1,3 +1,4 @@
+import { operatorOpeningFragment } from '@rezics/auth-contract';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -11,7 +12,13 @@ import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { Route } from '../../../routes/automated.open';
 import { button, fill, waitFor } from '../../support/auth-story';
-import { installOpeningFixture, openingIdentity, type OpeningMode, type OpeningObservation } from './opening-fixture';
+import {
+  installOpeningFixture,
+  managedSelection,
+  openingIdentity,
+  type OpeningMode,
+  type OpeningObservation,
+} from './opening-fixture';
 
 const observations = new WeakMap<Element, OpeningObservation>();
 
@@ -31,9 +38,16 @@ function OpeningEntry({ mode = 'open' }: { mode?: OpeningMode }) {
       path: '/automated/open',
       component: Route.options.component!,
     });
+    const home = createRoute({
+      getParentRoute: () => root,
+      path: '/',
+      component: () => <h1>{m.auth_home_heading()}</h1>,
+    });
+    const fragment =
+      mode === 'ordinary' ? operatorOpeningFragment(managedSelection.subject, managedSelection.operator) : '';
     return createRouter({
-      history: createMemoryHistory({ initialEntries: ['/automated/open'] }),
-      routeTree: root.addChildren([opening]),
+      history: createMemoryHistory({ initialEntries: ['/automated/open' + fragment] }),
+      routeTree: root.addChildren([opening, home]),
     });
   });
   useLayoutEffect(() => {
@@ -97,6 +111,7 @@ function ready(canvas: HTMLElement) {
 
 async function reviewSelection(canvas: HTMLElement) {
   const review = await ready(canvas);
+  canvas.querySelector<HTMLElement>('details > summary')?.click();
   fill(await waitFor(() => canvas.querySelector<HTMLInputElement>('#opening-subject')), openingIdentity.subject);
   fill(await waitFor(() => canvas.querySelector<HTMLInputElement>('#opening-operator')), openingIdentity.operator);
   review.click();
@@ -137,6 +152,14 @@ export const Ready = {
       throw new Error('The entry must observe the current human session before reading any selection.');
     assertNoOpeningCommands(canvasElement);
   },
+};
+
+export const FromManagedAccounts = {
+  render: () => <OpeningEntry mode="ordinary" />,
+};
+
+export const AfterHumanSignIn = {
+  render: () => <OpeningEntry mode="returned" />,
 };
 
 export const PrivateReview = {

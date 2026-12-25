@@ -1658,6 +1658,14 @@ integration remain pending with the controller. No locale changes.
 
 ## Operated session opening
 
+The Web managed account detail may select an automated actor and its matching visible operator on
+`/automated/open` with the exact `#subject=<uuid>&operator=<uuid>` fragment. These public IDs are visible
+in browser history. Never include the acting human as a separate field, labels, relation evidence, approval,
+operation key or return address. Auth treats both IDs as unverified input. Direct visits and malformed
+selections offer the configured managed directory and manual entry. A retained continuation takes priority
+over a link. Explicit review checks the current human, requires the opening profile and observes the relation
+before confirmation. Explicit Leave discards only a matching unsent continuation.
+
 Router departure protects nonblank input, prepared review and unresolved opening with Stay/Leave and reload/close warnings; Stay preserves the exact in-memory review and focus, Leave retires callbacks while retaining submitted readback, and fresh-human authentication or invalidated caller authority bypasses the guard.
 
 Read recovery keeps the selected human, subject, operator and original opening key; cached-document return discards private review state and restores only reads from the existing pending descriptor. Submitted openings retain their command for native session readback, and departure retires browser continuations before their next stage.
