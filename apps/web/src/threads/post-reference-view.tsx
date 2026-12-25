@@ -24,16 +24,17 @@ export function PostReferenceView({
   references,
   position,
   locale,
+  onJump,
 }: {
   references: PostReferenceList;
   position: PostReadingPosition;
   locale: string;
+  onJump: () => void;
 }) {
   const [enhanced, setEnhanced] = useState(false);
   const [open, setOpen] = useState(false);
   const [selection, setSelected] = useState<PostReferenceEntry | null>(null);
   const [copyState, setCopyState] = useState<CopyState>('idle');
-  const [returning, setReturning] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
   const address = useRef<HTMLTextAreaElement>(null);
@@ -151,7 +152,7 @@ export function PostReferenceView({
     }
     const result = position.complete();
     if (!position.isCurrent()) return;
-    setReturning(position.canReturn);
+    if (result === 'jumped' && position.canReturn) onJump();
     setUnavailable(result === 'unavailable');
     // Keep modal cleanup from stealing focus after the exact source occurrence receives it.
   }
@@ -204,14 +205,6 @@ export function PostReferenceView({
     if (!input) return;
     input.focus();
     input.select();
-  }
-
-  function returnToPreviousPosition() {
-    if (!position.requestReturn()) return;
-    const result = position.complete();
-    if (!position.isCurrent()) return;
-    setReturning(position.canReturn);
-    setUnavailable(result === 'unavailable');
   }
 
   function revisionLink(entry: PostReferenceEntry) {
@@ -320,9 +313,11 @@ export function PostReferenceView({
       ) : (
         <nav aria-label={title} className="min-w-0">
           {unavailable ? <p role="status">{m.post_references_return_unavailable({}, options)}</p> : null}
-          <p className="mb-3 text-sm text-muted-foreground">
-            {m.post_references_count({ count: references.entries.length }, options)}
-          </p>
+          {references.entries.length > 1 && (
+            <p className="mb-3 text-sm text-muted-foreground">
+              {m.post_references_count({ count: references.entries.length }, options)}
+            </p>
+          )}
           <ol className="m-0 list-none space-y-1 p-0">
             {references.entries.map((entry, index) => (
               <li key={entry.position}>
@@ -383,11 +378,6 @@ export function PostReferenceView({
       >
         {title}
       </Button>
-      {returning ? (
-        <Button type="button" variant="ghost" className={control} onClick={returnToPreviousPosition}>
-          {m.post_references_return_previous({}, options)}
-        </Button>
-      ) : null}
       {unavailable && !open ? (
         <p role="status" className="basis-full max-w-prose p-2 text-sm">
           {m.post_references_return_unavailable({}, options)}

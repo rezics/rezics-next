@@ -293,10 +293,7 @@ test('Screen correction visits preserve the selected reading, exact occurrence a
         ),
       ),
     );
-    const inspectLinks = [...ui.host.querySelectorAll('a')].filter(
-      (anchor) => anchor.textContent === ui.m.screen_visit_inspect(),
-    );
-    const exactStatements = inspectLinks.flatMap((anchor) => {
+    const exactStatements = [...ui.host.querySelectorAll('a[href]')].flatMap((anchor) => {
       const parsed = screenCurrentRouteVisit(new URL(anchor.getAttribute('href')!, 'https://site.invalid').search);
       return parsed.kind === 'current' && parsed.visit.occurrence?.property === property
         ? [parsed.visit.occurrence.statement]
@@ -304,7 +301,7 @@ test('Screen correction visits preserve the selected reading, exact occurrence a
     });
     expect(exactStatements).toContain(first.id);
     expect(exactStatements).toContain(duplicateId);
-    expect(ui.host.querySelector(`#${screenCurrentInspectionId(duplicateId)}`)).not.toBeNull();
+    expect(ui.host.querySelectorAll(`#${screenCurrentInspectionId(duplicateId)}`)).toHaveLength(1);
     expect(ui.host.textContent).toContain(ui.m.screen_visit_return());
 
     const staleVisit = {
@@ -514,11 +511,9 @@ test('installed correction route rereads selected Contexts, retires A/B/A result
     expect(ui.host.textContent).toContain(ui.m.screen_visit_occurrence_missing());
     expect(ui.host.querySelector(`#${contract.screenCurrentInspectionId(statement.id)}`)).toBeNull();
     expect(ui.host.innerHTML).not.toContain(statement.id);
-    const visibleInspections = [...ui.host.querySelectorAll('a')]
-      .filter((anchor) => anchor.textContent === ui.m.screen_visit_inspect())
-      .map((anchor) =>
-        contract.screenCurrentRouteVisit(new URL(anchor.getAttribute('href')!, 'https://site.invalid').search),
-      );
+    const visibleInspections = [...ui.host.querySelectorAll('a')].map((anchor) =>
+      contract.screenCurrentRouteVisit(new URL(anchor.getAttribute('href')!, 'https://site.invalid').search),
+    );
     expect(
       visibleInspections.some(
         (result) => result.kind === 'current' && result.visit.occurrence?.statement === statement.id,

@@ -25,6 +25,10 @@ const destinations = [
   { view: 'lists', Icon: LibraryBig, tone: 'fill-teal-500/15 text-teal-700 dark:text-teal-400' },
 ] as const;
 
+export function readingCommunityDestinations(hasReviewSection: boolean) {
+  return destinations.filter(({ view }) => !hasReviewSection || view !== 'reviews');
+}
+
 function previewThreads(region: CommunityRegion | undefined) {
   if (region?.state !== 'ready' || region.request?.cursor) return [];
   const seen = new Set<string>();
@@ -57,8 +61,7 @@ export function ReadingCommunity({
     reader: community?.reader ?? null,
     queryKey: queryKey ?? community?.queryKey,
   });
-  const links = destinations.flatMap((destination) => {
-    if (hasReviewSection && destination.view === 'reviews') return [];
+  const links = readingCommunityDestinations(hasReviewSection).flatMap((destination) => {
     const tab = tabs.find(({ view }) => view === destination.view);
     if (!tab) return [];
     const region =

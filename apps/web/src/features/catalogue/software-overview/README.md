@@ -7,15 +7,18 @@ shows its own facts, sources and application link. Missing or withheld designati
 
 The shared Gallery supplies ordered, credited screenshots with artwork admission, retry and native inspection.
 A screenshot or cover is shown only once. Independent asserted images keep their own spoiler disclosures. The
-Gallery tab presents the selected video and handles an empty gallery.
+Gallery view presents the selected video and handles an empty gallery.
 
 ## Routed examples
 
 [Software stories](../../../stories/subjects/software/software-showcase.stories.tsx) open the existing app
 routes. Rich and Current Release show the ordinary application and release. Gallery and About exercises the
 long summary, image selection, inspection and focus return. Release History opens a release and returns to
-the application. Sparse, Signed Out Short Description, Artwork Retry, Withheld Current Release, Gallery Video
-Selection and Canonical Details Tab cover alternate access and navigation.
+the application. [Details and return](https://storybook.rezics.com/?path=/story/pages-catalogue-software--canonical-details-tab)
+opens Details by keyboard and follows the title back. Sparse opens Paper Clock without a website or credits.
+Empty gallery and return follows the gallery link from the same page and comes back via its title.
+Signed Out Short Description, Artwork Retry, Release history with a withheld release and Gallery Video Selection
+cover alternate access.
 
 The [synthetic fixture](../../../kernel/fake/software-showcase.ts) supplies fictional Fieldnotes releases,
 URLs and media. Only Demo Installation adds the sample download and manual setup controls. Its download is

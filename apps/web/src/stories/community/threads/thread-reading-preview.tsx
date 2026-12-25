@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { fromMarkdown } from '@rezics/document';
+import { sectionArticle } from '../post-section-article';
 import { ThreadReading } from '../../../threads/thread-reading';
 import { AuthoringDepartureProvider } from '../../../threads/authoring-departure';
 import type { ThreadPost } from '../../../threads/thread-page';
@@ -21,20 +22,7 @@ import community from '../../../kernel/recorded/board-realm-thread.json';
 
 const threadLayout = pendingLayout([{ routeId: '/threads/$id_/$slug' }]);
 
-const longDocument = fromMarkdown(
-  [
-    '## Harbour',
-    ...Array.from(
-      { length: 24 },
-      (_, index) =>
-        `Canonical paragraph ${index + 1}: a full discussion remains readable at its original length, with its own complete text and paragraph boundaries.`,
-    ),
-    '## Notes',
-    'Read the [field notebook](https://example.org/notebook).',
-    'The final canonical paragraph remains visible in the complete discussion document.',
-  ].join('\n\n'),
-  'blocks',
-);
+const longDocument = fromMarkdown(sectionArticle, 'blocks');
 
 export type ReadingState =
   | 'populated'

@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom';
-import { ArrowUp, ChevronDown, ChevronRight } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronRight, ListTree } from 'lucide-react';
 import { BottomSheet } from '@rezics/ui/bottom-sheet';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -62,14 +62,15 @@ export function PostReadingOutlineView({
   outline,
   position,
   locale,
+  onJump,
 }: {
   outline: ReadingOutline;
   position: PostReadingPosition;
   locale: string;
+  onJump: () => void;
 }) {
   const [enhanced, setEnhanced] = useState(false);
   const [open, setOpen] = useState(false);
-  const [returning, setReturning] = useState(false);
   const [unavailable, setUnavailable] = useState(false);
   const launcher = useRef<HTMLButtonElement>(null);
   const sectionList = useRef<HTMLOListElement>(null);
@@ -136,7 +137,7 @@ export function PostReadingOutlineView({
     pendingHeading.current = null;
     if (result) {
       setUnavailable(result === 'unavailable');
-      setReturning(position.canReturn);
+      if (result === 'jumped' && position.canReturn) onJump();
     }
     // Keep automatic focus restoration suppressed for this closed visit, including late cleanup.
     const document = launcher.current?.ownerDocument;
@@ -152,9 +153,11 @@ export function PostReadingOutlineView({
   const finalFocus = () => (position.isCurrent() && !transferFocus.current ? (launcher.current ?? false) : false);
   const content = (
     <nav aria-label={title} id={id} className="min-w-0 space-y-3" lang={locale}>
-      <p className="text-sm text-muted-foreground">
-        {m.post_sections_count({ count: outline.entries.length }, options)}
-      </p>
+      {outline.entries.length > 1 && (
+        <p className="text-sm text-muted-foreground">
+          {m.post_sections_count({ count: outline.entries.length }, options)}
+        </p>
+      )}
       <ol
         ref={sectionList}
         className="m-0 list-none space-y-1 p-0"
@@ -164,7 +167,6 @@ export function PostReadingOutlineView({
       >
         {outline.entries.map((entry, index) => {
           const context = contexts[index];
-          const descriptionId = context ? `${id}-context-${index}` : undefined;
           return (
             <li
               key={entry.position}
@@ -175,14 +177,17 @@ export function PostReadingOutlineView({
                 variant="ghost"
                 className={`${control} w-full justify-start py-2`}
                 data-section-position={entry.position}
-                aria-label={m.post_sections_entry({ level: entry.level, label: entry.label }, options)}
-                aria-describedby={descriptionId}
                 onClick={() => choose(entry.position)}
               >
-                <span className="min-w-0 whitespace-normal">
-                  <bdi dir="auto">{entry.label}</bdi>
+                <span className="min-w-0 wrap-anywhere whitespace-normal">
+                  <span className="sr-only">
+                    {m.post_sections_entry({ level: entry.level, label: entry.label }, options)}
+                  </span>
+                  <bdi dir="auto" aria-hidden>
+                    {entry.label}
+                  </bdi>
                   {context ? (
-                    <span id={descriptionId} className="block text-xs font-normal text-muted-foreground">
+                    <span className="block text-xs font-normal text-muted-foreground">
                       <bdi dir="ltr">
                         {context.occurrence} / {context.total}
                       </bdi>
@@ -221,24 +226,9 @@ export function PostReadingOutlineView({
         aria-controls={open ? id : undefined}
         onClick={() => changeOpen(true)}
       >
+        <ListTree aria-hidden className="size-4" />
         {title}
       </Button>
-      {returning ? (
-        <Button
-          type="button"
-          variant="ghost"
-          className={control}
-          onClick={() => {
-            if (!position.requestReturn()) return;
-            const result = position.complete();
-            if (!position.isCurrent()) return;
-            setReturning(position.canReturn);
-            setUnavailable(result === 'unavailable');
-          }}
-        >
-          {m.post_sections_return({}, options)}
-        </Button>
-      ) : null}
       {unavailable ? (
         <p role="status" className="max-w-prose basis-full p-2 text-sm">
           {m.post_sections_unavailable({}, options)}

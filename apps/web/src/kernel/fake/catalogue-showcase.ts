@@ -16,7 +16,15 @@ import { GREGORIAN_CALENDAR } from '../../subject/time-presentation';
 import type { FakeRoute } from '../fake-modules';
 import recorded from '../recorded/definitions-release.json';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
-import { communityThread, communityThreadPage, communityCurrentEntry } from './subject-community';
+import {
+  communityThread,
+  communityThreadPage,
+  communityCurrentEntry,
+  communityFeedRecording,
+} from './subject-community';
+import { openingPostLocation, workThreadReadPath, workThreadReadingPage } from './book-review-fixtures';
+import { storyAccountId } from './identities';
+import { prepareDiscussionControls } from './thread-reading-page';
 
 const profile = platform as PresentationProfile;
 const definitions = recorded.release as Release;
@@ -223,31 +231,37 @@ function catalogueRoutes(
     };
   }
 
+  // Preview, community feed and the linked thread all read the same conversation.
+  const conversations = items.flatMap((subject) =>
+    (['discussion', 'review'] as const).flatMap((kind) => {
+      const content = conversation?.(subject, kind);
+      if (!content) return [];
+      const base = communityThread(kind, false, { id: subject.id, label: subject.labels.en! });
+      const review = kind === 'review';
+      const threadId = id(review ? 300 : 301);
+      const thread: ReturnType<typeof communityThread> = {
+        ...base,
+        id: threadId,
+        viewerReaction: null,
+        title: content.title,
+        firstPost: {
+          ...base.firstPost,
+          voteCitation: review ? { questionId: BOOK_REVIEW_QUESTION_ID, units: 14, revision: 2 } : null,
+          id: id(review ? 310 : 311),
+          revisionId: id(review ? 320 : 321),
+          threadId,
+          body: fromPlainText(content.body, 'blocks'),
+        },
+      };
+      return [{ subject, thread }];
+    }),
+  );
+  const conversationRows = (item: Item) =>
+    conversations.filter(({ subject }) => subject === item).map(({ thread }) => thread);
+
   function threads(subject: Item, kind: 'review' | 'discussion', place: string, member: boolean) {
     const target = { id: subject.id, label: subject.labels.en! };
-    const base = communityThread(kind, false, target);
-    const review = kind === 'review';
-    const threadId = id(review ? 300 : 301);
-    const content = conversation?.(subject, kind);
-    const rows = content
-      ? [
-          {
-            ...base,
-            id: threadId,
-            viewerReaction: null,
-
-            title: content.title,
-            firstPost: {
-              ...base.firstPost,
-              voteCitation: review ? { questionId: BOOK_REVIEW_QUESTION_ID, units: 14, revision: 2 } : null,
-              id: id(review ? 310 : 311),
-              revisionId: id(review ? 320 : 321),
-              threadId,
-              body: fromPlainText(content.body, 'blocks'),
-            },
-          },
-        ]
-      : [];
+    const rows = conversationRows(subject).filter((thread) => thread.kind === kind);
     const entry = communityCurrentEntry(kind, target, place, member ? 'allowed' : 'sign-in');
     return {
       ...communityThreadPage(kind, target, rows, null, place, entry),
@@ -329,6 +343,49 @@ function catalogueRoutes(
         const agent = new URL(request.url).searchParams.get('agent');
         // The default account recording does not verify any of these catalogue identities.
         if (agent && byId.has(agent)) return { status: 200, accounts: [], next: null };
+      },
+    },
+    {
+      method: 'GET',
+      path: /^\/v1\/subjects\/([^/]+)\/(community|community-realms)$/,
+      story: ({ request, match }) => {
+        if (active && !active()) return;
+        const subject = byId.get(match![1]!);
+        if (!subject) return;
+        if (match![2] === 'community-realms') return { status: 200, realms: [], next: null };
+        return communityFeedRecording(
+          request,
+          { id: subject.id, label: subject.labels.en! },
+          conversationRows(subject),
+        );
+      },
+    },
+    ...conversations.map(({ thread }): FakeRoute => ({
+      method: 'GET',
+      path: `/v1/threads/${thread.id}/reply-lock`,
+      story: () => {
+        if (active && !active()) return;
+        return { status: 200, __responseBody: { version: null, reason: null, canManage: false } };
+      },
+    })),
+    {
+      method: 'GET',
+      path: workThreadReadPath,
+      story: ({ request, match }) => {
+        if (active && !active()) return;
+        const current = conversations.find(({ thread }) => thread.id === match?.[1]);
+        if (!current) return;
+        const { thread, subject } = current;
+        if (match?.[3]) return openingPostLocation(thread, match[3]);
+        if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
+        if (!match?.[2]) return { status: 200, thread };
+        const page = workThreadReadingPage(thread, {
+          id: subject.id,
+          type: subject.type,
+          label: { language: 'en', value: subject.labels.en! },
+        });
+        prepareDiscussionControls(page, request.headers.has('authorization') ? storyAccountId() : undefined);
+        return { status: 200, __responseBody: page };
       },
     },
     {

@@ -99,7 +99,17 @@ import { ReadingStatusTransfer } from './reading-status-transfer';
 import { EntryStateHistory } from './entry-state-history/view';
 import { WishList } from './wish-list';
 import { RelativeTime } from '@rezics/ui/relative-time';
-import { BookOpen, ChevronDown, Library, Plus, Settings2, Trash2 } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Library,
+  LockKeyhole,
+  Plus,
+  Settings2,
+  Trash2,
+} from 'lucide-react';
 import { libraryEntryTitle } from './entry-title';
 export { useSubjectLibraryObservation } from './subject-library-current-origin';
 
@@ -368,6 +378,9 @@ function SubjectLibrarySlotView({
   const entryFlight = useRef(false);
   const memberFlight = useRef(false);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [labelsOpen, setLabelsOpen] = useState(false);
+  const labelSection = useRef<HTMLDivElement>(null);
+  const [wishHost, setWishHost] = useState<HTMLDivElement | null>(null);
   const [memberPending, setMemberPending] = useState(false);
   const pickerVisit = useRef(0);
   const labelFlight = useRef(false);
@@ -431,6 +444,7 @@ function SubjectLibrarySlotView({
   const restoreAdmitted = useOperation('library_entry.restore');
   const entryPutAdmitted = useOperation('library_entry.put');
   const entryDeleteAdmitted = useOperation('library_entry.delete');
+  const assignmentsAdmitted = useOperation('library_label.assignment_list');
   const labelListAdmitted = useOperation('library_label.list');
   const labelAssignAdmitted = useOperation('library_label.assign');
   const labelCreateAdmitted = useOperation('library_label.create');
@@ -606,6 +620,7 @@ function SubjectLibrarySlotView({
   }
   if (labelOrigin !== labelLifetime) {
     if (labelOrigin.seed !== labelLifetime.seed) {
+      setLabelsOpen(false);
       if (
         uncertainLabel.current?.step ||
         uncertainLabel.current?.input.intent === 'create-and-assign' ||
@@ -768,7 +783,9 @@ function SubjectLibrarySlotView({
   useEffect(() => {
     if (
       !hydrated ||
+      (bookLayout && !panelOpen) ||
       !labelPickerOpen ||
+      !labelAssignAdmitted ||
       !labelListAdmitted ||
       !labelLifetime.current('library_label.assignment_list', 'library_label.list')
     )
@@ -818,7 +835,17 @@ function SubjectLibrarySlotView({
       current = false;
       clearTimeout(timeout);
     };
-  }, [labelLifetime, labelListAdmitted, hydrated, labelPickerOpen, labelQuery, searchSequence]);
+  }, [
+    labelLifetime,
+    labelListAdmitted,
+    labelAssignAdmitted,
+    hydrated,
+    bookLayout,
+    panelOpen,
+    labelPickerOpen,
+    labelQuery,
+    searchSequence,
+  ]);
   useEffect(() => {
     if (labelReview || !labelReviewFocus.current) return;
     const focus = labelReviewFocus.current;
@@ -838,14 +865,17 @@ function SubjectLibrarySlotView({
     if (!focus || labelPending) return;
     labelResultFocus.current = null;
     // Apply, Remove and Retry can lose their trigger. Never take focus back from another control.
-    if (!labelLifetime.current() || document.activeElement !== document.body) return;
-    const slot = slotSection.current;
+    const slot = labelSection.current;
+    if (!slot || !labelLifetime.current()) return;
+    // Base UI restores focus to the enclosing popup when the active form control disappears.
+    const active = slot.ownerDocument.activeElement;
+    if (active !== slot.ownerDocument.body && active !== slot.closest('[role="dialog"]')) return;
     const target =
       focus === 'undo'
-        ? slot?.querySelector<HTMLButtonElement>('[data-label-undo] button')
+        ? slot.querySelector<HTMLButtonElement>('[data-label-undo] button')
         : focus === 'retry'
-          ? slot?.querySelector<HTMLButtonElement>('[data-subject-label-retry]')
-          : slot?.querySelectorAll<HTMLAnchorElement>('[data-subject-label-chip] a')[
+          ? slot.querySelector<HTMLButtonElement>('[data-subject-label-retry]')
+          : slot.querySelectorAll<HTMLAnchorElement>('[data-subject-label-chip] a')[
               labels.findIndex((row) => row.id === focus.assignmentId)
             ];
     target?.focus();
@@ -1874,10 +1904,22 @@ function SubjectLibrarySlotView({
   );
   const showChooser =
     quick && data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
-  const showPanel = quick && (showChooser || allowLike);
+  const grouped = quick && bookLayout;
+  const labelAccess =
+    quick &&
+    data.session === 'signed-in' &&
+    assignmentsAdmitted &&
+    (data.labels === null ||
+      labels.length > 0 ||
+      labelListAdmitted ||
+      !!labelUndo ||
+      !!labelOperation ||
+      !!labelNotice);
+  const labelsInPanel = grouped && hydrated && labelAccess;
+  const showPanel = quick && (showChooser || allowLike || labelsInPanel);
+  const showingLabels = labelsInPanel && labelsOpen;
   // A guest can ask to sign in, never open a private chooser or submit a default.
   const guest = quick && data.session === 'signed-out';
-  const grouped = quick && bookLayout;
   const guestPanel = guest && (collectionList || (grouped && entryPutAdmitted));
   const stateInCollections = (showPanel || guestPanel) && grouped;
   const primaryCollection = stateInCollections && !reading;
@@ -1948,6 +1990,7 @@ function SubjectLibrarySlotView({
       aria-keyshortcuts={showPanel ? 'Shift+F10' : undefined}
       data-library-sign-in={guestPanel ? 'collection' : undefined}
       data-add-to-collection={showChooser ? '' : undefined}
+      data-subject-label-access={labelsInPanel ? '' : undefined}
       data-book-action={bookLayout ? 'collection' : undefined}
       type="button"
       variant={primaryCollection ? 'default' : 'outline'}
@@ -1966,6 +2009,54 @@ function SubjectLibrarySlotView({
       )}
     </Button>
   );
+  function leaveLabels() {
+    setLabelsOpen(false);
+    // A dismissal keeps the draft and any dispatched command. A new search needs an explicit opening.
+    setLabelPickerOpen(false);
+    if (currentLabelReview) {
+      updateLabelReview(null);
+      setLabelReviewDraft(null);
+      setLabelReviewNotice(undefined);
+    }
+    if (currentLabelUnassignmentReview) setLabelUnassignmentReview(null);
+  }
+
+  const offerWish =
+    hydrated && labelAccess && data.labels !== null && labelListAdmitted && !!data.csrfToken && !!data.provenance;
+  const labelTitle = (
+    <>
+      {m.library_labels_heading()}
+      {offerWish && <> · {m.library_wishlist()}</>}
+    </>
+  );
+  // The shared Menu unmounts its content on dismissal. Keep Wish list setup and retry with this reader.
+  const wishControl = offerWish && data.provenance && (
+    <WishList
+      host={wishHost}
+      locale={locale}
+      viewer={data.provenance.viewer}
+      choice={{
+        subjectId: subject.id,
+        assignments: labels,
+        blocked: !data.csrfToken || labelActionBlocked || labelPickerOpen || !!currentLabelUnassignmentReview,
+        add: (label) => {
+          if (labelLifetime.current('library_label.assignment_list', 'library_label.list', 'library_label.assign'))
+            void writeLabel({ intent: 'assign', label });
+        },
+        remove: reviewLabelRemoval,
+      }}
+    />
+  );
+  const manageLabels = hydrated && labelListAdmitted && (
+    <Link
+      to="/library/labels"
+      preload={false}
+      className="ui-control-sm inline-flex items-center gap-1 font-medium text-destination hover:underline"
+    >
+      {m.library_labels_manage()}
+      <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
+    </Link>
+  );
   const collectionPanel = (like: ReactNode, onOpenChange?: (open: boolean) => void, editing = false) => (
     <Menu
       title={m.library_subject_add_collection()}
@@ -1974,6 +2065,8 @@ function SubjectLibrarySlotView({
       onOpenChange={(open) => {
         onOpenChange?.(open);
         setPanelOpen(open);
+        // Keep the focused field mounted through dismissal so Menu can return focus to its trigger.
+        if (open && labelsOpen) leaveLabels();
         if (!open) {
           pickerVisit.current++;
           setCollectionsLoaded(false);
@@ -1991,23 +2084,57 @@ function SubjectLibrarySlotView({
       content={
         <div className="max-h-[70dvh] w-full min-w-0 overflow-y-auto px-1 py-1 text-sm wrap-anywhere sm:w-96 sm:py-0">
           <p className="mb-1 text-base font-semibold">{subject.label}</p>
-          {stateInCollections && !editing && (
-            <div className="mb-1 grid min-w-0 gap-1 empty:hidden">
-              {stateControl(false)}
-              {savedPanel && shelfLinks}
-              {!canChooseState && entry && data.entryAvailable && (
-                <div className="flex flex-wrap items-center justify-between gap-1">
-                  {manageLink}
-                  <span data-library-entry-state className="wrap-anywhere">
-                    {entryStateLabel}
-                  </span>
-                </div>
-              )}
-              {feedback}
-            </div>
+          <div hidden={showingLabels}>
+            {stateInCollections && !editing && (
+              <div className="mb-1 grid min-w-0 gap-1 empty:hidden">
+                {stateControl(false)}
+                {savedPanel && shelfLinks}
+                {!canChooseState && entry && data.entryAvailable && (
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    {manageLink}
+                    <span data-library-entry-state className="wrap-anywhere">
+                      {entryStateLabel}
+                    </span>
+                  </div>
+                )}
+                {feedback}
+              </div>
+            )}
+            {like}
+          </div>
+          {labelsInPanel && !editing && (
+            <>
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2">
+                <Button
+                  data-subject-private-tools
+                  type="button"
+                  variant="ghost"
+                  aria-expanded={showingLabels}
+                  className={cn(
+                    'ui-control h-auto min-h-11 min-w-0 justify-start gap-2 px-1 text-start whitespace-normal',
+                    !showingLabels && 'w-full text-base',
+                  )}
+                  onClick={() => (showingLabels ? leaveLabels() : setLabelsOpen(true))}
+                >
+                  {showingLabels ? <ChevronLeft aria-hidden className="rtl:rotate-180" /> : <LockKeyhole aria-hidden />}
+                  {showingLabels ? m.library_menu_back() : labelTitle}
+                  {!showingLabels && (labelPending || labelRetryCurrent || labelUndo) && (
+                    <span className="ms-auto text-xs text-muted-foreground">
+                      {labelPending
+                        ? m.library_collection_save_pending()
+                        : labelRetryCurrent
+                          ? m.library_selection_retry()
+                          : m.library_subject_label_undo()}
+                    </span>
+                  )}
+                  {!showingLabels && <ChevronRight aria-hidden className="ms-auto rtl:rotate-180" />}
+                </Button>
+                {showingLabels && manageLabels}
+              </div>
+              {showingLabels && renderLabelControls()}
+            </>
           )}
-          {like}
-          <div hidden={editing}>
+          <div hidden={editing || showingLabels}>
             {showChooser && (
               <Exposure operation="collection.list">
                 <CollectionChooserPanel
@@ -2484,95 +2611,161 @@ function SubjectLibrarySlotView({
           {publicCollections}
         </>
       )}
-      {quick && data.session === 'signed-in' && data.labels === null ? (
+      {wishControl}
+      {quick && data.session === 'signed-in' && (!hydrated || (!grouped && labelAccess)) && (
         <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
-          <p role="alert" className="basis-full text-sm text-muted-foreground">
-            {m.library_subject_label_unavailable()}
-          </p>
+          <details data-subject-label-disclosure open={!!data.labelResult || !!data.labelUndo}>
+            <summary className="ui-control flex cursor-pointer list-none items-center gap-2 text-sm">
+              <LockKeyhole aria-hidden className="size-4" />
+              {labelTitle}
+              <ChevronDown aria-hidden className="size-4" />
+            </summary>
+            {manageLabels}
+            {renderLabelControls()}
+          </details>
         </Exposure>
+      )}
+      {entryRemovalMessage ? (
+        <p role="status" aria-live="polite" className="basis-full text-sm text-muted-foreground">
+          {entryRemovalMessage}
+        </p>
       ) : null}
-      {quick && data.session === 'signed-in' && data.labels !== null ? (
-        <Exposure operation="library_label.assignment_list" documentAdmitted={documentLabelOperations}>
-          <div data-subject-labels className="min-w-0 max-w-full basis-full space-y-2">
-            {hydrated && labelListAdmitted && data.provenance && (
-              <WishList
-                locale={locale}
-                viewer={data.provenance.viewer}
-                choice={{
-                  subjectId: subject.id,
-                  assignments: labels,
-                  blocked: !data.csrfToken || labelActionBlocked || labelPickerOpen || !!currentLabelUnassignmentReview,
-                  add: (label) => {
-                    if (
-                      labelLifetime.current(
-                        'library_label.assignment_list',
-                        'library_label.list',
-                        'library_label.assign',
-                      )
-                    )
-                      void writeLabel({ intent: 'assign', label });
-                  },
-                  remove: reviewLabelRemoval,
-                }}
-              />
-            )}
-            {labels.length ? (
-              <ul className="flex flex-wrap items-center gap-2">
-                {labels.map((label) => (
-                  <li
-                    key={label.id}
-                    data-subject-label-chip
-                    className="inline-flex min-w-0 max-w-full items-center rounded-2xl border bg-muted/60 pe-1 text-sm"
-                  >
-                    <a
-                      href={shelfHref(locale, { label: label.labelId })}
-                      className="ui-control inline-flex min-w-0 items-center rounded-2xl ps-3 pe-2 text-primary underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      {label.name}
-                    </a>
-                    <Exposure operation="library_label.unassign" documentAdmitted={documentLabelOperations}>
-                      <form
-                        data-subject-label-remove
-                        method="post"
-                        action={action}
-                        onSubmit={(event) => {
-                          if (!hydrated) return;
-                          event.preventDefault();
-                          const trigger = event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]');
-                          reviewLabelRemoval(label, trigger);
-                        }}
-                        className="m-0 shrink-0"
-                      >
-                        <input type="hidden" name="intent" value="unassign" />
-                        <input type="hidden" name="subjectId" value={subject.id} />
-                        <input type="hidden" name="labelId" value={label.labelId} />
-                        <input type="hidden" name="assignmentId" value={label.id} />
-                        <input type="hidden" name="idempotencyKey" value={data.labelRemoveKeys?.[label.id] ?? ''} />
-                        <input type="hidden" name="revision" value={label.revision} />
-                        <input type="hidden" name="csrf_token" value={data.csrfToken ?? ''} />
-                        <Button
-                          className="ui-touch-target"
-                          type="submit"
-                          variant="ghost"
-                          size="icon-sm"
-                          disabled={!data.csrfToken || (hydrated && labelActionBlocked)}
-                          aria-label={m.library_subject_label_remove({ name: label.name })}
-                        >
-                          ×
-                        </Button>
-                      </form>
-                    </Exposure>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-            <SubjectLabelUnassignmentReview
-              review={currentLabelUnassignmentReview}
-              canConfirm={!!currentLabelUnassignmentReview && hydrated && !!data.csrfToken && !labelActionBlocked}
-              actionRef={labelUnassignmentAction}
-              onConfirm={confirmLabelUnassignment}
-              onCancel={cancelLabelUnassignmentReview}
+      {!savedState &&
+      !entryRemovalMessage &&
+      !(panelOpen && memberResult) &&
+      resultText &&
+      result !== 'cleared' &&
+      result !== 'conflict' ? (
+        <p role="alert" className="basis-full text-sm text-muted-foreground">
+          {resultText}
+        </p>
+      ) : null}
+      {removalNoticeText ? (
+        <p role="status" aria-live="polite" className="basis-full text-sm text-muted-foreground">
+          {removalNoticeText}
+        </p>
+      ) : null}
+      {restoreMessage ? (
+        <p role="status" className="basis-full text-sm text-muted-foreground">
+          {restoreMessage}
+        </p>
+      ) : null}
+    </section>
+  );
+
+  function renderLabelControls() {
+    if (data.labels === null)
+      return (
+        <p role="alert" className="text-sm text-muted-foreground">
+          {m.library_subject_label_unavailable()}
+        </p>
+      );
+    return (
+      <div ref={labelSection} data-subject-labels className="min-w-0 max-w-full space-y-2 pb-1">
+        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <LockKeyhole aria-hidden className="size-4 shrink-0" />
+          {m.library_labels_private()}
+        </p>
+        <SubjectLabelUnassignmentReview
+          review={currentLabelUnassignmentReview}
+          canConfirm={!!currentLabelUnassignmentReview && hydrated && !!data.csrfToken && !labelActionBlocked}
+          actionRef={labelUnassignmentAction}
+          onConfirm={confirmLabelUnassignment}
+          onCancel={cancelLabelUnassignmentReview}
+        />
+        {labelWritePendingElsewhere ? (
+          <p role="status" data-subject-label-pending-origin className="text-sm text-muted-foreground">
+            {m.library_subject_label_pending_origin()}
+          </p>
+        ) : null}
+        {labelRetryCurrent && labelPending ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.library_collection_save_pending()}
+          </p>
+        ) : labelRetryCurrent && labelNotice === 'unavailable' ? (
+          <p id={labelRetryMessageId} role="alert" className="text-sm wrap-anywhere text-muted-foreground">
+            {labelOperation.step?.created
+              ? m.library_subject_label_steps_assignment_unknown({ name: labelOperation.step.name })
+              : m.library_subject_label_steps_retry()}
+          </p>
+        ) : labelNotice === 'label-created-capacity' ? (
+          <>
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.library_subject_label_steps_created()}
+            </p>
+            <SubjectLabelNotice result="label-capacity" />
+          </>
+        ) : (
+          <SubjectLabelNotice {...(labelNotice !== undefined ? { result: labelNotice } : {})} />
+        )}
+        {labelRetryCurrent && !labelPending ? (
+          <Button
+            type="button"
+            variant="outline"
+            data-subject-label-retry
+            className={labelButtonClass}
+            aria-describedby={labelNotice === 'unavailable' ? labelRetryMessageId : undefined}
+            onClick={() => {
+              if (labelRetryCurrent && uncertainLabel.current === labelOperation)
+                void performLabel(labelOperation.input);
+            }}
+          >
+            {m.library_subject_label_retry_original()}
+          </Button>
+        ) : null}
+        {labelUndo ? (
+          <form
+            data-label-undo
+            method="post"
+            action={action}
+            className="flex flex-wrap items-center gap-2 text-sm"
+            onSubmit={(event) => {
+              if (!hydrated) return;
+              event.preventDefault();
+              if (!labelLifetime.current()) return;
+              void writeLabel({
+                intent: 'restore',
+                label: { id: labelUndo.labelId, name: labelUndo.removedName ?? '', revision: 1 },
+                assignment: {
+                  id: labelUndo.assignmentId,
+                  labelId: labelUndo.labelId,
+                  name: '',
+                  revision: labelUndo.revision,
+                },
+                revision: labelUndo.revision,
+              });
+            }}
+          >
+            <input type="hidden" name="intent" value="restore" />
+            <input type="hidden" name="subjectId" value={subject.id} />
+            <input type="hidden" name="labelId" value={labelUndo.labelId} />
+            <input type="hidden" name="assignmentId" value={labelUndo.assignmentId} />
+            <input
+              type="hidden"
+              name="idempotencyKey"
+              value={labelUndoKeyFor(labelUndo.assignmentId, labelUndo.revision)}
             />
+            <input type="hidden" name="revision" value={labelUndo.revision} />
+            <input type="hidden" name="csrf_token" value={data.csrfToken ?? ''} />
+            <span id={labelUndoStatusId} role="status" aria-live="polite" className="min-w-0 wrap-anywhere">
+              {labelUndo.removedName
+                ? m.library_subject_label_removed({ name: labelUndo.removedName })
+                : m.library_subject_label_removed_status()}
+            </span>
+            <Button
+              type="submit"
+              variant="outline"
+              disabled={!data.csrfToken || labelActionBlocked || (hydrated && !labelAssignAdmitted)}
+              aria-describedby={labelUndoStatusId}
+              className="ui-control"
+            >
+              {m.library_subject_label_undo()}
+            </Button>
+          </form>
+        ) : null}
+        <div className="flex min-w-0 flex-wrap items-start gap-2">
+          {offerWish && <div ref={setWishHost} className="min-w-0 max-w-full empty:hidden" />}
+          {(!hydrated || labelAssignAdmitted) && (
             <Exposure
               operation="library_label.list"
               documentAdmitted={documentPickerAdmitted ? documentLabelOperations : []}
@@ -2596,7 +2789,7 @@ function SubjectLibrarySlotView({
                     };
                   setLabelPickerOpen(open);
                 }}
-                className="min-w-0 max-w-md"
+                className="min-w-0 max-w-md open:w-full"
               >
                 <summary
                   ref={labelPickerTrigger}
@@ -2653,7 +2846,6 @@ function SubjectLibrarySlotView({
                       <input type="hidden" name="createKey" value={data.labelCreateKey} />
                       <input type="hidden" name="subjectId" value={subject.id} />
                       <input type="hidden" name="csrf_token" value={data.csrfToken ?? ''} />
-                      <p className="text-sm text-muted-foreground">{m.library_labels_private()}</p>
                       <SubjectLabelInput
                         value={labelQuery}
                         issue={labelInputIssue}
@@ -2823,124 +3015,59 @@ function SubjectLibrarySlotView({
                 ) : null}
               </details>
             </Exposure>
-            {labelWritePendingElsewhere ? (
-              <p role="status" data-subject-label-pending-origin className="text-sm text-muted-foreground">
-                {m.library_subject_label_pending_origin()}
-              </p>
-            ) : null}
-            {labelRetryCurrent && labelPending ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {m.library_collection_save_pending()}
-              </p>
-            ) : labelRetryCurrent && labelNotice === 'unavailable' ? (
-              <p id={labelRetryMessageId} role="alert" className="text-sm wrap-anywhere text-muted-foreground">
-                {labelOperation.step?.created
-                  ? m.library_subject_label_steps_assignment_unknown({ name: labelOperation.step.name })
-                  : m.library_subject_label_steps_retry()}
-              </p>
-            ) : labelNotice === 'label-created-capacity' ? (
-              <>
-                <p role="status" className="text-sm text-muted-foreground">
-                  {m.library_subject_label_steps_created()}
-                </p>
-                <SubjectLabelNotice result="label-capacity" />
-              </>
-            ) : (
-              <SubjectLabelNotice {...(labelNotice !== undefined ? { result: labelNotice } : {})} />
-            )}
-            {labelRetryCurrent && !labelPending ? (
-              <Button
-                type="button"
-                variant="outline"
-                data-subject-label-retry
-                className={labelButtonClass}
-                aria-describedby={labelNotice === 'unavailable' ? labelRetryMessageId : undefined}
-                onClick={() => {
-                  if (labelRetryCurrent && uncertainLabel.current === labelOperation)
-                    void performLabel(labelOperation.input);
-                }}
+          )}
+        </div>
+        {labels.length ? (
+          <ul className="flex flex-wrap items-center gap-2">
+            {labels.map((label) => (
+              <li
+                key={label.id}
+                data-subject-label-chip
+                className="inline-flex min-w-0 max-w-full items-center rounded-2xl border bg-muted/60 pe-1 text-sm"
               >
-                {m.library_subject_label_retry_original()}
-              </Button>
-            ) : null}
-            {labelUndo ? (
-              <form
-                data-label-undo
-                method="post"
-                action={action}
-                className="flex flex-wrap items-center gap-2 text-sm"
-                onSubmit={(event) => {
-                  if (!hydrated) return;
-                  event.preventDefault();
-                  if (!labelLifetime.current()) return;
-                  void writeLabel({
-                    intent: 'restore',
-                    label: { id: labelUndo.labelId, name: labelUndo.removedName ?? '', revision: 1 },
-                    assignment: {
-                      id: labelUndo.assignmentId,
-                      labelId: labelUndo.labelId,
-                      name: '',
-                      revision: labelUndo.revision,
-                    },
-                    revision: labelUndo.revision,
-                  });
-                }}
-              >
-                <input type="hidden" name="intent" value="restore" />
-                <input type="hidden" name="subjectId" value={subject.id} />
-                <input type="hidden" name="labelId" value={labelUndo.labelId} />
-                <input type="hidden" name="assignmentId" value={labelUndo.assignmentId} />
-                <input
-                  type="hidden"
-                  name="idempotencyKey"
-                  value={labelUndoKeyFor(labelUndo.assignmentId, labelUndo.revision)}
-                />
-                <input type="hidden" name="revision" value={labelUndo.revision} />
-                <input type="hidden" name="csrf_token" value={data.csrfToken ?? ''} />
-                <span id={labelUndoStatusId} role="status" aria-live="polite" className="min-w-0 wrap-anywhere">
-                  {labelUndo.removedName
-                    ? m.library_subject_label_removed({ name: labelUndo.removedName })
-                    : m.library_subject_label_removed_status()}
-                </span>
-                <Button
-                  type="submit"
-                  variant="outline"
-                  disabled={!data.csrfToken || labelActionBlocked}
-                  aria-describedby={labelUndoStatusId}
-                  className="ui-control"
+                <a
+                  href={shelfHref(locale, { label: label.labelId })}
+                  className="ui-control inline-flex min-w-0 items-center rounded-2xl ps-3 pe-2 text-primary underline-offset-4 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                 >
-                  {m.library_subject_label_undo()}
-                </Button>
-              </form>
-            ) : null}
-          </div>
-        </Exposure>
-      ) : null}
-      {entryRemovalMessage ? (
-        <p role="status" aria-live="polite" className="basis-full text-sm text-muted-foreground">
-          {entryRemovalMessage}
-        </p>
-      ) : null}
-      {!savedState &&
-      !entryRemovalMessage &&
-      !(panelOpen && memberResult) &&
-      resultText &&
-      result !== 'cleared' &&
-      result !== 'conflict' ? (
-        <p role="alert" className="basis-full text-sm text-muted-foreground">
-          {resultText}
-        </p>
-      ) : null}
-      {removalNoticeText ? (
-        <p role="status" aria-live="polite" className="basis-full text-sm text-muted-foreground">
-          {removalNoticeText}
-        </p>
-      ) : null}
-      {restoreMessage ? (
-        <p role="status" className="basis-full text-sm text-muted-foreground">
-          {restoreMessage}
-        </p>
-      ) : null}
-    </section>
-  );
+                  {label.name}
+                </a>
+                <Exposure operation="library_label.unassign" documentAdmitted={documentLabelOperations}>
+                  <form
+                    data-subject-label-remove
+                    method="post"
+                    action={action}
+                    onSubmit={(event) => {
+                      if (!hydrated) return;
+                      event.preventDefault();
+                      const trigger = event.currentTarget.querySelector<HTMLButtonElement>('button[type="submit"]');
+                      reviewLabelRemoval(label, trigger);
+                    }}
+                    className="m-0 shrink-0"
+                  >
+                    <input type="hidden" name="intent" value="unassign" />
+                    <input type="hidden" name="subjectId" value={subject.id} />
+                    <input type="hidden" name="labelId" value={label.labelId} />
+                    <input type="hidden" name="assignmentId" value={label.id} />
+                    <input type="hidden" name="idempotencyKey" value={data.labelRemoveKeys?.[label.id] ?? ''} />
+                    <input type="hidden" name="revision" value={label.revision} />
+                    <input type="hidden" name="csrf_token" value={data.csrfToken ?? ''} />
+                    <Button
+                      className="ui-touch-target"
+                      type="submit"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={!data.csrfToken || (hydrated && labelActionBlocked)}
+                      aria-label={m.library_subject_label_remove({ name: label.name })}
+                    >
+                      ×
+                    </Button>
+                  </form>
+                </Exposure>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    );
+  }
 }

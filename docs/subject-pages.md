@@ -29,8 +29,9 @@ Expand long text in place. A short tag or credit list uses More and Less at its 
 needs grouping, filtering or continuation, More opens the corresponding dedicated view. Keep structured
 classification, corrections, sources, activity history and private purchase records reachable from the page.
 
-Overview comes first. Follow it with the available Contents, Works or Appearances view, Categories for works
-and the admitted Relations view. Reviews has its own address, linked from the score and review section.
+When there are several panels, Overview comes first. Follow it with the available Contents, Works or
+Appearances view, Categories for works and the admitted Relations view. Reviews has its own address,
+linked from the score and review section.
 Keep the title and actions mounted across local tab changes. Each visited panel retains its reading position
 and controls. A background refresh leaves the last successful panel visible within the same visit. Retire
 private state when its subject, reader or context changes.
@@ -1663,6 +1664,11 @@ index on longer pages moves within the reading without resetting drafts. Review 
 Returning from it to an included field requires another review before sending new proposals. Language edits
 pair each original with its explicit action, and consent remains a separate decision about one addressed candidate.
 
+In the Game, Screen and Add-on correction profiles, keep current values, qualifiers and exceptional ranks together.
+**Show sources** opens grouped references beside each occurrence. Inspection keeps the exact citation targets
+and exposes native precision, ordinary rank and identifiers in **Technical details**. Revealing sources alone
+never reveals a spoiler. Equal text and even identical citations can describe separate statements.
+
 The private session BFF starts the ordinary public subject and active-definition reads together, then resolves the
 immutable release. Effective emitted Type properties determine the field inventory and order; scalar datatypes
 group text/identifiers, dates and quantities. Labels/descriptions use definition-language fallback, independently
@@ -1759,9 +1765,10 @@ Definition, locale, effective reader and disclosed occurrence still match.
 The ordinary Subject Game correction entry carries the actual Context, selected Realm, Type, effective release and
 reader identity when supplied by the page. It names an overview, never an implicitly selected classification
 occurrence. A supplied locator is accepted only when its holder, property and native statement ID all occur together
-in that fresh projection; equal-valued occurrences remain separate choices. Each disclosed classification occurrence
-has its own Inspect control; inspection renders that occurrence's native value, rank, qualifiers and grouped
-references under the existing association spoiler gate. Closing inspection retires its selected intent across a
+in that fresh projection. Each disclosed classification occurrence has its own inspection control. Repeated
+values show their position in this reading and a preview of the first supplied citation part when available.
+Position and source text never identify the occurrence. The selected field and statement number appear beside
+the return to the original reading. Closing inspection returns to that control and retires selection across a
 refresh. The installed `/game` canonicalizer
 reads that Context, keeps validated intent across slug redirects, and the session rereads the Subject and active
 immutable Definition before presenting editing. Subject, Context or Type mismatch and changed effective release
@@ -2419,12 +2426,14 @@ URL redirects to the overview. Omit empty views except Reviews and Discussion, w
 contribution. When an unfiltered list fits in its overview preview, omit its navigation and See all links. Its
 direct URL still renders. Keep a defined but temporarily unavailable list reachable without an invented count.
 
-On the overview, promote Overview, one structural destination (Contents, Works or Appearances in that order)
-and Reviews when offered. Outside Books and manga, Discussion can fill the community position when Reviews
-is absent. Keep the remaining admitted links in their original order in More, with their counts when known.
-A single current link needs no bar unless the reader can also change language. A template can label Contents
-as Episodes or Volumes. On phones let labels and counts reflow in the available width beside More. Keep the
-sticky links below the shell header and preserve the Book cover handoff.
+When Overview is the only panel, place the admitted destinations next to the facts as ordinary links.
+Start with Details and the available Editions or Releases. Follow them with the remaining views in directory
+order, with their counts when known. Let the links wrap and omit the group when there is nowhere to go.
+Leave destinations already offered in the community section there, alongside their counts and Questions.
+
+For multiple panels, follow the [Overview order](#reading-first-overview). Keep the remaining admitted links
+in More in directory order, with their counts when known. A template can label Contents as Episodes or Volumes.
+Keep the sticky controls below the shell header and preserve the [Book cover handoff](#read-a-literary-work).
 
 A named view starts with a small cover and a title linking back to the overview. Keep the full accessible
 title and show up to two lines while the Subject tools are closed. Opening the native disclosure reveals the

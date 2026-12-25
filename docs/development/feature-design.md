@@ -7,6 +7,18 @@ relevant products and standards. Adopt behaviour and acceptance in the owner doc
 For a complete product structure, use the [reference-led design guide](reference-audit.md) and the
 [reference library](../../ref/README.md).
 
+## Complete a capability
+
+What should still be true on the next visit? Start at the ordinary entry point. Follow the operation to
+the stored result and the next read. Check the [release scope](../scope.md#public-systems) and
+[reuse prior decisions](delivery.md#reuse-a-decision). Prioritize lost work, unintended disclosure and
+tasks people cannot finish or correct. Distinguish a missing capability from an unreachable one or a
+deliberate restriction.
+
+A reader can save a book privately, update progress and remove it from a curated Collection without losing
+that progress. A visitor to the Collection must never see the private status. The work needs a way into
+these choices. Library owns ongoing management. Home needs no extra controls for this outcome.
+
 ## Decide what the user needs to choose
 
 Start with a decision that changes the outcome. Carry the selected work, account, application or saved

@@ -16,8 +16,8 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
   debugging and Storybook out of BrowserOS. For external sites, assume [BrowserOS](docs/development/README.md#interactive-browser)
   is available. Use the agent’s BrowserOS tools if provided. Otherwise connect directly. If needed, start BrowserOS and reconnect.
 - Use English for code, comments, docs and commits. Rewrite adopted topics without machine translation, attribution
-  or superseded material. Include task and ticket IDs in commits. Keep temporary files in `.temp/` and durable
-  decisions in owner documents.
+  or superseded material. Include task and ticket IDs in commits. [Reuse existing decisions](docs/development/delivery.md#reuse-a-decision).
+  Keep temporary files in `.temp/`.
 - Use the [project Codex model](.codex/config.toml) for all roles, including reviews and parallel workers.
   Adjust [reasoning effort](docs/development/efficiency.md#operating-discipline) to the task.
 - Keep development credentials, including the local Telegram bot configuration, in the primary checkout's
@@ -40,9 +40,9 @@ Keep one authority per topic. When adopting a topic here, replace its discussion
 - Keep small, self-contained tasks with the parent. For independent subagent work, prefer `fork_turns="none"`
   with a short brief, relevant file paths and a clear deliverable. Use `fork_turns="all"` when the work depends
   on prior discussion that would be costly to reconstruct.
-- Delegated workers send questions, decisions, approval requests and blockers to their dispatching manager.
-  Never prompt the user directly from a worker chat. Only the top-level manager asks the user when needed.
-  Include the [manager contact and return path](docs/development/delivery.md#worker-questions) in every brief.
+- [Delegate the outcome](docs/development/delivery.md#visible-dispatch-and-continuity). Omit standing instructions
+  and workflow reminders. Supply the [manager and return path](docs/development/delivery.md#worker-questions)
+  with the assignment. Workers escalate to that manager. Only the top-level manager may prompt the user.
 - Follow the [worktree lifecycle](CONTRIBUTING.md#worktree-lifecycle) through automatic closeout and use the
   [development workflow](docs/development/README.md) for repository procedures. Use
   [visible dispatch and continuity](docs/development/delivery.md#visible-dispatch-and-continuity) for ongoing work.

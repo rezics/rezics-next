@@ -18,6 +18,7 @@ import type { NativeCommunityThread, CommunityKind } from '../../features/pages/
 import { GLOBAL } from '../../features/pages/subject-ratings';
 import type { FakeRoute } from '../fake-modules';
 import { isRecord } from './languages';
+import { labelStoryBookRead } from './library-label-assignments';
 import { subjectSourcesPage } from './subject-sources';
 import { authoredReadingPage } from './thread-reading-page';
 import { storyAccountId } from './identities';
@@ -405,7 +406,9 @@ const composedPage: FakeRoute['story'] = async ({ request }) => {
   });
   const selected = input.continuation ? plan.nodes[input.continuation.node] : undefined;
   for (const [key, read] of Object.entries(plan.reads)) {
-    if (
+    const book = read.kind === 'subject' && labelStoryBookRead(read.id);
+    if (book) page.reads[key] = { status: 200, body: book };
+    else if (
       selected &&
       key !== selected &&
       (read.kind === 'links' || read.kind === 'relations' || read.kind === 'subjectThreads')

@@ -9,6 +9,7 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 - Parallelize [complete user journeys](#parallel-ownership). The manager resolves routine decisions, handles
   small shared edits and integrates ready commits manually while other owners continue.
+- [Reuse the decision](#reuse-a-decision) and investigate the uncertainty that could change the fix.
 - For interface design, rendering alternatives, inspecting the actual images and using the changed interaction
   are [part of authorship](interface-review.md). Schedule them with the journey. Keep unrelated browser sweeps
   and release checks out of the merge path.
@@ -20,6 +21,18 @@ This is the default for development on `dev`. It takes precedence over routine d
   only what is missing, fixes the cause and confirms the failing operation. Stop there.
 - Record the revision and mark untested work as untested. Keep release qualification and publication authority
   separate from source integration.
+
+## Reuse a decision
+
+Read the owner's rule and its nearest example. Reuse it while its assumptions hold. A different caller,
+a changed contract or evidence of a better outcome can overturn it. Update the rule and affected cases
+together. Distinguish inference from observation.
+
+Keep the smallest useful record. A constraint or [focused behavior test](verification.md#test-value)
+can carry the result. For example, the [Collection test](../../services/kernel/test/library/collections.test.ts)
+removes one of two entries for the same Subject and checks which survives. Keep a non-obvious reason beside
+the code or, for a cross-product choice, in the owning document with the condition that would change it.
+Link to that source. Skip extra records when the change explains itself.
 
 ## Parallel ownership
 
@@ -60,10 +73,15 @@ the combined behavior and handles shared translations. Send [questions](#worker-
 
 ## Visible dispatch and continuity
 
-Keep product direction, cross-area conflicts, integration and publication with the manager.
-For visual work include the [product owner brief](interface-review.md#product-owner-brief) and the
-ordinary entry point in each assignment. Keep priorities, design and acceptance with the product owner. Use subagents for independent journeys
-that can proceed with the context in the brief. Include relevant user decisions, examples and affected paths.
+Send the [outcome](feature-design.md#complete-a-capability), the useful starting point and any constraints
+or overlaps that change the work. For [visual work](interface-review.md#product-owner-brief) give the ordinary
+entry point. The manager owns coordination and integration. Product owners decide implementation and acceptance.
+
+Omit standing instructions, workflow reminders and skill lists already available to the worker. Keep checkout,
+revision and [contact details](#worker-questions) with the assignment. On follow-up send only what changed
+and what remains.
+
+Use subagents for independent journeys that can proceed with the supplied context.
 Open a separate native chat when the maintainer needs to follow that work independently or the assignment
 requires a dedicated desktop session. Reuse the owner and conversation for follow-ups.
 
@@ -82,17 +100,15 @@ The top-level manager owns communication with the maintainer. Apply this rule to
 research, review and verification, including follow-ups and handoffs. Visibility gives the maintainer a way
 to follow work. Route decisions back through the manager who dispatched each worker.
 
-Include this paragraph in every worker brief. Fill in both fields with the actual local contact and fallback.
+Supply the contact and fallback once per assignment, inline or through a reachable assignment record.
+For a native chat, give the manager's host and thread for `send_message_to_thread` and the agreed private
+handoff path. For a subagent, the parent channel and worker result supply both. Keep live identifiers
+out of tracked files. Reuse a working route until it changes.
 
-> You are a delegated worker. Send questions, approval requests and blockers to **{dispatching manager}**.
-> Do not ask the user directly in chat, in a final reply or with a user-input, notification or takeover tool.
-> Choose the approach and act within the assigned goal. If the manager is unreachable, record the open decision in
-> **{return path}** and continue independent work. Wait for required approval before the affected action.
-
-For a native chat, provide the manager's host and thread for `send_message_to_thread`. For a subagent,
-use the parent channel. A worker result, manager inbox or agreed private handoff file can serve as the
-return path. Keep live identifiers out of tracked files. Include the task, impact, evidence and a recommended
-decision. A worker may coordinate technical facts with peers. Forward decisions that exceed its authority.
+Workers send unresolved questions, approval requests and blockers to their manager. Never prompt the
+maintainer from a worker chat, tool or final reply. If the manager is unreachable, leave the decision
+in the agreed return path. Wait for required approval before the affected action and continue independent
+work. Include the impact, relevant evidence and a recommendation. Coordinate technical facts directly with peers.
 
 The manager checks both channels, resolves routine questions, groups duplicates and sends the answer to all
 affected workers. A delegated manager escalates to its own parent. Only the top-level manager asks for a
@@ -189,7 +205,7 @@ Agree shared interfaces and update consumers and fixtures.
 
 ## Skill instructions
 
-Link the installed `SKILL.md` and name references as reads. Run documented skill commands with launchers from the
+Use the installed skill for applicable work. Run documented skill commands with launchers from the
 skill directory. On launcher failure, use its documented fallback, keep source and valid evidence, and fix product defects.
 
 If an instruction causes failure, correct its owner document and active brief in the same turn. Preserve archived

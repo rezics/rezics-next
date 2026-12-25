@@ -1,7 +1,7 @@
 import { Fragment, createContext, useContext, type ReactNode } from 'react';
 import type { View } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { ChevronRight } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { originalTitle } from '../../subject/language';
 import { detailDestinations, editionView, detailSections, detailTitle, type DetailTopic } from './detail-sections';
@@ -48,15 +48,7 @@ function SectionDirectory({ items, locale }: { items: { id: string; title: strin
       aria-label={title}
       className="min-w-0 self-start @3xl:sticky @3xl:top-[calc(var(--shell-header-height,4rem)+1rem)] @3xl:max-h-[calc(100dvh-var(--shell-header-height,4rem)-2rem)] @3xl:overflow-y-auto @3xl:border-e @3xl:pe-4"
     >
-      <NativeDisclosure
-        className="@3xl:hidden"
-        label={
-          <span className="inline-flex items-center gap-2">
-            {title}
-            <ChevronDown aria-hidden="true" className="size-4 group-open/disclosure:rotate-180" />
-          </span>
-        }
-      >
+      <NativeDisclosure className="@3xl:hidden" label={title}>
         {links}
       </NativeDisclosure>
       <div className="hidden @3xl:block">
