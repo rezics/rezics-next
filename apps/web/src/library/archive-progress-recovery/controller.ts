@@ -36,7 +36,7 @@ export type Snapshot<Choices = unknown> = {
     | 'cancelled'
     | 'removed';
   refusal: number | null;
-  hasOriginalArchive: boolean;
+  originalName: string | null;
 };
 type Sender = Omit<NativePort, 'subject'>;
 type Pending = { port: Sender; upload: Upload | null } & (
@@ -68,7 +68,7 @@ const empty = <Choices>(): Snapshot<Choices> => ({
   removed: 0,
   notice: 'ready',
   refusal: null,
-  hasOriginalArchive: false,
+  originalName: null,
 });
 
 export class ProgressRecoveryJourney<Choices = unknown> {
@@ -110,7 +110,7 @@ export class ProgressRecoveryJourney<Choices = unknown> {
     return {
       ...this.#state,
       pendingApply: unresolved.get(this.binding)?.kind === 'apply',
-      hasOriginalArchive: this.#original !== null,
+      originalName: this.#original?.name ?? null,
     };
   }
   #expire() {

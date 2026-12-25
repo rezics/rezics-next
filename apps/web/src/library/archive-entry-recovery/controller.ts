@@ -119,7 +119,7 @@ export class ArchiveEntryRecoveryJourney {
         state && (this.#pendingUpload || state.upload) && this.#originalBytes
           ? this.#originalName.split(/[\\/]/).pop() || null
           : null,
-      hasOriginalArchive: this.#originalBytes !== null,
+      originalName: state && this.#originalBytes ? this.#originalName : null,
       retryOriginal:
         !!state &&
         (['uncertain', 'recoverable'].includes(state.phase) ||

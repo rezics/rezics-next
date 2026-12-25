@@ -13,17 +13,25 @@ export function ArchiveIntake({
   tooLarge,
 }: {
   children: ReactNode;
-  source: 'original' | ArchiveIdentity | null;
+  source: { originalName: string } | ArchiveIdentity | null;
   disabled: boolean;
   onReuse: () => void;
   tooLarge?: boolean;
 }) {
   const identity = useId();
+  const original = source !== null && 'originalName' in source;
+  const basename = original ? source.originalName.split(/[\\/]/).pop() : null;
   return (
     <div className="grid min-w-0 gap-4 [overflow-wrap:anywhere]">
       {source ? (
         <div className="flex min-w-0 flex-wrap items-center gap-3 border-y py-4">
-          {source !== 'original' && (
+          {original ? (
+            basename ? (
+              <bdi id={identity} className="min-w-0 flex-1 basis-48 wrap-anywhere text-sm font-medium">
+                {basename}
+              </bdi>
+            ) : null
+          ) : (
             <div id={identity} className="min-w-0 flex-1 basis-72 space-y-2">
               <ArchiveIdentity capturedAt={source.capturedAt} filename={source.filename} />
               <p className="text-sm text-muted-foreground">
@@ -34,13 +42,11 @@ export function ArchiveIntake({
           <Button
             type="button"
             className={actionClass}
-            aria-describedby={source === 'original' ? undefined : identity}
+            aria-describedby={original && !basename ? undefined : identity}
             disabled={disabled || tooLarge}
             onClick={onReuse}
           >
-            {source === 'original'
-              ? m.library_archive_recovery_restart_original()
-              : m.library_archive_use_completed_export()}
+            {original ? m.library_archive_recovery_restart_original() : m.library_archive_use_completed_export()}
           </Button>
         </div>
       ) : null}

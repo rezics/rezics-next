@@ -159,11 +159,11 @@ export function RecoveryJourney({ journey, snap, owner }: { journey: Journey; sn
       ) : null}
       <div className="space-y-3">
         <ArchiveIntake
-          source={snap.hasOriginalArchive ? 'original' : completed}
+          source={snap.originalName !== null ? { originalName: snap.originalName } : completed}
           disabled={locked}
-          tooLarge={!snap.hasOriginalArchive && !!completed && completed.bytes.byteLength > UPLOAD_BYTES}
+          tooLarge={snap.originalName === null && !!completed && completed.bytes.byteLength > UPLOAD_BYTES}
           onReuse={() => {
-            if (snap.hasOriginalArchive) void journey.adoptOriginal();
+            if (snap.originalName !== null) void journey.adoptOriginal();
             else if (completed && completed.bytes.byteLength <= UPLOAD_BYTES)
               void journey.upload(archiveFileFromCustody(completed));
           }}

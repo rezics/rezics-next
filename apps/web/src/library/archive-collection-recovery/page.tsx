@@ -104,6 +104,10 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
   useLoadingFeedback(snapshot.busy);
   const locked = snapshot.notice?.kind === 'unknown';
   const terminalStage = terminal(snapshot.stage);
+  const activeRecovery =
+    Boolean(snapshot.uploadId) &&
+    !terminalStage &&
+    !['complete', 'partial', 'cancelled', 'expired'].includes(snapshot.status?.state ?? '');
   const returnLink = (
     <a className={buttonVariants({ variant: 'link', className: actionClass })} href={localizeHref('/library')}>
       {m.library_archive_recovery_return_library()}
@@ -273,11 +277,11 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
           busy={snapshot.busy}
           locked={locked}
           isCurrent={() => visit.current()}
-          canUseOriginal={snapshot.hasOriginalArchive}
+          originalName={snapshot.originalName}
           completed={completed}
-          onUpload={(archiveBase64) => journey.upload(archiveBase64)}
+          onUpload={(archiveBase64, filename) => journey.upload(archiveBase64, filename)}
           onUseOriginal={() => journey.adoptOriginalArchive()}
-          onUseCompleted={() => journey.upload(archiveBase64FromCustody(completed!))}
+          onUseCompleted={() => journey.upload(archiveBase64FromCustody(completed!), completed!.filename)}
         />
       ) : null}
 
@@ -476,21 +480,10 @@ function RecoverySession({ visit }: { visit: RecoveryVisit }) {
       <ArchiveRecoveryDestinations current="collections" />
       {!terminalStage ? returnLink : null}
       <ArchiveRecoveryDeparture
-        active={
-          Boolean(snapshot.uploadId) &&
-          !terminalStage &&
-          !(
-            snapshot.status?.state === 'complete' ||
-            snapshot.status?.state === 'partial' ||
-            snapshot.status?.state === 'cancelled'
-          )
-        }
+        active={activeRecovery}
         locked={locked}
         busy={snapshot.busy}
-        canCancel={
-          Boolean(snapshot.uploadId) &&
-          !['complete', 'partial', 'cancelled', 'expired'].includes(snapshot.status?.state ?? '')
-        }
+        canCancel={activeRecovery}
         onLeave={() => journey.retire()}
         onCancel={() => touch(journey.cancel())}
       />
