@@ -84,7 +84,7 @@ test('Standalone catalogues supply local MCP docs and story examples', async () 
       workspace: 'apps/browser-extension',
       title: 'Connect/Side panel',
       source: '/stories/side-panel.stories.tsx',
-      overviewHeading: 'Explore Browser Extensions',
+      overviewHeading: 'REZICS Browser',
       prop: 'entry',
       port: await unusedPort(),
     },

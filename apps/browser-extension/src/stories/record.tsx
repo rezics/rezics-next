@@ -11,7 +11,7 @@ export function useRecord() {
 }
 
 /** Everything here lives for one mounted story. A simulated handoff never leaves the preview. */
-export function PreviewActions({ children }: { children: ReactNode }) {
+export function PreviewActions({ children, workspace }: { children: ReactNode; workspace: boolean }) {
   const [receipt, show] = useState('');
   const record = useCallback((message: string) => show(message.slice(0, 240)), []);
   function previewLink(event: MouseEvent) {
@@ -26,6 +26,7 @@ export function PreviewActions({ children }: { children: ReactNode }) {
     <Recorder.Provider value={record}>
       <div
         className="browser-demo"
+        data-workspace={workspace}
         onClick={previewLink}
         onAuxClick={previewLink}
         onDropCapture={(e) => e.preventDefault()}

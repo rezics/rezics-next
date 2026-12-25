@@ -1,9 +1,11 @@
 import type { StorybookConfig } from '@storybook/react-vite';
-import tailwindcss from '@tailwindcss/vite';
+import { fileURLToPath } from 'node:url';
 
 const config: StorybookConfig = {
-  // Neither manifest nor service worker belongs to the review site.
-  framework: { name: '@storybook/react-vite', options: { builder: { viteConfigPath: null } } },
+  framework: {
+    name: '@storybook/react-vite',
+    options: { builder: { viteConfigPath: fileURLToPath(new URL('./vite.config.ts', import.meta.url)) } },
+  },
   stories: [
     '../src/stories/**/*.stories.tsx',
     '../../browser-scripts/src/stories/**/*.stories.tsx',
@@ -16,7 +18,20 @@ const config: StorybookConfig = {
       order: [
         'Overview',
         'Workspace',
-        ['New tab', ['Personal window', '*'], 'Remote servers'],
+        [
+          'New tab',
+          ['Research Desk', 'Personal Window', '*'],
+          'Layouts',
+          ['Coastal Survey', '*'],
+          'Local links',
+          ['Moved File', '*'],
+          'Remote servers',
+          ['Saved Destination', '*'],
+          'Agents',
+          ['Concurrent Requests', '*'],
+          'Knowledge',
+          ['Research Notes', '*'],
+        ],
         'Connect',
         [
           'Side panel',
@@ -41,20 +56,6 @@ const config: StorybookConfig = {
     sidebarOnboardingChecklist: false,
   } as NonNullable<StorybookConfig['features']> & { viewportStoryGlobals: true },
   core: { disableTelemetry: true, disableWhatsNewNotifications: true },
-  async viteFinal(config) {
-    config.publicDir = false;
-    config.worker = { ...config.worker, format: 'es' };
-    config.define = {
-      ...config.define,
-      'import.meta.env.REZICS_WEB_ORIGIN': JSON.stringify('https://rezics.com'),
-      'import.meta.env.GOOGLE_DOCS': 'true',
-    };
-    config.resolve ??= {};
-    config.resolve.dedupe = [...new Set([...(config.resolve.dedupe ?? []), 'react', 'react-dom'])];
-    config.plugins ??= [];
-    config.plugins.push(tailwindcss());
-    return config;
-  },
 };
 
 export default config;
