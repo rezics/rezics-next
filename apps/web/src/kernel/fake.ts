@@ -111,7 +111,7 @@ export type FixtureAccount = {
   bio: string | null;
   links: { label: string; url: string }[];
   avatar: unknown;
-  /** The subject the account is verified as; an unverified account is its own agent node. */
+  /** The linked catalogue Subject, if any. Account and Subject IDs are independent. */
   subject: string | null;
   publicViews?: { posts: boolean; reviews: boolean; collections: boolean };
   threads?: Record<string, unknown>[];
@@ -978,18 +978,6 @@ function accountProfile(fixtures: Fixtures, account: FixtureAccount) {
   };
 }
 
-/** The agent node an unverified account is: a Person or Organization with the account's own name. */
-function agentNode(account: FixtureAccount): Subject {
-  return {
-    id: account.id,
-    type: account.kind === 'organization' ? 'schema:Organization' : 'schema:Person',
-    labels: account.displayName ? { en: account.displayName } : {},
-    descriptions: {},
-    aliases: {},
-    statements: {},
-  } as unknown as Subject;
-}
-
 type AccountList = 'posts' | 'threads' | 'collections';
 
 /** One page of an account's list, `limit` rows from the cursor; a private view answers an empty page. */
@@ -1033,24 +1021,16 @@ async function pageRead(fixtures: Fixtures, request: Request): Promise<Response>
       : fixtures.accounts?.find((item) => item.handle === handle && item.state === 'active' && !('movedTo' in item));
   if (handle !== undefined && !account) return notFound();
   if (!requested && requestedRoute === undefined && !account) return notFound();
-  const payload = account
-    ? (subjectPayload(fixtures, account.subject ?? account.id) ?? {
-        subject: agentNode(account),
-        account: { id: account.id },
-        related: {} as Related,
-      })
-    : requested
-      ? subjectPayload(fixtures, requested)
-      : undefined;
-  if (requested && !payload) return notFound();
-  const definition = payload ? fixtures.types[payload.subject.type] : undefined;
+  const subject = account ? account.subject : requested;
+  const payload = subject ? subjectPayload(fixtures, subject) : undefined;
+  if (subject && !payload) return notFound();
+  // The account kind selects a template even without a linked Subject. Only a real link plans Subject reads.
+  const type = payload?.subject.type ?? (account?.kind === 'organization' ? 'schema:Organization' : 'schema:Person');
+  const definition = fixtures.types[type];
   const templateTarget =
     requestedRoute !== undefined
       ? { route: requestedRoute }
-      : {
-          type: payload!.subject.type,
-          ...(definition ? { bases: definition.bases } : {}),
-        };
+      : { type, ...(definition ? { bases: definition.bases } : {}) };
   const resolved = resolveView(platformProfile, templateTarget, requestedView);
   if (!resolved) return notFound();
   const pageAccount = account ? { id: account.id, handle: account.handle } : null;
@@ -1100,7 +1080,7 @@ async function pageRead(fixtures: Fixtures, request: Request): Promise<Response>
     profile: platformDigest,
     template: { scope: resolved.scope, key: resolved.key },
     document: resolved.document,
-    ...(payload ? { views: definedViews(platformProfile, templateTarget) } : {}),
+    ...(payload || account ? { views: definedViews(platformProfile, templateTarget) } : {}),
     reads,
   });
 }

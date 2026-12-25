@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import readerRecording from '../src/kernel/recorded/agent-page-reader.json';
 import agentRecording from '../src/kernel/recorded/agent-page.json';
 import { agentPageHead, agentPagePaths } from '../src/features/pages/agent-page';
 import { readPageAuthors } from '../src/identity/read';
@@ -14,7 +15,7 @@ import { loadViewPages } from '../src/features/pages/subject-frame';
 import { readRelationsPage } from '../src/features/pages/relations-view';
 import { createKernelClient } from '@rezics/client';
 import { createRecordedKernelFetch } from '../src/kernel/fake';
-import { loadAgentPage } from '../src/features/pages/agent';
+import { loadAgentPage, pageProfile } from '../src/features/pages/agent';
 import { withSubjectRoute } from './helpers/subject-render';
 
 const SubjectPage = withSubjectRoute(SubjectPageContent);
@@ -296,6 +297,12 @@ test('the fake handle redirect follows in one hop with the original POST body an
   expect(JSON.parse(new URL(requests[1]!).searchParams.get('target')!)).toEqual({ account: 'helper', view: 'details' });
 });
 
+test('the unmodified reader recording resolves its identity through the planned overview', async () => {
+  const result = await loadAgentPage(redirectedClient(readerRecording), readerRecording.handle);
+  if (result.kind !== 'page') throw new Error('expected a reader overview');
+  expect(pageProfile(result.page)?.id).toBe(readerRecording.account);
+});
+
 for (const automated of [false, true]) {
   test(`${automated ? 'software' : 'person'} page loading keeps its page and public identity read bound`, async () => {
     const requests: string[] = [];
@@ -311,7 +318,7 @@ for (const automated of [false, true]) {
     expect(result.kind).toBe('page');
     if (result.kind !== 'page') throw new Error('expected an agent page');
     expect(result.page.template.key).toBe(automated ? 'schema:SoftwareApplication' : 'schema:Person');
-    const profile = Object.values(result.page.reads).flatMap((read) => accountOf(read.body) ?? [])[0]!;
+    const profile = pageProfile(result.page)!;
     expect(profile.automated).toBe(automated);
     const identities = profile.operatorId ? await readPageAuthors(client, [profile.operatorId]) : {};
     if (automated)
