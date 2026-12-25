@@ -1,5 +1,6 @@
 import type { Workspace } from '../../../browser/src/workspace/store';
 
+const counts = '40000000-0000-4000-8000-000000000001';
 const shore = '10000000-0000-4000-8000-000000000001';
 const sources = '10000000-0000-4000-8000-000000000002';
 const studio = '10000000-0000-4000-8000-000000000003';
@@ -66,10 +67,16 @@ export const research: Workspace = {
       itemIds: [guide, audio, ssh],
       split: true,
     },
+    {
+      id: '50000000-0000-4000-8000-000000000003',
+      name: 'Review field notes',
+      itemIds: [atlas, counts],
+      split: true,
+    },
   ],
   notes: [
     {
-      id: '40000000-0000-4000-8000-000000000001',
+      id: counts,
       name: 'Where the winter counts overlap',
       body: 'Check the estuary survey against the dates in the field journal.',
       references: [field, atlas],

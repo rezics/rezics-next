@@ -10,6 +10,11 @@ Keep Web routes, account cookies and server dependencies out of the component. U
 responsive dialog, form controls and lists for new actions. Limit local styles to layout and content
 such as the file viewer, excerpts and terminal.
 
+Start with the [interactive research workspace](https://storybook.rezics.com/browser/?path=/story/workspace-new-tab--research-desk).
+The [Browser catalogue](../browser-extension/README.md#storybook) mounts these components inside an offline
+window with sample files, sites and connections. [Reference decisions](../../ref/browser/workspace.md)
+map each journey to its sources and remaining platform checks.
+
 The [worker](src/agent/worker.js) handles browser events without the page UI. Vault runs in its own
 [component](../vault/README.md#rezics-browser). They exchange approved destinations through the
 [workspace contract](../../packages/browser-contract/src/workspace.ts). Native bridges, packaging

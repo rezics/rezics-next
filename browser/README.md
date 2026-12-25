@@ -9,6 +9,10 @@ installations remain independent clients.
 The [Browser interface](../apps/browser/README.md) shares Web’s header and navigation and uses the same
 controls as Vault. Keep platform integration and Chromium changes here.
 
+Organize [live tabs](docs/tabs.md) and mixed folders in a workspace. Reopen a [saved layout](docs/layouts.md)
+to compare a site with a file, server or [research note](docs/notes.md). The
+[Browser Storybook](../apps/browser-extension/README.md#storybook) provides a fictional profile for these actions.
+
 Open **About & updates** in the workspace picker to check manually or change channels.
 In a regular desktop profile, **REZICS Browser updates** on Settings → About opens the same view.
 Visit `chrome://version` to copy both the installed Browser release and its Chromium engine version.
@@ -20,7 +24,8 @@ for installed browsers. The [Chromium update workflow](docs/updates.md) tracks t
 The toolbar starts with Vault (key) and Workspace (sparkles) pinned in a regular profile unless a managed
 preference says otherwise. Unpin either through Extensions to keep it in the menu.
 Select Workspace to open the [reader](docs/agents.md#ask-about-open-pages) alongside
-the current page on desktop or in another tab on Android. On a loaded
+the current page on desktop or in another tab on Android. **Tabs & links** lets you switch workspaces
+and find a page, note or resource from that same panel. On a loaded
 HTTPS page, select Vault to [add, edit or fill a login](../apps/vault/AUTOFILL.md).
 Use [Blocked sites](../apps/vault/AUTOFILL.md#block-logins-for-a-site) in Vault settings to manage local login exceptions.
 Vault is the only bundled client that requests temporary access to the active page.

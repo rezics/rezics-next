@@ -1,3 +1,4 @@
+import { NativeSelect } from '@rezics/ui/shadcn/native-select';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, Columns2, Globe2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -39,7 +40,7 @@ function SampleFile({ name, directory }: { name: string; directory: boolean }) {
   );
 }
 
-function Page({ tab, space }: { tab: chrome.tabs.Tab; space: Workspace }) {
+function Page({ tab, spaces }: { tab: chrome.tabs.Tab; spaces: Workspace[] }) {
   const url = new URL(tab.url!);
   if (url.protocol === 'https:' || url.protocol === 'http:') {
     const atlas = url.host === 'atlas.example.invalid';
@@ -75,7 +76,7 @@ function Page({ tab, space }: { tab: chrome.tabs.Tab; space: Workspace }) {
   if (!tab.url?.startsWith(workspacePage)) return <p className="p-5">Preview only · {tab.title}</p>;
   const id = url.hash.split('=')[1];
   if (id && url.hash.startsWith('#note=')) return <NoteTab id={id} />;
-  const item = space.items.find((entry) => entry.id === id);
+  const item = spaces.flatMap((space) => space.items).find((entry) => entry.id === id);
   if (!item)
     return (
       <p className="p-5" role="status">
@@ -113,7 +114,7 @@ export function WindowSession({
   home: () => void;
   children: ReactNode;
 }) {
-  const { tabs } = useTabs(space, spaces);
+  const { tabs, allTabs } = useTabs(space, spaces);
   const selected = tabs.find((t) => t.id === active);
   const split = (selected?.splitViewId ?? -1) >= 0;
   const visible = tabs.filter(
@@ -151,7 +152,19 @@ export function WindowSession({
             <ArrowLeft />
             Workspace
           </Button>
-          <div className="flex min-w-0 gap-1 overflow-x-auto">
+          <NativeSelect
+            aria-label="Choose preview tab"
+            className="min-w-0 flex-1 md:hidden [&_select]:h-11"
+            value={active ?? ''}
+            onChange={(event) => void chrome.tabs.update(Number(event.currentTarget.value), { active: true })}
+          >
+            {tabs.map((tab) => (
+              <option key={tab.id} value={tab.id}>
+                {tab.title}
+              </option>
+            ))}
+          </NativeSelect>
+          <div className="hidden min-w-0 gap-1 overflow-x-auto md:flex">
             {tabs.map((tab) => (
               <Button
                 key={tab.id}
@@ -168,7 +181,7 @@ export function WindowSession({
           </div>
         </nav>
         <div className={split ? 'grid grid-cols-1 divide-y md:grid-cols-2 md:divide-x md:divide-y-0' : ''}>
-          {tabs
+          {allTabs
             .filter((tab) => opened.includes(tab.id) || visible.includes(tab))
             .map((tab) => (
               <section
@@ -177,7 +190,7 @@ export function WindowSession({
                 aria-label={tab.title}
                 className="min-w-0 md:h-[calc(100dvh-4rem)] md:overflow-auto [&_.remote-tab]:h-full [&_.work>div.grid]:grid-cols-1"
               >
-                <Page tab={tab} space={space} />
+                <Page tab={tab} spaces={spaces} />
               </section>
             ))}
         </div>

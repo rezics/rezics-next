@@ -108,6 +108,30 @@ export const ResearchDesk: Story = {
     },
   },
 };
+export const ReturnToDraft: Story = {
+  args: { desk: true },
+  play: async ({ canvas, userEvent, canvasElement }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /^Review field notes/ }));
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await body.findByRole('button', { name: 'Open 2 tabs' }));
+    const note = () => canvas.findByRole('textbox', { name: 'Note' });
+    const draft = 'Check the 46 birds at North Pier.';
+    await userEvent.clear(await note());
+    await userEvent.type(await note(), draft);
+    await userEvent.click(canvas.getByRole('button', { name: 'Workspace' }));
+    const change = async (current: string, target: string) => {
+      await userEvent.click(await canvas.findByRole('button', { name: current }));
+      const picker = within(await body.findByRole('dialog', { name: 'Workspaces' }));
+      await userEvent.click(await picker.findByRole('button', { name: target }));
+    };
+    await change('Coastal archive', 'Personal');
+    await canvas.findByText('Studio mail');
+    await change('Personal', 'Coastal archive');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Where the winter counts overlap' }));
+    await expect(await note()).toHaveValue(draft);
+  },
+};
+
 export const AfterRestart: Story = {
   args: { desk: true, restarted: true },
   play: async ({ canvas, userEvent, canvasElement }) => {

@@ -8,7 +8,9 @@ The suggested [shortcut](https://developer.chrome.com/docs/extensions/reference/
 is Ctrl+Shift+Y (Command+Shift+Y on macOS). Check `chrome://extensions/shortcuts` for
 the assigned key. On Android, choose **Ask REZICS** from the browser menu. Android and windows
 without a usable panel return to a dedicated reader tab in the same window.
-Use its **Workspace** button to return without opening another copy.
+Use its **Workspace** button to return without opening another copy. Choose **Tabs & links** to filter
+this workspace’s tabs, notes and saved resources. Switching to that list clears the current preview
+and answer. **Ask REZICS** restores the question draft and matching source choices in this panel.
 You can also open **Agents** in a regular workspace. On Home or Tabs, open **More** beside an eligible
 HTTPS page and choose **Ask about this tab**. This selects the source for a draft. Check its address
 before choosing **Preview text**.

@@ -14,7 +14,10 @@ The browser owns the [Chromium integration](../../browser/README.md). Account ow
 - Build the [Browser interface](../../apps/browser/README.md) with the shared REZICS components, mark, typography
   and navigation. Offer AI actions where people already work with a page, search or tab. Keep ordinary
   browsing and tab management usable without opening an assistant.
-- Web, local and remote resources share the workspace and tab controls. Persist resource descriptions.
+- A [workspace](../../browser/docs/workspace.md) brings together live tabs, websites, local files,
+  servers, research notes and agent workflows. Let a person switch projects, find a resource,
+  read and write side by side, save an answer after review and reopen a chosen set of destinations.
+  Persist resource descriptions and local notes. Keep live tab membership scoped to the browser session.
   Reopening a tab cannot reconnect a server or silently transfer a file. Keep protocol adapters separate.
   A shared workspace does not share an account session, file grant or unlocked vault.
 - The browser profile opens REZICS Account. The user can check identity and manage sessions without a
