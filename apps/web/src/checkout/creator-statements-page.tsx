@@ -244,6 +244,8 @@ export function CreatorStatementsPage({
                 {page.payoutStatements.map((statement) => (
                   <ContentItem
                     key={statement.id}
+                    id={'statement-row-' + statement.id}
+                    primaryLinkDataSlot="statement"
                     title={`${statementMonth(statement.period, locale)} · ${statement.currency.toUpperCase()}`}
                     headingLevel={2}
                     className="py-4 [&_h2]:text-xl [&_h2]:underline [&_h2]:decoration-1 [&_h2]:underline-offset-4 [&_[data-content-item-slot=trailing]]:basis-full"

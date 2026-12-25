@@ -102,6 +102,7 @@ export class CreatorStatementWindows {
   private route: CreatorStatementsAddress | null = null;
   private source: string | null = null;
   private pending: Pending | null = null;
+  private opened: string | null = null;
   private candidate: Candidate | null = null;
 
   constructor(readonly identity: string) {}
@@ -130,6 +131,7 @@ export class CreatorStatementWindows {
     this.cancelFocus();
     this.list = undefined;
     this.lines = undefined;
+    this.opened = null;
     this.route = null;
     this.source = null;
     this.pending = null;
@@ -139,6 +141,8 @@ export class CreatorStatementWindows {
   private initialize(address: CreatorStatementsAddress, source: string) {
     this.cancelFocus();
     this.pending = null;
+    if (address.kind !== 'detail' || address.id !== this.opened || address.from !== this.list?.current)
+      this.opened = null;
     this.route = address;
     this.source = source;
     this.list = {
@@ -192,11 +196,13 @@ export class CreatorStatementWindows {
         break;
       case 'open':
         if (target.kind === 'detail') {
+          this.opened = target.id;
           if (this.list?.current !== target.from) this.list = { current: target.from, previous: [] };
           this.lines = { statementId: target.id, current: target.cursor, previous: [] };
         }
         break;
       case 'return':
+        this.opened = null;
         if (target.kind === 'list') {
           if (this.list?.current !== target.cursor) this.list = { current: target.cursor, previous: [] };
           this.lines = undefined;
@@ -214,6 +220,7 @@ export class CreatorStatementWindows {
       this.reset();
       return null;
     }
+    if (page.kind === 'denied') this.opened = null;
     const pending = this.pending;
     if (pending && sameStatementsAddress(pending.target, address)) {
       this.route = address;
@@ -239,13 +246,19 @@ export class CreatorStatementWindows {
         this.publish();
         return null;
       }
-      const focus = pending.focus
-        ? pending.movement.startsWith('list-')
-          ? 'statements-heading'
-          : pending.movement.startsWith('line-')
-            ? 'statement-lines'
-            : null
-        : null;
+      let focus: string | null = null;
+      if (pending.focus) {
+        if (pending.movement.startsWith('list-')) focus = 'statements-heading';
+        else if (pending.movement.startsWith('line-')) focus = 'statement-lines';
+        else if (
+          pending.movement === 'return' &&
+          page.kind === 'ready' &&
+          'payoutStatements' in page &&
+          page.payoutStatements.some((row) => row.id === this.opened)
+        )
+          focus = 'statement-row-' + this.opened;
+      }
+      this.cancelFocus();
       this.commit(pending, source);
       return focus;
     }
@@ -312,19 +325,28 @@ export class CreatorStatementWindows {
     if (!keyboard) return;
     const target = parseAddress(href, locale);
     if (!target) return;
-    const targetId = encodeAddress(target);
+    this.watchFocus(encodeAddress(target));
+  }
+
+  private watchFocus(targetId: string) {
     const anchor = document.activeElement;
     const cancel = () => this.cancelFocus();
     const onFocus = (event: FocusEvent) => {
       const node = event.target;
-      if (node === anchor || node === document.body) return;
+      if (node === anchor || node === document.body || node === document.getElementById('main-content')) return;
       if (node instanceof Element && node.closest('[role="alertdialog"]')) return;
       cancel();
     };
     document.addEventListener('focusin', onFocus);
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('keydown', cancel, true);
     this.candidate = {
       targetId,
-      cancel: () => document.removeEventListener('focusin', onFocus),
+      cancel: () => {
+        document.removeEventListener('focusin', onFocus);
+        document.removeEventListener('pointerdown', cancel, true);
+        document.removeEventListener('keydown', cancel, true);
+      },
     };
   }
 
@@ -336,6 +358,14 @@ export class CreatorStatementWindows {
 
   stayed() {
     this.cancelFocus();
+  }
+
+  // History traversal can arrive without activating a Back link or running a link blocker.
+  observeReturn(source: CreatorStatementsAddress, page: Page, token: string, href: string, current: boolean) {
+    if (!current || source.kind !== 'detail' || source.id !== this.opened || !pageReady(page, source)) return;
+    const target = parseAddress(href, source.locale);
+    if (target?.kind !== 'list' || target.cursor !== source.from || this.pending?.movement === 'return') return;
+    this.prepareDeparture(source, page, token, href, true);
   }
 
   prepareDeparture(
@@ -400,8 +430,13 @@ export class CreatorStatementWindows {
       return true;
     }
     const targetId = encodeAddress(target);
+    if (movement === 'return' && source.kind === 'detail' && source.id === this.opened && pageReady(page, source)) {
+      this.cancelFocus();
+      this.watchFocus(targetId);
+    }
     const focus =
-      (movement.startsWith('list-') || movement.startsWith('line-')) && this.candidate?.targetId === targetId;
+      (movement === 'return' || movement.startsWith('list-') || movement.startsWith('line-')) &&
+      this.candidate?.targetId === targetId;
     this.pending = { movement, source, target, focus: !!focus };
     this.route = source;
     this.source = sourceToken;
