@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
-import { X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { readWithin } from '../kernel/read-deadline';
 import { coverSrc } from '../media/cover-src';
@@ -91,7 +90,13 @@ export function InterestPicker({ disabled, onAdd }: { disabled: boolean; onAdd: 
     setChoice(next);
     requestAnimationFrame(() => {
       const group = root.current;
-      if (!group || (document.activeElement !== document.body && !group.contains(document.activeElement))) return;
+      const active = document.activeElement;
+      // Removing the old control can return focus to the surrounding dialog.
+      if (
+        !group ||
+        (active !== document.body && active !== group.closest('[role="dialog"]') && !group.contains(active))
+      )
+        return;
       group.querySelector<HTMLElement>('[role="combobox"]:not(:disabled), button:not(:disabled)')?.focus();
     });
   }
@@ -126,14 +131,13 @@ export function InterestPicker({ disabled, onAdd }: { disabled: boolean; onAdd: 
             </span>
             <Button
               type="button"
-              size="icon-sm"
-              variant="ghost"
-              className="ui-touch-target"
+              size="sm"
+              variant="link"
+              className="ui-touch-target px-0"
               disabled={disabled}
-              aria-label={m.condition_concept_interest_change()}
               onClick={() => pick()}
             >
-              <X aria-hidden="true" />
+              {m.search_empty_search()}
             </Button>
           </div>
           {reference.isPending || reference.isFetching ? (
@@ -166,24 +170,26 @@ export function InterestPicker({ disabled, onAdd }: { disabled: boolean; onAdd: 
                 <span dir="auto" className="min-w-0 flex-auto text-muted-foreground [overflow-wrap:anywhere]">
                   {scheme}
                 </span>
-                {data.properties.map((property) => (
-                  <Button
-                    key={property}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="ui-touch-target"
-                    disabled={disabled}
-                    onClick={() => {
-                      onAdd({ property, scheme: value.toLowerCase(), concept: choice.id.toLowerCase(), label });
-                      pick();
-                    }}
-                  >
-                    {property === 'schema:keywords'
-                      ? m.condition_concept_interest_tag()
-                      : m.condition_concept_interest_genre()}
-                  </Button>
-                ))}
+                <div className="flex min-w-0 flex-wrap gap-2">
+                  {data.properties.map((property) => (
+                    <Button
+                      key={property}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="ui-touch-target"
+                      disabled={disabled}
+                      onClick={() => {
+                        onAdd({ property, scheme: value.toLowerCase(), concept: choice.id.toLowerCase(), label });
+                        pick();
+                      }}
+                    >
+                      {property === 'schema:keywords'
+                        ? m.condition_concept_interest_tag()
+                        : m.condition_concept_interest_genre()}
+                    </Button>
+                  ))}
+                </div>
               </div>
             ))
           )}

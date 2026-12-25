@@ -2468,7 +2468,6 @@
   "condition_concept_descendants": "This Concept and its admitted descendants",
   "condition_concept_edit": "Change Concept tag",
   "condition_concept_exact": "Exact Concept",
-  "condition_concept_interest_change": "Choose another interest",
   "condition_concept_interest_genre": "Add as genre",
   "condition_concept_interest_missing": "This entry has no available scheme. Choose another interest.",
   "condition_concept_interest_search": "Find a tag or genre",

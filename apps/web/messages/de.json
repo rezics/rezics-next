@@ -2468,7 +2468,6 @@
   "condition_concept_descendants": "Dieses Concept und seine zugelassenen Unterbegriffe",
   "condition_concept_edit": "Concept-Tag ändern",
   "condition_concept_exact": "Exaktes Concept",
-  "condition_concept_interest_change": "Anderes Interesse wählen",
   "condition_concept_interest_genre": "Als Genre hinzufügen",
   "condition_concept_interest_missing": "Für diesen Eintrag ist kein Schema verfügbar. Wähle ein anderes Interesse.",
   "condition_concept_interest_search": "Tag oder Genre suchen",

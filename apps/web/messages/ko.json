@@ -2468,7 +2468,6 @@
   "condition_concept_descendants": "이 개념과 허용된 하위 개념",
   "condition_concept_edit": "개념 태그 변경",
   "condition_concept_exact": "이 개념만",
-  "condition_concept_interest_change": "다른 관심사 선택",
   "condition_concept_interest_genre": "장르로 추가",
   "condition_concept_interest_missing": "이 항목에는 사용 가능한 분류 체계가 없습니다. 다른 관심사를 선택하세요.",
   "condition_concept_interest_search": "태그 또는 장르 검색",
