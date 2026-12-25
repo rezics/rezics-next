@@ -14215,6 +14215,7 @@
   "settings_reading_use_current": "확인된 설정 사용",
   "settings_reload": "새로 고침",
   "settings_retry": "다시 시도",
+  "settings_retry_available_in": "{duration} 후에 다시 시도할 수 있습니다.",
   "settings_retry_wait": "잠시 기다린 후 다시 시도해 주세요.",
   "settings_save_visibility_defaults": "기본 공개 범위 저장",
   "settings_saved": "저장됨",

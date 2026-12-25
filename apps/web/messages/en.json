@@ -14215,6 +14215,7 @@
   "settings_reading_use_current": "Use confirmed settings",
   "settings_reload": "Reload",
   "settings_retry": "Try again",
+  "settings_retry_available_in": "Retry available in {duration}.",
   "settings_retry_wait": "Wait before trying again.",
   "settings_save_visibility_defaults": "Save visibility defaults",
   "settings_saved": "Saved",
