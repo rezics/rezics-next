@@ -454,6 +454,7 @@ test('the mounted default Following composition retires viewer, cursor and row l
     const aRemoval = writes[0]!;
     expect(aRemoval.input).toEqual({
       targetId: initial.page.follows[0]!.targetId,
+      expectedReader: 'A',
       following: false,
       idempotencyKey: initial.page.follows[0]!.idempotencyKey,
     });

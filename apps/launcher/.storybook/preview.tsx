@@ -1,3 +1,4 @@
+import { catalogueLinks } from '../../../scripts/storybook/overview-links';
 import type { Preview } from '@storybook/react-vite';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { LocaleProvider } from '@rezics/ui/locale';
@@ -22,6 +23,7 @@ function Canvas({ theme, locale, children }: { theme: string; locale: string; ch
 }
 
 const preview: Preview = {
+  beforeAll: catalogueLinks,
   globalTypes: {
     theme: { description: 'Color theme', toolbar: { title: 'Theme', icon: 'contrast', items: ['light', 'dark'] } },
     locale: {

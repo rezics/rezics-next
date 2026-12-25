@@ -381,7 +381,12 @@ test('supplied edges do no reads and uncertain retry retains exact intent throug
   expect(writes).toHaveLength(1);
   await click(m.library_follow_unfollow());
   expect(writes[1]!.input).toBe(first.input);
-  expect(writes[1]!.input).toEqual({ targetId: firstTarget, following: false, idempotencyKey: firstKey });
+  expect(writes[1]!.input).toEqual({
+    expectedReader: 'alice',
+    targetId: firstTarget,
+    following: false,
+    idempotencyKey: firstKey,
+  });
   expect(first.csrfToken).toBe('csrf-one');
   expect(writes[1]!.csrfToken).toBe(first.csrfToken);
   await settle(writes[1]!, { ok: true, following: false });

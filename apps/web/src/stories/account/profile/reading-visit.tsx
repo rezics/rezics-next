@@ -7,17 +7,22 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
 import { installActivityReturnFixture } from './activity-return-fixture';
-import { profileReviewer } from './profile-access-fixture';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { participationAccountId, prepareRealmParticipationFixture } from '../../../kernel/fake/realm-home-interface';
 
 function installReadingVisit() {
+  const releaseRequests = prepareStoryServerRequests();
+  const releaseRealm = prepareRealmParticipationFixture(false);
   const releaseActivity = installActivityReturnFixture('withheld');
   const releasePreferences = prepareRoutedReadingFixture(
-    profileReviewer,
+    participationAccountId,
     readingFixture('default', {}, { spoilerLevel: 1, suitability: 'show', version: 2 }),
   );
   return () => {
     releasePreferences();
     releaseActivity();
+    releaseRealm();
+    releaseRequests();
   };
 }
 
@@ -25,7 +30,7 @@ export function ReadingVisit({ posts = false, signedOut = false }: { posts?: boo
   return (
     <PageStory
       visitor={signedOut ? 'Signed Out' : 'Signed In'}
-      {...(signedOut ? {} : { accountId: profileReviewer, credentialMode: 'session' as const })}
+      {...(signedOut ? {} : { accountId: participationAccountId, credentialMode: 'session' as const })}
       path={posts ? '/@mira/posts' : '/@mira'}
       prepareFixture={installReadingVisit}
     />

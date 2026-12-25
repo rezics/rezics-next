@@ -1,3 +1,4 @@
+import { catalogueLinks } from '../../../scripts/storybook/overview-links';
 import { toolbar, viewport } from '../../../scripts/storybook/toolbar';
 import { LocaleProvider } from '@rezics/ui/locale';
 import type { Preview } from '@storybook/react-vite';
@@ -40,6 +41,7 @@ function HydrationMarker({ storyId, children }: { storyId: string; children: Rea
 }
 
 const preview: Preview = {
+  beforeAll: catalogueLinks,
   ...toolbar,
   // Story loaders can build localized return URLs before any decorator renders.
   loaders: [

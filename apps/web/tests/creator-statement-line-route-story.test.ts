@@ -4,7 +4,6 @@ import { createElement, type ReactElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import {
-  creatorLineFixture,
   creatorStatementFixture,
   paidCreatorStatementFixture,
   routes,
@@ -81,7 +80,7 @@ test('later line stale and empty keep the admitted paid statement while global p
     expect(firstLines).toMatchObject({
       status: 200,
       next: laterCursor,
-      lines: [{ balanceTransactionId: creatorLineFixture.balanceTransactionId }],
+      lines: [{ balanceTransactionId: 'txn_septemberCharge' }],
     });
     expect(await answer(`/v1/payoutStatements/${paidCreatorStatementFixture.id}/lines?cursor=${laterCursor}`)).toEqual({
       status: 409,

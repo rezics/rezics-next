@@ -1,3 +1,5 @@
+import { PassagePreview } from './passage-preview';
+import { passageLabel } from './passage-label';
 import { identifiableNodeNames } from '@rezics/document';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverSrc } from '../media/cover-src';
@@ -93,9 +95,10 @@ export function KnowledgeReferenceAuthoring({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const manual = useRef<HTMLDetailsElement>(null);
+  const checkedReview = useRef<HTMLDivElement>(null);
   const pasteField = useRef<HTMLTextAreaElement>(null);
   const [selectedSubject, setSelectedSubject] = useState<EntityPickerSubject[]>([]);
-  const [sourceTitle, setSourceTitle] = useState('');
+  const [checked, setChecked] = useState<{ title: string; excerpt?: string } | null>(null);
   const entryKindRef = useRef<HTMLButtonElement>(null);
   const sourceBlockRef = useRef<HTMLButtonElement>(null);
   const entryLegendRef = useRef<HTMLLegendElement>(null);
@@ -118,7 +121,7 @@ export function KnowledgeReferenceAuthoring({
     if (!canInspect) setAddress('');
     setPasteState('idle');
     setTurnPreview(null);
-    setSourceTitle('');
+    setChecked(null);
     return () => {
       pasteSequence.current++;
     };
@@ -128,19 +131,19 @@ export function KnowledgeReferenceAuthoring({
   const chapter = addingSource && inspect && typeof window !== 'undefined'
     ? pastedChapter(address, window.location.origin)
     : undefined;
-  const blocks: { value: string; label: string }[] = [];
+  const blocks: { value: string; label: string; text: string }[] = [];
   if (editing) {
     visitReferenceNodes(draft.body.doc, (node) => {
       if (!identifiableNodeNames.has(node.type) || referenceComponent(node)) return;
       let text = '';
       for (const child of node.content ?? []) {
-        if (text.length > 72) break;
-        if (child.text && !child.marks?.some((mark) => mark.type === 'spoiler')) text += child.text;
+        text += child.text && !child.marks?.some((mark) => mark.type === 'spoiler') ? child.text : ' ';
       }
       const excerpt = text.trim().replace(/\s+/g, ' ');
       blocks.push({
         value: node.attrs!.id as string,
-        label: `${blocks.length + 1}. ${excerpt.length > 72 ? excerpt.slice(0, 72) + '…' : excerpt || '—'}`,
+        text: excerpt,
+        label: `${blocks.length + 1}. ${passageLabel(excerpt) || '—'}`,
       });
     });
   }
@@ -198,7 +201,7 @@ export function KnowledgeReferenceAuthoring({
     if (disabled) cancelFocusRequest();
   }, [cancelFocusRequest, disabled]);
   function orientEntry() {
-    requestFocus(() => pasteField.current ?? entryKindRef.current ?? entryLegendRef.current);
+    requestFocus(() => checkedReview.current ?? pasteField.current ?? entryKindRef.current ?? entryLegendRef.current);
   }
   function returnFocusTarget(origin: HTMLElement | null) {
     if (focusable(origin)) return origin;
@@ -211,7 +214,7 @@ export function KnowledgeReferenceAuthoring({
     setAddress(value);
     setPasteState('idle');
     setTurnPreview(null);
-    setSourceTitle('');
+    setChecked(null);
   }
   async function fillTarget(selected = editing, link = address) {
     if (
@@ -229,7 +232,13 @@ export function KnowledgeReferenceAuthoring({
     if (result.state !== 'ready') return;
     const { target } = result;
     if ('turn' in result) setTurnPreview(result.turn ?? null);
-    if ('title' in result) setSourceTitle(result.title ?? '');
+    if ('title' in result && typeof result.title === 'string') {
+      const excerpt = 'excerpt' in result ? result.excerpt : undefined;
+      setChecked({ title: result.title, ...(excerpt ? { excerpt } : {}) });
+      if (pasteField.current?.closest('[data-slot="field"]')?.contains(document.activeElement)) {
+        requestFocus(() => checkedReview.current);
+      }
+    }
     setEditing((current) =>
       current?.id === selected.id && current.kind === target.kind
         ? { ...current, ...target, blockId: target.kind === 'revision' ? (target.blockId ?? '') : '' }
@@ -323,8 +332,13 @@ export function KnowledgeReferenceAuthoring({
           <SharedSelect.SelectContent>
             <SharedSelect.SelectGroup>
               {options.map((option) => (
-                <SharedSelect.SelectItem key={option.value || 'none'} value={option.value === '' ? null : option.value}>
-                  {option.label}
+                <SharedSelect.SelectItem
+                  key={option.value || 'none'}
+                  value={option.value === '' ? null : option.value}
+                >
+                  {name === 'sourceBlockId' ? (
+                    <span className="max-w-[calc(100vw-8rem)] whitespace-normal [overflow-wrap:anywhere]">{option.label}</span>
+                  ) : option.label}
                 </SharedSelect.SelectItem>
               ))}
             </SharedSelect.SelectGroup>
@@ -482,7 +496,7 @@ export function KnowledgeReferenceAuthoring({
                   locale={locale}
                   inspect={inspect}
                   onChoose={(target, title) => {
-                    setSourceTitle(title);
+                    setChecked({ title });
                     setPasteState('ready');
                     setInvalid(false);
                     setEditing((current) =>
@@ -494,50 +508,68 @@ export function KnowledgeReferenceAuthoring({
                 />
               )}
               {(editing.kind === 'revision' || editing.kind === 'conversation') && inspect && !choosingLocal && (
-                <Field className="min-w-0">
-                  <FieldLabel htmlFor={`${fields}-address`}>{copy.paste}</FieldLabel>
-                  <Textarea
-                    ref={pasteField}
-                    id={`${fields}-address`}
-                    value={address}
-                    className={referenceInput}
-                    rows={2}
-                    dir="ltr"
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={referenceAddressLimit + 1}
-                    aria-describedby={`${fields}-paste-hint`}
-                    aria-invalid={pasteState === 'invalid'}
-                    onChange={(event) => changeAddress(event.currentTarget.value)}
-                  />
-                  {sourceTitle && <p className="font-medium [overflow-wrap:anywhere]"><bdi>{sourceTitle}</bdi></p>}
-                  {turnPreview && <ConversationTurnPreview result={turnPreview} locale={locale} />}
-                  <p id={`${fields}-paste-hint`} className="text-sm text-muted-foreground">
-                    {chapter ? copy.chapterScope : addingSource ? copy.chapterHint :
-                      editing.kind === 'conversation' ? copy.turnHint : copy.pasteHint}
-                  </p>
-                  {pasteState === 'invalid' && (
-                    <p role="alert">{editing.kind === 'conversation' ? copy.turnInvalid : copy.pasteInvalid}</p>
-                  )}
-                  {chapter ? (
-                    <a href={chapter} target="_blank" rel="noreferrer" className="underline">
-                      {copy.chapterOpen}
-                    </a>
-                  ) : (
+                checked && pasteState === 'ready' ? (
+                  <div ref={checkedReview} tabIndex={-1} className="min-w-0 space-y-2 focus-visible:outline-2 focus-visible:outline-ring">
+                    <p role="status" className="text-sm text-muted-foreground">{copy.pasteReview}</p>
+                    <p className="font-medium [overflow-wrap:anywhere]"><bdi>{checked.title}</bdi></p>
+                    <PassagePreview text={checked.excerpt} />
                     <Button
                       type="button"
-                      variant="outline"
-                      className={referenceControl}
-                      disabled={!address || disabled || pasteState === 'loading'}
-                      onClick={() => void fillTarget()}
+                      variant="link"
+                      className={`${referenceControl} px-0`}
+                      onClick={() => {
+                        changeAddress('');
+                        requestFocus(() => pasteField.current);
+                      }}
                     >
-                      {copy.pasteFill}
+                      {copy.paste}
                     </Button>
-                  )}
-                  {pasteState === 'loading' && <p role="status">{copy.loading}</p>}
-                  {pasteState === 'unavailable' && <p role="alert">{copy.pasteUnavailable}</p>}
-                  {pasteState === 'ready' && <p role="status">{copy.pasteReview}</p>}
-                </Field>
+                  </div>
+                ) : (
+                  <Field className="min-w-0">
+                    <FieldLabel htmlFor={`${fields}-address`}>{copy.paste}</FieldLabel>
+                    <Textarea
+                      ref={pasteField}
+                      id={`${fields}-address`}
+                      value={address}
+                      className={referenceInput}
+                      rows={2}
+                      dir="ltr"
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={referenceAddressLimit + 1}
+                      aria-describedby={`${fields}-paste-hint`}
+                      aria-invalid={pasteState === 'invalid'}
+                      onChange={(event) => changeAddress(event.currentTarget.value)}
+                    />
+                    {turnPreview && <ConversationTurnPreview result={turnPreview} locale={locale} />}
+                    <p id={`${fields}-paste-hint`} className="text-sm text-muted-foreground">
+                      {chapter ? copy.chapterScope : addingSource ? copy.chapterHint :
+                        editing.kind === 'conversation' ? copy.turnHint : copy.pasteHint}
+                    </p>
+                    {pasteState === 'invalid' && (
+                      <p role="alert">{editing.kind === 'conversation' ? copy.turnInvalid : copy.pasteInvalid}</p>
+                    )}
+                    {chapter ? (
+                      <a href={chapter} target="_blank" rel="noreferrer" className="underline">
+                        {copy.chapterOpen}
+                      </a>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className={referenceControl}
+                        disabled={!address || disabled || pasteState === 'loading'}
+                        onClick={() => void fillTarget()}
+                      >
+                        {copy.pasteFill}
+                      </Button>
+                    )}
+                    {pasteState === 'loading' && <p role="status">{copy.loading}</p>}
+                    {pasteState === 'ready' && <p role="status">{copy.pasteReview}</p>}
+                    {pasteState === 'unavailable' && <p role="alert">{copy.pasteUnavailable}</p>}
+                  </Field>
+                )
               )}
               {editing.kind === 'subject' && (
                 <EntityPicker
@@ -591,6 +623,7 @@ export function KnowledgeReferenceAuthoring({
                       : []),
                     ...blocks,
                   ])}
+                  <PassagePreview text={blocks.find((block) => block.value === editing.sourceBlockId)?.text} />
                   {field('label', copy.label, 512)}
                   <p className="text-sm text-muted-foreground">
                     {editing.kind === 'revision' ? copy.exactHint : editing.kind === 'document' ? copy.liveHint : null}

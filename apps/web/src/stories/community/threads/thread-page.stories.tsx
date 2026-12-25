@@ -6,6 +6,7 @@ import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { mountedReplyEditor } from './reply-editor-interaction';
 import {
   concludeDiscussion,
+  prepareReplyAccess,
   conversationDiscussion,
   conversationDiscussionReplies,
   conversationFailure,
@@ -51,6 +52,31 @@ type Story = StoryObj<typeof meta>;
 
 const participant = { accountId: discussionReaderId, prepareSessionOnEntry: true };
 export const PopulatedDiscussion: Story = { args: participant };
+export const ReplyDenied: Story = {
+  args: participant,
+  beforeEach: () => prepareReplyAccess('denied'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.thread_reading_reply_denied())).toBeVisible();
+    await expect(canvas.queryByText(m.gaplock_locked())).toBeNull();
+    await expect(canvas.queryByRole('textbox', { name: m.thread_reply_label() })).toBeNull();
+  },
+};
+
+export const CheckReplyAccess: Story = {
+  args: participant,
+  beforeEach: () => prepareReplyAccess('interrupted'),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.thread_reading_participation_unavailable())).toBeVisible();
+    const refresh = canvas.getByRole('button', { name: m.thread_answer_refresh() });
+    refresh.focus();
+    await userEvent.keyboard('{Enter}');
+    await mountedReplyEditor(canvas);
+    await expect(canvas.queryByText(m.thread_reading_participation_unavailable())).toBeNull();
+    await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+  },
+};
 export const ReadingSpoilers: Story = {
   args: { visitor: 'Signed Out', credentialMode: 'anonymous', path: threadHref(conversationSpoilers) },
 };
@@ -246,7 +272,7 @@ export const AcceptedAnswer: Story = {
     );
     await expect(canvas.queryByRole('button', { name: m.thread_answer_clear() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.thread_answer_replace() })).toBeNull();
-    await expect(canvas.queryByRole('button', { name: m.conversation_write_reply() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.thread_reply_placeholder() })).toBeNull();
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
   },
 };

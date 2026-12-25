@@ -23,6 +23,8 @@ import type { ReviewWriting } from './local-writing-draft';
 import { publicationWritingScope } from './publication-writing-scope';
 import { ReviewRatingSelection } from './review-rating-selection';
 import { ReviewRating } from './review-fields';
+import { STANDARD_QUESTION_ID } from './review-vote';
+import { citationScore } from './review-rating-display';
 import { ReviewDestination } from '../subject/write-review';
 import type { StartedThread, VoteCitation } from './post-writes';
 import type { ThreadPublication, ThreadComposerDestination } from './new-thread-read';
@@ -475,8 +477,8 @@ function NewThreadEditor({
                     review,
                     reviewReturn: review ? origin.returnTo : undefined,
                     reviewWriting: review ? reviewWriting : undefined,
-                    reviewReminder: review && bound && !choosingPlace && (
-                      <ReviewReminder place={place} target={destinationHeading} />
+                    reviewReminder: submissionContext && 'kind' in submissionContext && bound && !choosingPlace && (
+                      <ReviewReminder place={place} target={destinationHeading} review={submissionContext} />
                     ),
                     reviewScope:
                       !review && !question && editable && admitted && discussionTargets.length === 1
@@ -676,8 +678,19 @@ function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): T
   };
 }
 
-/** Keep the destination beside Publish while the place chooser is above the viewport. */
-function ReviewReminder({ place, target }: { place: string; target: RefObject<HTMLDListElement | null> }) {
+/** Keep the destination and selected scores beside Publish while the place chooser is above the viewport. */
+function ReviewReminder({
+  place,
+  target,
+  review,
+}: {
+  place: string;
+  target: RefObject<HTMLDListElement | null>;
+  review: Extract<ThreadSubmissionContext, { kind: 'review' }>;
+}) {
+  const citations = review.voteCitations ?? (review.voteCitation ? [review.voteCitation] : []);
+  const standard = citations.find((vote) => vote.questionId === STANDARD_QUESTION_ID);
+  const otherCount = citations.length - Number(!!standard);
   const [show, setShow] = useState(false);
   useEffect(() => {
     const node = target.current;
@@ -703,6 +716,27 @@ function ReviewReminder({ place, target }: { place: string; target: RefObject<HT
       }}
     >
       <span className="truncate">{m.thread_review_target({ place })}</span>
+      {(standard || otherCount > 0) && (
+        <span className="shrink-0 tabular-nums">
+          <span aria-hidden="true">· </span>
+          {standard ? (
+            <>
+              <span className="sr-only">{m.review_rating_draft()} </span>
+              <bdi>{citationScore(standard, undefined, getLocale())}</bdi>
+              {otherCount > 0 && (
+                <bdi>
+                  {' '}
+                  +{otherCount} <span className="sr-only">{m.subject_ratings()}</span>
+                </bdi>
+              )}
+            </>
+          ) : (
+            <>
+              {m.subject_ratings()} ({otherCount})
+            </>
+          )}
+        </span>
+      )}
     </Button>
   ) : null;
 }

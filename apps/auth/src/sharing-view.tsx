@@ -28,7 +28,15 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
   const restricted = view.kind === 'signedOut' || view.kind === 'denied';
   return (
     <AuthPage heading={t.heading} headingRef={heading} headingTabIndex={-1}>
-      <AuthTask className="auth-sharing [&_h2]:text-lg [&_h2]:font-semibold">
+      <AuthTask
+        onKeyDown={(event) => {
+          if (review && !event.defaultPrevented && event.key === 'Escape') {
+            event.preventDefault();
+            session.cancel();
+          }
+        }}
+        className="auth-sharing [&_h2]:text-lg [&_h2]:font-semibold"
+      >
         <nav className="flex flex-wrap items-center justify-between gap-3 text-sm">
           <a href="/" className={authFocusClass + ' inline-flex items-center gap-2 font-medium hover:underline'}>
             <ArrowLeft size={16} aria-hidden="true" />
@@ -42,6 +50,14 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
             </AuthButton>
           ) : null}
         </nav>
+        {session.uncertain && view.kind !== 'unconfirmed' && view.kind !== 'loading' ? (
+          <AuthNotice role="status" className="gap-2">
+            <p>{t.earlier}</p>
+            <AuthButton size="sm" variant="outline" className="justify-self-start" onClick={session.dismiss}>
+              {m.auth_security_target_return_dismiss()}
+            </AuthButton>
+          </AuthNotice>
+        ) : null}
         {restricted ? (
           <EmptyState
             title={view.kind === 'signedOut' ? m.auth_account_operation_sign_in_required() : m.auth_inventory_denied()}
@@ -72,11 +88,11 @@ export function Sharing({ transport }: { transport?: SharingTransport }) {
                 {t.disconnect}
               </a>
             </div>
+            {!review ? <SharingOutcome view={view} message={t.updated} /> : null}
             {view.kind === 'loading' ? (
               <p role="status">{m.auth_inventory_loading()}</p>
             ) : view.kind === 'ready' ? (
               <>
-                {view.updated && !review ? <AuthNotice role="status">{t.updated}</AuthNotice> : null}
                 <details key={view.account_id} className="text-sm">
                   <NativeDisclosureSummary className="auth-disclosure">
                     {m.auth_home_account_id()}
@@ -179,11 +195,11 @@ export function SelectedAppSharing({
         ) : null}
       </div>
       {!grant ? identity : null}
+      {!review ? <SharingOutcome view={view} message={t.updated} selected /> : null}
       {view.kind === 'loading' ? (
         <p role="status">{m.auth_inventory_loading()}</p>
       ) : view.kind === 'ready' ? (
         <>
-          {view.updated && !review ? <AuthNotice role="status">{t.updated}</AuthNotice> : null}
           {grant ? (
             <ItemGroup className="auth-inventory-rows" aria-label={t.heading}>
               <Grant account={account} grant={grant} time={time} session={session} t={t} />
@@ -203,6 +219,36 @@ export function SelectedAppSharing({
         </p>
       )}
     </div>
+  );
+}
+
+function SharingOutcome({
+  view,
+  message,
+  selected = false,
+}: {
+  view: ReturnType<typeof useSharing>['view'];
+  message: string;
+  selected?: boolean;
+}) {
+  if (view.kind === 'unavailable' && view.acknowledged) return <AuthNotice role="status">{message}</AuthNotice>;
+  if (view.kind !== 'ready' || !view.updated) return null;
+  const { client_id, name } = view.updated;
+  return (
+    <AuthNotice role="status" className="gap-1">
+      <p className="font-medium">{message}</p>
+      {!selected ? (
+        <div className="flex items-center gap-3">
+          <AppMark id={client_id} />
+          <div className="grid min-w-0">
+            <bdi>{name}</bdi>
+            <code className="select-all text-xs" dir="ltr">
+              {client_id}
+            </code>
+          </div>
+        </div>
+      ) : null}
+    </AuthNotice>
   );
 }
 
@@ -246,7 +292,7 @@ function Grant({
             tabIndex={-1}
             className={authFocusClass + ' flex items-center gap-3 scroll-mt-8 font-semibold text-lg'}
           >
-            {account ? <AppMark id={grant.client_id} /> : null}
+            <AppMark id={grant.client_id} />
             <bdi dir="auto">{grant.name}</bdi>
           </Title>
           <div id={title + '-client'} className="text-sm text-muted-foreground">

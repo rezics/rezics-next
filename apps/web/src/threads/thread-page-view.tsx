@@ -766,6 +766,7 @@ export function ThreadPage() {
               <SignInPrompt compact returnTo={`${returnTo.split('#')[0]}#reply`} label={m.threads_sign_in_to_reply()} />
             }
             personal={personal}
+            replyReadPending={routeLoading || personalQuery.isFetching}
             session={session}
             pageCurrent={!currentPageUnavailable}
             pageCallbackRevision={callbackRevision}
@@ -1589,6 +1590,7 @@ export function ThreadReadingPost({
                   citation.state === 'available' && citation.currentQuestion ? [citation.currentQuestion] : [],
                 ) ?? []
               }
+              published={post.voteCitations ?? (post.voteCitation ? [post.voteCitation] : [])}
               value={editCitations ?? post.voteCitations ?? (post.voteCitation ? [post.voteCitation] : [])}
               onChange={(votes) => {
                 const owner = editOwner.current;

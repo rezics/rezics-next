@@ -14,12 +14,14 @@ import {
   interfaceWorks,
   newestRealmDiscussions,
   participationAccountId,
+  realmProfilePost,
   type ParticipationAccess,
   prepareRealmParticipationFixture,
 } from '../../../kernel/fake/realm-home-interface';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectViewHref } from '../../../subject/subject-href';
+import { ReadingVisit } from '../../account/profile/reading-visit';
 import { PageStory, pageReady } from '../../page';
 
 const meta = {
@@ -634,6 +636,31 @@ function participationFixture(member: boolean, access: ParticipationAccess = 'al
 
 const memberFixture = () => participationFixture(true);
 const nonmemberFixture = () => participationFixture(false);
+
+export const JoinFromPublicPost: Story = {
+  name: 'Join from a profile reply and return to the same post',
+  tags: ['interaction'],
+  render: () => <ReadingVisit posts />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const post = () => canvasElement.ownerDocument.getElementById(`post-${realmProfilePost.id}`);
+    const opener = await view.findByRole('link', {
+      name: m.profile_contribution_open_post({ title: interfaceThreadTitle }),
+    });
+    await userEvent.click(opener);
+    await waitFor(() => expect(post()).toHaveFocus());
+    await expect(await view.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+    const header = canvasElement.querySelector<HTMLElement>('[data-slot="conversation-header"]')!;
+    await userEvent.click(within(header).getByRole('link', { name: interfaceRealmTitle }));
+    const back = () => view.getByRole('button', { name: m.realm_back_to_conversation() });
+    await userEvent.click(await view.findByRole('button', { name: m.realm_join() }));
+    await expect(await view.findByRole('button', { name: m.realm_joined() })).toBeVisible();
+    back().focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(post()).toHaveFocus());
+    await expect(await view.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+  },
+};
 
 export const Participation: Story = {
   name: 'Home · follow without joining',

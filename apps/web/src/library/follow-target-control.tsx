@@ -75,6 +75,7 @@ export function FollowTargetControl({
   menuTitle,
   renderAction,
   onRemoved,
+  onRefollowed,
   onRemovalUnsettledChange,
   onReview,
   disabled = false,
@@ -91,6 +92,8 @@ export function FollowTargetControl({
   menuTitle?: string;
   renderAction?: FollowControlProps['renderAction'];
   onRemoved?: () => void;
+  /** A confirmed removal on the current Following page can start a new, private follow. */
+  onRefollowed?: () => void;
   /** Reports a current removal until success or the existing explicit recovery settles it. */
   onRemovalUnsettledChange?: (targetId: string, unsettled: boolean) => void;
   /** Supplied rows review only through their existing current list reader. */
@@ -178,14 +181,15 @@ export function FollowTargetControl({
         key={identity}
         targetId={targetId}
         dismissPanel={dismissPanel}
-        allowPublic={allowPublic}
+        refollow={!!onRefollowed}
+        allowPublic={allowPublic && !onRefollowed}
         {...(labelContext ? { labelContext } : {})}
         {...(panelTarget ? { panelTarget } : {})}
         initial={initial}
         readLifetime={following === undefined ? readLifetime.key : identity}
         isCurrent={isCurrent}
         canFollow={origin.retained[1] === true && !onRemoved}
-        canRemove={origin.retained[2] === true}
+        canRemove={origin.retained[2] === true && !onRefollowed}
         ready={!disabled && !!origin.session.csrfToken && (origin.allowed[1] === true || origin.allowed[2] === true)}
         {...(idempotencyKey ? { idempotencyKey } : {})}
         intentOwner={intentOwner}
@@ -194,7 +198,7 @@ export function FollowTargetControl({
         {...(onRemovalUnsettledChange
           ? {
               onRemovalUnsettledChange: (unsettled: boolean) => {
-                if (isCurrent(false)) onRemovalUnsettledChange(targetId, unsettled);
+                if (isCurrent(!!onRefollowed)) onRemovalUnsettledChange(targetId, unsettled);
               },
             }
           : {})}
@@ -223,6 +227,7 @@ export function FollowTargetControl({
           return (
             intentOwner.dispatch(
               input,
+              viewer,
               () => origin.credential(input.following ? 1 : 2),
               (command, credential) => setFollow({ data: command, headers: { 'X-CSRF-Token': credential } }),
             ) ?? Promise.resolve({ ok: false, reason: 'unavailable' })
@@ -252,8 +257,10 @@ export function FollowTargetControl({
               following: next,
             }));
           }
+          if (next && isCurrent(input.following)) onRefollowed?.();
           if (!next && isCurrent(input.following)) onRemoved?.();
-          if (viewer && isCurrent(input.following)) refreshFollowing(queryClient, viewer, !!onRemoved);
+          if (viewer && isCurrent(input.following))
+            refreshFollowing(queryClient, viewer, !!onRemoved || !!onRefollowed);
           return reconcile;
         }}
       />

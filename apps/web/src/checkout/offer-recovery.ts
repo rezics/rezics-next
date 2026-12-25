@@ -23,7 +23,8 @@ export function decodeAcquisitionProblem(status: number, body: unknown): Acquisi
   if (!parsed.success) return;
   const problem = parsed.output;
   if (problem.type !== `https://rezics.com/problems/${problem.code}`) return;
-  if (problem.code === 'acquisition_pending' ? !problem.orderId : !problem.entitlementId && !problem.orderId) return;
+  // Read scopes determine which locators are disclosed, independently of the purchase decision.
+  if (problem.code === 'acquisition_pending' && problem.entitlementId !== undefined) return;
   return problem;
 }
 

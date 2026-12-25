@@ -25,7 +25,7 @@ export function calendarDayText(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function displayDay(value: string, locale: string): string {
+export function displayDay(value: string, locale: string): string {
   return calendarDayDate(value)
     ? new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${value}T12:00:00Z`))
     : '\u2014';

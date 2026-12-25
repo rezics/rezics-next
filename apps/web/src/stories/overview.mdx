@@ -1,5 +1,5 @@
+import { restoreCatalogueLink } from '../../../../scripts/storybook/overview-links';
 import './overview.css';
-import { keepToolbar } from './overview-links';
 import { Meta } from '@storybook/addon-docs/blocks';
 import { BuildMetadata } from './build-metadata';
 
@@ -9,7 +9,7 @@ import { BuildMetadata } from './build-metadata';
 
 Choose a task. Change the language in the toolbar. Use Back to return here.
 
-<nav onClick={keepToolbar} className="catalogue-directory" aria-label="Catalogue examples">
+<nav ref={restoreCatalogueLink} data-catalogue-links="" className="catalogue-directory" aria-label="Catalogue examples">
   <div className="catalogue-labels" aria-hidden="true">
     <span>Catalogue</span>
     <span>Start here</span>
@@ -18,7 +18,7 @@ Choose a task. Change the language in the toolbar. Use Back to return here.
   </div>
   <div className="catalogue-row">
     <h3>Web</h3>
-    <a href="/?path=/story/pages-library-entries--signed-in" target="_parent">Personal library</a>
+    <a href="/?path=/story/pages-library-entries--mixed-shelf" target="_parent">Personal library</a>
     <a href="/?path=/story/pages-library-entries--filtered-empty" target="_parent">Clear a shelf filter</a>
   </div>
   <div className="catalogue-row">
@@ -58,23 +58,40 @@ Reset **Tag filters** if an example is missing.
 
 ## Explore by task
 
-<nav onClick={keepToolbar} className="catalogue-groups" aria-label="Explore by task">
+<nav ref={restoreCatalogueLink} data-catalogue-links="" className="catalogue-groups" aria-label="Explore by task">
   <div>
     <h3>Find a book</h3>
     <a href="/?path=/story/pages-discovery-home--signed-in" target="_parent">Web home</a>
-    <a href="/?path=/story/pages-discovery-search--signed-out" target="_parent">Search results</a>
+    <a href="/?path=/story/pages-discovery-search--same-title" target="_parent">Compare a book and its edition</a>
     <a href="/?path=/story/pages-discover-search-history--synced-history" target="_parent">Search history</a>
     <a href="/?path=/story/zones-books--home" target="_parent">Books home</a>
     <a href="/?path=/story/pages-books-catalogue--anonymous-browse" target="_parent">Books catalogue</a>
     <a href="/?path=/story/pages-library-books--rich-member" target="_parent">Book details</a>
   </div>
   <div>
-    <h3>Read and organize</h3>
+    <h3>Continue reading</h3>
+    <a href="/?path=/story/pages-library-continue--matching-chapters" target="_parent">Choose between books at chapter 2</a>
+    <a href="/?path=/story/pages-book-installed-reader--continue-reading" target="_parent">Resume a saved passage</a>
+    <a href="/?path=/story/pages-library-continue--reading" target="_parent">Check chapter progress</a>
+  </div>
+  <div>
+    <h3>Organize a library</h3>
     <a href="/?path=/story/pages-books-catalogue--member-shelf-handoff" target="_parent">Save a book to your shelf</a>
-    <a href="/?path=/story/patterns-library-continue-reader--region-navigation" target="_parent">Continue Reading</a>
     <a href="/?path=/story/patterns-collection-editor--details" target="_parent">Collection Editor</a>
     <a href="/?path=/story/pages-collections-showcase--mixed-media" target="_parent">Mixed collection</a>
     <a href="/?path=/story/pages-library-entries--member-filtered" target="_parent">Filter by type and status</a>
+  </div>
+  <div>
+    <h3>Keep a notebook</h3>
+    <a href="/?path=/story/pages-knowledge-workspace--notebook" target="_parent">Explore a character study</a>
+    <a href="/?path=/story/pages-knowledge-workspace--writing" target="_parent">Preview a private note</a>
+    <a href="/?path=/story/pages-knowledge-workspace--public-reading" target="_parent">Read a published note</a>
+  </div>
+  <div>
+    <h3>Follow a conversation</h3>
+    <a href="/?path=/story/pages-community-thread-conversation--populated-discussion" target="_parent">Reply to a discussion</a>
+    <a href="/?path=/story/pages-account-inbox--mixed" target="_parent">Filter unread notifications</a>
+    <a href="/?path=/story/pages-account-messaging--same-name-contacts" target="_parent">Resume a message draft</a>
   </div>
   <div>
     <h3>Review corrections</h3>
@@ -137,7 +154,14 @@ Reset **Tag filters** if an example is missing.
 
 ## Shared components
 
-<nav onClick={keepToolbar} className="catalogue-groups" aria-label="Shared components">
+<nav ref={restoreCatalogueLink} data-catalogue-links="" className="catalogue-groups" aria-label="Shared components">
+  <div>
+    <h3>Edit a document</h3>
+    <a href="/?path=/story/ui_editor-overview--catalogue" target="_parent">Editor examples</a>
+    <a href="/?path=/story/ui_editor-presets-review--writing" target="_parent">Chapter draft</a>
+    <a href="/?path=/story/ui_editor-writing-block-markdown--field-notes" target="_parent">Edit a block as Markdown</a>
+    <a href="/?path=/story/ui_editor-presets-review--compact" target="_parent">Compact reply</a>
+  </div>
   <div>
     <h3>Build a page</h3>
     <a href="/?path=/story/ui_actions-button--default" target="_parent">Button</a>
@@ -191,7 +215,7 @@ The [coverage map](https://github.com/rezics/rezics-next/blob/dev/docs/developme
    **Locale** and **Theme** in the same toolbar.
 2. For a page, start from the named fixture and use the page's controls to walk the flow. For a UI component,
    open the **Docs** entry for usage examples. Stories with an authored snippet, such as the
-   <a onClick={keepToolbar} href="/?path=/story/pages-subjects-subject--signed-in" target="_parent">signed-in subject page</a>,
+   <a href="/?path=/story/pages-subjects-subject--signed-in" target="_parent">signed-in subject page</a>,
    expose a **Code** panel. **Measure** and **Outline** inspect layout in the canvas.
 3. Copy the manager URL after setting the globals. Include the state you want reviewed and the build commit
    below when sharing a published story. The URL preserves the story, toolbar globals and serializable Controls

@@ -7,6 +7,7 @@ import type { ZoneConfigureInput, ZonePageResponse, ZonePublic } from '../../../
 export type RoutedZoneFixture = {
   id: string;
   advanceBeforePreview?: boolean;
+  concurrentPage?: ConfiguredPage;
   ownerPageCursor?: string;
   /** The committed private site passed on by a creation visit. */
   created?: SavedConfiguration;
@@ -98,6 +99,7 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
   const receipts = new Map<string, { signature: string; zone: ZonePublic }>();
 
   let active = true;
+  const ownerList = fixture.ownerPageCursor || fixture.created;
   let firstOwnerRead = true;
   let deletedAt: string | null = null;
   let restoreUntil: string | null = null;
@@ -109,24 +111,26 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
       const pathname = url.pathname;
       const method = request.method;
       const owner = request.headers.get('authorization') === ownerAuthorization;
-      if (fixture.ownerPageCursor && pathname === '/v1/zones' && method === 'GET') {
+      if (ownerList && pathname === '/v1/zones' && method === 'GET') {
         if (!owner) return problem(404, 'not_found');
         if (url.searchParams.get('deleted') === 'true') {
           const zones = saved && deletedAt ? [{ ...saved.zone, ...owned, deletedAt, restoreUntil }] : [];
           return Response.json({ zones, next: null });
         }
-        const cursor = url.searchParams.get('cursor');
-        if (!cursor) return Response.json({ zones: [], next: fixture.ownerPageCursor });
-        if (cursor !== fixture.ownerPageCursor) return problem(409, 'stale_cursor');
-        if (firstOwnerRead) {
-          firstOwnerRead = false;
-          return problem(503, 'dependency_unavailable');
+        if (fixture.ownerPageCursor) {
+          const cursor = url.searchParams.get('cursor');
+          if (!cursor) return Response.json({ zones: [], next: fixture.ownerPageCursor });
+          if (cursor !== fixture.ownerPageCursor) return problem(409, 'stale_cursor');
+          if (firstOwnerRead) {
+            firstOwnerRead = false;
+            return problem(503, 'dependency_unavailable');
+          }
         }
         const state = await current(request);
         return Response.json({ zones: deletedAt ? [] : [{ ...state.zone, ...owned }], next: null });
       }
       if (
-        fixture.ownerPageCursor &&
+        ownerList &&
         ((pathname === zonePath && method === 'DELETE') || (pathname === zonePath + ':restore' && method === 'POST'))
       ) {
         if (!owner) return problem(404, 'not_found');
@@ -203,15 +207,24 @@ export function installRoutedZoneFixture(fixture: RoutedZoneFixture) {
         return receipt.signature === signature
           ? Response.json({ zone: { ...receipt.zone, ...owned } })
           : problem(422, 'idempotency_conflict');
+      if (method === 'PUT' && fixture.concurrentPage && !changed) {
+        const pages = [...state.configuration.pages, structuredClone(fixture.concurrentPage)].sort((a, b) =>
+          a.route < b.route ? -1 : a.route > b.route ? 1 : 0,
+        );
+        state.configuration = { ...state.configuration, pages };
+        state.zone = {
+          ...state.zone,
+          revision: (BigInt(state.zone.revision) + 1n).toString(),
+          navigation: pages.map(({ route }) => ({ route })),
+        };
+        changed = true;
+      }
       if (revision !== `"${state.zone.revision}"`) return problem(412, 'precondition_failed');
 
       if (method === 'PUT') {
         const { configuration, mounts } = body as ZoneConfigureInput;
         const { labels, primaryLanguage, headerMode } = configuration;
-        const previousRoutes = new Set(state.configuration.pages.map(({ route }) => route));
-        const routes = new Set(configuration.pages.map(({ route }) => route));
-        const navigation = state.zone.navigation.filter(({ route }) => routes.has(route));
-        for (const route of routes) if (!previousRoutes.has(route)) navigation.push({ route });
+        const navigation = configuration.pages.map(({ route }) => ({ route }));
         state.configuration = configuration;
         state.mounts = mounts;
         state.zone = { ...state.zone, labels, primaryLanguage: primaryLanguage ?? null, navigation };

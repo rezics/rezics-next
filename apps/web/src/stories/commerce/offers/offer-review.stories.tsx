@@ -11,7 +11,9 @@ import {
   offerDelistedReady,
   offerPageReady,
 } from '../../page';
-import { acquisitionProblems } from '../../../kernel/fake/checkout';
+import type { AcquisitionProblem } from '../../../checkout/offer-recovery';
+import { setEntitlementStoryMode } from '../../../kernel/fake/entitlements';
+import { acquisitionProblems, setMappedOrderStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import { postSubjectOffer } from '../../../kernel/fake/subject-offers';
 import longOffer from '../../../kernel/recorded/offer-cjk.json';
@@ -201,8 +203,18 @@ export const MappedFixedEdition: Story = {
   },
 };
 
-function recoveryStory(problem: (typeof acquisitionProblems)[keyof typeof acquisitionProblems]): Story {
+function recoveryStory(problem: AcquisitionProblem): Story {
   return {
+    beforeEach() {
+      setMappedOrderStory(true);
+      setReceiptMoneyStory(true);
+      setEntitlementStoryMode('mapped');
+      return () => {
+        setMappedOrderStory(false);
+        setReceiptMoneyStory(false);
+        setEntitlementStoryMode('active');
+      };
+    },
     render: buyer,
     async play({ canvasElement, step }) {
       const originalFetch = window.fetch;
@@ -227,15 +239,13 @@ function recoveryStory(problem: (typeof acquisitionProblems)[keyof typeof acquis
             await userEvent.click(buy);
             const owned = problem.code === 'benefit_already_owned';
             await view.findByText(owned ? m.offer_already_owned() : m.offer_acquisition_pending());
-            const link = await view.findByRole('link', {
-              name: owned ? m.offer_open_entitlement() : m.offer_open_order(),
-            });
-            await expect(link).toHaveAttribute(
-              'href',
-              localizeHref(
-                owned ? `/entitlements/${acquisitionProblems.owned.entitlementId}` : `/orders/${problem.orderId}`,
-              ),
-            );
+            for (const [name, href] of [
+              [m.offer_open_entitlement(), problem.entitlementId && '/entitlements/' + problem.entitlementId],
+              [m.offer_open_order(), problem.orderId && '/orders/' + problem.orderId],
+            ] as const) {
+              if (href) await expect(view.getByRole('link', { name })).toHaveAttribute('href', localizeHref(href));
+              else await expect(view.queryByRole('link', { name })).toBeNull();
+            }
             await expect(view.queryByRole('button', { name: m.offer_buy() })).toBeNull();
             await expect(view.queryByRole('button', { name: m.offer_retry() })).toBeNull();
             await expect(view.queryByRole('button', { name: m.offer_review_terms() })).toBeNull();
@@ -255,3 +265,6 @@ export const AcquisitionPending: Story = {
   ...recoveryStory(acquisitionProblems.pending),
   name: 'Existing payment in progress',
 };
+
+const { orderId: _withheld, ...pendingWithoutRead } = acquisitionProblems.pending;
+export const PendingWithoutOrderRead: Story = recoveryStory(pendingWithoutRead);

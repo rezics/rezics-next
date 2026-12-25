@@ -44,6 +44,8 @@ test('resume chooses the latest eligible account opening without reordering the 
       newer,
       draft(5, { authorId: 'other' }),
       draft(6, { savedAt: 'unknown' }),
+      draft(7, { firstPostId: older.id }),
+      draft(8, { actions: older.actions }),
     ],
   };
   expect(resumableDrafts(page)).toEqual([newer, older]);

@@ -3,6 +3,7 @@ import { MetaLine } from '@rezics/ui/meta-line';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { useCallback, useEffect } from 'react';
 import { MinecraftAccount, type MinecraftAccountApi } from '../plugins/minecraft/account';
+import type { LaunchProfileApi } from '../plugins/minecraft/launch-profiles';
 import { MinecraftPreparationPanel, type ReadPreparationApi } from '../plugins/minecraft/preparation';
 import { sessionSetupName } from '../plugins/visual-novel/presets';
 import { ReadingProgress } from '../plugins/visual-novel/reading-progress';
@@ -12,6 +13,7 @@ import { Failure, Pending, useRemote } from './actions';
 import { MinecraftModFolderPanel } from '../plugins/minecraft/mod-folder';
 
 type WidgetApi = MinecraftAccountApi &
+  LaunchProfileApi &
   ReadPreparationApi &
   Pick<
     DesktopApi,

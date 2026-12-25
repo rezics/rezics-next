@@ -142,6 +142,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       signingKey: profile?.signingKey,
       device,
       vaults: views,
+      siteBlock: unlocked ? store.state.siteBlock : undefined,
       siteExceptions:
         unlocked && store.state.siteExceptions !== undefined
           ? exceptions?.sealed === store.state.siteExceptions
@@ -1229,7 +1230,10 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       const started = generation;
       const sealed = await changeException(host, source, origin, blocked);
       if (started !== generation || source !== store.state) throw Error('Vault changed. Try again.');
-      await persist(source, { ...source, siteExceptions: sealed });
+      // An allow can remove the last exception while another manager sleeps.
+      // Keep only opaque block identities, never a history of allowed origins.
+      const siteBlock = blocked ? { id: crypto.randomUUID(), previous: source.siteBlock?.id } : source.siteBlock;
+      await persist(source, { ...source, siteExceptions: sealed, siteBlock });
     },
     save: mutate,
     async entries(id, ids) {

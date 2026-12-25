@@ -2,9 +2,10 @@ import { DeviceSettings } from './device-settings';
 import { sensitiveAction } from './device-approval';
 import { PasskeyRenameView, type PasskeyRenameLease } from './passkey-rename-view';
 import { useBlocker, useRouter } from '@tanstack/react-router';
-import { Badge } from '@rezics/ui/shadcn/badge';
+import { PrivateAccount } from './private-account';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { AuthButton as Button } from './button';
+import { AuthButton as Button, authLinkClass } from './button';
+import { AuthNotice } from './auth-task-view';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@rezics/ui/shadcn/item';
@@ -50,6 +51,7 @@ import {
   SecurityActionReview,
   SecurityTargetReview,
   sessionIdentity,
+  SessionSummary,
   SecurityTargetRecovery,
   securityTargetRow,
   targetAdvice,
@@ -916,6 +918,8 @@ function SecurityPageView({
     )
       return;
     targetOrigin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setSessionNotice('');
+    setSessionError('');
     updateOperation({
       kind: 'other-sessions',
       all,
@@ -1023,10 +1027,9 @@ function SecurityPageView({
       if (!sameOtherSessionsAuthority(attempt)) return;
       updateOperation(null);
       if (response?.status === 200) {
-        clearPrivateData('signed-out');
-        if (!securitySource) window.location.assign('/');
+        clearPrivateData('signed-out', m.auth_security_all_ended());
       } else {
-        clearPrivateData('failure', m.auth_security_action_unverified());
+        clearPrivateData('failure', m.auth_security_all_unknown(), 'unknown');
       }
       return;
     }
@@ -1426,12 +1429,12 @@ function SecurityPageView({
           ) : null}
           {passwordReturnView}
           {renameUnknown ? <p role="status">{m.auth_security_passkey_rename_history()}</p> : null}
-          <p>{m.auth_security_sign_in_required()}</p>
           {signedOutNotice && !passwordReturnHistory?.applicationConfirmed ? (
             <p ref={signedOutStatus} tabIndex={-1} role="status">
               {signedOutNotice}
             </p>
           ) : null}
+          <p className="text-sm text-muted-foreground">{m.auth_security_sign_in_required()}</p>
           <PasskeyEnrollmentView
             state={enrollment}
             reading={false}
@@ -1446,7 +1449,11 @@ function SecurityPageView({
             priorUnknown={firstUnknownConsent.current}
             reference={consentHistoryRef}
           />
-          {!passwordReturnHistory ? <a href="/login">{m.auth_security_sign_in()}</a> : null}
+          {!passwordReturnHistory ? (
+            <a className={authLinkClass('default')} href="/login">
+              {m.auth_security_sign_in()}
+            </a>
+          ) : null}
         </div>
       </AuthPage>
     );
@@ -1469,7 +1476,11 @@ function SecurityPageView({
           ) : null}
           {passwordReturnView}
           {renameUnknown ? <p role="status">{m.auth_security_passkey_rename_history()}</p> : null}
-          <ErrorAlert>{loadMessage}</ErrorAlert>
+          {targetReturn === 'unknown' ? (
+            <AuthNotice role="alert">{loadMessage}</AuthNotice>
+          ) : (
+            <ErrorAlert>{loadMessage}</ErrorAlert>
+          )}
           <ConnectedApplicationHistory
             history={consentHistory}
             priorUnknown={firstUnknownConsent.current}
@@ -1487,7 +1498,11 @@ function SecurityPageView({
           <Button type="button" variant="outline" onClick={() => retryLoad.current?.()}>
             {m.auth_inventory_reload()}
           </Button>
-          {!passwordReturnHistory ? <a href="/login">{m.auth_security_sign_in()}</a> : null}
+          {!passwordReturnHistory ? (
+            <a className={authLinkClass('default')} href="/login">
+              {m.auth_security_sign_in()}
+            </a>
+          ) : null}
         </div>
       </AuthPage>
     );
@@ -1845,11 +1860,24 @@ function SecurityPageView({
                         confirmLabel={
                           otherSessionsRequireStepUp
                             ? m.auth_security_other_sessions_step_up_action()
-                            : m.auth_security_other_sessions_confirm()
+                            : otherSessions.all
+                              ? m.auth_security_all_sessions()
+                              : m.auth_security_other_sessions_confirm()
                         }
                         confirm={() => void confirmOtherSessions(otherSessions)}
                         cancel={() => cancelOtherSessions(otherSessions)}
-                      />
+                      >
+                        <PrivateAccount
+                          accountId={accountId}
+                          email={
+                            identity.state.kind === 'ready' && identity.state.accountId === accountId
+                              ? identity.state.email
+                              : null
+                          }
+                          label={m.auth_account_identity_heading()}
+                          fallback={<bdi>{accountId}</bdi>}
+                        />
+                      </SecurityActionReview>
                     ) : null}
                     {otherSessions?.phase === 'dispatch' ? <p role="status">{m.auth_inventory_loading()}</p> : null}
                     {otherSessions?.phase === 'readback' ? (
@@ -1884,39 +1912,17 @@ function SecurityPageView({
                     ) : null}
                     <ItemGroup className="auth-inventory-rows" aria-label={m.auth_security_sessions_heading()}>
                       {orderedSessions.map((session) => {
-                        const { device, clientName, rawClientId } = sessionIdentity(session);
+                        const { device } = sessionIdentity(session);
                         return (
                           <Item key={session.id} render={<li />}>
                             <article className="flex w-full flex-col items-start gap-3.5 sm:flex-row sm:items-center">
                               <ItemContent className="min-w-0 w-full sm:w-auto">
-                                <ItemTitle className="line-clamp-none wrap-anywhere" id={`session-name-${session.id}`}>
-                                  <h3 className="flex flex-wrap items-center gap-2 text-base font-semibold">
-                                    <bdi className={rawClientId ? 'font-mono text-xs' : undefined}>{clientName}</bdi>
-                                    {session.current ? (
-                                      <Badge variant="secondary">{m.auth_security_this_device()}</Badge>
-                                    ) : null}
-                                  </h3>
-                                </ItemTitle>
-                                <ItemDescription className="line-clamp-none wrap-anywhere">
-                                  {historicalTarget('session', session.id) ? (
-                                    <span className="block">{m.auth_security_target_historical()}</span>
-                                  ) : null}
-                                  <bdi className="block text-foreground">{device}</bdi>
-                                  <span className="flex flex-wrap gap-x-4">
-                                    <span>
-                                      {m.auth_security_created_at()}{' '}
-                                      <time dateTime={session.created_at}>
-                                        {formatSecurityDate(session.created_at, locale)}
-                                      </time>
-                                    </span>
-                                    <span className="block">
-                                      {m.auth_security_expires_at()}{' '}
-                                      <time dateTime={session.expires_at}>
-                                        {formatSecurityDate(session.expires_at, locale)}
-                                      </time>
-                                    </span>
-                                  </span>
-                                </ItemDescription>
+                                <SessionSummary
+                                  session={session}
+                                  locale={locale}
+                                  id={`session-name-${session.id}`}
+                                  historical={historicalTarget('session', session.id)}
+                                />
                                 {session.device && page ? (
                                   <SecurityDeviceGrant
                                     key={page.viewer.session_id}
@@ -1978,36 +1984,57 @@ function SecurityPageView({
                       })}
                     </ItemGroup>
                     {page?.sessions.kind === 'ready' ? (
-                      <div className="flex flex-wrap items-center gap-2 border-t pt-4">
+                      <div
+                        hidden={otherSessions?.phase === 'review'}
+                        className="grid min-w-0 gap-4 border-t pt-4 [&[hidden]]:hidden"
+                      >
                         {orderedSessions.some((session) => !session.current) && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            aria-describedby={
-                              page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
-                            }
-                            disabled={
-                              operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
-                            }
-                            onClick={() => reviewOtherSessions()}
-                          >
-                            {m.auth_security_other_sessions_action()}
-                          </Button>
+                          <div className="grid min-w-0 gap-1 justify-items-start">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              aria-describedby={
+                                page.actions.revoke_other_sessions === 'allowed'
+                                  ? 'other-sessions-help'
+                                  : 'other-sessions-help other-sessions-advice'
+                              }
+                              disabled={
+                                operationBlocked ||
+                                page.sessions.truncated ||
+                                !canAct(page.actions.revoke_other_sessions)
+                              }
+                              onClick={() => reviewOtherSessions()}
+                            >
+                              {m.auth_security_other_sessions_action()}
+                            </Button>
+                            <p id="other-sessions-help" className="text-sm text-muted-foreground">
+                              {m.auth_security_other_sessions_consequence()}
+                            </p>
+                          </div>
                         )}
                         {((!initial && !securitySource) || securitySource?.revokeAll) && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            aria-describedby={
-                              page.actions.revoke_other_sessions === 'allowed' ? undefined : 'other-sessions-advice'
-                            }
-                            disabled={
-                              operationBlocked || page.sessions.truncated || !canAct(page.actions.revoke_other_sessions)
-                            }
-                            onClick={() => reviewOtherSessions(true)}
-                          >
-                            {m.auth_security_all_sessions()}
-                          </Button>
+                          <div className="grid min-w-0 gap-1 justify-items-start">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              aria-describedby={
+                                page.actions.revoke_other_sessions === 'allowed'
+                                  ? 'all-sessions-help'
+                                  : 'all-sessions-help other-sessions-advice'
+                              }
+                              disabled={
+                                operationBlocked ||
+                                page.sessions.truncated ||
+                                !canAct(page.actions.revoke_other_sessions)
+                              }
+                              onClick={() => reviewOtherSessions(true)}
+                            >
+                              {m.auth_security_all_sessions()}
+                            </Button>
+                            <p id="all-sessions-help" className="text-sm text-muted-foreground">
+                              {m.auth_security_all_sessions_help()}
+                            </p>
+                          </div>
                         )}
                         <AdviceHint id="other-sessions-advice" advice={page.actions.revoke_other_sessions} />
                       </div>

@@ -221,6 +221,105 @@ export function CollectionSubjectList({
   );
 }
 
+/** Preview the same move-after anchor that the draft and its save review will use. */
+function PagePositionEditor({
+  members,
+  index,
+  firstPage,
+  busy,
+  onMove,
+  onClose,
+}: {
+  members: readonly CollectionMember[];
+  index: number;
+  firstPage: boolean;
+  busy: boolean;
+  onMove: (after: string | null) => void;
+  onClose: () => void;
+}) {
+  const member = members[index]!;
+  const input = useRef<HTMLInputElement>(null);
+  const [position, setPosition] = useState(index + 1);
+  useLayoutEffect(() => {
+    input.current?.focus();
+    input.current?.select();
+  }, []);
+  const after = collectionPageMoveAnchor(members, member.id, position, firstPage);
+  const anchor = after ? members.find((row) => row.id === after) : undefined;
+  const preview =
+    after === null
+      ? m.collection_review_start()
+      : anchor
+        ? m.collection_review_after_anchor({
+            anchor: m.library_member_occurrence({
+              title: anchor.subject
+                ? pageText(libraryTitleValue(anchor.subject.label), getLocale()).text || m.subject_value_unlabelled()
+                : m.library_subject_unavailable(),
+              position: position - 1,
+            }),
+          })
+        : null;
+  return (
+    <form
+      method="post"
+      className="min-w-0 space-y-2 border-s-2 border-primary ps-3"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          onClose();
+        }
+      }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (busy || after === undefined) return;
+        onMove(after);
+        onClose();
+      }}
+    >
+      <Field className="min-w-0 gap-1">
+        <FieldLabel htmlFor={`position-${member.id}`}>
+          {m.rw_collections_position()} ({firstPage ? 1 : 2}–{members.length})
+        </FieldLabel>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Input
+            className="w-20 tabular-nums"
+            id={`position-${member.id}`}
+            ref={input}
+            type="number"
+            inputMode="numeric"
+            min={firstPage ? 1 : 2}
+            max={members.length}
+            required
+            defaultValue={index + 1}
+            onChange={(event) => setPosition(event.currentTarget.valueAsNumber)}
+            disabled={busy}
+          />
+          <Button
+            size="sm"
+            type="submit"
+            variant="outline"
+            className="ui-control-sm"
+            disabled={busy || after === undefined}
+          >
+            {m.rw_collections_move()}
+          </Button>
+          <Button size="sm" type="button" variant="ghost" className="ui-control-sm" onClick={onClose}>
+            {m.library_collection_cancel()}
+          </Button>
+        </div>
+      </Field>
+      <p role="status" className="text-sm wrap-anywhere">
+        {preview && (
+          <>
+            <span className="text-muted-foreground">{m.collection_choice_local_draft()} · </span>
+            {preview}
+          </>
+        )}
+      </p>
+    </form>
+  );
+}
+
 export function CollectionMemberList({
   members,
   editing,
@@ -270,14 +369,7 @@ export function CollectionMemberList({
   children?: ReactNode;
 }) {
   const [placement, setPlacement] = useState<{ id: string; opener: HTMLButtonElement }>();
-  const positionInput = useRef<HTMLInputElement>(null);
   const restore = useRef<HTMLButtonElement | null>(null);
-  useLayoutEffect(() => {
-    if (placement) {
-      positionInput.current?.focus();
-      positionInput.current?.select();
-    }
-  }, [placement]);
   useLayoutEffect(() => {
     if (!placement && restore.current) {
       const target = restore.current;
@@ -343,7 +435,10 @@ export function CollectionMemberList({
                     const from = members.findIndex((item) => item.id === movedId);
                     if (!movedId || from < 0 || movedId === member.id) return;
                     const placeAfter = collectionPageMoveAnchor(members, movedId, index + 1, firstPage);
-                    if (placeAfter !== undefined) onMove(movedId, placeAfter);
+                    if (placeAfter !== undefined) {
+                      setPlacement(undefined);
+                      onMove(movedId, placeAfter);
+                    }
                   }
                 : undefined
             }
@@ -427,51 +522,14 @@ export function CollectionMemberList({
             </div>
             {editing && placement?.id === member.id && movable ? (
               <ListRowControl className="col-span-full">
-                <form
-                  method="post"
-                  className="flex min-w-0 flex-wrap items-end gap-2 border-s-2 border-primary ps-3"
-                  onKeyDown={(event) => {
-                    if (event.key === 'Escape') {
-                      event.preventDefault();
-                      closePlacement();
-                    }
-                  }}
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    if (busy || !positionInput.current) return;
-                    const after = collectionPageMoveAnchor(
-                      members,
-                      member.id,
-                      positionInput.current.valueAsNumber,
-                      firstPage,
-                    );
-                    if (after !== undefined) onMove?.(member.id, after);
-                    closePlacement();
-                  }}
-                >
-                  <Field className="min-w-0 flex-1 basis-40 gap-1">
-                    <FieldLabel htmlFor={`position-${member.id}`}>
-                      {m.rw_collections_position()} ({firstPage ? 1 : 2}–{members.length})
-                    </FieldLabel>
-                    <Input
-                      id={`position-${member.id}`}
-                      ref={positionInput}
-                      type="number"
-                      inputMode="numeric"
-                      min={firstPage ? 1 : 2}
-                      max={members.length}
-                      required
-                      defaultValue={index + 1}
-                      disabled={busy}
-                    />
-                  </Field>
-                  <Button size="sm" type="submit" variant="outline" className="ui-control-sm" disabled={busy}>
-                    {m.rw_collections_move()}
-                  </Button>
-                </form>
-                {onBoundaryMove ? (
-                  <p className="mt-2 text-sm text-muted-foreground">{m.library_collection_boundary_help()}</p>
-                ) : null}
+                <PagePositionEditor
+                  members={members}
+                  index={index}
+                  firstPage={firstPage}
+                  busy={busy}
+                  onMove={(after) => onMove?.(member.id, after)}
+                  onClose={closePlacement}
+                />
               </ListRowControl>
             ) : null}
             {!editing && member.subject && member.note ? (

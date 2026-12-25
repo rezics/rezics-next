@@ -6,10 +6,9 @@ import {
 } from '@rezics/document/benchmarks';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { useSubjectLabels } from '../subject/public-labels';
-import { Identity, originName } from './evidence';
+import { Identity, originName, Summary } from './evidence';
 import { help, number, row, Select, Text } from './shared';
 
 export const defaults = { source: '', cost: '', time: '', efficient: false };
@@ -41,20 +40,12 @@ export function filterLabel({ source, cost, time, efficient }: Filters) {
     .join(' · ');
 }
 
-export function Summary({ item, total }: { item: BenchmarkRanking; total: number }) {
-  return (
-    <span className={help + ' flex flex-wrap gap-x-3 tabular-nums'}>
-      <span className={item.tasks < total ? 'font-medium text-foreground' : undefined}>
-        {m.benchmark_coverage()} {item.tasks} / {total}
-      </span>
-      <span>
-        {m.benchmark_samples()} {number(item.samples)}
-      </span>
-    </span>
-  );
-}
-
+export type RankingOrder = 'score' | 'durationMs' | 'costUsd' | 'tokensPerSecond' | 'tasks';
 type Props = {
+  page: number;
+  setPage: (page: number) => void;
+  sort: RankingOrder;
+  order: (sort: RankingOrder) => void;
   detail: BenchmarkDetail;
   filtered: BenchmarkRanking[];
   filters: Filters;
@@ -64,9 +55,19 @@ type Props = {
   inspect: (keys: string[], opener: HTMLButtonElement) => void;
 };
 
-export function Rankings({ detail, filtered, filters, change, selected, select, inspect }: Props) {
-  const [page, setPage] = useState(0);
-  const [sort, order] = useState<'score' | 'durationMs' | 'costUsd' | 'tokensPerSecond' | 'tasks'>('score');
+export function Rankings({
+  detail,
+  filtered,
+  filters,
+  change,
+  selected,
+  select,
+  inspect,
+  page,
+  setPage,
+  sort,
+  order,
+}: Props) {
   const { source, cost, time, efficient } = filters;
   const ascending = sort === 'durationMs' || sort === 'costUsd' || (sort === 'score' && detail.lowerIsBetter);
   const sorted = filtered.toSorted((a, b) => {

@@ -139,6 +139,8 @@ test('public Minecraft and novel overview widgets invoke the host and keep game 
       onMinecraftSignInChanged: () => () => {},
       startMinecraftPreparation: start,
       readMinecraftPreparation: async () => null,
+      readMinecraftLaunchProfiles: async () => ({ state: 'ready' }),
+      onLaunchReportChanged: () => () => {},
     });
     const render = (options: Host) => act(async () => root.render(composeGameSurfaces(base, options)[0]!.content));
     await render({ ...mc, running: true });

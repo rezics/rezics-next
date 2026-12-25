@@ -6,6 +6,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { editionDocumentDigest } from '../../../content-editions/edition-model';
 import { ownDraftStoryIds } from '../../../kernel/fake/own-drafts';
 import {
+  hostedDraftPointUpdate,
   hostedPublish,
   hostedRootAppend,
   sameHostedTarget,
@@ -54,12 +55,13 @@ const target = ({ documentId, revisionId, sha256 }: ManuscriptView): ManuscriptR
 });
 
 export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevision=' + id(72);
-type Scenario = 'many' | 'empty' | 'placed' | 'saved' | 'endings' | 'release' | 'published' | 'changed-outline';
+type Scenario = 'conflict' | 'many' | 'empty' | 'placed' | 'saved' | 'endings' | 'release' | 'published' | 'changed-outline';
 
 /** One original book, bounded pages and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
   let headRevisionId = id(72);
+  let concurrentEdit = scenario === 'conflict';
   let changed = scenario === 'changed-outline';
   const items: HostedOutlineWindowPage['items'] = [];
   const versions = new Map<string, ManuscriptView[]>();
@@ -125,6 +127,15 @@ async function manuscriptResponses(scenario: Scenario) {
       position: 1,
       title: chapter.title,
       target: target(versions.get(id(73))![0]!),
+    });
+  }
+
+  if (scenario === 'conflict') {
+    await save(id(76), {
+      title: chapter.title,
+      body: fromPlainText('At high tide the ferry runs twice an hour.', 'blocks'),
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [],
     });
   }
 
@@ -219,6 +230,21 @@ async function manuscriptResponses(scenario: Scenario) {
         return stale();
       return release(body.occurrenceIds);
     }
+    if (method === 'POST' && pathname === `${catalogue}:updateDraftPoint`) {
+      const { expectedRevisionId, occurrenceId, title, target } = v.parse(hostedDraftPointUpdate, await request.json());
+      const index = items.findIndex((item) => item.occurrenceId === occurrenceId);
+      const item = items[index];
+      if (
+        expectedRevisionId !== headRevisionId ||
+        !item || item.kind !== 'chapter' || item.availability !== 'available' ||
+        !target || !('documentId' in target) || !('documentId' in item.target) ||
+        item.target.documentId !== target.documentId ||
+        !versions.get(target.documentId)?.some((view) => sameHostedTarget(view, target))
+      ) return stale();
+      items[index] = { ...item, target, title };
+      headRevisionId = id(++sequence);
+      return Response.json({ catalogueId, revisionId: headRevisionId });
+    }
     if (method === 'POST' && pathname === `${catalogue}:appendRootChapter`) {
       const body = v.parse(hostedRootAppend, await request.json());
       if (changed) {
@@ -276,6 +302,16 @@ async function manuscriptResponses(scenario: Scenario) {
         );
       }
       if (method === 'PUT') {
+        if (concurrentEdit && documentId === id(73)) {
+          concurrentEdit = false;
+          await save(documentId, {
+            title: head.title,
+            body: fromPlainText(chapter.text + ' One ticket was dated tomorrow.', 'blocks'),
+            licence: head.licence,
+            subjectIds: head.subjectIds,
+          });
+          return stale();
+        }
         if (headers.get('if-match') !== JSON.stringify(head.revisionId) || head.visibility === 'published')
           return stale();
         return save(documentId, v.parse(manuscriptInput, await request.json()));

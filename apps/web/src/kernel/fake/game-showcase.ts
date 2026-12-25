@@ -1,3 +1,4 @@
+import type { RevisePostInput, StartThreadInput } from '../../threads/post-writes';
 import { subjectReactionKinds } from '../../features/pages/reaction-page-admission';
 import {
   PAGE_GLOBAL_CONTEXT,
@@ -42,10 +43,12 @@ import {
   bookFixtureSort,
   workThreadReadingPage,
   assignHarbourThemes,
+  assignReviewTags,
+  reviewConcepts,
   showcaseThreadPage,
   withBookReviewAuthor,
 } from './book-review-fixtures';
-import { GLOBAL, QUESTION, ratingsFixtures } from './ratings';
+import { GLOBAL, QUESTION, ratingsFixtures, reviewQuestions } from './ratings';
 import { storyAccountId } from './identities';
 import collectionRecording from '../recorded/library-collection.json';
 
@@ -62,6 +65,11 @@ export type GameShowcaseState =
 let scenario: GameShowcaseState = 'rich';
 const failures = new Set<string>();
 const entries = new Map<string, { state: string; revision: number }>();
+let publishedReview: ReturnType<typeof communityThread> | undefined;
+let publishedTags: string[] = [];
+let reviewRevision = 0;
+let gameVisit = false;
+const voteKey = (subject: string, question: string) => subject + '/' + question;
 const votes = new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>();
 type SubjectReaction = (typeof subjectReactionKinds)[number];
 const reactions = new Map<string, SubjectReaction>();
@@ -82,10 +90,14 @@ export function selectGameShowcase(state: GameShowcaseState = 'rich') {
   failures.clear();
   entries.clear();
   votes.clear();
+  publishedReview = undefined;
+  publishedTags = [];
+  reviewRevision = 0;
   reactions.clear();
   if (state !== 'sparse') {
     entries.set(game.id, { state: gameEntryState(1), revision: 1 });
-    votes.set(game.id, { units: 17, audience: 'private', revision: 1 });
+    votes.set(voteKey(game.id, reviewQuestions[1].id), { units: 13, audience: 'private', revision: 2 });
+    votes.set(voteKey(game.id, QUESTION), { units: 17, audience: 'private', revision: 1 });
   }
 }
 let fixturePreferences: 'blur' | 'show' | undefined;
@@ -93,7 +105,9 @@ let fixturePreferences: 'blur' | 'show' | undefined;
 export function prepareGameShowcase(state: GameShowcaseState, suitability?: 'blur' | 'show') {
   selectGameShowcase(state);
   fixturePreferences = suitability;
+  gameVisit = true;
   return () => {
+    gameVisit = false;
     fixturePreferences = undefined;
     selectGameShowcase();
   };
@@ -299,6 +313,7 @@ function threadWindow(
   includeTotal = true,
   sort?: SubjectThreadSort,
 ) {
+  const added = kind === 'review' && id === game.id ? publishedReview : undefined;
   return showcaseThreadPage({
     subject: { id, label: gameSubjectMap.get(id)!.labels.en! },
     kind,
@@ -307,7 +322,13 @@ function threadWindow(
     limit,
     cursor,
     prefix: `game:${node}`,
-    population: { length: threadCount(kind, id), at: (index) => threadAt(kind, id, member, index) },
+    population: {
+      length: threadCount(kind, id) + Number(!!added),
+      at: (index) => {
+        if (added && index === 0) return added;
+        return threadAt(kind, id, member, added ? index - 1 : index);
+      },
+    },
     reviewQuery,
     sort,
     includeTotal,
@@ -483,19 +504,20 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
   const id = match?.[1];
   if (!isGameShowcase(id)) return;
   if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
+  const key = voteKey(id, match![2]!);
   if (request.method === 'PUT') {
     const { units, audience } = (await request.json()) as { units: number; audience?: 'public' | 'private' };
-    votes.set(id, {
+    votes.set(key, {
       units,
-      audience: audience ?? votes.get(id)?.audience ?? 'private',
-      revision: (votes.get(id)?.revision ?? 0) + 1,
+      audience: audience ?? votes.get(key)?.audience ?? 'private',
+      revision: (votes.get(key)?.revision ?? 0) + 1,
     });
   } else if (request.method === 'DELETE') {
-    votes.delete(id);
+    votes.delete(key);
     return { status: 204 };
   }
-  return votes.has(id)
-    ? { status: 200, ...votes.get(id)!, at: '2026-11-10T12:00:00.000Z' }
+  return votes.has(key)
+    ? { status: 200, ...votes.get(key)!, at: '2026-11-10T12:00:00.000Z' }
     : { status: 404, code: 'not_found' };
 };
 // This release has Reviews and no catalogue introduction property.
@@ -504,7 +526,94 @@ const releaseDiscussion = threadAt('discussion', releaseId, false, 0);
 const releasePost = releaseDiscussion.firstPost;
 const releaseReview = threadAt('review', releaseId, false, 0).firstPost;
 
+// One simulated publication per signed-in Harbour Lights visit. Store only the submitted
+// snapshots, so later private vote edits cannot change the score in a published review.
+const publishGameReview: NonNullable<FakeRoute['story']> = async ({ request }) => {
+  if (!gameVisit || !request.headers.has('authorization')) return;
+  const input = (await request.json()) as StartThreadInput;
+  if (input.kind !== 'review' || input.subjectId !== game.id || input.placeId !== GLOBAL) return;
+  if (publishedReview) return { status: 409, existingThreadId: publishedReview.id };
+  const citations = input.voteCitations ?? (input.voteCitation ? [input.voteCitation] : []);
+  for (const citation of citations) {
+    const vote = votes.get(voteKey(game.id, citation.questionId));
+    if (!vote || vote.units !== citation.units || vote.revision !== citation.revision)
+      return { status: 409, code: 'conflict' };
+  }
+  const base = communityThread('review', false, { id: game.id, label: gameSummary(game.id, 'en').label.value });
+  const id = gameId(gameThreadBase(game.id, 'review') + threadCount('review', game.id));
+  const createdAt = new Date().toISOString();
+  const authorId = storyAccountId();
+  publishedReview = {
+    ...base,
+    id,
+    title: input.title,
+    authorId,
+    createdAt,
+    licence: 'LicenseRef-rezics-terms',
+    reactions: {},
+    viewerReaction: null,
+    firstPost: {
+      ...base.firstPost,
+      id: gameId(990001),
+      revisionId: gameId(990002),
+      threadId: id,
+      authorId,
+      createdAt,
+      licence: 'LicenseRef-rezics-terms',
+      body: input.body,
+      voteCitation: citations[0] ?? null,
+      voteCitations: citations,
+    },
+  };
+  publishedTags = input.reviewTagIds ?? [];
+  assignReviewTags(publishedReview, publishedTags);
+  return { status: 201, thread: publishedReview };
+};
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects:suggest',
+    story: ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      if (!gameVisit || query.get('filter') !== JSON.stringify({ type: { in: ['skos:Concept'] } })) return;
+      const text = query.get('q')?.trim().toLowerCase();
+      const subjects = reviewConcepts
+        .filter(({ name }) => text && name.toLowerCase().includes(text))
+        .map(({ id, name }) => ({ id, type: 'skos:Concept', labels: { en: name }, summary: null }));
+      return { status: 200, subjects, as_of: '2026-11-10T12:00:00.000Z' };
+    },
+  },
+  {
+    method: 'POST',
+    path: `/v1/posts/${gameId(990001)}/revisions`,
+    story: async ({ request }) => {
+      if (!publishedReview || !request.headers.has('authorization') || publishedReview.authorId !== storyAccountId())
+        return;
+      const previous = publishedReview.firstPost;
+      if (request.headers.get('if-match') !== JSON.stringify(previous.revisionId)) return { status: 412 };
+      const input = (await request.json()) as RevisePostInput;
+      const post = {
+        ...previous,
+        body: input.body,
+        revisionId: gameId(990002 + ++reviewRevision),
+        revisedAt: new Date().toISOString(),
+        ...(input.voteCitations
+          ? { voteCitation: input.voteCitations[0] ?? null, voteCitations: input.voteCitations }
+          : {}),
+      };
+      publishedReview = { ...publishedReview, title: input.title ?? publishedReview.title, firstPost: post };
+      publishedTags = input.reviewTagIds ?? publishedTags;
+      assignReviewTags(publishedReview, publishedTags);
+      return { status: 200, post };
+    },
+  },
+  { method: 'POST', path: '/v1/threads', story: publishGameReview },
+  {
+    method: 'GET',
+    path: '/v1/rating-questions',
+    story: () => (gameVisit ? { status: 200, ratingQuestions: reviewQuestions.slice(0, 2), next: null } : undefined),
+  },
   {
     method: 'GET',
     path: `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/review-summaries/${releaseId}`,
@@ -821,12 +930,20 @@ export const routes: FakeRoute[] = [
       const owner = gameId(Math.floor(ordinal / 50000));
       const kind = ordinal % 50000 < 25000 ? 'review' : 'discussion';
       const index = ordinal % 25000;
-      if (ordinal < 0 || index >= threadCount(kind, owner) || gameId(ordinal + 1000000) !== address) return;
-      const thread = threadAt(kind, owner, member, index);
+      const published = publishedReview?.id === address ? publishedReview : undefined;
+      if (!published && (ordinal < 0 || index >= threadCount(kind, owner) || gameId(ordinal + 1000000) !== address))
+        return;
+      const thread = published ?? threadAt(kind, owner, member, index);
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
       const page = workThreadReadingPage(thread, gameSummary(thread.subjectIds[0]!, language(request)));
       if (member) {
+        if (published?.authorId === storyAccountId() && page.reviewContext) {
+          page.reviewContext.themes = {
+            author: reviewConcepts.filter(({ id }) => publishedTags.includes(id)),
+            automatic: [],
+          };
+        }
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };
         page.currentness.watch = 'unavailable';

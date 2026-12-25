@@ -127,6 +127,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     readTasks: async () => ({ revision: 0, persistent: true, tasks: [] }),
     readMinecraftPreparationActivity: async () => [],
     readMinecraftPreparation: async () => null,
+    readMinecraftLaunchProfiles: async () => ({ state: 'ready' }),
     minecraftAccounts: async () => ({ activeId: null, profiles: [], persistent: false }),
     readMinecraftSignIn: async () => ({ state: 'idle' }),
     listMinecraftWorlds: async () => [],

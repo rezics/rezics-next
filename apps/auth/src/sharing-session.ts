@@ -16,8 +16,15 @@ import type { ConsentReviewOperation } from './security-inventory';
 
 type Position = (string | undefined)[];
 const first: Position = [undefined];
-type Ready = SharingPage & { kind: 'ready'; position: Position; updated: boolean };
-type View = Ready | { kind: 'loading' | 'stale' | 'unconfirmed' | 'signedOut' | 'denied' | 'unavailable' };
+type Ready = SharingPage & {
+  kind: 'ready';
+  position: Position;
+  updated: Pick<SharingGrant, 'client_id' | 'name'> | null;
+};
+type View =
+  | Ready
+  | { kind: 'unavailable'; acknowledged: boolean }
+  | { kind: 'loading' | 'stale' | 'unconfirmed' | 'signedOut' | 'denied' };
 const loading = { kind: 'loading' } as const;
 
 export function useSharing(
@@ -28,6 +35,9 @@ export function useSharing(
   const client_id = target?.client_id;
   const account_id = target?.account_id;
   const [view, setView] = useState<View>(loading);
+  // The selected-app flow already records its own history in Security.
+  const [uncertain, setUncertain] = useState(false);
+  const sending = useRef(false);
   const [review, setReview] = useState<SharingChange | null>(null);
   const accepted = useRef<Ready | null>(null);
   const active = useRef<AbortController | null>(null);
@@ -40,15 +50,21 @@ export function useSharing(
       if (!visible.current || active.current || (operation && !operation.isCurrent())) return;
       const controller = new AbortController();
       active.current = controller;
+      const changed = change
+        ? accepted.current?.grants.find((grant) => grant.client_id === change.client_id)
+        : undefined;
       accepted.current = null;
       initiator.current = manual ? document.activeElement : null;
       setView(loading);
       setReview(null);
       const signal = operation?.signal ? AbortSignal.any([controller.signal, operation.signal]) : controller.signal;
       if (change) {
+        sending.current = client_id === undefined;
         operation?.record('dispatched');
         const result = await stopSharing(transport, signal, change).catch(() => 'unconfirmed' as const);
         if (active.current !== controller || signal.aborted) return;
+        sending.current = false;
+        if (client_id === undefined && result !== 'confirmed') setUncertain(true);
         // A viewer change during the final session check can follow a committed write.
         operation?.record(result === 'confirmed' ? 'acknowledged' : 'unknown');
         if (result !== 'confirmed') {
@@ -67,11 +83,16 @@ export function useSharing(
       if (active.current !== controller || signal.aborted) return;
       active.current = null;
       if (typeof page === 'string') {
-        setView({ kind: page });
+        setView(page === 'unavailable' ? { kind: page, acknowledged: !!change } : { kind: page });
       } else if (account && account !== page.account_id) {
         setView({ kind: 'stale' });
       } else {
-        const ready: Ready = { ...page, kind: 'ready', position, updated: !!change };
+        const ready: Ready = {
+          ...page,
+          kind: 'ready',
+          position,
+          updated: changed ? { client_id: changed.client_id, name: changed.name } : null,
+        };
         accepted.current = ready;
         setView(ready);
       }
@@ -93,14 +114,17 @@ export function useSharing(
     }
     function retire() {
       visible.current = false;
+      sending.current = false;
       accepted.current = null;
       initiator.current = null;
       active.current?.abort();
       active.current = null;
     }
     function hide() {
+      const interrupted = sending.current;
       retire();
       flushSync(() => {
+        if (interrupted) setUncertain(true);
         setView(loading);
         setReview(null);
       });
@@ -138,6 +162,11 @@ export function useSharing(
   const after = view.kind === 'ready' ? view.next : null;
   return {
     view,
+    uncertain,
+    dismiss() {
+      setUncertain(false);
+      heading.current?.focus();
+    },
     heading,
     review,
     select,

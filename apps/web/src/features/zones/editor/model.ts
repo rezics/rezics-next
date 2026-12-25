@@ -92,7 +92,7 @@ export type EditorState = {
   violations: CompositionViolation[];
   conflict?: Loaded | undefined;
   preview?: Preview | { kind: 'changed' } | undefined;
-  notice?: 'saved' | 'published' | undefined;
+  notice?: 'saved' | 'published' | 'refreshed' | undefined;
   generation: number;
 };
 
@@ -207,8 +207,20 @@ export class ZoneEditorSession {
       if (!this.current()) return;
       const loaded = await this.transport.load();
       if (!this.current() || !this.matchesOwner(loaded)) return;
-      if (this.state.draft) {
-        this.update({ conflict: loaded, busy: false });
+      if (
+        !this.state.conflict &&
+        loaded.resource.kind === 'ready' &&
+        loaded.resource.value.zone.revision === this.state.saved?.zone.revision
+      ) {
+        this.update({
+          loaded,
+          saved: loaded.resource.value,
+          preview: this.state.preview?.kind === 'changed' ? this.state.preview : undefined,
+          busy: false,
+          notice: 'refreshed',
+        });
+      } else if (this.state.draft) {
+        this.update({ conflict: loaded, busy: false, notice: undefined, preview: undefined });
       } else this.accept(loaded);
     } catch {
       if (!this.current()) return;

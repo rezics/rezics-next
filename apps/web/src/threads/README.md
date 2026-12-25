@@ -33,8 +33,9 @@ preserves the original hydration and editing assertions while preventing timed-o
 The reading page offers a rating and a direct link to the dedicated review composer. The link preserves
 the current work, publication place and return region. Guests authenticate with that composer as their
 destination. The composer reads fresh publication advice before showing the work and editor. Authors can
-change from Global to a joined Realm or back. Keep the current place beside Publish while the heading
-is out of view. Disable publication while choosing. Check the selected place before leaving and let
+change from Global to a joined Realm or back. Keep the current place and any selected ratings beside Publish
+while the heading is out of view. Leave private answers out of that reminder until explicitly selected.
+Disable publication while choosing. Check the selected place before leaving and let
 the writer retry or stay with their writing on refusal.
 
 With writing present, offer a one-time browser copy for the new place before guarded navigation.
@@ -216,6 +217,12 @@ the jump without a count. Opening Reply addresses the opening post. Join the con
 the page draft. A confirmed vote stays in its target's queue until a new page takes ownership. It leaves
 the conversation activity observation and unrelated reader actions current.
 
+A signed-in reader can receive a public discussion even after the private read settles. Keep the public text
+readable. Distinguish a confirmed refusal from missing reply advice and from a moderator lock. Offer one
+discussion refresh beside the reply count when the page or account advice is missing. Keep a previously
+admitted editor mounted through a recheck, with its existing draft and command safeguards. A new visit
+needs current reply advice before offering an editor. Membership alone never authorizes a reply.
+
 Global, Realm and Subject discussion rows offer Save and Watch from the current reading window. The
 first personal read belongs to opening the corresponding control. Save opens the same collection picker
 on a card, in Discussion controls and on each available post. An open discussion uses one batched read
@@ -253,6 +260,13 @@ Opening a row carries its locale, publication place, order, filters and opaque c
 return. The breadcrumb focuses the returning thread link or the results if that row disappeared. An expired
 cursor offers a restart with the same criteria. Copy and Share omit return operands. Reply links keep the
 exact post locator. A matching Subject or Realm home return still belongs to its own source.
+
+When the conversation opens its Realm directly, **Back to conversation** on that Home visit
+pops back to the original entry, including an exact reply. Both the breadcrumb and community summary
+use the router. Only a completed same-tab departure in the current browser session can supply the
+return, including a Realm ID that resolves to its public address. The Realm URL carries no post,
+profile or discussion coordinates. Separate windows, direct visits and other accounts get no inferred
+origin. **Write a reply** checks the current discussion independently of membership.
 
 Read the opening before the accepted answer preview. The preview links to the selected revision even when the
 reply is on another page. Only a matching readable post and revision get the local jump and marker. First and

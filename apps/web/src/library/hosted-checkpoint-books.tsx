@@ -10,37 +10,24 @@ import {
   type MouseEvent,
   type Ref,
 } from 'react';
-import { useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { useRouter, type AnyRouter } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { languageName } from '../subject/language';
 import { useLibraryApplication, useSession } from './application';
+import { rememberSavedChapter, savedChapterOrigin } from './hosted-checkpoint-return';
 import { SectionHeading } from './section-heading';
 import { readLibraryHostedCheckpoints } from './hosted-checkpoint-read';
 import { hostedCheckpointHref, type HostedCheckpointHref, type HostedCheckpointRead } from './hosted-checkpoint-source';
-import {
-  HostedCheckpointWindow,
-  type HostedCheckpointWindowSnapshot,
-  type CheckpointReturnPage,
-} from './hosted-checkpoint-window';
+import { HostedCheckpointWindow, type HostedCheckpointWindowSnapshot } from './hosted-checkpoint-window';
 
 const read: HostedCheckpointRead = (data, signal) => readLibraryHostedCheckpoints({ data, signal });
 const readPreview: HostedCheckpointRead = (data, signal) =>
   readLibraryHostedCheckpoints({ data: { ...data, preview: true }, signal });
 type Props = { locale: Locale; bookHref: HostedCheckpointHref; preview?: boolean };
-
-/** One Back destination per router. The actual chapters and labels must be admitted again. */
-const returns = new WeakMap<
-  AnyRouter,
-  {
-    key: string;
-    page: CheckpointReturnPage;
-    current: (client: QueryClient, locale: Locale, subject: string | null) => boolean;
-  }
->();
 
 /** Mounted alongside Entry progress, with no shared address or cursor state. */
 export function HostedCheckpointBooks(props: Props) {
@@ -77,23 +64,20 @@ function CurrentHostedCheckpointBooks(props: Props) {
   const snapshot = useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getServerSnapshot);
   const list = useRef<HTMLUListElement>(null);
   useLayoutEffect(() => {
-    const previous = returns.get(router);
-    const matches =
-      previous &&
-      previous.key === router.history.location.state.__TSR_key &&
-      previous.current(client, locale, observer.read().subject);
-    return controller.start(matches ? previous.page : undefined);
+    const previous = savedChapterOrigin(router);
+    const page = previous && previous.current(client, locale, observer.read().subject) ? previous.page : undefined;
+    return controller.start(page);
   }, [controller, router, client, locale, observer]);
   useLayoutEffect(() => {
     if (snapshot.busy) return;
-    const previous = returns.get(router);
-    if (!previous || previous.key !== router.history.location.state.__TSR_key) return;
+    const previous = savedChapterOrigin(router);
+    if (!previous) return;
     if (snapshot !== controller.getSnapshot()) return;
     const rows = list.current;
     const owner = observer.read().subject;
     const page = controller.returnPage(snapshot);
     if (!rows || !owner || !previous.current(client, locale, owner) || !page) {
-      returns.delete(router);
+      previous.retire();
       return;
     }
     // Forward and Back can revisit the same entry. Keep its latest cursor, never a chapter address.
@@ -138,23 +122,22 @@ function CurrentHostedCheckpointBooks(props: Props) {
         const owner = observer.read();
         const page = controller.returnPage(snapshot);
         const key = router.history.location.state.__TSR_key;
+        const subjectId = link.dataset.historyReturnKey;
         if (
           key &&
+          subjectId &&
           page &&
           owner.subject &&
           rememberHistoryReturnFocus(router, 'saved-chapters', event, owner.subject)
         ) {
           const { identity, subject } = owner;
-          const origin = router.history.location.href;
-          returns.set(router, {
+          rememberSavedChapter(router, href, {
             key,
             page,
+            subjectId,
+            preview: !!preview,
             current: (cache, language, viewer) =>
-              cache === client &&
-              locale === language &&
-              viewer === subject &&
-              router.history.location.href === origin &&
-              observer.read().identity === identity,
+              cache === client && locale === language && viewer === subject && observer.read().identity === identity,
           });
         }
         // Keep the document. The reader loader still opens the pinned chapter under the current session.

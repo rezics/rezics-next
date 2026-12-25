@@ -1,4 +1,4 @@
-import { fromPlainText, serializeDocument } from '@rezics/document';
+import { fromPlainText, normalizeDocument, serializeDocument } from '@rezics/document';
 import type { KnowledgePublicDocument, KnowledgeReadRequest, KnowledgeReadState } from '../../../knowledge/public-read';
 
 /** Constructed Knowledge reader examples; not native public_read recordings. */
@@ -29,7 +29,20 @@ export const knowledgeExactRequest: KnowledgeReadRequest = {
 };
 
 export function knowledgeBody(text = knowledgePublicationText) {
-  return fromPlainText(text);
+  if (text !== knowledgePublicationText) return fromPlainText(text);
+  // A published revision must have the same canonical bytes across reads and independent browser visits.
+  return normalizeDocument({
+    version: 'rezics-document-v1',
+    profile: 'text',
+    doc: {
+      type: 'doc',
+      content: [{
+        type: 'paragraph',
+        attrs: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000071' },
+        content: [{ type: 'text', text }],
+      }],
+    },
+  });
 }
 
 export function knowledgeCanonicalBytes(text = knowledgePublicationText) {

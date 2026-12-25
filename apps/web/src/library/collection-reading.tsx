@@ -504,12 +504,14 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
             <CollectionMemberFinder
               reading
               key={JSON.stringify([pageKey, layout, order, hideFinished, pageType, locale])}
+              listPresentations={listPresentations}
+              comparisonDefinitions={comparisonDefinitions}
               items={positions.map((index) => {
                 const member = members[index]!;
                 return {
                   position: index + 1,
                   title: titleAt(index),
-                  note: member.subject ? member.note : null,
+                  member,
                 };
               })}
               target={(index) =>

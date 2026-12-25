@@ -1,3 +1,4 @@
+import { documentTextOutsideSpoilers } from '@rezics/document';
 import { readingHref } from '../conversations/addresses';
 import { locales } from '../paraglide/runtime.js';
 import { knowledgeExactHref, knowledgeId, parseKnowledgeExactCitation } from './public-read';
@@ -87,16 +88,21 @@ export async function inspectPastedReference(
         return { state: 'ready', target, turn: result } as const;
       return { state: 'unavailable' } as const;
     }
+    if (result.state !== 'ready') return { state: 'unavailable' } as const;
+    const block = target.blockId === undefined ? null : referenceBlock(result.body, target.blockId);
     if (
-      result.state === 'ready' &&
       result.documentId === target.documentId &&
       result.revisionId === target.revisionId &&
       result.sha256 === target.sha256 &&
-      (target.blockId === undefined || referenceBlock(result.body, target.blockId)) &&
+      (target.blockId === undefined || block) &&
       (publicationId === undefined ||
         (result.mediaSelection?.representation === 'public' && result.mediaSelection.publicationId === publicationId))
-    )
-      return { state: 'ready', target, title: result.title } as const;
+    ) {
+      const excerpt = block && ['paragraph', 'heading', 'codeBlock'].includes(block.type)
+        ? documentTextOutsideSpoilers({ ...result.body, doc: { type: 'doc', content: [block] } }).join(' … ')
+        : '';
+      return { state: 'ready', target, title: result.title, ...(excerpt ? { excerpt } : {}) } as const;
+    }
   } catch {
     // A failed public read cannot authorize a different revision or a private lookup.
   }

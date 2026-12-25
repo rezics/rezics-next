@@ -23,7 +23,8 @@ export function CreatorSalesReview(props: Props) {
 function ReviewPage({ sales, locale, reading }: Props) {
   const review = useMemo(() => prepareReceivedPageReview(sales), [sales]);
   const [criteria, setCriteria] = useState(initialReviewCriteria);
-  const visible = useMemo(() => reviewReceivedSales(review, criteria), [review, criteria]);
+  const label = m.creator_sales_reference();
+  const visible = useMemo(() => reviewReceivedSales(review, criteria, label), [review, criteria, label]);
   const visibleIds = useMemo(() => new Set(visible.map((sale) => sale.orderId)), [visible]);
   const reveal = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -44,7 +45,9 @@ function ReviewPage({ sales, locale, reading }: Props) {
           if (reading.sourceIsCurrent()) setCriteria(next);
         }}
         reset={() => {
-          if (reading.sourceIsCurrent()) setCriteria(initialReviewCriteria);
+          if (!reading.sourceIsCurrent()) return;
+          setCriteria(initialReviewCriteria);
+          document.getElementById('creator-sales-review-heading')?.focus();
         }}
       />
       <CreatorSalesComparisonSelection reading={reading} visibleIds={visibleIds} />

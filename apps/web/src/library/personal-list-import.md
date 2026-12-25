@@ -96,7 +96,9 @@ The generated declarations include state, Progress and score review branches; st
 state branch and require state review IDs. Score commands retain their separate score review IDs and exact target,
 question revision, selection and consent. Neither review authorizes the other effect. A new explicit match refreshes
 the retained native page before score consent, so the target and its counted vote come from the same current native
-observation. A failed refresh retries the read and retains the acknowledged review.
+observation. A failed refresh retries the read and retains the acknowledged review. A conditional question
+alone does not imply a vote read. Show source evidence independently and offer voting only for a matching
+target with a usable question and current vote observation. A set vote can be cleared even with no valid source score.
 
 Decision: derive score-only aliases from generated fields; source replacement immediately retires private review
 authority even if deletion fails, and a credential change permanently retires its visit. Replacement retains only the
@@ -111,6 +113,9 @@ that exact cleanup retry; no current read infers deletion. Acknowledgement conti
 replacement once. Editing its file or format withdraws that pending preview, including while cleanup is in flight;
 discard withdraws it without changing the original cleanup intent. Acknowledged apply receipts survive cleanup,
 which never rolls back Library or score effects. Recovery actions wrap and own focus when review retires.
+Name the provider on the removal step. A missing upload is not an acknowledgement or an invitation to start
+a new preview. Library browsing failures describe the independent page read and preserve its last visible page.
+
 Design sources: this owner; each provider's controller preview/discard/retry paths, contract, port, native lifecycle
 adapter, upload/page components, cost ledger and focused tests. Source-only delivery leaves runtime acceptance to
 the verifier.

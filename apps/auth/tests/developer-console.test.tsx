@@ -251,6 +251,9 @@ test('withdrawing a directory entry confirms only the original published client 
       }}
     />,
   );
+  expect(isDeveloperInventory({ account_id: 'owner', apps: [{ ...published, app_id: 'invalid' }] })).toBe(false);
+  const detail = () => host.querySelector('a[href^="/apps?app_id="]');
+  expect(detail()?.getAttribute('href')).toBe('/apps?app_id=' + client.app_id);
   await click(messages.unlist);
   expect(calls).toEqual([{ action: 'list' }]);
   expect(text()).toContain(messages.unlistNotice);
@@ -260,6 +263,7 @@ test('withdrawing a directory entry confirms only the original published client 
   expect(text()).toContain(messages.notListed);
   expect(text()).toContain(messages.saved);
   expect(text()).not.toContain(messages.unlist);
+  expect(detail()).toBeNull();
 
   const before = { account_id: 'owner', apps: [published] };
   const change = { action: 'unlist', client_id: client.client_id } as const;

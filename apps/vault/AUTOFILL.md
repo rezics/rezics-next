@@ -147,6 +147,13 @@ password changes in Vault. The website path, username, notes, files and authenti
 with that login. Use **Edit login** for other changes or **Add login for this site** for a
 separate account.
 
+To sign in on the same page, choose **Review updated login**. Check the account and
+choose **Fill login**. When several logins match, you can also return to this account
+after **Done** or after saving other edits. Use **Back** to choose another account.
+If names match, compare the Item ID and Vault ID with **Logins**. You can search by
+username and the first eight characters of either ID. If the request ended, reopen
+Vault from the sign-in page.
+
 If you chose the wrong personal login or the site rejected the change, use **Review undo**
 on the save result. Check the account and choose **Restore password**. From **Update password**,
 **Use previous version** also offers the immediate predecessor while the new password field is empty.
@@ -186,8 +193,11 @@ If a website request is already open for that address, use its controls at the t
 
 The choice applies to all accounts on that exact origin across your vaults. You can change your
 local preference even for a read-only login. This leaves shared items and other members’ settings
-unchanged. Blocking ends any pending sign-up shortcut. Allowing again gives you ordinary login
-choices without reviving the previous sign-up review.
+unchanged. Blocking closes site reviews and discards unsaved site edits. A saved change stays
+in **Logins**. Allowing again gives you ordinary login choices. Choose the account again
+before filling. If another window made several changes while this one was paused, Vault
+may close a site review or discard an unsaved site edit even for a different address.
+Manual item edits stay open.
 
 To block a site with no saved login, under **Settings → Blocked sites**, enter a host
 or HTTPS address and choose **Review site**. Check the exact HTTPS origin, including any
@@ -196,8 +206,9 @@ A bare host here means HTTPS. Stored logins still require an explicit HTTPS addr
 Search longer lists by host or port. Paste an HTTPS page address to find just its origin.
 
 Choose **Allow logins** on the blocked panel or open **Settings → Blocked sites** in Vault to
-remove an exception without visiting the website. Allowing a site never fills it. Choose an
-account and confirm each fill separately.
+remove an exception without visiting the website. Review the profile and address, then
+confirm **Allow logins**. Allowing a site never fills it. Choose an account and confirm
+each fill separately.
 
 Only explicitly blocked origins enter the encrypted list for this local profile on this device.
 The list stays out of sync and portable backups. Forgetting the profile removes its preferences.

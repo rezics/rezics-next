@@ -170,6 +170,8 @@ test('Creator statement lines use the shared item surface while retaining every 
       sources.push(dialog.cloneNode(true) as HTMLElement);
       expect(dialog.querySelector('a')?.getAttribute('href')).toBe(`/en/offers/${line.offerId}`);
       expect(field(dialog, m.statements_recording_month()).textContent).toBe('October 2026');
+      expect(field(row, m.statements_recorded_rate()).textContent).toBe(index === 0 ? '90.01%' : '90%');
+      expect(field(row, m.statements_order_source()).querySelector('code[hidden]')?.textContent).toBe(line.orderId);
       expect(field(dialog, m.statements_royalty_basis()).textContent).toBe(index === 0 ? '9,001' : '9,000');
       expect(field(dialog, m.statements_created()).querySelector('time')?.dateTime).toBe(line.created);
       expect(field(row, m.statements_recorded()).querySelector('time')?.dateTime).toBe(line.recordedAt);
@@ -182,7 +184,9 @@ test('Creator statement lines use the shared item surface while retaining every 
         [m.statements_order_source(), line.orderId],
         [m.statements_offer_source(), line.offerId],
       ]) {
-        expect(field(dialog, label!).textContent).toBe(value!);
+        expect([...field(dialog, label!).querySelectorAll('code')].some((code) => code.textContent === value)).toBe(
+          true,
+        );
         expect(field(dialog, label!).closest('[role="dialog"]')).not.toBeNull();
       }
       await act(async () => within(dialog).getByRole('button', { name: m.post_sections_close() }).click());
@@ -249,7 +253,10 @@ test('Creator statement source and bounded first-page next refresh and from navi
     ]);
     expect(host.textContent).not.toContain(cursor);
     expect(host.textContent).not.toContain(from);
-    const source = await openPostPanel(host.querySelector('#statement-lines ~ div > ul > li')!, m.statements_line_source_details());
+    const source = await openPostPanel(
+      host.querySelector('#statement-lines ~ div > ul > li')!,
+      m.statements_line_source_details(),
+    );
     const offer = link(source, m.creator_sale_open_offer());
     expect([offer.pathname, offer.search, offer.hash]).toEqual([`/en/offers/${creatorLineFixture.offerId}`, '', '']);
     expect(host.querySelector(`a[href*="${creatorLineFixture.orderId}"]`)).toBeNull();

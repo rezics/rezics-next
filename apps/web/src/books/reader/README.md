@@ -24,6 +24,13 @@ reader paths retires chapter/contents coordinates while preserving the independe
 reader route removes its session, page and route subscriptions and Router entry, so returning starts empty. Frozen
 release, occurrence, contents return and Back/Forward rereads keep their existing meaning.
 
+Opening a saved chapter in the same tab makes the reader exit return to its Library shelf or saved list.
+It crosses only that work’s uninterrupted reader visit, including chapter turns. Tools keeps the work link.
+The Library window and opener live in memory for that exact browser history entry and session. Back or
+Forward rereads the current rows before restoring the same work, even if a new save changed its chapter.
+A changed account, unrelated destination or direct opening has no such exit. No private cursor or return
+address travels with a chapter link.
+
 Existing [reader stories](../../stories/book/reader/hosted-book-reader.stories.tsx) cover `MultipleContentsPages`,
 `NestedLevelReturn`, `FailedPreviousRetry` and `RetiredReading`; these states need no additional variants for entry
 composition changes. The production route and subscription retirement witnesses remain in
@@ -354,11 +361,14 @@ boundary. Its packaged offline reader already mounts the reading surface directl
 A chapter opens with a single reader bar, the publication and served language when supplied, and a centered
 chapter title. Show an identical title once. Keep the article in the shared multilingual renderer with its
 measured prose, wide blocks, sections, references and authored anchors. The first passage should be visible
-at 360 px. **Back to work** retains the admitted public return, including its window and row. Otherwise the
-arrow leads back to the publication chooser when available. A saved chapter with only a Subject ID links
-to that work's overview, where the Subject route checks access. A visit without either origin returns to Books.
+at 360 px. A live saved-list visit returns to Library as described above. **Back to work** retains the admitted
+public return, including its window and row. Otherwise the arrow leads back to the publication chooser when
+available. A saved link with only a Subject ID leads to that work's overview, where the Subject route checks
+access. A visit without any of those origins returns to Books.
 
-**Outline** opens the chapter path, selection and expandable branches inside the reader. Keep the root and
+When the chapter heading scrolls away, **Outline** uses its existing space in the bar to identify the active
+chapter and, when space permits, the publication. Opening it discloses the full titles, served language when
+known, any confirmed earlier publication and the chapter path and expandable branches. Keep the root and
 nearest parent accessible and fold intermediate ancestors on phones or deep paths. **All contents** opens the
 publication root with the same language preference. On direct entry **Expand outline** reads its root in place.
 Use Enter, Space or direction-aware arrows on branch controls. Containers with a body keep separate Read and
@@ -552,10 +562,14 @@ published occurrence. The reader only restores the position in that language, ev
 uses identical bytes.
 
 On the currently admitted exact chapter, ordinary Resume can reveal the verified saved block in place.
-Keyboard activation focuses the block. A device conflict keeps its explicit comparison. Other chapters,
-languages, absent blocks and modified activations follow the exact link through normal Content admission.
-Reader Resume preserves the originating Book and publication chooser returns where supplied. Library and
-Resume links contain only their existing public coordinates. Private block IDs and offsets never enter a URL,
+Keyboard activation focuses the block. A device conflict keeps its explicit comparison. The saved title stays
+beside Resume on wide screens when the destination differs from the chapter being read. For another chapter,
+language or absent block, ordinary activation reopens the exact link through the mounted Router under normal
+Content admission. Modified activations keep the native link. On explicit keyboard Resume, only a verified
+position can take focus from the arriving chapter heading, and only while that heading still owns focus.
+Tab cancels a pending restore. Reader Resume preserves the originating saved list, work and publication chooser
+returns where supplied. Library and Resume links carry only their existing public coordinates.
+Private block IDs and offsets never enter a URL,
 history or a separate reading store. A withheld resume keeps the exact saved address and clear action without an
 actionable resume link. The browser receives availability and title, never the checkpoint operation's extra disclosed
 document bytes. The external-response boundary rejects a mismatched occurrence, source kind, ID, revision or digest

@@ -31,6 +31,7 @@ import {
 } from '../studio';
 import {
   type OwnDraftPageData,
+  isStudioDraft,
   ownDraftBrowserWritingReader,
   ownDraftNativeCommandTransport,
   ownDraftNativeReader,
@@ -343,7 +344,7 @@ function StudioAccountVisit({
         revisionId: entry.revisionId,
         updatedAt: entry.savedAt,
         state: 'draft',
-        openable: entry.kind === 'discussion' && entry.documentKind === 'opening',
+        openable: isStudioDraft(entry, accountId),
       }));
       let initialSelection: StudioSelection | undefined;
       let resumeIssue: string | null = null;

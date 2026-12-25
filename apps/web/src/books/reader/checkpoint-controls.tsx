@@ -21,6 +21,8 @@ export type HostedBookCheckpointControlsProps = {
     description?: string;
     details?: ReactNode;
     reveal?: (keyboard: boolean) => boolean;
+    sameChapter?: boolean;
+    navigate?: ((href: string, keyboard: boolean) => void) | undefined;
   } | null;
   publicContentsHref?: string | undefined;
   busy: boolean;
@@ -197,22 +199,27 @@ export function HostedBookCheckpointControls({
             onClick={(event) => {
               if (!isCurrent()) return event.preventDefault();
               if (
-                !event.defaultPrevented &&
-                event.button === 0 &&
-                !event.metaKey &&
-                !event.ctrlKey &&
-                !event.shiftKey &&
-                !event.altKey &&
-                resume.reveal?.(event.detail === 0)
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
               )
+                return;
+              const keyboard = event.detail === 0;
+              if (resume.reveal?.(keyboard)) event.preventDefault();
+              else if (resume.navigate) {
                 event.preventDefault();
+                resume.navigate(resume.href, keyboard);
+              }
             }}
           >
             {chapter && <BookMarked aria-hidden="true" className="size-[1.125rem] shrink-0" />}
             <span className={chapter ? 'sr-only md:not-sr-only' : undefined}>
               {m.book_reader_checkpoint_resume({}, options)}
             </span>
-            {chapter && (
+            {chapter && !resume.sameChapter && (
               <bdi aria-hidden="true" className="hidden max-w-[10rem] truncate text-xs text-muted-foreground xl:block">
                 {resume.title}
               </bdi>

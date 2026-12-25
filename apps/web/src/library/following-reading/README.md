@@ -217,3 +217,29 @@ across denied list presentation; denied DOM contains no target or continuation, 
 reattach the row control for native-admitted replay. Viewer or address retirement fences the old callbacks.
 
 Kind navigation is owned by [Following kind navigation](../following-kind-navigation/README.md).
+
+## Distinguishing matching names
+
+If two private rows have the same displayed name, including the unavailable label, show the ending of
+each original target reference alongside the name. Use the full reference if the endings also collide.
+Keep that distinction in Inspect, menu actions, visibility editing and the resulting confirmation.
+Redacted hydration and public records supply no owner IDs for this. References identify edges only.
+Following never derives an account handle or destination from them. A duplicate name on the current
+page adds no network reads.
+
+Manage visibility requires the audience operation. If a saved change removes a follow from the
+current filter, verify it against the same own-edge transaction before claiming success. An absent
+row alone says nothing about that change. A replacement follow cannot confirm its predecessor.
+The shared Follow command sender captures the expected signed-in reader with the original credential,
+target, direction, audience and key. Session preparation must still match that reader on replay.
+
+## Correcting a removal
+
+A successful Unfollow leaves an in-place receipt for that visit. The removed row no longer counts,
+opens, offers Inspect or contributes to cross-Realm reading. If its destination was available, use
+Follow · Private to follow it again. This starts a fresh explicit follow with its own key. It does
+not recover membership, resume an implied source or inherit a public default. The server checks
+current target access again. A lost response keeps the same private command for retry.
+
+A concealed or withdrawn destination never offers this shortcut. The receipt keeps the reference
+that distinguished the removed row. Refresh, page and viewer changes discard the local view.

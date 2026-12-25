@@ -8,6 +8,7 @@ import { DownloadedBookChapters } from '../books/reader/downloaded-chapters';
 import { loadOfflineBookVisit, OfflineBookVisitView, useOfflineBookConnectivity } from '../books/reader/native-offline';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useCallback, useContext } from 'react';
+import { savedChapterExit } from '../library/hosted-checkpoint-return';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { pageHead } from '../shell/head';
@@ -95,6 +96,11 @@ function BookReaderRoute() {
         visit={visit}
         responseVersion={responseVersion}
         navigation={navigation}
+        savedExit={
+          reader?.kind === 'session' && subjectId && client
+            ? savedChapterExit(router, client, locale, reader.subject, subjectId)
+            : undefined
+        }
         location={{ catalogueId: id, search }}
         locale={locale}
         navigate={navigate}

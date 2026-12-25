@@ -1,7 +1,6 @@
 import {
   isEarlierMinecraftRelease,
   minecraftInPlaceUpgradeMessages,
-  minecraftLoaderNames,
   minecraftLoaderVersion,
   sameMinecraftSelection,
   type Instance,
@@ -17,6 +16,7 @@ import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useCallback, useId, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
+import { useConnection } from '../../renderer/launcher-mode';
 import { ConfirmAction } from '../../renderer/confirm-action';
 import {
   exactSelection,
@@ -25,6 +25,7 @@ import {
   type MinecraftSelectionDraft,
 } from './versions';
 import type { DesktopApi } from '../../shared/desktop';
+import { MinecraftLaunchProfiles, versionLabel, type LaunchProfileApi } from './launch-profiles';
 import { MinecraftJavaChoice } from './java-choice';
 import { PreparationProgress, type ReadPreparationApi, useMinecraftPreparation } from './preparation';
 import {
@@ -35,6 +36,7 @@ import {
 } from './world-selection';
 
 export type MinecraftUpgradeApi = MinecraftCatalogueApi &
+  LaunchProfileApi &
   ReadPreparationApi &
   Pick<
     DesktopApi,
@@ -57,12 +59,6 @@ type CopyWorldChoice = (typeof copyWorldOptions)[number]['value'];
 function savedCopyWorldChoice(worldIds: readonly string[] | undefined): CopyWorldChoice {
   if (worldIds === undefined) return 'all';
   return worldIds.length > 0 ? 'selected' : 'none';
-}
-
-function versionLabel(selection: MinecraftSelection) {
-  return [`Minecraft ${selection.version}`, minecraftLoaderNames[selection.loader], minecraftLoaderVersion(selection)]
-    .filter(Boolean)
-    .join(' ');
 }
 
 function requestDetails(request: MinecraftPreparation) {
@@ -140,10 +136,12 @@ function MinecraftUpgradePanel({
   );
   const inPlace = useRemote(checkInPlace);
   const blocker = inPlace.data;
-  const applyDisabled = disabled || blocker !== null || inPlace.pending || !!inPlace.error;
+  const online = useConnection();
+  const applyDisabled = !online || disabled || blocker !== null || inPlace.pending || !!inPlace.error;
   const listed = new Set(inventory.data?.map((world) => world.id));
   const unavailable = inventory.data ? selectedWorlds.filter((id) => !listed.has(id)) : [];
   const copyDisabled =
+    !online ||
     disabled ||
     !changed ||
     (copyWorlds === 'selected' &&
@@ -193,6 +191,13 @@ function MinecraftUpgradePanel({
       <h2 id="minecraft-version-change-heading" tabIndex={-1}>
         Change Minecraft version
       </h2>
+      {current.prepared && !active && !running && (
+        <MinecraftLaunchProfiles
+          api={api}
+          instanceId={instance.id}
+          openInstallation={() => selectPanel('overview', 'minecraft-preparation-heading')}
+        />
+      )}
       {previous?.selection && previous.upgradeMode && selection && !changed && (
         <section className="grid min-w-0 gap-2 rounded-lg bg-muted/60 p-3 text-sm" aria-label="Previous version change">
           <h3 className="font-semibold">
@@ -238,6 +243,7 @@ function MinecraftUpgradePanel({
           api={api}
           id={id}
           value={value}
+          installed={current.prepared && !!selection && !changed}
           disabled={disabled}
           change={(next) => {
             if (
@@ -254,6 +260,11 @@ function MinecraftUpgradePanel({
           }}
         />
       </FieldGroup>
+      {changed && !online && (
+        <p role="status" className="text-sm">
+          Reconnect to prepare a copy or apply version changes.
+        </p>
+      )}
       {changed && (
         <p className="text-sm text-muted-foreground">
           A separate copy gets the worlds you choose, without mods or modpack files. Applying here backs up existing
@@ -265,7 +276,7 @@ function MinecraftUpgradePanel({
           <MinecraftJavaChoice
             legend="Java for selected version"
             runtime={runtime}
-            disabled={disabled}
+            disabled={disabled || !online}
             choose={{
               label: 'Choose Java for this change',
               run: () =>

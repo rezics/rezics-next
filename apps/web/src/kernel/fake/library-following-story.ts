@@ -30,6 +30,7 @@ export type LibraryFollowingStoryMode =
   | 'same-cursor-retry'
   | 'native-zone'
   | 'realm-categories'
+  | 'ambiguous'
   | 'zone-unavailable';
 
 type ListAdmission = 'ready' | 'denied' | 'unavailable';
@@ -39,6 +40,7 @@ let admission: ListAdmission = 'ready';
 let readmitted = false;
 let selectedTitle = followsRecording.follows[0]!.target.label;
 let removed = new Set<string>();
+let interrupted: string | null = null;
 const listReads: { cursor: string | null; targetType: string | null }[] = [];
 
 export const followingStoryCursor = 'following/native+page/2';
@@ -59,6 +61,7 @@ export function setLibraryFollowingStoryMode(next: LibraryFollowingStoryMode): v
   readmitted = false;
   selectedTitle = followsRecording.follows[0]!.target.label;
   removed = new Set();
+  interrupted = null;
   listReads.length = 0;
 }
 
@@ -110,6 +113,14 @@ function nativeRows(): FollowEdge[] {
           }
         : { id: source.target.id, type: source.target.type, label: source.target.label },
   }));
+  if (mode === 'ambiguous') {
+    const first = zoneRow();
+    return [
+      first,
+      zoneRow('00000000-0000-4000-8000-000000000085'),
+      ...rows.slice(0, 2).map((row) => ({ ...row, target: null })),
+    ];
+  }
   if (mode === 'native-zone') rows.unshift(zoneRow());
   if (mode === 'realm-sources') {
     rows.push({
@@ -378,6 +389,27 @@ export const routes: FakeRoute[] = [
     },
   },
   { method: 'GET', path: '/v1/follows', story: ({ request }) => list(request) },
+  {
+    method: 'PUT',
+    path: /^\/v1\/follows\/([^/]+)$/,
+    story: ({ request, match }) => {
+      const targetId = match?.[1];
+      if (!targetId || !removed.has(targetId)) return;
+      const row = findRow(targetId);
+      if (!row || new URL(request.url).searchParams.get('audience') !== 'private') return { status: 400 };
+      if (mode === 'ambiguous') {
+        const key = request.headers.get('idempotency-key');
+        if (!interrupted) {
+          interrupted = key;
+          return { status: 503 };
+        }
+        if (key !== interrupted) return { status: 409 };
+        interrupted = null;
+      }
+      removed.delete(targetId);
+      return { status: 200, follow: { ...row, reason: 'explicit', audience: 'private' } };
+    },
+  },
   {
     method: 'DELETE',
     path: /^\/v1\/follows\/[^/]+$/,

@@ -80,6 +80,8 @@ export const minecraftPlugin = {
     'setMinecraftSettings',
     'chooseMinecraftJava',
     'checkMinecraftJava',
+    'readMinecraftLaunchProfiles',
+    'restoreMinecraftLaunchProfiles',
     'chooseMinecraftUpgradeJava',
     'previewModrinthPack',
     'searchModrinthPacks',

@@ -152,6 +152,7 @@ type Options = {
   detailLead?:
     | {
         family: string;
+        eventPlaces?: ReactNode;
         typeLabel: string | undefined;
         summary: ReactNode;
         tags: ReactNode;
@@ -738,11 +739,12 @@ function subjectHeader(
           <>
             {heading}
             {software ? <SoftwareDeveloperLine subject={subject.id}>{byline}</SoftwareDeveloperLine> : credit}
-            {!detail.workPublication && facts.length > 0 && (
+            {!detail.workPublication && (facts.length > 0 || detail.eventPlaces) && (
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
                 {facts.map((fact, index) => (
                   <span key={index}>{fact}</span>
                 ))}
+                {detail.eventPlaces}
               </div>
             )}
             {rating}

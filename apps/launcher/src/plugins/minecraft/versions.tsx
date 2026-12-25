@@ -69,6 +69,7 @@ type SelectionProps = {
   api: MinecraftCatalogueApi;
   id: string;
   value: MinecraftSelectionDraft;
+  installed?: boolean;
   disabled: boolean;
   change: (selection: MinecraftSelectionDraft) => void;
 };
@@ -85,6 +86,7 @@ export function MinecraftVersionPicker({
   disabled,
   change,
   catalogue,
+  installed,
 }: SelectionProps & { catalogue: ReturnType<typeof useOnlineCatalogue> }) {
   const { version, loader, loaderVersion } = value;
   const list = { fabric: api.listFabricVersions, forge: api.listForgeVersions, neoforge: api.listNeoForgeVersions };
@@ -98,11 +100,15 @@ export function MinecraftVersionPicker({
         <div className="mc-catalogue">
           <CloudOff aria-hidden="true" />
           <p className="muted">
-            {isBuiltInSelection(value)
-              ? `Built in · Minecraft ${defaultMinecraftVersion} with Vanilla or Fabric`
-              : catalogue.open
-                ? 'Showing local versions only.'
-                : 'Reconnect to check this selection or choose a built-in version.'}
+            {installed
+              ? catalogue.open
+                ? 'Current installation. Load more releases online.'
+                : 'Current installation. Reconnect for other releases.'
+              : isBuiltInSelection(value)
+                ? `Built in · Minecraft ${defaultMinecraftVersion} with Vanilla or Fabric`
+                : catalogue.open
+                  ? 'Showing local versions only.'
+                  : 'Reconnect to check this selection or choose a built-in version.'}
           </p>
           {!isBuiltInSelection(value) &&
             !(version === defaultMinecraftVersion && loader === 'fabric' && loaderVersion) && (

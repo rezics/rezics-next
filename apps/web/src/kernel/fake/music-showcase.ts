@@ -77,6 +77,38 @@ const editions = ['Compact disc', 'Digital download', 'Vinyl'].map((format, inde
     'The full evening set, issued by North Quay Records.',
   ),
 );
+const reissue = item(
+  50,
+  'schema:MusicAlbum',
+  'Soundings',
+  [...contributors(), date('2016-10-14'), ...tags()],
+  'The Harbour Ensemble recorded this set in one night. North Quay Records later issued it again on vinyl.',
+);
+const reprise = item(
+  55,
+  'schema:MusicRecording',
+  'Harbour at low tide',
+  [fact('schema:byArtist', id(11)), duration(216), fact('wdt:P361', reissue.id)],
+  'The 2024 vinyl reissue repeats the opening recording at the end of the set.',
+);
+const bridge = item(56, 'schema:MusicRecording', 'Kilometre zero', [
+  fact('schema:byArtist', id(11)),
+  duration(432),
+  fact('wdt:P361', reissue.id),
+]);
+const pressings = ['HQ-12', 'NQ-12-CD', 'NQ-12-LP'].map((number, i) =>
+  item(51 + i, 'schema:MusicRelease', 'Soundings', [
+    fact('schema:releaseOf', reissue.id),
+    fact('schema:catalogNumber', number),
+    date(i === 0 ? '2016-10-14' : '2024-05-17'),
+    fact('wdt:P437', id(i === 1 ? 20 : 22)),
+    fact('schema:recordLabel', id(12)),
+    ...contributors(),
+    fact('schema:track', reprise.id, [position(1), snak('wdt:P642', id(57))]),
+    fact('schema:track', bridge.id, [position(2)]),
+    ...(i === 2 ? [fact('schema:track', reprise.id, [position(3), snak('wdt:P642', id(58))])] : []),
+  ]),
+);
 const venue = item(
   6,
   'schema:MusicVenue',
@@ -94,7 +126,27 @@ const event = item(
     fact('schema:performer', id(10), [position(1), snak('wdt:P1303', id(9))]),
     fact('schema:performer', id(11), [position(2)]),
   ],
-  'Mina Kato and the Harbour Ensemble perform ten new pieces during the last two ferry crossings.',
+  'An acoustic set between the last two ferry crossings. The programme includes ten new pieces.',
+);
+const courtyard = item(
+  59,
+  'schema:MusicVenue',
+  'Boathouse Courtyard',
+  [fact('schema:containedInPlace', id(8))],
+  'An outdoor stage facing the old slipway on the north bank.',
+);
+const festival = item(
+  60,
+  'schema:MusicEvent',
+  'North Quay Summer Sessions',
+  [
+    date('2024-07-20', 'schema:startDate'),
+    fact('schema:location', venue.id),
+    fact('schema:location', courtyard.id),
+    fact('schema:location', id(61), [snak('rezics:spoilerLevel', { amount: '+2', unit: '1' })]),
+    fact('schema:performer', id(11)),
+  ],
+  'The outdoor set starts at noon. The ensemble moves indoors after sunset.',
 );
 const area = item(8, 'schema:AdministrativeArea', 'North Quay', [], 'The harbour district on the east bank.');
 const instrument = item(
@@ -106,21 +158,33 @@ const instrument = item(
 );
 export const musicSubjects = {
   album,
+  reissue,
   sparse,
   edition: editions[0]!,
   recording: recordings[0]!,
   venue,
   event,
+  festival,
   area,
   instrument,
 };
 const items = [
   album,
+  reissue,
+  ...pressings,
+  courtyard,
+  item(61, 'schema:MusicVenue', 'The hidden stage'),
+
+  reprise,
+  bridge,
+  item(57, 'skos:Concept', 'Opening'),
+  item(58, 'skos:Concept', 'Reprise'),
   sparse,
   ...editions,
   ...recordings,
   venue,
   event,
+  festival,
   area,
   instrument,
   item(10, 'schema:Person', 'Mina Kato'),
@@ -132,6 +196,7 @@ const items = [
   ...['Compact disc', 'Digital download', 'Vinyl'].map((label, i) => item(20 + i, 'skos:Concept', label)),
 ];
 
+export const musicIdentities = new Set(items.map((item) => item.id));
 export const routes = catalogueRoutes({
   items,
   conversation: (subject, kind) =>

@@ -65,7 +65,7 @@ test('only actual not-applied acquisition Problems with native IDs can offer rec
   const pending = acquisitionProblems.pending;
   for (const body of [
     { code: pending.code, orderId: pending.orderId },
-    { ...pending, orderId: undefined },
+    { ...pending, entitlementId: acquisitionProblems.owned.entitlementId },
     { ...pending, orderId: 'https://attacker.test/order' },
     { ...pending, orderId: '../other-buyer' },
     { ...pending, status: 200 },
@@ -83,6 +83,10 @@ test('only actual not-applied acquisition Problems with native IDs can offer rec
   expect(decodeAcquisitionProblem(409, { ...pending, href: 'https://attacker.test' })).toEqual(pending);
   const { entitlementId: ignored, ...orderOnly } = acquisitionProblems.owned;
   expect(decodeAcquisitionProblem(409, orderOnly)).toEqual(orderOnly);
+  for (const { orderId: _orderId, ...withheld } of [orderOnly, pending]) {
+    const submit = createOfferRequest(intent, async () => Response.json(withheld, { status: 409 }));
+    expect(await submit()).toEqual({ kind: 'existing', problem: withheld });
+  }
 });
 
 let pageRequest: Request;

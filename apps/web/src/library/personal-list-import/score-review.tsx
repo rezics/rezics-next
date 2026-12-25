@@ -82,10 +82,13 @@ export function VndbScoreReview({
       : null;
   const currentSet = native.currentVote.state === 'set';
   const targetMatchesPreview = !!targetId && targetId === previewTarget;
-  const canReview =
+  const voteAvailable =
     targetMatchesPreview &&
     supportedMeaning &&
-    native.currentVote.state !== 'unavailable' &&
+    native.admission.status === 'conditional' &&
+    native.currentVote.state !== 'unavailable';
+  const canReview =
+    voteAvailable &&
     ((choice === 'vote' && sourceSupported && units !== '' && (!currentSet || replace)) ||
       (choice === 'clear' && currentSet));
   const scoreValue = row.scoreDecision;
@@ -129,14 +132,18 @@ export function VndbScoreReview({
       className="min-w-0 space-y-3 rounded-md border p-3"
       data-vndb-score-review={scoreDecision?.status ?? (scoreNotice?.reviewId ? 'stale' : 'pending')}
     >
-      <h4 className="font-medium">{m.library_vndb_score_title()}</h4>
+      <h4 className="font-medium">
+        {targetMatchesPreview ? m.library_vndb_score_title() : m.library_vndb_field_score()}
+      </h4>
       <p className="h-auto break-words text-sm">{m.library_vndb_score_source({ value: sourceText(row) })}</p>
       {source.scale ? (
         <p className="text-sm text-muted-foreground">
           {m.library_vndb_score_scale({ min: source.scale.min, max: source.scale.max, step: source.scale.step })}
         </p>
       ) : null}
-      {question ? (
+      {!targetMatchesPreview ? (
+        <p role="status">{m.library_vndb_score_target_unavailable()}</p>
+      ) : question ? (
         <div className="space-y-1 text-sm">
           <p className="h-auto break-words font-medium">{m.library_vndb_score_question({ label: question.label })}</p>
           <p className="h-auto break-words">
@@ -156,8 +163,8 @@ export function VndbScoreReview({
       ) : (
         <p role="status">{m.library_vndb_score_question_unavailable()}</p>
       )}
-      <p className="h-auto break-words text-sm">{currentVoteLabel(row)}</p>
-      {previewTarget ? (
+      {targetMatchesPreview && question ? <p className="h-auto break-words text-sm">{currentVoteLabel(row)}</p> : null}
+      {targetMatchesPreview && previewTarget ? (
         <p className="h-auto break-words text-sm">{m.library_vndb_target_id({ id: previewTarget })}</p>
       ) : null}
       {row.kind === 'vn' && source.kind === 'value' && !sourceSupported ? (
@@ -167,17 +174,16 @@ export function VndbScoreReview({
         <p className="h-auto break-words text-sm text-muted-foreground">{m.library_vndb_score_zero_clear()}</p>
       ) : null}
       {row.kind !== 'vn' ? <p>{m.library_vndb_score_not_vn()}</p> : null}
-      {!targetMatchesPreview ? <p role="status">{m.library_vndb_score_target_unavailable()}</p> : null}
-      {sourceSupported && exactCandidate !== null ? (
-        <p className="h-auto break-words text-sm">{m.library_vndb_score_exact_candidate({ units: exactCandidate })}</p>
-      ) : sourceSupported ? (
-        <p className="h-auto break-words text-sm">{m.library_vndb_score_choose_native_units()}</p>
+      {voteAvailable && sourceSupported && choice !== 'clear' ? (
+        <>
+          <p className="h-auto break-words text-sm">
+            {exactCandidate !== null
+              ? m.library_vndb_score_exact_candidate({ units: exactCandidate })
+              : m.library_vndb_score_choose_native_units()}
+          </p>
+          <p className="h-auto break-words text-sm text-muted-foreground">{m.library_vndb_score_apply_ready()}</p>
+        </>
       ) : null}
-      <p className="h-auto break-words text-sm text-muted-foreground">
-        {native.admission.status === 'conditional'
-          ? m.library_vndb_score_apply_ready()
-          : m.library_vndb_score_current_unavailable()}
-      </p>
       {scoreDecision ? (
         <div className="space-y-1 rounded-sm bg-muted/40 p-2 text-sm" data-vndb-score-decision={scoreDecision.reviewId}>
           <p role="status">{m.library_vndb_score_reviewed({ status: scoreDecision.status })}</p>
@@ -198,38 +204,40 @@ export function VndbScoreReview({
           ) : null}
         </div>
       ) : null}
-      {targetMatchesPreview && supportedMeaning && native.currentVote.state !== 'unavailable' ? (
+      {voteAvailable && (sourceSupported || currentSet) ? (
         <fieldset className="space-y-3" disabled={busy}>
           <legend className="font-medium">{m.library_vndb_score_choose()}</legend>
           <div className="flex flex-wrap gap-2">
-            <ImportAction
-              type="button"
-              variant={choice === 'vote' ? 'default' : 'outline'}
-              aria-pressed={choice === 'vote'}
-              onClick={() => {
-                setChoice('vote');
-                setUnits('');
-                setConsent(false);
-                setReplace(false);
-              }}
-              disabled={!sourceSupported}
-            >
-              {m.library_vndb_score_use_candidate()}
-            </ImportAction>
-            <ImportAction
-              type="button"
-              variant={choice === 'clear' ? 'default' : 'outline'}
-              aria-pressed={choice === 'clear'}
-              onClick={() => {
-                setChoice('clear');
-                setUnits('');
-                setConsent(false);
-                setReplace(false);
-              }}
-              disabled={!currentSet}
-            >
-              {m.library_vndb_score_clear()}
-            </ImportAction>
+            {sourceSupported ? (
+              <ImportAction
+                type="button"
+                variant={choice === 'vote' ? 'default' : 'outline'}
+                aria-pressed={choice === 'vote'}
+                onClick={() => {
+                  setChoice('vote');
+                  setUnits('');
+                  setConsent(false);
+                  setReplace(false);
+                }}
+              >
+                {m.library_vndb_score_use_candidate()}
+              </ImportAction>
+            ) : null}
+            {currentSet ? (
+              <ImportAction
+                type="button"
+                variant={choice === 'clear' ? 'default' : 'outline'}
+                aria-pressed={choice === 'clear'}
+                onClick={() => {
+                  setChoice('clear');
+                  setUnits('');
+                  setConsent(false);
+                  setReplace(false);
+                }}
+              >
+                {m.library_vndb_score_clear()}
+              </ImportAction>
+            ) : null}
           </div>
           {choice === 'vote' && question ? (
             <Field>
@@ -259,11 +267,11 @@ export function VndbScoreReview({
               </Select>
             </Field>
           ) : null}
-          {currentSet ? (
+          {currentSet && choice === 'vote' ? (
             <ImportCheck
               id={`${id}-replace`}
               checked={replace}
-              disabled={busy || choice !== 'vote'}
+              disabled={busy}
               label={m.library_vndb_score_replace_vote()}
               onToggle={(checked) => {
                 setReplace(checked);

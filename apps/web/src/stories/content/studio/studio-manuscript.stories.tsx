@@ -8,6 +8,7 @@ import { PageStory } from '../../page';
 import { author, bookPath, chapter, opening, placedChapterPath, prepareManuscript } from './studio-manuscript-fixture';
 
 const fixtures = {
+  conflict: prepareManuscript('conflict'),
   many: prepareManuscript('many'),
   empty: prepareManuscript('empty'),
   saved: prepareManuscript('saved'),
@@ -21,7 +22,7 @@ const fixtures = {
 function ManuscriptPage({ scenario = 'saved' }: { scenario?: keyof typeof fixtures }) {
   return (
     <PageStory
-      path={scenario === 'many' ? bookPath + '&chapter=drafts' : scenario === 'empty' ? '/studio?books=1' : scenario === 'placed' ? placedChapterPath : bookPath}
+      path={scenario === 'many' || scenario === 'conflict' ? bookPath + '&chapter=drafts' : scenario === 'empty' ? '/studio?books=1' : scenario === 'placed' ? placedChapterPath : bookPath}
       visitor="Signed In"
       accountId={author.accountId}
       credentialMode="session"
@@ -146,6 +147,11 @@ export const NewBook: Story = {
 export const ManyChapters: Story = {
   name: 'Return from the second page of chapter drafts',
   render: () => <ManuscriptPage scenario="many" />,
+};
+
+export const ConflictingChapter: Story = {
+  name: 'Another session edits the first of two identically titled drafts',
+  render: () => <ManuscriptPage scenario="conflict" />,
 };
 
 export const SavedChapter: Story = {

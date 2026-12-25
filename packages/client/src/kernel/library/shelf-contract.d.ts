@@ -249,6 +249,7 @@ export type ShelfProgressObservation = {
     presentation: ProgressPresentation;
 };
 export type ShelfProgressWindow = {
+    languages?: readonly string[];
     observed?: ReadonlyMap<string, ShelfProgressObservation>;
 };
 export type ShelfReads = {

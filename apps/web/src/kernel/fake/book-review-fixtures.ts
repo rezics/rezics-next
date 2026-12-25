@@ -63,6 +63,12 @@ export function assignAtlasThemes(thread: Thread, example: Example) {
   );
 }
 
+export const reviewConcepts = Object.values(concepts).map(([id, name]) => ({ id, name }));
+
+export function assignReviewTags(thread: Thread, tags: readonly string[]) {
+  assignments.set(thread.firstPost, reviewTagIds(tags, []));
+}
+
 export function assignHarbourThemes(thread: Thread, example: number) {
   const tags: Partial<Record<number, Concept[]>> = {
     0: ['place'],

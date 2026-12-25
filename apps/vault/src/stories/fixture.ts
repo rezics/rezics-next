@@ -19,6 +19,7 @@ export type Scenario =
   | 'studio'
   | 'similar'
   | 'siteAccounts'
+  | 'identicalAccounts'
   | 'siteTrash'
   | 'rejectedLogin'
   | 'localProfile'
@@ -446,6 +447,16 @@ function initial(scenario: Scenario): State {
     shared!.name = personal!.name = 'North Quay';
     return { ...initial('studio'), vaults: [readOnly!, shared!, personal!] };
   }
+  if (scenario === 'identicalAccounts') {
+    const login: Content = {
+      kind: 'login',
+      title: 'Studio mail',
+      username: 'mina@example.invalid',
+      url: 'https://mail.example.invalid',
+      secret: 'fictional-example',
+    };
+    return { ...initial('studio'), vaults: [1, 2].map((n) => codeVault(n, 'Studio', [{ ...login }], false, false)) };
+  }
   if (scenario === 'siteTrash') {
     const vaults = siteAccounts();
     for (const view of vaults) {
@@ -710,7 +721,8 @@ export function previewClient(scenario: Scenario): Client {
       const sites = new Set(state.siteExceptions ?? []);
       if (blocked) sites.add(site);
       else sites.delete(site);
-      publish({ siteExceptions: [...sites].sort() });
+      const siteBlock = blocked ? { id: crypto.randomUUID(), previous: state.siteBlock?.id } : state.siteBlock;
+      publish({ siteExceptions: [...sites].sort(), siteBlock });
     },
     async save(key, edits) {
       if (edits.some((edit) => edit.attachment)) return unavailable();

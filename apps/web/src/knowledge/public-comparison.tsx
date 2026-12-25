@@ -39,7 +39,7 @@ function compare(selected: KnowledgePublicDocument, current: KnowledgePublicDocu
     selected: side(selected),
     current: side(current),
     changes: pairs.filter((pair) => pair.difference > 0),
-    sharedBlockId: cited?.left && cited.right ? cited.id : undefined,
+    cited: cited?.left ? cited : undefined,
   };
 }
 
@@ -100,7 +100,14 @@ export function PublicComparison({
   const fromEditor = !('body' in selected);
   const options = { locale: locale as never };
   const trigger = useRef<HTMLButtonElement>(null);
-  const [index, setIndex] = useState(0);
+  // A cited passage is a destination even when every difference is elsewhere.
+  const [index, setIndex] = useState<number | null>(null);
+  const status = useRef<HTMLDivElement>(null);
+  function show(next: number | null) {
+    setIndex(next);
+    status.current?.focus({ preventScroll: true });
+    status.current?.scrollIntoView({ block: 'center' });
+  }
   const sequence = useRef(0);
   useLayoutEffect(() => {
     setResult(null);
@@ -140,14 +147,15 @@ export function PublicComparison({
       )
         return sourceLost();
       const comparison = compare(exact, live.document, blockId);
-      setIndex(Math.max(0, comparison.changes.findIndex((pair) => pair.id === blockId)));
+      setIndex(blockId === undefined ? 0 : null);
       setResult(comparison);
     } catch {
       if (attempt === sequence.current) setResult('failed');
     }
   }
   const ready = result && typeof result === 'object' ? result : null;
-  const pair = ready?.changes[index];
+  const pair = index === null ? ready?.cited : ready?.changes[index];
+  const difference = pair?.difference ?? 0;
   return (
     <section className="min-w-0 space-y-3 border-t border-border pt-4">
       <Button
@@ -172,47 +180,52 @@ export function PublicComparison({
             ? m.knowledge_retry({}, options)
             : m.guide_close_compare({}, options)}
       </Button>
-      <div role="status" className="text-sm">
+      <div ref={status} role="status" tabIndex={-1} className="text-sm focus-visible:outline-2 focus-visible:outline-ring">
         {result === 'pending' && m.knowledge_preparing()}
         {result === 'failed' && m.knowledge_unavailable()}
         {result === 'lost' && fromEditor && m.gapcite_missing({}, options)}
-        {ready &&
-          (pair
-            ? m.rwkbblocks_difference({ current: index + 1, total: ready.changes.length })
-            : m.knowledge_public_compare_match())}
+        {ready && (
+          <>
+            {blockId !== undefined && (index === null || pair?.id === blockId) && (
+              <strong className="block">{m.knowledge_public_compare_passage({}, options)}</strong>
+            )}
+            {index === null && !pair
+              ? m.knowledge_public_compare_no_text({}, options)
+              : difference
+                ? m.rwkbblocks_difference({ current: difference, total: ready.changes.length })
+                : m.knowledge_public_compare_match()}
+          </>
+        )}
       </div>
       {ready && (
         <>
           <p className="text-sm text-muted-foreground">
             {fromEditor ? m.gapcite_scope({}, options) : m.knowledge_public_compare_scope({}, options)}
           </p>
-          {pair && (
+          {ready.changes.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className={knowledgeControl}
-                disabled={!index}
-                onClick={() => setIndex(index - 1)}
-              >
-                {m.knowledge_public_compare_previous()}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className={knowledgeControl}
-                disabled={index + 1 >= ready.changes.length}
-                onClick={() => setIndex(index + 1)}
-              >
-                {m.rwkbblocks_next()}
-              </Button>
-              {pair.reordered && <span className="text-sm">{m.rwkbblocks_order()}</span>}
+              {blockId !== undefined && index !== null && pair?.id !== blockId && (
+                <Button type="button" variant="outline" className={knowledgeControl} onClick={() => show(null)}>
+                  {m.knowledge_reference_return_passage({}, options)}
+                </Button>
+              )}
+              {difference > 1 && (
+                <Button type="button" variant="outline" className={knowledgeControl} onClick={() => show(difference - 2)}>
+                  {m.knowledge_public_compare_previous()}
+                </Button>
+              )}
+              {difference < ready.changes.length && (
+                <Button type="button" variant="outline" className={knowledgeControl} onClick={() => show(difference)}>
+                  {difference ? m.rwkbblocks_next() : m.rwkbblocks_first()}
+                </Button>
+              )}
+              {pair?.reordered && <span className="text-sm">{m.rwkbblocks_order()}</span>}
             </div>
           )}
-          <div className="grid min-w-0 gap-4 sm:grid-cols-2" key={index}>
+          <div className="grid min-w-0 gap-4 sm:grid-cols-2" key={index ?? 'cited'}>
             {([ready.selected, ready.current] as const).map((side, i) => {
               const entry = i === 0 ? pair?.left : pair?.right;
-              const anchor = pair ? (entry ? pair.id : undefined) : ready.sharedBlockId;
+              const anchor = entry ? pair?.id : undefined;
               const href = knowledgeExactHref(locale, side.documentId, side.revisionId, {
                 sha256: side.sourceSha256,
                 publicationId: side.publicationId,

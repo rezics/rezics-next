@@ -64,7 +64,7 @@ const emptyReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => 
   await expect(composer.queryByRole('button', { name: m.thread_inspection_open() })).toBeNull();
   await expect(composer.queryByRole('button', { name: m.editor_workbench_command_palette() })).toBeNull();
   await expect(composer.queryByRole('button', { name: m.board_preview_board() })).toBeNull();
-  const write = canvas.getByRole('button', { name: m.conversation_write_reply() });
+  const write = canvas.getByRole('button', { name: m.thread_reply_placeholder() });
   write.focus();
   await userEvent.keyboard('{Enter}');
   await waitFor(() => expect(editor).toHaveFocus());

@@ -260,7 +260,7 @@ export const Main: Story = {
     docs: {
       description: {
         story:
-          'Browse the selected article, content editions, bundle and add-ons. Open Contents to play or buy through a disclosed channel. Exact releases and system requirements have their own destinations.',
+          'Browse the game, editions and add-ons or open Contents for play and purchase options. Write a Global review with optional scores, open the published review and return to the game. Changes last for this story visit.',
       },
     },
   },

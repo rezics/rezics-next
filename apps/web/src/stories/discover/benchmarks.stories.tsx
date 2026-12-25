@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../paraglide/messages.js';
 import { PageStory, pageReady } from '../page';
 import { prepareBenchmarks, timetable, kestrel, comparison } from './benchmark-fixture';
@@ -39,6 +39,17 @@ export const MeasuredAnswers: Story = {
     await userEvent.click(first!);
     await userEvent.click(second!);
     await userEvent.selectOptions(await page.findByRole('combobox', { name: m.benchmark_evidence_task() }), '1');
+    const answer = { name: 'A · ' + m.benchmark_output() };
+    const picker = page.getByRole<HTMLSelectElement>('combobox', answer);
+    const secondSample = picker.options[1]!.value;
+    await userEvent.selectOptions(picker, secondSample);
+    const method = page.getByText(m.benchmark_method(), { exact: false }).closest('summary')!;
+    await userEvent.click(method);
+    await userEvent.click(await page.findByRole('link', { name: m.benchmark_versions() }));
+    await page.findByRole('link', { name: 'Timetable extraction · 1.0' });
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await waitFor(() => expect(page.getByRole('combobox', answer)).toHaveValue(secondSample));
+    await expect(page.getByRole('combobox', { name: m.benchmark_evidence_task() })).toHaveValue('1');
     const answers = page.getAllByRole('article');
     await expect(answers).toHaveLength(2);
     await expect(within(answers[0]!).getByText('05:40')).toBeVisible();

@@ -7,7 +7,7 @@ import { m } from '../../../paraglide/messages.js';
 import { FactRow, FactRows, FactValue } from '../../pages/fact-rows';
 import { fieldLabel } from '../../pages/shared';
 import { SubjectListPreview } from '../../pages/subject-list-preview';
-import { workQuantity } from '../../pages/work-quantity';
+import { EditionValue } from './edition-value';
 import { useWorkPublicationStatements } from '../../pages/work-publication';
 import { MusicFact, MusicQualifierLabel, MusicEvidenceValue } from '../music-overview';
 import { CandidateValue } from '../../pages/data';
@@ -17,7 +17,7 @@ import { ValueExplanationEntry } from '../value-explanation-entry';
 import { historicalStatement } from '../release-fidelity/model';
 import { profileSourceRecords } from '../music-reader';
 import type { NativeOperationAvailability } from '../../../subject/candidate-contract';
-import { musicReleaseDate, type MusicReleaseRead } from './model';
+import type { MusicReleaseRead } from './model';
 import { musicReleaseLinkHref, musicReleaseReturnHref, type MusicReleaseReturn } from './navigation';
 
 type Ready = Extract<MusicReleaseRead, { ok: true }>;
@@ -126,26 +126,15 @@ export function MusicReleaseFacts({
             >
               {(visible) =>
                 fact.statements.slice(0, visible).map((statement) => {
-                  const date = fact.kind === 'date' ? musicReleaseDate(statement, page.digest, locale) : undefined;
-                  const value = date ? (
-                    <p data-date-kind={date.kind}>
-                      {date.kind === 'tba'
-                        ? m.release_fidelity_date_tba({}, o)
-                        : date.kind === 'none'
-                          ? m.release_fidelity_date_none({}, o)
-                          : date.kind === 'unknown'
-                            ? m.subject_value_unknown({}, o)
-                            : date.text}
-                    </p>
-                  ) : statement.property.data_type === 'wikibase-item' &&
-                    statement.value.type === 'value' &&
-                    typeof statement.value.content === 'string' &&
-                    !Object.values(page.public.related[statement.value.content]?.labels ?? {}).some(Boolean) ? (
-                    <p>{m.work_parts_unresolved({}, o)}</p>
-                  ) : (
-                    (workQuantity(statement, locale) ?? (
-                      <CandidateValue snak={statement} related={page.public.related} locale={locale} link={Link} />
-                    ))
+                  const value = (
+                    <EditionValue
+                      statement={statement}
+                      digest={page.digest}
+                      date={fact.kind === 'date'}
+                      locale={locale}
+                      related={page.public.related}
+                      link={Link}
+                    />
                   );
                   const historical = historicalStatement(statement, page.digest);
                   return (
@@ -361,6 +350,38 @@ export function MusicReleaseOccurrenceFacts({
       onClick={onNavigate}
     />
   );
+  const origin = (
+    <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
+      <div>
+        <dt className="text-sm text-muted-foreground">{m.work_parts_relation({}, o)}</dt>
+        <dd>
+          <span lang={stream.label.lang ?? undefined}>{stream.label.text || stream.property}</span>
+        </dd>
+      </div>
+      <div>
+        <dt className="text-sm text-muted-foreground">{m.music_release_direction({}, o)}</dt>
+        <dd>{stream.direction === 'forward' ? m.music_release_forward({}, o) : m.music_release_inverse({}, o)}</dd>
+      </div>
+      <div>
+        <dt className="text-sm text-muted-foreground">{m.work_parts_holder({}, o)}</dt>
+        <dd>
+          {row.holder === page.identity.id ? (
+            <span lang={page.identity.label.lang ?? undefined}>{page.identity.label.text || row.holder}</span>
+          ) : summary?.id === row.holder ? (
+            <span lang={summary.label?.language}>{summary.label?.value || row.holder}</span>
+          ) : (
+            row.holder
+          )}
+        </dd>
+      </div>
+      {summary ? (
+        <div>
+          <dt className="text-sm text-muted-foreground">{m.album_tracks_kind({}, o)}</dt>
+          <dd lang={type?.lang ?? undefined}>{type?.text || summary.type}</dd>
+        </div>
+      ) : null}
+    </dl>
+  );
   return (
     <div className="min-w-0 space-y-5" data-occurrence={`${row.holder}:${row.statementId}`}>
       {targetHref ? (
@@ -368,51 +389,25 @@ export function MusicReleaseOccurrenceFacts({
       ) : (
         <p role="status">{m.music_release_target_withheld({}, o)}</p>
       )}
-      <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
-        <div>
-          <dt className="text-sm text-muted-foreground">{m.work_parts_relation({}, o)}</dt>
-          <dd>
-            <span lang={stream.label.lang ?? undefined}>{stream.label.text || stream.property}</span>
-          </dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted-foreground">{m.music_release_direction({}, o)}</dt>
-          <dd>{stream.direction === 'forward' ? m.music_release_forward({}, o) : m.music_release_inverse({}, o)}</dd>
-        </div>
-        <div>
-          <dt className="text-sm text-muted-foreground">{m.work_parts_holder({}, o)}</dt>
-          <dd>
-            {row.holder === page.identity.id ? (
-              <span lang={page.identity.label.lang ?? undefined}>{page.identity.label.text || row.holder}</span>
-            ) : summary?.id === row.holder ? (
-              <span lang={summary.label?.language}>{summary.label?.value || row.holder}</span>
-            ) : (
-              row.holder
-            )}
-          </dd>
-        </div>
-        {summary ? (
-          <div>
-            <dt className="text-sm text-muted-foreground">{m.album_tracks_kind({}, o)}</dt>
-            <dd lang={type?.lang ?? undefined}>{type?.text || summary.type}</dd>
-          </div>
-        ) : null}
-      </dl>
+      {stream.direction === 'inverse' && origin}
       {statement ? (
         <>
           <section className="min-w-0 space-y-3" aria-label={m.music_release_assertion({}, o)}>
-            <h4 className="font-semibold">{m.music_release_assertion({}, o)}</h4>
-            <p className="text-sm text-muted-foreground">{m.music_release_assertion_target({}, o)}</p>
-            <CandidateValue
-              snak={statement}
-              // Only the admitted edition or this row's disclosed summary can name the assertion endpoint.
-              related={assertionRelated}
-              locale={locale}
-            />
+            {(stream.direction === 'inverse' || !summary?.label?.value) && (
+              <>
+                <p className="text-sm text-muted-foreground">{m.music_release_assertion_target({}, o)}</p>
+                <CandidateValue
+                  snak={statement}
+                  // Only the admitted edition or this row's disclosed summary can name the assertion endpoint.
+                  related={assertionRelated}
+                  locale={locale}
+                />
+              </>
+            )}
             {statement.qualifiers.length > 0 && (
               <>
-                <h5 className="font-medium">{m.music_release_qualifiers({}, o)}</h5>
-                <dl className="space-y-3">
+                <h4 className="font-semibold">{m.music_release_qualifiers({}, o)}</h4>
+                <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
                   {statement.qualifiers.map((snak, index) => (
                     <div key={index}>
                       <dt className="text-sm text-muted-foreground">
@@ -480,6 +475,7 @@ export function MusicReleaseOccurrenceFacts({
         <p role="status">{m.work_parts_assertion_unavailable({}, o)}</p>
       )}
       <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
+        {stream.direction === 'forward' && origin}
         <dl className="mt-3 space-y-3 text-sm">
           <div>
             <dt className="text-muted-foreground">{m.music_release_edition({}, o)}</dt>

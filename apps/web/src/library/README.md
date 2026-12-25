@@ -33,7 +33,8 @@ empty filtered or later page. Opening records does not change a state, its audie
 The last item in a Subject’s status menu and the matching action on a Library row open
 [`/{locale}/library/entries/{subjectId}`](../routes/library/entries.$subjectId.tsx). The independent private
 page keeps the site navigation. Its heading names the activity for the Subject, such as reading or playing.
-A validated Subject address in navigation state preserves the reader’s return. A shelf visit returns to Library.
+A validated Subject address in navigation state preserves the reader’s return. A shelf visit returns to
+the same validated Library filters, ordering, display and cursor only for the same viewer, Subject and locale.
 A direct visit links to the canonical work. Entry data and return addresses stay out of the query string.
 
 The page reads the signed-in reader’s FULL Entry, identity and released status choices. A missing Entry permits
@@ -108,10 +109,12 @@ The reading header identifies the Collection, curator and known extent. It can i
 visibility, update time and curator-selected presentation type. Dynamic Collections keep the applicable saved or
 built-in rule explanation in About this Collection view. The selected layout is visible in its control.
 
-When a reading page shows several items, scope the header field to this page. Match titles, original positions
-and disclosed curator notes locally. Show numbered destinations and focus the chosen occurrence, including
-repeated titles. Escape returns to the field. Sorting and hiding completed books keep original page numbers.
-Withheld items never contribute note text. Keep the jump out of the route, requests and search history.
+When a reading page shows several items, scope the header field to this page. In both the reader and editor,
+match titles, supplied types and facts, disclosed curator notes and page numbers locally. A leading # with a
+number requests that exact position. Allow refining the query in the jump dialog. Show numbered destinations
+and focus the chosen occurrence, including repeated titles. Escape returns to the field. Sorting and hiding
+completed books keep original page numbers. Withheld items never contribute facts or notes. Keep the jump
+out of the route, requests and search history.
 Draft navigation stays with the editor. Details leads with the full note before links and facts.
 
 The owner's applied Subject filter opens a separate entity picker only on request. Keep the active results
@@ -526,7 +529,9 @@ Decision: Render every native context state separately; only available Work iden
 
 ## Reopen an exact Copy
 
-Owners can enter a Copy ID from a physical label in Copies or open an available holding from a Loans row.
+Owners can enter a Copy ID in Copies, paste a single downloaded label or open a holding from a Loans row.
+Pasting extracts the exact ID locally from a supported label and leaves navigation to explicit submission.
+The optional title never selects a holding.
 `/library/copies/$id` is a private localized destination. It requests the exact Copy through the existing
 `copy.get` FULL point read after current viewer admission. Opening and retrying the address require no inventory
 window or edition lookup. Missing and concealed point reads share the native permission outcome, and Loans
@@ -853,12 +858,18 @@ focus keeps its current target. The session's explicit return uses its existing 
 
 Expose Edit beside Add items when the current reader can edit. Keep deletion in More actions. Show
 the draft visibility beside Save, including the original audience when it changes. Each note stays beside
-its own item. The editor replaces its preview while open.
+its own item. In Add items, review the title, media type and available year. Keep an unsent note
+with its selected subject until that form closes, even across a switch between identical titles.
+The editor replaces its preview while open.
 
 Item details admit editing only from a current occurrence with a native ID. Match that ID again on the
 owner read and open its note beside the position control. Cancel and Back share the same dirty-draft
 guard. Restore the original row on discard and the latest edited row on confirmed readback. A missing
 occurrence never redirects focus to a different copy of the same work.
+
+Before applying a page position, preview its predecessor in the resulting draft, including its new page
+number, or show that the item will come first. Closing the position field leaves the draft untouched.
+Only the separate collection start and end menu commands move immediately. Name that timing in each command.
 
 The draft tracks the occurrence IDs the curator moved. The save plan places those rows in final order
 after their new predecessors. Moving one work to the end of a page sends one member move. Rebuilding a

@@ -1,13 +1,14 @@
 import type { FollowWriteInput, FollowWriteResult } from './follow-records';
 
-type FollowSender = (input: FollowWriteInput, credential: string) => Promise<FollowWriteResult>;
+type BoundFollow = FollowWriteInput & { expectedReader: string };
+type FollowSender = (input: BoundFollow, credential: string) => Promise<FollowWriteResult>;
 
 /** One target's command identity, independent of refreshed labels, rows and reader keys. */
 export function createFollowIntent() {
   let current: FollowWriteInput | null = null;
   let seeded = false;
   let conflicted = false;
-  let sender: { credential: string; send: FollowSender } | null = null;
+  let sender: { command: BoundFollow; credential: string; send: FollowSender } | null = null;
 
   return {
     get current() {
@@ -34,15 +35,16 @@ export function createFollowIntent() {
     },
     dispatch(
       input: FollowWriteInput,
+      expectedReader: string,
       credential: () => string | null,
       send: FollowSender,
     ): Promise<FollowWriteResult> | null {
       if (!sender) {
         const captured = credential();
         if (!captured) return null;
-        sender = { credential: captured, send };
+        sender = { command: { ...input, expectedReader }, credential: captured, send };
       }
-      return sender.send(input, sender.credential);
+      return sender.send(sender.command, sender.credential);
     },
     markConflicted(input: FollowWriteInput) {
       if (current === input) conflicted = true;

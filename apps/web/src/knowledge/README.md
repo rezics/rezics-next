@@ -123,7 +123,10 @@ passage. The handoff carries only the public Subject and a relative citation wit
 Cite this source checks the public selection again. Only Apply reference adds the managed target and the
 writer’s optional label. A failed check never substitutes the live version. Titles shown during verification
 stay out of the note. Add reference starts with exact link entry, offers Subject search and keeps manual entry
-in a disclosure. Paragraph excerpts identify where to attach the reference. Editing, opening and inspection
+in a disclosure. Before applying, the author can review visible text from a verified public paragraph,
+heading or code block. This excerpt belongs only to the check. The passage chosen under Attach to belongs
+to the author's draft. Both the attachment picker and public passage links show the chosen text so the
+reader can distinguish repeated beginnings. Editing, opening and inspection
 share one row per reference and retain separate controls for each action.
 
 When reading, a numbered marker identifies the attached paragraph or heading as a whole. There is no
@@ -131,11 +134,14 @@ phrase range. Follow it to the source row and use Back to passage to focus that 
 repeat. Trailing standalone labels for these references keep their block addresses on the corresponding
 rows. Other authored components remain in place. Public links open in another tab from the body. Escape
 in an inspection returns to its opener. Private inspection requires an explicit notebook ID and never
-adds it to a link.
+adds it to a link. Changing that field retires displayed and pending results immediately. Returning to
+an earlier address requires a fresh inspection. Tall targets start below the shell and inspection controls.
+Short targets stay centered.
 
 An owner editing a revision reference can choose a saved source from the same notebook. The picker
 reads one outline window at a time, excludes the current document and requires confirmation of the
-exact revision and digest. Confirmation fills the target and clears any previous target block. The author
+exact revision and digest. A short excerpt outside spoilers helps distinguish same-title notes during
+review and stays out of the draft. Confirmation fills the target and clears any previous target block. The author
 keeps the existing label and source block and decides when to apply the reference. No notebook title or
 private document title is inserted into the writing. A change of reader retires the selection.
 
@@ -155,8 +161,10 @@ a change to the pinned body, references or source attribution retires the displa
 of a copied source can remove its attribution even when the visible body digest stays the same. No history
 enumeration or private read is involved.
 The comparison uses the history block identity and order algorithm on visible text runs only, excluding spoilers,
-footnotes, media and formatting. One difference is shown at a time, starting at the cited top-level block if
-changed. Both links pin their own publication and source digest. The original citation remains selected.
+footnotes, media and formatting. Passage comparisons start with the cited top-level block,
+including when only other blocks changed. A citation outside the comparable text has no inferred match.
+Readers can inspect differences individually and return to the citation. Both links pin their own publication
+and source digest. The original citation remains selected.
 Closing the comparison or leaving the reading discards the pair.
 
 The private editor can compare a saved copy's original public selection with the current public selection.

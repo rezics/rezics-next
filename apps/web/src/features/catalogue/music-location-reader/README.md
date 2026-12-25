@@ -5,6 +5,13 @@ and a bounded reader for their admitted relationships. It uses the current typed
 definitions release. Generic Subject facts and the existing correction access stay in the ordinary page. The dedicated
 [MusicContext profile](../music-context-profile/index.ts) remains available for its existing route and correction path.
 
+On a music event, check its date and location together. A single visible venue links directly from the lead.
+Multiple visible places have a count and an expandable list next to the date. Use only named targets disclosed by the
+same Subject read under the selected Context, the current location definition and admitted forward direction.
+Apply the public rank and spoiler policy before counting distinct places. The title and district never substitute for a
+missing venue. The relationship reader keeps its separate statements, credits, qualifiers and sources. Both paths open
+the exact related Subject in a new tab with the current Context and Realm. No additional read runs for the lead.
+
 Only a released Type admits a music-context identity. Forward properties must be admitted on that Type; inverse
 properties must be admitted on a released source Type and target the current identity. Relationship labels, direction,
 qualifiers and references come from those definitions and the native assertion. A destination links only when the

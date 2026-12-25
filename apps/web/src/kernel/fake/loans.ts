@@ -13,6 +13,7 @@ export type LoansStoryMode =
   | 'uncertain'
   | 'conflict'
   | 'copy'
+  | 'later'
   | 'inventory';
 export const loanStoryBoundary: LoanPage['boundary'] = { calendar: 'gregorian', zone: 'UTC', today: '2026-11-14' };
 const id = (value: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(value).padStart(12, '0')}`;
@@ -127,6 +128,16 @@ export function illustrativeLoanPage(mode: LoansStoryMode): LoanPage {
           index === 0 ? { state: 'withheld' } : index === 1 ? { state: 'scope' } : { state: 'unsupported', facts: {} },
       },
     }));
+  } else if (mode === 'later') {
+    const paperback = inventory.copies[0]!;
+    const earlier = Array.from({ length: 100 }, (_, index) =>
+      item(
+        illustrativeLoan({ id: id(1000 + index), copyId: index ? id(1200 + index) : id(851), dueOn: '2026-11-07' }),
+        paperback.subject.label,
+        paperback.revision,
+      ),
+    );
+    items = [...earlier, items[0]!];
   } else if (mode === 'inventory') {
     const paperback = inventory.copies[0]!;
     items = [item(illustrativeLoan({ copyId: paperback.id }), paperback.subject.label, paperback.revision)];
@@ -290,20 +301,26 @@ export const routes: FakeRoute[] = [
         (dueThrough !== null && (filter !== 'open' || !loanCalendarDay(dueThrough)))
       )
         return invalid;
-      return {
-        status: 200,
-        ...page,
-        filter,
-        items:
-          storyAccountId() === storyViewerId
-            ? page.items.filter(
-                ({ loan }) =>
-                  (filter === 'open') === loanIsOpen(loan) &&
-                  (direction === null || loan.direction === direction) &&
-                  (dueThrough === null || (loan.dueOn !== null && loan.dueOn <= dueThrough)),
-              )
-            : [],
-      };
+      const items =
+        storyAccountId() === storyViewerId
+          ? page.items.filter(
+              ({ loan }) =>
+                (filter === 'open') === loanIsOpen(loan) &&
+                (direction === null || loan.direction === direction) &&
+                (dueThrough === null || (loan.dueOn !== null && loan.dueOn <= dueThrough)),
+            )
+          : [];
+      if (mode === 'later') {
+        const start = query.get('cursor') === 'more-open-loans' ? 100 : 0;
+        return {
+          status: 200,
+          ...page,
+          filter,
+          items: items.slice(start, start + 100),
+          nextCursor: items.length > start + 100 ? 'more-open-loans' : null,
+        };
+      }
+      return { status: 200, ...page, filter, items };
     },
   },
   {

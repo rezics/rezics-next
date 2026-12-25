@@ -328,6 +328,7 @@ test('a prepared Minecraft installation opens its game panels and Overlay contro
       readMinecraftSignIn: async () => ({ state: 'idle' }),
       onMinecraftSignInChanged: () => () => {},
       readMinecraftPreparation: async () => null,
+      readMinecraftLaunchProfiles: async () => ({ state: 'ready' }),
       currentModrinthPack: async () => null,
       listInstalled: async () => [],
       readMinecraftModFolder: async () => ({ exists: true, files: [], duplicates: [] }),

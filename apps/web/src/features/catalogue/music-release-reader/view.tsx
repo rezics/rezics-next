@@ -5,7 +5,7 @@ import { MusicList } from '../music-overview';
 import { ResourceDetails } from '../../../resource-details';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
-import { MusicListingRow } from '../music-listing-row';
+import { MusicListingRow, musicListingIdentity } from '../music-listing-row';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
@@ -19,7 +19,12 @@ import type {
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 
 import { MusicReleaseFacts, MusicReleaseOccurrenceFacts } from './facts';
-import { musicReleaseRoute, musicReleaseTargetHref, type MusicReleaseFocus, type MusicReleaseReturn } from './navigation';
+import {
+  musicReleaseRoute,
+  musicReleaseTargetHref,
+  type MusicReleaseFocus,
+  type MusicReleaseReturn,
+} from './navigation';
 import {
   acceptMusicReleaseAddress,
   musicReleaseFirstAddress,
@@ -539,29 +544,16 @@ export function MusicReleaseWindow({
                           data-slot="music-release-inspection"
                           className="my-3 min-w-0 space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
                         >
-                          <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-                            <h3
-                              id={`${inspectionId}-heading`}
-                              ref={inspectionHeading}
-                              tabIndex={-1}
-                              data-holder={selected.holder}
-                              data-statement-id={selected.statementId}
-                              className="font-semibold"
-                            >
-                              {m.music_release_occurrence({}, o)}
-                              {' · '}
-                              <span lang={selected.summary?.label?.language}>
-                                {selected.summary?.label?.value || m.work_parts_unresolved({}, o)}
-                              </span>
-                            </h3>
-                            <button
-                              type="button"
-                              className={cn(buttonVariants({ variant: 'outline' }), action, 'shrink-0')}
-                              onClick={closeInspection}
-                            >
-                              {m.candidate_close({}, o)}
-                            </button>
-                          </header>
+                          <h3
+                            id={`${inspectionId}-heading`}
+                            ref={inspectionHeading}
+                            tabIndex={-1}
+                            data-holder={selected.holder}
+                            data-statement-id={selected.statementId}
+                            className="scroll-mt-20 font-semibold"
+                          >
+                            {musicListingIdentity(selected, page, locale)}
+                          </h3>
                           <MusicReleaseOccurrenceFacts
                             row={selected}
                             page={page}
