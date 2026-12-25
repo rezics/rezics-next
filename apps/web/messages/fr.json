@@ -1327,6 +1327,8 @@
   "book_filter_remove_genre": "Retirer le filtre de genre {position}",
   "book_filter_remove_tag": "Retirer le filtre par étiquette {position}",
   "book_filter_reset_view": "Réinitialiser les filtres et les onglets",
+  "book_reader_bookmark_saved": "Marque-page « {name} » enregistré",
+  "book_reader_bookmark_uncertain": "La modification du marque-page « {name} » reste à confirmer.",
   "book_reader_bookmark_unconfirmed": "Impossible de confirmer la présence d’un signet portant ce nom pour ce passage. Vérifiez la liste avant de réessayer.",
   "book_reader_bookmarks": "Marque-pages du compte",
   "book_reader_bookmarks_device_only": "Marque-pages de cet appareil",

@@ -1327,6 +1327,8 @@
   "book_filter_remove_genre": "移除类型筛选条件 {position}",
   "book_filter_remove_tag": "移除标签筛选条件 {position}",
   "book_filter_reset_view": "重置筛选条件和标签页",
+  "book_reader_bookmark_saved": "已保存书签“{name}”",
+  "book_reader_bookmark_uncertain": "尚未确认对书签“{name}”的更改。",
   "book_reader_bookmark_unconfirmed": "无法确认此段落是否有该名称的书签。请先查看列表再重试。",
   "book_reader_bookmarks": "账号书签",
   "book_reader_bookmarks_device_only": "本机书签",

@@ -1327,6 +1327,8 @@
   "book_filter_remove_genre": "장르 필터 {position} 해제",
   "book_filter_remove_tag": "태그 필터 {position} 해제",
   "book_filter_reset_view": "필터와 탭 초기화",
+  "book_reader_bookmark_saved": "‘{name}’ 책갈피를 저장했습니다",
+  "book_reader_bookmark_uncertain": "‘{name}’ 책갈피 변경 사항이 아직 확인되지 않았습니다.",
   "book_reader_bookmark_unconfirmed": "이 구절에 해당 이름의 책갈피가 있는지 확인할 수 없습니다. 목록을 확인한 후 다시 시도하세요.",
   "book_reader_bookmarks": "계정 북마크",
   "book_reader_bookmarks_device_only": "기기 북마크",

@@ -177,6 +177,35 @@ test('a device passage reopens the exact retained chapter once for the originati
   expect(navigation.take('alice', pageFor())).toBeUndefined();
 });
 
+test('Back restores a passage only on the originating history entry and exact repeated chapter', () => {
+  const navigation = createPassageReopen();
+  const book = '/en/books/' + chapter.catalogueId + '/read?view=chapter&occurrence=';
+  const destination = book + chapter.occurrenceId;
+  const other = pageFor(chapter.publicationRevisionId, id(17));
+  const origin = {
+    address: { ...bookmark.address, occurrenceId: id(17), documentPosition: { blockId: 'other', offset: 0 as const } },
+    href: book + id(17),
+    historyKey: 'origin',
+  };
+  const visit = () => {
+    navigation.stage('alice', bookmark.address, destination, undefined, origin);
+    navigation.observe(destination, 'away');
+    expect(navigation.take('alice', pageFor())).toEqual(bookmark.address);
+  };
+  visit();
+  navigation.observe(origin.href, 'fresh-entry');
+  expect(navigation.take('alice', other)).toBeUndefined();
+  visit();
+  navigation.observe(origin.href, 'origin');
+  expect(navigation.take('bob', other)).toBeUndefined();
+  expect(navigation.take('alice', other)).toBeUndefined();
+  visit();
+  navigation.observe(origin.href, 'origin');
+  expect(navigation.take('alice', pageFor())).toBeUndefined();
+  expect(navigation.take('alice', other)).toEqual(origin.address);
+  expect(navigation.take('alice', other)).toBeUndefined();
+});
+
 test('an explicit saved passage reveal focuses only the admitted exact block', () => {
   const window = new Window({ url: 'https://reader.test/' });
   const { document } = window;

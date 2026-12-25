@@ -1327,6 +1327,8 @@
   "book_filter_remove_genre": "移除類型篩選條件 {position}",
   "book_filter_remove_tag": "移除標籤篩選條件 {position}",
   "book_filter_reset_view": "重設篩選條件和分頁",
+  "book_reader_bookmark_saved": "已儲存書籤「{name}」",
+  "book_reader_bookmark_uncertain": "尚未確認對書籤「{name}」的變更。",
   "book_reader_bookmark_unconfirmed": "無法確認此段落是否有該名稱的書籤。請先查看清單再重試。",
   "book_reader_bookmarks": "帳號書籤",
   "book_reader_bookmarks_device_only": "本機書籤",

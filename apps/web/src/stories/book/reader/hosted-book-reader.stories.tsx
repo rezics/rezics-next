@@ -41,12 +41,16 @@ import { DevicePassageBookmarks } from '../../../books/reader/device-passage-boo
 import { HostedBookDiscussion } from '../../../books/reader/discussion';
 import { DownloadedBookChapters } from '../../../books/reader/downloaded-chapters';
 import { offlineChapterHref } from '../../../books/reader/native-offline';
+import { PassageDestination } from '../../../books/reader/passage-destination';
+import { checkpointBody } from '../../../books/reader/checkpoint-api';
+import type { DevicePassageAddress } from '../../../books/reader/device-passage-bookmarks';
+import type { PassageOrigin } from '../../../books/reader/passage-reopen';
 import { passageBookmarkChapterOf } from '../../../books/reader/passage-bookmarks';
 import { storyPassageBookmarks, storyReader, translatedChapterSource } from './hosted-book-reader-fixtures';
 
 type SavedReading = { address: BookChapterAddress; title: string };
 type CheckpointState = 'none' | 'saved' | 'withheld' | 'unavailable';
-type ChapterTools = 'complete' | 'recover';
+type ChapterTools = 'complete' | 'recover' | 'interrupted';
 type JourneyProps = {
   state?: IllustrativeBookState;
   chapter?: boolean;
@@ -81,7 +85,7 @@ function IllustrativeCheckpoint({
   const href = saved ? hostedBookAddressHref(saved.address, locale) : null;
   return (
     <div
-      className="contents"
+      className="min-w-0"
       onClickCapture={(event) => {
         // The story supplies only the Router seam. Modified activation keeps the exact public link.
         const link = (event.target as Element).closest('a');
@@ -222,7 +226,7 @@ function BookJourney({
         : { state: 'signed-out', subject: null, csrfToken: null },
     );
     const source = chapterTools ? translatedChapterSource(book, chapterTools === 'recover') : book.source;
-    const bookmarks = storyPassageBookmarks(chapterTools === 'recover');
+    const bookmarks = storyPassageBookmarks(chapterTools === 'recover', chapterTools === 'interrupted');
     return { book, client, source, bookmarks, navigation: createHostedBookNavigation() };
   });
   const [address, setAddress] = useState<BookAddress | null>(() =>
@@ -254,29 +258,71 @@ function BookJourney({
     },
     [runtime],
   );
-  const renderCheckpoint: NonNullable<HostedBookReaderProps['renderCheckpoint']> = (page, current) => (
-    <IllustrativeCheckpoint
-      page={page}
-      current={current}
-      initialState={checkpoint}
-      saved={saved}
-      setSaved={setSaved}
-      open={(target) => {
-        setFocusOnRead({ owner: document.activeElement, focus: { kind: 'heading' } });
-        setAddress(target);
-      }}
-    />
+  function openPassage(page: BookChapterPage, target: DevicePassageAddress, back?: PassageOrigin) {
+    if (target.publicationRevisionId !== page.address.publication.releaseRevisionId) return;
+    const to: BookChapterAddress = {
+      ...page.address,
+      selection: {
+        occurrenceId: target.occurrenceId,
+        body: checkpointBody(target),
+        ...(target.bodyLanguage ? { bodyLanguage: target.bodyLanguage } : {}),
+      },
+    };
+    const href = hostedBookAddressHref(to, getLocale(), contentsReturn);
+    runtime.navigation.stagePassage(storyReader, target, href, back);
+    runtime.navigation.passage.observe(href);
+    setFocusOnRead(undefined);
+    setAddress(to);
+  }
+  const renderCheckpoint: NonNullable<HostedBookReaderProps['renderCheckpoint']> = (page, current, position) => (
+    <>
+      <IllustrativeCheckpoint
+        page={page}
+        current={current}
+        initialState={checkpoint}
+        saved={saved}
+        setSaved={setSaved}
+        open={(target) => {
+          setFocusOnRead({ owner: document.activeElement, focus: { kind: 'heading' } });
+          setAddress(target);
+        }}
+      />
+      {chapterTools && page.kind === 'chapter' && (
+        <PassageDestination
+          title={page.title}
+          key={JSON.stringify(page.address)}
+          position={position}
+          locale={getLocale()}
+          isCurrent={current}
+          take={(back) => runtime.navigation.passage.take(storyReader, page, back)}
+          returnTo={({ address }) => openPassage(page, address)}
+        />
+      )}
+    </>
   );
   const renderBookmarks: NonNullable<HostedBookReaderProps['renderBookmarks']> = (page, current, position) => {
     const chapter = passageBookmarkChapterOf(page);
     if (!chapter) return null;
+    const reopen = (target: DevicePassageAddress) => {
+      if (!current()) return;
+      const block = position.bookmark();
+      openPassage(
+        page,
+        target,
+        block
+          ? {
+              address: { ...chapter, documentPosition: { blockId: block.blockId, offset: 0 } },
+              href: hostedBookAddressHref(page.address, getLocale(), contentsReturn),
+            }
+          : undefined,
+      );
+    };
     return (
       <>
         <AccountPassageBookmarks
+          title={page.title}
           chapter={chapter}
-          reopen={() => {
-            /* This fixture starts within the current exact chapter. */
-          }}
+          reopen={reopen}
           transport={runtime.bookmarks}
           viewer={storyReader}
           locale={getLocale()}
@@ -290,9 +336,7 @@ function BookJourney({
           locale={getLocale()}
           isCurrent={current}
           position={position}
-          reopen={() => {
-            /* This fixture starts within the current exact chapter. */
-          }}
+          reopen={reopen}
         />
       </>
     );
@@ -513,6 +557,71 @@ export const ReadingChapter: Story = {
   },
 };
 
+const savedPlace = 'Two notebooks';
+
+async function accountPlaces(canvasElement: HTMLElement, fragment: string) {
+  const canvas = within(canvasElement);
+  const article = await canvas.findByRole('article');
+  const paragraph = within(article).getByText(fragment, { exact: false });
+  const viewport = canvasElement.ownerDocument.defaultView!;
+  await new Promise<void>((resolve) => viewport.requestAnimationFrame(() => resolve()));
+  const top = canvasElement.querySelector('[data-slot="reading-position"]')!.getBoundingClientRect().bottom;
+  viewport.scrollBy({ top: paragraph.getBoundingClientRect().top - top - 24, behavior: 'instant' });
+  const tools = await summaryFor(canvasElement, m.book_reader_tools());
+  await userEvent.click(tools);
+  const account = await summaryFor(canvasElement, m.book_reader_bookmarks());
+  await userEvent.click(account);
+  const panel = within(account.parentElement!);
+  await waitFor(() =>
+    expect(account.parentElement!.querySelector('[data-slot="bookmark-passage"]')).toHaveTextContent(fragment),
+  );
+  return { panel, tools };
+}
+
+async function saveNamedPassage(canvasElement: HTMLElement) {
+  const { panel, tools } = await accountPlaces(canvasElement, 'On the desk lay two notebooks');
+  const field = await panel.findByRole('textbox', { name: m.book_reader_bookmarks_name() });
+  await userEvent.type(field, savedPlace);
+  await userEvent.click(panel.getByRole('button', { name: m.book_reader_bookmarks_save() }));
+  return { panel, tools };
+}
+
+/** The same text and block IDs occur in both chapters. Only the exact occurrence identifies the bookmark. */
+export const PassageBookmarks: Story = {
+  args: { chapter: true, chapterTools: 'complete' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const { panel, tools } = await saveNamedPassage(canvasElement);
+    await waitFor(() => expect(panel.getByText(m.book_reader_bookmark_saved({ name: savedPlace }))).toBeVisible());
+    await userEvent.click(tools);
+    await userEvent.click(canvas.getByText(m.book_reader_next()).closest('a')!);
+    await canvas.findByRole('heading', { level: 1, name: 'Dawn, an echo / 再読' });
+    const reading = 'The narrow stair';
+    const elsewhere = await accountPlaces(canvasElement, reading);
+    const link = await elsewhere.panel.findByRole('button', { name: savedPlace });
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    await canvas.findByRole('heading', { level: 1, name: 'Dawn / 黎明' });
+    await waitFor(() =>
+      expect(within(canvas.getByRole('article')).getByText(/On the desk lay two notebooks/)).toHaveFocus(),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.post_sections_return() }));
+    await canvas.findByRole('heading', { level: 1, name: 'Dawn, an echo / 再読' });
+    await waitFor(() => expect(within(canvas.getByRole('article')).getByText(/The narrow stair/)).toHaveFocus());
+    const reopened = await accountPlaces(canvasElement, reading);
+    await waitFor(() => expect(reopened.panel.getByRole('button', { name: savedPlace })).toBeVisible());
+  },
+};
+
+export const PassageRecovery: Story = {
+  args: { chapter: true, chapterTools: 'interrupted' },
+  play: async ({ canvasElement }) => {
+    const { panel } = await saveNamedPassage(canvasElement);
+    await waitFor(() => expect(panel.getByText(m.book_reader_bookmark_uncertain({ name: savedPlace }))).toBeVisible());
+    await expect(panel.getByRole('button', { name: m.book_reader_checkpoint_retry_save() })).toBeEnabled();
+  },
+};
+
 export const ChapterReadingTools: Story = {
   args: { chapter: true, chapterTools: 'complete', checkpoint: 'saved' },
   play: async ({ canvasElement }) => {
@@ -550,13 +659,13 @@ export const ChapterReadingTools: Story = {
     await userEvent.click(account);
     const accountPanel = within(account.parentElement!);
     const empty = await accountPanel.findByText(m.book_reader_bookmarks_empty());
-    await expect(accountPanel.getByText(m.rw_reader_account_scope())).toBeVisible();
+    await waitFor(() => expect(accountPanel.getByText(m.rw_reader_account_scope())).toBeVisible());
     await waitFor(() => expect(empty).toBeVisible());
     await userEvent.click(account);
     await expect(account.parentElement).not.toHaveAttribute('open');
 
     await userEvent.click(device);
-    await expect(within(device.parentElement!).getByText(m.rw_reader_device_scope())).toBeVisible();
+    await waitFor(() => expect(within(device.parentElement!).getByText(m.rw_reader_device_scope())).toBeVisible());
     const draft = within(device.parentElement!).getByRole('textbox', { name: m.book_reader_bookmarks_name() });
     await userEvent.type(draft, 'Light across the notebook');
     await userEvent.keyboard('{Escape}');
