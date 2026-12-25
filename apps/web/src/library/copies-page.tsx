@@ -28,7 +28,7 @@ import { csrfHeaders } from '../threads/composer';
 import { createCopy, deleteCopy, updateCopy, readCopySubject, readCopyDetail } from './copies-actions';
 import { copyStatusChange, type CopiesPageData, type CopyItem } from './copies-read';
 import type { LibrarySubject } from './reads';
-import { CopyLabel } from './copy-reading-context/copy-label';
+import { CopyLabel, pastedCopyLabel } from './copy-reading-context/copy-label';
 import { CopyReadingContextView } from './copy-reading-context/view';
 import { copyInventoryReturnHref } from './copy-reading-context/navigation';
 import { subjectHref } from '../subject/subject-href';
@@ -162,7 +162,9 @@ export function CopyForm({
   onKey: (key: string) => void;
 }) {
   const [copy, setCopy] = useState(initialCopy);
-  const [loanPresent, setLoanPresent] = useState(openLoan);
+  // Inventory can finish while editing. An exact review takes precedence once it arrives.
+  const [reviewedLoan, setLoanPresent] = useState<boolean>();
+  const loanPresent = reviewedLoan ?? openLoan;
   const [loanLocked, setLoanLocked] = useState(false);
   const [shellOpen, setShellOpen] = useState(true);
   const [conflicted, setConflicted] = useState(false);
@@ -1341,13 +1343,25 @@ function CopyIdIntake({ current }: { current: () => boolean }) {
           autoCapitalize="none"
           spellCheck={false}
           aria-invalid={invalid || undefined}
-          aria-describedby={invalid ? errorId : undefined}
+          aria-describedby={invalid ? errorId : `${fieldId}-help`}
+          onPaste={(event) => {
+            const id = pastedCopyLabel(event.clipboardData.getData('text/plain'));
+            if (!id) return;
+            event.preventDefault();
+            event.currentTarget.value = id;
+            setInvalid(false);
+          }}
           onChange={() => setInvalid(false)}
         />
       </div>
       <Button type="submit" variant="outline" className={controlWrap}>
         {m.library_copy_open_exact()}
       </Button>
+      {!invalid && (
+        <p id={`${fieldId}-help`} className="basis-full text-sm text-muted-foreground">
+          {m.library_copy_label_paste()}
+        </p>
+      )}
       {invalid ? (
         <p id={errorId} role="alert" className="basis-full text-sm text-destructive">
           {m.library_copy_exact_invalid()}

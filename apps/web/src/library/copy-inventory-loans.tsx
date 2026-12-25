@@ -17,7 +17,7 @@ const empty: Window = { open: new Map(), state: 'loading', next: null };
 export function useInventoryLoans(origin: CopiesOrigin | undefined, copies: CopyItem[]) {
   const current = origin?.isCurrent;
   const viewer = origin?.viewer;
-  const first = { current, viewer, copies, cursor: null, previous: empty };
+  const first = { current, viewer, copies, cursor: null, previous: empty, interactive: false };
   const [request, setRequest] = useState<Omit<typeof first, 'cursor'> & { cursor: string | null }>(first);
   if (request.copies !== copies || request.current !== current || request.viewer !== viewer) setRequest(first);
   const [answer, setAnswer] = useState<{ request: typeof request; window: Window }>();
@@ -36,16 +36,18 @@ export function useInventoryLoans(origin: CopiesOrigin | undefined, copies: Copy
         if (!active || !current('copy.list')) return;
         const result = await readCopyLoanSummaries({ data: cursor ? { cursor } : {}, signal: controller.signal });
         if (result?.sessionSubject === viewer && result.cursor === cursor && (!result.next || result.next !== cursor)) {
+          if (result.unavailable) return finish({ ...previous, state: 'failed' });
           const visible = new Set(copies.map((copy) => copy.id));
           const open = new Map(previous.open);
           for (const loan of result.open) if (visible.has(loan.copyId)) open.set(loan.copyId, loan);
           finish({ open, state: 'ready', next: result.next });
           return;
         }
+        // A rejected cursor or viewer cannot carry forward any loan details.
+        finish({ ...empty, state: 'failed' });
       } catch {
-        /* A loan outage cannot make a holding unreadable. */
+        finish({ ...previous, state: 'failed' });
       }
-      finish({ ...empty, state: 'failed' });
     })();
     return () => {
       active = false;
@@ -53,26 +55,48 @@ export function useInventoryLoans(origin: CopiesOrigin | undefined, copies: Copy
     };
   }, [current, viewer, copies, request]);
   const enabled = !!viewer && copies.length > 0 && current?.('copy.list');
-  const page = answer?.request === request ? answer.window : empty;
+  // A later window only adds matches. Never withdraw known open loans during a continuation.
+  const page: Window = answer?.request === request ? answer.window : { ...request.previous, state: 'loading' };
+  const loading = page.state === 'loading';
+  const failed = page.state === 'failed';
+  const restart = () => setRequest({ ...first, interactive: true });
   return {
     refresh,
     forCopy: (id: string) =>
       enabled ? (page.open.get(id) ?? (page.state === 'ready' && page.next === null ? null : undefined)) : undefined,
-    notice: !enabled ? null : page.state === 'loading' ? (
-      <p role="status" className="sr-only">
-        {m.library_loans_open()} · {m.candidate_loading()}
-      </p>
-    ) : page.state === 'failed' || page.next ? (
+    notice: !enabled ? null : page.next || failed || request.interactive ? (
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-        <p role="status">{page.state === 'failed' ? m.library_loans_unavailable() : m.library_copy_more_loans()}</p>
+        <p role="status">
+          {loading
+            ? m.candidate_loading()
+            : failed
+              ? m.library_loans_unavailable()
+              : page.next
+                ? m.library_copy_more_loans()
+                : null}
+        </p>
         <Button
           variant="link"
           className="ui-control px-0"
-          onClick={() => (page.next ? setRequest({ ...first, cursor: page.next, previous: page }) : refresh())}
+          aria-disabled={loading}
+          onClick={() => {
+            if (loading || !current?.('copy.list')) return;
+            if (page.next) setRequest({ ...first, cursor: page.next, previous: page, interactive: true });
+            else restart();
+          }}
         >
-          {page.next ? m.library_loans_more() : m.library_loans_refresh()}
+          {page.next ? (failed ? m.subject_view_retry() : m.library_loans_more()) : m.library_loans_refresh()}
         </Button>
+        {failed && page.next ? (
+          <Button variant="link" className="ui-control px-0" onClick={restart}>
+            {m.library_loans_refresh()}
+          </Button>
+        ) : null}
       </div>
+    ) : loading ? (
+      <p role="status" className="sr-only">
+        {m.library_loans_open()} · {m.candidate_loading()}
+      </p>
     ) : null,
   };
 }

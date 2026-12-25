@@ -208,6 +208,7 @@ function CurrentLoansRead({
       page={page}
       address={address}
       originating={operand ?? closed}
+      refreshing={query.isFetching}
       onRefresh={() => {
         if (origin.isCurrent()) void query.refetch();
       }}

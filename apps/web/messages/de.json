@@ -7533,6 +7533,7 @@
   "library_copy_inventory_unavailable": "Die ausgewählten Exemplarfilter sind vorübergehend nicht verfügbar. Ihre Auswahl bleibt erhalten. Setzen Sie die Filter zurück, um Ihre Exemplare durchzusehen.",
   "library_copy_kind": "Art",
   "library_copy_label_download": "Exemplaretikett herunterladen",
+  "library_copy_label_paste": "Gib die ID ein oder füge ein heruntergeladenes Exemplaretikett ein.",
   "library_copy_less": "Weniger",
   "library_copy_loan_block": "Trage die Rückgabe ein oder storniere die Ausleihe, bevor du das Exemplar löschst oder aussonderst.",
   "library_copy_loans": "Ausleihen",

@@ -7533,6 +7533,7 @@
   "library_copy_inventory_unavailable": "Les filtres d’exemplaires sélectionnés sont temporairement indisponibles. Votre sélection est conservée. Réinitialisez les filtres pour parcourir vos exemplaires.",
   "library_copy_kind": "Type",
   "library_copy_label_download": "Télécharger l’étiquette de l’exemplaire",
+  "library_copy_label_paste": "Saisissez l’ID ou collez une étiquette d’exemplaire téléchargée.",
   "library_copy_less": "Moins",
   "library_copy_loan_block": "Enregistrez le retour ou annulez le prêt avant de supprimer ou de mettre au rebut cet exemplaire.",
   "library_copy_loans": "Prêts",

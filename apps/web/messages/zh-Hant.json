@@ -7533,6 +7533,7 @@
   "library_copy_inventory_unavailable": "選取的複本篩選暫時無法使用。你的選擇會保留。請重設篩選，以瀏覽你的複本。",
   "library_copy_kind": "類型",
   "library_copy_label_download": "下載館藏複本標籤",
+  "library_copy_label_paste": "輸入複本識別碼，或貼上一張已下載的複本標籤。",
   "library_copy_less": "收起",
   "library_copy_loan_block": "請先登記歸還或作廢借閱紀錄，再刪除或處置這份複本。",
   "library_copy_loans": "借出",

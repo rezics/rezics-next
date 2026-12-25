@@ -7533,6 +7533,7 @@
   "library_copy_inventory_unavailable": "선택한 복본 필터를 일시적으로 사용할 수 없습니다. 선택은 유지됩니다. 복본을 보려면 필터를 초기화하세요.",
   "library_copy_kind": "종류",
   "library_copy_label_download": "소장본 라벨 다운로드",
+  "library_copy_label_paste": "ID를 입력하거나 다운로드한 복본 라벨 하나를 붙여 넣으세요.",
   "library_copy_less": "간단히 보기",
   "library_copy_loan_block": "이 소장본을 삭제하거나 처분하기 전에 반납을 기록하거나 대여를 취소하세요.",
   "library_copy_loans": "대출",
