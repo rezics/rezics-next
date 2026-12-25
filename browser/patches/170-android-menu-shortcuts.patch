@@ -1,0 +1,395 @@
+diff --git a/chrome/android/java/res/values/ids.xml b/chrome/android/java/res/values/ids.xml
+index 49a5cdf..2cb5a78 100644
+--- a/chrome/android/java/res/values/ids.xml
++++ b/chrome/android/java/res/values/ids.xml
+@@ -306,6 +306,8 @@ found in the LICENSE file.
+     <item type="id" name="request_desktop_site_id" />
+     <item type="id" name="rezics_account_menu_id" />
+     <item type="id" name="rezics_reader_menu_id" />
++    <item type="id" name="rezics_shortcuts_menu_id" />
++    <item type="id" name="rezics_shortcuts_row_id" />
+     <item type="id" name="rezics_vault_menu_id" />
+     <item type="id" name="rezics_workspace_menu_id" />
+     <item type="id" name="save_and_share_parent_menu_id" />
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+index 2979e3a..c762c51 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -4561,10 +4561,13 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+         } else if (id == R.id.rezics_workspace_menu_id
+                 || id == R.id.rezics_reader_menu_id
+                 || id == R.id.rezics_vault_menu_id
+-                || id == R.id.rezics_account_menu_id) {
+-            if (!BuildConfig.IS_DESKTOP_ANDROID
+-                    || getCurrentTabModel().isIncognito()
+-                    || isIncognitoModeForced()) {
++                || id == R.id.rezics_account_menu_id
++                || id == R.id.rezics_shortcuts_menu_id) {
++            Profile profile = TabbedAppMenuPropertiesDelegate.getRezicsProfile(mTabModelSelector);
++            if (profile == null) return true;
++            if (id == R.id.rezics_shortcuts_menu_id) {
++                TabbedAppMenuPropertiesDelegate.editRezicsShortcuts(
++                        this, assertNonNull(getModalDialogManager()), mTabModelSelector, profile);
+                 return true;
+             }
+             // Never pass a web page, intent URL or referrer to a privileged component.
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
+index 7304f41..982a6b4 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
+@@ -11,6 +11,8 @@ import android.content.res.Resources;
+ import android.graphics.drawable.Drawable;
+ import android.util.SparseArray;
+ import android.view.View;
++import android.widget.LinearLayout;
++import android.widget.TextView;
+ 
+ import androidx.annotation.DrawableRes;
+ import androidx.annotation.IdRes;
+@@ -18,6 +20,8 @@ import androidx.annotation.IntDef;
+ import androidx.annotation.StringRes;
+ import androidx.annotation.VisibleForTesting;
+ import androidx.appcompat.content.res.AppCompatResources;
++import androidx.appcompat.widget.AppCompatCheckBox;
++import androidx.appcompat.widget.SwitchCompat;
+ import androidx.core.graphics.drawable.DrawableCompat;
+ 
+ import org.chromium.base.CallbackController;
+@@ -80,6 +84,7 @@ import org.chromium.chrome.browser.ui.appmenu.AppMenuDelegate;
+ import org.chromium.chrome.browser.ui.appmenu.AppMenuHandler;
+ import org.chromium.chrome.browser.ui.appmenu.AppMenuItemProperties;
+ import org.chromium.chrome.browser.ui.default_browser_promo.DefaultBrowserPromoUtils;
++import org.chromium.chrome.browser.ui.extensions.ExtensionUi;
+ import org.chromium.chrome.browser.ui.favicon.FaviconHelper;
+ import org.chromium.chrome.browser.ui.favicon.FaviconUtils;
+ import org.chromium.chrome.browser.ui.lens.LensOverlayTabHelper;
+@@ -94,7 +99,10 @@ import org.chromium.components.tab_group_sync.TabGroupSyncService;
+ import org.chromium.components.user_prefs.UserPrefs;
+ import org.chromium.net.ConnectionType;
+ import org.chromium.ui.base.DeviceFormFactor;
++import org.chromium.ui.modaldialog.DialogDismissalCause;
+ import org.chromium.ui.modaldialog.ModalDialogManager;
++import org.chromium.ui.modaldialog.ModalDialogProperties;
++import org.chromium.ui.modaldialog.SimpleModalDialogController;
+ import org.chromium.ui.modelutil.LayoutViewBuilder;
+ import org.chromium.ui.modelutil.MVCListAdapter;
+ import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
+@@ -348,41 +356,202 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+             UpdateMenuItemHelper.getInstance(profile).registerObserver(mUpdateStateChangeObserver);
+         }
+ 
+-        if (BuildConfig.IS_DESKTOP_ANDROID
+-                && profile != null
+-                && !isIncognitoShowing()
+-                && !IncognitoUtils.isIncognitoModeForced(profile)
+-                && shouldShowExtensionsItem()) {
+-            modelList.add(
+-                    buildRezicsItem(
+-                            R.id.rezics_workspace_menu_id,
+-                            R.string.menu_rezics_workspace,
+-                            R.drawable.ic_select_window));
+-            modelList.add(
+-                    buildRezicsItem(
+-                            R.id.rezics_reader_menu_id,
+-                            R.string.menu_rezics_reader,
+-                            R.drawable.ic_search_spark_24dp));
+-            modelList.add(
+-                    buildRezicsItem(
+-                            R.id.rezics_vault_menu_id,
+-                            R.string.menu_rezics_vault,
+-                            R.drawable.ic_lock_24dp));
+-            modelList.add(
+-                    buildRezicsItem(
+-                            R.id.rezics_account_menu_id,
+-                            R.string.menu_rezics_account,
+-                            R.drawable.ic_person_24dp));
+-            AppMenuItemUtils.maybeAddDividerLine(modelList, R.id.divider_line_id);
+-        }
+-
++        List<ListItem> remainingRezicsItems = addRezicsShortcuts(modelList);
+         if (isSubmenusEnabled(mContext)) {
+             populatePageModeMenuWithSubmenus(
+-                    modelList, currentTab, url, isNativePage, isFileScheme, isContentScheme);
++                    modelList,
++                    currentTab,
++                    url,
++                    isNativePage,
++                    isFileScheme,
++                    isContentScheme,
++                    remainingRezicsItems);
+         } else {
+             populatePageModeMenuWithoutSubmenus(
+-                    modelList, currentTab, url, isNativePage, isFileScheme, isContentScheme);
++                    modelList,
++                    currentTab,
++                    url,
++                    isNativePage,
++                    isFileScheme,
++                    isContentScheme,
++                    remainingRezicsItems);
++        }
++    }
++
++    private static final class RezicsShortcut {
++        final int bit;
++        final @IdRes int id;
++        final @StringRes int title;
++        final @DrawableRes int icon;
++
++        RezicsShortcut(int bit, @IdRes int id, @StringRes int title, @DrawableRes int icon) {
++            this.bit = bit;
++            this.id = id;
++            this.title = title;
++            this.icon = icon;
++        }
++    }
++
++    // Persist stable bits, since Android can assign different resource IDs after an update.
++    private static final RezicsShortcut[] REZICS_SHORTCUTS = {
++        new RezicsShortcut(
++                1,
++                R.id.rezics_workspace_menu_id,
++                R.string.menu_rezics_workspace,
++                R.drawable.ic_select_window),
++        new RezicsShortcut(
++                2,
++                R.id.rezics_reader_menu_id,
++                R.string.menu_rezics_reader,
++                R.drawable.ic_search_spark_24dp),
++        new RezicsShortcut(
++                4, R.id.rezics_vault_menu_id, R.string.menu_rezics_vault, R.drawable.ic_lock_24dp),
++        new RezicsShortcut(
++                8,
++                R.id.rezics_account_menu_id,
++                R.string.menu_rezics_account,
++                R.drawable.ic_person_24dp),
++    };
++    private static final int COMPACT_SHORTCUTS = 1 << 4;
++
++    /** Check the active model at menu creation, command dispatch and save. */
++    public static @Nullable Profile getRezicsProfile(TabModelSelector selector) {
++        if (!BuildConfig.IS_DESKTOP_ANDROID || selector.isIncognitoSelected()) return null;
++        var model = selector.getCurrentModel();
++        Profile profile = model.getProfile();
++        if (model.isIncognito()
++                || profile == null
++                || profile.isOffTheRecord()
++                || profile.shutdownStarted()
++                || IncognitoUtils.isIncognitoModeForced(profile)
++                || !ExtensionUi.isEnabled(profile)) {
++            return null;
++        }
++        return profile;
++    }
++
++    /** Add the selected commands once and return the remaining items for the Settings group. */
++    private List<ListItem> addRezicsShortcuts(ModelList modelList) {
++        Profile profile = getRezicsProfile(mTabModelSelector);
++        if (profile == null) return List.of();
++
++        int layout = UserPrefs.get(profile).getInteger(Pref.REZICS_MENU_SHORTCUTS);
++        List<PropertyModel> icons = new ArrayList<>();
++        List<ListItem> remainingRezicsItems = new ArrayList<>();
++        int start = modelList.size();
++        for (RezicsShortcut action : REZICS_SHORTCUTS) {
++            if ((layout & action.bit) == 0) {
++                remainingRezicsItems.add(buildRezicsItem(action.id, action.title, action.icon));
++            } else if ((layout & COMPACT_SHORTCUTS) != 0) {
++                icons.add(
++                        AppMenuItemUtils.buildModelForIcon(
++                                mContext, action.id, action.title, action.title, action.icon));
++            } else {
++                modelList.add(buildRezicsItem(action.id, action.title, action.icon));
++            }
++        }
++        if (!icons.isEmpty()) {
++            modelList.add(
++                    new ListItem(
++                            AppMenuHandler.AppMenuItemType.BUTTON_ROW,
++                            AppMenuItemUtils.buildModelForIconRow(
++                                    R.id.rezics_shortcuts_row_id, icons, isMenuIconAtStart())));
+         }
++        if (modelList.size() > start) {
++            AppMenuItemUtils.maybeAddDividerLine(modelList, R.id.divider_line_id);
++        }
++        remainingRezicsItems.add(
++                buildRezicsItem(
++                        R.id.rezics_shortcuts_menu_id,
++                        R.string.menu_rezics_shortcuts,
++                        R.drawable.ic_edit_24dp));
++        return remainingRezicsItems;
++    }
++
++    private static int selectedShortcuts(SparseArray<AppCompatCheckBox> choices) {
++        int selected = 0;
++        for (int i = 0; i < choices.size(); i++) {
++            if (choices.valueAt(i).isChecked()) selected |= choices.keyAt(i);
++        }
++        return selected;
++    }
++
++    /** Stage changes in the tab dialog. Dismissal must never update a different profile. */
++    public static void editRezicsShortcuts(
++            Context context,
++            ModalDialogManager manager,
++            TabModelSelector selector,
++            Profile profile) {
++        int layout = UserPrefs.get(profile).getInteger(Pref.REZICS_MENU_SHORTCUTS);
++        LinearLayout options = new LinearLayout(context);
++        options.setOrientation(LinearLayout.VERTICAL);
++        Resources resources = context.getResources();
++        int padding = resources.getDimensionPixelSize(R.dimen.dialog_padding_sides);
++        int minHeight = resources.getDimensionPixelSize(R.dimen.min_touch_target_size);
++        int gap = resources.getDimensionPixelSize(R.dimen.list_menu_item_control_padding);
++        options.setPaddingRelative(padding, 0, padding, 0);
++        TextView description = new TextView(context);
++        description.setTextAppearance(R.style.TextAppearance_TextMedium_Secondary);
++        description.setText(R.string.rezics_shortcuts_description);
++        description.setPaddingRelative(0, 0, 0, gap);
++        options.addView(description);
++
++        SwitchCompat compact = new SwitchCompat(context);
++        compact.setSwitchPadding(gap);
++        compact.setText(R.string.rezics_shortcuts_compact);
++        compact.setMinHeight(minHeight);
++        compact.setChecked((layout & COMPACT_SHORTCUTS) != 0);
++
++        SparseArray<AppCompatCheckBox> choices = new SparseArray<>();
++        for (RezicsShortcut action : REZICS_SHORTCUTS) {
++            AppCompatCheckBox choice = new AppCompatCheckBox(context);
++            choice.setTextAppearance(R.style.TextAppearance_TextLarge_Primary);
++            choice.setText(action.title);
++            choice.setMinHeight(minHeight);
++            choice.setCompoundDrawablePadding(gap);
++            choice.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, action.icon, 0);
++            choice.setChecked((layout & action.bit) != 0);
++            choice.setOnCheckedChangeListener(
++                    (_, _) -> compact.setEnabled(selectedShortcuts(choices) != 0));
++            choices.put(action.bit, choice);
++            options.addView(choice);
++        }
++        compact.setEnabled(selectedShortcuts(choices) != 0);
++        options.addView(compact);
++
++        var controller =
++                new SimpleModalDialogController(
++                        manager,
++                        cause -> {
++                            if (cause != DialogDismissalCause.POSITIVE_BUTTON_CLICKED
++                                    || profile.shutdownStarted()
++                                    || profile != getRezicsProfile(selector)) {
++                                return;
++                            }
++                            int updated = selectedShortcuts(choices);
++                            if (compact.isChecked()) updated |= COMPACT_SHORTCUTS;
++                            UserPrefs.get(profile).setInteger(Pref.REZICS_MENU_SHORTCUTS, updated);
++                        });
++        PropertyModel dialog =
++                new PropertyModel.Builder(ModalDialogProperties.ALL_KEYS)
++                        .with(ModalDialogProperties.CONTROLLER, controller)
++                        .with(
++                                ModalDialogProperties.TITLE,
++                                resources,
++                                R.string.rezics_shortcuts_title)
++                        .with(ModalDialogProperties.CUSTOM_VIEW, options)
++                        .with(ModalDialogProperties.WRAP_CUSTOM_VIEW_IN_SCROLLABLE, true)
++                        .with(ModalDialogProperties.CANCEL_ON_TOUCH_OUTSIDE, true)
++                        .with(ModalDialogProperties.POSITIVE_BUTTON_TEXT, resources, R.string.save)
++                        .with(
++                                ModalDialogProperties.NEGATIVE_BUTTON_TEXT,
++                                resources,
++                                R.string.cancel)
++                        .with(
++                                ModalDialogProperties.BUTTON_STYLES,
++                                ModalDialogProperties.ButtonStyles.PRIMARY_FILLED_NEGATIVE_OUTLINE)
++                        .build();
++        manager.showDialog(dialog, ModalDialogManager.ModalDialogType.TAB);
+     }
+ 
+     private ListItem buildRezicsItem(@IdRes int id, @StringRes int title, @DrawableRes int icon) {
+@@ -404,7 +573,8 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+             GURL url,
+             boolean isNativePage,
+             boolean isFileScheme,
+-            boolean isContentScheme) {
++            boolean isContentScheme,
++            List<ListItem> remainingRezicsItems) {
+         Profile profile = getProfileFromTabModel();
+         boolean isIncognitoForced = IncognitoUtils.isIncognitoModeForced(profile);
+         boolean separateIncognitoWindow = IncognitoUtils.shouldOpenIncognitoAsWindow();
+@@ -599,6 +769,7 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+         AppMenuItemUtils.maybeAddDividerLine(modelList, R.id.divider_line_id);
+ 
+         // Settings
++        if (!remainingRezicsItems.isEmpty()) modelList.addAll(remainingRezicsItems);
+         modelList.add(buildSettingsItem());
+ 
+         // NTP Customizations
+@@ -636,7 +807,8 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+             GURL url,
+             boolean isNativePage,
+             boolean isFileScheme,
+-            boolean isContentScheme) {
++            boolean isContentScheme,
++            List<ListItem> remainingRezicsItems) {
+         Profile profile = getProfileFromTabModel();
+         boolean isIncognitoForced = IncognitoUtils.isIncognitoModeForced(profile);
+         boolean separateIncognitoWindow = IncognitoUtils.shouldOpenIncognitoAsWindow();
+@@ -798,6 +970,7 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+         AppMenuItemUtils.maybeAddDividerLine(modelList, R.id.divider_line_id);
+ 
+         // Settings
++        if (!remainingRezicsItems.isEmpty()) modelList.addAll(remainingRezicsItems);
+         modelList.add(buildSettingsItem());
+ 
+         // Help
+diff --git a/chrome/browser/prefs/browser_prefs.cc b/chrome/browser/prefs/browser_prefs.cc
+index 4d70dcc..ff2d373 100644
+--- a/chrome/browser/prefs/browser_prefs.cc
++++ b/chrome/browser/prefs/browser_prefs.cc
+@@ -2289,6 +2289,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry,
+ 
+ #if BUILDFLAG(IS_ANDROID)
+   registry->RegisterBooleanPref(prefs::kPinExtensionsMenuButton, true);
++  registry->RegisterIntegerPref(prefs::kRezicsMenuShortcuts, 0x0f);
+ #endif
+   // TODO(devlin): This would be more inline with the other calls here if it
+   // were nested in either a class or separate namespace with a simple
+diff --git a/chrome/browser/ui/android/strings/android_chrome_strings.grd b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+index 7690f89..44789f8 100644
+--- a/chrome/browser/ui/android/strings/android_chrome_strings.grd
++++ b/chrome/browser/ui/android/strings/android_chrome_strings.grd
+@@ -4563,6 +4563,18 @@ To change this setting, <ph name="BEGIN_LINK">BEGIN_LINK</ph>delete the Chrome d
+       <message name="IDS_MENU_REZICS_ACCOUNT" desc="Open the browser account in REZICS Vault." translateable="false">
+         REZICS Account
+       </message>
++      <message name="IDS_MENU_REZICS_SHORTCUTS" desc="Open settings for the REZICS commands on the app menu." translateable="false">
++        Edit REZICS shortcuts
++      </message>
++      <message name="IDS_REZICS_SHORTCUTS_TITLE" desc="Title of the REZICS menu shortcuts dialog." translateable="false">
++        Menu shortcuts
++      </message>
++      <message name="IDS_REZICS_SHORTCUTS_DESCRIPTION" desc="Explain the position of selected and unselected commands." translateable="false">
++        Selected actions appear near the top of the menu. The rest stay above Settings.
++      </message>
++      <message name="IDS_REZICS_SHORTCUTS_COMPACT" desc="Show the selected shortcuts in a single row." translateable="false">
++        Use icons only
++      </message>
+       <message name="IDS_MENU_REZICS_AUTOFILL" desc="Open options for addresses and payments." translateable="false">
+         Autofill
+       </message>
+diff --git a/chrome/common/pref_names.h b/chrome/common/pref_names.h
+index 0aa7b40..af1e1b1 100644
+--- a/chrome/common/pref_names.h
++++ b/chrome/common/pref_names.h
+@@ -610,6 +610,10 @@ inline constexpr char kExtensionsPinnedByDefault[] =
+ // the toolbar.
+ inline constexpr char kPinExtensionsMenuButton[] =
+     "extensions.pin_extensions_menu_button";
++
++// Local Android menu layout. Bits 0-3 select Workspace, Ask, Vault and Account.
++// Bit 4 displays the selected commands in a single row of icons.
++inline constexpr char kRezicsMenuShortcuts[] = "rezics.menu_shortcuts";
+ #endif
+ 
+ // Dictionary pref that tracks which command belongs to which
