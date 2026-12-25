@@ -1,23 +1,31 @@
 import type { TemplateDetail, TemplateVisibility } from '@rezics/document/template-library';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronLeft, Copy, History, Pencil } from 'lucide-react';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useRef, useState } from 'react';
 import { realmHomePath } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { websiteSignInHref } from '../session/return-target';
 import { PageHeading } from '../shell/page-heading';
 import { Choice } from '../subject/artwork-controls';
+import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { CopyDiscussionLink } from '../threads/copy-discussion-link';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
-import { detailHref, galleryHref, templateId, type DetailAddress, type GalleryAddress } from './address';
+import {
+  detailHref,
+  galleryAddress,
+  galleryHref,
+  templateId,
+  type DetailAddress,
+  type GalleryAddress,
+} from './address';
 import { readTemplate } from './api';
 import { TemplateArchiveDownload } from './archive';
 import { Favorite, kindNames, SubjectName, TemplateInfo, visibilityNames } from './common';
-import { TemplateUse } from './insert';
+import { answerMessages, TemplateUse } from './insert';
 import { TemplateFill } from './insert-fill';
 import { PortableTools } from './portable-tools';
 import { actionClass, ReadFailure, TemplateBoundary, templateReads, useTemplateVisit, useTemplateWrite } from './visit';
@@ -39,41 +47,47 @@ function Metadata({ card }: { card: TemplateDetail }) {
   return (
     <header className="grid min-w-0 gap-3">
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-        <PageHeading lang={card.language} className="flex-1 basis-52">
+        <PageHeading lang={card.language} className="min-w-0 flex-1 wrap-anywhere">
           {card.title}
         </PageHeading>
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           {card.editable ? <TemplateArchiveDownload card={card} /> : null}
-          <Favorite card={card} />
+          <Favorite card={card} compact />
           <CopyDiscussionLink copyOnly href={detailHref(locale, card.id, card.revision)} />
         </div>
       </div>
-      <TemplateInfo card={card} />
+      <TemplateInfo card={card} compact />
       {card.description ? (
         <p className="leading-7 whitespace-pre-wrap wrap-anywhere" lang={card.language}>
           {card.description}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-x-4 gap-y-2">
-        {card.realmId ? (
-          <a className={anchor} href={'/' + locale + realmHomePath(card.realmId)}>
-            {m.tpl_gallery_realm()}
+      <details className="min-w-0 text-sm">
+        <NativeDisclosureSummary className="w-fit cursor-pointer font-medium">
+          {m.tpl_post_about()}
+        </NativeDisclosureSummary>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="text-muted-foreground">{m.tpl_gallery_stats({ uses: card.uses, saves: card.saves })}</span>
+          {card.realmId ? (
+            <a className={anchor} href={'/' + locale + realmHomePath(card.realmId)}>
+              {m.tpl_gallery_realm()}
+            </a>
+          ) : null}
+          <a className={anchor} href={galleryHref(locale, { ...gallery, ownerId: card.ownerId })}>
+            {m.tpl_gallery_author()}
           </a>
-        ) : null}
-        <a className={anchor} href={galleryHref(locale, { ...gallery, ownerId: card.ownerId })}>
-          {m.tpl_gallery_author()}
-        </a>
-        {card.source ? (
-          <a className={anchor} href={detailHref(locale, card.source.id, card.source.revision)}>
-            {m.tpl_gallery_source()} · {m.tpl_gallery_revision({ revision: card.source.revision })}
-          </a>
-        ) : null}
-        {card.tags.map((tag) => (
-          <a key={tag} className={anchor} href={galleryHref(locale, { ...gallery, tag })}>
-            #{tag}
-          </a>
-        ))}
-      </div>
+          {card.source ? (
+            <a className={anchor} href={detailHref(locale, card.source.id, card.source.revision)}>
+              {m.tpl_gallery_source()} · {m.tpl_gallery_revision({ revision: card.source.revision })}
+            </a>
+          ) : null}
+          {card.tags.map((tag) => (
+            <a key={tag} className={anchor} href={galleryHref(locale, { ...gallery, tag })}>
+              #{tag}
+            </a>
+          ))}
+        </div>
+      </details>
       {card.subjectIds.length ? (
         <div className="flex flex-wrap gap-2" aria-label={m.tpl_gallery_related()}>
           {card.subjectIds.map((id) => (
@@ -251,6 +265,18 @@ function Selection({ card, before }: { card: TemplateDetail; before: number | un
   const visit = useTemplateVisit();
   const [editor, open] = useState<'edit' | 'fork' | null>(null);
   const [inputs, fill] = useState<Record<string, unknown>>({});
+  const [ready, setReady] = useState(false);
+  const transferring = useRef(false);
+  useAuthoringDeparture(
+    () => !transferring.current && Object.keys(inputs).length > 0,
+    false,
+    card.id + '-' + card.revision,
+    undefined,
+    undefined,
+    undefined,
+    answerMessages(),
+    (location) => JSON.stringify([location.pathname, location.search]),
+  );
   const enabled = visit.capabilities.kinds.includes(card.kind);
   const active = enabled && !card.retired && visit.capabilities.mode === 'active';
   const editable = visit.writable && enabled && card.editable;
@@ -272,11 +298,25 @@ function Selection({ card, before }: { card: TemplateDetail; before: number | un
       <Metadata card={card} />
       {!enabled ? <p role="status">{m.tpl_gallery_disabled()}</p> : null}
       <div className="grid min-w-0 gap-4 border-t pt-4">
-        <TemplateFill definition={card.definition} initial={inputs} onInputs={fill} onChange={() => {}} />
-        <div className="flex flex-wrap-reverse items-center gap-2">
-          {active ? <TemplateUse id={card.id} revision={card.revision} inputs={inputs} /> : null}
+        <TemplateFill
+          guided
+          definition={card.definition}
+          initial={inputs}
+          onInputs={fill}
+          onChange={(body) => setReady(!!body)}
+        />
+        <div className="flex flex-wrap-reverse items-center gap-3">
+          {active ? (
+            <TemplateUse
+              id={card.id}
+              revision={card.revision}
+              inputs={inputs}
+              ready={ready}
+              transferring={transferring}
+            />
+          ) : null}
           {active && visit.writable ? (
-            <p className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground">{m.tpl_post_independent()}</p>
+            <p className="min-w-0 flex-1 basis-48 text-sm text-muted-foreground">{m.tpl_post_global()}</p>
           ) : null}
         </div>
       </div>
@@ -310,6 +350,12 @@ function LoadSelection({ id, address }: PageProps) {
   const visit = useTemplateVisit();
   const locale = getLocale();
   const { invalid, before, revision } = address;
+  const router = useRouter();
+  // Memory history POP skips router blockers. Ask the mounted authoring owner before this explicit return.
+  const { requestNavigation } = useAuthoringDeparture(false, false, id);
+  const origin = useLocation({ select: (location) => location.state.templateGallery });
+  const gallery =
+    origin?.id === id && origin.reader === visit.key && origin.address ? galleryAddress(origin.address) : undefined;
   const selection = {
     ...(before ? { before: Number(before) } : {}),
     ...(revision ? { revision: Number(revision) } : {}),
@@ -329,16 +375,41 @@ function LoadSelection({ id, address }: PageProps) {
     (card && (card.id !== id || (selection.revision !== undefined && card.revision !== selection.revision)))
   )
     return <p role="alert">{m.tpl_gallery_invalid()}</p>;
+  const back = gallery && !gallery.invalid && !gallery.new ? gallery : undefined;
+  const directory = back ?? (card ? galleryOf(card) : {});
+  const returnLink = (
+    <Link
+      to="/templates"
+      search={directory}
+      className="inline-flex w-fit items-center gap-1 text-sm"
+      onClick={(event) => {
+        if (
+          !back ||
+          event.button ||
+          event.metaKey ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          !router.history.canGoBack()
+        )
+          return;
+        event.preventDefault();
+        requestNavigation(() => router.history.back());
+      }}
+    >
+      <ChevronLeft aria-hidden />
+      {directory.scope === 'realm'
+        ? m.tpl_gallery_realm()
+        : directory.scope === 'saved'
+          ? m.tpl_gallery_saved_title()
+          : m.tpl_gallery_title()}
+    </Link>
+  );
   if (query.isError)
     return (
       <>
-        <Link to="/templates" search={{}} className="inline-flex w-fit items-center gap-1 text-sm">
-          <ChevronLeft aria-hidden />
-          {m.tpl_gallery_title()}
-        </Link>
-        {selection.revision ? (
-          <PageHeading>{m.tpl_gallery_revision({ revision: selection.revision })}</PageHeading>
-        ) : null}
+        {returnLink}
+        {selection.revision ? <PageHeading>{m.tpl_post_version({ revision: selection.revision })}</PageHeading> : null}
         <ReadFailure error={query.error} retry={() => void query.refetch()} />
         {!visit.signedIn ? (
           <a
@@ -349,24 +420,24 @@ function LoadSelection({ id, address }: PageProps) {
           </a>
         ) : null}
         {selection.revision ? (
-          <Link
-            className={buttonVariants({ className: 'ui-control w-fit' })}
-            to="/templates/$id"
-            params={{ id }}
-            search={{}}
-          >
-            {m.tpl_gallery_latest()}
-          </Link>
+          <div className="grid justify-items-start gap-2">
+            <p>{m.tpl_post_version_help()}</p>
+            <Link
+              className={buttonVariants({ className: 'ui-control w-fit' })}
+              to="/templates/$id"
+              params={{ id }}
+              search={{}}
+            >
+              {m.tpl_gallery_latest()}
+            </Link>
+          </div>
         ) : null}
       </>
     );
   if (!card) return <p role="status">{m.candidate_loading()}</p>;
   return (
     <>
-      <a className="inline-flex w-fit items-center gap-1 text-sm" href={galleryHref(locale, galleryOf(card))}>
-        <ChevronLeft aria-hidden />
-        {card.realmId ? m.tpl_gallery_realm() : m.tpl_gallery_title()}
-      </a>
+      {returnLink}
       <Selection key={card.id + '-' + card.revision} card={card} before={selection.before} />
     </>
   );
@@ -374,10 +445,12 @@ function LoadSelection({ id, address }: PageProps) {
 
 export function TemplatePage(props: PageProps) {
   return (
-    <div className="mx-auto grid w-full max-w-5xl gap-5 px-3 py-6 sm:px-6">
+    <div className="mx-auto grid w-full max-w-5xl gap-5 py-4 sm:px-6 sm:py-6">
       <TemplateBoundary scope={JSON.stringify([props.id, props.address])}>
         <PreviewScope>
-          <LoadSelection {...props} />
+          <AuthoringDepartureBoundary>
+            <LoadSelection {...props} />
+          </AuthoringDepartureBoundary>
         </PreviewScope>
       </TemplateBoundary>
     </div>

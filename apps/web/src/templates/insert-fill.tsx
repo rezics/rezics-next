@@ -11,7 +11,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { BoardLayout } from '../threads/subject-boards/layout';
@@ -28,6 +28,8 @@ type Props = {
   onChange: (body: DocumentSnapshot | null) => void;
   onInputs?: ((inputs: Inputs) => void) | undefined;
   disabled?: boolean;
+  guided?: boolean;
+  reviewOnly?: boolean;
   initial?: Inputs | undefined;
 };
 
@@ -207,11 +209,23 @@ function preview(definition: TemplateDefinition, inputs: Inputs) {
   }
 }
 
-export function TemplateFill({ definition, initial, disabled, onChange, onInputs }: Props) {
+export function TemplateFill({ definition, initial, disabled, guided, reviewOnly, onChange, onInputs }: Props) {
   const [inputs, change] = useState<Inputs>(() => initial ?? {});
   const deferred = useDeferredValue(inputs);
   const snapshot = useMemo(() => preview(definition, deferred), [definition, deferred]);
   const pending = deferred !== inputs;
+  const missing = definition.fields.find((field) => {
+    const answer = Object.hasOwn(inputs, field.key) ? inputs[field.key] : field.default;
+    return field.required && !(Array.isArray(answer) ? answer.length : typeof answer === 'string' && answer.trim());
+  });
+  const showFields = definition.fields.length && !(reviewOnly && snapshot);
+  const fields = useRef<HTMLFieldSetElement>(null);
+  const wasReviewing = useRef(reviewOnly);
+  useLayoutEffect(() => {
+    if (wasReviewing.current && !reviewOnly)
+      fields.current?.querySelector<HTMLElement>('textarea, input, button')?.focus();
+    wasReviewing.current = reviewOnly;
+  }, [reviewOnly]);
   const latest = useRef({ onChange, onInputs });
   latest.current = { onChange, onInputs };
   useEffect(() => {
@@ -226,12 +240,11 @@ export function TemplateFill({ definition, initial, disabled, onChange, onInputs
     <PreviewScope>
       <div
         className={
-          'grid min-w-0 items-start gap-5 wrap-anywhere' +
-          (definition.fields.length && !capacities.size ? ' md:grid-cols-2' : '')
+          'grid min-w-0 items-start gap-5 wrap-anywhere' + (showFields && !capacities.size ? ' md:grid-cols-2' : '')
         }
       >
-        {definition.fields.length ? (
-          <fieldset disabled={disabled} className="grid min-w-0 gap-3">
+        {showFields ? (
+          <fieldset ref={fields} disabled={disabled} className="grid min-w-0 gap-3">
             {definition.fields.map((field) => (
               <Field
                 key={field.key}
@@ -245,18 +258,24 @@ export function TemplateFill({ definition, initial, disabled, onChange, onInputs
           </fieldset>
         ) : null}
         <section className="grid min-w-0 gap-2 md:sticky md:top-20" aria-busy={pending}>
-          <h3 className="text-sm font-medium">{m.authored_preview_step()}</h3>
+          {guided ? (
+            <h2 className="text-sm font-semibold">{m.authored_preview_step()}</h2>
+          ) : (
+            <h3 className="text-sm font-medium">{m.authored_preview_step()}</h3>
+          )}
           {!pending && !snapshot ? (
             <p role="status" className="text-sm text-muted-foreground">
-              {m.tpl_post_fill_required()}
+              {guided && missing ? m.tpl_post_next_answer({ question: missing.label }) : m.tpl_post_fill_required()}
             </p>
           ) : null}
-          <div className="max-h-[42dvh] min-w-0 overflow-auto rounded-xl border p-3">
-            <DocumentBody
-              document={snapshot ?? definition.body}
-              renderExtension={(occurrence) => <PreviewContent occurrence={occurrence} />}
-            />
-          </div>
+          {(snapshot || !guided) && (
+            <div className="max-h-[42dvh] min-w-0 overflow-auto rounded-xl border p-3">
+              <DocumentBody
+                document={snapshot ?? definition.body}
+                renderExtension={(occurrence) => <PreviewContent occurrence={occurrence} />}
+              />
+            </div>
+          )}
         </section>
       </div>
     </PreviewScope>

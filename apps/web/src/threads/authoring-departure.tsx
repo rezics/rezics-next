@@ -399,7 +399,8 @@ function DepartureDialog({
   const recovery = navigation.unresolved();
   const claim = !discard && navigation.hasRealmClaim();
   const ban = !discard && !claim && navigation.hasRealmBan();
-  const promptMessages = messages ?? navigation.promptMessages;
+  const draft = navigation.promptMessages;
+  const promptMessages = messages ?? draft;
   return (
     <AlertDialogContent
       className="min-w-0 max-w-lg grid-cols-[minmax(0,1fr)] gap-6 p-5 text-start sm:max-w-xl sm:p-6"
@@ -415,7 +416,7 @@ function DepartureDialog({
       <AlertDialogHeader className="min-w-0 grid-cols-[minmax(0,1fr)] place-items-stretch gap-3 text-start sm:group-data-[size=default]/alert-dialog-content:place-items-stretch sm:group-data-[size=default]/alert-dialog-content:text-start">
         <AlertDialogTitle className="min-w-0 text-xl leading-snug [overflow-wrap:anywhere]">
           {discard
-            ? (messages?.discardTitle ?? m.thread_authoring_discard_title())
+            ? (draft?.discardTitle ?? messages?.discardTitle ?? m.thread_authoring_discard_title())
             : claim
               ? m.realm_claim_leave_title()
               : ban
@@ -433,8 +434,8 @@ function DepartureDialog({
                 : m.realm_bans_leave_unsaved()
               : discard
                 ? recovery
-                  ? (messages?.discardPending ?? m.thread_authoring_discard_pending())
-                  : (messages?.discardUnsaved ?? m.thread_authoring_discard_unsaved())
+                  ? (draft?.discardPending ?? messages?.discardPending ?? m.thread_authoring_discard_pending())
+                  : (draft?.discardUnsaved ?? messages?.discardUnsaved ?? m.thread_authoring_discard_unsaved())
                 : recovery
                   ? (promptMessages?.pending ?? m.thread_authoring_leave_pending())
                   : (promptMessages?.unsaved ?? m.thread_authoring_leave_unsaved())}
@@ -450,7 +451,9 @@ function DepartureDialog({
           onClick={navigation.leave}
         >
           <span className="min-w-0">
-            {discard ? (messages?.discardAction ?? m.thread_authoring_discard()) : m.thread_authoring_leave()}
+            {discard
+              ? (draft?.discardAction ?? messages?.discardAction ?? m.thread_authoring_discard())
+              : m.thread_authoring_leave()}
           </span>
         </AlertDialogAction>
       </AlertDialogFooter>
