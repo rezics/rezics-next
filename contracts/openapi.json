@@ -71709,6 +71709,181 @@
                           "type": "array",
                           "uniqueItems": true
                         },
+                        "feedMixes": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "pinned": {
+                                "type": "boolean"
+                              },
+                              "stream": {
+                                "enum": [
+                                  "home",
+                                  "following"
+                                ],
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "stream"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
+                          "type": "array"
+                        },
+                        "feedTabs": {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              {
+                                "enum": [
+                                  "home",
+                                  "following",
+                                  "channels",
+                                  "books",
+                                  "authors",
+                                  "games",
+                                  "studios",
+                                  "realms",
+                                  "collections",
+                                  "subjects"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "maxItems": 42,
+                          "minItems": 1,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "feedTuning": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "anyOf": [
+                                  {
+                                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "enum": [
+                                      "home",
+                                      "following",
+                                      "channels",
+                                      "books",
+                                      "authors",
+                                      "games",
+                                      "studios",
+                                      "realms",
+                                      "collections",
+                                      "subjects"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "keep": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "learning": {
+                                "enum": [
+                                  "off",
+                                  "private",
+                                  "shared"
+                                ],
+                                "type": "string"
+                              },
+                              "less": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "more": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "pause": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "phrases": {
+                                    "items": {
+                                      "maxLength": 48,
+                                      "minLength": 1,
+                                      "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                      "type": "string"
+                                    },
+                                    "maxItems": 8,
+                                    "type": "array",
+                                    "uniqueItems": true
+                                  },
+                                  "until": {
+                                    "maximum": 9007199254740991,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "phrases",
+                                  "until"
+                                ],
+                                "type": "object"
+                              },
+                              "variety": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "more",
+                              "less",
+                              "keep",
+                              "variety",
+                              "learning"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 42,
+                          "type": "array"
+                        },
                         "feeds": {
                           "items": {
                             "additionalProperties": false,
@@ -73804,6 +73979,181 @@
                         "type": "array",
                         "uniqueItems": true
                       },
+                      "feedMixes": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            "pinned": {
+                              "type": "boolean"
+                            },
+                            "stream": {
+                              "enum": [
+                                "home",
+                                "following"
+                              ],
+                              "type": "string"
+                            },
+                            "title": {
+                              "maxLength": 80,
+                              "minLength": 1,
+                              "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "title",
+                            "stream"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 32,
+                        "type": "array"
+                      },
+                      "feedTabs": {
+                        "items": {
+                          "anyOf": [
+                            {
+                              "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                              "type": "string"
+                            },
+                            {
+                              "enum": [
+                                "home",
+                                "following",
+                                "channels",
+                                "books",
+                                "authors",
+                                "games",
+                                "studios",
+                                "realms",
+                                "collections",
+                                "subjects"
+                              ],
+                              "type": "string"
+                            }
+                          ]
+                        },
+                        "maxItems": 42,
+                        "minItems": 1,
+                        "type": "array",
+                        "uniqueItems": true
+                      },
+                      "feedTuning": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "id": {
+                              "anyOf": [
+                                {
+                                  "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                  "type": "string"
+                                },
+                                {
+                                  "enum": [
+                                    "home",
+                                    "following",
+                                    "channels",
+                                    "books",
+                                    "authors",
+                                    "games",
+                                    "studios",
+                                    "realms",
+                                    "collections",
+                                    "subjects"
+                                  ],
+                                  "type": "string"
+                                }
+                              ]
+                            },
+                            "keep": {
+                              "items": {
+                                "maxLength": 48,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "maxItems": 8,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
+                            "learning": {
+                              "enum": [
+                                "off",
+                                "private",
+                                "shared"
+                              ],
+                              "type": "string"
+                            },
+                            "less": {
+                              "items": {
+                                "maxLength": 48,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "maxItems": 8,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
+                            "more": {
+                              "items": {
+                                "maxLength": 48,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              },
+                              "maxItems": 8,
+                              "type": "array",
+                              "uniqueItems": true
+                            },
+                            "pause": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "phrases": {
+                                  "items": {
+                                    "maxLength": 48,
+                                    "minLength": 1,
+                                    "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                    "type": "string"
+                                  },
+                                  "maxItems": 8,
+                                  "type": "array",
+                                  "uniqueItems": true
+                                },
+                                "until": {
+                                  "maximum": 9007199254740991,
+                                  "minimum": 1,
+                                  "type": "integer"
+                                }
+                              },
+                              "required": [
+                                "phrases",
+                                "until"
+                              ],
+                              "type": "object"
+                            },
+                            "variety": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "more",
+                            "less",
+                            "keep",
+                            "variety",
+                            "learning"
+                          ],
+                          "type": "object"
+                        },
+                        "maxItems": 42,
+                        "type": "array"
+                      },
                       "feeds": {
                         "items": {
                           "additionalProperties": false,
@@ -75626,6 +75976,181 @@
                           "maxItems": 256,
                           "type": "array",
                           "uniqueItems": true
+                        },
+                        "feedMixes": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "pinned": {
+                                "type": "boolean"
+                              },
+                              "stream": {
+                                "enum": [
+                                  "home",
+                                  "following"
+                                ],
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "stream"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 32,
+                          "type": "array"
+                        },
+                        "feedTabs": {
+                          "items": {
+                            "anyOf": [
+                              {
+                                "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              {
+                                "enum": [
+                                  "home",
+                                  "following",
+                                  "channels",
+                                  "books",
+                                  "authors",
+                                  "games",
+                                  "studios",
+                                  "realms",
+                                  "collections",
+                                  "subjects"
+                                ],
+                                "type": "string"
+                              }
+                            ]
+                          },
+                          "maxItems": 42,
+                          "minItems": 1,
+                          "type": "array",
+                          "uniqueItems": true
+                        },
+                        "feedTuning": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "id": {
+                                "anyOf": [
+                                  {
+                                    "pattern": "^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$",
+                                    "type": "string"
+                                  },
+                                  {
+                                    "enum": [
+                                      "home",
+                                      "following",
+                                      "channels",
+                                      "books",
+                                      "authors",
+                                      "games",
+                                      "studios",
+                                      "realms",
+                                      "collections",
+                                      "subjects"
+                                    ],
+                                    "type": "string"
+                                  }
+                                ]
+                              },
+                              "keep": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "learning": {
+                                "enum": [
+                                  "off",
+                                  "private",
+                                  "shared"
+                                ],
+                                "type": "string"
+                              },
+                              "less": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "more": {
+                                "items": {
+                                  "maxLength": 48,
+                                  "minLength": 1,
+                                  "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                  "type": "string"
+                                },
+                                "maxItems": 8,
+                                "type": "array",
+                                "uniqueItems": true
+                              },
+                              "pause": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "phrases": {
+                                    "items": {
+                                      "maxLength": 48,
+                                      "minLength": 1,
+                                      "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                      "type": "string"
+                                    },
+                                    "maxItems": 8,
+                                    "type": "array",
+                                    "uniqueItems": true
+                                  },
+                                  "until": {
+                                    "maximum": 9007199254740991,
+                                    "minimum": 1,
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "phrases",
+                                  "until"
+                                ],
+                                "type": "object"
+                              },
+                              "variety": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "more",
+                              "less",
+                              "keep",
+                              "variety",
+                              "learning"
+                            ],
+                            "type": "object"
+                          },
+                          "maxItems": 42,
+                          "type": "array"
                         },
                         "feeds": {
                           "items": {
