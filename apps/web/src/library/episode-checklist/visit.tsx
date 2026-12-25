@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
-import type { ChecklistRow, ChecklistViewerBinding, ChecklistVisit } from './contract';
+import type { ChecklistRow, ChecklistViewerBinding, ChecklistVisit, EpisodePageRequest } from './contract';
+import { destination, EpisodePages, firstPage, type PageMovement } from './catalogue';
 import {
   applyChecklistOutcome,
   applyReadback,
@@ -36,7 +37,7 @@ export type ChecklistContinue = (
   | { rows: ChecklistRow[]; next: string | null; revision: number }
   | { kind: 'stale' | 'unavailable' | 'retired' | 'denied' }
 >;
-export type ChecklistLoad = () => Promise<ChecklistVisit>;
+export type ChecklistLoad = (page?: EpisodePageRequest) => Promise<ChecklistVisit>;
 
 export type EpisodeChecklistHost = {
   binding: ChecklistViewerBinding | null;
@@ -68,7 +69,7 @@ type VisitScope = {
   expectedRevision?: number;
 };
 
-type VisitActivity = { kind: 'readback' | 'continuation' | 'refresh' };
+type VisitActivity = { kind: 'catalogue' | 'readback' | 'continuation' | 'refresh' };
 
 function scopeFor(binding: ChecklistViewerBinding | null): Omit<VisitScope, 'token' | 'expectedRevision'> {
   return {
@@ -104,6 +105,9 @@ export function EpisodeChecklistVisit({
   embedded = false,
 }: EpisodeChecklistHost) {
   const [visit, setVisitState] = useState<ChecklistVisit>(() => initial ?? preparingVisit(binding));
+  const [position, setPosition] = useState(firstPage);
+  const [failed, setFailed] = useState<PageMovement | null>(null);
+  const moving = useRef<Element | null>(null);
   const [clearing, setClearing] = useState(false);
   const [activity, setActivity] = useState<VisitActivity | null>(null);
   const commands = useRef<BoundEpisodeCommand | undefined>(undefined);
@@ -202,12 +206,24 @@ export function EpisodeChecklistVisit({
     admittedFacts.current.clear();
     activityRef.current = null;
     setActivity(null);
+    setPosition(firstPage);
+    setFailed(null);
+    moving.current = null;
   }, [token, updateVisit]);
   useEffect(() => {
     if (!load || visit.kind !== 'preparing' || !binding || !current()) return;
-    void load().then((next) => {
-      if (current()) updateVisit(next);
-    });
+    let live = true;
+    void load().then(
+      (next) => {
+        if (live && current()) updateVisit(next);
+      },
+      () => {
+        if (live && current()) updateVisit((previous) => ({ ...previous, kind: 'unavailable' }));
+      },
+    );
+    return () => {
+      live = false;
+    };
   }, [visit.kind, binding?.sessionId, binding?.viewer, load, token, updateVisit]);
   const reviewOpener = useRef('[data-checklist-apply]');
   const previousKind = useRef(visit.kind);
@@ -239,18 +255,95 @@ export function EpisodeChecklistVisit({
     `${binding?.sessionId ?? ''}:${visit.kind}:${visit.selection.add.join(',')}:${visit.selection.remove.join(',')}`,
   );
 
+  useLayoutEffect(() => {
+    if (!moving.current || activity) return;
+    const target = moving.current;
+    moving.current = null;
+    if (!current() || (document.activeElement !== target && document.activeElement !== document.body)) return;
+    const marker = root.current?.querySelector<HTMLElement>(
+      failed ? '[data-episode-error]' : '[data-checklist-status], [data-episode-page], [data-checklist-ack-status]',
+    );
+    if (marker?.isConnected) {
+      marker.focus({ preventScroll: true });
+      (root.current ?? marker).scrollIntoView({ block: 'start' });
+    }
+  }, [activity, position, failed, current]);
+
+  async function moveCatalogue(direction: PageMovement) {
+    const previous = visitRef.current;
+    if (
+      !current() ||
+      !load ||
+      !previous.catalogue ||
+      checklistDirty(previous) ||
+      checklistLocked(previous) ||
+      previous.pending ||
+      activityRef.current ||
+      (previous.kind !== 'ready' && previous.kind !== 'empty')
+    )
+      return;
+    const requested = destination(position, direction, previous.catalogue.next);
+    if (!requested) {
+      moving.current = document.activeElement;
+      setFailed('first');
+      return;
+    }
+    const operation = beginActivity('catalogue');
+    if (!operation) return;
+    moving.current = document.activeElement;
+    setFailed(null);
+    const active = () => activityIsCurrent(operation) && visitRef.current === previous;
+    try {
+      const page = await load({
+        ...(requested.cursor ? { cursor: requested.cursor } : {}),
+        ...(direction !== 'first' && previous.catalogue.session ? { session: previous.catalogue.session } : {}),
+      });
+      if (!active()) return;
+      if (page.kind === 'denied' || page.kind === 'retired') {
+        setPosition(firstPage);
+        admittedFacts.current.clear();
+        updateVisit(page);
+      } else if (page.kind === 'stale') {
+        setFailed('first');
+      } else if (!page.catalogue || (page.kind !== 'ready' && page.kind !== 'empty')) {
+        setFailed(direction);
+      } else {
+        admittedFacts.current.clear();
+        setPosition(requested);
+        updateVisit(page);
+      }
+    } catch {
+      if (active()) setFailed(direction);
+    } finally {
+      finishActivity(operation);
+    }
+  }
+
   async function refresh() {
     if (!current() || !load || activityRef.current) return;
     const capturedVisit = visitRef.current;
     const operation = beginActivity('refresh');
     if (!operation) return;
+    moving.current = document.activeElement;
+    // If the save was already acknowledged, retry only the current page read.
+    const reread = capturedVisit.outcome?.state === 'acknowledged' && capturedVisit.catalogue;
     try {
-      const next = await load();
+      const next = await load(
+        reread
+          ? {
+              ...(position.cursor ? { cursor: position.cursor } : {}),
+              ...(reread.session ? { session: reread.session } : {}),
+            }
+          : undefined,
+      );
       if (!activityIsCurrent(operation) || visitRef.current !== capturedVisit) return;
+      if (reread && next.kind === 'unavailable') return;
       commands.current = undefined;
       setClearing(false);
       admittedFacts.current.clear();
-      updateVisit(next);
+      if (!reread || !next.catalogue) setPosition(firstPage);
+      setFailed(null);
+      updateVisit(reread && next.catalogue ? { ...next, outcome: capturedVisit.outcome } : next);
     } catch {
       // Keep the current facts and any admitted choices when refresh remains unknown.
     } finally {
@@ -302,9 +395,9 @@ export function EpisodeChecklistVisit({
       if ('kind' in readback) {
         updateVisit((currentVisit) => {
           if (currentVisit.kind !== 'accepted' || currentVisit.outcome !== accepted.outcome) return currentVisit;
-          if (readback.kind === 'retired')
-            return { ...currentVisit, kind: 'retired', rows: [], retainedNext: null, pending: false };
-          if (readback.kind === 'denied') return { ...currentVisit, kind: 'denied', pending: false };
+          if (readback.kind === 'retired' || readback.kind === 'denied') {
+            return { ...preparingVisit(currentVisit.binding), kind: readback.kind };
+          }
           return {
             ...currentVisit,
             kind: 'unavailable',
@@ -320,7 +413,9 @@ export function EpisodeChecklistVisit({
         return applyReadback(currentVisit, readback.rows, readback.revision, currentVisit.retainedNext);
       });
     } catch {
-      // The acknowledgement remains visible; row completion stays pending until a known read succeeds.
+      if (activityIsCurrent(operation)) {
+        updateVisit((page) => ({ ...page, kind: 'unavailable', pending: false }));
+      }
     } finally {
       finishActivity(operation);
     }
@@ -393,10 +488,28 @@ export function EpisodeChecklistVisit({
     visit.kind === 'retry';
   const editingUnavailable = visit.kind === 'submitting' || visit.pending || activity !== null;
 
+  const saved = visit.outcome?.state === 'acknowledged';
+  const rereadNeeded = saved && (visit.kind === 'unavailable' || visit.kind === 'accepted');
+  const pages =
+    visit.catalogue &&
+    load &&
+    (position.number > 1 || visit.catalogue.next || failed) &&
+    (visit.kind === 'ready' || visit.kind === 'empty') ? (
+      <EpisodePages
+        position={position}
+        next={visit.catalogue.next}
+        busy={editingUnavailable}
+        failed={failed}
+        dirty={checklistDirty(visit)}
+        move={(direction) => void moveCatalogue(direction)}
+      />
+    ) : null;
+
   return (
-    <div ref={root} className="space-y-6">
+    <div ref={root} className="scroll-mt-32 space-y-4">
       <EpisodeChecklistReadout visit={visit} embedded={embedded} />
-      {recovery ? (
+      {pages}
+      {recovery && !rereadNeeded ? (
         <EpisodeChecklistRecovery
           kind={visit.kind}
           {...(visit.seam === undefined ? {} : { seam: visit.seam })}
@@ -404,28 +517,25 @@ export function EpisodeChecklistVisit({
           onRefresh={() => void refresh()}
         />
       ) : null}
-      {visit.kind === 'accepted' ? (
-        <EpisodeChecklistRecovery kind="accepted" />
-      ) : visit.outcome?.state === 'acknowledged' ? (
-        <p data-checklist-ack-status role="status" aria-live="polite" className="text-sm">
-          {m.library_progress_episodes_accepted()}
+      {saved && (visit.kind === 'ready' || visit.kind === 'empty' || rereadNeeded) ? (
+        <p data-checklist-ack-status tabIndex={-1} role="status" aria-live="polite" className="scroll-mt-24 text-sm">
+          {rereadNeeded ? m.library_progress_measure_saved() : m.library_progress_episodes_accepted()}
         </p>
       ) : null}
-      {visit.kind !== 'review' && visit.kind !== 'submitting' && (visit.pending || activity) ? (
+      {visit.kind !== 'review' && visit.kind !== 'submitting' && activity ? (
         <p role="status" aria-live="polite" className="text-sm text-muted-foreground">
-          {m.library_progress_episodes_pending()}
+          {m.library_progress_episodes_preparing()}
         </p>
       ) : null}
-      {visit.kind === 'accepted' && visit.pending && load ? (
-        <Button
-          className="ui-control"
-          type="button"
-          variant="outline"
-          disabled={activity !== null}
-          onClick={() => void refresh()}
-        >
-          {m.library_progress_retry()}
-        </Button>
+      {rereadNeeded && !activity && load ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <p role="alert" data-checklist-status tabIndex={-1}>
+            {m.library_progress_episodes_unavailable()}
+          </p>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => void refresh()}>
+            {m.library_progress_retry()}
+          </Button>
+        </div>
       ) : null}
       {visit.kind === 'review' || visit.kind === 'submitting' ? (
         <EpisodeChecklistReview
@@ -441,11 +551,27 @@ export function EpisodeChecklistVisit({
             }
           }}
         />
-      ) : visit.kind === 'ready' || visit.kind === 'empty' || visit.kind === 'accepted' ? (
+      ) : visit.kind === 'ready' || visit.kind === 'empty' ? (
         <EpisodeChecklistEditor
           embedded
           visit={visit}
           busy={editingUnavailable}
+          onUndo={
+            pages
+              ? () => {
+                  if (
+                    !current() ||
+                    activityRef.current ||
+                    visitRef.current.pending ||
+                    checklistLocked(visitRef.current)
+                  )
+                    return;
+                  admittedFacts.current.clear();
+                  updateVisit((page) => ({ ...page, selection: { add: [], remove: [] } }));
+                  focusStatus(root.current, current, '[data-episode-page]');
+                }
+              : undefined
+          }
           onToggle={(id, completed) => {
             if (!current() || activityRef.current || visitRef.current.pending) return;
             const row = visit.rows.find((item) => item.episodeSubjectId === id);
@@ -478,6 +604,7 @@ export function EpisodeChecklistVisit({
           {...(continueRetained ? { onContinue: () => void continuePage() } : {})}
         />
       ) : null}
+      {visit.rows.length > 6 && !checklistDirty(visit) && !failed ? pages : null}
     </div>
   );
 }

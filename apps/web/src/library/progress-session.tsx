@@ -1573,9 +1573,10 @@ function SessionEditor({
           headers: credential,
         })
       }
-      load={async () => {
+      load={async (page) => {
         const loaded = await loadCanonicalEpisodeChecklist({
           data: {
+            ...page,
             sessionId: session.id,
             subjectId: session.subjectId,
             revision: session.revision,

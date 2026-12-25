@@ -598,7 +598,14 @@ test('a checklist visit inspects just the linked episodes once without loading r
       requests.push(request);
       const { pathname } = new URL(request.url);
       if (pathname === `/v1/subjects/${parentId}`) return Response.json(subjectBody());
-      if (pathname === linksPath) return Response.json(linksBody());
+      if (pathname === linksPath) {
+        const cursor = new URL(request.url).searchParams.get('cursor');
+        if (cursor) return Response.json({ ...linksBody(), links: [], next: 'after-gap' });
+        return Response.json(
+          { ...linksBody(), next: 'opaque:later' },
+          { headers: { 'rezics-session-token': 'window-session' } },
+        );
+      }
       if (pathname === episodesPath) {
         return Response.json({
           revision: 3,
@@ -636,6 +643,24 @@ test('a checklist visit inspects just the linked episodes once without loading r
     valuesRendered: ids.length,
   });
   expect(loaded.work.bytesRetained).toBeGreaterThan(0);
+  expect(loaded.visit.catalogue).toEqual({ next: 'opaque:later', session: 'window-session' });
+  expect(loaded.visit.retainedNext).toBeNull();
+
+  requests.length = 0;
+  const sparse = await loadEpisodeChecklist(
+    client,
+    new Request(`https://web.test/en/library/progress/${sessionId}`),
+    {},
+    binding(),
+    bundledRelease,
+    { cursor: 'opaque:later', session: 'window-session' },
+  );
+  expect(sparse.visit.kind).toBe('empty');
+  expect(sparse.visit.catalogue).toEqual({ next: 'after-gap', session: 'window-session' });
+  expect(sparse.visit.retainedNext).toBeNull();
+  expect(requests.map((request) => new URL(request.url).pathname)).toEqual([`/v1/subjects/${parentId}`, linksPath]);
+  expect(new URL(requests[1]!.url).searchParams.get('cursor')).toBe('opaque:later');
+  expect(requests.every((request) => request.headers.get('rezics-session-token') === 'window-session')).toBe(true);
 });
 
 test('controller mount path: pending is not completion, and a replacement viewer cannot keep the prior command', () => {
