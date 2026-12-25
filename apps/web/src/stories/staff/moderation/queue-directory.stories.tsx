@@ -281,8 +281,10 @@ export const KeyboardAndLongLabels: Story = {
     details.focus();
     await userEvent.keyboard('{Enter}');
     const report = within(await within(canvasElement.ownerDocument.body).findByRole('dialog', { name }));
-    await expect(report.getByText(postReport.id)).toBeVisible();
-    await expect(report.getByText(postReport.target.id)).toBeVisible();
+    await waitFor(() => {
+      expect(report.getByText(postReport.id)).toBeVisible();
+      expect(report.getByText(postReport.target.id)).toBeVisible();
+    });
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(details).toHaveFocus());
     const reports = { name: m.moderation_workbench_queue_reports() };
@@ -293,7 +295,7 @@ export const KeyboardAndLongLabels: Story = {
     await expect(tasks.getByRole('link', reports)).toHaveAttribute('aria-current', 'page');
     await userEvent.click(tasks.getByRole('link', appeals));
     await expect(await view.findByRole('heading', { ...appeals, level: 1 })).toBeVisible();
-    await expect(view.getByText(m.moderation_workbench_empty())).toBeVisible();
+    await expect(await view.findByText(m.moderation_workbench_empty())).toBeVisible();
     await expect(view.queryByText(postReport.evidence!)).toBeNull();
     const appealTasks = await openModerationTasks(canvasElement);
     await expect(appealTasks.getByRole('link', appeals)).toHaveAttribute('aria-current', 'page');
