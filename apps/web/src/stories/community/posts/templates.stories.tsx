@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { enableTemplateLibrary, journalId } from '../../../kernel/fake/templates';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import { changeJournalOnUse, enableTemplateLibrary, journalId } from '../../../kernel/fake/templates';
 import { PageStory } from '../../page';
 
 const meta = {
@@ -13,3 +15,58 @@ const page = (path: string) => <PageStory visitor="Signed In" credentialMode="se
 export const Gallery: Story = { render: () => page('/templates') };
 export const ReadingJournal: Story = { render: () => page('/templates/' + journalId + '?revision=3') };
 export const WithdrawnVersion: Story = { render: () => page('/templates/' + journalId + '?revision=2') };
+
+const note = 'The empty station reminded me of my first winter away from home.';
+
+async function preparePost(canvasElement: HTMLElement) {
+  const page = within(canvasElement);
+  const answer = await page.findByRole('textbox', { name: /What stayed with you/ });
+  await userEvent.type(answer, note);
+  const start = await page.findByRole('button', { name: m.tpl_post_new() });
+  await waitFor(() => expect(start).toBeEnabled());
+  await userEvent.click(start);
+  const dialog = within(
+    await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.tpl_gallery_title() }),
+  );
+  await expect(await dialog.findByText(note)).toBeVisible();
+  return dialog;
+}
+
+export const WriteFromGallery: Story = {
+  ...Gallery,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.click(await page.findByRole('link', { name: 'Reading journal' }));
+    const dialog = await preparePost(canvasElement);
+    await userEvent.click(dialog.getByRole('button', { name: m.tpl_post_edit_answers() }));
+    const answer = await dialog.findByRole('textbox', { name: /What stayed with you/ });
+    await expect(answer).toHaveFocus();
+    await userEvent.type(answer, ' I still remember the snow.');
+    await userEvent.keyboard('{Escape}');
+    const prompt = within(await within(canvasElement.ownerDocument.body).findByRole('alertdialog'));
+    await userEvent.click(prompt.getByRole('button', { name: m.thread_authoring_stay() }));
+    const insert = dialog.getByRole('button', { name: m.tpl_post_insert() });
+    await waitFor(() => expect(insert).toBeEnabled());
+    await userEvent.click(insert);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('.ProseMirror')).toHaveTextContent(note + ' I still remember the snow.'),
+    );
+    await userEvent.type(page.getByRole('textbox', { name: m.thread_title_label() }), 'Returning to the station');
+  },
+};
+
+export const ChangedWhileWriting: Story = {
+  ...ReadingJournal,
+  beforeEach: changeJournalOnUse,
+  play: async ({ canvasElement }) => {
+    const dialog = await preparePost(canvasElement);
+    const insert = dialog.getByRole('button', { name: m.tpl_post_insert() });
+    await waitFor(() => expect(insert).toBeEnabled());
+    await userEvent.click(insert);
+    await userEvent.click(await dialog.findByRole('button', { name: m.tpl_post_latest() }));
+    const start = await dialog.findByRole('button', { name: m.tpl_post_fresh({ revision: 4 }) });
+    await expect(start).toBeVisible();
+    await expect(dialog.getByText(note)).toBeVisible();
+    await expect(canvasElement.querySelector('.ProseMirror')).not.toHaveTextContent(note);
+  },
+};

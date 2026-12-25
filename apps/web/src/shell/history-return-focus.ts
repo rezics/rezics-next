@@ -32,6 +32,7 @@ type ReturnScope =
   | 'work-audience'
   | 'profile-activity'
   | 'realm-discovery'
+  | 'template-gallery'
   | 'home-feed';
 type Origin = {
   key: string;
@@ -117,6 +118,7 @@ export function rememberHistoryReturnTarget(
     ...(link &&
       (scope === 'home-feed' ||
         scope === 'global-discussions' ||
+        scope === 'template-gallery' ||
         scope === 'benchmark-versions' ||
         scope === 'author-writing' ||
         scope === 'subject-conversation' ||
