@@ -116,7 +116,7 @@ async function expectEmpty(view: ReturnType<typeof within>) {
   await expect(view.getByRole('status')).toHaveAttribute('aria-live', 'polite');
   await expect(view.getByRole('button', { name: m.settings_verification_submit() })).toBeDisabled();
   await expect(view.queryByText(m.settings_verification_request_received())).toBeNull();
-  await expect(view.queryByText(m.settings_verification_verified())).toBeNull();
+  await expect(view.queryByText(m.av_approved())).toBeNull();
 }
 
 async function readAgain(view: ReturnType<typeof within>) {
@@ -428,7 +428,7 @@ export const DefaultReadRecovery: StoryObj = {
     await expect(fixture.reads).toEqual({ collections: [null, continuation, continuation], verification: 3 });
     // All recovery was GET: no visibility write, request replay, withdrawal or replacement command key.
     await expect(fixture.commands).toEqual(originalCommands);
-    await expect(view.queryByRole('button', { name: m.settings_verification_withdraw() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.av_withdraw() })).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.settings_verification_retry_original() }));
     await view.findByText(m.settings_verification_draft_preserved());
     await expect(fixture.commands).toEqual([originalCommands[0], originalCommands[0]]);
@@ -441,10 +441,10 @@ export const DefaultReadRecovery: StoryObj = {
     await expect(statement).toHaveValue('Later draft');
     await expect(linkUrl).toHaveValue('https://example.test/later');
     await expect(view.getByText(`Lantern Press · ${m.settings_verification_organization()}`)).toBeVisible();
-    await expect(view.queryByText(m.settings_verification_verified())).toBeNull();
+    await expect(view.queryByText(m.av_approved())).toBeNull();
     await expect(view.queryByText(originalKey, { exact: false })).toBeNull();
 
-    const withdraw = view.getByRole('button', { name: m.settings_verification_withdraw() });
+    const withdraw = view.getByRole('button', { name: m.av_withdraw() });
     await expectComfortableAction(withdraw);
     await userEvent.click(withdraw);
     const confirm = view.getByRole('button', { name: m.settings_verification_confirm_withdraw() });
@@ -463,7 +463,7 @@ export const DefaultReadRecovery: StoryObj = {
     await expect(view.queryByRole('button', { name: m.settings_verification_confirm_withdraw() })).toBeNull();
     await expect(fixture.commands).toEqual([originalCommands[0], originalCommands[0]]);
     await expect(fixture.reads).toEqual({ collections: [null, continuation, continuation], verification: 4 });
-    await userEvent.click(view.getByRole('button', { name: m.settings_verification_withdraw() }));
+    await userEvent.click(view.getByRole('button', { name: m.av_withdraw() }));
     await userEvent.click(view.getByRole('button', { name: m.settings_verification_confirm_withdraw() }));
     await view.findByText(m.settings_verification_uncertain_withdraw());
     await expect(view.getByText(m.settings_verification_withdraw_unconfirmed())).toBeVisible();

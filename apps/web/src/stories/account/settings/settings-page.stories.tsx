@@ -1,5 +1,11 @@
 import { AccountHandoffPreview } from '../security/account-example';
-import { accountHandoff, accountIdentityAndSafety, prepareSettingsAccount } from './account-identity.interaction';
+import {
+  accountHandoff,
+  accountIdentityAndSafety,
+  prepareSettingsAccount,
+  prepareApplicant,
+  preparePublishedApplicant,
+} from './account-identity.interaction';
 import { sharedVersionRecovery } from './notification-version.interaction';
 import { chooseVisibility, preferenceControls } from './preference-controls.interaction';
 import { savingBoundaries } from './saving-boundaries.interaction';
@@ -10,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { requestForStory } from '../../../../.storybook/react-start';
 import settingsPreferencesRecording from '../../../kernel/recorded/settings-preferences.json';
+import { exampleAccountId } from '../../../kernel/fake/settings-account';
 import { setFakeVerificationState } from '../../../kernel/fake/verification';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -133,16 +140,17 @@ async function settingsReady(context: { canvasElement: HTMLElement }, expectVeri
   await selectSettingsCategory(context.canvasElement, m.settings_reading_heading());
 }
 
-function verificationStory(state: 'none' | 'pending' | 'approved' | 'rejected') {
-  setFakeVerificationState(state);
-  return <PageStory visitor="Signed In" path="/settings" />;
+function verificationStory(state: 'none' | 'pending' | 'approved' | 'rejected', path = '/settings#verification') {
+  const accountId = path === '/settings#verification' ? exampleAccountId : undefined;
+  setFakeVerificationState(state, accountId);
+  return <PageStory visitor="Signed In" path={path} accountId={accountId} prepareSessionOnEntry />;
 }
 
 export const SignedIn: Story = {
   name: 'Owner',
   beforeEach: prepareSettingsAccount,
   play: settingsReady,
-  render: () => <AccountHandoffPreview>{verificationStory('none')}</AccountHandoffPreview>,
+  render: () => <AccountHandoffPreview>{verificationStory('none', '/settings')}</AccountHandoffPreview>,
 };
 
 async function expectAvatarAdvice(canvasElement: HTMLElement, state: 'allowed' | 'denied' | 'unavailable') {
@@ -201,7 +209,7 @@ export const ProfileWorkspace: Story = {
     await expect(current).toHaveAttribute('aria-current', 'location');
     await expect(current.closest('[data-shell-context-navigation-host]')).not.toBeNull();
     await expect(canvasElement.ownerDocument.querySelectorAll('[data-settings-sections]')).toHaveLength(1);
-    await expect(navigation.getByRole('link', { name: m.managed_title() })).toBeVisible();
+    await expect(navigation.getByRole('link', { name: m.managed_back() })).toBeVisible();
     const menu = page.queryByRole('dialog', { name: m.shell_navigation() });
     if (menu) {
       await waitFor(() => expect(menu.contains(canvasElement.ownerDocument.activeElement)).toBe(true));
@@ -399,12 +407,22 @@ export const FocusedCategories: Story = {
   },
 };
 
+export const VerificationRequest: Story = {
+  beforeEach: prepareApplicant,
+  name: 'Apply to represent a person or organization',
+  render: () => verificationStory('none'),
+  play: async ({ canvasElement }) => {
+    const view = within(await within(canvasElement).findByRole('main'));
+    await view.findByRole('combobox', { name: m.settings_verification_subject() });
+  },
+};
+
 export const VerificationPending: Story = {
+  beforeEach: prepareApplicant,
   name: 'Owner, verification pending',
   render: () => verificationStory('pending'),
   play: async (context) => {
-    await settingsReady(context);
-    await selectSettingsCategory(context.canvasElement, m.settings_verification_heading());
+    await pageReady(context);
     await within(within(context.canvasElement).getByRole('main')).findByText(
       m.settings_verification_pending({ subject: 'Haruka Aizawa' }),
     );
@@ -412,23 +430,27 @@ export const VerificationPending: Story = {
 };
 
 export const VerificationApproved: Story = {
+  beforeEach: preparePublishedApplicant,
   name: 'Owner, verification approved',
   render: () => verificationStory('approved'),
   play: async (context) => {
-    await settingsReady(context);
-    await selectSettingsCategory(context.canvasElement, m.settings_verification_heading());
-    await within(within(context.canvasElement).getByRole('main')).findByRole('link', {
-      name: m.settings_verification_view_agent(),
-    });
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const publicLink = await view.findByRole('link', { name: m.av_public_identity() });
+    await expect(view.queryByText(m.av_verified({ subject: 'Haruka Aizawa' }))).toBeNull();
+    await userEvent.click(publicLink);
+    await view.findByText(m.av_verified({ subject: 'Haruka Aizawa' }));
+    await userEvent.click(view.getByRole('link', { name: m.av_applicant_settings() }));
+    await view.findByRole('link', { name: m.av_public_identity() });
   },
 };
 
 export const VerificationRejected: Story = {
+  beforeEach: prepareApplicant,
   name: 'Owner, verification rejected',
   render: () => verificationStory('rejected'),
   play: async (context) => {
-    await settingsReady(context);
-    await selectSettingsCategory(context.canvasElement, m.settings_verification_heading());
+    await pageReady(context);
     await within(within(context.canvasElement).getByRole('main')).findByText(
       m.settings_verification_rejected({ reason: 'The evidence did not establish account ownership.' }),
     );
@@ -436,14 +458,22 @@ export const VerificationRejected: Story = {
 };
 
 export const VerificationRequestFiveLinks: Story = {
+  beforeEach: prepareApplicant,
   name: 'Owner, verification request with five links',
   tags: ['!dev'],
   render: () => verificationStory('none'),
   play: async (context) => {
-    await settingsReady(context);
-    await selectSettingsCategory(context.canvasElement, m.settings_verification_heading());
+    await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
-    for (let index = 0; index < 4; index += 1)
+    const chooser = await view.findByRole('combobox', { name: m.settings_verification_subject() });
+    await userEvent.click(chooser);
+    await userEvent.paste('Lantern');
+    await expect(chooser).toHaveValue('Lantern');
+    await userEvent.click(
+      await within(context.canvasElement.ownerDocument.body).findByRole('option', { name: /Lantern Press/ }),
+    );
+    await expect(view.getByRole('button', { name: m.settings_verification_submit() })).toBeEnabled();
+    for (let index = 0; index < 5; index += 1)
       await view.findByRole('button', { name: m.settings_verification_add_link() }).then((button) => button.click());
     await expect(view.getAllByLabelText(m.settings_verification_link_label())).toHaveLength(5);
   },
@@ -453,7 +483,7 @@ export const VerificationGateClosed: Story = {
   name: 'Owner, verification unavailable',
   tags: ['!dev'],
   parameters: { admitted: ['collections'] },
-  render: () => verificationStory('none'),
+  render: () => verificationStory('none', '/settings'),
   play: async (context) => {
     await settingsReady(context, false);
     await expect(

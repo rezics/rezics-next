@@ -224,7 +224,7 @@ test('the current card announces loading, native read failure and explicit empty
         expect(html).toContain(m.settings_verification_read_empty());
         expect(html).not.toContain(m.settings_verification_load_failed());
         expect(html).not.toContain(m.settings_verification_request_received());
-        expect(html).not.toContain(m.settings_verification_verified());
+        expect(html).not.toContain(m.av_approved());
         // A successful empty read does not select a subject or enable a request without that prerequisite.
         const submit = html.match(/<button\b[^>]*type="submit"[^>]*>/)?.[0];
         expect(submit).toContain('disabled=""');

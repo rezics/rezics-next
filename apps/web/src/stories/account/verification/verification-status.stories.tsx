@@ -29,6 +29,7 @@ export const ApprovedAwaitingPublication: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByText(m.av_publication_pending());
+    await expect(view.queryByRole('link', { name: m.av_applicant_settings() })).toBeNull();
     expect(view.queryByText(m.av_verified({ subject: 'Mira Okabe' }))).toBeNull();
   },
 };

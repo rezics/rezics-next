@@ -718,3 +718,10 @@ baseline growth was introduced. Runtime/native/browser and growth evidence remai
 The receiving contracts remain pinned by the existing Profile avatar, editable Profile, Preferences, managed-account,
 verification, Watch and Inbox focused suites. Landing checks the Web workspace's two official TypeScript programs;
 native, browser, root and growth acceptance are deferred to integration.
+
+### Requesting representation
+
+Start with a person or organization and a statement. Add supporting links on demand. Keep the
+owner-bound chooser mounted after submission. Once the current application matches, show the
+receipt and shared evidence disclosure. Keep later changes editable, and distinguish the original
+command from those edits throughout recovery. Approval links to the separate public identity read.
