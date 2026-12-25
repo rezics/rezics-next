@@ -17,7 +17,7 @@ import {
 import { RemoteError, type PaneProps } from '../host';
 import { type Directory, type Entry, FileSession } from './session';
 import { download, upload } from './transfers';
-import { InterruptedUploads } from './uploads';
+import { InterruptedTransfers } from './reviews';
 import './files.css';
 
 const dates = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -30,7 +30,7 @@ function bytes(value: number) {
 
 type Transfer = { name: string; total: number; value: number; controller: AbortController };
 
-export default function Files({ host: port, ended, uploads }: PaneProps) {
+export default function Files({ host: port, ended, transfers }: PaneProps) {
   const host = useMemo(() => new FileSession(port), [port]);
   const [directory, setDirectory] = useState<Directory>();
   const [address, setAddress] = useState('.');
@@ -38,7 +38,8 @@ export default function Files({ host: port, ended, uploads }: PaneProps) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [transfer, setTransfer] = useState<Transfer>();
-  const { remember } = uploads;
+  const [ready, setReady] = useState<{ name: string; blob: Blob }>();
+  const { remember } = transfers;
   const [stale, setStale] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const path = directory?.path ?? '.';
@@ -141,23 +142,58 @@ export default function Files({ host: port, ended, uploads }: PaneProps) {
         'Uploaded ' + name,
       );
     } else {
-      void run('Downloading…', () => download(host, { name, size }, controller.signal, update), 'Saved ' + name);
+      void run('Receiving…', async () => {
+        try {
+          const blob = await download(host, { name, size }, controller.signal, update);
+          setReady({ name, blob });
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            setStale(true);
+            remember({ folder: path, name, size, modified: file.modified });
+          }
+          throw error;
+        }
+      });
     }
   }
 
-  if (ended && !directory && !uploads.pending.length)
+  if (ended && !directory && !transfers.pending.length)
     return <p className="remote-notice">Check your username and SSH agent before reconnecting.</p>;
 
   const unavailable = !directory && !!error && !ended;
   return (
     <div className="remote-files">
-      <InterruptedUploads
-        reviews={uploads}
+      <InterruptedTransfers
+        reviews={transfers}
         directory={ended || stale ? undefined : directory}
         openFolder={ended ? undefined : go}
-        busy={!!busy || editingPath}
+        busy={!!busy || editingPath || !!ready}
       />
-      <fieldset disabled={Boolean(busy) || ended}>
+      {ready && (
+        <div className="remote-status" role="status">
+          <span>Ready to save</span>
+          <bdi>{ready.name}</bdi>
+          <span>{bytes(ready.blob.size)}</span>
+          <Button
+            size="sm"
+            onClick={() => {
+              const link = document.createElement('a');
+              link.href = URL.createObjectURL(ready.blob);
+              link.download = ready.name.replace(/[\\/:*?"<>|]/g, '_');
+              link.click();
+              window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+              setReady(undefined);
+              setNotice('Check Downloads for progress.');
+            }}
+          >
+            Save file
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setReady(undefined)}>
+            Discard
+          </Button>
+        </div>
+      )}
+      <fieldset disabled={Boolean(busy) || ended || !!ready}>
         <div className="remote-tools">
           <form
             onSubmit={(event) => {
@@ -320,7 +356,7 @@ export default function Files({ host: port, ended, uploads }: PaneProps) {
           {directory?.incomplete && <p>Showing up to 1,000 items. Unsupported names are hidden.</p>}
         </div>
       </fieldset>
-      {!ended && !unavailable && (
+      {!ready && !ended && !unavailable && (
         <div className="remote-status" role="status">
           {error ? (
             <span className="remote-error">{error}</span>

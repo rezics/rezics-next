@@ -4,14 +4,14 @@ import { ArrowLeft, ArrowRight, Power } from 'lucide-react';
 import { address, protocols, supportedSystems, type Connection } from './catalog';
 import { useConnectionForm } from './ConnectionForm';
 import { RemoteError, RemoteHost, UNAVAILABLE } from './host';
-import { useUploadReviews, type UploadReviews } from './sftp/uploads';
+import { useTransferReviews, type TransferReviews } from './sftp/reviews';
 import './remote.css';
 
 type Saved = Connection & { name: string };
 type Session = {
   close: () => void;
   warning?: () => string | undefined;
-  pane: (ended: boolean, uploads: UploadReviews) => ReactNode;
+  pane: (ended: boolean, transfers: TransferReviews) => ReactNode;
 };
 type Start = (
   target: Connection,
@@ -30,7 +30,7 @@ const start: Start = (target, platform, ended, event) => {
   return {
     close: () => host.close(),
     warning: () => host.disconnectWarning?.(),
-    pane: (ended, uploads) => <Pane host={host} ended={ended} uploads={uploads} />,
+    pane: (ended, transfers) => <Pane host={host} ended={ended} transfers={transfers} />,
   };
 };
 
@@ -45,7 +45,7 @@ export function RemoteView({ initial, start, system }: { initial: Saved; start: 
     connection,
     system,
   );
-  const uploads = useUploadReviews(connection);
+  const transfers = useTransferReviews(connection);
   const [session, setSession] = useState<Session>();
   const [reason, setReason] = useState('');
   const [notice, setNotice] = useState('');
@@ -94,7 +94,7 @@ export function RemoteView({ initial, start, system }: { initial: Saved; start: 
           </div>
         )}
         <Suspense fallback={<div className="remote-notice">Opening…</div>}>
-          {session.pane(Boolean(reason), uploads)}
+          {session.pane(Boolean(reason), transfers)}
         </Suspense>
       </main>
     );
@@ -157,9 +157,9 @@ export function RemoteView({ initial, start, system }: { initial: Saved; start: 
               </p>
               <p>{protocol.notice(platform)}</p>
             </div>
-            {disconnected && !!uploads.pending.length && (
+            {disconnected && !!transfers.pending.length && (
               <p role="status">
-                An upload needs review. Reconnect to this server with the same username to check it. Closing or
+                A transfer needs review. Reconnect to this server with the same username to check it. Closing or
                 reloading this tab clears the reminder.
               </p>
             )}

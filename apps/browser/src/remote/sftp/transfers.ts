@@ -1,4 +1,3 @@
-/// <reference types="wicg-file-system-access" />
 import { BLOCK, decode, encode, RemoteError } from '../host';
 import type { FileSession } from './session';
 
@@ -30,20 +29,26 @@ export async function upload(host: FileSession, file: File, signal: AbortSignal,
   if (reply.type !== 'done' || offset !== size) throw new RemoteError('The upload was incomplete.');
 }
 
+// The save picker can truncate an existing file as soon as the user confirms.
+// Collect a browser-managed blob before offering any local download.
 export async function download(host: FileSession, file: Transfer, signal: AbortSignal, progress: Progress) {
   const { name, size } = file;
-  // Only the user can choose a destination. The native host never sees that path.
-  const handle = await window.showSaveFilePicker({ suggestedName: name.replace(/[\\/:*?"<>|]/g, '_') });
-  const writer = await handle.createWritable();
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
+  // Consume concurrently so writes are bounded by browser backpressure.
+  const result = new Response(readable, { headers: { 'Content-Type': 'application/octet-stream' } })
+    .blob()
+    .catch(() => null);
   try {
     let reply = await host.file({ type: 'download', name, size });
     let offset = 0;
     while (reply.type === 'chunk') {
       try {
         signal.throwIfAborted();
-        const bytes = decode(reply.data);
-        await writer.write(bytes);
-        offset += bytes.length;
+        const data = decode(reply.data);
+        if (!data.length || offset + data.length > size) throw new RemoteError('The file changed. Refresh the folder.');
+        await writer.write(data);
+        offset += data.length;
         progress(offset);
         signal.throwIfAborted();
       } catch (error) {
@@ -54,8 +59,14 @@ export async function download(host: FileSession, file: Transfer, signal: AbortS
     }
     if (reply.type !== 'done' || offset !== size) throw new RemoteError('The download was incomplete.');
     await writer.close();
+    const blob = await result;
+    signal.throwIfAborted();
+    if (!blob || blob.size !== size) throw new Error();
+    return blob;
   } catch (error) {
     await writer.abort().catch(() => {});
-    throw error;
+    signal.throwIfAborted();
+    if (error instanceof RemoteError) throw error;
+    throw new RemoteError('Could not prepare the download. Check free space or try a smaller file.');
   }
 }

@@ -28,11 +28,13 @@ The tab attaches xterm.js to a pseudoterminal running the system SSH client. Typ
 
 ## Files
 
-SFTP starts in the remote account's home directory. Open a folder or enter an absolute remote path. Use **Upload** to select a local file and the download action to choose a local destination. Transfers move one 32 KiB block at a time. **Cancel** stops at a block boundary. Only the browser handles local file selection.
+SFTP starts in the remote account's home directory. Open a folder or enter an absolute remote path. Use **Upload** to select a local file and the download action to receive a file in this tab. After **Ready to save**, choose **Save file** to hand it to the browser or **Discard** to release it. Your normal Downloads settings control where it goes. Check Downloads for completion. Leaving the session discards unsaved copies. Transfers move one 32 KiB block at a time. **Cancel** stops at a block boundary. Only the browser handles local file selection.
 
 New files are staged in the target directory with owner-only permissions and moved into place with SFTP v3 rename. Choose a different filename if a destination already exists. Cancellation attempts to remove the staged file. A broken connection can leave a hidden `.rezics-upload-*` file on the server.
 
 If the server confirmed creation but the connection ended before rename or cleanup was confirmed, **Upload status unknown** shows both the intended destination and the temporary path. Choose **Review connection**, check the server, port and username, then **Reconnect**. Use **Open upload folder** to list the original folder or **Refresh folder** to check it again. Names may be missing from incomplete listings. Verify ownership and contents before retrying or deleting anything.
+
+A save picker can truncate an existing destination before any bytes arrive. The tab receives a complete browser-managed blob first. Large transfers require temporary space and can exceed browser storage limits. **Download interrupted** means no local save started. After reconnecting, choose **Open download folder** and check the source. The listing compares size and modification time when available. Matching details cannot confirm identical contents. Start a new download to try again.
 
 Reminders stay in the open tab for that SFTP address and username only. Switching accounts hides them. **Dismiss reminder** clears the notice without changing files. Reloading or closing the tab clears all reminders. Nothing reconnects, retries or deletes automatically.
 

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
-import { InterruptedUploads, type UploadReviews } from '../../../browser/src/remote/sftp/uploads';
+import { InterruptedTransfers, type TransferReviews } from '../../../browser/src/remote/sftp/reviews';
 import '../../../browser/src/remote/sftp/files.css';
 import { useState, useRef } from 'react';
 import { RemoteView } from '../../../browser/src/remote/RemoteTab';
@@ -66,16 +66,18 @@ function InterruptedSession({
   reviews,
   ended,
   interrupt,
+  download,
 }: {
-  reviews: UploadReviews;
+  reviews: TransferReviews;
   ended: boolean;
   interrupt: () => void;
+  download: boolean;
 }) {
   const [folder, open] = useState('/home/mira');
   const staged = '/recordings/.rezics-upload-003913741a547902cc616f43818daca9';
   return (
     <>
-      <InterruptedUploads
+      <InterruptedTransfers
         reviews={reviews}
         directory={
           ended
@@ -86,7 +88,9 @@ function InterruptedSession({
                 incomplete: false,
                 items:
                   folder === '/recordings'
-                    ? [{ kind: 'file', name: staged.slice(staged.lastIndexOf('/') + 1), size: 32768, modified: null }]
+                    ? download
+                      ? [{ kind: 'file', name: 'Morning tide.wav', size: 65536, modified: null }]
+                      : [{ kind: 'file', name: staged.slice(staged.lastIndexOf('/') + 1), size: 32768, modified: null }]
                     : [],
               }
         }
@@ -99,11 +103,15 @@ function InterruptedSession({
             <Button
               className="w-fit"
               onClick={() => {
-                reviews.remember({ staged, name: 'Morning tide.wav' });
+                reviews.remember(
+                  download
+                    ? { folder: '/recordings', name: 'Morning tide.wav', size: 32768, modified: null }
+                    : { staged, name: 'Morning tide.wav' },
+                );
                 interrupt();
               }}
             >
-              Simulate interrupted upload
+              Simulate interrupted {download ? 'download' : 'upload'}
             </Button>
           )}
         </div>
@@ -112,19 +120,28 @@ function InterruptedSession({
   );
 }
 
-export const InterruptedUpload: Story = {
-  render: () => (
+function interruption(download: boolean) {
+  return (
     <RemoteView
       initial={{ name: 'Field recordings', kind: 'sftp', username: 'mira', host: 'audio.example.invalid', port: 2222 }}
       system="linux"
       start={(_target, _platform, end) => ({
         close: () => {},
         pane: (ended, reviews) => (
-          <InterruptedSession ended={ended} reviews={reviews} interrupt={() => end('Connection ended.')} />
+          <InterruptedSession
+            download={download}
+            ended={ended}
+            reviews={reviews}
+            interrupt={() => end('Connection ended.')}
+          />
         ),
       })}
     />
-  ),
+  );
+}
+
+export const InterruptedUpload: Story = {
+  render: () => interruption(false),
   parameters: {
     docs: {
       description: {
@@ -142,5 +159,26 @@ export const InterruptedUpload: Story = {
     await click('Open upload folder');
     await expect(await canvas.findByText('Temporary file · Listed')).toBeVisible();
     await expect(canvas.getByText('Destination · Not listed')).toBeVisible();
+  },
+};
+
+export const InterruptedDownload: Story = {
+  render: () => interruption(true),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Reconnect to a simulated folder after an interrupted download. The source has changed. No local file or server is used.',
+      },
+    },
+  },
+  play: async ({ canvas, userEvent }) => {
+    const click = async (name: string) => userEvent.click(await canvas.findByRole('button', { name }));
+    await click('Connect');
+    await click('Simulate interrupted download');
+    await click('Review connection');
+    await click('Reconnect');
+    await click('Open download folder');
+    await expect(await canvas.findByText(/Source · File details changed/)).toBeVisible();
   },
 };
