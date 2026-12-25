@@ -1,6 +1,7 @@
 import { canContinueAsCurrentAccount, type SignInPage, type SignInPageResult } from './signin-page';
 
-type Review = { uncertain: boolean; previousViewer?: string | null; selectedViewer?: string };
+type Uncertain = false | 'sign-in' | 'saved';
+type Review = { uncertain: Uncertain; previousViewer?: string | null; selectedViewer?: string };
 export type LoginAccountChoice =
   | { kind: 'loading' | 'unavailable' | 'uncertain'; review: Review }
   | {
@@ -8,7 +9,7 @@ export type LoginAccountChoice =
       page: SignInPage;
       mode: 'current' | 'credentials';
       observation: 'initial' | 'selected' | 'reviewed' | 'changed' | 'signed-out';
-      uncertain: boolean;
+      uncertain: Uncertain;
     };
 
 export const initialLoginChoice = (): LoginAccountChoice => ({

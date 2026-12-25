@@ -114,6 +114,18 @@ function relationProperty(release: Definitions, id: string) {
   return property;
 }
 
+/** A place in the lead must be a valid destination for this event's own released location relation. */
+export function musicEventLocation(release: Definitions, type: string) {
+  const property = 'schema:location';
+  const definition = relationProperty(release, property);
+  if (!definition || !isType(release, type, 'schema:MusicEvent') || !hasProperty(release, type, property)) return;
+  return {
+    labels: definition.labels,
+    admits: (target: string) =>
+      !!release.types[target] && !!definition.targets?.some((base) => isType(release, target, base)),
+  };
+}
+
 /** The released Type and Property definitions decide which exact relation streams can be read. */
 export function musicLocationStreams(release: Definitions, type: string, locale: string): PartStream[] {
   const kind = musicContextKind(release, type);

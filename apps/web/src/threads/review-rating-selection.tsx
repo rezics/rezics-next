@@ -36,6 +36,7 @@ type Props = {
   disabled?: boolean;
   standard?: ReactElement;
   limit?: number;
+  published?: readonly VoteCitation[];
   initialQuestions?: readonly ReviewRatingQuestionChoice[];
 };
 
@@ -59,6 +60,16 @@ export function ReviewRatingSelection(props: Props) {
   const [labels, setLabels] = useState<Record<string, ReviewRatingQuestionChoice>>(() =>
     Object.fromEntries(props.initialQuestions?.map((q) => [q.id, q]) ?? []),
   );
+  // Current question metadata cannot supply a historical scale for a published citation.
+  function selectedScore(vote: VoteCitation) {
+    const recorded = props.published?.some(
+      (old) => old.questionId === vote.questionId && old.revision === vote.revision && old.units === vote.units,
+    );
+    return (
+      citationScore(vote, recorded ? undefined : labels[vote.questionId], getLocale()) ??
+      m.discussion_provenance_details_rating_units({ units: new Intl.NumberFormat(getLocale()).format(vote.units) })
+    );
+  }
   const selectedIds = JSON.stringify(props.value.map((vote) => vote.questionId));
   useEffect(() => {
     if (props.disabled) return;
@@ -127,10 +138,7 @@ export function ReviewRatingSelection(props: Props) {
             <li key={vote.questionId} className="min-w-0 py-1">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3 text-sm">
-                  <strong className="shrink-0 font-semibold tabular-nums">
-                    {citationScore(vote, labels[vote.questionId], getLocale()) ??
-                      m.discussion_provenance_details_rating_units({ units: String(vote.units) })}
-                  </strong>
+                  <strong className="shrink-0 font-semibold tabular-nums">{selectedScore(vote)}</strong>
                   <div className="min-w-0 wrap-anywhere">
                     <bdi
                       data-selected-question={vote.questionId}
@@ -281,7 +289,10 @@ function CitationCheck({
           ) : !vote ? (
             <p>{m.library_my_ratings_review_missing()}</p>
           ) : vote.units === selected.units && vote.revision === selected.revision ? (
-            <p>{m.review_rating_matches()}</p>
+            <>
+              <p>{m.review_rating_matches()}</p>
+              {score && questionId !== STANDARD_QUESTION_ID && <p>{m.review_rating_saved({ value: score })}</p>}
+            </>
           ) : score ? (
             <>
               <p>{m.review_rating_saved({ value: score })}</p>

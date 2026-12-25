@@ -362,6 +362,25 @@ export function resetInboxTriageStory() {
   inboxTriageStory.denyNextRead = false;
 }
 
+function seenAccessRows() {
+  return inboxSeenAccessStory.pageReads > 2 ? [fixtureRows.many[0]!, ...fixtureRows.mixed] : fixtureRows.mixed;
+}
+
+function fixtureUnreadCount(fixture: string | null) {
+  if (!fixture) return;
+  if (fixture === 'large-inbox') return largeInboxUnread.length;
+  if (fixture === 'many') return 100;
+  if (fixture === 'withheld-watch') return 2;
+  const unread = (rows: readonly { unread: boolean }[]) => rows.filter((row) => row.unread).length;
+  if (fixture === 'seen-access-recovery') return unread(seenAccessRows());
+  if (fixture.startsWith('seen-') || fixture === 'sparse-unread') return unread(fixtureRows.mixed);
+  if (fixture === 'observation-recovery') return unread(fixtureRows['thread-watch']);
+  if (fixture === 'keyboard-return') return unread(fixtureRows['thread-watch'].slice(0, 1));
+  if (fixture.startsWith('report-')) return unread(fixtureRows.mixed.slice(1, 2));
+  if (fixture === 'triage-journey') return unread(fixtureRows.mixed.slice(1));
+  if (Object.hasOwn(fixtureRows, fixture)) return unread(fixtureRows[fixture as keyof typeof fixtureRows]);
+}
+
 const list: FakeRoute = {
   method: 'GET',
   path: accountRoute,
@@ -376,16 +395,7 @@ const list: FakeRoute = {
           retryable: true,
           request_id: 'story-inbox-count-observation',
         };
-      const count =
-        fixture === 'large-inbox'
-          ? largeInboxUnread.length
-          : fixture === 'many'
-            ? 100
-            : fixture === 'withheld-watch'
-              ? 2
-              : fixture && Object.hasOwn(fixtureRows, fixture)
-                ? fixtureRows[fixture as keyof typeof fixtureRows].filter((item) => item.unread).length
-                : undefined;
+      const count = fixtureUnreadCount(fixture);
       return count !== undefined
         ? {
             status: 200,
@@ -418,11 +428,7 @@ const list: FakeRoute = {
       inboxSeenAccessStory.pageReads++;
       if (inboxSeenAccessStory.pageReads === 2)
         return { status: 403, code: 'forbidden', retryable: false, request_id: 'story-inbox-read-denied' };
-      return listPage(
-        request,
-        inboxSeenAccessStory.pageReads === 1 ? fixtureRows.mixed : [fixtureRows.many[0]!, ...fixtureRows.mixed],
-        null,
-      );
+      return listPage(request, seenAccessRows(), null);
     }
     if (fixture === 'triage-journey') {
       inboxTriageStory.pageReads++;
@@ -664,4 +670,21 @@ const noticeSeen: FakeRoute = {
   fixture: () => ({ status: 204 }),
 };
 
-export const routes = [list, noticeDetail, ...storyTargets, seen, noticeSeen];
+// Muting takes effect but loses its receipt. Checking reads back the actual choice.
+const mutePath = /^\/v1\/accounts\/[^/]+\/notification-mutes\/([^/]+)$/;
+let muted = false;
+const discussionMute: FakeRoute[] = ['GET', 'PUT'].map((method) => ({
+  method,
+  path: mutePath,
+  story: async ({ request, match }) => {
+    if (storyFixture(request) !== 'mixed' || match?.[1] !== recordedReply.threadId) return;
+    if (method === 'PUT') {
+      const choice = (await request.json()) as { muted: boolean };
+      muted = choice.muted;
+      if (muted) return { status: 503, code: 'deadline_exceeded', retryable: true, request_id: 'story-mute' };
+    }
+    return { status: 200, muted };
+  },
+}));
+
+export const routes = [list, noticeDetail, ...storyTargets, seen, noticeSeen, ...discussionMute];

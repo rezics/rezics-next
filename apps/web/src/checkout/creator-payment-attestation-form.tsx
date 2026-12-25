@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -14,7 +14,6 @@ import {
   CreatorPaymentAttempt,
   confirmsPayment,
   validPaymentReference,
-  type PaymentAttestationInput,
   type PaymentAttestationResult,
 } from './creator-payment-attestation-state';
 import { hasUnsentPaymentReference, PaymentReferenceDraftNavigation } from './payment-reference-draft-navigation';
@@ -56,11 +55,23 @@ export function CreatorPaymentAttestationFormView({
   const referenceField = useRef<HTMLInputElement>(null);
   const result = attempt.result;
   const previous = useRef(result);
+  const outcome = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (result?.kind === 'saved' && previous.current?.kind !== 'saved' && result.statement.id === statement.id)
       document.getElementById('statement-payment')?.focus();
+    if (result?.kind === 'rejected' && result !== previous.current && document.activeElement === document.body)
+      outcome.current?.focus();
     previous.current = result;
   }, [result, statement.id]);
+  const correcting = attempt.correctionEditing;
+  const closedCorrection = statement.state !== 'open' && attempt.correctionAvailable;
+  const focusCorrection = useRef(false);
+  useLayoutEffect(() => {
+    if (focusCorrection.current && correcting) {
+      focusCorrection.current = false;
+      referenceField.current?.focus();
+    }
+  }, [correcting]);
   const locked = !!attempt.request && !attempt.correctionEditing;
   const canRetry = attempt.canRetry;
   const request = attempt.request;
@@ -128,10 +139,16 @@ export function CreatorPaymentAttestationFormView({
           aria-labelledby={`${fieldId}-heading`}
           onSubmit={(event) => {
             event.preventDefault();
-            void onSubmit();
+            if (!refreshing && !closedCorrection) void onSubmit();
           }}
         >
-          <p role="status" className="text-sm whitespace-pre-wrap" aria-live="polite">
+          <p
+            ref={outcome}
+            tabIndex={-1}
+            role="status"
+            className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-sm whitespace-pre-wrap"
+            aria-live="polite"
+          >
             {attempt.busy
               ? m.payment_attestation_submitting()
               : result?.kind === 'uncertain'
@@ -141,19 +158,37 @@ export function CreatorPaymentAttestationFormView({
                   : result?.kind === 'denied'
                     ? m.creator_denied()
                     : result?.kind === 'rejected'
-                      ? attempt.correctionAvailable
-                        ? m.payment_attestation_correction_available()
-                        : m.payment_attestation_correction_rejected()
+                      ? closedCorrection
+                        ? m.payment_attestation_already_recorded()
+                        : attempt.correctionAvailable
+                          ? m.payment_attestation_correction_available()
+                          : m.payment_attestation_correction_rejected()
                       : ''}
           </p>
           <h3 id={`${fieldId}-heading`} className="font-semibold">
-            {m.payment_attestation_heading()}
+            {closedCorrection
+              ? correcting
+                ? m.payment_attestation_unsent()
+                : m.payment_attestation_rejected_reference()
+              : m.payment_attestation_heading()}
           </h3>
-          <p hidden={locked} className="max-w-prose text-sm text-muted-foreground" id={`${fieldId}-help`}>
+          <p
+            hidden={locked || closedCorrection}
+            className="max-w-prose text-sm text-muted-foreground"
+            id={`${fieldId}-help`}
+          >
             {m.payment_attestation_help()}
           </p>
+          {correcting && request && (
+            <dl className="text-sm">
+              <dt className="text-muted-foreground">{m.payment_attestation_rejected_reference()}</dt>
+              <dd className="whitespace-pre-wrap wrap-anywhere select-all">
+                <bdi>{request.paidReference}</bdi>
+              </dd>
+            </dl>
+          )}
           <Field>
-            <FieldLabel htmlFor={fieldId}>{m.statements_paid_reference()}</FieldLabel>
+            <FieldLabel htmlFor={fieldId}>{m.payment_attestation_reference()}</FieldLabel>
             <Input
               ref={referenceField}
               id={fieldId}
@@ -162,51 +197,58 @@ export function CreatorPaymentAttestationFormView({
               required
               maxLength={256}
               autoComplete="off"
+              readOnly={closedCorrection || refreshing}
               disabled={locked || !admitted}
-              aria-describedby={`${fieldId}-help ${fieldId}-validation`}
+              aria-describedby={locked || closedCorrection ? undefined : `${fieldId}-help ${fieldId}-validation`}
               aria-invalid={!!reference && !validPaymentReference(reference)}
               onChange={(event) => onReferenceChange(event.target.value)}
             />
-            <p hidden={locked} id={`${fieldId}-validation`} className="text-sm text-muted-foreground">
+            <p
+              hidden={locked || closedCorrection}
+              id={`${fieldId}-validation`}
+              className="text-sm text-muted-foreground"
+            >
               {m.payment_attestation_validation()}
             </p>
           </Field>
           {requestDetails}
-          {attempt.correctionAvailable && !attempt.correctionEditing && (
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={!admitted || attempt.busy}
-              onClick={() => {
-                if (!isCurrent() || !attempt.beginCorrection()) return;
-                onReferenceChange(attempt.correctionDraft);
-                referenceField.current?.focus();
-              }}
-            >
-              {m.payment_attestation_correction_edit()}
-            </Button>
-          )}
-          {attempt.correctionEditing ? (
-            <Button
-              className="ui-control"
-              type="submit"
-              disabled={!admitted || attempt.busy || !attempt.canSubmitCorrection(reference)}
-            >
-              {m.payment_attestation_correction_submit()}
-            </Button>
-          ) : (
-            (!locked || canRetry) && (
+          <div className="flex flex-wrap gap-2">
+            {attempt.correctionAvailable && !closedCorrection && !attempt.correctionEditing && (
+              <Button
+                className="ui-control"
+                type="button"
+                variant="outline"
+                disabled={!admitted || refreshing || attempt.busy}
+                onClick={() => {
+                  if (!isCurrent() || !attempt.beginCorrection()) return;
+                  focusCorrection.current = true;
+                  onReferenceChange(attempt.correctionDraft);
+                }}
+              >
+                {m.payment_attestation_correction_edit()}
+              </Button>
+            )}
+            {closedCorrection ? null : attempt.correctionEditing ? (
               <Button
                 className="ui-control"
                 type="submit"
-                disabled={!admitted || attempt.busy || (!locked && !validPaymentReference(reference))}
+                disabled={!admitted || refreshing || attempt.busy || !attempt.canSubmitCorrection(reference)}
               >
-                {locked ? m.payment_attestation_retry() : m.payment_attestation_submit()}
+                {m.payment_attestation_correction_submit()}
               </Button>
-            )
-          )}
-          {refreshControl}
+            ) : (
+              (!locked || canRetry) && (
+                <Button
+                  className="ui-control"
+                  type="submit"
+                  disabled={!admitted || refreshing || attempt.busy || (!locked && !validPaymentReference(reference))}
+                >
+                  {locked ? m.payment_attestation_retry() : m.payment_attestation_submit()}
+                </Button>
+              )
+            )}
+            {refreshControl}
+          </div>
         </form>
       )}
       {(statement.state === 'open' || attempt.request) && (
@@ -240,13 +282,11 @@ export function CreatorPaymentAttestation({
   refresh(): Promise<boolean>;
 }) {
   const memory = useCreatorIntent<CreatorPaymentAttempt>(guard, 'payment-attestation');
-  const sender = useCreatorIntent<(data: PaymentAttestationInput) => Promise<PaymentAttestationResult>>(
-    guard,
-    'payment-attestation-sender',
-  );
   const [attempt] = useState(() => memory.value ?? new CreatorPaymentAttempt(statement.id, subject));
   memory.value = attempt;
-  const [reference, setReference] = useState(attempt.request?.paidReference ?? '');
+  const [reference, setReference] = useState(
+    attempt.correctionEditing ? attempt.correctionDraft : (attempt.request?.paidReference ?? ''),
+  );
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   const active = useRef(false);
@@ -276,16 +316,19 @@ export function CreatorPaymentAttestation({
   async function submit() {
     if (terminalPaymentResult(attempt.result)) return;
     const csrfToken = guard.csrfToken();
-    if (!current() || !csrfToken || (!attempt.request && statement.state !== 'open')) return;
+    if (!current() || !csrfToken || refreshing) return;
     const startsFreshRequest = !attempt.request || attempt.correctionEditing;
     if (startsFreshRequest) {
+      if (statement.state !== 'open') return;
       if (!validPaymentReference(reference) || (attempt.correctionEditing && !attempt.canSubmitCorrection(reference)))
         return;
-      const execute = attestCreatorPayment;
-      sender.value = (data) => execute({ data, headers: { 'X-CSRF-Token': csrfToken } });
     }
-    const pending = attempt.submit(reference, sender.value!, current);
-    await pending;
+    // Replay only the captured command. Session credentials belong to the current dispatch.
+    await attempt.submit(
+      reference,
+      (data) => attestCreatorPayment({ data, headers: { 'X-CSRF-Token': csrfToken } }),
+      current,
+    );
     if (!current()) return;
     if (attempt.result?.kind === 'saved') await refreshEvidence();
   }

@@ -1,7 +1,7 @@
 @import '@fontsource-variable/manrope';
 @import '@rezics/ui/styles.css';
 @source '../../../../packages/ui/src/shadcn/*.tsx';
-@source '../../../../packages/ui/src/components/{cover,empty-state,entity-picker,loading-feedback,meta-line}.tsx';
+@source '../../../../packages/ui/src/components/{cover,empty-state,entity-picker,loading-feedback,meta-line,toaster}.tsx';
 @source '../../../../packages/ui/src/patterns/native-disclosure.tsx';
 
 .welcome {

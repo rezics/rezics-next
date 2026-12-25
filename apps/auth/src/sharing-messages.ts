@@ -17,6 +17,7 @@ type SharingMessages = Record<DeveloperClaim, string> & {
   empty: string;
   emptyPage: string;
   stale: string;
+  earlier: string;
   unconfirmed: string;
   unavailable: string;
 };
@@ -42,6 +43,7 @@ const messages: Record<Locale, SharingMessages> = {
     empty: 'No current approvals to share optional data',
     emptyPage: 'No more approvals on this page',
     stale: 'The account or approval changed. Reload the list before making a change.',
+    earlier: 'An earlier sharing change may have taken effect. The current permissions can’t confirm that request.',
     unconfirmed: 'We couldn’t confirm this change. Reload the list to check what’s still shared.',
     unavailable: 'We couldn’t load your sharing permissions.',
   },
@@ -66,6 +68,8 @@ const messages: Record<Locale, SharingMessages> = {
     empty: 'Derzeit sind keine optionalen Daten freigegeben',
     emptyPage: 'Keine weiteren Freigaben auf dieser Seite',
     stale: 'Das Konto oder die Freigabe hat sich geändert. Lade die Liste vor einer Änderung neu.',
+    earlier:
+      'Eine frühere Änderung der Freigaben wurde möglicherweise übernommen. Die aktuellen Berechtigungen bestätigen diese Anfrage nicht.',
     unconfirmed: 'Wir konnten diese Änderung nicht bestätigen. Lade die Liste neu, um die Freigaben zu prüfen.',
     unavailable: 'Deine Datenfreigaben konnten nicht geladen werden.',
   },
@@ -91,6 +95,7 @@ const messages: Record<Locale, SharingMessages> = {
     empty: 'No hay autorizaciones vigentes para compartir datos opcionales',
     emptyPage: 'No hay más autorizaciones en esta página',
     stale: 'La cuenta o la autorización ha cambiado. Recarga la lista antes de hacer cambios.',
+    earlier: 'Es posible que se haya aplicado un cambio anterior. Los permisos actuales no confirman esa solicitud.',
     unconfirmed: 'No hemos podido confirmar el cambio. Recarga la lista para comprobar qué datos sigues compartiendo.',
     unavailable: 'No hemos podido cargar tus permisos para compartir datos.',
   },
@@ -116,6 +121,8 @@ const messages: Record<Locale, SharingMessages> = {
     empty: 'Aucune autorisation de partage facultatif en cours',
     emptyPage: 'Aucune autre autorisation sur cette page',
     stale: 'Le compte ou l’autorisation a changé. Rechargez la liste avant toute modification.',
+    earlier:
+      'Une modification précédente du partage a peut-être été appliquée. Les autorisations actuelles ne confirment pas cette demande.',
     unconfirmed:
       'Nous n’avons pas pu confirmer cette modification. Rechargez la liste pour vérifier les données encore partagées.',
     unavailable: 'Impossible de charger vos autorisations de partage.',
@@ -140,6 +147,8 @@ const messages: Record<Locale, SharingMessages> = {
     empty: '現在有効な任意のデータ共有の許可はありません',
     emptyPage: 'このページにほかの許可はありません',
     stale: 'アカウントまたは許可内容が変わりました。変更する前に一覧を再読み込みしてください。',
+    earlier:
+      '以前の共有設定の変更が反映された可能性があります。現在の権限だけでは、そのリクエストの結果は確認できません。',
     unconfirmed: '変更を確認できませんでした。一覧を再読み込みして、現在の共有内容を確認してください。',
     unavailable: 'データの共有設定を読み込めませんでした。',
   },
@@ -163,6 +172,7 @@ const messages: Record<Locale, SharingMessages> = {
     empty: '현재 선택적 데이터 공유를 허용한 앱이 없습니다',
     emptyPage: '이 페이지에 더 이상 공유 권한이 없습니다',
     stale: '계정이나 공유 권한이 변경되었습니다. 변경하기 전에 목록을 새로고침하세요.',
+    earlier: '이전 공유 설정 변경이 적용되었을 수 있습니다. 현재 권한만으로는 해당 요청의 결과를 확인할 수 없습니다.',
     unconfirmed: '변경 여부를 확인할 수 없습니다. 목록을 새로고침하여 현재 공유 중인 정보를 확인하세요.',
     unavailable: '공유 권한을 불러올 수 없습니다.',
   },
@@ -185,6 +195,7 @@ const messages: Record<Locale, SharingMessages> = {
     empty: '当前没有有效的可选数据共享授权',
     emptyPage: '本页没有其他授权',
     stale: '账号或授权已变更。请重新加载列表后再进行更改。',
+    earlier: '之前的共享更改可能已生效。当前权限无法确认那次请求的结果。',
     unconfirmed: '无法确认更改是否生效。请重新加载列表，查看仍在共享的信息。',
     unavailable: '无法加载你的共享权限。',
   },
@@ -207,6 +218,7 @@ const messages: Record<Locale, SharingMessages> = {
     empty: '目前沒有有效的選用資料分享授權',
     emptyPage: '此頁沒有其他授權',
     stale: '帳號或授權已變更。請重新載入清單後再進行變更。',
+    earlier: '先前的分享設定變更可能已生效。目前的權限無法確認該次請求的結果。',
     unconfirmed: '無法確認變更是否生效。請重新載入清單，查看仍在分享的資訊。',
     unavailable: '無法載入你的分享權限。',
   },

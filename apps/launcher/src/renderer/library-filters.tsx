@@ -147,6 +147,7 @@ export function FilterFields({ instances, filter, change, full = false }: { full
 }
 
 export function LibraryFilters({
+  hasTools,
   instances,
   filter,
   change,
@@ -155,6 +156,7 @@ export function LibraryFilters({
   save,
   matches,
 }: Selection & {
+  hasTools: boolean;
   grouping: Grouping;
   setGrouping: (value: Grouping) => void;
   save: () => void;
@@ -163,6 +165,7 @@ export function LibraryFilters({
   const [open, setOpen] = useState(false);
   const selected = filter.kinds ?? [];
   const active = hasFilter(filter);
+  const filterLabel = hasTools ? 'Game filters' : 'Library filters';
   return (
     <div className="rail-tools">
       <Popover>
@@ -206,14 +209,14 @@ export function LibraryFilters({
       <div className="rail-search">
         <label className="installed-search">
           <Search aria-hidden="true" />
-          <span className="sr-only">Search installed games</span>
+          <span className="sr-only">{hasTools ? 'Search workspace' : 'Search installed games'}</span>
           <Input
             id="library-search"
             name="installedQuery"
             type="search"
             value={filter.query ?? ''}
             maxLength={libraryLimits.query}
-            placeholder="Search games"
+            placeholder={hasTools ? 'Search workspace' : 'Search games'}
             onChange={(event) => change({ ...filter, query: event.currentTarget.value })}
           />
         </label>
@@ -224,15 +227,15 @@ export function LibraryFilters({
                 data-applied={active}
                 variant="ghost"
                 size="icon-sm"
-                aria-label="Library filters"
-                title="Library filters"
+                aria-label={filterLabel}
+                title={filterLabel}
               />
             }
           >
             <SlidersHorizontal aria-hidden="true" />
           </PopoverTrigger>
           <PopoverContent align="start" className="rail-popup library-filters">
-            <PopoverTitle>Library filters</PopoverTitle>
+            <PopoverTitle>{filterLabel}</PopoverTitle>
             <FilterFields instances={instances} filter={filter} change={change} />
             <div className="filter-result">
               <span role="status">
@@ -257,9 +260,11 @@ export function LibraryFilters({
       </div>
       {active && (
         <Button size="sm" variant="ghost" className="rail-clear" onClick={() => change({})}>
-          <span>
-            {matches} {matches === 1 ? 'game' : 'games'}
-          </span>{' '}
+          {!hasTools && (
+            <span>
+              {matches} {matches === 1 ? 'game' : 'games'}
+            </span>
+          )}
           Clear filters <X aria-hidden="true" />
         </Button>
       )}

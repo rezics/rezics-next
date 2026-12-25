@@ -1,7 +1,7 @@
 {
   "name": "@rezics/launcher",
   "version": "0.1.0",
-  "description": "Desktop game launcher for REZICS",
+  "description": "REZICS desktop launcher for games and applications",
   "productName": "REZICS Launcher",
   "private": true,
   "type": "module",

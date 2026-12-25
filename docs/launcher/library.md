@@ -37,19 +37,29 @@ Each filter can include up to 64 distinct sources.
 
 ## Navigation
 
-Library opens on the local device. The left side keeps a searchable game list while the right side changes
-between the library, a collection, a game and the extension manager. The game list can group by collection,
-by game type or by title. A separate filter selects properties known locally, with any match inside a facet
-and all active facets required. A saved search updates as games are added, reconfigured or archived.
+Library opens on the local device. In **Games**, use a game's options menu to pin it in the current
+workspace or choose **Workspaces** to change where that installation appears. **Add existing** brings
+an installed game or tool into this workspace. Adding a tool keeps the game list and its controls.
+The workspace search finds both games and tools. Game filters apply only to games.
+
+Each workspace remembers its own search, selected game collection and sort while Launcher is open.
+The game list can group by collection, by game type or by title. Grouping, grid or list view and
+extension layouts are saved per workspace. **All** and other mixed libraries share the workspace
+search and layout across sections. Open a collection there to use its game controls.
+
+Collection counts, cover mosaics and reading shortcuts show games in the current workspace.
+Editing a collection, its filters or its cover changes it across workspaces. **Add existing instances**
+in a collection can select games from the entire library. Adding a game to a collection leaves its
+workspace choices intact. A saved search updates as games are added, reconfigured or archived.
 
 **All games** shows a portrait grid or a list. Sort by title, game type or most recent play.
 When installations share a title, compare their local IDs in the sidebar, game grid or list and game details.
 Generated artwork follows the installation across renames. Several games can use the same illustration.
 Games appear in batches of 60. Returning from a game restores focus to it in the current sort
 order. Use **Show previous games** or **Show more games** to expand around that position.
-Restoring from the device-wide archive opens the game from **All games**. Collection membership
-survives restoration. If an edit removes a game from the current search or collection while it is
-open, going back also reveals that game in **All games**.
+Restoring from the device-wide archive opens the game in the current workspace if it belongs there,
+or in the full library otherwise. Collection membership survives restoration. If a game stops matching
+the current search or collection while open, going back clears that selection to reveal the game.
 **Collections** shows square covers. Create a collection there, from a game's menu or by saving a
 search. Use the list options above the search field for grouping and game types. Use **Library filters**
 for installation status and source, history, reading status, Minecraft loader, favorites, Subject links and release source.

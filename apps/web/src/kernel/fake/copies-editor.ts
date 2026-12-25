@@ -1,13 +1,7 @@
 import type { FakeRoute } from '../fake-modules';
 import recording from '../recorded/library-copies.json';
 import { storyAccountId, storyViewerId } from './identities';
-import {
-  updateStoryLoanCopy,
-  hasOpenStoryLoan,
-  illustrativeLoanPage,
-  resetLoansStoryMode,
-  setLoansStoryMode,
-} from './loans';
+import { updateStoryLoanCopy, hasOpenStoryLoan, resetLoansStoryMode, setLoansStoryMode } from './loans';
 import { setCopiesStoryMode } from './copies-page-stories';
 
 const edition = recording.copies[0]!;
@@ -39,22 +33,14 @@ function scenario(mode: Mode) {
   let retry: { key: string | null; id: string; body: string; copy: Holding } | undefined;
   let failSave = mode === 'interrupted';
   let failRead = failSave;
+  let failContinuation = mode === 'later';
   const answer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     const url = new URL(request.url);
     const owner = storyAccountId() === storyViewerId;
     if (url.pathname === '/v1/copy-loans') {
-      if (mode === 'later' && owner && !url.searchParams.has('cursor') && url.searchParams.get('limit') === '100') {
-        const page = illustrativeLoanPage('open');
-        const first = page.items[0]!;
-        const items = Array.from({ length: 100 }, (_, n) => {
-          const id = (base: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(base + n).padStart(12, '0');
-          return {
-            ...first,
-            loan: { ...first.loan, id: id(1000), copyId: id(1200), dueOn: '2026-11-07' },
-            copy: { ...first.copy, id: id(1200) },
-          };
-        });
-        return { status: 200, ...page, items, nextCursor: 'more-open-loans' };
+      if (failContinuation && owner && url.searchParams.get('cursor') === 'more-open-loans') {
+        failContinuation = false;
+        return unavailable;
       }
       if (!owner || !failRead) return;
       failRead = false;
@@ -136,7 +122,9 @@ function scenario(mode: Mode) {
 let respond: FakeRoute['story'];
 export function preparePairedCopies(mode: Mode) {
   setCopiesStoryMode('many');
-  setLoansStoryMode(mode === 'changed' ? 'inventory' : mode === 'pair' ? 'open' : 'uncertain');
+  setLoansStoryMode(
+    mode === 'changed' ? 'inventory' : mode === 'pair' ? 'open' : mode === 'later' ? 'later' : 'uncertain',
+  );
   respond = scenario(mode);
   return () => {
     respond = undefined;

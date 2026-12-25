@@ -37,7 +37,7 @@ async function mount({ root, network }: Desktop, mode: LibraryGroup['mode'], api
   const browse = mock((_id?: string) => {});
   const render = async (next: LibraryGroup | undefined) => {
     const library: ImportLibrary = {
-      current: next,
+      index: { groups: next ? [next] : [] },
       data: { ...emptyLibrary, revision },
       edit,
       reload() {},
@@ -149,7 +149,7 @@ test('a large selection retries only the unsaved portion using the last acknowle
     function Import() {
       const [revision, setRevision] = useState('first');
       const collection = useImportCollection('favorites', {
-        current: { id: 'favorites', mode: 'favorites', title: 'Favorites', games: [], members: new Set() },
+        index: { groups: [{ id: 'favorites', mode: 'favorites', title: 'Favorites', games: [], members: new Set() }] },
         data: { ...emptyLibrary, revision },
         pending: false,
         error: undefined,

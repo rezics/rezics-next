@@ -216,8 +216,26 @@ export function indexLibrary(data: GameLibrary, journals?: ReadingIndex) {
 }
 
 export type LibraryIndex = ReturnType<typeof indexLibrary>;
+export type LibraryScope = Pick<LibraryIndex, 'all' | 'byId' | 'groups' | 'editionLabels'>;
 
-export function railGroups(index: LibraryIndex, grouping: Grouping, matched: Instance[], filtered: boolean) {
+/** Project collection counts, covers and shortcuts without changing shared membership or copy labels. */
+export function scopeLibrary(index: LibraryIndex, includesGame: (game: Instance) => boolean): LibraryScope {
+  const all = index.all.filter(includesGame);
+  if (all.length === index.all.length) return index;
+  const byId = new Map(all.map((game) => [game.id, game]));
+  const groups = index.groups.map((group) => {
+    const games = group.games.filter((game) => byId.has(game.id));
+    return {
+      ...group,
+      games,
+      members: new Set(games.map((game) => game.id)),
+      ...(group.eligible && { eligible: group.eligible.intersection(byId) }),
+    };
+  });
+  return { all, byId, groups, editionLabels: index.editionLabels };
+}
+
+export function railGroups(index: LibraryScope, grouping: Grouping, matched: Instance[], filtered: boolean) {
   const visible = new Set(matched.map((game) => game.id));
   const rows: RailGroup[] = [];
   if (grouping === 'collection') {

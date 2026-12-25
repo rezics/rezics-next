@@ -1,3 +1,7 @@
+import { useRouter } from '@tanstack/react-router';
+import { browserSessionOwner } from '../../session/browser-state';
+import { restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import { openDraftStudio, takeStudioReturn } from './studio-return';
 import { ChevronRightIcon } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -21,6 +25,7 @@ import {
   documentForInspection,
   indexOwnDraftPage,
   isOwnDraftCursor,
+  isStudioDraft,
   moveOwnDraftCoordinates,
   ownDraftIdentityKey,
   readSelectedOwnDraft,
@@ -141,6 +146,8 @@ function DraftQueueRow({
   canInspect,
   pending,
   onInspect,
+  onStudio,
+  accountId,
 }: {
   entry: OwnDraftEntry;
   locale: OwnDraftLocale;
@@ -149,8 +156,10 @@ function DraftQueueRow({
   canInspect: boolean;
   pending: boolean;
   onInspect: () => void;
+  onStudio: (event: MouseEvent<HTMLAnchorElement>) => void;
+  accountId: string;
 }) {
-  const studio = entry.kind === 'discussion' && entry.documentKind === 'opening' && entry.id === entry.firstPostId;
+  const studio = isStudioDraft(entry, accountId);
   return (
     <li className="min-w-0 space-y-1 py-3 wrap-anywhere">
       <div className="group relative flex min-h-11 min-w-0 items-center pe-11">
@@ -181,10 +190,12 @@ function DraftQueueRow({
           {m.own_drafts_saved_at({}, { locale })}{' '}
           <time dateTime={entry.savedAt}>{timestamp(entry.savedAt, locale)}</time>
         </p>
-        {studio && canInspect && !pending ? (
+        {studio && !pending ? (
           <a
             className={cn(buttonVariants({ variant: 'link' }), control, 'px-0 sm:ms-auto')}
             aria-describedby={`${openerId}-title`}
+            id={`${openerId}-studio`}
+            onClick={onStudio}
             href={localizeHref(
               `/studio?postId=${encodeURIComponent(entry.id)}${coordinate === null ? '' : `&draftCursor=${encodeURIComponent(coordinate)}`}`,
               { locale },
@@ -370,6 +381,8 @@ function BoundOwnDraftsPage({
   const [operation, setOperation] = useState<PageOperation | null>(null);
   const operationRef = useRef<PageOperation | null>(null);
   const operationSequence = useRef(0);
+  const router = useRouter({ warn: false });
+  const studioReturn = useRef<ReturnType<typeof takeStudioReturn>>(undefined);
   const initialReadStarted = useRef(false);
   const focusHandoff = useRef<FocusHandoff | null>(null);
   const keyboardActivation = useRef<Element | null>(null);
@@ -472,7 +485,13 @@ function BoundOwnDraftsPage({
   useEffect(() => {
     if (!active || initialReadStarted.current) return;
     initialReadStarted.current = true;
-    beginPageRead(null, 'initial');
+    const origin = router && takeStudioReturn(router, identity);
+    if (origin) {
+      studioReturn.current = origin;
+      coordinatesRef.current = origin.coordinates;
+      nativeEpoch.current.value = origin.authnEpoch;
+      beginPageRead(retainedCoordinate(), 'refresh');
+    } else beginPageRead(null, 'initial');
   }, [active]);
 
   useEffect(() => {
@@ -553,7 +572,19 @@ function BoundOwnDraftsPage({
       const admittedCoordinates = moveOwnDraftCoordinates(coordinatesRef.current, operation.movement, operation.target);
       coordinatesRef.current = admittedCoordinates;
       setCoordinates(admittedCoordinates);
-      setPageState({ state: result.state, coordinate: operation.target, page: result, index, query: '' });
+      const origin = studioReturn.current;
+      const matches =
+        origin &&
+        matchingDrafts(index.rows, origin.query, locale).some(
+          (entry) => entry.id === origin.postId && isStudioDraft(entry, identity.accountId),
+        );
+      setPageState({
+        state: result.state,
+        coordinate: operation.target,
+        page: result,
+        index,
+        query: matches ? origin.query : '',
+      });
       clearFocusHandoff(operation.id, true);
     };
     void read().finally(finish);
@@ -564,6 +595,21 @@ function BoundOwnDraftsPage({
       if (operationRef.current === operation) operationRef.current = null;
     };
   }, [active, identity.accountId, identity.authnEpoch, identityKey, operation, reader]);
+
+  useLayoutEffect(() => {
+    const origin = studioReturn.current;
+    if (!origin || !router || !page || page.state === 'loading' || operation || !commandCurrent()) return;
+    studioReturn.current = undefined;
+    const heading = inventoryHeading.current;
+    if (heading)
+      restoreHistoryReturnFocus(
+        router,
+        'own-drafts',
+        heading,
+        String(browserSessionOwner.getSnapshot().revision),
+        () => document.getElementById(`${controlId}-${origin.postId}-studio`) ?? heading,
+      );
+  }, [router, page, operation, controlId]);
 
   useLayoutEffect(() => {
     admission.current.active = active;
@@ -1515,7 +1561,22 @@ function BoundOwnDraftsPage({
                   openerId={`${controlId}-${entry.id}`}
                   canInspect={Boolean(admittedOwnDraftAction(entry, identity.accountId, 'resume'))}
                   pending={Boolean(operation)}
+                  accountId={identity.accountId}
                   onInspect={() => open(entry)}
+                  onStudio={(event) => {
+                    if (!current() || operationRef.current) {
+                      event.preventDefault();
+                      return;
+                    }
+                    if (router)
+                      openDraftStudio(router, event, {
+                        accountId: identity.accountId,
+                        authnEpoch: page.page.viewer.authnEpoch,
+                        coordinates,
+                        postId: entry.id,
+                        query: page.query,
+                      });
+                  }}
                 />
               ))}
             </ol>

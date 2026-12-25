@@ -42,8 +42,12 @@ const request = () =>
   });
 mock.module('cloudflare:workers', () => ({ env }));
 mock.module('@tanstack/react-start', () => start);
+const sentTokens: (string | null)[] = [];
 mock.module('@tanstack/react-start/server', () => ({
-  getRequest: request,
+  getRequest: () => {
+    sentTokens.push(start.getRequestHeader('x-csrf-token'));
+    return request();
+  },
   setResponseHeader: () => {},
 }));
 const { paymentAttestationInput, submitPaymentAttestation } =
@@ -208,6 +212,8 @@ test('the actual form retries captured evidence after a paid read, confirms only
   });
   const originalFetch = globalThis.fetch;
   globalThis.fetch = transport as unknown as typeof fetch;
+  const stopObserving = start.prepareStoryServerRequests();
+  sentTokens.length = 0;
   let token: string | null = csrf;
   const props = {
     statement,
@@ -240,13 +246,16 @@ test('the actual form retries captured evidence after a paid read, confirms only
     expect(writes).toBe(1);
     expect(refreshes).toBe(0);
     expect(field.disabled).toBe(true);
-    const key = host.querySelector('dl')!.textContent;
+    const key = host.querySelector('dl > div:last-child code[hidden]')!.textContent;
+    expect(key).toBeTruthy();
     token = null;
     await act(async () => root.render(createElement(CreatorPaymentAttestation, props)));
     expect(host.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
     await submit();
     expect(writes).toBe(1);
-    const refresh = [...host.querySelectorAll('button')].find((button) => button.type === 'button')!;
+    const refresh = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent === m.statements_refresh(),
+    )!;
     expect(refresh.disabled).toBe(false);
     await act(async () => refresh.click());
     expect(refreshes).toBe(1);
@@ -259,18 +268,18 @@ test('the actual form retries captured evidence after a paid read, confirms only
         }),
       );
     });
-    expect(host.textContent).toContain('The response is unknown');
+    expect(host.textContent).toContain(m.payment_attestation_uncertain());
     await submit();
     expect(writes).toBe(2);
     expect(refreshes).toBe(2);
-    expect(host.textContent).toContain('The external payment reference was recorded');
-    expect(host.textContent).toContain('current statement evidence could not be refreshed');
+    expect(host.textContent).toContain(m.payment_attestation_saved());
+    expect(host.textContent).toContain(m.payment_attestation_refresh_failed());
     expect(host.textContent).toContain(key!);
     expect(transport.mock.calls[0]![1]?.headers).toEqual(transport.mock.calls[1]![1]?.headers);
-    expect(field.disabled).toBe(true);
-    await submit();
-    expect([writes, refreshes]).toEqual([2, 2]);
+    expect(host.querySelector('form')).toBeNull();
+    expect(sentTokens).toEqual([csrf, 'replacement-token']);
   } finally {
+    stopObserving();
     globalThis.fetch = originalFetch;
     await act(async () => root.unmount());
     host.remove();

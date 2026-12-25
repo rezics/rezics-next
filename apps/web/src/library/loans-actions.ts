@@ -220,6 +220,7 @@ export const readCopyLoanSummaries = createServerFn({ method: 'GET' })
       sessionSubject: string;
       cursor: string | null;
       open: CopyLoanSummary[];
+      unavailable?: true;
       next: string | null;
     } | null> => {
       setResponseHeader('cache-control', 'private, no-store');
@@ -232,12 +233,12 @@ export const readCopyLoanSummaries = createServerFn({ method: 'GET' })
         ...(address.cursor ? { cursor: address.cursor } : {}),
       });
       const subject = viewerCredential(request) && sessionSubject(request);
+      if (!subject || !page.signedIn || page.requestedCursor !== address.cursor) return null;
+      if (page.inventoryState === 'unavailable')
+        return { sessionSubject: subject, cursor: address.cursor, unavailable: true, open: [], next: null };
       if (
-        !subject ||
-        !page.signedIn ||
         page.inventoryState ||
         !page.boundary ||
-        page.requestedCursor !== address.cursor ||
         page.items.some(
           ({ loan, copy }) =>
             !loanAddressId(loan.copyId) ||

@@ -1,9 +1,27 @@
 import { downloadLocalBlob } from '../../shell/local-download';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
+import { locales } from '../../paraglide/runtime.js';
+import { copiesSubjectId } from '../copies-query';
+
+function labelIdentifier(id: string, label = m.library_loans_copy_id()) {
+  return `${label}: ${id}`;
+}
+
+/** A label may have been printed in another locale. Never infer a copy from a title or a loan ID. */
+export function pastedCopyLabel(text: string) {
+  const lines = text.trim().split(/\r\n?|\n/);
+  if (lines.length > 2) return;
+  const identifier = lines.at(-1)!;
+  const id = copiesSubjectId(identifier.slice(-36));
+  if (!id) return;
+  const labels = locales.map((locale) => m.library_loans_copy_id({}, { locale }));
+  if (lines.length === 2 && labels.some((label) => lines[0]!.startsWith(label + ':'))) return;
+  return labels.some((label) => identifier === labelIdentifier(id, label)) ? id : undefined;
+}
 
 function downloadCopyLabel(copyId: string, identifier: string, title?: string) {
-  const text = [title, identifier].filter(Boolean).join('\n') + '\n';
+  const text = [title?.replace(/[\r\n]+/g, ' '), identifier].filter(Boolean).join('\n') + '\n';
   downloadLocalBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `copy-${copyId}.txt`);
 }
 
@@ -36,7 +54,7 @@ export function CopyLabel({
           className="ui-control-sm"
           disabled={disabled}
           onClick={() => {
-            if (!disabled && canDownload()) downloadCopyLabel(copyId, `${idLabel}: ${copyId}`, title);
+            if (!disabled && canDownload()) downloadCopyLabel(copyId, labelIdentifier(copyId, idLabel), title);
           }}
         >
           {m.library_copy_label_download()}

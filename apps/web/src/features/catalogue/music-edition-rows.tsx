@@ -15,7 +15,7 @@ import { admittedProperty, historicalStatement, selectedStatements } from './rel
 import { MusicFact, MusicList } from './music-overview';
 import { albumEditionProperty, type AlbumEditionAddress, type AlbumEditionRead } from './music-reader';
 import { isMusicRelease, musicReleaseEntry } from './music-release-reader/model';
-import { addressedMusicSubject } from './music-release-reader/navigation';
+import { addressedMusicSubject } from './music-navigation';
 import { EditionValue } from './music-release-reader/edition-value';
 
 type Edition = Extract<AlbumEditionRead, { ok: true }>['rows'][number];

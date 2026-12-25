@@ -311,7 +311,10 @@ by path at editing and save time. A rename removes one address and adds another.
 at unchanged addresses separately. Save submits the full configuration and mounts
 through Configure with the current quoted revision and an idempotency key. A confirmed save advances the
 editor's revision; a precondition failure preserves local edits while the editor loads the current head
-for reconciliation. Uncertain delivery retries the original command rather than issuing a new write.
+for reconciliation. Compare the draft to that newer head before the owner decides whether to keep it.
+Keeping a draft retains the whole configuration and mounts. Saving it can remove pages added elsewhere.
+A successful refresh at the same revision updates choices in place and preserves ongoing edits.
+Uncertain delivery retries the original command rather than issuing a new write.
 
 Preview opens the saved route through the ordinary Zone reader with the viewer's current credentials,
 session and languages. It makes no promise to render unsaved input. The editor explains before saving

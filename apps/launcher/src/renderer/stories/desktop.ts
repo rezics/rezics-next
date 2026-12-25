@@ -74,6 +74,7 @@ function desktop(profile: Profile, overrides?: Partial<DesktopApi>) {
     ...presetFixture(),
     ...imports?.api,
     onInstalledChanged: installed.subscribe,
+    listCreativeTools: async () => [],
     // A host read returns a fresh snapshot, even if only a journal changed.
     readGameLibrary: async () => structuredClone(library),
     searchInstallPlatforms: async (term) =>

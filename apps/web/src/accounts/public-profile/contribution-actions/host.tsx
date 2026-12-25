@@ -432,9 +432,13 @@ export function ContributionActionsHost({
           {showReadStatus && (state.state === 'failed' || state.state === 'unavailable') ? (
             <p
               role={state.state === 'failed' ? 'alert' : 'status'}
-              className="flex flex-wrap items-center gap-2 text-sm"
+              className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
             >
-              <span>{m.profile_contribution_actions_unavailable()}</span>
+              <span>
+                {state.state === 'failed'
+                  ? m.profile_contribution_actions_unavailable()
+                  : m.profile_contribution_actions_open()}
+              </span>
               {state.state === 'failed' ? (
                 <Button className="ui-control" type="button" variant="outline" onClick={() => void retry()} disabled={!isCurrent()}>
                   {m.public_account_retry()}

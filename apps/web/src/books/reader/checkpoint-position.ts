@@ -137,6 +137,7 @@ export function createCheckpointPosition(
   page: BookPage | null,
   article: RefObject<HTMLElement | null>,
   isCurrent: () => boolean,
+  resumeHeading?: RefObject<HTMLHeadingElement | null>,
 ): ReaderPassagePosition & { connect: () => () => void } {
   let opening: DocumentPosition | null = null;
   let connected = false;
@@ -210,7 +211,7 @@ export function createCheckpointPosition(
       };
       const key = (event: KeyboardEvent) => {
         quotationIntent = null;
-        if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' '].includes(event.key)) cancel();
+        if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Tab'].includes(event.key)) cancel();
       };
       viewport.addEventListener('wheel', cancel, { passive: true });
       viewport.addEventListener('touchstart', pointer, { passive: true });
@@ -320,7 +321,11 @@ export function createCheckpointPosition(
       frame = viewport.requestAnimationFrame(() => {
         frame = null;
         if (currentArticle() !== body || moved || changedViewport(viewport) || !visibleAnchor(body, anchor)) return;
-        revealReadingTop(viewport, anchor.getBoundingClientRect().top, controls);
+        // A keyboard Resume may arrive from another chapter. Transfer only the focus we still own.
+        const top = anchor.getBoundingClientRect().top;
+        if (resumeHeading?.current && resumeHeading.current === body.ownerDocument.activeElement)
+          revealExplicit(anchor, top, controls, true);
+        else revealReadingTop(viewport, top, controls);
       });
     },
   };

@@ -42,6 +42,31 @@ export const ChangedBeforePreview = {
     await area.findByText(m.rwzonehandoff_changed());
   },
 };
+export const ConcurrentEdit = {
+  ...settingsStory({
+    ...tideglass,
+    concurrentPage: {
+      route: 'tide-log',
+      document: {
+        root: { props: {} },
+        content: [
+          { type: 'Heading', props: { id: 'tide-heading', level: 1, text: 'Tide log' } },
+          { type: 'Text', props: { id: 'tide-entry', text: 'The harbour steps were dry an hour before low tide.' } },
+        ],
+      },
+    },
+  }),
+  name: 'Recover a draft after another editor adds a page',
+  globals: { locale: 'en' },
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('combobox', { name: m.zone_editor_page() }));
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: 'guide' }));
+    await userEvent.type(canvas.getByRole('textbox', { name: m.zone_name_primary() }), ' · Winter');
+    await userEvent.click(canvas.getByRole('button', { name: m.zone_editor_save() }));
+    await canvas.findByRole('button', { name: m.zone_editor_reapply() });
+  },
+};
 export const QuietCabinet = {
   ...settingsStory({ id: configuredStaticEmptyFake.zone.id }),
   parameters: {

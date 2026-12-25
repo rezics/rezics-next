@@ -371,7 +371,7 @@ test('The fifteen-read allowance survives rerenders, open-settlement transitions
       }
     }
     expect(h.reads).toHaveLength(15);
-    expect(h.host.querySelector('h1')!.textContent).toBe(m.order_still_processing());
+    expect(h.host.querySelector('h1')!.textContent).toBe(m.rw_buyer_payment_unknown());
     await h.render({ ...receipt() });
     await h.advance(60_000);
     expect(h.reads).toHaveLength(15);
@@ -433,7 +433,10 @@ test('Explicit reconciliation retains retry identity, suppresses duplicates and 
     expect(h.host.textContent).toContain(m.order_reconcile_queued());
     expect(h.host.textContent).toContain(m.order_entitlement_refresh());
     expect(h.host.textContent).not.toContain(m.benefit_open_reader());
+    h.responses.push(Response.json(status(receipt(secondId, 'paid'), 'failed')));
     await h.advance(60_000);
+    expect(h.host.querySelector('h1')!.textContent).toBe(m.order_paid());
+    expect(h.host.textContent).toContain(m.order_refresh());
     expect(h.reads).toHaveLength(15); // Explicit queued refresh is bounded even for an already paid order.
     await h.advance(60_000);
     expect(h.reads).toHaveLength(15);

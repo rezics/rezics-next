@@ -2,20 +2,23 @@ import { libraryLimits } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState } from 'react';
 import { Failure, useAction } from './actions';
+import type { LibraryIndex } from './library-model';
 import type { LibraryState } from './library-state';
 
-export type ImportLibrary = Pick<LibraryState, 'current' | 'data' | 'pending' | 'error' | 'edit' | 'reload' | 'browse'>;
+export type ImportLibrary = Pick<LibraryState, 'data' | 'pending' | 'error' | 'edit' | 'reload' | 'browse'> & {
+  index: Pick<LibraryIndex, 'groups'>;
+};
 type ImportItem = { id: string; name: string; existing: boolean };
 type Unassigned = { games: ImportItem[]; message: string };
 
 export type ImportCollection = ReturnType<typeof useImportCollection>;
 
 export function useImportCollection(destination: string | undefined, library: ImportLibrary) {
-  const { current, data, edit } = library;
+  const { data, edit } = library;
+  // A scan can find an installation outside this workspace that already belongs to the destination.
+  const current = library.index.groups.find((group) => group.id === destination);
   const [target] = useState(() =>
-    current && current.id === destination && current.mode !== 'dynamic'
-      ? { id: current.id, title: current.title, mode: current.mode }
-      : undefined,
+    current && current.mode !== 'dynamic' ? { id: current.id, title: current.title, mode: current.mode } : undefined,
   );
   // A background library refresh must not silently approve a newer revision of this import.
   const [revision, setRevision] = useState(data?.revision);
@@ -106,7 +109,7 @@ export function useImportCollection(destination: string | undefined, library: Im
     </p>
   ) : (
     <p>
-      Selected games will join <strong>{name}</strong>.
+      Selected games will join <strong>{name}</strong> across workspaces.
     </p>
   );
   const finish = assigned && group ? () => library.browse(id) : undefined;

@@ -1,3 +1,4 @@
+import { catalogueLinks } from '../../../scripts/storybook/overview-links';
 import type { Preview } from '@storybook/react-vite';
 import { LocaleProvider } from '../src/components/locale.tsx';
 import { uiLocales } from '../src/i18n/copy.ts';
@@ -8,6 +9,7 @@ import './preview.css';
 configure({ asyncUtilTimeout: 15_000 });
 
 const preview: Preview = {
+  beforeAll: catalogueLinks,
   globalTypes: {
     theme: { description: 'Color theme', toolbar: { title: 'Theme', icon: 'contrast', items: ['light', 'dark'] } },
     locale: {

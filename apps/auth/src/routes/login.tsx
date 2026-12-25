@@ -192,6 +192,10 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
   unfinished.current = !released.current && Boolean(email.trim() || password || pending || challenge);
 
   function setChoice(next: LoginAccountChoice) {
+    // Retire the private rows in the same render as their viewer, even when
+    // Continue reads a replacement viewer without an intervening loading state.
+    const previous = currentChoice.current;
+    if (next.kind !== 'ready' || previous.kind !== 'ready' || next.page !== previous.page) setSaved(undefined);
     currentChoice.current = next;
     setChoiceState(next);
   }
@@ -202,10 +206,10 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
     setPasswordError('');
   }
 
-  function uncertain() {
+  function uncertain(action: 'sign-in' | 'saved' = 'sign-in') {
     challengeRef.current = null;
     setChallenge(null);
-    setChoice({ kind: 'uncertain', review: { ...loginReview(currentChoice.current), uncertain: true } });
+    setChoice({ kind: 'uncertain', review: { ...loginReview(currentChoice.current), uncertain: action } });
     setPassword('');
     setPending(false);
     setPasskeyPending(false);
@@ -283,12 +287,12 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
   }, []);
 
   useEffect(() => {
-    setSaved(undefined);
     if (stepUp || !pageData?.chooser || pageData.continuation.requires_sign_in) return;
     const caller = new AbortController();
     const account = pageData.viewer.kind === 'signed-in' ? pageData.viewer.account_id : null;
     void savedAccounts(account, caller.signal).then((result) => {
-      if (!caller.signal.aborted) setSaved(result);
+      const active = currentChoice.current;
+      if (!caller.signal.aborted && active.kind === 'ready' && active.page === pageData) setSaved(result);
     });
     return () => caller.abort();
   }, [pageData, stepUp]);
@@ -386,15 +390,16 @@ function LoginForm({ query, attempt, restored }: { query: string; attempt: Login
 
   async function chooseSaved(action: AccountAction, target?: string) {
     if (currentChoice.current !== choice || !saved || stepUp || email || password || challengeRef.current) return;
-    const completion = attempt.begin('continue');
+    const completion = attempt.begin('saved');
     if (!completion) return;
     setPending(true);
     setAccountPending(true);
     const accepted = await changeAccount(action, saved.current, target);
+    completion.observe(accepted ? 'acknowledged' : 'unknown');
     if (!completion.finish()) return;
     setPending(false);
     setAccountPending(false);
-    if (!accepted) return uncertain();
+    if (!accepted) return uncertain('saved');
     // Selection does not authorize the requesting app. Show the new viewer first.
     reviewSession(action === 'select' ? saved.others.find((row) => row.id === target)?.account_id : undefined);
   }

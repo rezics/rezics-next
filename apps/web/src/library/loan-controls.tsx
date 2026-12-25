@@ -2,7 +2,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalSto
 import type { Loan } from '@rezics/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { CalendarDayField, calendarDayDate, calendarDayText } from './calendar-day-field';
+import { CalendarDayField, calendarDayDate, calendarDayText, displayDay } from './calendar-day-field';
 import { downloadLoanCalendar, loanCalendarDate } from './loan-calendar-export';
 import { LoanCommandIntent, dispatchLoan, type LoanCommand, type LoansOrigin } from './loan-intent';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -183,6 +183,7 @@ export function LoanControls({
         {loan && loan.id === state.result.loan.id && loan.copyId === state.result.loan.copyId ? holding : null}
         <LoanReferences id={`${id}-receipt-ids`} loan={state.result.loan} />
         <LoanFacts loan={state.result.loan} today={state.result.boundary.today} />
+        {loan?.dueOn && <p className="text-sm">{m.library_loans_calendar_update()}</p>}
         <p className="text-sm text-muted-foreground">{exactRefresh?.receiptHelp ?? m.library_loans_read_distinct()}</p>
         <Button
           type="button"
@@ -257,7 +258,7 @@ export function LoanControls({
           {exactRefresh || (!inspectedCopy && (changed || detail === 'unavailable')) ? (
             <Button
               type="button"
-              variant={changed ? "default" : "outline"}
+              variant={changed ? 'default' : 'outline'}
               className="ui-control"
               disabled={!canEdit}
               onClick={(event) =>
@@ -271,7 +272,7 @@ export function LoanControls({
             </Button>
           ) : null}
         </div>
-        {!changed && loan && loanCalendarDate(loan) && originating.isCurrent('copy.list') ? (
+        {!changed && loan?.dueOn && loanCalendarDate(loan) && originating.isCurrent('copy.list') ? (
           <form
             key={loan.id}
             data-slot="loan-calendar-form"
@@ -295,6 +296,15 @@ export function LoanControls({
               downloadLoanCalendar(loan, title, link);
             }}
           >
+            <div className="space-y-1">
+              <p className="font-medium">
+                {m.library_loans_calendar_day()} ·{' '}
+                <time dateTime={loan.dueOn}>{displayDay(loan.dueOn, getLocale())}</time>
+              </p>
+              <p id={`${id}-calendar-manual`} className="text-sm text-muted-foreground">
+                {m.library_loans_calendar_manual()}
+              </p>
+            </div>
             <label className="grid w-full min-w-0 gap-1">
               <span className="text-sm">{m.library_loans_calendar_title()}</span>
               <Input
@@ -321,7 +331,13 @@ export function LoanControls({
                 {m.library_loans_calendar_link_help()}
               </p>
             </div>
-            <Button type="submit" variant="outline" className="ui-control" disabled={disabled}>
+            <Button
+              type="submit"
+              aria-describedby={`${id}-calendar-manual`}
+              variant="outline"
+              className="ui-control h-auto whitespace-normal"
+              disabled={disabled}
+            >
               {m.library_loans_calendar_download()}
             </Button>
           </form>
@@ -367,6 +383,14 @@ export function LoanControls({
             <LoanIdentity item={item} id={`${id}-command-ids`} confirmation>
               {holding}
             </LoanIdentity>
+          ) : null}
+          {loan?.dueOn && operation === 'extend' ? (
+            <p className="text-sm">
+              {m.library_loans_due()} ·{' '}
+              <time className="font-medium" dateTime={loan.dueOn}>
+                {displayDay(loan.dueOn, getLocale())}
+              </time>
+            </p>
           ) : null}
           {operation === 'create' && copy ? (
             <>
@@ -421,7 +445,7 @@ export function LoanControls({
           ) : loan ? (
             <CalendarDayField
               id={`${id}-day`}
-              label={operation === 'extend' ? m.library_loans_due() : m.library_loans_returned()}
+              label={operation === 'extend' ? m.library_loans_due_new() : m.library_loans_returned()}
               value={day}
               min={operation === 'extend' ? extensionMin : loan.startedOn}
               max={operation === 'return' ? (today ?? undefined) : undefined}

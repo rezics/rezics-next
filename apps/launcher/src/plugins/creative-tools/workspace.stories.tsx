@@ -1,25 +1,72 @@
 import type { CreativeTool } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { LauncherApp } from '../../renderer/main';
 import { withDesktop } from '../../renderer/stories/desktop';
 
-function desktop(outcome?: 'failed' | 'missing' | 'closed') {
-  return withDesktop('empty', () => {
-    const at = '2026-04-12T14:00:00Z';
+const at = '2026-04-12T14:00:00Z';
+const applications: CreativeTool[] = [
+  { id: 'ink', revision: 'ink', running: false, name: 'Krita', path: '/opt/krita-5.2/bin/krita' },
+  {
+    id: 'editor',
+    revision: 'editor',
+    running: true,
+    name: 'Code',
+    path: '/usr/share/code/code',
+    last: { at, outcome: 'opened' },
+  },
+  {
+    id: 'render',
+    revision: 'render',
+    running: false,
+    name: 'Blender',
+    path: '/opt/blender-4.3/blender',
+    last: { at, outcome: 'closed' },
+  },
+  { id: 'audio', revision: 'audio', running: false, name: 'Audacity', path: '/usr/bin/audacity' },
+  { id: 'capture', revision: 'capture', running: false, name: 'OBS Studio', path: '/usr/bin/obs' },
+  {
+    id: 'beta',
+    revision: 'beta',
+    running: false,
+    name: 'Blender',
+    path: '/home/olivia/Applications/blender-4.5-beta/blender',
+  },
+  {
+    id: 'studio',
+    revision: 'studio',
+    running: false,
+    name: 'ComfyUI Desktop',
+    path: '/Studio/Applications/ComfyUI',
+    last: { at, outcome: 'changed' },
+  },
+  {
+    id: 'vector',
+    revision: 'vector',
+    running: false,
+    name: 'Inkscape',
+    path: '/home/olivia/Applications/Inkscape-1.4.2-x86_64.AppImage',
+  },
+];
+
+function desktop(outcome?: 'failed' | 'missing' | 'changed' | 'installed', profile: 'empty' | 'returning' = 'empty') {
+  return withDesktop(profile, () => {
     let counter = 1;
-    let tools: CreativeTool[] = outcome
-      ? [
-          {
-            id: 'studio',
-            revision: '1',
-            name: 'ComfyUI',
-            path: '/Studio/Applications/ComfyUI',
-            running: false,
-            last: { at, outcome, ...(outcome === 'failed' && { code: 23 }) },
-          },
-        ]
-      : [];
+    let tools: CreativeTool[] =
+      outcome === 'installed'
+        ? applications
+        : outcome
+          ? [
+              {
+                id: 'studio',
+                revision: '1',
+                name: 'ComfyUI',
+                path: outcome === 'changed' ? '/Creative/ComfyUI' : '/Studio/Applications/ComfyUI',
+                running: false,
+                last: { at, outcome, ...(outcome === 'failed' && { code: 23 }) },
+              },
+            ]
+          : [];
     return {
       listCreativeTools: async () => tools,
       chooseCreativeTool: async () => ({ ticket: 'example', name: 'ComfyUI', path: '/Creative/ComfyUI' }),
@@ -47,6 +94,13 @@ function desktop(outcome?: 'failed' | 'missing' | 'closed') {
     };
   });
 }
+async function openWorkspace(name = 'Work') {
+  const page = within(document.body);
+  await userEvent.click(await page.findByRole('button', { name: 'Switch workspace' }));
+  await userEvent.click(await page.findByRole('menuitem', { name }));
+  return page;
+}
+
 const meta = {
   title: 'Creative tools/Installed applications',
   component: LauncherApp,
@@ -59,22 +113,30 @@ const meta = {
       },
     },
   },
-  play: async ({ canvas }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: 'Tools' }));
-    await canvas.findByRole('heading', { name: 'Creative tools' });
+  play: async () => {
+    await openWorkspace();
   },
 } satisfies Meta<typeof LauncherApp>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const InstalledApplications: Story = { beforeEach: desktop('installed') };
+export const MixedLibrary: Story = {
+  beforeEach: desktop('installed', 'returning'),
+  play: async () => {
+    await openWorkspace('All');
+  },
+};
 export const AddComfyUI: Story = { beforeEach: desktop() };
 export const MovedApplication: Story = { beforeEach: desktop('missing') };
 export const FailedStart: Story = { beforeEach: desktop('failed') };
+export const UpdatedInPlace: Story = { beforeEach: desktop('changed') };
 
 export const CompareWorkflows: Story = {
-  beforeEach: desktop('closed'),
-  play: async ({ canvas }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: 'Tools' }));
-    await canvas.findByRole('heading', { name: 'ComfyUI workflows' });
+  beforeEach: desktop(),
+  play: async () => {
+    const page = await openWorkspace();
+    await userEvent.click(await page.findByRole('button', { name: 'ComfyUI workflows' }));
+    const canvas = within(await page.findByRole('dialog', { name: 'ComfyUI workflows' }));
 
     const workflow = {
       nodes: [

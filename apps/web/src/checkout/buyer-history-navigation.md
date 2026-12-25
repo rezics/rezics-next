@@ -15,7 +15,9 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
   amount with its currency and tax treatment, wrapping the facts below long amounts. Keep the exact recorded
   units available after the action. The button waits for current visitor and operation admission.
   A keyboard purchase that needs recovery announces the outcome before the next control.
-  A changed revision requires a fresh review.
+  A changed revision requires a fresh review. When Commerce confirms an existing purchase or an unresolved
+  payment, explain that no new order was placed. Offer each disclosed record separately. Missing read scope
+  can leave neither link available without making the purchase retryable.
 - Orders identifies each payment by its recorded title, settlement and placement time. Purchased access
   identifies each grant by the disclosed Subject, grant time and current state. Both lists use the captured
   delivery scope from the sale. Where the same title and scope cover different resources on this page, show
@@ -31,6 +33,9 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
   entitlement. Otherwise refresh the record. A conflicting revocation marker rules out the reader. Only actual
   grant and revocation timestamps belong in access history. Neither polling nor requesting reconciliation
   creates an event or changes the recorded money.
+- Active Post purchases let the buyer open Content’s revision history from the receipt or access record.
+  Only the buyer’s explicit request reads history. Content checks the current reader and chooses the
+  eligible versions. A purchase never supplies a revision ID or a presumed current version.
 
 Check a repeated title with different outcomes, a changed offer, a refund and a later access page through
 its receipt and back at desktop and phone widths. Use the routed Commerce stories and repeat with keyboard

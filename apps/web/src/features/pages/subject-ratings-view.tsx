@@ -4,16 +4,14 @@ import { createContext, useContext, useState, type ContextType, type ReactNode }
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
-import { voteDisplayNumber } from '../../ratings/question-contract';
+import { voteDisplayNumber, voteDisplayScale } from '../../ratings/question-contract';
 import { locales } from '../../paraglide/runtime.js';
 import { useRetryWait } from '../../kernel/use-retry-wait';
 import { SubjectRatingControl } from './rating-control';
 import type { SubjectOwnRating } from './subject-ratings';
 import type { OwnRatingRetry, SubjectPersonalLease } from './subject-personal-reader';
 import {
-  displayRating,
   GLOBAL,
-  PUBLIC_RATING_SCALE,
   providerStatisticLabel,
   suppliedRatingSources,
   type Figure,
@@ -301,7 +299,9 @@ export function RatingsView({
           {status(
             'global',
             !headline && globalFigure && question ? (
-              <GlobalRatingAggregate figure={globalFigure} question={question} locale={locale} />
+              <div data-slot="rating-global-aggregate">
+                <RatingAggregate figure={globalFigure} question={question} locale={locale} />
+              </div>
             ) : undefined,
           )}
           {question && (
@@ -385,6 +385,7 @@ export function RatingEvidence({
   const question = sources.question.kind === 'ready' ? sources.question.value : undefined;
   const recovery = useContext(RatingsRecoveryContext);
   const populations = useContext(RatingPopulationsContext);
+  const preview = useContext(RatingsPreviewContext);
   const assessmentHandlers = useContext(ClassificationAssessmentHandlerContext);
   const assessmentChrome = useContext(ClassificationAssessmentChromeContext);
   const page = useContext(OverviewContext);
@@ -420,7 +421,7 @@ export function RatingEvidence({
           {m.sources_open_detail({}, options)}
         </Link>
       )}
-      {!supplied && populations}
+      {preview === undefined && populations}
       {supplied && (
         <RatingComparisons
           key={`${subject}:${supplied.question.id}:${supplied.question.revision}`}
@@ -460,57 +461,49 @@ export function RatingEvidence({
   );
 }
 
-/** The aggregate remains independently readable when the published figure is unavailable. */
-function GlobalRatingAggregate({
+/** Population names belong to the enclosing heading. The figure carries only the result and participation. */
+export function RatingAggregate({
   figure,
   question,
   locale,
 }: {
-  figure: Figure;
+  figure: Figure | undefined;
   question: Ratings['question'];
   locale: string;
 }) {
   const options = { locale: locale as never };
-  const number = (value: number, digits = 0) =>
-    new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(value);
+  if (!figure || !Number.isSafeInteger(figure.count) || figure.count < 0)
+    return <p>{m.subject_ratings_figure_unavailable({}, options)}</p>;
+  const updating = figure.freshness?.updating;
+  if (!updating && figure.count === 0) return <p>{m.subject_ratings_empty({}, options)}</p>;
+  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
   const threshold = ['episode', 'character'].includes(question.grain) ? 10 : 5;
+  const remaining = figure.remaining ?? threshold - figure.count;
+  const display = voteDisplayScale(question);
+  const { mean } = figure;
   return (
-    <div data-slot="rating-global-aggregate" className="space-y-2 text-sm">
-      {figure.freshness?.updating ? (
-        <p role="status">{m.rating_public_updating({}, options)}</p>
-      ) : figure.count === 0 ? (
-        <p>{m.subject_ratings_empty({}, options)}</p>
-      ) : (
-        <>
-          <p>
-            {m.subject_ratings_realm_count(
-              { count: number(figure.count), population: m.rating_population_source_global({}, options) },
-              options,
-            )}
-          </p>
-          {figure.remaining !== undefined || figure.count < threshold ? (
-            <p>
-              {m.subject_ratings_remaining({ count: number(figure.remaining ?? threshold - figure.count) }, options)}
-            </p>
-          ) : figure.mean !== undefined &&
-            Number.isFinite(figure.mean) &&
-            figure.mean >= question.scale.min &&
-            figure.mean <= question.scale.max &&
-            question.scale.max > question.scale.min ? (
-            <p className="text-2xl font-semibold tabular-nums">
-              {m.rating_public_mean(
-                {
-                  mean: number(displayRating(figure.mean, question.scale), 2),
-                  maximum: number(PUBLIC_RATING_SCALE.max),
-                },
-                options,
-              )}
-            </p>
-          ) : (
-            <p>{m.subject_ratings_figure_unavailable({}, options)}</p>
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm tabular-nums">
+      {updating ? (
+        <span role="status">{m.rating_public_updating({}, options)}</span>
+      ) : remaining > 0 ? (
+        <span>{m.subject_ratings_remaining({ count: number.format(remaining) }, options)}</span>
+      ) : mean !== undefined &&
+        Number.isFinite(mean) &&
+        mean >= question.scale.min &&
+        mean <= question.scale.max &&
+        question.scale.max > question.scale.min ? (
+        <strong className="text-base font-semibold">
+          {m.rating_public_mean(
+            { mean: number.format(display.value(mean)), maximum: number.format(display.max) },
+            options,
           )}
-        </>
+        </strong>
+      ) : (
+        <span>{m.subject_ratings_figure_unavailable({}, options)}</span>
       )}
+      <span className="text-muted-foreground">
+        {m.work_rating_count({ count: number.format(figure.count) }, options)}
+      </span>
     </div>
   );
 }
@@ -614,42 +607,6 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
   if (comparisons.length === 0) return null;
   const selected = new Set(initial.map(({ realm }) => realm.id));
   const remaining = comparisons.filter(({ realm }) => !selected.has(realm.id));
-  const figure = (item: Figure | undefined, label: string) => {
-    if (!item || !Number.isSafeInteger(item.count) || item.count < 0)
-      return <p>{m.subject_ratings_figure_unavailable({}, options)}</p>;
-    if (item.freshness?.updating)
-      return (
-        <div>
-          <p>{m.subject_ratings_realm_count({ count: number(item.count), population: label }, options)}</p>
-          <p role="status" className="text-muted-foreground">
-            {m.rating_public_updating({}, options)}
-          </p>
-        </div>
-      );
-    if (item.count === 0) return <p>{m.subject_ratings_empty({}, options)}</p>;
-    return (
-      <div className="space-y-1">
-        <p>{m.subject_ratings_realm_count({ count: number(item.count), population: label }, options)}</p>
-        {item.remaining !== undefined ? (
-          <p className="text-muted-foreground">
-            {m.subject_ratings_remaining({ count: number(item.remaining) }, options)}
-          </p>
-        ) : item.mean !== undefined && Number.isFinite(item.mean) ? (
-          <p className="font-medium tabular-nums">
-            {m.rating_public_mean(
-              {
-                mean: number(displayRating(item.mean, data.question.scale), 2),
-                maximum: number(PUBLIC_RATING_SCALE.max),
-              },
-              options,
-            )}
-          </p>
-        ) : (
-          <p className="text-muted-foreground">{m.subject_ratings_figure_unavailable({}, options)}</p>
-        )}
-      </div>
-    );
-  };
   const rows = (items: Comparison[]) =>
     items.map(({ realm, figure: item }) => (
       <li key={realm.id} data-slot="rating-comparison" className="min-w-0">
@@ -657,7 +614,9 @@ function RatingComparisons({ data, id, locale }: { data: Ratings; id: string; lo
           <ContentItemHeading level={3} className="text-[17px] leading-snug font-semibold sm:text-lg md:text-xl">
             {realm.name}
           </ContentItemHeading>
-          <div data-content-item-slot="preview">{figure(item, realm.name)}</div>
+          <div data-content-item-slot="preview">
+            <RatingAggregate figure={item} question={data.question} locale={locale} />
+          </div>
         </ContentItemFrame>
       </li>
     ));

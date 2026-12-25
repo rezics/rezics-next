@@ -1,4 +1,4 @@
-import { type Instance } from '@rezics/launcher-contract';
+import type { Instance, WorkbenchContext } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   DropdownMenu,
@@ -22,11 +22,12 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { collectionSummaries, collectionCreators } from '../plugins/builtin-plugins';
 import type { DesktopApi } from '../shared/desktop';
 import { Failure, Pending } from './actions';
-import { InstalledGames } from './installed-games';
+import { ApplicationJump } from './application-library';
+import { InstalledGames, LibraryLayoutSwitch, type GameShelfView } from './installed-games';
 import { CollectionArt } from './library-covers';
 import { hasFilter, type LibraryGroup } from './library-model';
 import type { LibraryState } from './library-state';
@@ -34,7 +35,7 @@ import { WorkbenchLibrary } from './workbench-library';
 
 function CollectionCards({ library }: { library: LibraryState }) {
   const [count, setCount] = useState(36);
-  const { groups } = library.index;
+  const { groups } = library.scope;
   return (
     <>
       <ul className="collection-grid" aria-label="Your collections">
@@ -85,9 +86,12 @@ export function CollectionPage({ library }: { library: LibraryState }) {
     <>
       <header className="shelf-heading">
         <h1>
-          Collections <span>{library.index.groups.length}</span>
+          Collections <span>{library.scope.groups.length}</span>
         </h1>
       </header>
+      {library.scope.all.length < library.index.all.length && (
+        <p className="muted mb-4">Counts show games in this workspace. Collection edits apply across workspaces.</p>
+      )}
       <CollectionCards library={library} />
     </>
   );
@@ -177,6 +181,10 @@ function AddToCollection({
 
 export function LocalLibrary({
   api,
+  title,
+  hasOtherApps,
+  tools,
+  toolCount = 0,
   library,
   returnId,
   playing,
@@ -186,8 +194,14 @@ export function LocalLibrary({
   collections,
   support,
   create,
-}: {
+  addExisting,
+  ...view
+}: GameShelfView & {
   api: DesktopApi;
+  title: string;
+  hasOtherApps: boolean;
+  tools?: ReactNode;
+  toolCount?: number;
   library: LibraryState;
   returnId: string | undefined;
   playing: string | undefined;
@@ -197,11 +211,38 @@ export function LocalLibrary({
   collections: () => void;
   support: () => void;
   create: (id: string) => void;
+  addExisting?: (() => void) | undefined;
 }) {
   const { current, visible, data, pending, filter } = library;
   const filtered = hasFilter(filter);
+  const withTools = !current && !!tools;
+  const showTools = withTools && toolCount > 0;
   const Summary = current && collectionSummaries.get(current.id);
-  const empty = data && library.index.all.length === 0;
+  const empty = data && library.scope.all.length === 0;
+  const outside =
+    current && library.index.groups.find((group) => group.id === current.id)?.games.length !== current.games.length;
+  const games = (libraries: WorkbenchContext['libraries']) =>
+    visible.length ? (
+      <InstalledGames
+        key={JSON.stringify([library.workspaceId, library.groupId, library.filter, returnId])}
+        returnId={returnId}
+        libraries={libraries}
+        instances={visible}
+        playing={playing}
+        query=""
+        setQuery={() => library.change({})}
+        open={open}
+        library={library}
+        withTools={withTools}
+        {...view}
+      />
+    ) : null;
+  if (view.embedded) return games([]);
+  const existingAction = addExisting && (
+    <Button variant="outline" size="sm" onClick={addExisting}>
+      <Plus /> Add existing
+    </Button>
+  );
   return (
     <>
       {current && (
@@ -212,8 +253,9 @@ export function LocalLibrary({
       )}
       <header className="shelf-heading">
         <h1>
-          {current?.title ?? 'All games'} <span>{visible.length}</span>
+          <bdi>{current?.title ?? title}</bdi> <span>{visible.length + (withTools ? toolCount : 0)}</span>
         </h1>
+        {withTools && <LibraryLayoutSwitch application layout={view.layout} onLayoutChange={view.onLayoutChange} />}
         <div className="actions">
           {current ? (
             <>
@@ -229,15 +271,23 @@ export function LocalLibrary({
             </>
           ) : (
             <>
-              {data && !empty && (
+              {existingAction}
+              {data && (!empty || showTools) && (
                 <Button variant="outline" size="sm" onClick={() => create('local')}>
                   <Upload />
                   Import a game
                 </Button>
               )}
-              <Button variant="ghost" size="sm" onClick={archive}>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="shelf-archive"
+                onClick={archive}
+                aria-label="Archived instances"
+                title="Archived instances"
+              >
                 <Archive />
-                Archived instances
+                <span>Archived instances</span>
               </Button>
             </>
           )}
@@ -247,6 +297,9 @@ export function LocalLibrary({
         <Summary games={current.games} library={library} open={open} openPanel={openPanel} />
       )}
       {current?.extension && <p className="muted">From {current.extension}</p>}
+      {outside && current.games.length > 0 && (
+        <p className="muted mb-4">Some games in this collection are outside this workspace.</p>
+      )}
       {filtered && (
         <div className="active-filter">
           <span>{filter.query?.trim() ? 'Results for “' + filter.query.trim() + '”' : 'Filtered games'}</span>
@@ -255,12 +308,24 @@ export function LocalLibrary({
           </Button>
         </div>
       )}
+      {withTools && <ApplicationJump toolCount={toolCount} gameCount={visible.length} />}
+      {withTools && tools}
       {pending && !data && <Pending>Loading your games…</Pending>}
-      {empty && !current && !filtered && (
+      {empty && !showTools && !current && !filtered && (
         <div className="empty-library">
           <div className="shelf-description">
-            <h2>Your local library is empty</h2>
-            <p>Bring a game from this computer or open a collection to get started.</p>
+            <h2>
+              {library.index.all.length
+                ? 'No games in this workspace'
+                : hasOtherApps
+                  ? 'No local games yet'
+                  : 'Your local library is empty'}
+            </h2>
+            <p>
+              {library.index.all.length
+                ? 'Add an existing game to this workspace or import one from this computer.'
+                : 'Bring a game from this computer or open a collection to get started.'}
+            </p>
             <div className="actions">
               <Button onClick={() => create('local')}>
                 <Upload />
@@ -275,7 +340,7 @@ export function LocalLibrary({
           <CollectionCards library={library} />
         </div>
       )}
-      {data && !visible.length && (filtered || current) && (
+      {data && !visible.length && !showTools && (filtered || current) && (
         <div className="empty-collection">
           {current && (
             <span className="empty-cover">
@@ -285,13 +350,22 @@ export function LocalLibrary({
           <div className="shelf-description">
             <h2>
               {filtered
-                ? 'No games match'
-                : current?.mode === 'dynamic'
-                  ? 'No matching games yet'
-                  : 'This collection is empty'}
+                ? withTools
+                  ? 'No matches in this workspace'
+                  : 'No games match'
+                : outside
+                  ? 'No games from this collection in this workspace'
+                  : current?.mode === 'dynamic'
+                    ? 'No matching games yet'
+                    : 'This collection is empty'}
             </h2>
             {filtered ? (
-              <p>Try another title or clear the filters to see all games.</p>
+              <p>Try another title or clear the filters.</p>
+            ) : outside ? (
+              <>
+                <p>The games in this collection are still in your library.</p>
+                {existingAction}
+              </>
             ) : current?.mode === 'dynamic' ? (
               <Button variant="outline" onClick={() => library.setDialog({ type: 'rules', id: current.id })}>
                 Edit filters
@@ -309,23 +383,7 @@ export function LocalLibrary({
           </div>
         </div>
       )}
-      <WorkbenchLibrary api={api}>
-        {(libraries) =>
-          visible.length ? (
-            <InstalledGames
-              key={JSON.stringify([library.groupId, library.filter, returnId])}
-              returnId={returnId}
-              libraries={libraries}
-              instances={visible}
-              playing={playing}
-              query=""
-              setQuery={() => library.change({})}
-              open={open}
-              library={library}
-            />
-          ) : null
-        }
-      </WorkbenchLibrary>
+      <WorkbenchLibrary api={api}>{games}</WorkbenchLibrary>
     </>
   );
 }

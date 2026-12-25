@@ -1580,7 +1580,7 @@ function PostComposerContent<T, Context = undefined>({
       data-slot="conversation-composer"
       className={`min-w-0 border-t border-border pt-3 sm:pt-4 [container-type:inline-size] [overflow-wrap:anywhere] ${opening ? '[&_[contenteditable]]:scroll-mb-28' : ''}`}
     >
-      {isReply ? <h2 className="sr-only">{m.conversation_write_reply()}</h2> : null}
+      {isReply ? <h2 className="sr-only">{m.thread_reply_placeholder()}</h2> : null}
       {replyContext}
       {hasPreview && <div className="mb-4">{recovery}</div>}
       <form

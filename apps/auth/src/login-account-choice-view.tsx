@@ -110,7 +110,11 @@ export function LoginAccountChoiceView({
         role="status"
         className="gap-2"
       >
-        {uncertain ? <p className="font-medium">{m.auth_login_uncertain()}</p> : null}
+        {uncertain ? (
+          <p className="font-medium">
+            {uncertain === 'saved' ? m.auth_login_saved_unknown() : m.auth_login_uncertain()}
+          </p>
+        ) : null}
         {choice.kind === 'loading' ? <p>{m.auth_inventory_loading()}</p> : null}
         {choice.kind === 'ready' && choice.observation === 'changed' ? <p>{m.auth_login_viewer_changed()}</p> : null}
         {choice.kind === 'ready' && choice.observation === 'signed-out' ? (

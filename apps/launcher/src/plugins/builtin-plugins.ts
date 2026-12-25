@@ -90,7 +90,13 @@ export type LocalImportContribution<Api> = {
   Fields: ComponentType<LocalImportFieldProps<Api>>;
   batch?: {
     label: string;
-    Component: ComponentType<{ api: Api; collection?: ImportCollection; back: () => void; done: () => void }>;
+    Component: ComponentType<{
+      api: Api;
+      collection?: ImportCollection;
+      onImported?: ((ids: string[]) => void) | undefined;
+      back: () => void;
+      done: () => void;
+    }>;
   };
   instanceOptions: (options: LocalImportOptions, paths: LocalImportPaths) => LocalImportOptions;
 };

@@ -1,3 +1,9 @@
+.workflow-dialog {
+  max-width: min(46rem, calc(100vw - 2rem));
+}
+.workflow-inspector > .section-heading {
+  padding-inline-end: 32px;
+}
 .workflow-inspector {
   display: grid;
   gap: 12px;
@@ -100,11 +106,6 @@
   block-size: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-.workflow-inspector {
-  margin-block-start: 22px;
-  border-block-start: 1px solid var(--border);
-  padding-block-start: 22px;
 }
 .workflow-choices {
   display: grid;

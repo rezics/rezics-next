@@ -1,75 +1,114 @@
 import type { CreativeTool, CreativeToolsApi, ToolReview } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@rezics/ui/shadcn/alert-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@rezics/ui/shadcn/dropdown-menu';
+import {
   Dialog,
   DialogContent,
-  DialogTitle,
   DialogDescription,
   DialogFooter,
   DialogHeader,
+  DialogTitle,
 } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { AppWindow, FolderSearch, Plus, RefreshCw, Search } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { WorkflowInspector } from '../../renderer/creative-workflow';
+import { CircleAlert, Ellipsis, FolderSearch, RefreshCw, Trash2 } from 'lucide-react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
-import { ConfirmAction } from '../../renderer/confirm-action';
+import { WorkflowInspector } from '../../renderer/creative-workflow';
+import { ToolIcon } from './tool-icon';
+import './tools.css';
+
+export { ToolIcon };
 
 const inactive = async (): Promise<CreativeTool[]> => [];
+type Choice = { prior: CreativeTool | undefined; review: ToolReview };
+
 export function useCreativeTools(api?: CreativeToolsApi) {
   const remote = useRemote(api?.listCreativeTools ?? inactive);
-  const [query, filter] = useState('');
-  const running = remote.data?.some((item) => item.running);
+  const [choice, setChoice] = useState<Choice>();
+  const picker = useAction();
+  const { data, pending, error, accept, reload } = remote;
   useEffect(() => {
-    if (!api) filter('');
-    if (!api || !running || remote.pending || remote.error) return;
-    const timer = setTimeout(remote.reload, 1800);
-    return () => clearTimeout(timer);
-  }, [api, running, remote.pending, remote.error, remote.reload]);
-  return { ...remote, query, filter };
+    if (!api || pending || error || !data?.some((item) => item.running)) return;
+    // A long-running editor should not invalidate the whole library on every poll.
+    let closed = false;
+    const poll = async () => {
+      try {
+        const next = await api.listCreativeTools();
+        if (closed) return;
+        const changed =
+          next.length !== data.length ||
+          next.some((tool, index) => {
+            const prior = data[index];
+            return (
+              !prior ||
+              prior.revision !== tool.revision ||
+              prior.running !== tool.running ||
+              prior.last?.at !== tool.last?.at ||
+              prior.last?.outcome !== tool.last?.outcome ||
+              prior.last?.code !== tool.last?.code
+            );
+          });
+        if (changed) accept(next);
+        else timer = setTimeout(poll, 1800);
+      } catch {
+        if (!closed) reload();
+      }
+    };
+    let timer = setTimeout(poll, 1800);
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+    };
+  }, [api, data, pending, error, accept, reload]);
+
+  async function pick(prior?: CreativeTool) {
+    const review = await api?.chooseCreativeTool();
+    if (review) setChoice({ review, prior });
+  }
+
+  return {
+    ...remote,
+    picker,
+    choice,
+    pick,
+    choose: () => void picker.run(() => pick()),
+    closeReview: () => setChoice(undefined),
+  };
 }
-type Tools = ReturnType<typeof useCreativeTools>;
-export function ToolRail({ tools, close }: { tools: Tools; close: () => void }) {
-  return (
-    <>
-      <div className="rail-search">
-        <Search aria-hidden />
-        <Input
-          type="search"
-          id="library-search"
-          aria-label="Search tools"
-          placeholder="Search tools"
-          value={tools.query}
-          onChange={(event) => tools.filter(event.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') close();
-          }}
-        />
-      </div>
-      <h2 className="px-2 pt-2 text-xs">On this computer</h2>
-      <div className="grid flex-1 content-start gap-1">
-        {tools.data?.map((tool) => (
-          <Button
-            key={tool.id}
-            variant="ghost"
-            className="h-auto min-w-0 justify-start text-start whitespace-normal"
-            title={tool.path}
-            onClick={() => {
-              tools.filter('');
-              close();
-              requestAnimationFrame(() => document.getElementById('tool-' + tool.id)?.focus());
-            }}
-          >
-            <AppWindow />
-            <bdi className="wrap-anywhere">{tool.name}</bdi>
-          </Button>
-        ))}
-        {tools.data?.length === 0 && <p className="px-2 text-xs muted">No tools added yet.</p>}
-      </div>
-    </>
-  );
-}
+
+type Tools = Omit<ReturnType<typeof useCreativeTools>, 'data'> & {
+  data: CreativeTool[] | undefined;
+  query?: string;
+};
+type Props = {
+  tools: Tools;
+  api: CreativeToolsApi;
+  layout?: 'list' | 'grid';
+  onSaved?: (tool: CreativeTool) => void;
+  onOpened: (id: string) => void;
+  onRemoved: (id: string) => void;
+  onRelocated?: () => void;
+  renderActions?: (tool: CreativeTool) => ReactNode;
+};
 
 function Review({
   api,
@@ -77,15 +116,14 @@ function Review({
   prior,
   close,
   saved,
-}: {
+}: Choice & {
   api: CreativeToolsApi;
-  review: ToolReview;
-  prior: CreativeTool | undefined;
   close: () => void;
-  saved: () => void;
+  saved: (tool: CreativeTool) => void;
 }) {
   const action = useAction();
   const [name, setName] = useState(prior?.name ?? review.name);
+  const updated = prior?.last?.outcome === 'changed' && prior.path === review.path;
   return (
     <Dialog
       open
@@ -95,20 +133,21 @@ function Review({
     >
       <DialogContent className="library-dialog">
         <DialogHeader>
-          <DialogTitle>{prior ? 'Update tool location' : 'Add desktop application'}</DialogTitle>
+          <DialogTitle className="pe-6">
+            {updated ? 'Review updated application' : prior ? 'Update tool location' : 'Add desktop application'}
+          </DialogTitle>
           <DialogDescription>
-            Choose an installed application you trust. Saving this shortcut does not start it. When opened, it runs with
-            your account’s access.
+            {updated
+              ? 'The file at this location changed. Only save an update you trust.'
+              : 'Choose an installed application you trust.'}{' '}
+            Saving the shortcut does not start it. When opened, it runs with your account’s access.
           </DialogDescription>
         </DialogHeader>
         <form
           className="stack"
           onSubmit={(event) => {
             event.preventDefault();
-            void action.run(async () => {
-              await api.saveCreativeTool(review.ticket, name, prior?.revision);
-              saved();
-            });
+            void action.run(async () => saved(await api.saveCreativeTool(review.ticket, name, prior?.revision)));
           }}
         >
           <Label className="grid gap-2">
@@ -137,7 +176,7 @@ function Review({
               Cancel
             </Button>
             <Button disabled={!name.trim() || action.pending} type="submit">
-              {prior ? 'Update location' : 'Save tool'}
+              {updated ? 'Save update' : prior ? 'Update location' : 'Save tool'}
             </Button>
           </DialogFooter>
         </form>
@@ -146,148 +185,310 @@ function Review({
   );
 }
 
-function LastAttempt({ tool }: { tool: CreativeTool }) {
-  const { last } = tool;
-  if (tool.running) return <p role="status">Running · Closing Launcher leaves the application open.</p>;
-  if (!last) return null;
-  const problem = {
-    failed:
-      'Could not start or the application stopped unexpectedly' +
-      (last.code === undefined ? '' : ' (exit ' + last.code + ')') +
-      '. Try opening it directly, or locate another installation.',
-    missing: 'Application not found. Reconnect its drive and retry, or locate the moved application.',
-    changed: 'The executable has changed. Check the update and locate the application again before opening it.',
-    unavailable: 'Cannot open this file. Check its permissions or locate the installed executable.',
-    opened: 'Start requested',
-    closed: 'Application process closed',
-  }[last.outcome];
-  const error = last.outcome !== 'opened' && last.outcome !== 'closed';
+function problem({ running, last }: CreativeTool) {
+  if (running || !last) return;
+  switch (last.outcome) {
+    case 'changed':
+      return 'The executable changed. Check the update and locate it again before opening.';
+    case 'missing':
+      return 'Application not found. Reconnect the drive and retry, or locate the application.';
+    case 'unavailable':
+      return 'Cannot open this file. Check permissions or locate the installed executable.';
+    case 'failed':
+      return (
+        'Failed to start or stopped unexpectedly' +
+        (last.code === undefined ? '' : ' (exit ' + last.code + ')') +
+        '. Try opening it directly or locate another installation.'
+      );
+  }
+}
+
+function RemoveShortcut({
+  api,
+  tool,
+  close,
+  removed,
+}: {
+  api: CreativeToolsApi;
+  tool: CreativeTool;
+  close: () => void;
+  removed: () => void;
+}) {
+  const action = useAction();
   return (
-    <div className="grid gap-1">
-      <small className="muted">Last attempt · {new Date(last.at).toLocaleString()}</small>
-      {error ? <Failure error={problem} /> : <p className="muted">{problem}</p>}
-    </div>
+    <AlertDialog
+      open
+      onOpenChange={(next) => {
+        if (!next && !action.pending) close();
+      }}
+    >
+      <AlertDialogContent className="library-dialog wrap-anywhere">
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            Remove <bdi>{tool.name}</bdi> from the library?
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            This removes the shortcut from every workspace. The application and its files stay on this computer.
+            <bdi className="mt-2 block">{tool.path}</bdi>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <Failure error={action.error} />
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={action.pending}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            disabled={action.pending}
+            onClick={() =>
+              void action.run(async () => {
+                await api.forgetCreativeTool(tool.revision);
+                removed();
+              })
+            }
+          >
+            Remove shortcut
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
-export function CreativeTools({ tools, api }: { tools: Tools; api: CreativeToolsApi }) {
-  const [choice, setChoice] = useState<{ review: ToolReview; prior: CreativeTool | undefined }>();
-  const action = useAction();
-  const choose = (prior?: CreativeTool) =>
-    void action.run(async () => {
-      const review = await api.chooseCreativeTool();
-      if (review) setChoice({ review, prior });
-    });
-  const match = tools.query.trim().toLocaleLowerCase();
-  const visible = tools.data?.filter((item) =>
-    [item.name, item.path].some((value) => value.toLocaleLowerCase().includes(match)),
-  );
+function LastAttempt({ tool }: { tool: CreativeTool }) {
+  const { last } = tool;
+  if (!last && !tool.running) return null;
   return (
-    <>
-      <section aria-labelledby="creative-tools-title" className="stack">
-        <div className="section-heading">
-          <h1 id="creative-tools-title">Creative tools</h1>
-          <div className="actions">
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              disabled={tools.pending || action.pending}
-              onClick={tools.reload}
-              aria-label="Refresh tools"
-            >
-              <RefreshCw />
-            </Button>
-            <Button disabled={action.pending || !tools.data || !!tools.error} onClick={() => choose()}>
-              <Plus />
-              Add tool
-            </Button>
-          </div>
+    <DropdownMenuLabel className="grid gap-1">
+      {last && <span>Last attempt · {new Date(last.at).toLocaleString()}</span>}
+      {tool.running
+        ? 'Closing Launcher leaves the application open. Close it before changing the shortcut.'
+        : last?.outcome === 'opened'
+          ? 'Start requested'
+          : last?.outcome === 'closed' && 'Application process closed'}
+    </DropdownMenuLabel>
+  );
+}
+
+function Shortcut({
+  api,
+  tools,
+  tool,
+  remove,
+  onOpened,
+  actions,
+}: {
+  api: CreativeToolsApi;
+  tools: Tools;
+  tool: CreativeTool;
+  remove: () => void;
+  onOpened: Props['onOpened'];
+  actions: ReactNode;
+}) {
+  const action = useAction();
+  const issue = problem(tool);
+  const label = issue ? 'Retry' : 'Open';
+  const blocked = action.pending || !!tools.error;
+  const id = 'tool-' + tool.id;
+  const locate = () => void action.run(() => tools.pick(tool));
+
+  function start() {
+    // Open can be replaced by Running or Locate while the host request settles.
+    document.getElementById(id)?.focus();
+    void action.run(async () => {
+      try {
+        const result = await api.startCreativeTool(tool.revision);
+        if (result.last?.outcome === 'opened' || result.last?.outcome === 'closed') onOpened(tool.id);
+      } finally {
+        tools.reload();
+      }
+    });
+  }
+
+  return (
+    <li id={id} tabIndex={-1} className="tool-entry" aria-labelledby={id + '-title'} aria-describedby={id + '-path'}>
+      <div className="tool-summary">
+        <ToolIcon tool={tool} className="tool-icon" />
+        <div>
+          <h3 id={id + '-title'}>
+            <bdi>{tool.name}</bdi>
+          </h3>
+          <bdi className="muted" id={id + '-path'}>
+            {tool.path}
+          </bdi>
         </div>
-        <Failure error={tools.error} retry={tools.reload} />
-        <Failure error={action.error} />
-        {!tools.data && tools.pending && <Pending>Loading tools…</Pending>}
-        {tools.data?.length === 0 ? (
-          <div className="flex items-start gap-3 py-2">
-            <AppWindow className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden />
-            <div className="grid gap-1">
-              <h2>Add an installed app like ComfyUI Desktop</h2>
-              <p className="muted">
-                Choose a Windows .exe or Linux executable, including AppImage. Installers, shortcuts and scripts are
-                unsupported.
-              </p>
-            </div>
-          </div>
-        ) : visible?.length === 0 ? (
-          <div>
-            <p>No tools match this search.</p>
-            <Button variant="link" onClick={() => tools.filter('')}>
-              Clear search
-            </Button>
-          </div>
+      </div>
+      {issue && (
+        <p className="tool-issue" role="status">
+          <CircleAlert aria-hidden="true" size={15} />
+          {issue}
+        </p>
+      )}
+      <div className="tool-controls">
+        {tool.running ? (
+          <span className="tool-running" role="status">
+            Running
+          </span>
         ) : (
-          <ul aria-label="Installed tools" className="divide-y">
-            {visible?.map((tool) => (
-              <li key={tool.id} tabIndex={-1} id={'tool-' + tool.id} className="flex flex-wrap items-start gap-4 py-4">
-                <div className="grid min-w-0 flex-[1_1_280px] gap-2">
-                  <h2 className="wrap-anywhere">
-                    <bdi>{tool.name}</bdi>
-                  </h2>
-                  <bdi className="muted wrap-anywhere">{tool.path}</bdi>
-                  <LastAttempt tool={tool} />
-                </div>
-                <div className="actions">
-                  <Button
-                    disabled={tool.running || tool.last?.outcome === 'changed' || action.pending}
-                    onClick={() =>
-                      void action.run(async () => {
-                        const result = await api.startCreativeTool(tool.revision);
-                        tools.accept([result, ...(tools.data ?? []).filter((entry) => entry.id !== result.id)]);
-                      })
-                    }
-                  >
-                    {tool.running
-                      ? 'Running'
-                      : tool.last && ['missing', 'failed', 'unavailable'].includes(tool.last.outcome)
-                        ? 'Retry'
-                        : 'Open'}
-                  </Button>
-                  <Button variant="outline" disabled={tool.running || action.pending} onClick={() => choose(tool)}>
-                    <FolderSearch />
-                    Locate
-                  </Button>
-                  <ConfirmAction
-                    label="Remove"
-                    title={'Remove ' + tool.name + ' from Tools?'}
-                    description={
-                      'Only the shortcut will be removed. The application and its files stay on this computer. ' +
-                      tool.path
-                    }
-                    disabled={tool.running || action.pending}
-                    destructive
-                    confirm={async () => {
-                      await api.forgetCreativeTool(tool.revision);
-                      tools.reload();
-                    }}
-                  />
-                </div>
-              </li>
-            ))}
-          </ul>
+          <>
+            {tool.last?.outcome !== 'changed' && (
+              <Button
+                size="sm"
+                variant="secondary"
+                className="tool-open"
+                aria-label={label + ' ' + tool.name}
+                aria-describedby={id + '-path'}
+                disabled={blocked}
+                onClick={start}
+              >
+                {label}
+              </Button>
+            )}
+            {issue && (
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={'Locate ' + tool.name}
+                aria-describedby={id + '-path'}
+                disabled={blocked}
+                onClick={locate}
+              >
+                <FolderSearch />
+                Locate
+              </Button>
+            )}
+          </>
         )}
-      </section>
-      <WorkflowInspector />
-      {choice && (
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                title="Tool options"
+                aria-label={'More options for ' + tool.name}
+                aria-describedby={id + '-path'}
+              />
+            }
+          >
+            <Ellipsis />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-64" align="end">
+            <DropdownMenuGroup>
+              <LastAttempt tool={tool} />
+              {actions}
+              <DropdownMenuItem disabled={blocked || tool.running} onClick={locate}>
+                <FolderSearch />
+                Locate
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem disabled={blocked || tool.running} variant="destructive" onClick={remove}>
+                <Trash2 />
+                Remove shortcut
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <Failure error={action.error} reveal />
+    </li>
+  );
+}
+
+export function CreativeTools({
+  tools,
+  api,
+  layout = 'list',
+  onSaved,
+  onRelocated,
+  onOpened,
+  onRemoved,
+  renderActions,
+}: Props) {
+  const [removing, setRemoving] = useState<CreativeTool>();
+  const [returnTo, setReturnTo] = useState<string>();
+
+  useEffect(() => {
+    if (!returnTo || tools.pending) return;
+    const target = document.getElementById(returnTo);
+    if (!target && returnTo !== 'creative-tools-title' && tools.query && !tools.error && onRelocated) {
+      // The old location may be the very search that found this tool.
+      onRelocated();
+      requestAnimationFrame(() => document.getElementById(returnTo)?.focus());
+    } else {
+      (target ?? document.getElementById('creative-tools-title') ?? document.getElementById('library-search'))?.focus();
+    }
+    setReturnTo(undefined);
+  }, [tools.pending, tools.query, tools.error, returnTo, onRelocated]);
+
+  if (tools.query?.trim() && tools.data?.length === 0 && !tools.choice && !tools.error && !tools.picker.error)
+    return null;
+
+  return (
+    <section aria-labelledby="creative-tools-title" className="tool-library">
+      <div className="section-heading">
+        <h2 id="creative-tools-title" tabIndex={-1}>
+          Tools
+        </h2>
+        <div className="actions">
+          <WorkflowInspector />
+          <Button
+            size="icon-sm"
+            variant="ghost"
+            title="Refresh tools"
+            disabled={tools.pending}
+            onClick={tools.reload}
+            aria-label="Refresh tools"
+          >
+            <RefreshCw />
+          </Button>
+        </div>
+      </div>
+      <Failure error={tools.error} retry={tools.reload} />
+      <Failure error={tools.picker.error} retry={tools.error ? undefined : tools.choose} reveal />
+      {!tools.data && tools.pending && <Pending>Loading tools…</Pending>}
+      {!!tools.data?.length && (
+        <ul aria-label="Installed tools" className="tool-list" data-layout={layout}>
+          {tools.data.map((tool) => (
+            <Shortcut
+              key={tool.revision}
+              tool={tool}
+              api={api}
+              tools={tools}
+              remove={() => setRemoving(tool)}
+              onOpened={onOpened}
+              actions={renderActions?.(tool)}
+            />
+          ))}
+        </ul>
+      )}
+      {tools.choice && (
         <Review
           api={api}
-          {...choice}
-          close={() => setChoice(undefined)}
-          saved={() => {
-            setChoice(undefined);
-            tools.filter('');
+          {...tools.choice}
+          close={tools.closeReview}
+          saved={(tool) => {
+            tools.closeReview();
+            setReturnTo('tool-' + tool.id);
+            tools.reload();
+            if (!tools.choice?.prior) onSaved?.(tool);
+          }}
+        />
+      )}
+      {removing && (
+        <RemoveShortcut
+          tool={removing}
+          api={api}
+          close={() => setRemoving(undefined)}
+          removed={() => {
+            onRemoved(removing.id);
+            const items = tools.data ?? [];
+            const index = items.findIndex((item) => item.id === removing.id);
+            const neighbor = items[index + 1] ?? items[index - 1];
+            setRemoving(undefined);
+            setReturnTo(neighbor ? 'tool-' + neighbor.id : 'creative-tools-title');
             tools.reload();
           }}
         />
       )}
-    </>
+    </section>
   );
 }

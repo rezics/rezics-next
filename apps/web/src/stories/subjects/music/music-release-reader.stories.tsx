@@ -83,7 +83,11 @@ export const LongRepeatedRecording: Story = {
     const canvas = within(canvasElement);
     const buttons = await canvas.findAllByRole('button', { name: /Harbour at low tide/ });
     await expect(buttons).toHaveLength(2);
+    const identity = m.music_listing_track({ position: '3' });
+    await expect(buttons[1]!.getAttribute('aria-label')).toContain(identity);
     await userEvent.click(buttons[1]!);
+    await expect(canvas.getByRole('heading', { name: identity })).toBeVisible();
+    await expect(buttons[1]!.getAttribute('aria-label')).toContain(m.music_listing_hide());
     const row = buttons[1]!.closest('li')!;
     await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
     await expect(within(row).queryByRole('link', { name: m.album_tracks_correction() })).toBeNull();

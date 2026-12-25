@@ -29,7 +29,13 @@ const openSettlement = new Set<Settlement>(['pending', 'unknown']);
 /** Status polling updates settlement only; current access needs a fresh page read. */
 export function applyOrderStatus(order: OrderPageData, settlement: Settlement, offerId: string): OrderPageData {
   if (order.offerId !== offerId || order.settlement === settlement) return order;
-  return { ...order, settlement, entitlement: { kind: 'refresh' }, canUseBenefit: false };
+  // Paid settlement is historical. A contradictory status can invalidate access, never erase the receipt.
+  return {
+    ...order,
+    settlement: order.settlement === 'paid' ? 'paid' : settlement,
+    entitlement: { kind: 'refresh' },
+    canUseBenefit: false,
+  };
 }
 
 function entitlementLabel(entitlement: CurrentEntitlement): string {
@@ -313,7 +319,10 @@ function OrderLifetime({
   const paid = order.settlement === 'paid';
   const canRetryAccess =
     paid && order.entitlement.kind === 'unavailable' && !!order.entitlementId && order.benefit?.kind === 'mapped';
-  const heading = gaveUp && confirming ? m.order_still_processing() : orderHeading(order.settlement, canceled);
+  const heading =
+    gaveUp && confirming && order.settlement === 'pending'
+      ? m.order_still_processing()
+      : orderHeading(order.settlement, canceled);
   const offerHref = `/${locale}/offers/${order.offerId}`;
   return (
     <BuyerRecord
@@ -393,6 +402,7 @@ function OrderLifetime({
         )}
 
         {((gaveUp && pending) ||
+          (reconciliation === 'queued' && !canRetryAccess) ||
           order.entitlement.kind === 'refresh' ||
           (paid && order.entitlement.kind === 'unavailable' && !canRetryAccess)) && (
           <Button
@@ -409,10 +419,14 @@ function OrderLifetime({
         {paid && order.benefit?.kind === 'mapped' ? (
           <div
             onClickCapture={(event) => {
-              if (!benefitOrigin?.isCurrent()) event.preventDefault();
+              if (!origin.isCurrent() || !benefitOrigin?.isCurrent()) {
+                event.preventDefault();
+                event.stopPropagation();
+              }
             }}
           >
             <BenefitReader
+              viewerId={benefitOrigin?.observed.subject}
               benefit={order.benefit}
               locale={locale}
               active={

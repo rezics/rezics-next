@@ -1,10 +1,11 @@
 import type { Instance, LibraryFilter } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
-import { ChevronRight, FolderPlus, Gamepad2, Heart, Layers, ListFilter, Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@rezics/ui/shadcn/dropdown-menu';
+import { ChevronRight, Ellipsis, FolderPlus, Gamepad2, Heart, Layers, ListFilter, Plus } from 'lucide-react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { GameArt } from './library-covers';
 import { LibraryFilters } from './library-filters';
-import { hasFilter, railGroups, type Grouping, type LibraryIndex, type RailGroup } from './library-model';
+import { hasFilter, railGroups, type Grouping, type LibraryScope, type RailGroup } from './library-model';
 
 function GameRows({
   editionLabels,
@@ -14,6 +15,7 @@ function GameRows({
   open,
   openGroup,
   groupId,
+  renderActions,
 }: {
   editionLabels: ReadonlyMap<string, string>;
   row: RailGroup;
@@ -22,6 +24,7 @@ function GameRows({
   open: (game: Instance) => void;
   openGroup: (id: string) => void;
   groupId?: string | undefined;
+  renderActions?: ((game: Instance) => ReactNode) | undefined;
 }) {
   const [folded, setCollapsed] = useState<boolean>();
   const collapsed = folded ?? (!!row.startCollapsed && row.id !== groupId);
@@ -58,27 +61,49 @@ function GameRows({
       </div>
       {!collapsed && (
         <ul>
-          {row.games.slice(0, count).map((game, index) => (
-            <li key={game.id}>
-              <button
-                className="rail-game"
-                aria-current={game.id === active ? 'page' : undefined}
-                onClick={() => open(game)}
-                title={editionLabels.has(game.id) ? game.name + ' · ' + editionLabels.get(game.id) : game.name}
-              >
-                <span className="rail-thumbnail">
-                  <GameArt game={game} compact deferred={index >= 32} />
-                </span>
-                <span className="rail-name">
-                  {game.name}
-                  {editionLabels.has(game.id) && (
-                    <small className="installation-id">{editionLabels.get(game.id)}</small>
-                  )}
-                </span>
-                {playing === game.id && <span className="rail-playing" aria-label="Playing" />}
-              </button>
-            </li>
-          ))}
+          {row.games.slice(0, count).map((game, index) => {
+            const edition = editionLabels.get(game.id);
+            const label = edition ? game.name + ' · ' + edition : game.name;
+            return (
+              <li className="rail-game-row" key={game.id}>
+                <button
+                  className="rail-game"
+                  aria-current={game.id === active ? 'page' : undefined}
+                  onClick={() => open(game)}
+                  title={label}
+                >
+                  <span className="rail-thumbnail">
+                    <GameArt game={game} compact deferred={index >= 32} />
+                  </span>
+                  <span className="rail-name">
+                    {game.name}
+                    {edition && <small className="installation-id">{edition}</small>}
+                  </span>
+                  {playing === game.id && <span className="rail-playing" aria-label="Playing" />}
+                </button>
+                {renderActions && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="ghost"
+                          size="icon-xs"
+                          className="rail-game-actions"
+                          aria-label={'Workspace options for ' + label}
+                          title="Workspace options"
+                        />
+                      }
+                    >
+                      <Ellipsis />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-60">
+                      {renderActions(game)}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </li>
+            );
+          })}
           {row.games.length > count && (
             <li>
               <Button variant="ghost" size="sm" onClick={() => setCount(count + 60)}>
@@ -92,15 +117,19 @@ function GameRows({
   );
 }
 
-function groupingPreference(): Grouping {
+function groupingPreference(key: string): Grouping {
   try {
-    const value = localStorage.getItem('rezics.launcher.grouping');
+    const value = localStorage.getItem(key);
     if (value === 'kind' || value === 'alphabetical') return value;
   } catch {}
   return 'collection';
 }
 
 export function GameSidebar({
+  workspaceId,
+  title,
+  hasTools,
+  toolMatches,
   index,
   filter,
   change,
@@ -115,8 +144,14 @@ export function GameSidebar({
   create,
   add,
   isHome,
+  renderActions,
+  pinned,
 }: {
-  index: LibraryIndex;
+  workspaceId: string;
+  title: string;
+  hasTools: boolean;
+  toolMatches?: ReactNode;
+  index: LibraryScope;
   filter: LibraryFilter;
   change: (filter: LibraryFilter) => void;
   matched: Instance[];
@@ -130,21 +165,26 @@ export function GameSidebar({
   create: () => void;
   add: () => void;
   isHome: boolean;
+  renderActions?: (game: Instance) => ReactNode;
+  pinned?: ReactNode;
 }) {
-  const [grouping, setGrouping] = useState<Grouping>(groupingPreference);
+  const preference = 'rezics.launcher.grouping.' + workspaceId;
+  const [grouping, setGrouping] = useState<Grouping>(() => groupingPreference(preference));
   const filtered = hasFilter(filter);
   const rows = useMemo(() => railGroups(index, grouping, matched, filtered), [index, grouping, matched, filtered]);
   return (
     <>
       <div className="rail-home">
-        <Button variant="ghost" aria-current={isHome ? 'page' : undefined} onClick={home}>
-          <Gamepad2 aria-hidden="true" /> All games <span>{index.all.length}</span>
+        <Button variant="ghost" aria-current={isHome ? 'page' : undefined} onClick={home} title={title}>
+          <Gamepad2 aria-hidden="true" /> <bdi className="truncate">{title}</bdi>
+          {!hasTools && <span>{index.all.length}</span>}
         </Button>
         <Button variant="ghost" size="icon-sm" onClick={create} title="New collection" aria-label="New collection">
           <FolderPlus />
         </Button>
       </div>
       <LibraryFilters
+        hasTools={hasTools}
         instances={index.all}
         filter={filter}
         change={change}
@@ -153,12 +193,13 @@ export function GameSidebar({
         setGrouping={(value) => {
           setGrouping(value);
           try {
-            localStorage.setItem('rezics.launcher.grouping', value);
+            localStorage.setItem(preference, value);
           } catch {}
         }}
         save={save}
       />
       <nav className="rail-games" aria-label="Game list">
+        {filtered ? toolMatches : pinned}
         {rows.map((row) => (
           <GameRows
             key={row.id}
@@ -169,9 +210,10 @@ export function GameSidebar({
             open={open}
             openGroup={openGroup}
             groupId={groupId}
+            renderActions={renderActions}
           />
         ))}
-        {!matched.length && (
+        {!matched.length && !toolMatches && (
           <p className="rail-empty">
             {filtered ? 'No games match.' : index.all.length ? 'No games here yet.' : 'Your games will appear here.'}
           </p>

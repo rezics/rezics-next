@@ -62,6 +62,7 @@ function unreadCountDenied(failure: NativeInboxFailure | undefined) {
 
 function unreadSummaryCopy(
   data: UnreadCount | undefined,
+  loadedUnread: number,
   pending: boolean,
   failed: boolean,
 ): { status: string; retry: boolean } {
@@ -76,20 +77,22 @@ function unreadSummaryCopy(
   if (data?.signedIn && data.state === 'ready') {
     if (data.basis === 'current-visible-lower-bound' || data.capped)
       return { status: m.inbox_unread_lower_bound({ count: String(data.count) }), retry: false };
+    // A page can contradict an older exact total, but cannot supply a replacement total.
+    if (data.count < loadedUnread) return { status: m.inbox_unread_mismatch(), retry: true };
     if (data.count === 0) return { status: m.inbox_unread_none(), retry: false };
     return { status: m.inbox_unread_count({ count: String(data.count) }), retry: false };
   }
   return { status: m.inbox_unread_loading(), retry: false };
 }
 
-export function InboxUnreadSummary() {
+export function InboxUnreadSummary({ loadedUnread }: { loadedUnread: number }) {
   const { now } = useInboxAmbient();
   const { viewer, data, isPending, isError, isFetching, refetch } = useInboxUnreadCount();
   const failure = data?.signedIn && data.state === 'unavailable' ? data.failure : undefined;
   usePreferenceRetry(failure, viewer ? unreadCountRetryAt(viewer) : 0);
   if (!viewer) return null;
   const blocked = unreadCountFetchBlocked(viewer, now());
-  const copy = unreadSummaryCopy(data, isPending, isError);
+  const copy = unreadSummaryCopy(data, loadedUnread, isPending, isError);
   return (
     <section
       role="status"

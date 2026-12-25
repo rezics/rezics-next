@@ -1,13 +1,16 @@
-import type { Instance, WorkbenchContribution } from '@rezics/launcher-contract';
+import type { CreativeTool, WorkspaceKey, Instance, WorkbenchContribution } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Command, CommandInput, CommandItem, CommandList, CommandShortcut } from '@rezics/ui/shadcn/command';
 import { Kbd } from '@rezics/ui/shadcn/kbd';
-import { Compass, Gamepad2, Layers3, Puzzle } from 'lucide-react';
+import { AppWindow, PanelsTopLeft, Compass, Gamepad2, Layers3, Puzzle } from 'lucide-react';
 import { useMemo, useState, type RefObject } from 'react';
 import { gameTerms, kinds } from './library-model';
 
 export type PaletteSources = {
   instances: readonly Instance[];
+  tools?: { items: readonly CreativeTool[]; open: (tool: CreativeTool) => void };
+  inWorkspace?: (key: WorkspaceKey) => boolean;
+  workspaces?: readonly { id: string; name: string; open: () => void }[];
   collections: readonly { id: string; title: string; games: readonly Instance[] }[];
   destinations: readonly { id: string; title: string; keywords?: string; open: () => void }[];
 };
@@ -19,13 +22,20 @@ type Entry = {
   detail?: string;
   keywords?: string;
 } & (
-  | { kind: 'Launcher'; open: () => void }
+  | { kind: 'Launcher' | 'Tool' | 'Workspace'; open: () => void }
   | { kind: 'Collection'; id: string }
   | { kind: 'Game'; game: Instance }
   | { kind: 'Command'; target: CommandTarget }
 );
 
-const icons = { Launcher: Compass, Collection: Layers3, Game: Gamepad2, Command: Puzzle };
+const icons = {
+  Workspace: PanelsTopLeft,
+  Tool: AppWindow,
+  Launcher: Compass,
+  Collection: Layers3,
+  Game: Gamepad2,
+  Command: Puzzle,
+};
 const limit = 40;
 const normalize = (text: string) => text.normalize('NFKC').trim().toLowerCase();
 
@@ -98,7 +108,7 @@ export function PaletteResults({
   select: (entry: Entry) => void;
 }) {
   const [query, setQuery] = useState('');
-  const { instances, collections, destinations } = host;
+  const { instances, collections, destinations, tools, inWorkspace } = host;
   const games = useMemo(() => {
     const names = new Set<string>();
     const duplicate = new Set<string>();
@@ -151,12 +161,43 @@ export function PaletteResults({
   );
   const scoped = useMemo(() => commandEntries(gameCommands, current), [gameCommands, current]);
   const library = useMemo(() => commandEntries(libraryCommands), [libraryCommands]);
-  const { rows, total, onlyCommands } = matches([shortcuts, scoped, library, groups, games], query);
+  const spaces = (host.workspaces ?? []).map((space) =>
+    index({
+      kind: 'Workspace',
+      key: 'workspace/' + space.id,
+      title: space.name,
+      open: space.open,
+    }),
+  );
+  const applications = useMemo(() => {
+    const nearby: ReturnType<typeof index>[] = [];
+    const localGames: ReturnType<typeof index>[] = [];
+    const elsewhere: ReturnType<typeof index>[] = [];
+    if (tools)
+      for (const tool of tools.items) {
+        const local = !inWorkspace || inWorkspace(`tool:${tool.id}`);
+        (local ? nearby : elsewhere).push(
+          index({
+            kind: 'Tool',
+            key: 'tool/' + tool.id,
+            title: tool.name,
+            detail: tool.path,
+            open: () => tools.open(tool),
+          }),
+        );
+      }
+    for (const item of games) {
+      const outside = inWorkspace && item.entry.kind === 'Game' && !inWorkspace(`game:${item.entry.game.id}`);
+      (outside ? elsewhere : localGames).push(item);
+    }
+    return [nearby, localGames, elsewhere];
+  }, [games, tools, inWorkspace]);
+  const { rows, total, onlyCommands } = matches([shortcuts, scoped, library, spaces, groups, ...applications], query);
 
   return (
     <>
       <Command
-        label="Find games, collections, destinations or commands"
+        label="Find applications, workspaces, collections or commands"
         loop
         shouldFilter={false}
         vimBindings={false}
@@ -173,7 +214,7 @@ export function PaletteResults({
           ref={search}
           value={query}
           maxLength={256}
-          placeholder="Find a game, collection, destination or command"
+          placeholder="Find a game, tool, workspace or command"
           onValueChange={setQuery}
         />
         <CommandList label="Quick open results" className="mt-2">
@@ -187,7 +228,14 @@ export function PaletteResults({
                     {entry.title}
                   </bdi>
                   {entry.detail && (
-                    <span className="truncate text-xs text-muted-foreground" title={entry.detail}>
+                    <span
+                      className={
+                        entry.kind === 'Tool'
+                          ? 'text-xs text-muted-foreground wrap-anywhere whitespace-normal'
+                          : 'truncate text-xs text-muted-foreground'
+                      }
+                      title={entry.detail}
+                    >
                       {entry.detail}
                     </span>
                   )}
