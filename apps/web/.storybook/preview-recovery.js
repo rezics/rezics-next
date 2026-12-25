@@ -4,6 +4,8 @@
   if (!entry.searchParams.has('id')) return;
   const directory = new URL('./assets/', entry).href;
   const key = 'rezics-storybook-preview-reload';
+  const failed = new Set();
+  const previewAsset = (url) => url?.startsWith(directory) && /\.(js|css)$/.test(url);
   const bootstrap = /^iframe-[\w-]+\.js$/;
 
   function previewModule(root) {
@@ -14,7 +16,7 @@
   }
 
   // A published entry can be a one-line import. Check its runtime and styles without fetching hundreds of preloads.
-  async function ready(address, current, missing) {
+  async function ready(address, current) {
     const options = { cache: 'no-store', signal: AbortSignal.timeout(5000) };
     const response = await fetch(address, options);
     if (!response.ok) return false;
@@ -29,17 +31,26 @@
       }
     }
     if (current === available) {
-      if (missing) assets.add(missing);
-      if (missingPreload) assets.add(missingPreload);
+      // Import errors can name a successful parent. Its static imports need not have preload links.
+      for (const asset of performance.getEntriesByType('resource')) {
+        if (asset.initiatorType === 'script' && asset.responseStatus >= 400 && previewAsset(asset.name)) {
+          failed.add(asset.name);
+        }
+      }
+      for (const url of failed) assets.add(url);
     }
-    const checks = await Promise.all(
-      Array.from(assets, async (url) => {
-        const result = await fetch(url, { ...options, method: 'HEAD' });
-        const type = url.endsWith('.css') ? /text\/css/i : /javascript/i;
-        return result.ok && type.test(result.headers.get('content-type'));
-      }),
-    );
-    return checks.every(Boolean);
+    async function availableAsset(url) {
+      const result = await fetch(url, { ...options, method: 'HEAD' });
+      const type = url.endsWith('.css') ? /text\/css/i : /javascript/i;
+      return result.ok && type.test(result.headers.get('content-type'));
+    }
+    // Keep concurrent probes bounded during a partial rollout.
+    const urls = [...assets];
+    for (let i = 0; i < urls.length; i += 8) {
+      const checks = await Promise.all(urls.slice(i, i + 8).map(availableAsset));
+      if (!checks.every(Boolean)) return false;
+    }
+    return current !== available || [...failed].every((url) => assets.has(url));
   }
 
   let notice;
@@ -108,8 +119,8 @@
   }
 
   let checking = false;
-  let missingPreload;
   async function recover(missing) {
+    if (missing) failed.add(missing);
     const address = addressOfPreview();
     const current = previewModule(document);
     if (checking || !current) return;
@@ -126,7 +137,7 @@
         await new Promise((resolve) => setTimeout(resolve, delay));
         if (addressOfPreview() !== address || active()) return;
         try {
-          if (!(await ready(address, current, missing))) continue;
+          if (!(await ready(address, current))) continue;
         } catch {
           continue;
         }
@@ -150,13 +161,13 @@
     const url = payload?.message?.match(
       /(?:Failed to fetch dynamically imported module: |error loading dynamically imported module: |Unable to preload CSS for )(\S+)$/i,
     )?.[1];
-    if (url?.startsWith(directory) && /\.(js|css)$/.test(url)) void recover(url);
+    if (previewAsset(url)) void recover(url);
   });
   addEventListener(
     'error',
     ({ target }) => {
-      if (target instanceof HTMLLinkElement && target.href.startsWith(directory)) {
-        if (target.rel === 'modulepreload') missingPreload ??= target.href;
+      if (target instanceof HTMLLinkElement && previewAsset(target.href)) {
+        if (target.rel === 'modulepreload') failed.add(target.href);
         if (target.rel === 'stylesheet' && target.href.endsWith('.css')) void recover(target.href);
       }
       if (target instanceof HTMLScriptElement && target.src === previewModule(document)) void recover();
