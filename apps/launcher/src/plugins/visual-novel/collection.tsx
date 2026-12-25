@@ -58,7 +58,7 @@ export function VisualNovelCollection({ games, library, open, openPanel }: Colle
       {!!recent.length && (
         <ul className="grid w-full min-w-0 gap-2 lg:grid-cols-2" aria-label="Recent reading">
           {recent.map(({ game, journal, at, played }) => {
-            const duplicate = library.index.duplicateNames.has(game.name);
+            const duplicate = library.index.editionLabels.has(game.id);
             const source =
               game.installSource && game.installSource.platform !== 'unknown' && installSourceLabel(game.installSource);
             const label = game.name + (duplicate ? ' · ' + [source, game.id].filter(Boolean).join(' · ') : '');

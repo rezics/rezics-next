@@ -29,13 +29,13 @@ export function GameIcon({ instance }: { instance: Instance }) {
   return <Icon aria-hidden="true" />;
 }
 
-export function instanceMetadata(instance: Instance) {
+export function instanceMetadata(instance: Instance, includeSource = true) {
   if (instance.openSource) return ['Open-source game', instance.openSource.version];
   const labels = bundledInstancePresentation(instance)?.metadata(instance) ?? [
     instance.kind === 'visual-novel' ? 'Visual novel' : 'Local game',
   ];
   const source = instance.installSource;
-  return source && source.platform !== 'unknown' ? [...labels, installSourceLabel(source)] : labels;
+  return includeSource && source && source.platform !== 'unknown' ? [...labels, installSourceLabel(source)] : labels;
 }
 
 const preference = 'rezics.launcher.libraryLayout';
@@ -279,8 +279,8 @@ const GameTile = memo(function GameTile({
   library: LibraryState | undefined;
 }) {
   const favorite = library?.index.favorites.has(instance.id);
-  const duplicate = library?.index.duplicateNames.has(instance.name);
-  const label = duplicate ? instance.name + ' · ' + instance.id : instance.name;
+  const edition = library?.index.editionLabels.get(instance.id);
+  const label = edition ? instance.name + ' · ' + edition : instance.name;
   const collection = library?.current;
   return (
     <li className="game-tile" aria-posinset={position} aria-setsize={total}>
@@ -301,10 +301,10 @@ const GameTile = memo(function GameTile({
         </span>
         <span className="game-description">
           <strong>{instance.name}</strong>
-          {duplicate && <small className="installation-id">{instance.id}</small>}
+          {edition && <small className="installation-id">{edition}</small>}
           <MetaLine
             className="muted"
-            items={readingMetadata(instance, library?.index.journals) ?? instanceMetadata(instance)}
+            items={readingMetadata(instance, library?.index.journals) ?? instanceMetadata(instance, !edition)}
           />
           {playing && <span className="playing-mark">Playing</span>}
         </span>

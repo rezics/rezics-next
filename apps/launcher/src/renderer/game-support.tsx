@@ -197,7 +197,7 @@ export function GameSupport({ api, library, initialId, open, create, extensions,
   const instance = id ? index.byId.get(id) : undefined;
   const options = index.all.map(({ id, name }) => ({
     value: id,
-    label: index.duplicateNames.has(name) ? name + ' · ' + id : name,
+    label: index.editionLabels.has(id) ? name + ' · ' + index.editionLabels.get(id) : name,
   }));
   const current = options.find((item) => item.value === instance?.id);
   const { data: state, pending, error, reload } = useRemote(api.listWorkbenchExtensions);

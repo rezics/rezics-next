@@ -7,7 +7,7 @@ import { LibraryFilters } from './library-filters';
 import { hasFilter, railGroups, type Grouping, type LibraryIndex, type RailGroup } from './library-model';
 
 function GameRows({
-  duplicateNames,
+  editionLabels,
   row,
   active,
   playing,
@@ -15,7 +15,7 @@ function GameRows({
   openGroup,
   groupId,
 }: {
-  duplicateNames: Set<string>;
+  editionLabels: ReadonlyMap<string, string>;
   row: RailGroup;
   active?: string | undefined;
   playing?: string | undefined;
@@ -64,14 +64,16 @@ function GameRows({
                 className="rail-game"
                 aria-current={game.id === active ? 'page' : undefined}
                 onClick={() => open(game)}
-                title={game.name}
+                title={editionLabels.has(game.id) ? game.name + ' · ' + editionLabels.get(game.id) : game.name}
               >
                 <span className="rail-thumbnail">
                   <GameArt game={game} compact deferred={index >= 32} />
                 </span>
                 <span className="rail-name">
                   {game.name}
-                  {duplicateNames.has(game.name) && <small className="installation-id">{game.id}</small>}
+                  {editionLabels.has(game.id) && (
+                    <small className="installation-id">{editionLabels.get(game.id)}</small>
+                  )}
                 </span>
                 {playing === game.id && <span className="rail-playing" aria-label="Playing" />}
               </button>
@@ -160,7 +162,7 @@ export function GameSidebar({
         {rows.map((row) => (
           <GameRows
             key={row.id}
-            duplicateNames={index.duplicateNames}
+            editionLabels={index.editionLabels}
             row={row}
             active={active}
             playing={playing}

@@ -57,6 +57,11 @@ Select several values within a group to include any of them. Search matches norm
 versions and loaders. Press Ctrl+F to focus it. Right-click a game or use its options menu to manage
 membership and cover art. The Settings page stores the theme, cover size and motion choice locally.
 
+For repeated titles the sidebar, library cards and game support picker identify the installation
+by platform. Copies from the same platform also show their installation IDs. Unknown sources use
+the ID alone. This distinction survives filtering, reading progress and layout changes. Open the
+game to see the full installation ID.
+
 The two built-in provider collections are visible before the first installation.
 
 - **Minecraft** offers **Accounts** and **Browse mods**. The **Add** menu in its header adds a registered
