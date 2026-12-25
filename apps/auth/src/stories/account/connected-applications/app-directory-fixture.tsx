@@ -1,3 +1,5 @@
+import { Listings } from './app-catalogue';
+import { useContext, useMemo } from 'react';
 import type { DirectoryApp } from '@rezics/auth-contract';
 import { AppDirectory } from '../../../app-directory-view';
 import type { DirectorySource } from '../../../app-directory';
@@ -42,11 +44,7 @@ export const apps = [
 ];
 
 type Scenario = 'listings' | 'filtered' | 'empty' | 'unavailable';
-const scenarios: Record<Scenario, DirectorySource> = {
-  listings: async (request) => ({
-    apps: 'appId' in request ? apps.filter((app) => app.app_id === request.appId) : apps,
-    next: null,
-  }),
+const scenarios: Record<Exclude<Scenario, 'listings'>, DirectorySource> = {
   filtered: async (request) =>
     'after' in request && request.after
       ? { apps, next: null }
@@ -56,9 +54,18 @@ const scenarios: Record<Scenario, DirectorySource> = {
 };
 
 export function DirectoryExample({ scenario, query = '' }: { scenario: Scenario; query?: string }) {
+  const published = useContext(Listings);
+  const source = useMemo<DirectorySource>(() => {
+    if (scenario !== 'listings') return scenarios[scenario] ?? scenarios.unavailable;
+    const directory = [...published, ...apps].sort((a, b) => a.app_id.localeCompare(b.app_id));
+    return async (request) => ({
+      apps: 'appId' in request ? directory.filter((app) => app.app_id === request.appId) : directory,
+      next: null,
+    });
+  }, [published, scenario]);
   return (
     <AuthShell>
-      <AppDirectory key={scenario} query={query} source={scenarios[scenario] ?? scenarios.unavailable} />
+      <AppDirectory key={scenario} query={query} source={source} />
     </AuthShell>
   );
 }

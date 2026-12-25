@@ -1,3 +1,5 @@
+import { Listings, Publish } from './app-catalogue';
+import type { DirectoryApp } from '@rezics/auth-contract';
 import type { Decorator } from '@storybook/react-vite';
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -63,6 +65,7 @@ export function AppJourney({
   accountId?: string;
   sharing?: SharingTransport;
 }) {
+  const [published, publish] = useState<DirectoryApp[]>([]);
   const transport = useMemo(() => sharing ?? exampleTransport('connected'), [sharing]);
   const mount = useRef<HTMLDivElement>(null);
   const [root] = useState(() => document.createElement('div'));
@@ -142,11 +145,15 @@ export function AppJourney({
     window.history.pushState({ ...window.history.state, [key]: position.current }, '');
   }
   return (
-    <div onClick={follow}>
-      <div ref={mount} />
-      {createPortal(children, root)}
-      {visits.map((v) => createPortal(v.content, v.node, v.path))}
-    </div>
+    <Publish value={publish}>
+      <Listings value={published}>
+        <div onClick={follow}>
+          <div ref={mount} />
+          {createPortal(children, root)}
+          {visits.map((v) => createPortal(v.content, v.node, v.path))}
+        </div>
+      </Listings>
+    </Publish>
   );
 }
 

@@ -1,4 +1,5 @@
-import { useMemo } from 'react';
+import { Publish, publicEntries } from './app-catalogue';
+import { useMemo, useContext } from 'react';
 import { type Client, type developerRequest } from '../../../developer-apps';
 import { DeveloperConsole } from '../../../developer-console';
 import { AuthShell } from '../../../frame';
@@ -68,6 +69,7 @@ const reviewed: Client[] = [
 const organization = { organization_id: '6a5b9812-eafa-44ba-91c4-7b8e95d971ab', handle: 'reader-studio' };
 type Scenario =
   | 'ready'
+  | 'listedPair'
   | 'empty'
   | 'signedOut'
   | 'lost'
@@ -77,10 +79,13 @@ type Scenario =
   | 'denied'
   | 'conflict';
 export function DeveloperExample({ scenario }: { scenario: Scenario }) {
+  const publish = useContext(Publish);
   const team = ['organization', 'verify', 'denied', 'conflict'].includes(scenario);
   const request = useMemo<typeof developerRequest>(() => {
     let version = 1;
     let apps = scenario === 'empty' ? [] : scenario === 'feedback' ? reviewed : clients;
+    if (scenario === 'listedPair')
+      apps = clients.map((item): Client => (item.platform === 'mobile' ? { ...item, status: 'published' } : item));
     return async (command) => {
       if (scenario === 'signedOut' || scenario === 'verify') return { kind: 'signedOut' };
       if (scenario === 'denied') return { kind: 'denied' };
@@ -120,6 +125,7 @@ export function DeveloperExample({ scenario }: { scenario: Scenario }) {
               },
         );
       }
+      publish(publicEntries(apps, team ? organization : null));
       if (scenario === 'lost' && command.action !== 'list') return { kind: 'unavailable' };
       const inventory = { account_id: 'story-account', apps };
       return {
@@ -127,7 +133,7 @@ export function DeveloperExample({ scenario }: { scenario: Scenario }) {
         inventory: team ? { ...inventory, organization, revision: String(version).padStart(43, '0') } : inventory,
       };
     };
-  }, [scenario, team]);
+  }, [scenario, team, publish]);
   return (
     <AuthShell>
       <DeveloperConsole request={request} organizationId={team ? organization.organization_id : undefined} />
