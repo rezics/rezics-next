@@ -66,7 +66,7 @@ async function chooseGlobalContext(page: Page): Promise<void> {
 }
 
 async function loadScope(page: Page): Promise<void> {
-  await page.getByLabel('Provider').fill(providerReviewSource);
+  await page.getByRole('button', { name: 'Open Library', exact: true }).click();
   await page.getByRole('button', { name: 'Show suggestions' }).click();
 }
 
@@ -318,7 +318,7 @@ nativeTest(
     await page.goto(`${current.stack.web}/en/imports/review`, { waitUntil: 'domcontentloaded' });
     await hydrate(page);
     await chooseGlobalContext(page);
-    await page.getByLabel(m.prq_source()).fill(providerReviewSource);
+    await page.getByRole('button', { name: 'Open Library', exact: true }).click();
     await chooseBrowserSelect(page.getByLabel(m.prq_status()), m.prq_accepted());
     await page.getByRole('button', { name: m.prq_load(), exact: true }).click();
     await page
@@ -366,7 +366,7 @@ nativeTest(
     await page.getByRole('alertdialog').waitFor({ state: 'visible' });
     await page.getByRole('alertdialog').getByRole('button', { name: m.provider_cancel() }).click();
     await page.getByRole('button', { name: m.search_filters() }).click();
-    await page.getByLabel(m.prq_source()).fill('bangumi');
+    await page.getByRole('button', { name: 'Bangumi', exact: true }).click();
     await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
     expect(await page.getByRole('button', { name: 'Confirm acceptance' }).count()).toBe(0);
 

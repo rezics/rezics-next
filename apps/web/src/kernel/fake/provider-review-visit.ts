@@ -1,9 +1,12 @@
+import { bookEditors } from './provider-review-context';
 import type { FakeRoute } from '../fake-modules';
 import accounts from '../recorded/accounts.json';
 import { candidateContext } from '../../features/catalogue/candidate-context';
 import { storyAccountId } from './identities';
 import { candidateFixture } from './subject-candidates';
 
+const editorial = bookEditors();
+const editorialPath = '/v1/contexts/' + editorial.id + '/lifecycle';
 export const providerReviewer = accounts.accounts[0]!.id;
 function recordedVisit(interrupt: boolean) {
   const native = candidateFixture();
@@ -40,6 +43,12 @@ const story: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const subject = '/v1/subjects/' + native.id;
   const publicRead = pathname === subject && !request.headers.has('authorization');
   if (!publicRead && request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
+  if (pathname === '/v1/contexts') {
+    const query = searchParams.get('query')?.toLowerCase() ?? '';
+    const matches = Object.values(editorial.labels).some((label) => label.toLowerCase().includes(query));
+    return { status: 200, contexts: matches ? [editorial] : [], next: null };
+  }
+  if (pathname === editorialPath) return { status: 200, context: editorial };
   if (pathname === '/v1/contexts/' + candidateContext + '/lifecycle') {
     return {
       status: 200,
@@ -93,6 +102,8 @@ const story: NonNullable<FakeRoute['story']> = async ({ request }) => {
 };
 
 export const routes: FakeRoute[] = [
+  { method: 'GET', path: '/v1/contexts', story },
+  { method: 'GET', path: editorialPath, story },
   { method: 'GET', path: '/v1/contexts/' + candidateContext + '/lifecycle', story },
   { method: 'GET', path: '/v1/review-candidates', story },
   { method: 'GET', path: /^\/v1\/subjects\/[0-9a-f-]+(?:\/candidates)?$/, story },

@@ -2,7 +2,7 @@ import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { ArrowUp, ChevronRight, SlidersHorizontal } from 'lucide-react';
+import { ArrowUp, Check, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import {
   ProviderReviewActions,
   providerOutcomeText,
@@ -44,14 +44,13 @@ import {
 import { ProviderContextChoiceField } from './provider-context-choice-view';
 import {
   providerSourceLabel,
+  providerChoices,
   unavailableProviderContexts,
   type ProviderContextChoice,
   type ProviderContextLookup,
   type ProviderContextSource,
 } from './provider-context-choice';
 import { providerAlwaysCurrent, useProviderVisit, type ProviderVisit } from './provider-visit';
-
-const providerChoices = ['bangumi', 'vndb', 'open-library', 'wikidata'];
 
 type QueueLoad = {
   visitId: string;
@@ -102,6 +101,7 @@ export function ProviderQueue({
         ? { id: initialReturn.scope.context, label: initialReturn.contextLabel }
         : null);
   const [source, setSource] = useState(startingScope?.source ?? '');
+  const [custom, setCustom] = useState(!!source && !providerChoices.has(source));
   const [choice, setChoice] = useState<ProviderContextChoice | null>(startingChoice);
   const [status, setStatus] = useState<QueueScope['status']>(startingScope?.status ?? 'pending');
   const [invalidSource, setInvalidSource] = useState(false);
@@ -171,7 +171,7 @@ export function ProviderQueue({
         id={id + '-filters'}
         ref={filters}
         hidden={!!load && (!openFilters || actionHeld)}
-        className="scroll-mt-24 border-b pb-4"
+        className="scroll-mt-24 pb-4"
         onSubmit={(event) => {
           event.preventDefault();
           if (
@@ -185,6 +185,7 @@ export function ProviderQueue({
             return;
           const scope = { source: source.trim(), context: choice?.id ?? '', status };
           if (!validQueueScope(scope)) {
+            filters.current?.querySelector<HTMLInputElement>('[data-code]')?.focus();
             setInvalidSource(!/^[a-z][a-z0-9_-]{0,31}$/.test(source.trim()));
             return;
           }
@@ -200,58 +201,100 @@ export function ProviderQueue({
         }}
       >
         <fieldset disabled={actionHeld} className="min-w-0">
-          {!load && <p className="mb-4 text-sm text-muted-foreground">{m.prq_intro()}</p>}
-          <FieldGroup
-            className={`grid min-w-0 items-start gap-x-4 gap-y-3 @min-[35rem]/queue:grid-cols-2 @min-[56rem]/queue:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1.75fr)] ${load ? '@min-[22rem]/queue:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]' : ''}`}
-          >
-            <Field data-invalid={invalidSource}>
-              <FieldLabel htmlFor={`${id}-source`}>{m.prq_source()}</FieldLabel>
-              <Input
-                id={`${id}-source`}
-                value={source}
-                list={`${id}-providers`}
-                maxLength={32}
-                required
-                autoComplete="off"
-                aria-invalid={invalidSource}
-                aria-describedby={`${id}-source-help`}
-                autoCapitalize="none"
-                spellCheck={false}
-                onChange={(event) => chooseSource(event.target.value)}
-              />
-              <datalist id={`${id}-providers`}>
-                {providerChoices.map((key) => (
-                  <option key={key} value={key}>
-                    {providerSourceLabel(key)}
-                  </option>
+          <FieldGroup className="grid min-w-0 items-start gap-5 @min-[44rem]/queue:grid-cols-2">
+            <Field className="min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <span id={id + '-providers'} className="text-sm font-medium">
+                  {m.prq_source()}
+                </span>
+                <Button
+                  type="button"
+                  className="ui-control-sm whitespace-normal px-0 text-end"
+                  variant="link"
+                  aria-expanded={custom}
+                  aria-controls={id + '-code'}
+                  onClick={() => {
+                    if (!visit.live() || renderedForm !== formVersion.current) return;
+                    setCustom(!custom);
+                    if (custom && !providerChoices.has(source)) chooseSource('');
+                    if (!custom)
+                      requestAnimationFrame(() => {
+                        const code = filters.current?.querySelector<HTMLInputElement>('[data-code]');
+                        code?.focus();
+                        code?.select();
+                      });
+                  }}
+                >
+                  {custom ? m.prq_cancel() : m.provider_scope_source_help()}
+                </Button>
+              </div>
+              <div role="group" aria-labelledby={id + '-providers'} className="grid grid-cols-2 gap-2">
+                {Array.from(providerChoices, ([key, label]) => (
+                  <Button
+                    type="button"
+                    key={key}
+                    data-provider
+                    aria-pressed={source === key}
+                    variant={source === key ? 'default' : 'outline'}
+                    className="ui-control w-full"
+                    onClick={() => {
+                      chooseSource(key);
+                      setCustom(false);
+                    }}
+                  >
+                    {source === key && <Check aria-hidden className="size-4" />}
+                    {label}
+                  </Button>
                 ))}
-              </datalist>
-              {!source && (
-                <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">
-                  {providerChoices.map((key) => (
-                    <Button
-                      key={key}
-                      type="button"
-                      variant="link"
-                      className="ui-control-sm px-0"
-                      onClick={(event) => {
-                        chooseSource(key);
-                        if (event.detail === 0) document.getElementById(id + '-source')?.focus();
-                      }}
-                    >
-                      {providerSourceLabel(key)}
-                    </Button>
-                  ))}
-                </div>
-              )}
-              <p
-                id={`${id}-source-help`}
-                role={invalidSource ? 'alert' : undefined}
-                className={load && !invalidSource ? 'sr-only' : 'text-sm text-muted-foreground'}
-              >
-                {invalidSource ? m.provider_scope_source_invalid() : m.provider_scope_source_help()}
-              </p>
+              </div>
+              <div id={id + '-code'} hidden={!custom}>
+                <FieldLabel className="sr-only" htmlFor={id + '-source'}>
+                  {m.prq_source()}
+                </FieldLabel>
+                <Input
+                  data-code
+                  id={id + '-source'}
+                  value={source}
+                  maxLength={32}
+                  autoComplete="off"
+                  aria-invalid={invalidSource}
+                  aria-describedby={invalidSource ? id + '-source-help' : undefined}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  onChange={(event) => chooseSource(event.target.value)}
+                />
+                {invalidSource && (
+                  <p role="alert" id={id + '-source-help'} className="mt-2 text-sm text-destructive">
+                    {m.provider_scope_source_invalid()}
+                  </p>
+                )}
+              </div>
             </Field>
+            <ProviderContextChoiceField
+              key={`${visit.id}:${choiceEpoch}`}
+              source={contexts}
+              locale={locale}
+              current={chooserCurrent}
+              selected={choice}
+              editing={changingContext}
+              onEditingChange={(editing) => {
+                if (!chooserCurrent()) return;
+                choiceVersion.current++;
+                setChangingContext(editing);
+              }}
+              initialLookup={lookup.current}
+              remember={(next) => {
+                if (chooserCurrent()) lookup.current = next;
+              }}
+              onChange={(next) => {
+                if (!chooserCurrent()) return;
+                choiceVersion.current++;
+                invalidate();
+                setChangingContext(false);
+                setChoice(next);
+                setChoiceDenied(false);
+              }}
+            />
             <Field>
               <FieldLabel htmlFor={`${id}-status`}>{m.prq_status()}</FieldLabel>
               <SharedSelect.Select
@@ -279,34 +322,9 @@ export function ProviderQueue({
                 </SharedSelect.SelectContent>
               </SharedSelect.Select>
             </Field>
-            <ProviderContextChoiceField
-              key={`${visit.id}:${choiceEpoch}`}
-              source={contexts}
-              locale={locale}
-              current={chooserCurrent}
-              selected={choice}
-              editing={changingContext}
-              onEditingChange={(editing) => {
-                if (!chooserCurrent()) return;
-                choiceVersion.current++;
-                setChangingContext(editing);
-              }}
-              initialLookup={lookup.current}
-              remember={(next) => {
-                if (chooserCurrent()) lookup.current = next;
-              }}
-              onChange={(next) => {
-                if (!chooserCurrent()) return;
-                choiceVersion.current++;
-                invalidate();
-                setChangingContext(false);
-                setChoice(next);
-                setChoiceDenied(false);
-              }}
-            />
-            <div className="col-span-full flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+            <div className="self-end">
               <Button
-                className="ui-control w-full sm:w-auto"
+                className="ui-control w-full"
                 type="submit"
                 disabled={!choice || changingContext || !source.trim()}
               >
@@ -343,7 +361,9 @@ export function ProviderQueue({
                 if (!openFilters)
                   requestAnimationFrame(() => {
                     if (!loadedCurrent() || !filters.current || filters.current.hidden) return;
-                    filters.current.querySelector('input')?.focus({ preventScroll: true });
+                    filters.current
+                      .querySelector<HTMLElement>(custom ? '[data-code]' : '[data-provider][aria-pressed=true]')
+                      ?.focus({ preventScroll: true });
                     filters.current.scrollIntoView({ block: 'start' });
                   });
               }}
