@@ -7,7 +7,7 @@ test('Zone create configure and public schemas retain one authored primary name 
   const configuration: ZoneConfiguration = {
     primaryLanguage: 'ja',
     labels: { ja: '本棚' },
-    pages: [{ route: '', document: { root: { props: {} }, content: [] } }],
+    pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: { root: { props: {} }, content: [] } }],
     scope: [],
   };
   const create = Compile(ZoneCreateInputSchema());

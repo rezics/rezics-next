@@ -14,7 +14,7 @@ afterAll(async () => {
 test('Zone resource point metadata and bounded owned keys retain native growth bounds', async () => {
   const input = createBody();
   input.configuration.scope = [];
-  input.configuration.pages = [{ route: '', document: page('Growth') }];
+  input.configuration.pages = [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Growth') }];
   const created = await f.call('owner', 'POST', '/v1/zones', input);
   expect(created.status, JSON.stringify(created.body)).toBe(201);
   const probe = created.body.zone as { id: string };

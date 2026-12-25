@@ -206,6 +206,7 @@ test.each([
     expect(books ? [route, 'other'] : [route]).toContain(requestedRoute!);
     return {
       zone,
+      route: requestedRoute,
       document: configured,
       bookContinuation: undefined,
       sources: { scopes: [], mounts: [collection], releaseDigest, revision },

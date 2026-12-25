@@ -95,7 +95,8 @@ export function publicDocument(row: ZoneHead, index: number): CompositionDocumen
       } else if (key === 'moreRoute' && typeof child === 'string' && child) {
         // Section links and the directory use the same canonical path as navigation.
         const target = disclosedPageIndex(row, child);
-        if (target >= 0) Reflect.set(value, key, row.configuration!.pages[target]!.route);
+        const route = target >= 0 ? row.configuration!.pages[target]!.route : undefined;
+        if (route) Reflect.set(value, key, route);
         else Reflect.deleteProperty(value, key);
       } else if (child !== null && typeof child === 'object') redact(child, path);
     }

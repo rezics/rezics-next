@@ -149,8 +149,12 @@ test('Zone pages use closed shared appearance and current viewer access', async 
   await f.available();
   const body = createBody();
   body.configuration.pages = [
-    { route: '', document: page('Home', { density: 'compact', radius: 'lg', surface: 'cards' }) },
-    { route: 'about', document: page('About', { density: 'comfortable' }) },
+    {
+      id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
+      route: '',
+      document: page('Home', { density: 'compact', radius: 'lg', surface: 'cards' }),
+    },
+    { id: 'e287dc9a-a4fe-48e7-92e4-d392a0d656a7', route: 'about', document: page('About', { density: 'comfortable' }) },
   ];
   const zone = await f.create(body);
   let revision = zone.revision;
@@ -228,6 +232,7 @@ test('Zone pages use closed shared appearance and current viewer access', async 
     },
     (c: typeof body.configuration) => {
       c.pages = Array.from({ length: 17 }, (_, i) => ({
+        id: crypto.randomUUID(),
         route: i ? `p${i.toString().padStart(2, '0')}` : '',
         document: page('x'),
       }));
@@ -304,8 +309,8 @@ test('Zone deletion restoration and least-data purge obey the owner window while
   const body = createBody();
   body.configuration.labels.en = 'Personal Zone title to erase';
   body.configuration.pages = [
-    { route: '', document: page('Personal payload to erase') },
-    { route: 'about', document: page('Unaffected text') },
+    { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Personal payload to erase') },
+    { id: '57a9faaa-bd15-4c21-858b-e598b36828e5', route: 'about', document: page('Unaffected text') },
   ];
   const zone = await f.create(body);
   const beforePurgeReceipts = await f.db.admin.query('SELECT response FROM core.receipt WHERE principal_id=$1', [
@@ -432,7 +437,9 @@ test('all Zone list envelopes accept 1 through 100 with default 20', async () =>
   await f.available();
   const body = createBody();
   body.configuration.scope = [];
-  body.configuration.pages = [{ route: '', document: page('List boundary') }];
+  body.configuration.pages = [
+    { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('List boundary') },
+  ];
   const zone = await f.create(body);
   for (let i = 0; i < 20; i++) await f.create(body);
   for (const endpoint of ['/v1/zones', `${path(zone.id)}/subjects`, `${path(zone.id)}/collections`]) {
@@ -461,7 +468,9 @@ test('all Zone list envelopes accept 1 through 100 with default 20', async () =>
 test('withheld public labels are partial and owner restoration never releases current withholding', async () => {
   await f.available();
   const body = createBody();
-  body.configuration.pages = [{ route: '', document: page('Covered original retained') }];
+  body.configuration.pages = [
+    { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Covered original retained') },
+  ];
   const zone = await f.create(body);
   let revision = await publish(zone.id, zone.revision);
   await f.grant(zone.id, 'operator', 'moderation:takedown');
@@ -497,8 +506,16 @@ test('early privacy purge retains taken-down payload until explicit legal order 
   const body = createBody();
   body.configuration.labels.en = 'Uncovered private label to purge';
   body.configuration.pages = [
-    { route: '', document: page('Covered evidence must survive privacy purge') },
-    { route: 'about', document: page('Uncovered private passage to purge') },
+    {
+      id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
+      route: '',
+      document: page('Covered evidence must survive privacy purge'),
+    },
+    {
+      id: 'f6a3fc2c-358c-462c-a378-1bedf51887aa',
+      route: 'about',
+      document: page('Uncovered private passage to purge'),
+    },
   ];
   const zone = await f.create(body);
   await f.grant(zone.id, 'operator', 'moderation:takedown');
@@ -558,7 +575,9 @@ test('terminal account confirmation starts private Zone cleanup immediately with
   try {
     await account.available();
     const body = createBody();
-    body.configuration.pages = [{ route: '', document: page('Private account payload') }];
+    body.configuration.pages = [
+      { id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: page('Private account payload') },
+    ];
     const active = await account.create(body);
     const deleted = await account.create(body);
     expect(

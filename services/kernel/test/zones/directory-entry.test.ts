@@ -9,6 +9,7 @@ import { Compile } from 'typebox/compile';
 import book from '../../../../packages/definitions/presentation/book/zone.json';
 import { ZoneDirectorySchema } from '../../src/zones/contract.ts';
 import { projectZoneDirectoryEntry } from '../../src/zones/directory-entry.ts';
+import { publicZonePage } from '../../src/zones/resource-projection.ts';
 import type { ZoneHead } from '../../src/zones/resource-head.ts';
 
 const text = (value: string): CompositionNode => ({ type: 'Text', props: { id: 'body', text: value } });
@@ -28,6 +29,7 @@ const configuration: NonNullable<ZoneHead['configuration']> = {
   introductions: { en: 'Close reading of short works.', 'zh-Hant': '短篇細讀。' },
   pages: [
     {
+      id: '9ba29021-f190-4f7f-8e75-1d03ff47234d',
       route: '',
       document: document(
         text('Arbitrary body words never leave the document'),
@@ -40,12 +42,24 @@ const configuration: NonNullable<ZoneHead['configuration']> = {
         section('shelf', 'Fourth eligible section'),
       ),
     },
-    { route: 'guide', document: document(text('A note')) },
-    { route: 'index', document: document(text('A guide to the collection')) },
-    { route: 'private-source', document: book.pages[0]!.document as CompositionDocument },
-    { route: 'room', document: document(text('A workshop')) },
-    { route: 'shelf', document: document(text('A shelf introduction')) },
-    { route: 'withdrawn', document: document(text('A withdrawn resource')) },
+    { id: '5421feb7-637f-4000-872f-8c3dfd552708', route: 'guide', document: document(text('A note')) },
+    {
+      id: '2363b4bd-46a7-4864-8eb2-6b8e5067aeaa',
+      route: 'index',
+      document: document(text('A guide to the collection')),
+    },
+    {
+      id: '4ea5f9f0-5ed4-4f1a-84f3-6ad5e5dc3394',
+      route: 'private-source',
+      document: book.pages[0]!.document as CompositionDocument,
+    },
+    { id: 'e9bb2cda-0bf8-4ada-98a5-fc4d145bfacc', route: 'room', document: document(text('A workshop')) },
+    { id: 'fcd4db45-afb8-45f5-8b57-0b8f2c2ba87e', route: 'shelf', document: document(text('A shelf introduction')) },
+    {
+      id: '76f4ff18-5bc5-4573-a75c-682aa6bb69da',
+      route: 'withdrawn',
+      document: document(text('A withdrawn resource')),
+    },
   ],
   scope: book.scope,
 };
@@ -82,6 +96,19 @@ test('the closed directory card excludes withheld, dynamic, duplicate and excess
   });
   expect(Compile(ZoneDirectorySchema()).Check({ zones: [row], next: null })).toBe(true);
   expect(validateZoneConfiguration(platformRegistry, configuration, { filters: new Set(book.scope) })).toEqual([]);
+});
+
+test('section links follow an alias to its primary route and a hidden alias leaves sibling paths open', () => {
+  const updated = structuredClone(configuration);
+  const guide = updated.pages[1]!;
+  guide.route = 'guide/start';
+  guide.aliases = ['guide', 'tips'];
+  const row = { ...head, configuration: updated };
+  expect(projectZoneDirectoryEntry(row)?.sections.some(({ route }) => route === 'guide/start')).toBe(true);
+  const hidden = { ...row, withholding: { '/pages/1/aliases/0': {} } } as ZoneHead;
+  expect(() => publicZonePage(hidden, { path: 'guide' })).toThrow();
+  expect(projectZoneDirectoryEntry(hidden)?.sections.some(({ route }) => route === 'guide/start')).toBe(false);
+  expect(publicZonePage(hidden, { path: 'tips' })).toEqual(publicZonePage(hidden, { id: guide.id }));
 });
 
 test('old configurations and withheld introduction maps still yield usable card metadata', () => {

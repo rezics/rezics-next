@@ -22,6 +22,11 @@ and Accounts key ring. Static documents with no planned reads take the original 
 Source-dependent and direct-subject reads first use current Zone authority and native
 `admitGroup('zone_sources')`; exposure grants no source permission.
 
+`resolveZonePage` looks up one exact path in the authorized current configuration. `zonePageById`
+uses the same projection in reverse. Both return the Zone-local page ID and primary route, or
+`null` for a hidden or missing page. The native page reader checks the requested path again
+before serving data. Navigation and continuation links use only primary routes.
+
 ## Callable composition
 
 `resource-reads.ts` returns an internal, withholding-filtered descriptor from the existing Zone head alongside
