@@ -6078,6 +6078,8 @@
   "library_public_records": "公开的资料库记录",
   "library_record_defaults": "新记录的默认可见性",
   "library_record_defaults_help": "为每项操作设置默认可见范围，每次都能单独更改。已有记录不受影响。",
+  "library_review_public_likes": "查看公开的喜欢记录",
+  "library_review_public_links": "查看公开的收藏链接",
   "library_record_like_default_help": "适用于之后的点赞记录。“喜欢”收藏集仍为私密。",
   "library_record_link_default_help": "适用于存到「收藏」或任何收藏集的链接。备注和保存位置仅自己可见。",
   "library_record_collection_default_help": "适用于自己新建的收藏集。私人副本仍为私人。",

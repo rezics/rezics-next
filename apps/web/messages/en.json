@@ -6078,6 +6078,8 @@
   "library_public_records": "Public Library activity",
   "library_record_defaults": "Visibility for new records",
   "library_record_defaults_help": "Choose a starting visibility for each action. You can change it each time. Existing records stay as they are.",
+  "library_review_public_likes": "Review public Likes",
+  "library_review_public_links": "Review public saved links",
   "library_record_like_default_help": "Applies to new Likes. Your Liked collection stays private.",
   "library_record_link_default_help": "Applies to links saved in Favorites or any collection. Notes and destinations stay private.",
   "library_record_collection_default_help": "For collections you create from scratch. Private copies stay private.",

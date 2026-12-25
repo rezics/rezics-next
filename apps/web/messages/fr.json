@@ -6078,6 +6078,8 @@
   "library_public_records": "Activité publique de la bibliothèque",
   "library_record_defaults": "Visibilité des nouvelles activités",
   "library_record_defaults_help": "Choisissez la visibilité par défaut de chaque action. Vous pouvez la modifier à chaque fois. Les éléments existants restent inchangés.",
+  "library_review_public_likes": "Voir mes mentions J’aime publiques",
+  "library_review_public_links": "Voir mes liens enregistrés publics",
   "library_record_like_default_help": "S’applique aux prochains « J’aime ». Votre collection « J’aime » reste privée.",
   "library_record_link_default_help": "Pour les liens enregistrés dans les favoris ou une collection. Les notes et la destination restent privées.",
   "library_record_collection_default_help": "Pour les collections créées de toutes pièces. Les copies privées restent privées.",

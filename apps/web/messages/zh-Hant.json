@@ -6078,6 +6078,8 @@
   "library_public_records": "公開的資料庫紀錄",
   "library_record_defaults": "新紀錄的預設可見度",
   "library_record_defaults_help": "設定每項操作的預設可見範圍，每次都能個別更改。既有紀錄不受影響。",
+  "library_review_public_likes": "查看公開的喜歡紀錄",
+  "library_review_public_links": "查看公開的收藏連結",
   "library_record_like_default_help": "適用於之後按喜歡的紀錄。「喜歡」收藏集仍為私人。",
   "library_record_link_default_help": "適用於存到「收藏」或任何收藏集的連結。備註和儲存位置只有自己看得到。",
   "library_record_collection_default_help": "適用於自行建立的收藏集。私人副本仍為私人。",

@@ -6078,6 +6078,8 @@
   "library_public_records": "公開されているライブラリの記録",
   "library_record_defaults": "新しい記録の公開範囲",
   "library_record_defaults_help": "操作ごとに既定の公開範囲を設定します。毎回変更でき、既存の記録には影響しません。",
+  "library_review_public_likes": "公開中の「いいね」を確認",
+  "library_review_public_links": "公開中の保存済みリンクを確認",
   "library_record_like_default_help": "今後の「いいね」に適用されます。「いいね」コレクションは非公開のままです。",
   "library_record_link_default_help": "お気に入りやコレクションに保存するリンクに適用されます。メモと保存先は自分だけに表示されます。",
   "library_record_collection_default_help": "新しく作成するコレクションに適用されます。非公開のコピーは非公開のままです。",

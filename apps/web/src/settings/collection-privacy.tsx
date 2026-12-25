@@ -112,7 +112,7 @@ function failureText(failure: CollectionPrivacyFailure | 'invalid' | undefined |
         : m.settings_privacy_unavailable();
 }
 
-type CollectionNavigation = {
+export type CollectionNavigation = {
   open: (event: MouseEvent<HTMLAnchorElement>, viewer: string) => void;
   restore: (region: HTMLElement, viewer: string) => void;
 };

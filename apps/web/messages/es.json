@@ -6078,6 +6078,8 @@
   "library_public_records": "Actividad pública de la biblioteca",
   "library_record_defaults": "Visibilidad de los registros nuevos",
   "library_record_defaults_help": "Elige la visibilidad inicial de cada acción. Puedes cambiarla cada vez. Los registros anteriores quedan igual.",
+  "library_review_public_likes": "Revisar los Me gusta públicos",
+  "library_review_public_links": "Revisar los enlaces públicos guardados",
   "library_record_like_default_help": "Se aplica a los próximos «Me gusta». Tu colección «Me gusta» seguirá siendo privada.",
   "library_record_link_default_help": "Se aplica a los enlaces guardados en Favoritos o en cualquier colección. Las notas y el destino son privados.",
   "library_record_collection_default_help": "Para las colecciones que creas desde cero. Las copias privadas siguen siendo privadas.",

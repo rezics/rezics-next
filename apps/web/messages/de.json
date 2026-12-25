@@ -6078,6 +6078,8 @@
   "library_public_records": "Öffentliche Bibliotheksaktivität",
   "library_record_defaults": "Sichtbarkeit neuer Einträge",
   "library_record_defaults_help": "Wähle die Sichtbarkeit für jede Aktion. Du kannst sie jedes Mal ändern. Bestehende Einträge bleiben unverändert.",
+  "library_review_public_likes": "Öffentliche „Gefällt mir“-Angaben prüfen",
+  "library_review_public_links": "Öffentlich gespeicherte Links prüfen",
   "library_record_like_default_help": "Gilt für neue Likes. Deine Sammlung „Gefällt mir“ bleibt privat.",
   "library_record_link_default_help": "Gilt für Links in Favoriten und Sammlungen. Notizen und Speicherort bleiben privat.",
   "library_record_collection_default_help": "Gilt für neu angelegte Sammlungen. Private Kopien bleiben privat.",

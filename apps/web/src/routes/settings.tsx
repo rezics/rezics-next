@@ -13,6 +13,8 @@ import { sessionQuery } from '../session';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { BoundCollectionPrivacySection, BoundShelfPreferencesCard } from '../settings/adapters/library-view.tsx';
+import { RecordReviewNavigation } from '../settings/record-defaults';
+import type { CollectionNavigation } from '../settings/collection-privacy';
 import { SettingsPageView } from '../settings/settings-page';
 import { settingsContent } from '../settings/adapters/presentation';
 import { m } from '../paraglide/messages.js';
@@ -55,39 +57,42 @@ function SettingsWorkspace({ current, children }: SettingsWorkspaceProps) {
   );
 }
 
-function RoutedCollectionPrivacy() {
+function usePrivacyNavigation(scope: 'settings-collections' | 'settings-records'): CollectionNavigation {
   const router = useRouter();
-  return (
-    <BoundCollectionPrivacySection
-      navigation={{
-        open(event, viewer) {
-          if (!rememberHistoryReturnFocus(router, 'settings-collections', event, viewer)) return;
-          event.preventDefault();
-          void router.navigate({ href: event.currentTarget.getAttribute('href')! });
-        },
-        restore(region, viewer) {
-          restoreHistoryReturnFocus(router, 'settings-collections', region, viewer);
-        },
-      }}
-    />
-  );
+  return {
+    open(event, viewer) {
+      if (!rememberHistoryReturnFocus(router, scope, event, viewer)) return;
+      event.preventDefault();
+      void router.navigate({ href: event.currentTarget.getAttribute('href')! });
+    },
+    restore(region, viewer) {
+      restoreHistoryReturnFocus(router, scope, region, viewer);
+    },
+  };
+}
+
+function RoutedCollectionPrivacy() {
+  return <BoundCollectionPrivacySection navigation={usePrivacyNavigation('settings-collections')} />;
 }
 
 function SettingsRoute() {
+  const review = usePrivacyNavigation('settings-records');
   const data = Route.useLoaderData();
   const { page, requestSession } = data;
   return (
     <NativeAccountsProvider PublishedProfile={PublishedProfile} profileHref={accountProfileHref}>
       <NativeVerificationProvider>
-        <SettingsPageView
-          Workspace={SettingsWorkspace}
-          page={page}
-          csrfToken={requestSession?.csrfToken ?? null}
-          requestSession={requestSession}
-          ShelfCard={BoundShelfPreferencesCard}
-          PrivacySection={RoutedCollectionPrivacy}
-          content={settingsContent}
-        />
+        <RecordReviewNavigation.Provider value={review}>
+          <SettingsPageView
+            Workspace={SettingsWorkspace}
+            page={page}
+            csrfToken={requestSession?.csrfToken ?? null}
+            requestSession={requestSession}
+            ShelfCard={BoundShelfPreferencesCard}
+            PrivacySection={RoutedCollectionPrivacy}
+            content={settingsContent}
+          />
+        </RecordReviewNavigation.Provider>
       </NativeVerificationProvider>
     </NativeAccountsProvider>
   );
