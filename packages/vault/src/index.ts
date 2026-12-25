@@ -347,12 +347,12 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
   function reconnect() {
     if (!api || (!store.state.ticket && !temporary)) return;
     detach();
-    const server = new Remote(api.server, api.device, api.token, host);
+    const server = new Remote(api.server, api.device, api.token, host, api.account);
     connection = server;
     failures = 0;
     void server.listen(() => {
       if (connection === server) schedule(75);
-    }, api.account);
+    });
     schedule(0);
   }
   function schedule(ms: number) {
