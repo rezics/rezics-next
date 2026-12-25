@@ -107,13 +107,9 @@ function PrivateFavoritesFixture({
           loading={false}
           updating={false}
           failed={failed}
-          hasPrevious={false}
-          hasNext={false}
           canUpdate={!readOnly}
           canRemove={!readOnly}
           onSort={setSort}
-          onPrevious={() => {}}
-          onNext={() => {}}
           onCommand={(command, onSuccess) => {
             if (command.kind === 'annotate' && failNext.current) {
               failNext.current = false;
@@ -216,9 +212,9 @@ export const HideUnavailableLink: Story = {
     await waitFor(() => expect(row().getByText(m.library_visibility_private())).toBeVisible());
     await expect(row().queryByRole('link')).toBeNull();
     await expect(row().queryByRole('button', { name: new RegExp(m.saved_manage_audience()) })).toBeNull();
-    await userEvent.click(page.getByRole('button', { name: m.favorites_next() }));
+    Array.from(canvasElement.querySelectorAll('[data-favorite-id]')).at(-1)?.scrollIntoView({ block: 'end' });
     await page.findByText('Read the translation aloud.');
-    await userEvent.click(page.getByRole('button', { name: m.favorites_previous() }));
+    await expect(page.queryByRole('button', { name: m.favorites_previous() })).toBeNull();
     await page.findByText(note);
     await expect(row().getByText(m.library_visibility_private())).toBeVisible();
   },
@@ -229,18 +225,18 @@ export const KeepPrivateFilter: Story = {
   tags: ['!dev', 'interaction'],
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    const name = [m.favorites_heading(), m.favorites_filter_page(), m.favorites_filter_note()].join(' · ');
+    const name = [m.favorites_heading(), m.favorites_filter_loaded(), m.favorites_filter_note()].join(' · ');
     const field = () => canvas.getByRole('searchbox', { name });
     const scope = () =>
-      canvas.getByRole('button', { name: m.header_search_remove_scope({ scope: m.favorites_filter_page() }) });
+      canvas.getByRole('button', { name: m.header_search_remove_scope({ scope: m.favorites_filter_loaded() }) });
     await canvas.findByText('Compare the earlier translation.');
     await userEvent.type(field(), 'translation{Enter}');
     await waitFor(() => expect(canvas.queryByText('Kokoro')).toBeNull());
     await expect(canvas.getByText('Compare the earlier translation.')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.favorites_next() }));
+    await expect(canvas.queryByRole('button', { name: m.favorites_next() })).toBeNull();
     await canvas.findByText('Read the translation aloud.');
     await expect(field()).toHaveValue('translation');
-    await expect(canvas.getByRole('button', { name: m.favorites_previous() })).toBeVisible();
+    await expect(canvas.getByText('Compare the earlier translation.')).toBeVisible();
     await userEvent.selectOptions(canvas.getByRole('combobox', { name: m.favorites_filter_kind() }), 'resource');
     await userEvent.click(
       within(canvas.getByText('Read the translation aloud.').closest('li')!).getByRole('button', {

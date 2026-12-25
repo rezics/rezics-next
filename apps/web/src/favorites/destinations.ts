@@ -31,14 +31,14 @@ type Destinations = {
   failed: boolean;
   retry: () => void;
   restart: () => void;
-  next?: () => void;
-  previous?: () => void;
+  next?: string;
+  append?: () => void;
 };
 type Visit = { reader: FavoritesReader; locale: string };
-type Page = { visit: Visit; cursors: string[] };
+type Page = { visit: Visit; cursors: string[]; earlier: Destinations['destinations'] };
 type Result = { page: Page; response: Awaited<ReturnType<typeof loadSaveDestinationPage>> };
 
-/** Only cursor history survives a page change. Closing the dialog retires the entire private read. */
+/** Keep reviewed list objects stable across appends. Closing or restarting retires every choice. */
 export function useSaveDestinations(reader: FavoritesReader | null, enabled: boolean): Destinations {
   const client = useQueryClient();
   const admission = useOperationAdmission('collection.list', undefined, true);
@@ -46,7 +46,7 @@ export function useSaveDestinations(reader: FavoritesReader | null, enabled: boo
   const currentReader = enabled && reader?.csrfToken && reader.current() ? reader : null;
   const active = admission === 'available' ? currentReader : null;
   const first = useMemo<Page | null>(
-    () => (active ? { visit: { reader: active, locale }, cursors: [] } : null),
+    () => (active ? { visit: { reader: active, locale }, cursors: [], earlier: [] } : null),
     [active, locale],
   );
   const [position, setPosition] = useState<Page | null>(null);
@@ -83,30 +83,34 @@ export function useSaveDestinations(reader: FavoritesReader | null, enabled: boo
 
   const response = result && result.page === page ? result.response : undefined;
   const loaded = response?.state === 'loaded' ? response : null;
-  function go(cursors: string[]) {
-    if (page?.visit.reader.current()) setPosition({ visit: page.visit, cursors });
+  function go(cursors: string[], earlier: Destinations['destinations'] = []) {
+    if (page?.visit.reader.current()) setPosition({ visit: page.visit, cursors, earlier });
   }
   const next = loaded?.next;
-  const destinations = useMemo(
-    () =>
-      loaded?.destinations.map(({ id, title, visibility }) => ({
-        id,
-        visibility,
-        title: title || m.library_archive_recovery_untitled(),
-      })) ?? [],
-    [loaded],
-  );
+  const repeated = !!next && !!page?.cursors.includes(next);
+  const destinations = useMemo(() => {
+    const earlier = page?.earlier ?? [];
+    if (!loaded) return earlier;
+    const seen = new Set(earlier.map((row) => row.id));
+    const rows = [...earlier];
+    for (const row of loaded.destinations) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      rows.push({ ...row, title: row.title || m.library_archive_recovery_untitled() });
+    }
+    return rows;
+  }, [page, loaded]);
   return {
     destinations,
     loading: page ? !response : !!currentReader && admission === 'unknown',
-    failed: (!!currentReader && admission === 'unavailable') || (!!response && !loaded),
+    failed: repeated || (!!currentReader && admission === 'unavailable') || (!!response && !loaded),
     restart: () => go([]),
     retry: () => {
       if (admission === 'unavailable' && currentReader?.current()) {
         void client.invalidateQueries({ queryKey: viewerExposureQuery(currentReader).queryKey });
-      } else go(response?.state === 'expired' ? [] : (page?.cursors ?? []));
+      } else if (response?.state === 'expired' || repeated) go([]);
+      else if (page) go(page.cursors, page.earlier);
     },
-    ...(page && next ? { next: () => go([...page.cursors, next]) } : {}),
-    ...(page?.cursors.length ? { previous: () => go(page.cursors.slice(0, -1)) } : {}),
+    ...(page && next && !repeated ? { next, append: () => go([...page.cursors, next], destinations) } : {}),
   };
 }

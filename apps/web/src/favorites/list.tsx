@@ -1,3 +1,4 @@
+import { useContinuousList } from '@rezics/ui/hooks/use-continuous-list';
 import { postAuthorName } from './post';
 import {
   useEffect,
@@ -59,14 +60,12 @@ export function FavoritesList({
   loading,
   updating,
   failed,
-  hasPrevious,
-  hasNext,
-  previousIsFirst,
+  fromCursor = false,
+  onFirst,
+  continuation,
   canUpdate,
   canRemove,
   onSort,
-  onPrevious,
-  onNext,
   onCommand,
 }: {
   canAdd?: boolean;
@@ -92,14 +91,12 @@ export function FavoritesList({
   loading: boolean;
   updating: boolean;
   failed: boolean;
-  hasPrevious: boolean;
-  hasNext: boolean;
-  previousIsFirst?: boolean;
+  fromCursor?: boolean;
+  onFirst?: () => void;
+  continuation?: { cursor: string; append: () => void; loading: boolean; failed: boolean } | undefined;
   canUpdate: boolean;
   canRemove: boolean;
   onSort: (sort: FavoriteSort) => void;
-  onPrevious: () => void;
-  onNext: () => void;
   onCommand: (command: FavoriteCommand, onSuccess?: () => void) => void;
 }) {
   const [attempt, setAttempt] = useState<string>();
@@ -119,11 +116,11 @@ export function FavoritesList({
   const fold = (value: string) => value.normalize().toLocaleLowerCase(getLocale());
   const needle = fold(filters.text.trim());
   const filtered = !!needle || filters.kind !== 'all';
-  const showControls = entries.length > 0 || hasPrevious || hasNext || filtered;
+  const showControls = entries.length > 0 || fromCursor || !!continuation || filtered;
   // Keep the scoped field mounted through edits and refreshes. A private query belongs only to this visit.
   const disabled = editing || updating || loading || !!recovery;
   const placeholder = m.favorites_filter_note();
-  const scopeLabel = m.favorites_filter_page();
+  const scopeLabel = m.favorites_filter_loaded();
   const label = [m.favorites_heading(), scopeLabel, placeholder].join(' · ');
   const inHeader = useRegisterHeaderSearchPreset(
     useMemo(
@@ -173,7 +170,7 @@ export function FavoritesList({
   const [selected, setSelected] = useState<string[]>([]);
   const progress = moves?.progress;
   const movable = (entry: FavoriteEntry) =>
-    !editing && canUpdate && sort === 'manual' && (hasPrevious || entry !== entries[0]);
+    !editing && canUpdate && sort === 'manual' && (fromCursor || entry !== entries[0]);
   const selectable = (entry: FavoriteEntry) => !!((linkVisit && entry.target) || (moves && movable(entry)));
   const canSelect = !editing && !progress && visible.some(selectable);
   const chosen = visible.filter((entry) => selected.includes(entry.id));
@@ -181,7 +178,18 @@ export function FavoritesList({
   useLayoutEffect(() => {
     setSelecting(false);
     setSelected((previous) => (previous.length ? [] : previous));
-  }, [linkVisit, moves?.visit, entries, filters, editing, updating]);
+  }, [linkVisit, moves?.visit, filters, editing, updating, loading]);
+  const region = useRef<HTMLDivElement>(null);
+  const edge = useRef<HTMLDivElement>(null);
+  useContinuousList({
+    region,
+    edge,
+    automatic: true,
+    enabled: !disabled && !continuation?.loading && !continuation?.failed,
+    next: continuation?.cursor,
+    onNext: continuation?.append,
+    rowAttribute: 'data-favorite-id',
+  });
   useLayoutEffect(() => {
     setActions(undefined);
   }, [filters, sort, selecting]);
@@ -269,7 +277,7 @@ export function FavoritesList({
     );
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
   return (
-    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4 pb-8 wrap-anywhere">
+    <div ref={region} className="mx-auto w-full min-w-0 max-w-3xl space-y-4 pb-8 wrap-anywhere">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <PageHeading ref={heading} tabIndex={-1}>
           {m.favorites_heading()}
@@ -305,7 +313,7 @@ export function FavoritesList({
       {detached}
       {showControls ? (
         <fieldset disabled={editing || updating || loading} className="min-w-0 space-y-2 text-sm">
-          <legend className={inHeader ? 'sr-only' : 'font-medium'}>{m.favorites_filter_page()}</legend>
+          <legend className={inHeader ? 'sr-only' : 'font-medium'}>{m.favorites_filter_loaded()}</legend>
           <div className="flex flex-wrap items-center gap-2">
             {!inHeader && (
               <div className="min-w-0 grow basis-full sm:basis-44">
@@ -382,7 +390,7 @@ export function FavoritesList({
             )}
             {filtered && !loading && visible.length > 0 && (
               <p role="status" className="text-muted-foreground">
-                {m.favorites_filter_count({ shown: visible.length, total: entries.length })}
+                {m.favorites_loaded_count({ shown: visible.length, total: entries.length })}
               </p>
             )}
           </div>
@@ -466,7 +474,7 @@ export function FavoritesList({
             <Skeleton aria-hidden="true" className="h-5 w-3/4 motion-reduce:animate-none" />
             <Skeleton aria-hidden="true" className="h-4 w-2/5 motion-reduce:animate-none" />
           </div>
-        ) : filtered || hasPrevious || hasNext ? (
+        ) : continuation ? null : filtered || fromCursor ? (
           <p role="status" className="border-t py-8 text-sm text-muted-foreground">
             {filtered ? m.favorites_filter_none() : m.favorites_page_empty()}
           </p>
@@ -533,38 +541,32 @@ export function FavoritesList({
           )}
         </div>
       )}
-      {hasPrevious || hasNext ? (
-        <div className="flex min-w-0 flex-wrap gap-2">
-          {hasPrevious && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                moving.current = true;
-                onPrevious();
-              }}
-              disabled={updating || loading || editing}
-              className={controlClass}
-            >
-              {previousIsFirst ? m.footprint_first() : m.favorites_previous()}
+      <div ref={edge} className="min-h-px">
+        {continuation?.failed ? (
+          <p role="alert">
+            {m.favorites_state_failed()}{' '}
+            <Button variant="link" disabled={disabled} onClick={continuation.append}>
+              {m.status_retry()}
             </Button>
-          )}
-          {hasNext && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                moving.current = true;
-                onNext();
-              }}
-              disabled={updating || loading || editing}
-              className={controlClass}
-            >
-              {m.favorites_next()}
-            </Button>
-          )}
-        </div>
-      ) : null}
+          </p>
+        ) : continuation?.loading ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.candidate_loading()}
+          </p>
+        ) : null}
+        {fromCursor && onFirst && (
+          <Button
+            variant="link"
+            disabled={disabled}
+            onClick={() => {
+              moving.current = true;
+              onFirst();
+            }}
+          >
+            {m.footprint_first()}
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -668,6 +670,7 @@ function FavoriteRow({
   const audience = audienceLabel(entry.audience);
   return (
     <li
+      data-favorite-id={entry.id}
       ref={rowRef}
       tabIndex={-1}
       className="min-w-0 scroll-mt-20 space-y-1.5 py-3"

@@ -8,6 +8,14 @@ let entries: Map<string, Bookmark> | undefined;
 const notes = new WeakMap<Bookmark, string | null>();
 
 let discussion: string | undefined;
+const readingLists = [
+  ...collections,
+  ...Array.from({ length: 22 }, (_, index) => ({
+    ...collections[index % 2]!,
+    id: '01a17a3b-6ef3-71cc-80d0-' + String(index + 1).padStart(12, '0'),
+    title: ['Book club', 'Translation notes', 'Reading seminar'][index % 3] + ' · ' + (2026 - Math.floor(index / 3)),
+  })),
+];
 const book = { id: subject.id, family: 'subject' };
 let page = book;
 export function prepareFavoriteChoices(threadId?: string, existing = false, resource = book) {
@@ -57,10 +65,12 @@ export const routes: FakeRoute[] = [
         query.get('curatorAccountId') !== storyAccountId()
       )
         return;
+      const rows = discussion ? readingLists : collections;
+      const start = query.get('cursor') === 'winter' ? 20 : 0;
       return {
         status: 200,
-        next: null,
-        collections: collections.map((row) => ({
+        next: rows.length > start + 20 ? 'winter' : null,
+        collections: rows.slice(start, start + 20).map((row) => ({
           ...row,
           membershipKind: 'curated',
           curatorAccountId: storyAccountId(),
@@ -116,7 +126,7 @@ export const routes: FakeRoute[] = [
     story: async ({ request, match }) => {
       if (!entries || !request.headers.has('authorization')) return;
       const key = request.headers.get('idempotency-key');
-      const list = collections.find((row) => row.id === match?.[1]);
+      const list = readingLists.find((row) => row.id === match?.[1]);
       const { target, expectedVisibility } = (await request.json()) as {
         target: { id: string; family: string };
         expectedVisibility: string;

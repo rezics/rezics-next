@@ -182,12 +182,12 @@ export const routes: FakeRoute[] = [
                 : null,
       }));
       if (query.get('sort') === 'oldest') entries.reverse();
-      const start = query.get('cursor') === 'later' ? 20 : 0;
+      const start = Number(query.get('cursor') ?? 0);
       return {
         status: 200,
         collectionId: '01a17a3a-20f5-72aa-9f14-f4cc56678184',
         entries: entries.slice(start, start + 20),
-        nextCursor: entries.length > start + 20 ? 'later' : null,
+        nextCursor: entries.length > start + 20 ? String(start + 20) : null,
       };
     },
   },
