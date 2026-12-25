@@ -182,7 +182,7 @@ export function SearchResultsRegion({
             {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
           />
         )}
-        <div className="flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-5 gap-y-1 sm:has-[details[open]]:basis-full sm:group-has-[nav]/tools:justify-end">
+        <div className="flex min-w-0 flex-auto flex-wrap items-center justify-between gap-x-2 gap-y-1 sm:gap-x-5 sm:has-[details[open]]:basis-full sm:has-[[data-search-link-preview]]:basis-full sm:group-has-[nav]/tools:justify-end">
           <NativeDisclosure
             data-search-order
             className="open:w-full"
@@ -210,11 +210,12 @@ export function SearchResultsRegion({
               {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
             />
           </NativeDisclosure>
+          {coverage && standalone && share}
           {coverage ? (
             <SearchCoverage
               actions={
                 <>
-                  {share}
+                  {!standalone && share}
                   {save}
                 </>
               }

@@ -89,7 +89,7 @@ test('complete executed preview visit keeps draft edits separate, copies and reo
   await mount(prepare, 'visit', 'en', false);
   expect(preparations).toBe(1);
   expect(host.textContent).toContain(m.search_share_executed({}, { locale: 'en' }));
-  const preview = host.querySelector('textarea')!;
+  const preview = host.querySelector('input')!;
   expect(preview.readOnly).toBe(true);
   expect(preview.value).toBe('https://site.test/en/search?' + share.parameters);
   expect(preview.value).not.toContain('private');
@@ -112,7 +112,7 @@ test('complete executed preview visit keeps draft edits separate, copies and reo
   expect(host.textContent).toContain(m.search_share_refused({}, { locale: 'en' }));
   expect(document.activeElement).toBe(button('Copy link'));
   await click('Select link');
-  const fallback = host.querySelector('textarea')!;
+  const fallback = host.querySelector('input')!;
   expect(document.activeElement).toBe(fallback);
   expect(fallback.value).toBe(copied);
   expect(fallback.selectionEnd).toBe(copied.length);
@@ -129,7 +129,7 @@ test('missing clipboard leaves the exact link selectable and retry retires a con
   await click('Copy link');
   expect(host.textContent).toContain(m.search_share_refused({}, { locale: 'en' }));
   await click('Select link');
-  const field = host.querySelector('textarea')!;
+  const field = host.querySelector('input')!;
   expect(document.activeElement).toBe(field);
   expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(
     'https://site.test/en/search?' + share.parameters,
@@ -137,7 +137,7 @@ test('missing clipboard leaves the exact link selectable and retry retires a con
   current = { ...share, parameters: share.parameters + '&cursor=private' };
   await click('Prepare again');
   expect(host.textContent).toContain(m.search_share_unavailable({}, { locale: 'en' }));
-  expect(host.querySelector('textarea')).toBeNull();
+  expect(host.querySelector('input')).toBeNull();
   expect(button('Copy link')).toBeUndefined();
   expect(button('Select link')).toBeUndefined();
 });
@@ -248,7 +248,7 @@ test('pending refusal and queued opening or closing never take unrelated focus',
   await click('Copy link');
   elsewhere.focus();
   await act(async () => writing.reject(new Error('refused')));
-  expect(host.querySelector('textarea')).not.toBeNull();
+  expect(host.querySelector('input')).not.toBeNull();
   expect(document.activeElement).toBe(elsewhere);
   await act(async () => button('Close preview').click());
   expect(document.activeElement).toBe(elsewhere);
@@ -274,7 +274,7 @@ test('native private, unsupported, oversized and unavailable advice remains dist
     await click(action);
     expect(host.textContent).toContain(explanation);
     expect(host.textContent).toContain('"complete text"');
-    expect(host.querySelector('textarea')).toBeNull();
+    expect(host.querySelector('input')).toBeNull();
     expect(button('Copy link')).toBeUndefined();
     await click('Prepare again');
     expect(host.textContent).toContain(explanation);

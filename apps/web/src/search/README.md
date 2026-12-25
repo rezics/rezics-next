@@ -515,11 +515,15 @@ link and restores its previous viewport position. For a linked fact, match the r
 destination together, even when the destination has its own result row. A missing or ambiguous match falls back to
 Results. Another interaction retires the handoff.
 
-Keep the first two applied filters beside the edit controls. Expand the remainder in place. Number duplicate
+Keep the first two applied filters beside the edit controls. When both a Subject family and a single exact kind
+are selected, keep one more filter visible so the distinction between those two types does not hide the facet.
+Expand the remainder in place. Number duplicate
 labels to match the exact operands in filter details. Show the current order above the rows. Expanding it
 reveals the order and rating selectors, help and Apply. A selected Realm rating basis opens this group
-so readiness and recovery remain visible. Search options holds the executed criteria, refresh, index status,
-sharing and an admitted dynamic collection action. Signed-out readers can sign in and return to that search.
+so readiness and recovery remain visible. Search options holds the executed criteria, refresh and index status.
+Standalone results put Search link beside the current order, even for searches the Library cannot represent.
+Keep the private save action with the applied filters when admitted. A link preview explains who can see the
+query and when a link is the available way to reuse it. Signed-out readers can sign in and return to that search.
 Keep any catch-up warning visible even while options are closed. Window navigation appears for continuation, history
 or recovery. A failed refresh can keep admitted rows beside a single recovery action. It never presents
 a failed read as an empty result.

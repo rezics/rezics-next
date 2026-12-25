@@ -1,3 +1,4 @@
+import { installActivityReturnFixture } from '../../account/profile/activity-return-fixture';
 import { useCallback, useRef } from 'react';
 import { pickText } from '@rezics/composition';
 import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
@@ -58,7 +59,7 @@ export const SignedOut: Story = {
     await expect(results.queryByRole('navigation', { name: m.search_window_navigation() })).toBeNull();
     await context.userEvent.click(about);
     await expect(within(details).getByRole('button', { name: m.search_context_refresh() })).toBeVisible();
-    await expect(within(details).getByRole('button', { name: m.search_share_action() })).toBeVisible();
+    await expect(results.getByRole('button', { name: m.rwsearchshare_url() })).toBeVisible();
     await expect(within(details).getByRole('status')).toHaveTextContent(m.search_context_unavailable());
     await context.userEvent.click(about);
   },
@@ -250,7 +251,7 @@ export const TopRated: Story = {
 };
 
 export const MixedCards: Story = {
-  render: () => <PageStory visitor="Signed Out" path="/search?q=Mira" />,
+  render: () => <PageStory visitor="Signed Out" path="/search?q=Mira" prepareFixture={installActivityReturnFixture} />,
   play: async (context) => {
     await pageReady(context);
     const results = await searchStoryResults(context.canvasElement);

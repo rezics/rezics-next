@@ -1,3 +1,4 @@
+import { Link2 } from 'lucide-react';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { languageDisplayName } from './language-display-name';
 import { SearchTextMeaning } from './search-text-meaning';
@@ -5,7 +6,7 @@ import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from
 import { useQueryClient } from '@tanstack/react-query';
 import { addressLease, browserObservation, type AddressLease } from '../session';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { Input } from '@rezics/ui/shadcn/input';
 import { locales } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { parseQueryShare, queryShareLink, shareUnavailable, type QueryShare } from './query-share';
@@ -13,6 +14,8 @@ import { parseQueryShare, queryShareLink, shareUnavailable, type QueryShare } fr
 type PreviewProps = {
   locale: string;
   changed: boolean;
+  toolbar?: boolean;
+  linkOnly?: boolean;
   prepare: (signal: AbortSignal) => Promise<QueryShare>;
 };
 
@@ -44,7 +47,7 @@ type Visit = {
   clipboard?: object | undefined;
 };
 
-function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reader: AddressLease }) {
+function ShareVisit({ locale, changed, prepare, reader, toolbar, linkOnly }: PreviewProps & { reader: AddressLease }) {
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState<Preview>();
   const { share, url, reason } = preview ?? {};
@@ -54,7 +57,7 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
   const alive = useRef(true);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const link = useRef<HTMLTextAreaElement>(null);
+  const link = useRef<HTMLInputElement>(null);
   const focus = useRef<{ owner: Visit; from: Element | null } | undefined>(undefined);
   const owns = (owner: Visit) => alive.current && visit.current === owner && reader.current();
   const retire = () => {
@@ -134,25 +137,34 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
   };
   const readerReady = reader.current();
   return (
-    <div className="min-w-0 space-y-3">
+    <div className={toolbar ? 'contents' : 'min-w-0 space-y-2'}>
       <Button
         ref={trigger}
         type="button"
-        variant="outline"
+        variant={toolbar ? 'ghost' : 'outline'}
+        className="ui-touch-target h-auto min-h-9 max-w-full gap-1 px-1.5 whitespace-normal"
         aria-expanded={open}
         disabled={!readerReady}
-        aria-disabled={!readerReady || pending || copy === 'pending'}
-        onClick={openVisit}
+        aria-disabled={!readerReady}
+        onClick={open ? close : openVisit}
       >
-        {m.search_share_action({}, options)}
+        {toolbar ? (
+          <>
+            <Link2 aria-hidden className="size-4" />
+            {m.rwsearchshare_url({}, options)}
+          </>
+        ) : (
+          m.search_share_action({}, options)
+        )}
       </Button>
       {open && (
         <div
+          data-search-link-preview
           ref={panel}
           role="region"
           aria-label={m.search_share_action({}, options)}
           tabIndex={-1}
-          className="max-h-[80dvh] min-w-0 space-y-3 overflow-auto rounded-xl bg-muted/40 p-4"
+          className="order-last max-h-[72dvh] min-w-0 w-full basis-full space-y-3 overflow-auto rounded-xl border bg-muted/40 p-4 text-sm wrap-anywhere"
           aria-busy={pending || copy === 'pending'}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
@@ -162,102 +174,112 @@ function ShareVisit({ locale, changed, prepare, reader }: PreviewProps & { reade
             }
           }}
         >
-          <p>{changed ? m.search_share_draft({}, options) : m.search_share_executed({}, options)}</p>
-          {pending && <p role="status">{m.search_share_loading({}, options)}</p>}
-          {share && (
-            <>
-              {share.document && (
-                <>
-                  <p className="whitespace-pre-wrap break-words">{share.document.text}</p>
-                  {share.document.syntax && <SearchTextMeaning query={share.document.text} locale={locale} />}
-                  <p>{share.document.languages.map((tag) => languageDisplayName(tag, locale)).join(' → ')}</p>
-                  {share.document.sort === 'rating' && <p>{m.search_sort_rating({}, options)}</p>}
-                  {share.document.sort === 'name' && <p>{m.character_person_sort_name({}, options)}</p>}
-                  {share.document.sort === 'relevance' && <p>{m.search_sort_relevance({}, options)}</p>}
-                  <ul>
-                    {share.selections.map((label, index) => (
-                      <li key={index} lang={label.language}>
-                        {label.value}
-                      </li>
-                    ))}
-                  </ul>
-                  {share.document.filter && (
-                    <NativeDisclosure label={m.search_context_technical_details({}, options)}>
-                      <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all">{share.document.filter}</pre>
-                    </NativeDisclosure>
-                  )}
-                </>
-              )}
-              {url ? (
-                <div className="min-w-0 space-y-2">
-                  {copy === 'refused' && <p role="status">{m.search_share_refused({}, options)}</p>}
-                  <label className="block space-y-1 text-sm font-medium">
-                    <span>{m.rwsearchshare_url({}, options)}</span>
-                    <Textarea
-                      ref={link}
-                      readOnly
-                      disabled={pending}
-                      dir="ltr"
-                      rows={3}
-                      className="max-h-36 resize-y break-all font-mono text-sm"
-                      value={url}
-                      onFocus={(event) => event.currentTarget.select()}
-                    />
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      disabled={pending}
-                      aria-disabled={copy === 'pending'}
-                      onClick={() => void copyLink()}
-                    >
-                      {m.search_share_copy({}, options)}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={pending}
-                      onClick={() => {
-                        const owner = visit.current;
-                        if (!owner || !owns(owner) || owner.preparation || owner.preview !== preview) return;
-                        link.current?.focus();
-                        link.current?.select();
-                      }}
-                    >
-                      {m.search_share_select({}, options)}
-                    </Button>
+          <div className="max-w-xl space-y-3">
+            {changed && <p>{m.search_share_draft({}, options)}</p>}
+
+            {pending && <p role="status">{m.search_share_loading({}, options)}</p>}
+            {share && (
+              <>
+                {url && share.document && (
+                  <>
+                    {share.document.text && (
+                      <p className="text-lg font-semibold whitespace-pre-wrap break-words">{share.document.text}</p>
+                    )}
+                    {share.document.syntax && <SearchTextMeaning query={share.document.text} locale={locale} />}
+                    <ul className="flex flex-wrap items-center gap-2">
+                      {share.selections.map((label, index) => (
+                        <li className="rounded-full border bg-background px-2 py-1" key={index} lang={label.language}>
+                          {label.value}
+                        </li>
+                      ))}
+                      <li>{share.document.languages.map((tag) => languageDisplayName(tag, locale)).join(' → ')}</li>
+                      {share.document.sort === 'rating' && <li>{m.search_sort_rating({}, options)}</li>}
+                      {share.document.sort === 'name' && <li>{m.character_person_sort_name({}, options)}</li>}
+                      {share.document.sort === 'relevance' && <li>{m.search_sort_relevance({}, options)}</li>}
+                    </ul>
+                    {share.document.filter && (
+                      <NativeDisclosure label={m.search_context_technical_details({}, options)}>
+                        <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-all">
+                          {share.document.filter}
+                        </pre>
+                      </NativeDisclosure>
+                    )}
+                  </>
+                )}
+                {url ? (
+                  <div className="min-w-0 space-y-2">
+                    {linkOnly && <p>{m.search_share_link_only({}, options)}</p>}
+                    <p className="text-muted-foreground">{m.search_share_executed({}, options)}</p>
+                    {copy === 'refused' && <p role="status">{m.search_share_refused({}, options)}</p>}
+                    <label className="block space-y-1 text-sm font-medium">
+                      <span>{m.rwsearchshare_url({}, options)}</span>
+                      <Input
+                        ref={link}
+                        readOnly
+                        disabled={pending}
+                        dir="ltr"
+                        className="font-mono text-sm"
+                        value={url}
+                        onFocus={(event) => event.currentTarget.select()}
+                      />
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        disabled={pending}
+                        aria-disabled={copy === 'pending'}
+                        onClick={() => void copyLink()}
+                      >
+                        {m.search_share_copy({}, options)}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={pending}
+                        onClick={() => {
+                          const owner = visit.current;
+                          if (!owner || !owns(owner) || owner.preparation || owner.preview !== preview) return;
+                          link.current?.focus();
+                          link.current?.select();
+                        }}
+                      >
+                        {m.search_share_select({}, options)}
+                      </Button>
+                    </div>
+                    {copy === 'pending' && <p role="status">{m.search_share_copying({}, options)}</p>}
+                    {copy === 'copied' && <p role="status">{m.search_share_copied({}, options)}</p>}
                   </div>
-                  {copy === 'pending' && <p role="status">{m.search_share_copying({}, options)}</p>}
-                  {copy === 'copied' && <p role="status">{m.search_share_copied({}, options)}</p>}
-                </div>
-              ) : (
-                <p role="status">
-                  {reason === 'oversized'
-                    ? m.search_share_oversized({}, options)
-                    : reason === 'private_context'
-                      ? m.search_share_private({}, options)
-                      : reason === 'unsupported'
-                        ? m.search_share_unsupported({}, options)
-                        : m.search_share_unavailable({}, options)}
-                </p>
+                ) : (
+                  <p role="status">
+                    {reason === 'oversized'
+                      ? m.search_share_oversized({}, options)
+                      : reason === 'private_context'
+                        ? m.search_share_private({}, options)
+                        : reason === 'unsupported'
+                          ? m.search_share_unsupported({}, options)
+                          : m.search_share_unavailable({}, options)}
+                  </p>
+                )}
+              </>
+            )}
+            <div className="flex flex-wrap gap-2">
+              {share && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={pending || copy === 'pending'}
+                  onClick={() => {
+                    if (visit.current) void prepareVisit(visit.current);
+                  }}
+                >
+                  {m.search_share_retry({}, options)}
+                </Button>
               )}
-            </>
-          )}
-          {share && (
-            <Button
-              type="button"
-              variant="outline"
-              disabled={pending || copy === 'pending'}
-              onClick={() => {
-                if (visit.current) void prepareVisit(visit.current);
-              }}
-            >
-              {m.search_share_retry({}, options)}
-            </Button>
-          )}
-          <Button type="button" variant="outline" onClick={close}>
-            {m.search_share_close({}, options)}
-          </Button>
+              <Button type="button" variant="outline" onClick={close}>
+                {m.search_share_close({}, options)}
+              </Button>
+            </div>
+          </div>
         </div>
       )}
     </div>
