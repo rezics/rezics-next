@@ -54,7 +54,8 @@ import { DevicePassageBookmarks } from './device-passage-bookmarks-panel';
 import { createPassageReopen, type PassageOrigin } from './passage-reopen';
 import { PassageDestination } from './passage-destination';
 import type { NativeHostedBookAdmissionSource } from './native-source';
-import type { BookChapterPage, BookPage } from './source';
+import { sameBookAddress, type BookChapterPage, type BookPage } from './source';
+import type { ChapterTurn } from './continuous-reading';
 import type { ReaderPassagePosition } from './checkpoint-position';
 import type { BookReaderFocus, BookReaderNavigation } from './reader-state';
 import type { HostedBookReaderProps } from './hosted-book-reader';
@@ -72,8 +73,47 @@ export { HostedBookReaderLink, HostedBookSubjectReaderLink } from './link';
 export type { HostedBookSearch } from './address';
 export type { HostedBookVisit } from './visit';
 
-/** Route-owned public outline rows and coordinates survive chapter movement; bodies never enter this visit. */
+/** A single in-flight scroll crossing. No body in search, history, router data or retained outline. */
+function chapterCrossing() {
+  let pending: { scope: string; turn: ChapterTurn; href: string; loading: boolean } | undefined;
+  const clear = () => {
+    pending = undefined;
+  };
+  return {
+    clear,
+    async replace(scope: string, turn: ChapterTurn, href: string, navigate: (href: string) => Promise<void>) {
+      const own = { scope, turn, href, loading: false };
+      pending = own;
+      try {
+        await navigate(href);
+      } finally {
+        // The Router may resolve just before React commits the arriving route.
+        requestAnimationFrame(() => {
+          if (pending === own) clear();
+        });
+      }
+    },
+    observe(href: string) {
+      if (!pending) return;
+      if (pending.loading || pending.href !== href) clear();
+      else pending.loading = true;
+    },
+    arrive(scope: string | null, visit: HostedBookVisit) {
+      if (
+        !pending?.loading ||
+        pending.scope !== scope ||
+        visit.state !== 'ready' ||
+        !sameBookAddress(visit.address, pending.turn.page.address)
+      )
+        return;
+      return pending.turn;
+    },
+  };
+}
+
+/** Only public outline rows and coordinates survive chapter movement. */
 export function createHostedBookNavigation(historyKey?: () => string | undefined) {
+  const crossing = chapterCrossing();
   const contents = createBookContentsNavigation();
   const catalogues = createBookCatalogueNavigation();
   const passage = createPassageReopen();
@@ -108,6 +148,7 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
   };
   return {
     contents,
+    crossing,
     catalogues,
     passage,
     stageOpening(href: string, origin: OpeningOrigin) {
@@ -142,6 +183,7 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
       }
     },
     retireReading() {
+      crossing.clear();
       passage.cancel();
       contents.retire();
       scope = null;
@@ -149,6 +191,7 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
       pendingChooserOpen = false;
     },
     retire() {
+      crossing.clear();
       opening = undefined;
       passage.cancel();
       contents.retire();
@@ -215,6 +258,7 @@ export function hostedBookNavigationForRouter(
   });
   if (typeof window !== 'undefined') window.addEventListener('pagehide', navigation.retire);
   const stopRoute = router.subscribe('onBeforeLoad', ({ toLocation }) => {
+    navigation.crossing.observe(toLocation.publicHref);
     navigation.observeOpening(toLocation.publicHref);
     if (toLocation.publicHref) navigation.passage.observe(toLocation.publicHref, toLocation.state.__TSR_key);
     if (toLocation.pathname === path) return;
@@ -240,6 +284,7 @@ export type HostedBookVisitViewProps = {
   chapterDownloads?: ReactNode;
   locale: Locale;
   navigate: (href: string) => void;
+  replaceChapter?: (href: string) => Promise<void>;
   reload: () => void;
   navigation?: HostedBookNavigation;
   location?: { catalogueId: string; search: HostedBookSearch };
@@ -314,6 +359,7 @@ export function HostedBookVisitView({
   responseVersion,
   locale,
   navigate,
+  replaceChapter,
   reload,
   navigation,
   location,
@@ -344,6 +390,11 @@ export function HostedBookVisitView({
     ]);
   };
   const readingScope = scopeForPublication(false);
+  const staged = useRef<ChapterTurn | undefined>(undefined);
+  const arrival = useMemo(() => coordinates.crossing.arrive(readingScope, visit), [coordinates, readingScope, visit]);
+  useLayoutEffect(() => {
+    if (arrival) coordinates.crossing.clear();
+  }, [coordinates, arrival]);
   // Only the observed head can receive keyboard focus across a release change.
   const headScope = scopeForPublication(true) ?? undefined;
   const preference = visit.state === 'ready' ? visit.address.languagePreference : undefined;
@@ -430,9 +481,13 @@ export function HostedBookVisitView({
         ),
         catalogueReturn,
       );
-      navigate(href);
+      const turn = staged.current;
+      staged.current = undefined;
+      if (turn && replaceChapter && readingScope && sameBookAddress(address, turn.page.address))
+        void coordinates.crossing.replace(readingScope, turn, href, replaceChapter);
+      else navigate(href);
     },
-    [locale, navigate, visit, coordinates, catalogueReturn, workReturn, headScope],
+    [locale, navigate, visit, coordinates, catalogueReturn, workReturn, headScope, replaceChapter, readingScope],
   );
   const focusOnRead = coordinates.focusOnRead(readingScope ?? undefined);
   const reread = (focus: BookReaderFocus = null) => {
@@ -871,6 +926,14 @@ export function HostedBookVisitView({
           )
         }
         onNavigate={open}
+        {...(replaceChapter
+          ? {
+              stageTurn: (turn: ChapterTurn) => {
+                staged.current = turn;
+              },
+            }
+          : {})}
+        {...(arrival ? { arrival } : {})}
         onReload={reread}
         contentsNavigation={coordinates.contents}
         prepareContentsScope={prepareContentsScope}

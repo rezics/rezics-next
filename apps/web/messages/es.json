@@ -1490,6 +1490,7 @@
   "book_reader_return_chapter": "Volver al capítulo seleccionado",
   "book_reader_root": "Todo el contenido",
   "book_reader_selected": "Capítulo seleccionado",
+  "book_reader_scroll_next": "Desplázate al siguiente capítulo",
   "book_reader_selection_unavailable": "El capítulo seleccionado no está disponible en este momento.",
   "book_reader_source_post": "Publicación original",
   "book_reader_step_unavailable": "No disponible",

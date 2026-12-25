@@ -1490,6 +1490,7 @@
   "book_reader_return_chapter": "Revenir au chapitre sélectionné",
   "book_reader_root": "Tout le sommaire",
   "book_reader_selected": "Chapitre sélectionné",
+  "book_reader_scroll_next": "Défiler vers le chapitre suivant",
   "book_reader_selection_unavailable": "Le chapitre sélectionné est actuellement indisponible.",
   "book_reader_source_post": "Publication d’origine",
   "book_reader_step_unavailable": "Indisponible",

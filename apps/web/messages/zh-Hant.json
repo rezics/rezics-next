@@ -1490,6 +1490,7 @@
   "book_reader_return_chapter": "返回所選章節",
   "book_reader_root": "完整目錄",
   "book_reader_selected": "已選章節",
+  "book_reader_scroll_next": "往下捲動，閱讀下一章",
   "book_reader_selection_unavailable": "所選章節目前無法使用。",
   "book_reader_source_post": "原始貼文",
   "book_reader_step_unavailable": "目前無法開啟",
