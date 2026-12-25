@@ -1,4 +1,6 @@
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import type { CopyItem } from './copies-read';
+import { HoldingDetails } from './loan-holding';
 import { displayLibraryTitle } from './title';
 import { subjectOf } from './reads';
 import { SubjectCover, rowRatio } from './subject-row';
@@ -61,6 +63,58 @@ export function LoanReferences({ loan, id }: { loan: Loan; id?: string | undefin
           {loan.id}
         </bdi>
       </p>
+    </div>
+  );
+}
+
+function CopyReference({ copyId, children }: { copyId: string; children: ReactNode }) {
+  return (
+    <NativeDisclosure
+      className="text-xs text-muted-foreground"
+      label={
+        <>
+          {m.library_loans_copy_id()}{' '}
+          <bdi dir="ltr" className="font-mono">
+            …{copyId.slice(-6)}
+          </bdi>
+        </>
+      }
+    >
+      {children}
+    </NativeDisclosure>
+  );
+}
+
+/** Use only the admitted copy. The full references stay available beneath its physical details. */
+export function SelectedCopyIdentity({ copy, loan, id }: { copy: CopyItem; loan?: Loan; id: string }) {
+  const subject = copy.subject;
+  const title = subject ? displayLibraryTitle(subject.label, getLocale()) : null;
+  return (
+    <div id={id} className="flex min-w-0 items-start gap-3 [overflow-wrap:anywhere]">
+      {subject && (
+        <div className="w-16 shrink-0 sm:w-20">
+          <SubjectCover subject={subject} ratio={rowRatio([subject])} size="fill" />
+        </div>
+      )}
+      <div className="min-w-0 flex-1 space-y-1">
+        <p className="font-semibold leading-snug sm:text-lg">
+          <bdi lang={title?.lang ?? undefined}>{title?.text ?? m.library_subject_unavailable()}</bdi>
+        </p>
+        <HoldingDetails holding={copy} />
+        <CopyReference copyId={copy.id}>
+          {loan ? (
+            <LoanReferences loan={loan} />
+          ) : (
+            <p>
+              {m.library_loans_copy_id()}{' '}
+              <bdi dir="ltr" className="font-mono">
+                {copy.id}
+              </bdi>{' '}
+              · {m.library_loans_copy_revision()} {copy.revision}
+            </p>
+          )}
+        </CopyReference>
+      </div>
     </div>
   );
 }
@@ -163,19 +217,9 @@ export function LoanIdentity({
           </div>
         )}
         {target ? (
-          <NativeDisclosure
-            className="text-xs text-muted-foreground"
-            label={
-              <>
-                {m.library_loans_copy_id()}{' '}
-                <bdi dir="ltr" className="font-mono">
-                  …{item.loan.copyId.slice(-6)}
-                </bdi>
-              </>
-            }
-          >
+          <CopyReference copyId={item.loan.copyId}>
             <LoanReferences id={receiptId} loan={item.loan} />
-          </NativeDisclosure>
+          </CopyReference>
         ) : (
           <LoanReferences id={receiptId} loan={item.loan} />
         )}

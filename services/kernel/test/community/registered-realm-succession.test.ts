@@ -14,9 +14,11 @@ afterAll(async () => {
 
 // Every erasure below enters through real Auth deletion and the normally registered worker.
 // Reads observe native decisions; no test invokes the ownership adapter or assigns an orphan episode.
-test('registered erasure orphans at the original root and leaves an ordinary member Realm owned', async () => {
+test('a direct member cannot succeed a never-joined owner and ordinary membership erases separately', async () => {
   const owned = await f.realm();
   const unrelated = await f.realm();
+  await f.grantRole(owned, unrelated.owner.account, 'community.realm.member');
+  expect((await f.state(owned)).locators).toEqual([]);
   await f.member(unrelated, owned.owner.account);
   const release = await f.fault(owned, 'unlink');
   let erased: { at: string };
@@ -45,6 +47,7 @@ test('registered erasure orphans at the original root and leaves an ordinary mem
   });
   expect(orphan.decisions).toHaveLength(1);
   expect(orphan.decisions[0]).toMatchObject({ source_at: erased.at, decision_state: 'orphaned' });
+  expect(orphan.owners).toEqual([]);
   expect(orphan.locators).toEqual([]);
   const memberOnly = await f.state(unrelated, owned.owner.account.id);
   expect(memberOnly.continuity.ownership_state).toBe('owned');
@@ -56,8 +59,7 @@ test('registered erasure orphans at the original root and leaves an ordinary mem
 test('pending retains its locator across restart; lost unlink reply replays the same selected operation', async () => {
   const selected = await f.realm();
   const successor = await f.person();
-  await f.member(selected, successor.account);
-  await f.moderator(selected, successor.account);
+  await f.grantRole(selected, successor.account, 'community.realm.moderator');
   await f.suspend(successor.account, true);
   const erased = await f.erase(selected.owner);
   const pending = await f.until(

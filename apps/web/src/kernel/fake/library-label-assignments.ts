@@ -148,7 +148,8 @@ function labelShelf(labelIdValue: string, request: Request): KernelRecording | u
   const sparse = mode === 'sparse';
   const pageSize = sparse ? (offset === 0 ? 1 : 2) : Math.min(Math.max(0, size - offset), 100);
   const limit = Math.max(1, Math.min(100, Number(url.searchParams.get('limit') ?? 100)));
-  const works = mode === 'classic' ? [classicSummary(classicBook('dream-of-the-red-chamber').id), prince.summary] : [];
+  const novel = mode === 'classic' ? classicBook('dream-of-the-red-chamber') : undefined;
+  const works = novel ? [classicSummary(novel.id), prince.summary] : [];
   const rows = Array.from({ length: Math.min(pageSize, limit) }, (_, pageIndex) => {
     const index = offset + pageIndex;
     const classic = works[index];
@@ -159,6 +160,14 @@ function labelShelf(labelIdValue: string, request: Request): KernelRecording | u
       labelId: labelIdValue,
       subjectId: rowSubjectId,
       revision: 1,
+      ...(novel && classic?.id === novel.id
+        ? {
+            facts: {
+              'schema:author': [{ kind: 'item', id: novel.author.id, labels: novel.author.label }],
+              'schema:datePublished': [{ kind: 'time', year: novel.year }],
+            },
+          }
+        : {}),
       subject:
         classic ??
         (tombstone

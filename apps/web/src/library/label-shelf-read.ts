@@ -1,3 +1,4 @@
+import { pickText } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../session/reading-policy';
 import type { SessionEnv } from '../session/client';
@@ -12,12 +13,7 @@ import { requestLocale } from '../kernel/client';
 import { libraryStateLabel } from './profiles';
 import { m } from '../paraglide/messages.js';
 
-import {
-  prepareShelfWorkContext,
-  suppliedShelfFacts,
-  type ShelfWorkContext,
-  type ShelfEntryIdentity,
-} from './shelf-work-context/context';
+import { prepareShelfWorkContext, type ShelfWorkContext, type ShelfEntryIdentity } from './shelf-work-context/context';
 
 export type LabelShelfEntry = {
   entryIdentity?: ShelfEntryIdentity | null;
@@ -140,7 +136,7 @@ async function readLabelShelfPage(
           limit: input.limit,
           ...(input.cursor ? { cursor: input.cursor } : {}),
         },
-        headers: { authorization },
+        headers: { authorization, 'accept-language': provenance.locale },
       });
     } catch (error) {
       if (input.cursor && error instanceof Error && error.name === 'StaleCursorError')
@@ -170,6 +166,10 @@ async function readLabelShelfPage(
         if (!('subject' in row) || !('libraryEntry' in row))
           throw new Error('FULL label shelf omitted its subject or entry');
         const subject = subjectOf(row.subject);
+        if (subject && release) {
+          const type = pickText(release.types[subject.type]?.labels ?? {}, locale);
+          if (type.text) subject.typeLabel = type.text;
+        }
         const entry = row.libraryEntry;
         const state = entry?.state;
         const stateLabel =
@@ -194,11 +194,7 @@ async function readLabelShelfPage(
           revision: row.revision,
           subject,
           entryIdentity,
-          workContext: prepareShelfWorkContext(
-            { ...row, subject, entryIdentity, facts: suppliedShelfFacts(row) },
-            release,
-            locale,
-          ),
+          workContext: prepareShelfWorkContext({ ...row, subject, entryIdentity }, release, locale),
           ...(state ? { state } : {}),
           ...(stateLabel ? { stateLabel } : {}),
           ...(progress ? { activeProgressSession: progress } : {}),

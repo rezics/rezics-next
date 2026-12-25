@@ -60,7 +60,7 @@ const loanSearch = new URLSearchParams({
 const edition = { id: id(10), type: 'Book', types: ['Book'], label: 'Shared edition', cover: null };
 const exampleItem = illustrativeLoanPage('open').items[0]!;
 const loanItem = {
-  copy: { ...exampleItem.copy, id: selected },
+  copy: { ...exampleItem.copy, id: selected, revision: 7 },
   loan: { ...exampleItem.loan, id: id(30), copyId: selected },
 };
 
@@ -390,14 +390,14 @@ test('the Edition inventory opens the chosen holding and its current exact Loan'
     page.readOpenLoan.mockResolvedValue({
       sessionSubject: 'A',
       copyId: selected,
-      requestedCursor: null,
-      page: { ...illustrativeLoanPage('open'), signedIn: true, requestedCursor: null },
+      boundary: illustrativeLoanPage('open').boundary,
       item: loanItem,
-      outcome: { kind: 'found', item: loanItem },
     });
     await page.click(page.button(m.library_copy_edit()));
     expect(page.readOpenLoan.mock.calls.map(([call]) => call.data)).toEqual([{ copyId: selected }]);
-    const loanLink = [...document.querySelectorAll('a')].find(
+    const editor = document.querySelector('[role="dialog"]')!;
+    await page.click(page.button(m.library_loans_inspect(), editor));
+    const loanLink = [...editor.querySelectorAll('a')].find(
       (link) => link.textContent?.trim() === m.library_loan_exact_heading(),
     );
     expect(loanLink && new URL(loanLink.href).pathname).toBe(`/library/loans/${loanItem.loan.id}`);
@@ -420,10 +420,8 @@ test('direct review keeps the exact holding and the original loan command across
     page.readOpenLoan.mockResolvedValue({
       sessionSubject: 'A',
       copyId: selected,
-      requestedCursor: null,
-      page: { ...illustrativeLoanPage('open'), signedIn: true, requestedCursor: null },
+      boundary: illustrativeLoanPage('open').boundary,
       item: loanItem,
-      outcome: { kind: 'found', item: loanItem },
     });
     const review = page.button(m.library_loans_inspect())!;
     await page.click(review);
@@ -476,10 +474,8 @@ test('review withholds a valid loan from a different owner or holding', async ()
       page.readOpenLoan.mockResolvedValue({
         sessionSubject: mismatch === 'viewer' ? 'B' : 'A',
         copyId: selected,
-        requestedCursor: null,
-        page: { ...illustrativeLoanPage('open'), signedIn: true, requestedCursor: null },
+        boundary: illustrativeLoanPage('open').boundary,
         item,
-        outcome: { kind: 'found', item },
       });
       await page.click(page.button(m.library_loans_inspect()));
       expect(page.host.textContent).toContain(m.library_loans_unavailable());

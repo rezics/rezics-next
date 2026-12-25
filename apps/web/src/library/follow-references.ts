@@ -1,5 +1,5 @@
 /** Only private pages carry edge IDs. Give matching names distinct, stable references within the window. */
-export function followReferences(rows: { id: string | undefined; name: string }[]) {
+export function followReferences(rows: { id: string | undefined; name: string; unavailable?: boolean }[]) {
   const names = rows.map(({ name }) => name.normalize('NFKC').trim().replace(/\s+/gu, ' ').toLowerCase());
   const counts = new Map<string, number>();
   const endings = new Set<string>();
@@ -12,8 +12,8 @@ export function followReferences(rows: { id: string | undefined; name: string }[
     if (endings.has(end)) repeated.add(end);
     endings.add(end);
   });
-  return rows.map(({ id }, index) => {
-    if (!id || (counts.get(names[index]!) ?? 0) < 2) return '';
+  return rows.map(({ id, unavailable }, index) => {
+    if (!id || (!unavailable && (counts.get(names[index]!) ?? 0) < 2)) return '';
     const end = id.slice(-6);
     return repeated.has(end) ? id : '…' + end;
   });

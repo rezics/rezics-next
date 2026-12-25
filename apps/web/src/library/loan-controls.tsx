@@ -10,10 +10,15 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import type { CopyItem } from './copies-read';
 import { useLoanHolding } from './loan-holding';
-import { LoanFacts, LoanReferences, LoanIdentity, type LoanItem, loanFailure } from './loan-reading';
+import {
+  LoanFacts,
+  LoanReferences,
+  LoanIdentity,
+  SelectedCopyIdentity,
+  type LoanItem,
+  loanFailure,
+} from './loan-reading';
 import { loanVoidCopy } from './loans-void-copy';
-
-export type LoanCopyOperand = { id: string; revision: number };
 
 // The picker includes its minimum. Only an undated loan may use the start day itself.
 function firstExtensionDay(loan: Loan) {
@@ -41,7 +46,7 @@ export function LoanControls({
 }: {
   inspectedCopy?: CopyItem;
   item?: LoanItem;
-  copy?: LoanCopyOperand;
+  copy?: CopyItem;
   today: string | null;
   originating: LoansOrigin;
   disabled?: boolean;
@@ -125,7 +130,7 @@ export function LoanControls({
     if (operation) {
       const heading = formHeading.current;
       heading?.focus();
-      if (operation === 'return') heading?.closest('form')?.scrollIntoView({ block: 'nearest' });
+      heading?.closest('form')?.scrollIntoView({ block: operation === 'create' ? 'start' : 'nearest' });
     } else trigger.current?.focus();
   }, [operation]);
   useLayoutEffect(() => {
@@ -194,6 +199,8 @@ export function LoanControls({
           <LoanIdentity item={item} confirmation receiptId={`${id}-receipt-ids`}>
             {holding}
           </LoanIdentity>
+        ) : copy && state.intent.operation === 'create' && copy.id === state.result.loan.copyId ? (
+          <SelectedCopyIdentity copy={copy} loan={state.result.loan} id={`${id}-receipt-ids`} />
         ) : (
           <LoanReferences id={`${id}-receipt-ids`} loan={state.result.loan} />
         )}
@@ -214,7 +221,7 @@ export function LoanControls({
 
   return (
     <div ref={controls} className="min-w-0 space-y-4">
-      {!operation && holding}
+      {!operation && (!inspectedCopy || typeof detail === 'string') && holding}
       <div hidden={!!operation} className="space-y-3">
         <div className="flex flex-wrap gap-3">
           {copy && !loan ? (
@@ -389,7 +396,7 @@ export function LoanControls({
           <h4
             ref={formHeading}
             tabIndex={-1}
-            aria-describedby={loan ? `${id}-command-ids` : undefined}
+            aria-describedby={loan || copy ? `${id}-command-ids` : undefined}
             className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {label}
@@ -409,10 +416,7 @@ export function LoanControls({
           ) : null}
           {operation === 'create' && copy ? (
             <>
-              <p className="text-sm [overflow-wrap:anywhere]">
-                {m.library_loans_copy_id()}: <span className="font-mono">{copy.id}</span> ·{' '}
-                {m.library_loans_copy_revision()}: {copy.revision}
-              </p>
+              <SelectedCopyIdentity copy={copy} id={`${id}-command-ids`} />
               <div className="grid min-w-0 gap-4 sm:grid-cols-2">
                 <label className="min-w-0 space-y-1">
                   <span>{m.library_loans_direction()}</span>

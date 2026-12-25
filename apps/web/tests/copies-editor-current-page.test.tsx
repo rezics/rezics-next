@@ -59,17 +59,8 @@ mock.module('../src/library/copies-actions', () => ({
 const readOpenCopyLoan = mock(async ({ data }: { data: { copyId: string } }): Promise<OpenCopyLoanRead> => ({
   sessionSubject: 'viewer',
   copyId: data.copyId,
-  requestedCursor: null,
-  page: {
-    signedIn: true,
-    filter: 'open',
-    requestedCursor: null,
-    boundary: { calendar: 'gregorian', zone: 'UTC', today: '2026-11-06' },
-    items: [],
-    next: null,
-  },
+  boundary: { calendar: 'gregorian', zone: 'UTC', today: '2026-11-06' },
   item: null,
-  outcome: { kind: 'exhausted' },
 }));
 const actualLoansActions = { ...(await import('../src/library/loans-actions')) };
 mock.module('../src/library/loans-actions', () => ({ ...actualLoansActions, readOpenCopyLoan }));

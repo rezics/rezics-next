@@ -70,7 +70,10 @@ The name finder uses the [header list preset](../../search/README.md#page-preset
 a local field otherwise. Keep its query in this visit. Switching to global search starts with an empty
 field. Search and Sort this page use the displayed names on the current page. A Realm category includes
 its category name. The initial order comes from the native page. Name ordering uses the current locale
-and leaves unavailable identities last in either direction. Search excludes unavailable identities.
+and leaves unavailable identities last in either direction. Name search uses only current labels. An exact
+private reference or its displayed ending can locate an unavailable follow. A failed name search or an
+@handle search, even one with a current match, offers the unavailable rows on this page separately.
+It never suggests a former name belongs to one of them.
 Changing the search closes inspection. Clear filters restores the original order and all remaining
 rows. Changing kind or page, leaving the page or changing viewer clears the local controls.
 
@@ -122,16 +125,17 @@ Illustrative stories do not establish native admission or browser acceptance.
 
 Following keeps the current kind above the matching rows, applying the
 [2026-12-12 GitHub Discussions observation](../../../../../ref/web/reference-structure.md#outside-references)
-so narrowing the list leaves the active choice in view. Kind links wrap on a narrow page. The first terminal empty page names the selected kind. An empty continuation or
-local removal speaks only for that page. After removal, focus in the removed row moves to the next or prior
+so narrowing the list leaves the active choice in view. A narrow page offers the same links under its
+selected kind. The first terminal empty page names the selected kind. An empty continuation or local
+removal speaks only for that page. After removal, focus in the removed row moves to the next or prior
 visible Inspect control, falling back to the heading. One inspection precedes the list on phones and sits
 beside it on wide screens. Closing it restores the surviving row's Inspect control.
 
-For an agent Subject, a People or Organizations page can supply a live account name, kind and current
+For an agent Subject, All kinds, People and Organizations can supply a live account name, kind and current
 handle. Use the disclosed account ID only to match the profile avatar color. Search matches that handle with or without @. Include it when naming Inspect and visibility controls
 and use it as the title when the account has no display name. Open the followed
 Subject by its original target ID and a neutral slug. Never substitute the account ID. Deleted attribution
-supplies no destination. The account presentation requires no additional read.
+supplies no destination. Web uses the same FULL page for these identities.
 
 Following prepares the summary identities and exact target index for up to twenty FULL rows once per page
 in O(N). Inspection selects by exact target ID in O(1). Optional name ordering takes O(N log N) comparisons.
@@ -242,8 +246,11 @@ Kind navigation is owned by [Following kind navigation](../following-kind-naviga
 
 ## Distinguishing matching names
 
-If two private rows have the same displayed name, including the unavailable label, show the ending of
-each original target reference alongside the name. Use the full reference if the endings also collide.
+Show the ending of the original target reference for every unavailable follow and for matching names.
+Use the full reference if the endings also collide. Unavailable rows show the date of the current follow
+from the private edge, with no previous name, handle, link, avatar or guess about why access changed.
+Keep the full explanation in inspection. If the follow date is missing, show the explanation on the row.
+The same reference distinguishes an unavailable row in the private visibility directory.
 Keep that distinction in Inspect, menu actions, visibility editing and the resulting confirmation.
 Redacted hydration and public records supply no owner IDs for this. References identify edges only.
 Following never derives an account handle or destination from them. A duplicate name on the current

@@ -142,7 +142,11 @@ export function SavedRecords({ kind, accountId, audience }: Selection) {
   const references =
     !publicView && kind === 'following'
       ? followReferences(
-          entries.map(({ id }, index) => ({ id, name: links[index]?.title ?? m.favorites_content_unavailable() })),
+          entries.map(({ id }, index) => ({
+            id,
+            name: links[index]?.title ?? m.favorites_content_unavailable(),
+            unavailable: !links[index],
+          })),
         )
       : [];
   const items = entries.map(({ target, id, savedAt }) => ({

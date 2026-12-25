@@ -1,5 +1,5 @@
 import type { Pool } from 'pg';
-import type { ContributionAttribution } from '../access/public-identity.ts';
+import type { ContributionAttribution, LiveContributionAttribution } from '../access/public-identity.ts';
 import { AccessUnavailableError } from '../access/contract/errors.ts';
 import { currentCommandWorkAssociation } from '../command/work-context.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -21,18 +21,38 @@ export async function followAccountKind(pool: Pool, subjectId: string, deadline:
   return accounts.get(subjectId)?.kind ?? null;
 }
 
-/** FULL has already resolved original and terminal access. A withheld or changed target stays unavailable. */
+/** Only edges recorded as account follows can use the current binding of an admitted terminal. */
+export async function followAccountTargets(
+  pool: Pool,
+  rows: readonly { accountKind: string | null; target?: { id: string } | null }[],
+  deadline: number,
+): Promise<((LiveContributionAttribution & { handle: string | null }) | null)[]> {
+  const ids = [...new Set(rows.flatMap(({ accountKind, target }) => (accountKind && target ? [target.id] : [])))];
+  const accounts = ids.length ? await readFollowAccounts(pool, ids, deadline) : null;
+  return rows.map(({ accountKind, target }) => {
+    const account = target && accounts?.get(target.id);
+    return account && account.kind === accountKind ? account : null;
+  });
+}
+
+/** FULL has already resolved original and terminal access. Never fall back to a stale Subject name. */
 export async function withFollowAccountTargets<T extends { target?: { id: string } | null }>(
   pool: Pool,
   follows: readonly T[],
-  kind: FollowAccountKind,
+  selection: FollowAccountKind | readonly { accountKind: string | null }[],
   deadline: number,
+  subjectSummaries = false,
 ) {
-  const ids = [...new Set(follows.flatMap(({ target }) => (target ? [target.id] : [])))];
-  const accounts = ids.length ? await readFollowAccounts(pool, ids, deadline) : null;
-  return follows.map(({ target, ...edge }) => {
-    const account = target && accounts?.get(target.id);
-    if (!account || account.kind !== kind) return { ...edge, target: null };
+  const rows = follows.map(({ target }, index) => ({
+    target: target ?? null,
+    accountKind: typeof selection === 'string' ? selection : selection[index]!.accountKind,
+  }));
+  const accounts = await followAccountTargets(pool, rows, deadline);
+  return follows.map((edge, index) => {
+    if (!rows[index]!.accountKind) return edge;
+    const account = accounts[index];
+    if (!account) return { ...edge, target: null };
+    if (subjectSummaries) return edge;
     const { handle, ...attribution } = account;
     return { ...edge, target: attribution, ...(handle ? { accountHandle: handle } : {}) };
   });
