@@ -576,14 +576,11 @@ function AccessNotice({
         ? websiteSignInHref(knowledgeNewNotePath(returnPath, entry))
         : sessionRecoverySignInHref(returnPath);
     return (
-      <section className="min-w-0 space-y-4 border-t border-border pt-4 text-foreground">
-        <p role="status" className="break-words">
-          {m.knowledge_private_signed_out({}, options)}
-        </p>
-        <a className={knowledgeActionLink} href={signInHref}>
-          {m.knowledge_private_sign_in({}, options)}
-        </a>
-      </section>
+      <a className={buttonVariants({ className: controlClass })} href={signInHref}>
+        {entry?.kind === 'create'
+          ? m.knowledge_private_choose_notebook({}, options)
+          : m.knowledge_private_open_document({}, options)}
+      </a>
     );
   }
   return <FailureNotice state={state} locale={locale} retry={retry} />;

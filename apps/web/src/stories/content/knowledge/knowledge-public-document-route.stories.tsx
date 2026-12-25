@@ -40,7 +40,7 @@ export const SignInToExactPublication: Story = {
     await expect(main.getByText(m.knowledge_live_kind())).toBeVisible();
     await expect(main.getByText(knowledgePublicationText)).toBeVisible();
     const reuse = within(await main.findByRole('region', { name: m.knowledge_transfer_heading() }));
-    const signIn = await reuse.findByRole<HTMLAnchorElement>('link', { name: m.knowledge_private_sign_in() });
+    const signIn = await reuse.findByRole<HTMLAnchorElement>('link', { name: m.knowledge_transfer_copy() });
 
     // Observe the real link activation at the Website boundary inside the Storybook iframe.
     const attempts: string[] = [];
@@ -81,7 +81,7 @@ export const WithdrawnPublication: Story = {
     await expect(main.getByText(m.knowledge_exact_kind())).toBeVisible();
     await expect(main.queryByText(knowledgePublicationText)).toBeNull();
     await expect(main.queryByRole('link', { name: m.knowledge_current_open() })).toBeNull();
-    await expect(main.queryByRole('link', { name: m.knowledge_private_sign_in() })).toBeNull();
+    await expect(main.queryByRole('link', { name: m.knowledge_transfer_copy() })).toBeNull();
     await expect(main.queryByRole('region', { name: m.knowledge_transfer_heading() })).toBeNull();
     await expect(main.queryByRole('button', { name: m.knowledge_transfer_copy() })).toBeNull();
     await expect(main.queryByRole('button', { name: m.knowledge_citation_copy() })).toBeNull();
@@ -107,7 +107,7 @@ export const FollowGuestPassage: Story = {
     await expect(await main.findByText(knowledgePublicationText)).toHaveAttribute('data-block-id', id!);
     await expect(main.getByText(knowledgePublicationText)).toHaveFocus();
     const reuse = within(await main.findByRole('region', { name: m.knowledge_transfer_heading() }));
-    const signIn = await reuse.findByRole<HTMLAnchorElement>('link', { name: m.knowledge_private_sign_in() });
+    const signIn = await reuse.findByRole<HTMLAnchorElement>('link', { name: m.knowledge_transfer_copy() });
     await expect(new URL(signIn.href).searchParams.get('return_to')).toBe(url.pathname + url.search);
     await expect(passage.reads).toContainEqual({ revisionId: knowledgeRevisionId, authorized: false, status: 200 });
   },

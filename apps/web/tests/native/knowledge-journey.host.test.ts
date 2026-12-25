@@ -518,7 +518,7 @@ nativeTest(
         await expect(entry.getByRole('main')).toContainText(text.selectedBody);
         const reuse = entry.getByRole('region', { name: copy.reuseHeading, exact: true });
         await expect(reuse.getByRole('button', { name: copy.copy, exact: true })).toHaveCount(0);
-        const signIn = reuse.getByRole('link', { name: copy.reuseSignIn, exact: true });
+        const signIn = reuse.getByRole('link', { name: copy.copy, exact: true });
         await expect(signIn).toHaveAttribute('href', `/auth/sign-in?return_to=${encodeURIComponent(returnPath)}`);
         await signIn.click();
         await expect
