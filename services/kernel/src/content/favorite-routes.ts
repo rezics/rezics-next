@@ -258,16 +258,21 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
       {
         params,
         headers,
-        response: { 200: withHeaders(t.Object({}, closed), sessionHeaders), ...writeFailures },
+        query: t.Object({ removeNote: t.Optional(t.Literal('true')) }, closed),
+        response: {
+          200: withHeaders(t.Object({}, closed), sessionHeaders),
+          409: problemSchema('conflict'),
+          ...writeFailures,
+        },
         detail: detail('content_favorite.remove', true),
       },
-      async ({ actor, admission, job, params, headers, session, set }) => {
+      async ({ actor, admission, job, params, headers, query, session, set }) => {
         set.headers['cache-control'] = 'private, no-store';
         const result = await admission.run('normal', job, () =>
           changeFavorite(
             deps,
             actor,
-            { kind: 'remove', id: params.id },
+            { kind: 'remove', id: params.id, ...(query.removeNote === 'true' ? { removeNote: true as const } : {}) },
             { idempotencyKey: idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), deadline: job.deadline },
           ),
         );

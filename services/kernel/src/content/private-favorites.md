@@ -144,7 +144,9 @@ disclosure again. Private reads use no-store responses.
 Content owns `GET /v1/contentFavorites`, its bounded `/states` action-state read, `PUT /target` under the same
 resource and `PATCH` and `DELETE` over an entry ID. One native row per owner and exact target is both
 the Favorite and its Collection membership.
-Duplicate saves return the existing ID and preserve its note and rank. Removing an already absent entry has
+Duplicate saves return the existing ID and preserve its note and rank.
+The owner-fenced removal checks the current note. If one exists, DELETE returns a conflict unless the
+reader explicitly confirms removal with `?removeNote=true`. This also protects notes added on another device. Removing an already absent entry has
 the same response as removing an existing one. Mutations use the native command receipt scoped to the account.
 Receipts and outbox events carry no source identity or note.
 

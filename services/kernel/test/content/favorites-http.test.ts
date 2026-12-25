@@ -207,7 +207,9 @@ test('native private favorites preserve the owner’s notes and order through cu
     expect((await share(owner, 'private')).status).toBe(200);
     expect((await share(owner, 'public')).status).toBe(404);
     expect((await saveConversation(published.publicId)).status).toBe(404);
-    expect((await remove(owner, bookmark.value.id)).status).toBe(200);
+    expect((await remove(owner, bookmark.value.id)).status).toBe(409);
+    expect((await page(owner)).entries[0]).toMatchObject({ id: bookmark.value.id, note: 'Revisit' });
+    expect((await call(owner, 'DELETE', favorites + '/' + bookmark.value.id + '?removeNote=true')).status).toBe(200);
 
     expect((await remove(owner, saved.value.id)).status).toBe(200);
     expect((await state(owner)).value).toEqual({ available: true, favorite: null, posts: [] });

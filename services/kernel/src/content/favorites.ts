@@ -383,7 +383,7 @@ type FavoriteWriteContext = { idempotencyKey: string; deadline: number };
 type FavoriteChange =
   | { kind: 'save'; target: CollectionTarget }
   | { kind: 'update'; id: string; changes: FavoriteUpdate }
-  | { kind: 'remove'; id: string };
+  | { kind: 'remove'; id: string; removeNote?: true };
 
 async function declareFavoriteHistory(tx: CommandTransaction, owner: FavoriteOwner, changed: boolean) {
   const accounts = [{ accountId: owner.id, accountRoute: owner.route, roles: ACCOUNT_ROLE_BITS.owner }];
@@ -432,11 +432,13 @@ async function applyFavoriteUpdate(tx: CommandTransaction, owner: FavoriteOwner,
   return favoriteChanged(owner, { id });
 }
 
-async function applyFavoriteRemove(tx: CommandTransaction, owner: FavoriteOwner, id: string) {
-  const { rows } = await tx.query(
-    `SELECT 1 FROM content.favorite WHERE route=$1 AND account_id=$2 AND favorite_id=$3`,
+async function applyFavoriteRemove(tx: CommandTransaction, owner: FavoriteOwner, id: string, removeNote = false) {
+  // Read under the mutation fence. A note added on another device also requires confirmation.
+  const { rows } = await tx.query<{ annotated: boolean }>(
+    `SELECT note IS NOT NULL AS annotated FROM content.favorite WHERE route=$1 AND account_id=$2 AND favorite_id=$3`,
     [owner.route, owner.id, id],
   );
+  if (rows[0]?.annotated && !removeNote) throw new ProblemError('conflict');
   const changed = rows.length > 0;
   await declareFavoriteHistory(tx, owner, changed);
   if (!changed) return noEffect({});
@@ -519,7 +521,7 @@ export function changeFavorite(
       if (await lockErasureFence(tx, owner.id)) throw new ProblemError('not_found');
       if (input.kind === 'save') return applyFavoriteSave(tx, owner, input.target);
       if (input.kind === 'update') return applyFavoriteUpdate(tx, owner, input.id, input.changes);
-      return applyFavoriteRemove(tx, owner, input.id);
+      return applyFavoriteRemove(tx, owner, input.id, input.removeNote);
     },
   );
 }

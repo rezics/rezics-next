@@ -40,7 +40,7 @@ type ContentFavoritesClient = {
         | { moveToFirst: true; note?: never; expectedNote?: never },
       options: WriteOptions,
     ): Result<FavoriteId>;
-    delete(body: undefined, options: WriteOptions): Result<Record<string, never>>;
+    delete(body: undefined, options: WriteOptions & { query?: { removeNote: 'true' } }): Result<Record<string, never>>;
   };
 };
 
