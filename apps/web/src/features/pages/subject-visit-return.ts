@@ -1,3 +1,4 @@
+import { stepAt } from '../../subject/step-locator';
 import { arcReturn } from '../catalogue/story-arc-reader/navigation';
 import { encyclopediaFieldForFragment } from '../catalogue/encyclopedia-sections';
 import { questionListReturn } from '../../threads/publication-return';
@@ -1057,6 +1058,7 @@ function subjectVisitReturnAt(value: unknown, locale: string | undefined, nested
       !(subject && connectionReturnWindow(fragment)) &&
       !(subject && workCastVisitReturn(fragment)) &&
       !(subject && !subject[2] && arcReturn(fragment)) &&
+      !(subject && !subject[2] && stepAt(fragment)) &&
       !(subject && summaryReadingReturn(fragment)) &&
       !(subject && !subject[2] && gameReturn) &&
       fragment !== '#manga-reader' &&
@@ -1145,7 +1147,9 @@ export function subjectCommunityVisitReturn(value: unknown, locale?: string): st
   if (discussion) return discussion;
   const accepted = subjectVisitReturn(value, locale);
   if (!accepted) return;
-  return subjectCommunityFragment.test(new URL(accepted, 'https://rezics.invalid').hash) ? accepted : undefined;
+  return subjectCommunityFragment.test(new URL(accepted, 'https://rezics.invalid').hash) || stepAt(accepted)
+    ? accepted
+    : undefined;
 }
 
 /** Bound route search by its fixed fields plus one validated opaque return address and current cursor. */

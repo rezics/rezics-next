@@ -2421,8 +2421,10 @@ export function SubjectPage({
           />
         ) : null}
         {!detailTop && platformOverview}
-        {detailTop && vocabulary && read && recipeReading ? (
+        {detailTop && vocabulary && read && read.subject.type === 'schema:Recipe' ? (
           <RecipeMethod
+            address={currentAddress}
+            realm={realm}
             subject={read.subject}
             related={read.related}
             definitions={vocabulary}
