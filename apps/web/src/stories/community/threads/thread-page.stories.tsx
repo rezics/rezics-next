@@ -203,6 +203,7 @@ export const VoteAndRead: Story = {
   },
 };
 export const LikedRecovery: Story = {
+  parameters: favoriteControls,
   args: {
     ...participant,
     prepareFixture: () => prepareLikes(true, discussionReaderId, true),
@@ -211,15 +212,16 @@ export const LikedRecovery: Story = {
     const opening = await waitFor(
       () => {
         const button = canvasElement.querySelector<HTMLButtonElement>(
-          '[data-slot="conversation-opening"] [data-slot="thread-save"]',
+          '[data-slot="conversation-opening"] button[data-slot="content-action-trigger"]',
         );
-        if (!button) throw new Error('Waiting for opening post Save');
+        if (!button) throw new Error('Waiting for opening post collection picker');
         return button;
       },
       { timeout: 10000 },
     );
     await userEvent.click(opening);
     const page = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await page.findByText(m.favorites_save_to(), { exact: true }));
     // A passive read on mount would consume this failure before the chooser opened.
     await expect(await page.findByText(m.subject_reaction_recovery_failure())).toBeVisible();
   },

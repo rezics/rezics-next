@@ -432,7 +432,7 @@ function validRecordAudiences(value: unknown) {
   return (
     value === undefined ||
     (isRecord(value) &&
-      onlyKeys(value, ['state', 'rating', 'like', 'follow', 'favorite', 'collection']) &&
+      onlyKeys(value, ['state', 'rating', 'like', 'follow', 'collection']) &&
       Object.values(value).every((item) => item === 'private' || item === 'public'))
   );
 }

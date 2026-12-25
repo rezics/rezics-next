@@ -24,6 +24,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { PageHeading } from '../shell/page-heading';
+import { AddToCollection } from './save-dialog';
 import { LinkVisibility } from './link-visibility';
 import { SavedItem, savedIdentity } from './saved-item';
 import {
@@ -42,6 +43,7 @@ export type FavoriteFilters = { text: string; kind: 'all' | 'discussion' | 'post
 const allEntries: FavoriteFilters = { text: '', kind: 'all' };
 
 export function FavoritesList({
+  canAdd = false,
   linkVisit,
   recovery,
   refresh,
@@ -67,6 +69,7 @@ export function FavoritesList({
   onNext,
   onCommand,
 }: {
+  canAdd?: boolean;
   linkVisit?: (() => boolean) | undefined;
   recovery?: ReactNode;
   refresh?: () => void;
@@ -147,9 +150,9 @@ export function FavoritesList({
     if (editing && editor === id) return true;
     const kind = !target
       ? 'unavailable'
-      : 'resourceKind' in target
+      : target.family !== 'thread' && target.family !== 'post'
         ? 'resource'
-        : target.postId
+        : target.family === 'post'
           ? 'post'
           : 'discussion';
     if (filters.kind !== 'all' && filters.kind !== kind) return false;
@@ -394,9 +397,10 @@ export function FavoritesList({
                 key={entry.id}
                 entry={entry}
                 identity={savedIdentity(entry, entries)}
+                placement={canAdd ? linkVisit : undefined}
                 expanded={actions === entry.id}
                 toggleActions={
-                  !selecting && (canUpdate || canRemove)
+                  !selecting && (canUpdate || canRemove || (canAdd && entry.target))
                     ? () => setActions(actions === entry.id ? undefined : entry.id)
                     : undefined
                 }
@@ -432,8 +436,8 @@ export function FavoritesList({
                 day={
                   sort === 'manual'
                     ? null
-                    : index === 0 || visible[index - 1]?.createdAt.slice(0, 10) !== entry.createdAt.slice(0, 10)
-                      ? date.format(new Date(entry.createdAt))
+                    : index === 0 || visible[index - 1]?.addedAt.slice(0, 10) !== entry.addedAt.slice(0, 10)
+                      ? date.format(new Date(entry.addedAt))
                       : ''
                 }
                 manual={sort === 'manual'}
@@ -566,6 +570,7 @@ export function FavoritesList({
 }
 
 function FavoriteRow({
+  placement,
   error,
   expanded,
   toggleActions,
@@ -587,6 +592,7 @@ function FavoriteRow({
   onCommand,
 }: {
   error: ReactNode;
+  placement: (() => boolean) | undefined;
   expanded: boolean;
   toggleActions: (() => void) | undefined;
   selection: { checked: boolean; number: number; toggle: () => void } | undefined;
@@ -681,7 +687,7 @@ function FavoriteRow({
     >
       {day && (
         <h2 className="pb-2 text-sm font-semibold">
-          <time dateTime={entry.createdAt.slice(0, 10)}>{day}</time>
+          <time dateTime={entry.addedAt.slice(0, 10)}>{day}</time>
         </h2>
       )}
       <div className="flex min-w-0 items-start gap-2">
@@ -698,8 +704,8 @@ function FavoriteRow({
           }}
           detail={
             identity.saved || identity.post ? null : (
-              <time className="tabular-nums" dateTime={entry.createdAt}>
-                {dateFormat.format(new Date(entry.createdAt))}
+              <time className="tabular-nums" dateTime={entry.addedAt}>
+                {dateFormat.format(new Date(entry.addedAt))}
                 {!manual && ' UTC'}
               </time>
             )
@@ -766,7 +772,6 @@ function FavoriteRow({
             <LinkVisibility
               entry={entry}
               title={label}
-              destination={m.favorites_heading()}
               busy={busy || open || removing}
               onChange={canUpdate ? (audience) => onCommand({ kind: 'visibility', id: entry.id, audience }) : undefined}
             />
@@ -781,6 +786,14 @@ function FavoriteRow({
                 <ChevronDown aria-hidden="true" />
               </CollapsibleTrigger>
             ) : null}
+            {placement && target && (
+              <AddToCollection
+                target={{ family: target.family, id: target.id }}
+                source={label}
+                current={placement}
+                disabled={busy || open || removing}
+              />
+            )}
             {canMove ? (
               <Button
                 type="button"

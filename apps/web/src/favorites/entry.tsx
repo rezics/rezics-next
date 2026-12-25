@@ -1,11 +1,13 @@
 import { useQueries } from '@tanstack/react-query';
+import { useBookmark } from './toggle';
+import { useOperationAdmission } from '../kernel/exposure';
 import { Bookmark } from 'lucide-react';
-import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AccountActionDialog } from '../session/account-action-dialog';
 import { m } from '../paraglide/messages.js';
 import { favoriteBatchLimit, type FavoriteStates } from './contract';
-import { SaveDialog } from './save-dialog';
+import { AddToCollection } from './save-dialog';
 import {
   favoritesKey,
   readCurrentFavorites,
@@ -18,6 +20,7 @@ type FavoriteContext = {
   reader: FavoritesReader;
   threadId: string;
   states: FavoriteStates | null;
+  refreshing: boolean;
   isCurrent: () => boolean;
   pageOwner: string;
 };
@@ -53,7 +56,11 @@ export function ThreadFavoriteProvider({
       queryKey: [...favoritesKey, reader?.id, 'states', pageOwner, threadId, batch],
       enabled: !!reader && canRead && pageReady && batchEnabled,
       queryFn: ({ signal }: { signal: AbortSignal }) =>
-        readCurrentFavorites(reader!, { subject: reader!.subject, kind: 'states', threadId, postIds: batch }, signal),
+        readCurrentFavorites(
+          reader!,
+          { subject: reader!.subject, kind: 'states', target: { family: 'thread', id: threadId }, postIds: batch },
+          signal,
+        ),
       gcTime: 0,
       retry: false,
       staleTime: 0,
@@ -63,17 +70,19 @@ export function ThreadFavoriteProvider({
     })),
   });
   const admitted = queries.flatMap(({ data, isError }) =>
-    canRead && batchEnabled && !isError && data?.kind === 'states' && data.states.threadId === threadId
-      ? [data.states]
-      : [],
+    canRead && batchEnabled && !isError && data?.kind === 'states' ? [data.states] : [],
   );
-  const states = admitted[0] ? { ...admitted[0], posts: admitted.flatMap((batch) => batch.posts) } : null;
+  const states =
+    admitted.length === queries.length && admitted[0]
+      ? { ...admitted[0], posts: admitted.flatMap((batch) => batch.posts) }
+      : null;
   let context: FavoriteContext | null = null;
   if (reader?.current() && pageReady) {
     context = {
       reader,
       threadId,
       states,
+      refreshing: batchEnabled && queries.some((query) => query.isFetching),
       isCurrent,
       pageOwner,
     };
@@ -117,9 +126,11 @@ export function FavoriteButton({
     );
   }
   if (!context?.reader.csrfToken) return null;
-  const saved = postId
-    ? !!context.states?.posts.some((post) => post.postId === postId && post.favoriteId)
-    : !!context.states?.threadFavoriteId;
+  const saved = context.states
+    ? postId
+      ? (context.states.posts.find((post) => post.postId === postId)?.favoriteId ?? null)
+      : (context.states.favorite?.id ?? null)
+    : undefined;
   return (
     <ThreadSaveButton
       key={JSON.stringify([context.reader.id, context.pageOwner, context.threadId, postId])}
@@ -127,6 +138,7 @@ export function FavoriteButton({
       threadId={context.threadId}
       postId={postId}
       saved={saved}
+      refreshing={context.refreshing}
       source={source}
       current={() => context.reader.current() && context.isCurrent()}
     />
@@ -138,46 +150,41 @@ type ThreadSaveProps = {
   threadId: string;
   postId?: string | undefined;
   current: () => boolean;
-} & ({ placement: 'card'; className: string } | { placement: 'thread'; saved: boolean });
+} & (
+  | { placement: 'card'; className: string }
+  | { placement: 'thread'; refreshing: boolean; saved: string | null | undefined }
+);
 
-/** Feed rows never read membership at rest. An open thread can show its existing batch read. */
 export function ThreadSaveButton(props: ThreadSaveProps) {
   const { threadId, postId, current } = props;
-  const [open, setOpen] = useState<boolean>();
-  const trigger = useRef<HTMLButtonElement>(null);
-  const save = useMemo(() => ({ kind: 'save' as const, threadId, ...(postId ? { postId } : {}) }), [threadId, postId]);
+  const target = postId ? { family: 'post' as const, id: postId } : { family: 'thread' as const, id: threadId };
   const card = props.placement === 'card';
-  const saved = !card && props.saved;
-  const label = saved ? m.favorites_saved() : m.favorites_save();
+  const { label, saved, available, disabled, toggle } = useBookmark(
+    target,
+    current,
+    card ? {} : { batch: props.saved, refreshing: props.refreshing },
+  );
+  const add = useOperationAdmission('collection_member.create', undefined, true) === 'available';
   return (
     <>
-      <Button
-        data-slot={card ? 'feed-save' : 'thread-save'}
-        ref={trigger}
-        type="button"
-        variant="ghost"
-        size="sm"
-        className={card ? props.className : threadAction}
-        title={label}
-        aria-label={label}
-        aria-haspopup="dialog"
-        onClick={() => {
-          if (current()) setOpen(true);
-        }}
-      >
-        <Bookmark aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
-        {!card && <span className="hidden sm:inline">{label}</span>}
-      </Button>
-      {open !== undefined && (
-        <SaveDialog
-          source={props.source}
-          open={open}
-          onOpenChange={setOpen}
-          save={save}
-          current={current}
-          triggerRef={trigger}
-        />
+      {available && (
+        <Button
+          data-slot={card ? 'feed-save' : 'thread-save'}
+          type="button"
+          variant="ghost"
+          size="sm"
+          className={card ? props.className : threadAction}
+          title={label}
+          aria-label={label}
+          aria-pressed={saved}
+          aria-disabled={disabled}
+          onClick={disabled ? undefined : toggle}
+        >
+          <Bookmark aria-hidden="true" fill={saved ? 'currentColor' : 'none'} />
+          {!card && <span className="hidden sm:inline">{label}</span>}
+        </Button>
       )}
+      {!card && !postId && add && <AddToCollection compact target={target} source={props.source} current={current} />}
     </>
   );
 }

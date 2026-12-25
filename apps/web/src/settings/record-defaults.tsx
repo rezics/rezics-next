@@ -64,7 +64,6 @@ export function RecordDefaults({
         ? m.library_follow_public_help()
         : m.library_follow_private_help(),
     ],
-    ['favorite', m.favorites_save(), m.library_record_link_default_help()],
     ['collection', m.library_collection_new(), m.library_record_collection_default_help()],
   ];
   const locked = !enabled || status === 'saving' || !!retry || status === 'reload';
@@ -124,6 +123,19 @@ export function RecordDefaults({
         <ContentSectionDescription>{m.library_record_defaults_help()}</ContentSectionDescription>
       </ContentSectionHeader>
       <ContentSectionBody ref={region} className="space-y-2">
+        <p className="text-sm text-muted-foreground">
+          {m.library_record_link_default_help()}{' '}
+          <a
+            className="font-medium text-foreground underline underline-offset-4"
+            data-history-return-key="favorite"
+            href={recordHref(getLocale(), { kind: 'favorites', audience: 'public' })}
+            onClick={(event) => {
+              if (owner?.subject && owner.readCurrent()) navigation?.open(event, owner.subject);
+            }}
+          >
+            {m.library_review_public_links()}
+          </a>
+        </p>
         {options.map(([kind, label, help]) => (
           <div key={kind} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm">
             <span className="wrap-anywhere">{label}</span>
@@ -144,23 +156,19 @@ export function RecordDefaults({
             {help && (
               <p className="col-span-2 text-muted-foreground">
                 {help}{' '}
-                {(kind === 'favorite' || kind === 'like' || kind === 'follow') && (
+                {(kind === 'like' || kind === 'follow') && (
                   <a
                     className="inline-block font-medium text-foreground underline underline-offset-4"
                     data-history-return-key={kind}
                     href={recordHref(getLocale(), {
-                      kind: kind === 'favorite' ? 'favorites' : kind === 'follow' ? 'following' : 'likes',
+                      kind: kind === 'follow' ? 'following' : 'likes',
                       audience: kind === 'follow' ? 'all' : 'public',
                     })}
                     onClick={(event) => {
                       if (owner?.subject && owner.readCurrent()) navigation?.open(event, owner.subject);
                     }}
                   >
-                    {kind === 'favorite'
-                      ? m.library_review_public_links()
-                      : kind === 'follow'
-                        ? m.saved_manage_audience()
-                        : m.library_review_public_likes()}
+                    {kind === 'follow' ? m.saved_manage_audience() : m.library_review_public_likes()}
                   </a>
                 )}
               </p>

@@ -203,10 +203,9 @@ belongs with that card and should leave the More button in place.
 
 Place More at the top trailing edge of each feed card, including books. Put Share beside Copy link there
 when sharing is admitted. Keep Watch and Report in the menu when available. Place Save in the bottom bar.
-For a thread or reply, both the bookmark and More open the same collection picker. A reader chooses
-Favorites or one of their curated Collections and confirms the private link before writing. Guests sign in and return to the
-selected discussion or post. Read membership only on demand, and retire the picker when the card or reader
-changes. For works, More includes Save, and the book icon opens the Subject Library slot. Keep reading actions on the book page.
+For a thread or reply, Save toggles a private bookmark on that exact target. More offers Add to collection
+as a separate action. Guests sign in and return to the selected discussion or post. Retire the picker when
+the card or reader changes. For works, More includes Save, and the book icon opens the Subject Library slot.
 Show only implemented actions in More. Signing in cannot enable Hide or Mute author, so neither belongs in
 the anonymous or signed-in menu. Conversation notification preferences are independent of account moderation.
 A review shows the question and cited units. The current question scale may differ from the historical one.

@@ -1459,6 +1459,11 @@ export function ThreadReadingPost({
   }
 
   const author = authorId === undefined ? undefined : postAuthors?.[authorId];
+  const postSource = savedPostSource(
+    threadTitle || m.threads_untitled(),
+    { createdAt: post.createdAt, isReply: post.parentId !== null },
+    postAuthorName(author?.id === authorId ? author : undefined),
+  );
   const contentTitle =
     target.kind === 'post'
       ? [
@@ -1520,6 +1525,9 @@ export function ThreadReadingPost({
       actions={
         <PostInspection
           postId={post.id}
+          placement={
+            signedIn && sessionKnown && !editing ? { source: postSource, current: () => current() } : undefined
+          }
           search={historyOrigin.search}
           triggerRef={menuButton}
           extraEntries={openingActions && [openingActions.refreshEntry, openingActions.erasureEntry]}
@@ -1653,6 +1661,7 @@ export function ThreadReadingPost({
                   />
                 ) : (
                   <ResourceMoreActions
+                    favoriteMode="none"
                     contentTitle={contentTitle}
                     triggerRef={menuButton}
                     extraEntries={entries}
@@ -1669,11 +1678,7 @@ export function ThreadReadingPost({
               {editing ? null : (
                 <FavoriteButton
                   postId={post.id}
-                  source={savedPostSource(
-                    threadTitle || m.threads_untitled(),
-                    { createdAt: post.createdAt, isReply: post.parentId !== null },
-                    postAuthorName(author?.id === authorId ? author : undefined),
-                  )}
+                  source={postSource}
                   guestHref={
                     !signedIn && sessionKnown && sessionRecord?.state === 'signed-out'
                       ? threadPostShareLocation(getLocale(), post, threadTitle)

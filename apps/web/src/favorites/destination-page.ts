@@ -21,11 +21,14 @@ export async function loadSaveDestinationPage(
   return {
     state: 'loaded' as const,
     readerOrigin: { subject, csrfFingerprint: await privateReaderFingerprint(page.provenance.csrfToken) },
-    destinations: page.collections.flatMap(({ curatorAccountId, membershipKind, builtinKind, id, title }) => {
-      if (curatorAccountId !== subject || membershipKind !== 'curated' || builtinKind !== undefined) return [];
-      // The Library chooser substitutes the ID when there is no title. Leave localization to the dialog.
-      return [{ id, title: title === id || !title.trim() ? '' : title }];
-    }),
+    destinations: page.collections.flatMap(
+      ({ curatorAccountId, membershipKind, builtinKind, id, title, visibility }) => {
+        if (curatorAccountId !== subject || membershipKind !== 'curated' || builtinKind !== undefined || !visibility)
+          return [];
+        // The Library chooser substitutes the ID when there is no title. Leave localization to the dialog.
+        return [{ id, visibility, title: title === id || !title.trim() ? '' : title }];
+      },
+    ),
     next: page.next ?? null,
   };
 }

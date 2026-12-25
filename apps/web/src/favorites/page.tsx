@@ -1,3 +1,4 @@
+import { useOperationAdmission } from '../kernel/exposure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useQuery } from '@tanstack/react-query';
@@ -100,6 +101,8 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
   function previous() {
     change(pages.at(-1) ?? favoriteAddress({ sort }), pages.slice(0, -1));
   }
+  const canAdd =
+    useOperationAdmission('collection_member.create', undefined, true) === 'available' && !!reader.csrfToken;
   const canUpdate = useFavoriteAdmission('update') === 'available' && !!reader.csrfToken;
   const canRemove = useFavoriteAdmission('remove') === 'available' && !!reader.csrfToken;
   const query = useQuery({
@@ -194,6 +197,7 @@ function CurrentFavoritesPage({ reader, address }: FavoritesNavigation & { reade
 
   return (
     <FavoritesList
+      canAdd={canAdd}
       linkVisit={page && !unavailable ? linkVisit : undefined}
       recovery={recovery}
       refresh={() => void refresh()}

@@ -120,8 +120,10 @@ A toolbar can distribute actions across placements. A Book keeps reading, shelf 
 under the cover. A Zone keeps the toolbar in the inline masthead even when compact navigation takes over.
 Use the shared resource More actions control in these toolbars, feed cards and Realm and Zone catalogue cards.
 Supply the exact disclosed resource identity, its admitted copy destination, current visit and optional actions.
-Copy link comes first when sharing is admitted. **Save link** and **Remove saved link** act on that resource
-in the selected destination. The primary Report comes last when the report target and verification are available.
+Copy link comes first when sharing is admitted. **Save** creates a private bookmark and **Saved**
+removes it. **Add to collection** opens a separate list choice with explicit audience confirmation.
+When the toolbar already contains a bookmark, keep only list placement in More.
+The primary Report comes last when the report target and verification are available.
 Use shared icons. Context or type-specific actions belong between them.
 
 Subject cards and detail pages report the Subject. A Subject opened inside a Zone keeps that identity and copies

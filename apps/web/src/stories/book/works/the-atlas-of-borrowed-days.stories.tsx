@@ -280,17 +280,11 @@ export const CreditsAndReviewActions: Story = {
     for (const [index, row] of rows.slice(0, 2).entries()) {
       const actions = within(row.querySelector<HTMLElement>('[data-slot="feed-action-bar"]')!);
       const save = await actions.findByRole('button', { name: m.favorites_save() });
-      await expect(save).toBeEnabled();
+      await waitFor(() => expect(save).toBeEnabled());
       if (index === 0) {
         save.focus();
         await userEvent.keyboard('{Enter}');
-        const picker = await portal.findByRole('dialog', { name: m.favorites_save_to() });
-        await expect(await within(picker).findByRole('radio', { name: m.favorites_heading() })).toBeChecked();
-        await userEvent.keyboard('{Escape}');
-        await waitFor(() => {
-          expect(picker).not.toBeInTheDocument();
-          expect(actions.getByRole('button', { name: m.favorites_save() })).toHaveFocus();
-        });
+        await waitFor(() => expect(save).toHaveAccessibleName(m.favorites_saved()));
       }
       const name = `${m.report_more()}: ${bookReviewTitles[index]}`;
       const trigger = actions.getByRole('button', { name });

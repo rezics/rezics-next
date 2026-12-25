@@ -58,7 +58,7 @@ In a Subject’s Collections chooser, **Add to Liked** saves with the displayed 
 The filled heart removes the Like. The separate Public or Private button opens audience choices
 without changing membership. Choose an audience and confirm to override the default once or edit an
 existing Like. Right-click, hold or press Shift+F10 on the heart for the same choices. On a discussion
-or post, open **Save link** and select **Add to Liked** or **Liked** to review that target’s Like.
+or post, open **Add to collection** and select **Add to Liked** or **Liked** to review that target’s Like.
 Public Likes can appear on the profile when Collections are shown and the target is public.
 **Record visibility → Liked** also offers the audience of each Like. If confirmation is lost, refresh
 the record before deciding whether to retry.
@@ -217,11 +217,14 @@ ordered and noted. Dynamic membership derives unique subjects from native facts 
 output. Canonical browsing may combine matching originals into one card but never rewrites curated occurrences.
 Presentation kind and client layout do not change membership or authorization.
 
-**Add to collection** appends an ordered Subject occurrence. **Save link** keeps a reference to the
-page, discussion or post in Favorites or a curated Collection. The link has its own audience. Its destination
-and notes stay private. Saving a Collection links to the original and rechecks access on return. It copies
-no members and adds no ordered occurrence. The owner can [manage each saved link](../services/kernel/src/content/private-favorites.md#sharing-individual-links)
-independently. [Private favorites](../services/kernel/src/content/private-favorites.md) owns link storage and removal.
+**Save** bookmarks the selected resource privately in Favorites. Saving a reply keeps the exact Post,
+independently of its discussion or opening Post. **Saved** removes that bookmark and its private note.
+The owner can share an individual save from Favorites or Record visibility. Notes stay private.
+[Private favorites](../services/kernel/src/content/private-favorites.md) owns storage and removal.
+
+**Add to collection** creates an ordered occurrence in a chosen curated Collection. Review its audience
+before confirming. Adding the same resource again creates another occurrence. Neither adding nor removing
+an occurrence changes Favorites. **Copy link** places the resource address on the clipboard.
 
 The owned private curated list editor previews up to ten pasted REZICS Edition links in input order. It reports
 invalid links and redirects and offers only exact canonical Editions for selection. A repeated link remains a

@@ -40,9 +40,7 @@ export type SavedTarget =
       category: 'characters' | 'works' | 'concepts';
       title: string | null;
     };
-export type SavedDestination = { kind: 'favorites' } | { kind: 'collection'; id: string; title: string } | null;
 type SavedEntry = {
-  destination?: SavedDestination;
   savedAt?: string;
   id?: string;
   transactionId?: string;
@@ -78,15 +76,11 @@ export const readSavedRecords = createServerFn({ method: 'GET' })
     for (const row of result.data.entries) {
       let target: SavedTarget | null = null;
       const item = row.target;
-      if (item && 'threadId' in item) {
-        target = {
-          threadId: item.threadId,
-          postId: item.postId,
-          title: item.title,
-          ...(!publicView && data.kind === 'favorites' && item.postId && 'post' in item && item.post
-            ? { post: item.post }
-            : {}),
-        };
+      if (item && 'family' in item) {
+        const { family, id, title } = item;
+        const threadId = 'threadId' in item ? item.threadId : undefined;
+        const post = 'post' in item ? item.post : undefined;
+        target = { family, id, title, ...(threadId ? { threadId } : {}), ...(!publicView && post ? { post } : {}) };
       } else if (item) {
         const { resourceKind, resourceId, title } = item;
         if (resourceKind === 'realm_category' && 'realmId' in item && item.realmId && item.category)
@@ -98,22 +92,14 @@ export const readSavedRecords = createServerFn({ method: 'GET' })
           resourceKind === 'realm' ||
           resourceKind === 'conversation'
         )
-          target = { resourceKind, resourceId, title };
+          target = { family: resourceKind, id: resourceId, title };
       }
       if (publicView) {
-        if (target && !('id' in row) && !('audience' in row) && !('destination' in row) && !('savedAt' in row))
-          entries.push({ target });
+        if (target && !('id' in row) && !('audience' in row) && !('savedAt' in row)) entries.push({ target });
       } else if ('id' in row && row.id && row.audience) {
         if (data.kind === 'favorites') {
-          if (!('destination' in row)) throw new Error('Missing saved link destination');
-          const source = row.destination;
-          const destination: SavedDestination =
-            source?.kind === 'collection'
-              ? { kind: source.kind, id: source.id, title: source.title }
-              : source?.kind === 'favorites'
-                ? { kind: source.kind }
-                : null;
-          entries.push({ target, id: row.id, audience: row.audience, destination, savedAt: row.savedAt });
+          if (!('savedAt' in row) || typeof row.savedAt !== 'string') throw new Error('Missing save time');
+          entries.push({ target, id: row.id, audience: row.audience, savedAt: row.savedAt });
           continue;
         }
         const transactionId = 'transactionId' in row ? row.transactionId : undefined;

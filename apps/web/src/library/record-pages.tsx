@@ -25,8 +25,8 @@ export function useRecordPages(clearReceipt: () => void) {
     }
     setOffset(position);
   }
-  function visit(event: MouseEvent<HTMLAnchorElement>, id: string, index: number, destination = false) {
-    remember(event, { id, destination, index }, offset);
+  function visit(event: MouseEvent<HTMLAnchorElement>, id: string, index: number) {
+    remember(event, { id, index }, offset);
   }
   function restore(region: HTMLElement | null) {
     if (!region) return;
@@ -37,7 +37,7 @@ export function useRecordPages(clearReceipt: () => void) {
     const target = row
       ? Array.from(region.querySelectorAll<HTMLElement>('[data-record-key]'))
           .find((item) => item.dataset.recordKey === row.id)
-          ?.querySelector<HTMLElement>(row.destination ? '[data-saved-destination]' : '[data-saved-source]')
+          ?.querySelector<HTMLElement>('[data-saved-source]')
       : region;
     if (!target) setMissing(true);
     if (document.activeElement !== document.body && document.activeElement?.id !== 'main-content') return;

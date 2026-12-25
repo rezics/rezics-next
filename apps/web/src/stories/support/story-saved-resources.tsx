@@ -9,9 +9,10 @@ export function StorySavedResources({ signedIn, children }: { signedIn: boolean;
     <SavedPagesContext.Provider
       value={{
         destinations: [
-          { id: 'weekend', title: 'Weekend reading' },
-          { id: 'reference', title: 'For reference' },
+          { id: 'weekend', visibility: 'private', title: 'Weekend reading' },
+          { id: 'reference', visibility: 'public', title: 'For reference' },
         ],
+        add: () => {},
         saved,
         change: (key, audience) =>
           setSaved((previous) => {

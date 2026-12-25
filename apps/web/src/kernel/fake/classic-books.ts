@@ -427,8 +427,8 @@ function classicCommunityVisit(id: string, request: Request) {
   };
 }
 
-function reviewFavoriteKey(threadId: string, collectionId?: string | null) {
-  return `${storyAccountId()}:${collectionId ?? ''}:${threadId}`;
+function reviewFavoriteKey(threadId: string) {
+  return `${storyAccountId()}:${threadId}`;
 }
 
 function threadPage(
@@ -891,26 +891,14 @@ export const routes: FakeRoute[] = [
     path: '/v1/contentFavorites/states',
     story: ({ request }) => {
       const query = new URL(request.url).searchParams;
-      const threadId = query.get('threadId');
-      const collectionId = query.get('collectionId');
+      const threadId = query.get('family') === 'thread' ? query.get('id') : null;
       if (!threadId || !openingThreads.some((row) => row.id === threadId)) return;
       if (!request.headers.has('authorization')) return { status: 401 };
-      const selected = selectedVisit.favorites.get(reviewFavoriteKey(threadId, collectionId)) ?? null;
+      const selected = selectedVisit.favorites.get(reviewFavoriteKey(threadId)) ?? null;
       return {
         status: 200,
         available: true,
-        ...(query.has('copies')
-          ? {
-              copies: {
-                selected,
-                entries: selected ? [{ ...selected, destination: { kind: 'favorites' } }] : [],
-                next: null,
-              },
-            }
-          : {}),
-        threadId,
-        ...(collectionId ? { collectionId } : {}),
-        threadFavoriteId: selected?.id ?? null,
+        favorite: selected,
         posts: [],
       };
     },
@@ -919,20 +907,12 @@ export const routes: FakeRoute[] = [
     method: 'PUT',
     path: '/v1/contentFavorites/target',
     story: async ({ request }) => {
-      const {
-        threadId,
-        postId,
-        collectionId,
-        audience = 'private',
-      } = (await request.json()) as {
-        audience?: 'private' | 'public';
-        threadId?: string;
-        postId?: string;
-        collectionId?: string;
-      };
-      if (!threadId || postId || !openingThreads.some((row) => row.id === threadId)) return;
+      const { target } = (await request.json()) as { target: { family: string; id: string } };
+      const threadId = target.family === 'thread' ? target.id : null;
+      const audience = 'private' as const;
+      if (!threadId || !openingThreads.some((row) => row.id === threadId)) return;
       if (!request.headers.has('authorization')) return { status: 401 };
-      const key = reviewFavoriteKey(threadId, collectionId);
+      const key = reviewFavoriteKey(threadId);
       const copy = selectedVisit.favorites.get(key) ?? { id: crypto.randomUUID(), audience };
       selectedVisit.favorites.set(key, copy);
       return { status: 200, id: copy.id };

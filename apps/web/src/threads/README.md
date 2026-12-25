@@ -275,11 +275,11 @@ disclosed author and discussion in the picker and account prompt. After sign-in,
 without saving on the visitor’s behalf. Reader tools target the discussion. Keep one direct Save for a
 reply, outside More.
 
-Open Save to check Liked for the exact target. Discussion controls use the discussion ID. The opening
-post and each reply use their own post IDs. Keep Save available when the bookmark batch is missing.
-Voting and scrolling never load Like records. Opening Save reads the current audience and leaves both
-the vote and the saved link untouched. Selecting Liked opens its own audience editor. Cancel returns to
-the same link destination. Confirm Like, change visibility or Unlike explicitly. Keep failed reads and
+Save toggles a private bookmark. Discussion controls target the discussion ID. The opening post and each
+reply use their own post IDs. Read the current state in bounded batches and use an individual read if needed.
+Add to collection opens a separate picker with visibility on each list and a confirmation before placement.
+The picker also offers Liked for the exact target. Voting and scrolling never load Like records.
+Selecting Liked opens its own audience editor. Cancel returns to the same list choice. Confirm Like, change visibility or Unlike explicitly. Keep failed reads and
 unconfirmed changes in the picker. Refresh reads the owner record before another write is possible.
 
 Both lists and the Thread header identify a readable question from the opening's explicit question flag.

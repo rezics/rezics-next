@@ -1,3 +1,4 @@
+import { FavoriteMenu } from '../favorites/menu';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ResourceDetailsDialog } from '../resource-details';
 import { InfoIcon, Settings2Icon } from 'lucide-react';
@@ -15,6 +16,7 @@ export function PostInspection({
   detailsLabel = m.conversation_post_details(),
   details,
   readerTools,
+  placement,
   extraEntries,
   children,
 }: {
@@ -24,6 +26,7 @@ export function PostInspection({
   detailsLabel?: string;
   details: ReactNode;
   readerTools?: ReactNode;
+  placement?: { source: string; current: () => boolean } | undefined;
   extraEntries?: (MenuEntry | undefined)[] | undefined;
   children: (entries: MenuEntry[], triggerRef: RefObject<HTMLButtonElement | null>) => ReactNode;
 }) {
@@ -52,7 +55,21 @@ export function PostInspection({
   for (const entry of extraEntries ?? []) if (entry) entries.push(entry);
   return (
     <>
-      {children(entries, triggerRef)}
+      {placement && postId ? (
+        <FavoriteMenu
+          target={{ kind: 'post', id: postId }}
+          mode="collection"
+          href={undefined}
+          source={placement.source}
+          session="signed-in"
+          current={placement.current}
+          triggerRef={triggerRef}
+        >
+          {(add = []) => children([...add, ...entries], triggerRef)}
+        </FavoriteMenu>
+      ) : (
+        children(entries, triggerRef)
+      )}
       {panels.map(({ id, label, content }) =>
         content && visit[id] ? (
           <ResourceDetailsDialog

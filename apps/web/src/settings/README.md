@@ -48,9 +48,9 @@ Use the same fragment, focus and draft rules as the rail. Keep public list choic
 defaults and per-Collection visibility. Offer one retry for an initial failed Collection read. Once a page
 has loaded, keep refreshing from the start available separately from retrying a continuation.
 
-Privacy offers one starting audience per action. **Save link** applies in Favorites and in every named
-Collection. **New collection** sets the starting visibility of an empty curated Collection. Keep both
-findable by action name. Save only edited choices and compare them with a fresh read before confirming.
+New Favorites are always private. Privacy links to existing public saves for individual review.
+**New collection** sets the starting visibility of an empty curated Collection.
+Save only edited choices and compare them with a fresh read before confirming.
 A conflicting read leaves the draft for review. Resetting Display must preserve these choices.
 
 Profile and Public activity share one editor, but either can open first. Confirm each save against its own
@@ -198,7 +198,7 @@ admitted link in the freshly loaded owner window. The shared URL carries no acco
 The Privacy section is available when record preferences or the collection inventory are admitted.
 Record defaults have a separate Save and departure decision. A default applies to a future action.
 For example, choosing Public for Likes leaves the built-in Liked collection private. Changing one collection
-does not update any future default. From the Like and Save link defaults, open earlier public records
+does not update any future default. From Privacy, open earlier public records
 in the owner’s list with the appropriate filter. Keep the departure decision for unsaved settings.
 After Back, restore the originating link only for the current owner. See [Public and private records](../../../../docs/library-and-collections.md#public-and-private-records).
 

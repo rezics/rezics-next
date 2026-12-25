@@ -1,5 +1,10 @@
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
-import { prepareFavoriteChoices, savedAudience } from '../../../kernel/fake/favorite-defaults';
+import {
+  prepareFavoriteChoices,
+  savedAudience,
+  placementCount,
+  interruptPlacementReceipt,
+} from '../../../kernel/fake/favorite-defaults';
 import { collections } from '../../../kernel/recorded/library-collections.json';
 import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -108,7 +113,7 @@ export const Home: Story = {
 
 function saveRealmVisit() {
   const release = participationFixture(true);
-  const clear = prepareFavoriteChoices(undefined, false, { resourceKind: 'realm', resourceId: interfaceRealmId });
+  const clear = prepareFavoriteChoices(undefined, false, { family: 'realm', id: interfaceRealmId });
   return () => {
     clear();
     release();
@@ -147,7 +152,7 @@ export const ToggleSavedRealm: Story = {
         name: `${m.report_more()}: ${interfaceRealmTitle}`,
       });
     const destination = collections[0]!;
-    const open = async () => {
+    const open = async (label: string) => {
       await waitFor(() => {
         expect(more()).toBeEnabled();
       });
@@ -155,41 +160,35 @@ export const ToggleSavedRealm: Story = {
       const menu = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
         ? await portal.findByRole('dialog', { name: m.report_more() })
         : await portal.findByRole('menu');
-      const save = await within(menu).findByText(m.favorites_save(), { exact: true });
+      const save = await within(menu).findByText(label, { exact: true });
       if (menu.getAttribute('role') === 'dialog')
         await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
       await userEvent.click(save);
-      const dialog = within(await portal.findByRole('dialog', { name: m.favorites_save_to() }));
-      const button = await dialog.findByRole('radio', { name: destination.title });
-      await waitFor(() => expect(button).toBeEnabled());
-      await expect(dialog.getByRole('radio', { name: m.favorites_heading() })).toBeChecked();
-      await userEvent.click(button);
-      return dialog;
     };
-    async function dismiss(label: string) {
-      const dialog = within(portal.getByRole('dialog', { name: m.favorites_save_to() }));
-      const button = await dialog.findByRole('button', { name: label });
-      await waitFor(() => expect(button).toBeEnabled());
-      await userEvent.click(button);
+    await open(m.favorites_save());
+    await waitFor(() => expect(savedAudience()).toBe('private'));
+    for (const step of ['cancel', 'retry', 'repeat']) {
+      const confirm = step !== 'cancel';
+      if (step === 'retry') interruptPlacementReceipt();
+      await open(m.favorites_save_to());
+      const dialog = within(await portal.findByRole('dialog', { name: m.favorites_save_to() }));
+      const list = await dialog.findByRole('radio', { name: new RegExp(destination.title) });
+      await userEvent.click(list);
+      await userEvent.click(
+        dialog.getByRole('button', { name: confirm ? m.library_subject_add_confirm() : m.action_cancel() }),
+      );
+      if (step === 'retry') {
+        const retry = await dialog.findByRole('button', { name: m.library_collection_add_retry_action() });
+        await expect(list).toBeDisabled();
+        await expect(placementCount()).toBe(1);
+        await userEvent.click(retry);
+      }
       await waitFor(() => expect(more()).toHaveFocus());
+      if (!confirm) await expect(placementCount()).toBe(0);
     }
-    await open();
-    await dismiss(m.action_cancel());
-    await expect(savedAudience(destination.id)).toBeUndefined();
-    await open();
-    await dismiss(m.favorites_save());
-    await expect(savedAudience(destination.id)).toBeDefined();
-    const second = await open();
-    const remove = await second.findByRole('button', { name: m.favorites_unsave() });
-    await waitFor(() => expect(remove).toBeEnabled());
-    await userEvent.click(remove);
-    await expect(second.getByRole('status')).toHaveTextContent(destination.title);
-    await userEvent.click(second.getByRole('button', { name: m.rw_personal_undo() }));
-    await expect(remove).toHaveFocus();
-    await expect(savedAudience(destination.id)).toBeDefined();
-    await userEvent.click(remove);
-    await dismiss(m.rw_personal_confirm());
-    await expect(savedAudience(destination.id)).toBeUndefined();
+    await open(m.favorites_saved());
+    await waitFor(() => expect(savedAudience()).toBeUndefined());
+    await expect(placementCount()).toBe(2);
   },
 };
 

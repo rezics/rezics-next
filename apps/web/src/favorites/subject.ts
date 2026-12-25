@@ -33,16 +33,16 @@ export async function presentSavedTargets(
   authorization?: string,
 ) {
   const targets = entries.flatMap(({ target }) =>
-    target && 'resourceKind' in target && target.resourceKind === 'subject' ? [target] : [],
+    target && 'family' in target && target.family === 'subject' ? [target] : [],
   );
   const posts = entries.flatMap(({ target }) =>
-    authorization && target && 'threadId' in target && target.postId && target.post
+    authorization && target && 'family' in target && target.family === 'post' && target.post
       ? [{ target, authorId: target.post.authorId }]
       : [],
   );
   const [subjects, authors] = await Promise.all([
     savedSubjects(
-      targets.map((target) => target.resourceId),
+      targets.map((target) => target.id),
       signal,
       authorization,
     ),
@@ -57,12 +57,13 @@ export async function presentSavedTargets(
   for (const { target, authorId } of posts) {
     const author = authors?.[authorId];
     if (author && author.state !== 'deleted') {
-      const { id, handle, displayName, avatar } = author;
+      const { id, handle, displayName } = author;
+      const avatar = 'avatar' in author ? author.avatar : null;
       target.author = { id, handle, displayName, avatar: avatar ?? null };
     }
   }
   for (const target of targets) {
-    const subject = subjects.get(target.resourceId);
+    const subject = subjects.get(target.id);
     if (subject) target.subject = subject;
   }
 }
