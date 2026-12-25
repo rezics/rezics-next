@@ -148,3 +148,54 @@ export const ReturnToTwoEditions: Story = {
     await expect(await canvas.findByRole('button', { name: /^Continue Night Train · Standalone/ })).toBeVisible();
   },
 };
+
+export const MovedInstallation: Story = {
+  beforeEach: withDesktop('returning', () => {
+    const game = libraryFor('returning').instances.find((game) => game.id === 'game-night-train')!;
+    const old = 'D:/Novels/Night Train';
+    const next = 'E:/Games/Night Train';
+    let executable = old + '/story.exe';
+    let saves: string | undefined = old + '/game/saves';
+    let revision = '1';
+    return {
+      async readVisualNovelPresets() {
+        const moved = executable.startsWith(next);
+        return {
+          revision,
+          ...(saves && { saveDirectory: saves }),
+          direct: { executable, workingDirectory: moved ? next : old },
+          active: null,
+          damaged: false,
+          presets: [],
+          ...(!moved && { directIssue: 'Choose an existing game executable with permission to run.' }),
+          ...(saves?.startsWith(old) && { saveIssue: 'The selected save folder is unavailable.' }),
+        };
+      },
+      async readVisualNovelSettings() {
+        return {
+          name: game.name,
+          installSource: { platform: 'standalone' },
+          executable,
+          ...(saves && { saveDirectory: saves }),
+          revision,
+          metadata: executable.startsWith(old) ? null : { title: game.name, engine: 'renpy', version: '1.2' },
+        };
+      },
+      pickPath: async (field) =>
+        field === 'executable' ? next + '/story.exe' : field === 'saveDirectory' ? next + '/game/saves' : null,
+      async updateVisualNovelSettings(id, patch, expected) {
+        if (id !== game.id || revision !== expected) throw new Error('Review this installation again.');
+        executable = patch.executable ?? executable;
+        if (patch.saveDirectory !== undefined) saves = patch.saveDirectory ?? undefined;
+        revision = String(Number(revision) + 1);
+        return game;
+      },
+    };
+  }),
+  play: async (context) => {
+    await ReadingAndSaves.play!(context);
+    const { canvas } = context;
+    await expect(await canvas.findByRole('button', { name: 'Locate game' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Play' })).toBeDisabled();
+  },
+};

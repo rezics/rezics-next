@@ -497,7 +497,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
         next.renpySaveName !== instance.renpySaveName;
       const persist = () => {
         signal?.throwIfAborted();
-        return instances.write(next);
+        return next.executable !== instance.executable || next.workingDirectory !== instance.workingDirectory
+          ? instances.relinkVisualNovel(next, signal)
+          : instances.write(next);
       };
       const saved = changesSaveRoots
         ? await withSaveFolders(savesFor(instance), instance, true, persist)

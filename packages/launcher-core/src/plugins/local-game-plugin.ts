@@ -6,9 +6,8 @@ import {
   type LocalGameSettingsPatch,
 } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
-import { constants } from 'node:fs';
-import { access, realpath } from 'node:fs/promises';
-import { dirname, extname, isAbsolute, parse, relative, sep } from 'node:path';
+import { dirname, parse } from 'node:path';
+import { absolutePath, contains, checkedPath, unavailable, type Location } from './local-game-paths.ts';
 import {
   instanceView,
   parseSubjectId,
@@ -18,7 +17,7 @@ import {
   type StoredInstance,
 } from '../instances.ts';
 import { discoverLocalSave } from '../local-save-discovery.ts';
-import { fileInfo, storagePath } from '../storage.ts';
+import { storagePath } from '../storage.ts';
 
 export type LocalGamePluginOptions = {
   instances: Pick<Instances, 'find' | 'saveRoots'>;
@@ -38,42 +37,6 @@ function playerGame(instance: LocalInstance) {
 
 function revision(instance: LocalInstance) {
   return createHash('sha256').update(JSON.stringify(instance)).digest('hex');
-}
-
-function contains(directory: string, path: string) {
-  const offset = relative(directory, path);
-  return !isAbsolute(offset) && offset !== '..' && !offset.startsWith('..' + sep);
-}
-
-function absolutePath(value: unknown) {
-  if (typeof value !== 'string' || !isAbsolute(value) || value.includes('\0')) {
-    throw new Error('Choose an absolute file or folder path.');
-  }
-  return value;
-}
-
-type Location = 'executable' | 'workingDirectory' | 'saveDirectory';
-const unavailable = {
-  executable: 'Choose an existing game executable with permission to run.',
-  workingDirectory: 'Choose an existing, accessible working folder.',
-  saveDirectory: 'Choose an existing, accessible save folder.',
-};
-
-async function checkedPath(path: string, field: Location, profile: string | undefined, selected = false) {
-  const file = field === 'executable';
-  const actual = await realpath(absolutePath(path)).catch(() => undefined);
-  const info = actual && (await fileInfo(actual).catch(() => undefined));
-  if (!actual || !info || !(file ? info.isFile() : info.isDirectory()) || (!selected && relative(actual, path))) {
-    throw new Error(unavailable[field]);
-  }
-  if (profile && contains(profile, actual)) throw new Error('Choose a location outside the Launcher data folder.');
-  if (file && process.platform === 'win32' && extname(actual).toLowerCase() !== '.exe') {
-    throw new Error('Choose a Windows game executable (.exe).');
-  }
-  await access(actual, field === 'saveDirectory' ? constants.R_OK : constants.X_OK).catch(() => {
-    throw new Error(unavailable[field]);
-  });
-  return actual;
 }
 
 export function checkSaveLocation(folder: string, profile: string, game: LocalInstance) {

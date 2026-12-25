@@ -15,6 +15,8 @@ export type VisualNovelPreset = {
 export type VisualNovelPresets = {
   revision: string;
   saveDirectory?: string;
+  directIssue?: string;
+  saveIssue?: string;
   direct: { executable: string; workingDirectory: string };
   active: string | null;
   presets: VisualNovelPreset[];

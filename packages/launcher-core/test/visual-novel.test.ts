@@ -711,6 +711,10 @@ test('relinks a moved visual novel while retaining its instance and save history
   });
   const backup = await launcher.createSnapshot(original.id, 'Before the move');
   await rename(old, next);
+  expect(await launcher.readVisualNovelPresets(original.id)).toMatchObject({
+    directIssue: expect.stringContaining('executable'),
+    saveIssue: expect.stringContaining('save folder'),
+  });
   await expect(launcher.launch(original.id)).rejects.toThrow('executable');
   expect(await launcher.readLaunchReport(original.id)).toMatchObject({
     issue: { kind: 'executable', action: 'settings' },
@@ -720,6 +724,10 @@ test('relinks a moved visual novel while retaining its instance and save history
   );
   expect(await launcher.listInstances()).toEqual([original]);
 
+  const other = join(folder, 'other.exe');
+  await writeFile(other, 'second edition');
+  const second = await launcher.importInstance({ kind: 'visual-novel', name: 'Original', executable: other });
+  await expect(launcher.updateVisualNovelSettings(original.id, { executable: other })).rejects.toThrow('already uses');
   const updated = await launcher.updateVisualNovelSettings(original.id, {
     name: 'Moved VN',
     executable: join(next, 'story.exe'),
@@ -742,7 +750,7 @@ test('relinks a moved visual novel while retaining its instance and save history
   await launcher.restoreSnapshot(original.id, backup.id);
   expect(await readFile(join(next, 'saves', 'slot'), 'utf8')).toBe('original');
   await launcher.updateVisualNovelSettings(original.id, { subjectId: null, saveDirectory: null });
-  expect(await launcher.listInstances()).toEqual([{ id: original.id, kind: 'visual-novel', name: 'Moved VN' }]);
+  expect(await launcher.listInstances()).toEqual([{ id: original.id, kind: 'visual-novel', name: 'Moved VN' }, second]);
   expect((await launcher.listSnapshots(original.id)).map(({ id }) => id)).toContain(backup.id);
 });
 

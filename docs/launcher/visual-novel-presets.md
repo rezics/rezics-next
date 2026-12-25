@@ -28,6 +28,24 @@ the choices so a changed setup cannot start silently. Editing a preset preserves
 until you choose **Replace arguments**. Leave the replacement blank to clear them. Removing the active
 preset restores direct launch. No preset action edits game files, archives an installation or moves saves.
 
+## Recover a moved installation
+
+Open the existing edition in the library to keep its journal, play time, Subject and backup history.
+If the drive is disconnected, reconnect it and choose **Check again**. Launcher checks access to
+the direct executable and working folder, plus the explicit save folder if you chose one. A missing
+backup folder warns separately. It does not establish where the game itself writes saves.
+
+1. For a permanent move, choose **Locate game** or open **Settings**. Select the original executable
+   for this edition. A working folder that followed the executable follows the new path. Review any
+   custom working folder. Launcher refuses a new executable and working folder pair already registered
+   to another active or archived game.
+2. If you picked a save folder, choose its new location or clear it to use game detection. **Save
+   settings** updates this installation without moving game files or saves. Check the detected version
+   in Overview and the target in the restore preview before restoring anything.
+3. Open **Launch presets** to review any translated or patched setup. A change of installation can
+   invalidate the saved file checks. Edit affected presets, choose their new paths and review before
+   **Save and use**. Launcher does not guess which translated files to trust.
+
 ## Which files belong to a preset
 
 For example, a game registered as `Story/Original.exe` can use `Story/Translated.exe` or
