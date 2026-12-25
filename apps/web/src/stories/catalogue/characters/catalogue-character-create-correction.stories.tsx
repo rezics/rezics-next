@@ -92,7 +92,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'UNRUN authored production CharacterProfile/Create journeys with existing native-shaped synthetic fixtures. All locales, themes and phone/desktop viewports apply. Native, browser, visual, SSR and growth acceptance are deferred; these are illustrative fixtures, not recordings or proof.',
+          'Review a fictional character before creation. The form retains correctable fields and uses simulated creation, permission changes and retries.',
       },
     },
   },
@@ -106,8 +106,12 @@ async function draft(canvasElement: HTMLElement) {
   await userEvent.type(name, '旅人 — A new traveler');
   return { canvas, name };
 }
+async function review(canvasElement: HTMLElement) {
+  await userEvent.click(within(canvasElement).getByRole('button', { name: m.character_create_review() }));
+}
 async function submit(canvasElement: HTMLElement) {
-  await userEvent.click(within(canvasElement).getByRole('button', { name: m.character_create() }));
+  await review(canvasElement);
+  await userEvent.click(await within(canvasElement).findByRole('button', { name: m.character_create() }));
 }
 async function corrections(canvasElement: HTMLElement) {
   const region = await within(canvasElement).findByRole('region', { name: m.character_create_correction_summary() });
@@ -129,7 +133,7 @@ export const InvalidLanguage: Story = {
     const language = canvas.getByRole('textbox', { name: m.catalogue_create_language() });
     await userEvent.clear(language);
     await userEvent.type(language, 'english/日本語~');
-    await submit(canvasElement);
+    await review(canvasElement);
     const region = await corrections(canvasElement);
     await expect(region).toHaveTextContent(m.catalogue_create_validation_language());
     await expect(name).toHaveValue('旅人 — A new traveler');
@@ -150,7 +154,7 @@ export const InvalidNameAndDescription: Story = {
       canvas.getByRole('textbox', { name: m.catalogue_create_description() }),
       '長い説明'.repeat(70),
     );
-    await submit(canvasElement);
+    await review(canvasElement);
     const region = await corrections(canvasElement);
     await expect(region).toHaveTextContent(m.catalogue_create_validation_name_required());
     await expect(region).toHaveTextContent(m.catalogue_create_validation_description_length());
@@ -163,7 +167,7 @@ export const InvalidInitialFact: Story = {
     const { canvas, name } = await draft(canvasElement);
     await chooseSelectValue(canvas.getByRole('combobox', { name: m.character_initial_fact() }), 'schema:height');
     await userEvent.click(canvas.getByRole('button', { name: m.character_add_fact() }));
-    await submit(canvasElement);
+    await review(canvasElement);
     await corrections(canvasElement);
     await expect(name).toHaveValue('旅人 — A new traveler');
     await expect(args.onAttempt).not.toHaveBeenCalled();
@@ -232,7 +236,7 @@ export const CurrentPermissionRetirement: Story = {
   play: async ({ canvasElement, args }) => {
     const { canvas } = await draft(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_add_language() }));
-    await submit(canvasElement);
+    await review(canvasElement);
     await corrections(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'Retire current permission (fixture)' }));
     await expect(canvas.queryByRole('region', { name: m.character_create_correction_summary() })).toBeNull();
@@ -260,7 +264,7 @@ export const ManyCurrentFields: Story = {
     const descriptions = canvas.getAllByRole('textbox', { name: m.catalogue_create_description() });
     for (const description of descriptions)
       await userEvent.type(description, '長い説明・한국어・Beschreibung'.repeat(14));
-    await submit(canvasElement);
+    await review(canvasElement);
     await corrections(canvasElement);
     const ids = Array.from(canvasElement.querySelectorAll('[id]'), (element) => element.id);
     await expect(new Set(ids).size).toBe(ids.length);

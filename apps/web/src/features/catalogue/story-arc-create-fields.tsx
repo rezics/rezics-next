@@ -234,14 +234,13 @@ export function StoryArcCreateFields({
               </div>
             ) : (
               <StatementFields
-                creation
+                heading="parent"
                 localDraft
                 stablePartAddresses
                 draft={row.statement}
                 current={context}
                 locale={locale}
                 feedback={feedback}
-                heading="h4"
                 guideReturn={`/${locale}/catalogue/story-arc`}
                 change={(next) => change(row.id, next)}
                 reuse={

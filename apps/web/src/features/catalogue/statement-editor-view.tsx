@@ -1,3 +1,4 @@
+import { cn } from '@rezics/ui/utils';
 import { isPostPlacement } from '@rezics/definitions/about-post';
 import { AboutPostFields } from './about-post-fields';
 import { CitedWorkPicker, citedWorkProperty, referenceProperties } from './cited-work-picker';
@@ -335,7 +336,12 @@ function ScalarControl({
       {...invalid('value')}
       className={
         ['url', 'string', 'external-id'].includes(definition.datatype) && part.value.type === 'value'
-          ? 'grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]'
+          ? cn(
+              'flex min-w-0 flex-wrap items-end gap-3 [&>*:first-child]:flex-[1_1_8.5rem]',
+              definition.datatype === 'url'
+                ? '[&>*:last-child]:flex-[3_1_17rem]'
+                : '[&>*:last-child]:flex-[2_1_8.5rem]',
+            )
           : 'min-w-0 space-y-3'
       }
     >
@@ -667,18 +673,29 @@ function PartEditor({
   onChange: (value: SnakInput['value']) => void;
   unitLabel?: ((id: string) => string | null) | undefined;
 }) {
+  // The native URL input already supplies this label. Other URL properties still need their own names.
+  const customControl = control?.(part, onChange);
+  const plainUrl =
+    customControl == null &&
+    part.property.id === 'schema:url' &&
+    part.value.type === 'value' &&
+    read.release.properties[part.property.id]?.datatype === 'url' &&
+    !ariaLabel;
   return (
     <ContentItemFrame
       as="div"
       data-statement-addition={localKey}
-      className="grid min-w-0 gap-3 border-t border-border pt-3 [overflow-wrap:anywhere] md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start"
+      className={cn(
+        'min-w-0 [overflow-wrap:anywhere] [&:not(:first-of-type)]:border-t [&:not(:first-of-type)]:border-border [&:not(:first-of-type)]:pt-3',
+        !plainUrl && 'grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] md:items-start',
+      )}
     >
-      <p className="min-w-0 font-medium leading-snug">
+      <p className={plainUrl ? 'sr-only' : 'min-w-0 font-medium leading-snug'}>
         {pageText(read.release.properties[part.property.id]?.labels, locale).text ||
           m.subject_value_unlabelled({}, { locale: locale as never })}
       </p>
       <div className="min-w-0 max-w-full">
-        {control?.(part, onChange) ?? (
+        {customControl ?? (
           <ScalarControl
             part={part}
             feedback={feedback}
@@ -811,8 +828,8 @@ export function StatementFields({
   /** Classification supplies its own property heading, guidance and value. */
   classification?: boolean;
   pendingChoice?: boolean;
-  /** At level three the field names the property. Its citations and qualifiers sit one level below. */
-  heading?: 'h2' | 'h3' | 'h4';
+  /** Use parent when a surrounding heading or legend already names this property. */
+  heading?: 'h2' | 'h3' | 'h4' | 'parent';
   /** Make the current unsent controls removable, including the URL-first citation placeholder. */
   localDraft?: boolean;
   /** Keep nested control IDs attached to their statement holder as earlier rows are removed. */
@@ -1124,12 +1141,16 @@ export function StatementFields({
     <>
       {!referencesOnly && (
         <>
-          <section {...section('fact')} className={sectionClassName}>
+          <section
+            {...section('fact')}
+            aria-label={Heading === 'parent' ? pageText(definition?.labels, locale).text : undefined}
+            className={sectionClassName}
+          >
             {classification ? (
               valueControl
             ) : (
               <ContentItemFrame as="div" className="min-w-0 space-y-3">
-                {Heading === 'h3' ? (
+                {Heading === 'parent' ? null : Heading === 'h3' ? (
                   <ContentItemHeading
                     level={3}
                     className={headingClassName}
@@ -1309,7 +1330,13 @@ export function StatementFields({
             tabIndex={-1}
             className={`${sectionClassName} border-t border-border pt-4`}
           >
-            <legend className="max-w-full whitespace-normal px-1 text-sm font-medium [overflow-wrap:anywhere]">
+            <legend
+              className={
+                draft.references.length > 1
+                  ? 'max-w-full whitespace-normal px-1 text-sm font-medium [overflow-wrap:anywhere]'
+                  : 'sr-only'
+              }
+            >
               {m.correction_references({}, o)} {index + 1}
             </legend>
             {reference.parts.map((part, partIndex) => (

@@ -25,8 +25,7 @@ import { typeExtends } from '../pages/graph-browser';
 import { reuseIsStale } from './reference-reuse';
 import { MusicContextStatementSummary } from './music-context-create-review';
 
-const actionClass =
-  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const actionClass = 'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const selectClass =
   'w-fit min-w-0 max-w-full [&>select]:max-w-full [@media(max-width:639px)_and_(pointer:coarse)]:w-full';
 
@@ -157,6 +156,7 @@ export function MusicContextCreateFields({
               ) : (
                 <fieldset disabled={disabled || !canEdit()} className="min-w-0">
                   <GameStatementFields
+                    parentHeading
                     id={holderId}
                     statement={row.statement}
                     context={context}

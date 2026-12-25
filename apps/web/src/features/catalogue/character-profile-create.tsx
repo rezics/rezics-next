@@ -756,9 +756,11 @@ function CharacterProfileCreateLive({
                 tabIndex={-1}
                 className="min-w-0 space-y-3 py-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&_label]:max-w-full [&_label]:flex-wrap [&_label]:whitespace-normal [&_label]:[overflow-wrap:anywhere]"
               >
-                <p className="text-sm text-muted-foreground">
-                  <DefinitionMeaning values={definition?.descriptions} locale={locale} />
-                </p>
+                {!supported && (
+                  <p className="text-sm text-muted-foreground">
+                    <DefinitionMeaning values={definition?.descriptions} locale={locale} />
+                  </p>
+                )}
                 {supported ? (
                   <>
                     <Field className="min-w-0">
@@ -802,7 +804,7 @@ function CharacterProfileCreateLive({
                       </Select>
                     </Field>
                     <StatementFields
-                      creation
+                      heading="parent"
                       localDraft
                       stablePartAddresses
                       draft={fact}
@@ -822,7 +824,6 @@ function CharacterProfileCreateLive({
                         ),
                       }}
                       guideReturn={`/${locale}/catalogue/character`}
-                      heading="h4"
                       {...(search
                         ? {
                             partControl: (part: SnakInput, change: (value: SnakInput['value']) => void) =>
