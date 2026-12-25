@@ -257,6 +257,10 @@ For example, search for “pager” and compare Games with the account directory
 
 Maintain the [task comparisons](../../../scripts/storybook/component-choices.ts) once for both guides.
 Use visible example IDs from each native index and the Web source for app-level components.
+For a UI hook whose example lives in Web, use `webExample` to keep its package source and open the
+real caller. For instance, `useContinuousList` opens the Home feed. If another UI story is the best
+example of a secondary export, record its exact ID in `shownIn` in the same choices file. Check that
+specific example, including any action needed to reveal the component.
 The [package inventory](../../../packages/ui/README.md#inventory-and-local-review) reads export targets
 at UI startup and joins them to the served story index. Restart the UI preview after adding or renaming
 exports. Set the story's `component` when possible, and keep a companion file such as

@@ -32,7 +32,11 @@ function Decision({ choice }: { choice: Choice }) {
     : item && { label: item.entry, url: uiSource(item) };
   return (
     <div className="ui-choice">
-      <a href={(choice.webSource ? web : './') + '?path=/story/' + choice.example} target="_blank" rel="noopener">
+      <a
+        href={(choice.webSource || choice.webExample ? web : './') + '?path=/story/' + choice.example}
+        target="_blank"
+        rel="noopener"
+      >
         {choice.name}
       </a>
       <span>{choice.use}</span>
@@ -61,6 +65,7 @@ function matches(text: string, words: string[]) {
 // A specific name like RatingInput should point at its own example first.
 function findModules(index: Example[], tasks: typeof decisions, words: string[]) {
   const choices = tasks.flatMap(({ choices }) => choices);
+  const consumers = decisions.flatMap(({ choices }) => choices).filter((choice) => choice.webExample);
   const preferred = choices.find((choice) => choice.name.toLowerCase() === words.join(''));
   const examples = words.length
     ? [preferred?.example, ...choices.map(({ example }) => example), ...tasks.map(({ example }) => example)]
@@ -69,17 +74,28 @@ function findModules(index: Example[], tasks: typeof decisions, words: string[])
   return modules
     .flatMap((item) => {
       const stories = index.filter(
-        (entry) => entry.type === 'story' && (entry.componentPath === item.source || entry.importPath === item.story),
+        (entry) =>
+          entry.type === 'story' &&
+          (entry.componentPath === item.source || entry.importPath === item.story || entry.id === item.shownIn),
       );
       const rank = examples.findIndex((id) => stories.some((entry) => entry.id === id));
       const matched =
         rank === -1
           ? stories.find((entry) => matches(entry.title.split('/').at(-1) + ' ' + entry.name, words))
           : stories.find((entry) => entry.id === examples[rank]);
-      if (!matched && !matches([item.entry, ...item.names].join(' '), words)) return [];
+      const consumer = consumers.find((choice) => item.names.includes(choice.name));
+      if (
+        !matched &&
+        !(consumer && choices.includes(consumer)) &&
+        !matches([item.entry, ...item.names].join(' '), words)
+      )
+        return [];
       const story = matched ?? stories[0];
-      const docs = story && index.find((entry) => entry.type === 'docs' && entry.title === story.title);
-      return [{ item, story, docs, rank: rank === -1 ? examples.length : rank }];
+      const docs =
+        story &&
+        story.id !== item.shownIn &&
+        index.find((entry) => entry.type === 'docs' && entry.title === story.title);
+      return [{ item, story, docs, consumer, rank: rank === -1 ? examples.length : rank }];
     })
     .sort((a, b) => a.rank - b.rank);
 }
@@ -166,7 +182,7 @@ export function ComponentFinder() {
         <>
           {index === null && <p>Examples could not load. You can still open the package sources.</p>}
           {results.length > 0 && <h3>Package imports</h3>}
-          {results.map(({ item, story, docs }) => (
+          {results.map(({ item, story, docs, consumer }) => (
             <div key={item.entry} className="ui-module">
               <div>
                 <a href={uiSource(item)} target="_blank" rel="noopener">
@@ -195,6 +211,10 @@ export function ComponentFinder() {
                     </a>
                   )}
                 </div>
+              ) : consumer ? (
+                <a href={web + '?path=/story/' + consumer.example} target="_blank" rel="noopener">
+                  {consumer.label ?? consumer.name}
+                </a>
               ) : (
                 index && <span>Source only</span>
               )}

@@ -5,6 +5,8 @@ export type Choice = {
   use: string;
   example: string;
   webSource?: string;
+  /** A UI behavior demonstrated by an actual Web consumer. */
+  webExample?: true;
   label?: string;
 };
 
@@ -38,14 +40,14 @@ export const decisions: Decision[] = [
       {
         name: 'CataloguePageNavigation',
         label: 'Jump to a page in Games',
-        use: 'Jump to any page when the source knows the count.',
+        use: 'Use numbered pagination within the range a source can read directly.',
         example: 'zones-game--catalogue',
         webSource: 'search/catalogue-page-navigation.tsx',
       },
       {
         name: 'VisitedPageNavigation',
         label: 'Revisit Accounts with cursors',
-        use: 'Use cursor links for visited pages and the next available page.',
+        use: 'Use cursor pagination to reach visited positions and the next page.',
         example: 'pages-account-management-accounts--return-to-second-page',
         webSource: 'search/visited-page-navigation.tsx',
       },
@@ -115,4 +117,38 @@ export const decisions: Decision[] = [
       },
     ],
   },
+  {
+    task: 'Read a feed',
+    related: 'Try on Home',
+    example: 'pages-discovery-home--signed-in',
+    choices: [
+      {
+        name: 'useContinuousList',
+        label: 'Keep reading while scrolling',
+        use: 'Use continuous scrolling (infinite scroll) with a stable reading position and a keyboard action at the end.',
+        example: 'pages-discovery-home--continuous',
+        webExample: true,
+      },
+      {
+        name: 'useFeedBrowsing',
+        label: 'Choose a browsing mode in Display',
+        use: 'Share a browser preference for pagination or continuous scrolling across activity feeds.',
+        example: 'pages-account-settings--display',
+        webSource: 'features/feed/browsing.ts',
+      },
+    ],
+  },
 ];
+
+// The primary component owns the story. Point secondary exports to the particular
+// example that exercises them, without adding stories or new sidebar tags.
+export const shownIn: Readonly<Record<string, string>> = {
+  '@rezics/ui/short-identifier': 'design-foundations-overview--edition-identifiers',
+  '@rezics/ui/choice-controls': 'design-foundations-overview--foundations',
+  '@rezics/ui/rating-bands': 'forms-rating--at-threshold-shows-distribution',
+  '@rezics/ui/cover-viewer': 'media-cover--credit-viewer',
+  '@rezics/ui/cover-credit': 'media-cover--credit-viewer',
+  '@rezics/ui/hooks/use-selection': 'actions-shelf-selection--selection',
+  '@rezics/ui/inline-spoiler-blur': 'layout-spoiler-blur--inline',
+  '@rezics/ui/rezics-mark': 'navigation-platform-bar--browser',
+};

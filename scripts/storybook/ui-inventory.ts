@@ -1,12 +1,13 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { parseSync } from 'oxc-parser';
-import { decisions } from './component-choices';
+import { decisions, shownIn } from './component-choices';
 
 export type UiModule = {
   entry: string;
   source: string;
   names: string[];
   story?: string;
+  shownIn?: string;
 };
 
 // Read the same package entries for the offline inventory and the UI Overview.
@@ -18,13 +19,13 @@ export function uiInventory(): UiModule[] {
   );
   const entries = new Map<string, UiModule>();
   for (const [key, target] of Object.entries(manifest.exports)) {
-    if (!/^\.\/src\/(components|patterns|shadcn)\/.*\.tsx$/.test(target)) continue;
+    if (!/^\.\/src\/(components|patterns|shadcn|hooks)\/.*\.tsx?$/.test(target)) continue;
     const directory = new URL('./', new URL(target, root));
     const files = target.endsWith('/*.tsx')
       ? readdirSync(directory).filter((name) => name.endsWith('.tsx') && !name.endsWith('.stories.tsx'))
       : [target.slice(target.lastIndexOf('/') + 1)];
     for (const file of files) {
-      const stem = file.slice(0, -4);
+      const stem = file.slice(0, file.lastIndexOf('.'));
       const entry = manifest.name + key.slice(1).replace('*', stem);
       if (entries.has(entry)) continue;
       const source = target.replace('*', stem);
@@ -34,7 +35,14 @@ export function uiInventory(): UiModule[] {
       );
       const prefix = source.startsWith('./src/shadcn/') ? 'shadcn-' : '';
       const story = './src/components/' + prefix + stem + '.stories.tsx';
-      entries.set(entry, { entry, source, names, ...(existsSync(new URL(story, root)) && { story }) });
+      const example = shownIn[entry];
+      entries.set(entry, {
+        entry,
+        source,
+        names,
+        ...(example && { shownIn: example }),
+        ...(existsSync(new URL(story, root)) && { story }),
+      });
     }
   }
   return [...entries.values()].sort((a, b) => a.entry.localeCompare(b.entry, 'en'));

@@ -32,9 +32,14 @@
   align-items: center;
   min-height: 44px;
   color: var(--link);
-  text-decoration: underline;
+  text-decoration: none;
   text-underline-offset: 4px;
   cursor: pointer;
+}
+
+.ui-finder :is(a, button):is(:hover, :focus-visible),
+.ui-choice .ui-source {
+  text-decoration-line: underline;
 }
 
 .ui-finder output {

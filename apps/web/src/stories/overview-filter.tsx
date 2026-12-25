@@ -6,10 +6,10 @@ export function ComponentChoices() {
   return decisions.map(({ task, choices, related, example, ui }) => (
     <div key={task}>
       <h3>{task}</h3>
-      {choices.map(({ name, label, example, use, webSource }) => (
+      {choices.map(({ name, label, example, use, webSource, webExample }) => (
         <a
           key={name}
-          href={'/?path=/story/' + (webSource ? '' : 'ui_') + example}
+          href={'/?path=/story/' + (webSource || webExample ? '' : 'ui_') + example}
           target="_parent"
           title={name + ' · ' + use}
         >

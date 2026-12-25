@@ -29,10 +29,11 @@ between Dialog and phone BottomSheet.
 
 From the repository root, run `bun scripts/storybook/ui-inventory.ts` for the same task choices and import
 inventory as JSON. Each module lists a package entry, named runtime exports, source and matching story file
-when present. Module paths start at `packages/ui`. A task’s `webSource` starts at `apps/web/src`. The inventory
-reads the [export map](package.json) for components, patterns and shadcn. It includes helpers and compound parts. Hooks, styles, assets and Editor
+when present. A `shownIn` story ID identifies a use inside another component. Module paths start at `packages/ui`. A task’s `webSource` starts at `apps/web/src`. The inventory
+reads the [export map](package.json) for components, patterns, hooks and shadcn. It includes helpers and compound parts. Styles, assets and Editor
 have their own entry points. **Source only** means the UI index has no matching public example by component
-path or companion story file. A larger example may still use the module.
+path, companion story file, linked use in another story or task-linked Web example. A larger example may still use the module.
+For [feed browsing](../../apps/web/src/features/feed/home.md#feed-browsing), search for `useContinuousList` and follow the Web example to exercise the behavior inside Home.
 
 Run `bun run storybook` in this directory to review components. Run `bun run check` to type-check the package and run its unit and accessible browser story tests.
 
