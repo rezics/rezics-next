@@ -616,7 +616,7 @@ export function MineCollectionsPageView({
       ) : (
         <div
           ref={collectionRegion}
-          role="region"
+          role="group"
           aria-label={m.library_collections_heading()}
           tabIndex={-1}
           className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-3 rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2"

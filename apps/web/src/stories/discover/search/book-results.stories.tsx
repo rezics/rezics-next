@@ -8,7 +8,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { BookListVisit } from '../../book/book-list-visit';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
-import { searchStoryResults } from './search-results-story';
+import { searchStoryResults, searchPageAction } from './search-results-story';
 
 const meta = {
   title: 'Discover/Search/Book Results',
@@ -59,7 +59,7 @@ export const Empty: Story = {
     const results = within(await searchStoryResults(canvasElement));
     const empty = await results.findByRole('heading', { name: m.search_no_results() });
     await expect(empty.closest('[role="status"]')).toBeVisible();
-    await expect(results.queryByRole('link', { name: m.search_window_next() })).toBeNull();
+    await expect(results.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
   },
 };
 export const Sparse: Story = {
@@ -133,7 +133,7 @@ export const BookPageReturn: Story = {
     const page = within(await searchStoryResults(canvasElement));
     const first = await page.findByRole('region', resultName);
     await expect(first.querySelector(resultLink)).toBeNull();
-    const moreName = { name: m.search_window_next() };
+    const moreName = searchPageAction(m.search_window_next());
     await page.findByRole('link', moreName);
     // Storybook's Tab simulation can stall on a nested summary inside the closed coverage disclosure.
     await userEvent.click(page.getByText(m.search_context_about()));

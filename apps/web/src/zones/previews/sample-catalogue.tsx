@@ -155,14 +155,14 @@ export function SampleResultPages({
     const frame = requestAnimationFrame(() => top.scrollIntoView({ block: 'start' }));
     return () => cancelAnimationFrame(frame);
   }, [page]);
-  const navigation = (
+  const navigation = (name: string) => (
     <CataloguePageNavigation
       page={page}
       pages={pages}
       hrefForPage={hrefForPage}
       className="justify-center sm:justify-end"
       labels={{
-        navigation: 'Result pages',
+        navigation: name,
         previous: 'Previous page',
         next: 'Next page',
         page: (number) => `Page ${number}`,
@@ -178,11 +178,11 @@ export function SampleResultPages({
           className="flex scroll-mt-20 flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
           {summary}
-          {pages > 1 && <div className="min-w-0 max-w-full flex-1 basis-64">{navigation}</div>}
+          {pages > 1 && <div className="min-w-0 max-w-full flex-1 basis-64">{navigation('Result pages')}</div>}
         </div>
       )}
       {children}
-      {rowCount > 4 && navigation}
+      {rowCount > 4 && navigation('Result pages after entries')}
     </>
   );
 }

@@ -134,9 +134,8 @@ export function ResultWindowNavigation({
     <a
       href={visit.href(cursor)}
       data-window-action={action}
-      aria-label={label}
+      aria-label={destination ? `${label} · ${destination}` : label}
       title={destination ?? label}
-      aria-description={destination}
       className={cn(
         buttonVariants({ variant: content ? 'ghost' : 'outline' }),
         windowActionClass,
