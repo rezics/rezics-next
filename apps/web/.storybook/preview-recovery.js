@@ -8,6 +8,17 @@
   const previewAsset = (url) => url?.startsWith(directory) && /\.(js|css)$/.test(url);
   const bootstrap = /^iframe-[\w-]+\.js$/;
 
+  // A failed static import can be missing from both Vite's message and the browser's finite timing buffer.
+  if (typeof PerformanceObserver === 'function') {
+    new PerformanceObserver((entries) => {
+      for (const asset of entries.getEntries()) {
+        if (asset.initiatorType === 'script' && asset.responseStatus >= 400 && previewAsset(asset.name)) {
+          failed.add(asset.name);
+        }
+      }
+    }).observe({ entryTypes: ['resource'] });
+  }
+
   function previewModule(root) {
     for (const script of root.querySelectorAll('script[type="module"][src]')) {
       const asset = new URL(script.getAttribute('src'), entry);
@@ -31,18 +42,15 @@
       }
     }
     if (current === available) {
-      // Import errors can name a successful parent. Its static imports need not have preload links.
-      for (const asset of performance.getEntriesByType('resource')) {
-        if (asset.initiatorType === 'script' && asset.responseStatus >= 400 && previewAsset(asset.name)) {
-          failed.add(asset.name);
-        }
-      }
       for (const url of failed) assets.add(url);
     }
     async function availableAsset(url) {
-      const result = await fetch(url, { ...options, method: 'HEAD' });
+      // Static cache headers can cover a 404. HEAD cannot replace a stale response in the browser.
+      const refresh = failed.has(url);
+      const result = await fetch(url, refresh ? { ...options, cache: 'reload' } : { ...options, method: 'HEAD' });
       const type = url.endsWith('.css') ? /text\/css/i : /javascript/i;
-      return result.ok && type.test(result.headers.get('content-type'));
+      if (!result.ok || !type.test(result.headers.get('content-type'))) return false;
+      return !refresh || (await result.arrayBuffer()).byteLength > 0;
     }
     // Keep concurrent probes bounded during a partial rollout.
     const urls = [...assets];
@@ -88,7 +96,18 @@
           clear();
           if (focus instanceof HTMLElement && focus.isConnected) focus.focus({ preventScroll: true });
         });
-      action(active ? 'Reload preview' : 'Try again', () => location.reload(), active);
+      const currentNotice = notice;
+      action(
+        active ? 'Reload preview' : 'Try again',
+        async (event) => {
+          const address = addressOfPreview();
+          event.currentTarget.disabled = true;
+          // Restore cached misses even when storage was blocked or the automatic attempt expired.
+          await ready(address, previewModule(document)).catch(() => false);
+          if (notice === currentNotice && addressOfPreview() === address) location.reload();
+        },
+        active,
+      );
     }
   }
 
@@ -170,7 +189,7 @@
         if (target.rel === 'modulepreload') failed.add(target.href);
         if (target.rel === 'stylesheet' && target.href.endsWith('.css')) void recover(target.href);
       }
-      if (target instanceof HTMLScriptElement && target.src === previewModule(document)) void recover();
+      if (target instanceof HTMLScriptElement && target.src === previewModule(document)) void recover(target.src);
     },
     true,
   );
