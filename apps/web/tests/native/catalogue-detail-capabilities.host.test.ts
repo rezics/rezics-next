@@ -115,16 +115,18 @@ test('anonymous application, history and exact release visits read the normal na
 
   const overview = await readPage(app.href);
   expect(overview).toContain('data-slot="software-application-facts"');
-  expect(overview).toContain(`href="${current.href}"`);
+  expect(overview).toContain(`href="${current.href}?via=${encodeURIComponent(app.href + '#subject-heading')}"`);
   expect(overview).toContain(`href="${app.href}/releases"`);
   expect(overview).toContain(`href="${source}/license"`);
   expect(overview).toContain('Apache-2.0');
   const history = await readPage(`${app.href}/releases`);
-  for (const release of [old, current, archived]) expect(history).toContain(`href="${release.href}"`);
+  const historyReturn = encodeURIComponent(app.href + '/releases?node=software-releases#software-releases');
+  for (const release of [old, current, archived])
+    expect(history).toContain(`href="${release.href}?via=${historyReturn}"`);
 
   const older = await readPage(old.href);
   expect(older).toContain('data-slot="software-release-facts"');
-  expect(older).toContain(`href="${app.href}"`);
+  expect(older).toContain(`href="${app.href}?via=${encodeURIComponent(old.href + '#subject-heading')}"`);
   expect(older).toContain('1.13-willow');
   expect(older).toContain('MIT');
   expect(older).toContain(`href="${source}/willow/license"`);
@@ -135,7 +137,7 @@ test('anonymous application, history and exact release visits read the normal na
   expect(newer).toContain('MPL-2.0');
   expect(newer).toContain(`href="${source}/fen/license"`);
   const sparse = await readPage(archived.href);
-  expect(sparse).toContain(`href="${app.href}"`);
+  expect(sparse).toContain(`href="${app.href}?via=${encodeURIComponent(archived.href + '#subject-heading')}"`);
   expect(sparse).not.toContain('Apache-2.0');
   expect(sparse).not.toContain('/willow/license');
 }, 120_000);

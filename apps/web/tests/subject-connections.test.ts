@@ -7,6 +7,8 @@ import type { ConnectionGroup, ConnectionVisit, ConnectionWork } from '../src/fe
 import { createConnectionWindow } from '../src/features/pages/subject-connections-window';
 import {
   connectionReturnHref,
+  crossSubjectLink,
+  subjectReadingOrigin,
   subjectVisitReturn,
   withSubjectVisitReturn,
 } from '../src/features/pages/subject-visit-navigation';
@@ -171,6 +173,27 @@ test('one visit replaces sparse pages and retires late private rows, pending req
   expect(window.snapshot()).toEqual({ pending: new Set() });
   await window.load();
   expect(pending).toHaveLength(3);
+});
+
+test('a link from an admitted filtered property page returns to that exact page and rejects unrelated cursors', () => {
+  const subject = '/en/subjects/' + address.id + '/work';
+  const destination = '/en/subjects/0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e99/target';
+  const page = subject + '/relations?property=wdt%3AP155&cursor=opaque%2B%2Ftoken';
+  const visit = withSubjectVisitReturn(destination, page, 'en');
+  expect(new URL(visit, 'https://rezics.invalid').searchParams.get('via')).toBe(page);
+  expect(subjectReadingOrigin(visit, destination, 'en')).toBe(visit + '#subject-heading');
+  expect(subjectReadingOrigin(page, destination, 'en')).toBe(destination + '#subject-heading');
+  expect(crossSubjectLink(destination, address.id, 'en')).toBe(true);
+  expect(crossSubjectLink(destination + '/edit', address.id, 'en')).toBe(false);
+  expect(crossSubjectLink(subject, address.id, 'en')).toBe(false);
+  for (const invalid of [
+    page.replace('/relations', '/credits'),
+    page.replace('wdt%3AP155', 'bad'),
+    page + '&cursor=extra',
+    page + '&realm=' + address.id,
+    page + 'x'.repeat(4096),
+  ])
+    expect(subjectVisitReturn(invalid, 'en')).toBeUndefined();
 });
 
 test('return navigation retains one canonical public destination and Realm, with no authority or chained history', () => {

@@ -115,10 +115,15 @@ export const Rich: Story = {
     );
     await expect(slot(context, 'software-install-actions')).not.toBeInTheDocument();
     const facts = within(slot(context, 'software-application-facts'));
-    await expect(facts.getByRole('link', { name: fieldnotesCurrent.label })).toHaveAttribute(
-      'href',
-      subjectHref(fieldnotesCurrent, getLocale()).href,
-    );
+    const release = facts.getByRole('link', { name: fieldnotesCurrent.label });
+    await expect(release).not.toHaveAttribute('target');
+    const destination = new URL(release.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(destination.pathname).toBe(subjectHref(fieldnotesCurrent, getLocale()).href);
+    const origin = subjectHref(
+      { ...fieldnotes, label: getLocale() === 'ja' ? '野帳ノート' : fieldnotes.label },
+      getLocale(),
+    ).href;
+    await expect(destination.searchParams.get('via')).toBe(origin + '#subject-heading');
     const links = within(slot(context, 'software-fact-group'));
     for (const href of fieldnotesExternalLinks.slice(1)) {
       await expect(links.getByRole('link', { name: href })).toHaveAttribute('href', href);
@@ -134,9 +139,12 @@ export const CurrentRelease: Story = {
     await pageReady(context);
     await scope(context).findByRole('heading', { level: 1, name: fieldnotesCurrent.label });
     const facts = within(slot(context, 'software-release-facts'));
-    await expect(facts.getByRole('link', { name: fieldnotes.label })).toHaveAttribute(
-      'href',
-      subjectHref(fieldnotes, getLocale()).href,
+    const app = facts.getByRole('link', { name: fieldnotes.label });
+    await expect(app).not.toHaveAttribute('target');
+    const destination = new URL(app.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(destination.pathname).toBe(subjectHref(fieldnotes, getLocale()).href);
+    await expect(destination.searchParams.get('via')).toBe(
+      subjectHref(fieldnotesCurrent, getLocale()).href + '#subject-heading',
     );
     await expect(facts.getByText(fieldnotesCurrent.version)).toBeVisible();
   },

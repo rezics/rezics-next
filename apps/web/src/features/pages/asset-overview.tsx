@@ -235,7 +235,16 @@ export function AssetOverview({
   const link = useMemo<PageLink>(
     () =>
       function AssetLink({ href, ...props }) {
-        return <Link {...props} href={withSubjectVisitReturn(href, `${returnTo}#subject-heading`, locale)} />;
+        return (
+          <Link
+            {...props}
+            href={withSubjectVisitReturn(
+              href,
+              returnTo.includes('#') ? returnTo : `${returnTo}#subject-heading`,
+              locale,
+            )}
+          />
+        );
       },
     [Link, returnTo, locale],
   );

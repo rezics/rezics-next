@@ -150,7 +150,13 @@ import type { VerificationConfig } from '../../report/turnstile';
 import { subjectUrlForView } from '../../subject/subject-href';
 import { ContextNavigation, contextHref } from './context-navigation';
 import { candidateContext } from '../../subject/candidates';
-import { subjectVisitReturn, withSubjectVisitReturn, zoneVisitReturn } from './subject-visit-navigation';
+import {
+  crossSubjectLink,
+  subjectReadingOrigin,
+  subjectVisitReturn,
+  withSubjectVisitReturn,
+  zoneVisitReturn,
+} from './subject-visit-navigation';
 import { MangaReaderEntry } from './work-reading-binding';
 import { MangaSeriesNavigation } from '../catalogue/manga-reader/entry';
 import { isMangaReaderType, mangaReaderWindowScope } from '../catalogue/manga-reader/model';
@@ -932,13 +938,14 @@ export function SubjectPage({
     (read?.subject.type === 'schema:Episode' || read?.subject.type === 'schema:TVSeason') &&
     visitReturn &&
     screenEpisodeReturnTarget(visitReturn)?.href;
-  const musicOrigin =
-    read &&
-    ['schema:MusicComposition', 'schema:MusicRecording', 'schema:MusicAlbum', 'schema:MusicRelease'].includes(
-      read.subject.type,
-    )
-      ? (subjectVisitReturn(currentHref, locale) ?? workReturn)
-      : undefined;
+  const originAddress =
+    workAddress ??
+    (!page.account && page.subject && subjectLabel
+      ? subjectHref({ id: page.subject, label: subjectLabel }, locale)
+      : undefined);
+  const readingOrigin = originAddress
+    ? subjectReadingOrigin(currentAddress, contextHref(subjectUrlForView(originAddress, view), realm), locale)
+    : undefined;
   const ContextLink = useMemo(() => {
     const Link = link ?? PlainLink;
     return function SelectedLink(props: ComponentProps<PageLink>) {
@@ -946,12 +953,14 @@ export function SubjectPage({
       // The episode return and local File receipt already carry the exact destination and Context.
       if (props.href === screenReturn || fileEvidenceAt(props.href, locale)) return <Link {...props} />;
       const existingReturn = destination.searchParams.get('via');
+      const origin =
+        page.subject && crossSubjectLink(destination.pathname, page.subject, locale) ? readingOrigin : visitReturn;
       const href = subjectVisitReturn(existingReturn, locale)
         ? props.href
-        : withSubjectVisitReturn(props.href, literaryReturn ?? mangaReturn ?? musicOrigin ?? visitReturn ?? '', locale);
+        : withSubjectVisitReturn(props.href, literaryReturn ?? mangaReturn ?? origin ?? '', locale);
       return <Link {...props} href={contextHref(href, realm)} />;
     };
-  }, [link, locale, literaryReturn, mangaReturn, musicOrigin, realm, screenReturn, visitReturn]);
+  }, [link, locale, literaryReturn, mangaReturn, page.subject, readingOrigin, realm, screenReturn, visitReturn]);
   const releasedDefinitions = page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined;
   const editionTranslator =
     bookOverview && literarySubject && page.catalogue?.state === 'released'
@@ -982,12 +991,13 @@ export function SubjectPage({
       <SoftwareApplicationFacts
         fields={softwareFacts}
         current={page.softwareCurrent}
+        returnTo={readingOrigin}
         historyHref={softwareHistoryHref}
         locale={locale}
         realm={realm}
       />
     ) : softwareFacts?.kind === 'release' ? (
-      <SoftwareReleaseFacts fields={softwareFacts} locale={locale} realm={realm} />
+      <SoftwareReleaseFacts fields={softwareFacts} locale={locale} realm={realm} returnTo={readingOrigin} />
     ) : null;
   const recipeReading =
     read && page.catalogue?.type === read.subject.type
@@ -2410,7 +2420,7 @@ export function SubjectPage({
             locale={locale}
             reader={publicationReader}
             link={ContextLink}
-            returnTo={workReturn}
+            returnTo={readingOrigin ?? workReturn}
             galleryHref={viewHref('gallery')}
             community={null}
             realm={realm}
@@ -2673,6 +2683,7 @@ export function SubjectPage({
         ) : null}
         {overview && read && !page.account && musicLocationEntry(read.subject.type, read.summary?.types) ? (
           <MusicLocationOverview
+            currentHref={currentAddress}
             source={page}
             reader={page.requestedReader ?? null}
             subject={composedSubjectRead(read)}
