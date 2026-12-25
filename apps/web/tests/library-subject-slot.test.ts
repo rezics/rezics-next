@@ -601,8 +601,17 @@ test(
     const { page } = await open(`/en/subjects/${subjectId}`, false);
     try {
       expect(await page.locator('details[data-public-collections] summary').innerText()).toContain('1');
-      const signInLink = page.locator('[data-library-sign-in]');
-      expect(await signInLink.getAttribute('href')).toMatch(/\/auth\/sign-in\?return_to=/);
+      const trigger = page.locator('button[data-library-sign-in]').first();
+      expect(await trigger.getAttribute('href')).toBeNull();
+      await trigger.click();
+      const signInLink = page.locator('[role="dialog"] a[href^="/auth/sign-in"]').first();
+      expect(await signInLink.getAttribute('href')).toContain(
+        `return_to=${encodeURIComponent(`/en/subjects/${subjectId}`)}`,
+      );
+      await page.keyboard.press('Escape');
+      expect(
+        calls.some(({ method, path }) => method !== 'GET' && /^\/v1\/(libraryEntries|collections)\b/.test(path)),
+      ).toBe(false);
       expect(await page.locator('[data-library-entry]').count()).toBe(0);
       const publicRead = calls.find((call) => call.path === `/v1/subjects/${subjectId}/collections`)!;
       expect(publicRead.authorization).toBeNull();

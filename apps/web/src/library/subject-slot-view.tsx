@@ -31,7 +31,7 @@ import { SubjectLabelNotice } from './subject-labels.tsx';
 import { subjectHref } from '../subject/subject-href';
 import { shelfHref } from './shelf-params';
 import { subjectProgressEntryLocationState, subjectSlotReturnTo } from './subject-slot-return-context';
-import { websiteSignInHref } from '../session/return-target';
+import { AccountActionDialog } from '../session/account-action-dialog';
 import { useSession } from '../session';
 import type { SubjectReference } from './subject-ref';
 import {
@@ -54,6 +54,7 @@ import type {
 } from './subject-slot';
 import {
   SubjectEntryStateReview,
+  SubjectEntryTrigger,
   captureEntryStateBasis,
   entryStateBasisMatches,
   type EntryStateConflictIntent,
@@ -315,6 +316,7 @@ export function SubjectLibrarySlot(props: SubjectSlotProps) {
       labelLifetime={admissions.current.labels!.lifetime}
       labelWriteCustody={labelWriteCustody}
       collectionLifetime={admissions.current.collections!.lifetime}
+      collectionList={collectionList}
     />
   );
 }
@@ -334,7 +336,9 @@ function SubjectLibrarySlotView({
   labelLifetime,
   labelWriteCustody,
   collectionLifetime,
+  collectionList,
 }: SubjectSlotProps & {
+  collectionList: boolean;
   documentLabelOperations?: readonly string[] | undefined;
   entryLifetime: SlotLifetime;
   entryHistoryAdmissions: { list: boolean; review: boolean; restore: boolean };
@@ -1853,10 +1857,13 @@ function SubjectLibrarySlotView({
   const showChooser =
     quick && data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
   const showPanel = quick && (showChooser || allowLike);
-  // A book keeps one Library entry whether or not a readable chapter is available.
-  const stateInCollections = showPanel && (!!reading || presentation === 'book');
+  // A guest can ask to sign in, never open a private chooser or submit a default.
+  const guest = quick && data.session === 'signed-out';
+  const grouped = !!reading || presentation === 'book';
+  const guestPanel = guest && (collectionList || (grouped && entryPutAdmitted));
+  const stateInCollections = (showPanel || guestPanel) && grouped;
   const primaryCollection = stateInCollections && !reading;
-  const showEntryState = primaryCollection && data.entryAvailable && !!entry;
+  const showEntryState = primaryCollection && data.session === 'signed-in' && data.entryAvailable && !!entry;
   const hasManagement = canChooseState || (data.entryAvailable && !!entry);
   const progress = useOperation('progress_session.create');
   const historyAvailable = useOperation('progress_session.list');
@@ -1926,6 +1933,30 @@ function SubjectLibrarySlotView({
   const openCollections = useSecondaryAction((button) => {
     if (!panelOpen && !button.disabled) button.click();
   }, !showPanel);
+  const collectionsTrigger = (
+    <Button
+      {...(showPanel ? openCollections : {})}
+      aria-keyshortcuts={showPanel ? 'Shift+F10' : undefined}
+      data-library-sign-in={guestPanel ? 'collection' : undefined}
+      data-add-to-collection={showChooser ? '' : undefined}
+      data-book-action={bookLayout ? 'collection' : undefined}
+      type="button"
+      variant={primaryCollection ? 'default' : 'outline'}
+      className={cn(
+        bookLayout && 'w-full',
+        !primaryCollection && 'border-border bg-background',
+        'h-auto min-h-11 min-w-0 justify-center gap-2 px-3 py-2 text-center whitespace-normal',
+      )}
+    >
+      <Library aria-hidden className="size-4" />
+      <span className="min-w-0 wrap-anywhere">{m.library_subject_add_collection()}</span>
+      {showEntryState && (
+        <span className="min-w-0 border-s border-current/40 ps-2 text-sm font-normal wrap-anywhere">
+          {entryStateLabel}
+        </span>
+      )}
+    </Button>
+  );
   const collectionPanel = (like: ReactNode, onOpenChange?: (open: boolean) => void, editing = false) => (
     <Menu
       title={m.library_subject_add_collection()}
@@ -1947,29 +1978,7 @@ function SubjectLibrarySlotView({
           }
         }
       }}
-      trigger={
-        <Button
-          {...openCollections}
-          aria-keyshortcuts="Shift+F10"
-          data-add-to-collection={showChooser ? '' : undefined}
-          data-book-action={bookLayout ? 'collection' : undefined}
-          type="button"
-          variant={primaryCollection ? 'default' : 'outline'}
-          className={cn(
-            bookLayout && 'w-full',
-            !primaryCollection && 'border-border bg-background',
-            'h-auto min-h-11 min-w-0 justify-center gap-2 px-3 py-2 text-center whitespace-normal',
-          )}
-        >
-          <Library aria-hidden className="size-4" />
-          <span className="min-w-0 wrap-anywhere">{m.library_subject_add_collection()}</span>
-          {showEntryState && (
-            <span className="min-w-0 border-s border-current/40 ps-2 text-sm font-normal wrap-anywhere">
-              {entryStateLabel}
-            </span>
-          )}
-        </Button>
-      }
+      trigger={collectionsTrigger}
       content={
         <div className="max-h-[70dvh] w-full min-w-0 overflow-y-auto px-1 py-1 text-sm wrap-anywhere sm:w-96 sm:py-0">
           <p className="mb-1 text-base font-semibold">{subject.label}</p>
@@ -2403,7 +2412,13 @@ function SubjectLibrarySlotView({
             data-slot="library-primary-actions"
             className={bookLayout ? 'grid min-w-0 grid-cols-1 items-start gap-2 empty:hidden' : 'contents'}
           >
-            {readAction ?? (!stateInCollections && stateControl(false))}
+            {readAction ??
+              (!stateInCollections &&
+                (guest && entryPutAdmitted ? (
+                  <SubjectEntryTrigger bookLayout={bookLayout} guest={{ returnTo, target: subject.label }} />
+                ) : (
+                  stateControl(false)
+                )))}
             {reading && !showPanel && canChooseState && manageLink}
             {!stateInCollections && !canChooseState && entry && data.entryAvailable && (
               <div data-library-entry className="grid min-w-0 justify-items-center gap-1">
@@ -2419,19 +2434,12 @@ function SubjectLibrarySlotView({
               ) : (
                 collectionPanel(null)
               )
-            ) : data.session === 'signed-out' ? (
-              <Exposure operation="library_entry.put">
-                <a
-                  data-library-sign-in
-                  className={cn(
-                    reading ? buttonClass : primaryClass,
-                    bookLayout && 'h-auto min-h-11 w-full py-2 text-center whitespace-normal wrap-anywhere',
-                  )}
-                  href={websiteSignInHref(returnTo)}
-                >
-                  {bookLayout ? m.library_subject_sign_in() : m.library_sign_in()}
-                </a>
-              </Exposure>
+            ) : guestPanel ? (
+              <AccountActionDialog
+                returnTo={returnTo}
+                action={{ label: m.library_subject_sign_in(), target: subject.label }}
+                trigger={collectionsTrigger}
+              />
             ) : null}
           </div>
           {(!stateInCollections || !panelOpen) && feedback}

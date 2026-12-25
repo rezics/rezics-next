@@ -1,3 +1,4 @@
+import { visitGuestShelf } from '../../support/book-shelf';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { SubjectLibrarySlot } from '../../../library/subject-slot-view';
@@ -7,7 +8,7 @@ import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { subjectHref } from '../../../subject/subject-href';
 import subjectRecording from '../../../kernel/recorded/subject.json';
-import realmRecording from '../../../kernel/recorded/realm.json';
+import { qualifiedRealm as realm, qualifiedSubject } from '../../../kernel/fake/qualified-relations';
 import { PageStory, PatternStory, pageReady } from '../../page';
 
 const meta = {
@@ -18,7 +19,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The installed subject page reproduces the Library sign-in return link with a requested Realm. Recorded Global subject data does not prove Realm access or a native login. CurrentReaderView and CanonicalFallback mount the actual Library leaf in the existing shell; view pages do not currently mount this leaf themselves. Plays inspect the destination without starting authentication.',
+          'Use a shelf action, inspect the account prompt, then return to the same reader. The installed route covers a requested Realm. Direct leaf examples exercise the full view address and canonical fallback without starting authentication.',
       },
     },
   },
@@ -26,7 +27,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const realm = realmRecording.realm.realmId;
+const realmPath = () => `${subjectHref(qualifiedSubject, getLocale()).href}?realm=${realm}`;
 const signedOut: SubjectLibrarySlotData = {
   session: 'signed-out',
   csrfToken: null,
@@ -52,52 +53,52 @@ function LeafStory({ fallback = false }: { fallback?: boolean }) {
   const subject = currentSubject();
   const path = subjectHref(subject, getLocale()).href;
   return (
-    <PatternStory path={fallback ? '/' : `${path}/editions?realm=${realm}&node=editions&cursor=opaque%2Bnext`}>
+    <PatternStory
+      visitor="Signed Out"
+      path={fallback ? '/' : `${path}/editions?realm=${realm}&node=editions&cursor=opaque%2Bnext`}
+    >
       <AppShell>
         <h1 className="font-sans text-3xl font-semibold">{subject.label}</h1>
-        <SubjectLibrarySlot subject={subject} locale={getLocale()} data={signedOut} />
+        <SubjectLibrarySlot presentation="book" subject={subject} locale={getLocale()} data={signedOut} />
       </AppShell>
     </PatternStory>
   );
 }
 
-async function expectReturn(context: { canvasElement: HTMLElement }, query: string, view = '', fallback = false) {
+async function expectReturn(context: { canvasElement: HTMLElement }, target: string) {
   await pageReady(context);
-  const link = context.canvasElement.querySelector('[data-library-sign-in]');
-  const path = `${subjectHref(currentSubject(), getLocale()).href}${view}${query}`;
-  const url = new URL(path, 'https://rezics.invalid');
-  const target = fallback ? path : url.pathname + url.search;
-  await expect(link).toHaveAttribute('href', `/auth/sign-in?return_to=${encodeURIComponent(target)}`);
-  await expect(link).toHaveAccessibleName(m.account_sign_in());
+  await visitGuestShelf(context.canvasElement, target);
   await expect(context.canvasElement.querySelector('[name="csrf_token"]')).toBeNull();
 }
 
 export const RealmReader: Story = {
-  render: () => (
-    <PageStory visitor="Signed Out" path={`${subjectHref(currentSubject(), getLocale()).href}?realm=${realm}`} />
-  ),
-  play: (context) => expectReturn(context, `?realm=${realm}`),
+  render: () => <PageStory visitor="Signed Out" path={realmPath()} />,
+  play: (context) => expectReturn(context, realmPath()),
 };
 
 export const CurrentReaderView: Story = {
   render: () => <LeafStory />,
-  play: (context) => expectReturn(context, `?realm=${realm}&node=editions&cursor=opaque%2Bnext`, '/editions'),
+  play: (context) =>
+    expectReturn(
+      context,
+      `${subjectHref(currentSubject(), getLocale()).href}/editions?realm=${realm}&node=editions&cursor=opaque%2Bnext`,
+    ),
 };
 
 export const CanonicalFallback: Story = {
   render: () => <LeafStory fallback />,
-  play: (context) => expectReturn(context, '', '', true),
+  play: (context) => expectReturn(context, subjectHref(currentSubject(), getLocale()).href),
 };
 
 export const PrivateParametersExcluded: Story = {
   render: () => (
     <PageStory
       visitor="Signed Out"
-      path={`${subjectHref(currentSubject(), getLocale()).href}?realm=${realm}&code=private-code&csrf_token=private-csrf&return_to=https%3A%2F%2Fevil.test`}
+      path={`${realmPath()}&code=private-code&csrf_token=private-csrf&return_to=https%3A%2F%2Fevil.test`}
     />
   ),
   play: async (context) => {
-    await expectReturn(context, `?realm=${realm}`);
+    await expectReturn(context, realmPath());
     const slot = within(context.canvasElement).getByRole('region', { name: m.library_subject_heading() });
     await expect(slot.querySelector('form')).toBeNull();
   },

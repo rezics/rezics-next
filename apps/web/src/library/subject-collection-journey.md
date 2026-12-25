@@ -12,6 +12,13 @@ visible and accessible name when this is the primary action. Keep a genuine Read
 when available, including for guests. Other Subjects retain their direct state selector. The surrounding
 overview owns the width and ordering of the controls. The panel names the exact Subject, including on compact pages and in a Zone.
 
+Visitors see the same **Collections** trigger where admitted. Subjects with a separate status selector
+show **Add to library** in its place for guests. Only activation opens the account dialog naming this
+Subject. Keep the validated Subject, Realm, view and cursor for sign-in and account creation. Use the
+canonical Subject address when the current address is unrelated or unsafe. Dismissal returns focus to
+the chosen action. After sign-in, read the current account again and let the reader choose the change.
+Never open a private chooser for a guest or queue a write across sign-in.
+
 Open [status management](README.md#manage-one-subjects-status) from the status control for progress and
 copies. Each destination has its own admission. Keep the Subject filter and pass the validated reader
 address to Progress. If there is no status management path, expose the links under More library options
