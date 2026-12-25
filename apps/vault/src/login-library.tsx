@@ -4,7 +4,9 @@ import type { Entry, State, View } from '@rezics/vault';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Prompt } from './ui';
+import { Prompt, useClient } from './ui';
+import { SiteControl, exceptionsUnavailable } from './site-exceptions';
+import { origin as loginOrigin } from './site-origin';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
 import { folderPath } from './folders';
@@ -23,7 +25,12 @@ function account(row: Entry) {
   );
 }
 
-function library(vaults: View[], profile: string) {
+function siteOf(row: Entry) {
+  return account(row) && row.value.kind === 'login' ? loginOrigin(row.value.url) : undefined;
+}
+
+function library(vaults: View[], profile: string, exceptions?: readonly string[] | null) {
+  const blockedSites = new Set(exceptions);
   const occurrences = new Map<string, number>();
   const sources = new Map<string, number>();
   const rows = vaults.flatMap((view) => {
@@ -36,6 +43,8 @@ function library(vaults: View[], profile: string) {
       sources.set(item, (sources.get(item) ?? 0) + 1);
       const audience = itemAudience(view, profile, item);
       const readOnly = !writable(view, profile, item);
+      const origin = versions.length === 1 && siteOf(visible[0]!);
+      const denied = !!origin && blockedSites.has(origin);
       const labels = visible.map(({ value }) => {
         const site = itemAddress(value);
         const path = folderPath(groups, value.folder)
@@ -52,6 +61,7 @@ function library(vaults: View[], profile: string) {
           path,
           kinds[value.kind],
           readOnly ? 'read-only' : '',
+          denied ? 'site blocked' : '',
           access.readers(audience.readers),
         ]
           .join(' ')
@@ -59,7 +69,16 @@ function library(vaults: View[], profile: string) {
         return { title: value.title, username: value.username, site, path, words, key };
       });
       return [
-        { vault, name: view.name, item, labels, readOnly, readers: audience.readers, conflict: versions.length > 1 },
+        {
+          vault,
+          name: view.name,
+          item,
+          labels,
+          readOnly,
+          denied,
+          readers: audience.readers,
+          conflict: versions.length > 1,
+        },
       ];
     });
   });
@@ -117,16 +136,25 @@ export function LoginLibrary({
   createVault,
   selectVault,
   fillPlatform,
+  siteControls,
+  requestSite,
 }: {
+  siteControls: boolean;
+  requestSite?: string;
   fillPlatform?: 'android' | 'desktop';
   state: State;
   current: View;
   createVault: () => void;
   selectVault: (id: string) => void;
 }) {
+  const client = useClient();
   const profile = state.profileId!;
+  const exceptions = siteControls ? state.siteExceptions : undefined;
   const list = useItemList(24);
-  const { rows, occurrences, sources } = useMemo(() => library(state.vaults, profile), [state.vaults, profile]);
+  const { rows, occurrences, sources } = useMemo(
+    () => library(state.vaults, profile, exceptions),
+    [state.vaults, profile, exceptions],
+  );
   const results = useMemo(() => {
     const terms = list.query.split(/\s+/);
     return rows
@@ -146,6 +174,9 @@ export function LoginLibrary({
   const view = state.vaults.find((v) => v.directory.id === selected?.vault);
   const groups = useMemo(() => group(view?.heads ?? []), [view?.heads]);
   const versions = selected && groups.get(selected.item);
+  const accountRow = siteControls && versions?.length === 1 ? versions[0] : undefined;
+  const site = accountRow && siteOf(accountRow);
+  const denied = !!site && !!exceptions?.includes(site);
   const available = versions?.some((row) => !row.redacted && !row.destroyed && !row.invalid);
   const target = state.vaults.find((v) => v.directory.id === editing?.vault);
   const allowed = target && editing && !state.delegation && writable(target, profile, editing.draft.item);
@@ -227,6 +258,7 @@ export function LoginLibrary({
                         <span className="grid min-w-0 gap-0.5">
                           <bdi className="font-semibold">{row.title}</bdi>
                           {row.username && <bdi className="font-normal">{row.username}</bdi>}
+                          {row.denied && <span className="text-xs font-semibold">Site blocked</span>}
                           {row.site && row.site !== row.title && (
                             <bdi className="text-xs font-normal text-muted-foreground">{row.site}</bdi>
                           )}
@@ -296,6 +328,39 @@ export function LoginLibrary({
             Back to logins
           </Button>
           {!writable(view, profile, selected.item) && <p className="mb-2 text-sm text-muted-foreground">Read-only</p>}
+          {accountRow && site && site !== requestSite && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-3 text-sm">
+              {exceptions === null ? (
+                <p role="alert">{exceptionsUnavailable} Open Settings to review blocked sites.</p>
+              ) : (
+                <>
+                  <p className="grid min-w-0 gap-1 wrap-anywhere" role="status">
+                    <strong>{denied ? 'Site blocked' : 'Website logins allowed'}</strong>
+                    <bdi>{site}</bdi>
+                  </p>
+                  <SiteControl
+                    key={accountRow.id}
+                    site={site}
+                    denied={denied}
+                    reviewAllow
+                    active={() => {
+                      const latest = client.snapshot();
+                      const source = latest.vaults.find((v) => v.directory.id === view.directory.id);
+                      const rows = source?.heads.filter((row) => row.item === accountRow.item);
+                      return (
+                        latest.profileId === profile &&
+                        latest.device === state.device &&
+                        source?.directory.epoch === view.directory.epoch &&
+                        rows?.length === 1 &&
+                        rows[0]?.id === accountRow.id &&
+                        siteOf(rows[0]) === site
+                      );
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          )}
           <ItemDetails
             key={selected.vault + '/' + selected.item}
             view={view}

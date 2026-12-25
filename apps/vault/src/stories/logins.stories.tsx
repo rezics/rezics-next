@@ -1,4 +1,4 @@
-import { expect, within } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { useState, useSyncExternalStore } from 'react';
 import { expiredSiteRequest, SiteLogins as Panel } from '../autofill';
 import { SiteExceptions } from '../site-exceptions';
@@ -160,6 +160,46 @@ export const SignUp: Story = {
     await expect(review.getByText('reader@example.invalid')).toBeVisible();
     await expect(review.getByRole('button', { name: 'Fill sign-up form' })).toBeEnabled();
     await expect(review.queryByRole('button', { name: 'Fill login' })).toBeNull();
+  },
+};
+
+export const ReallowSite: Story = {
+  name: 'Allow ordinary login review after blocking a sign-up',
+  render: () => <Website />,
+  play: async (context) => {
+    const { canvas, userEvent } = context;
+    const { body, editor } = await generate(context);
+    await userEvent.click(editor.getByRole('button', { name: 'Save' }));
+    await expect(await canvas.findByRole('button', { name: 'Review sign-up' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Block site' }));
+    await userEvent.click(await body.findByRole('button', { name: 'Block logins' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Allow logins' }));
+    await expect(await canvas.findByRole('button', { name: 'Choose a login (3)' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Review sign-up' })).toBeNull();
+  },
+};
+
+export const BlockFromLibrary: Story = {
+  name: 'One blocked site across accounts and vaults',
+  args: { page: 'logins', scenario: 'siteAccounts', fillPlatform: 'desktop' },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    const search = await canvas.findByRole('searchbox', { name: 'Search logins' });
+    await userEvent.type(search, 'mina');
+    await userEvent.click(
+      await canvas.findByRole('button', { name: /Studio mail.*mina@example.invalid.*North Quay.*Only this profile/ }),
+    );
+    await userEvent.click(await canvas.findByRole('button', { name: 'Block site' }));
+    const dialog = within(await body.findByRole('dialog', { name: 'Block logins for this site?' }));
+    await waitFor(() => expect(dialog.getByText('https://mail.example.invalid')).toBeVisible());
+    await userEvent.click(dialog.getByRole('button', { name: 'Block logins' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Back to logins' }));
+    await expect(canvas.getAllByRole('button', { name: /Studio mail.*Site blocked/ })).toHaveLength(4);
+    await expect(canvas.getByRole('button', { name: /Separate origin/ })).not.toHaveTextContent('Site blocked');
+    await userEvent.click(canvas.getByRole('button', { name: /Studio mail.*Site blocked.*Read-only/ }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Allow logins' }));
+    const allow = within(await body.findByRole('dialog', { name: 'Allow logins for this site?' }));
+    await waitFor(() => expect(allow.getByText('https://mail.example.invalid')).toBeVisible());
   },
 };
 

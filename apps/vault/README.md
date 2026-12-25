@@ -37,6 +37,10 @@ Later, choose **Recover password** on the item to review recent versions by date
 the password. This also works offline after a restart.
 See [Update a saved login](AUTOFILL.md#update-a-saved-login) for recovery limits and
 [Fill a saved login in Chromium](AUTOFILL.md) for explicit website requests.
+In REZICS Browser, search for `site blocked` in **Logins** to find logins affected by a
+[site exception](AUTOFILL.md#block-logins-for-a-site). You can change that local preference
+from a saved login without visiting the website.
+
 When [creating an account](AUTOFILL.md#create-an-account-on-a-website), save the login and
 review the separate sign-up action before filling the new password and confirmation.
 

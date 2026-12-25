@@ -11,6 +11,7 @@ function BlockedSites() {
     for (const host of ['docs', 'office', 'archive', 'mail', 'account', 'team', 'work', 'portal']) {
       void client.setSiteException('https://' + host + '.example.invalid', true);
     }
+    void client.setSiteException('https://work.example.invalid:8443', true);
     return client;
   });
   const state = useSyncExternalStore(client.subscribe, client.snapshot);
@@ -31,7 +32,7 @@ type Story = StoryObj<typeof meta>;
 export const ReviewPort: Story = {
   name: 'Block a separate port',
   play: async ({ canvas, canvasElement, userEvent }) => {
-    await userEvent.click(await canvas.findByText('Blocked sites (8)'));
+    await userEvent.click(await canvas.findByText('Blocked sites (9)'));
     await userEvent.type(await canvas.findByLabelText('Site to block'), 'https://mail.example.invalid:8443/inbox');
     await userEvent.click(canvas.getByRole('button', { name: 'Review site' }));
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
@@ -42,8 +43,13 @@ export const ReviewPort: Story = {
 export const AllowOneSite: Story = {
   name: 'Find a blocked site',
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(await canvas.findByText('Blocked sites (8)'));
-    await userEvent.type(await canvas.findByRole('searchbox', { name: 'Search blocked sites' }), 'work');
+    await userEvent.click(await canvas.findByText('Blocked sites (9)'));
+    const search = await canvas.findByRole('searchbox', { name: 'Search blocked sites' });
+    await userEvent.type(search, 'work');
+    await expect(canvas.getAllByRole('button', { name: /Allow logins for https:\/\/work/ })).toHaveLength(2);
+    await userEvent.clear(search);
+    await userEvent.type(search, 'https://work.example.invalid/inbox');
     await expect(canvas.getByRole('button', { name: 'Allow logins for https://work.example.invalid' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: /8443/ })).toBeNull();
   },
 };

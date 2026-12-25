@@ -233,6 +233,7 @@ function Choose({
     (login) => !login.readOnly && ((login.id === created && login.initial) || (login.id === retry && !!login.prior)),
   );
   useEffect(() => {
+    if (denied) setRestored(undefined);
     if (
       (open === 'login' && !matches.length) ||
       (open === 'signup' && !signup) ||
@@ -487,6 +488,7 @@ export function SiteLogins({
   const [editor, setEditor] = useState<{
     key?: string;
     receipt?: Draft['site'];
+    revoked?: boolean;
     password?: Login;
     draft?: Draft;
     saved?: ReactNode;
@@ -494,6 +496,14 @@ export function SiteLogins({
     retry?: string;
   }>();
   const draft = editor?.draft;
+  const source = draft?.site?.origin ?? editor?.password?.site ?? (editor?.key === key ? site : undefined);
+  // A later Allow starts with ordinary login choices. Never revive an editor,
+  // generated sign-up or retry after this origin became blocked.
+  useEffect(() => {
+    if (source && blocked(state, source) && editor && !editor.revoked && !editor.receipt) {
+      setEditor(editor.draft || editor.password ? { key: editor.key, revoked: true } : undefined);
+    }
+  }, [editor, source, state]);
   const edit = (draft: Draft) => setEditor({ key, draft });
   if (state.locked || !state.profileId) return null;
   async function update(login: Login, signal: AbortSignal) {
@@ -521,6 +531,18 @@ export function SiteLogins({
     setEditor((current) => (current === editor ? { key, draft: next } : current));
   }
 
+  if (editor?.revoked) {
+    const close = () => setEditor(undefined);
+    return (
+      <Prompt
+        title="Site access changed"
+        description="Vault closed this edit. Review blocked sites in Settings before trying again."
+        close={close}
+      >
+        <Button onClick={close}>Close</Button>
+      </Prompt>
+    );
+  }
   if (editor?.receipt) {
     const receipt = editor.receipt;
     const vault = state.vaults.find(

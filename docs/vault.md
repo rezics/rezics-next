@@ -68,6 +68,14 @@ website matches. Exclude URL credentials, paths and queries from this index. Kee
 selections in the unlocked manager only. Selecting a result opens the source vault and item
 together. A conflict opens the item’s version review. This library grants no website access.
 
+Browser Logins and Settings share the installation’s encrypted site exceptions. Only a
+single current Login with an explicit HTTPS origin can offer an exception change from
+its details. This is a profile preference across all matching accounts, independent of
+write access to an item. Exclude delegation. Show the origin and local profile for review.
+A matching active website request owns its own controls. Blocking drops pending site edits
+and sign-up shortcuts. Allowing restores ordinary review only. Keep manual item access
+available even if the exception list cannot be read.
+
 The destination chooser serves both site requests and manual creation. Check the current profile,
 access epoch, write rights and readers before opening the editor. Site requests additionally
 require the live request and permitted origin. An in-page navigation command waits for an open
