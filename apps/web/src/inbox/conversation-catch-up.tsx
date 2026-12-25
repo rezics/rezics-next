@@ -1,8 +1,10 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { ChevronDown } from 'lucide-react';
+import { AtSign, ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { ResolvedNotice } from './inbox-decode';
+import { InboxNoticeActorVisual, inboxNoticeActorPresentation } from './inbox-notice-actor';
+import type { InboxContentPort } from './ports/content';
 import { inboxNoticeSummary } from './notice-summary';
 
 type Conversation = { threadId: string; notices: ResolvedNotice[] };
@@ -61,6 +63,7 @@ export function inboxCatchUpEntries(
 
 export function renderInboxCatchUp(
   entries: readonly (ResolvedNotice | Conversation)[],
+  initials: InboxContentPort['initials'],
   renderNotice: (notice: ResolvedNotice, groupTitle?: string) => ReactNode,
 ): ReactNode[] {
   return entries.map((entry) => {
@@ -72,6 +75,7 @@ export function renderInboxCatchUp(
     const unread = entry.notices.filter((notice) => notice.unread);
     const preview = unread[0] ?? first;
     const summary = inboxNoticeSummary(preview) ?? preview.text;
+    const actor = inboxNoticeActorPresentation(preview, initials);
     const unreadLabel =
       unread.length === 0
         ? m.inbox_unread_none()
@@ -81,17 +85,33 @@ export function renderInboxCatchUp(
     return (
       <li key={`conversation:${entry.threadId}`} className="min-w-0">
         <details data-inbox-conversation="" className="group/conversation">
-          <NativeDisclosureSummary className="flex min-h-11 cursor-pointer scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] items-center gap-3 rounded-md px-2 py-3 text-sm wrap-anywhere no-underline hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="flex min-h-11 cursor-pointer scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] items-center gap-2.5 sm:gap-3 rounded-md px-1 py-3 text-sm wrap-anywhere sm:px-3 no-underline hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+            <span className="flex w-8 shrink-0 justify-center group-open/conversation:hidden">
+              <InboxNoticeActorVisual presentation={actor} notice={preview} fallbackClassName="text-muted-foreground" />
+            </span>
             <span className="min-w-0 flex-1">
-              <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                <bdi className="text-base font-semibold">{title}</bdi>
-                <span className={unread.length ? 'font-medium text-primary' : 'text-muted-foreground'}>
-                  {unreadLabel}
-                </span>
+              <span className="flex items-baseline gap-x-2">
+                <bdi className="min-w-0 text-base font-semibold leading-snug">{title}</bdi>
+                {unread.some((notice) => notice.kind === 'mention') ? (
+                  <AtSign
+                    role="img"
+                    aria-label={m.inbox_kind_mention()}
+                    className="size-4 shrink-0 self-start mt-0.5 text-foreground"
+                  />
+                ) : null}
+                {unread.length ? (
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex min-w-5 shrink-0 justify-center rounded-full bg-primary px-1.5 text-xs leading-5 font-semibold text-primary-foreground"
+                  >
+                    {unread.length}
+                  </span>
+                ) : null}
+                <span className="sr-only">{unreadLabel}</span>
               </span>
               {summary ? (
                 <span className="mt-1 line-clamp-2 max-w-prose text-muted-foreground group-open/conversation:hidden">
-                  <bdi>{summary}</bdi>
+                  <bdi className="font-medium text-foreground">{actor.label}</bdi> · <bdi>{summary}</bdi>
                 </span>
               ) : null}
             </span>

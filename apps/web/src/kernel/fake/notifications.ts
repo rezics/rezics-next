@@ -1,5 +1,6 @@
 import { fromPlainText } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules.ts';
+import { nativeInboxEnvelope } from '../../inbox/inbox-decode';
 import { INBOX_PAGE_SIZE } from '../../inbox/inbox-work';
 import type { ReporterStatus } from '../../moderation/reporter-status-model';
 import recordedAccounts from '../recorded/accounts.json';
@@ -78,6 +79,7 @@ function composeNotice(
     unread: boolean;
     actorState?: 'available' | 'withheld' | 'system';
     threadTitle?: string;
+    summary?: string;
   },
   accountId: string,
 ) {
@@ -113,15 +115,17 @@ function composeNotice(
           boardTitle: board ? 'Books' : null,
         }
       : withheldTarget,
-    summary: report
-      ? 'your report was actioned'
-      : decision
-        ? 'a moderation outcome was recorded'
-        : item.kind === 'thread_watch'
-          ? 'A new post on a thread you watch'
-          : item.kind === 'publication_activity'
-            ? 'A newly published discussion'
-            : 'A useful update summary',
+    summary:
+      item.summary ??
+      (report
+        ? 'your report was actioned'
+        : decision
+          ? 'a moderation outcome was recorded'
+          : item.kind === 'thread_watch'
+            ? 'A new post on a thread you watch'
+            : item.kind === 'publication_activity'
+              ? 'A newly published discussion'
+              : 'A useful update summary'),
     actions: {
       open,
       markSeen: { method: 'POST' as const, path: `/v1/accounts/${accountId}/notifications/${item.id}:markSeen` },
@@ -130,29 +134,60 @@ function composeNotice(
 }
 
 export const largeInboxNoticeCount = 247;
-const largeInboxKinds = ['reply', 'mention', 'thread_watch', 'publication_activity'] as const;
-const largeInboxTitles = [
+const largeInboxTopics = [
   'Reading together',
   'Translations we compared at the library',
   'Notes from a winter reading group and the passages that changed when we read them aloud',
   'New editions and their illustrations',
+  'Letters from B-612',
+  'The book club’s next meeting',
+  'How do you keep track of borrowed copies?',
+  'Library hours this weekend',
 ];
+const activities = [
+  [0, 'reply'],
+  [1, 'mention'],
+  [2, 'publication_activity'],
+  [0, 'mention'],
+  [3, 'thread_watch'],
+  [4, 'reply'],
+  [5, 'publication_activity'],
+  [3, 'reply'],
+  [6, 'mention'],
+  [7, 'thread_watch'],
+] as const;
+const summaries = {
+  reply: 'replied in a discussion',
+  mention: 'mentioned you',
+  thread_watch: 'new activity in a watched discussion',
+  publication_activity: 'new discussion in a watched place',
+};
+const storyId = (value: number) => `01a17a3b-0884-721b-91ef-${value.toString(16).padStart(12, '0')}`;
 const largeInboxRows = Array.from(
   { length: largeInboxNoticeCount },
-  (_, index): Parameters<typeof composeNotice>[0] => ({
-    id: `01a17a3b-0884-721b-91ef-${(20_000 + index).toString(16).padStart(12, '0')}`,
-    kind: largeInboxKinds[index % largeInboxKinds.length]!,
-    createdAt: new Date(Date.UTC(2026, 10, 30, 12) - index * 45 * 60_000).toISOString(),
-    actorId: index % 7 === 0 ? null : storyActor,
-    threadId: storyThread,
-    postId: index % largeInboxKinds.length === 3 ? null : storyPost,
-    decisionId: null,
-    reportId: null,
-    unread: index % 3 !== 2,
-    threadTitle: largeInboxTitles[index % largeInboxTitles.length]!,
-  }),
+  (_, index): Parameters<typeof composeNotice>[0] => {
+    const [topic, kind] = activities[index % activities.length]!;
+    return {
+      id: storyId(20_000 + index),
+      kind,
+      summary: summaries[kind],
+      createdAt: new Date(Date.UTC(2026, 10, 30, 12) - index * 45 * 60_000).toISOString(),
+      actorId: index % 7 === 6 ? null : index % 2 ? storyActor : recordedAccounts.accounts[0]!.id,
+      threadId: storyId(30_000 + topic + Math.floor(index / activities.length) * activities.length),
+      postId: storyId(40_000 + index),
+      decisionId: null,
+      reportId: null,
+      unread: index % 3 !== 2,
+      threadTitle: largeInboxTopics[topic]!,
+    };
+  },
 );
-const largeInboxUnread = largeInboxRows.filter((row) => row.unread);
+
+export function resetLargeInbox() {
+  largeInboxRows.forEach((row, index) => {
+    row.unread = index % 3 !== 2;
+  });
+}
 
 export const recordedReply = recordedPosts.posts.find((post) => post.parentId === recordedThread.thread.firstPost.id)!;
 const replyTarget = {
@@ -303,46 +338,27 @@ const noticeDetail: FakeRoute = {
   path: /^\/v1\/accounts\/([^/]+)\/notifications\/([^/]+)$/,
   story: ({ match }) => {
     const accountId = match?.[1];
-    const item = fixtureRows.mixed.find(({ id }) => id === match?.[2]);
+    const item = [...fixtureRows.mixed, ...largeInboxRows].find(({ id }) => id === match?.[2]);
     if (accountId && item) {
       return { status: 200, viewer: { state: 'current' }, notice: composeNotice(item, accountId) };
     }
   },
 };
 
-function inboxEnvelope(
-  accountId: string,
-  items: ReturnType<typeof composeNotice>[],
-  next: string | null,
-  selection: 'all' | 'unread',
-) {
-  const visible = selection === 'unread' ? items.filter((item) => item.unread) : items;
-  const newest = visible[0];
-  return {
-    items: visible,
-    next,
-    viewer: { accountId },
-    selection,
-    actions: {
-      markSeen:
-        newest && visible.some((item) => item.unread) && !(selection === 'unread' && next !== null)
-          ? { method: 'POST' as const, path: `/v1/accounts/${accountId}/notifications:markSeen`, through: newest.id }
-          : null,
-    },
-  };
-}
-
 function listPage(request: Request, rows: readonly Parameters<typeof composeNotice>[0][], next: string | null) {
   const url = new URL(request.url);
   const accountId = url.pathname.split('/')[3]!;
   const selection = url.searchParams.get('selection') === 'unread' ? 'unread' : 'all';
+  const kind = url.searchParams.get('kind') === 'mention' ? 'mention' : undefined;
+  const visible = rows.filter((item) => (selection === 'all' || item.unread) && (!kind || item.kind === kind));
   return {
     status: 200,
-    ...inboxEnvelope(
-      accountId,
-      rows.map((row) => composeNotice(row, accountId)),
+    ...nativeInboxEnvelope(
+      visible.map((row) => composeNotice(row, accountId)),
       next,
+      accountId,
       selection,
+      kind,
     ),
   };
 }
@@ -368,7 +384,7 @@ function seenAccessRows() {
 
 function fixtureUnreadCount(fixture: string | null) {
   if (!fixture) return;
-  if (fixture === 'large-inbox') return largeInboxUnread.length;
+  if (fixture === 'large-inbox') return largeInboxRows.filter((row) => row.unread).length;
   if (fixture === 'many') return 100;
   if (fixture === 'withheld-watch') return 2;
   const unread = (rows: readonly { unread: boolean }[]) => rows.filter((row) => row.unread).length;
@@ -399,8 +415,8 @@ const list: FakeRoute = {
       return count !== undefined
         ? {
             status: 200,
-            count,
-            capped: false,
+            count: Math.min(count, 100),
+            capped: count > 100,
             basis: 'current-visible-unread',
             witness: { kind: 'current-disclosure', at: '2026-11-04T00:00:00.000Z' },
           }
@@ -415,7 +431,10 @@ const list: FakeRoute = {
     const fixture = url.searchParams.get('fixture') ?? storyFixture(request);
     if (fixture === 'large-inbox') {
       const selection = url.searchParams.get('selection') === 'unread' ? 'unread' : 'all';
-      const rows = selection === 'unread' ? largeInboxUnread : largeInboxRows;
+      const mentions = url.searchParams.get('kind') === 'mention';
+      const rows = largeInboxRows.filter(
+        (row) => (!mentions || row.kind === 'mention') && (selection === 'all' || row.unread),
+      );
       const cursor = url.searchParams.get('cursor');
       const match = cursor && new RegExp(`^inbox/${selection}\\+([1-9][0-9]*)=$`).exec(cursor);
       const offset = match ? Number(match[1]) : 0;
@@ -582,6 +601,13 @@ const seen: FakeRoute = {
   path: /^\/v1\/accounts\/[^/]+\/notifications:markSeen$/,
   story: async ({ request }) => {
     const fixture = storyFixture(request);
+    if (fixture === 'large-inbox') {
+      const { through } = (await request.json()) as { through: string };
+      const index = largeInboxRows.findIndex((row) => row.id === through);
+      if (index < 0) return { status: 404 };
+      for (const row of largeInboxRows.slice(index)) row.unread = false;
+      return { status: 204 };
+    }
     if (fixture === 'triage-journey') {
       const body = (await request.json()) as { through?: unknown };
       inboxTriageStory.writes.push({
@@ -635,6 +661,13 @@ const noticeSeen: FakeRoute = {
   path: /^\/v1\/accounts\/[^/]+\/notifications\/[^/]+(?:\$markSeen|:markSeen)$/,
   story: async ({ request }) => {
     const fixture = storyFixture(request);
+    if (fixture === 'large-inbox') {
+      const path = new URL(request.url).pathname;
+      const item = largeInboxRows.find((row) => path.includes(`/${row.id}`));
+      if (!item) return { status: 404 };
+      item.unread = false;
+      return { status: 204 };
+    }
     if (fixture === 'triage-journey' || fixture === 'thread-watch' || fixture === 'observation-recovery') {
       inboxTriageStory.writes.push({
         through: new URL(request.url).pathname,
