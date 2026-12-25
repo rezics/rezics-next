@@ -16,6 +16,17 @@ export const LocalProfile: Story = {
   name: 'Offline profile identity',
   args: { page: 'logins', scenario: 'localProfile' },
 };
+export const LockProfile: Story = {
+  name: 'Lock all Vault tabs',
+  args: LocalProfile.args,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: /^Vault profile/ }));
+    const profile = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await expect(profile.getByText(/clears unsaved edits in all Vault tabs/)).toBeVisible();
+    await userEvent.click(profile.getByRole('button', { name: 'Lock Vault' }));
+    await expect(await canvas.findByLabelText('Master password')).toBeVisible();
+  },
+};
 export const PausedProfile: Story = {
   name: 'Another account signed in',
   args: { page: 'logins', scenario: 'pausedProfile' },

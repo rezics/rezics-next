@@ -271,7 +271,10 @@ Removing local browser data, resetting a device passcode, removing the Vault cre
 the Linux authenticator can prevent device unlock. A copied login passkey cannot replace this key.
 
 When the paired browser opens under the same signed-in account it can start local verification
-immediately. Explicit lock and idle timeout require a new unlock action. A browser may hide a page
+immediately. Explicit lock and idle timeout require a new unlock action. In the browser, both manual lock
+buttons lock every open Vault tab in that browser profile, cancel pending login reviews and
+discard unsaved edits. Each tab unlocks separately. Closing a tab or reaching its idle deadline
+leaves other tabs alone. A browser may hide a page
 without identifying whether the device locked, so Vault locks a device-protected profile on hide.
 Native clients also listen for system lock events. On Linux this requires dbus-monitor and a
 desktop exposing the freedesktop or GNOME screen saver signal. Lock manually before stepping away

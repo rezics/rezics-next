@@ -90,6 +90,7 @@ export type State = {
   ready: boolean;
   unsent: number;
   locked: boolean;
+  profileLocks?: number;
   deviceLock: boolean;
   supportsDeviceLock: boolean;
   passwordProtected: boolean;
@@ -156,7 +157,7 @@ export interface Client {
   setPassword(currentPassword: string, newPassword: string): Promise<void>;
   resolvePassword(review: string, choice: PasswordChoice): Promise<void>;
   forget(password: string): Promise<void>;
-  lock(leavingPage?: boolean): Promise<void>;
+  lock(scope?: 'page' | 'profile'): Promise<void>;
   // sign in by opening returned URL in system browser, poll with finishLogin while user approves
   startLogin(
     server: string,

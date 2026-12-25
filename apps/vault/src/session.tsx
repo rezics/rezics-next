@@ -237,7 +237,12 @@ function Manager({
             >
               <Settings2 />
             </Button>
-            <Button variant="outline" className="ui-control max-sm:px-2" onClick={() => void client.lock()}>
+            <Button
+              variant="outline"
+              className="ui-control max-sm:px-2"
+              title={isTauri() ? text.lock : 'Lock all Vault tabs in this browser profile'}
+              onClick={() => void client.lock('profile')}
+            >
               <LockKeyhole />
               <span className="max-sm:sr-only">{text.lock}</span>
             </Button>
@@ -561,7 +566,7 @@ function useIdleLock(client: Client, locked: boolean, dismissLogin: () => void) 
       resetGate((id) => id + 1);
       dismissLogin();
     }
-    void client.lock(leaving);
+    void client.lock(leaving ? 'page' : undefined);
   });
   useLayoutEffect(() => {
     const listeners = new AbortController();
@@ -674,12 +679,14 @@ export function VaultSession({ login, ...options }: SessionOptions & { login: Si
   // Both code reviews temporarily replace the manager. Keep the original deadline
   // and revoke on a real session boundary, even between two batched renders.
   useLayoutEffect(() => {
-    let { locked, profileId, device, delegation } = client.snapshot();
+    let { locked, profileId, device, delegation, profileLocks } = client.snapshot();
     const stop = client.subscribe(() => {
       const next = client.snapshot();
       const changed =
         profileId && (profileId !== next.profileId || device !== next.device || delegation !== next.delegation);
       if (changed || (!locked && next.locked)) endSession(!!profileId && !changed);
+      else if (profileLocks !== next.profileLocks) dismissLogin();
+      profileLocks = next.profileLocks;
       device = next.device;
       delegation = next.delegation;
       locked = next.locked;
@@ -697,7 +704,7 @@ export function VaultSession({ login, ...options }: SessionOptions & { login: Si
   if (state.locked || !state.profileId)
     return (
       <Gate
-        key={gate}
+        key={gate + '/' + state.profileLocks}
         profileId={state.profileId}
         trusted={!!state.enrolled && !state.approvalByDevice && !state.delegation}
         assistServer={!state.delegation ? state.server : undefined}

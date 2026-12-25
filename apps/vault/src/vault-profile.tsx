@@ -1,3 +1,4 @@
+import { isTauri } from '@tauri-apps/api/core';
 import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { State } from '@rezics/vault';
@@ -153,12 +154,12 @@ function ProfileSheet({ state, close, settings }: { state: State; close: () => v
         </div>
         <div className="grid gap-2 text-sm">
           <h3 className="font-semibold">Use another profile</h3>
-          <p>
-            Changing accounts leaves this Vault here. Lock it and open a different browser profile or installation to
-            use another local Vault.
-          </p>
+          <p>Changing accounts keeps this Vault here. To switch Vaults, use another browser profile or installation.</p>
+          {!isTauri() && (
+            <p>Locking clears unsaved edits in all Vault tabs in this browser profile. Unlock each tab separately.</p>
+          )}
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" disabled={pending} onClick={() => void client.lock()}>
+            <Button variant="outline" disabled={pending} onClick={() => void client.lock('profile')}>
               Lock Vault
             </Button>
             <Button

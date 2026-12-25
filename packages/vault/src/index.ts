@@ -86,6 +86,40 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       // Disabled storage also prevents automatic unlock.
     }
   }
+  // One local Vault per browser profile. A later unlock may clear lockFlag before a
+  // suspended tab wakes up, so keep a separate opaque stamp that unlock never clears.
+  const lockStamp = 'rezics-vault-manual-lock';
+  function readStamp() {
+    if (typeof window === 'undefined') return null;
+    try {
+      return window.localStorage.getItem(lockStamp);
+    } catch {
+      return null;
+    }
+  }
+  let seen = readStamp();
+  let profileLocks = 0;
+  function announceLock() {
+    if (typeof window === 'undefined') return;
+    try {
+      const stamp = crypto.randomUUID();
+      window.localStorage.setItem(lockStamp, stamp);
+      seen = stamp;
+    } catch {
+      channel?.postMessage('lock');
+    }
+  }
+  function receiveLock() {
+    profileLocks++;
+    void client.lock('page');
+  }
+  function checkLock() {
+    const stamp = readStamp();
+    if (seen === stamp) return false;
+    seen = stamp;
+    receiveLock();
+    return true;
+  }
   let api: Remote | undefined;
   // Replacing the background link must leave explicit commands (grant, revoke, destroy) alone.
   let connection: Remote | undefined;
@@ -133,6 +167,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       ready: true,
       unsent: store.state.unsent?.reduce((n, g) => n + g.batches.length, 0) ?? 0,
       locked: !unlocked,
+      profileLocks,
       profileId: profile?.id,
       profileName: unlocked && nickname?.sealed === store.state.profileName ? nickname?.name : undefined,
       deviceLock: !!store.state.deviceLock,
@@ -238,6 +273,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         if (started !== generation || store.state !== d) return;
         exceptions = { sealed: d.siteExceptions, sites };
       } else if (d.siteExceptions === undefined) exceptions = undefined;
+      if (checkLock()) return;
       views = next;
     }
     emit();
@@ -550,6 +586,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     automatic = false,
   ) {
     const source = store.state;
+    if (checkLock()) throw Error('Vault locked.');
     if (unlocked) throw Error('Vault is already unlocked.');
     if (!source.profile) throw Error('Create or connect a profile first.');
     if (typeof newPassword === 'string') checkPassword(newPassword);
@@ -588,7 +625,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       }
       if (automatic && (document.hidden || !browser || (await browser.current()) !== source.account))
         throw Error('The paired account changed.');
-      if (entered !== generation || (refresh && refresh !== pairing)) throw Error('Vault locked.');
+      if (checkLock() || entered !== generation || (refresh && refresh !== pairing)) throw Error('Vault locked.');
       if (approved || newPassword !== undefined || (next.ticket && !source.ticket)) {
         await write(source, next);
       }
@@ -599,7 +636,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         if (resumed) releaseApproval(resumed);
         resumed = approved;
       }
-      if (entered !== generation) throw Error('Vault locked.');
+      if (checkLock() || entered !== generation) throw Error('Vault locked.');
       if (store.state !== source && store.state !== next) throw Error('Vault changed. Unlock again.');
       unlocked = true;
       rememberLock(false);
@@ -849,8 +886,9 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         schedule(0);
       }
     },
-    async lock(leavingPage = false) {
-      if (!leavingPage) rememberLock(true);
+    async lock(scope) {
+      if (scope !== 'page') rememberLock(true);
+      if (scope === 'profile') announceLock();
       generation++;
       if (temporary) {
         temporary = false;
@@ -1204,6 +1242,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
       return { id, code };
     },
     async siteAllowed(origin) {
+      if (checkLock()) return false;
       active();
       const source = store.state;
       const started = generation;
@@ -1212,7 +1251,7 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
         await changedElsewhere(source);
         return false;
       }
-      if (started !== generation || source !== store.state) return false;
+      if (checkLock() || started !== generation || source !== store.state) return false;
       if (source.siteExceptions === undefined) return true;
       return exceptions?.sealed === source.siteExceptions && !!exceptions.sites && !exceptions.sites.includes(origin);
     },
@@ -1448,7 +1487,16 @@ export async function connect(host: Platform, browser?: BrowserAccount): Promise
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) foreground();
     });
-    channel?.addEventListener('message', () => {
+    window.addEventListener('storage', (event) => {
+      if (event.key === lockStamp || event.key === null) checkLock();
+    });
+    window.addEventListener('focus', checkLock);
+    window.addEventListener('pageshow', checkLock);
+    window.addEventListener('vault:resume', checkLock);
+    document.addEventListener('resume', checkLock);
+    document.addEventListener('visibilitychange', checkLock);
+    channel?.addEventListener('message', (event) => {
+      if (event.data === 'lock') return receiveLock();
       const previous = store.state;
       void store
         .load()
