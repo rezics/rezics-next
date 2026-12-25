@@ -559,22 +559,15 @@ describe('Complete Realm publication original caller lifetime', () => {
   }
 
   async function shelfWithdraw() {
-    const trigger = shelfButton(m.realm_publication_actions({ title: target().title }));
+    await act(async () => shelfButton(m.realm_publication_curate()).click());
+    const trigger = shelfButton(m.realm_publication_review_item({ title: target().title }));
     await act(async () => {
       trigger.focus();
       await user.keyboard('{Enter}');
       await tick();
     });
-    const item = [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (node) => node.textContent?.trim() === m.realm_publication_withdraw(),
-    );
-    expect(item).toBeDefined();
     await act(async () => {
-      item!.click();
-      await tick();
-    });
-    await act(async () => {
-      shelfButton(m.realm_publication_review_withdraw()).click();
+      shelfButton(m.realm_publication_withdraw()).click();
       await tick();
     });
   }
@@ -605,6 +598,7 @@ describe('Complete Realm publication original caller lifetime', () => {
     });
     await act(async () => {
       const button = shelfButton(m.realm_publication_publish());
+      button.closest('details')?.querySelector('summary')?.click();
       if (keyboard) button.focus();
       button.click();
       await tick();
@@ -691,6 +685,8 @@ describe('Complete Realm publication original caller lifetime', () => {
       node.textContent?.includes(hostSubject.title),
     );
     expect(subjectCards).toHaveLength(1);
+    await act(async () => shelfButton(m.realm_publication_back()).click());
+    expect(window.document.activeElement === subjectCards[0]).toBe(true);
 
     await shelfWithdraw();
     expect(hostWrites).toHaveLength(2);

@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button } from '@rezics/ui/shadcn/button';
 import { readBookRealmHomePlacements } from '../../community/book-realm-placement-actions';
 import type { BookRealmHomeRead } from '../../community/book-realm-placement-read';
@@ -94,9 +95,17 @@ export function BookRealmSameHome({
                   variant="outline"
                   className="ui-control"
                   disabled={locked}
+                  title={realmId}
                   onClick={() => open(realmId)}
                 >
-                  {title?.trim() || realmId}
+                  {title?.trim() || (
+                    <bdi dir="ltr">
+                      {shortenIdentifier(
+                        realmId,
+                        value.items.map((item) => item.realmId),
+                      )}
+                    </bdi>
+                  )}
                 </Button>
               </li>
             ))}

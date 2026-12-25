@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { realmHomePath } from '../../community/realm-destination';
+import { realmShelfReturn } from '../../community/realm-reading-return';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { PublicationControls, usePublicationControls } from '../../community/publication-controls-view';
 import type { PublicationSend } from '../../community/publication-subject-picker';
@@ -10,7 +13,7 @@ import {
   resolveBookPublicationRealmAddress,
 } from '../../community/realm-actions';
 import { m } from '../../paraglide/messages.js';
-import { locales } from '../../paraglide/runtime.js';
+import { getLocale, locales } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { BookRealmSameHome, type BookRealmHomeTransport } from './book-realm-same-home';
 
@@ -71,6 +74,7 @@ function BookRealmPublicationVisit({
   const [invalid, setInvalid] = useState(false);
   const [intent, setIntent] = useState<ReviewedDestination | null>(null);
   const [recent, setRecent] = useState<ReviewedDestination[]>([]);
+  const reviewOrigin = useRef<Element | null>(null);
   const attempted = useRef<typeof intent>(null);
   const [inventoryRevision, setInventoryRevision] = useState(0);
   const publicationSaved = useCallback(() => setInventoryRevision((value) => value + 1), []);
@@ -104,7 +108,7 @@ function BookRealmPublicationVisit({
   useEffect(() => {
     if (!intent || attempted.current === intent || locked) return;
     attempted.current = intent;
-    void choose({ id: work, title: '', label: '', labels: {}, types: [], cover: null });
+    void choose({ id: work });
   }, [choose, intent, locked, work]);
 
   useEffect(() => {
@@ -146,6 +150,7 @@ function BookRealmPublicationVisit({
 
   const reopen = (previous: ReviewedDestination) => {
     if (!signedIn || uncertain || lookup) return;
+    reviewOrigin.current = document.activeElement;
     setText(previous.realm);
     setInvalid(false);
     setLookupFailure(null);
@@ -163,6 +168,7 @@ function BookRealmPublicationVisit({
       return;
     }
     setInvalid(false);
+    reviewOrigin.current = document.activeElement;
     if (destination.kind === 'realm') setIntent({ realm: destination.realm, address: destination.realm });
     else {
       // Retire the previous review before starting the new lookup.
@@ -171,6 +177,17 @@ function BookRealmPublicationVisit({
     }
   };
 
+  const locale = getLocale();
+  const shelf =
+    intent && control.outcome?.kind === 'saved'
+      ? realmShelfReturn({
+          href: `/${locale}${realmHomePath(intent.realm)}`,
+          locale,
+          node: 'publications',
+          id: control.action === 'publish' ? work : undefined,
+        })
+      : undefined;
+  const otherDestinations = recent.filter((item) => item.realm !== intent?.realm);
   return (
     <section aria-labelledby={formId + '-title'} className="min-w-0 space-y-3 border-t border-border pt-4">
       <h2 id={formId + '-title'} className="text-lg font-semibold">
@@ -191,6 +208,7 @@ function BookRealmPublicationVisit({
             aria-describedby={invalid ? formId + '-error' : undefined}
             onChange={(event) => {
               // A newly typed destination must not leave the old Realm actionable.
+              reviewOrigin.current = null;
               setIntent(null);
               setLookup(null);
               setLookupFailure(null);
@@ -200,46 +218,65 @@ function BookRealmPublicationVisit({
           />
           {invalid && (
             <p id={formId + '-error'} role="alert" className="text-sm text-destructive">
-              {m.realm_publication_invalid()}
+              {m.realm_publication_invalid_destination()}
             </p>
           )}
         </div>
-        <Button
-          type="submit"
-          variant="outline"
-          className="ui-control"
-          disabled={!signedIn || uncertain || !!lookup}
-        >
+        <Button type="submit" variant="outline" className="ui-control" disabled={!signedIn || uncertain || !!lookup}>
           {m.realm_publication_read()}
         </Button>
       </form>
-      {recent.length > 0 && (
+      {lookup && <p role="status">{m.realm_publication_reading()}</p>}
+      {lookupFailure && (
+        <p role="status">
+          {lookupFailure === 'denied'
+            ? m.realm_publication_check_denied()
+            : m.realm_publication_preparation_unavailable()}
+        </p>
+      )}
+      {intent && (
+        <PublicationControls
+          control={control}
+          refresh={async () => {
+            await control.inspect();
+          }}
+          fixedWork
+          reviewOrigin={reviewOrigin}
+        />
+      )}
+      {shelf && (
+        <a className={buttonVariants({ variant: 'outline', className: 'ui-control' })} href={shelf}>
+          {m.realm_publication_open_shelf()}
+        </a>
+      )}
+      {otherDestinations.length > 0 && (
         <div role="group" aria-labelledby={formId + '-recent'} className="min-w-0 space-y-1">
           <p id={formId + '-recent'} className="text-sm text-muted-foreground">
             {m.realm_publication_reviewed_here()}
           </p>
           <ul className="flex min-w-0 flex-wrap gap-2">
-            {recent.map((previous) => (
+            {otherDestinations.map((previous) => (
               <li key={previous.realm} className="min-w-0 max-w-full">
                 <Button
                   type="button"
                   variant="outline"
                   className="ui-control"
                   disabled={!signedIn || uncertain || !!lookup}
+                  title={previous.address}
+                  aria-label={previous.address}
                   onClick={() => reopen(previous)}
                 >
-                  {previous.address}
+                  <bdi dir="ltr">
+                    {shortenIdentifier(
+                      previous.address,
+                      recent.map((item) => item.address),
+                    )}
+                  </bdi>
                 </Button>
               </li>
             ))}
           </ul>
         </div>
-      )}
-      {lookup && <p role="status">{m.realm_publication_reading()}</p>}
-      {lookupFailure && (
-        <p role="status">
-          {lookupFailure === 'denied' ? m.realm_publication_denied() : m.realm_publication_preparation_unavailable()}
-        </p>
       )}
       {signedIn && session.subject && csrf && (
         <BookRealmSameHome
@@ -250,15 +287,6 @@ function BookRealmPublicationVisit({
           locked={uncertain || !!lookup}
           open={(realm) => reopen({ realm, address: realm })}
           read={transport?.inventory}
-        />
-      )}
-      {intent && (
-        <PublicationControls
-          control={control}
-          refresh={async () => {
-            await control.inspect();
-          }}
-          fixedWork
         />
       )}
     </section>

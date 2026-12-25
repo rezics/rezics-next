@@ -333,7 +333,10 @@ test('mounted selected review renders only current generated disclosure, seals u
       expect(host.textContent).not.toContain(work.title);
       expect(host.textContent).toContain('cc:Attribution');
       expect(host.querySelector('img')?.getAttribute('src')).toContain(terminal);
-      expect(button(m.realm_publication_review_withdraw()).disabled).toBe(verdict === null);
+      if (verdict === null) {
+        expect(button(m.realm_publication_withdraw())).toBeUndefined();
+        expect(button(m.realm_publication_reject())).toBeUndefined();
+      } else expect(button(m.realm_publication_withdraw()).disabled).toBe(false);
     }
     for (const [label, cover] of [
       ['concealed', 'available'],
@@ -363,7 +366,7 @@ test('mounted selected review renders only current generated disclosure, seals u
     expect(button(m.realm_publication_publish())).toBeUndefined();
     payload = await shape();
     await act(async () => control.inspect());
-    await click(m.realm_publication_review_withdraw());
+    await click(m.realm_publication_withdraw());
     expect(writes).toHaveLength(1);
     const original = structuredClone(writes[0]!);
     payload = await shape('withdraw'); // Even a matching current verdict does not resolve a lost write.
@@ -388,14 +391,14 @@ test('mounted selected review renders only current generated disclosure, seals u
     expect(writes).toHaveLength(2);
     expect(button(m.realm_publication_curate()).getAttribute('aria-expanded')).toBe('true');
     commandStatus = 200;
-    await click(m.realm_publication_review_reject());
+    await click(m.realm_publication_reject());
     expect(writes).toHaveLength(3);
     expect(writes[2]!.key).not.toBe(original.key);
     expect(writes[2]!.precondition).toBe(JSON.stringify(terminal));
     // Reinspection is supported after readback; the command still reauthorizes on execution.
     await click(m.realm_publication_read());
     commandStatus = 404;
-    await click(m.realm_publication_review_withdraw());
+    await click(m.realm_publication_withdraw());
     expect(control.outcome?.kind).toBe('denied');
 
     await act(async () => control.choose(work));

@@ -106,7 +106,10 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
       ),
     );
   };
-  const button = (label: string) => [...container.querySelectorAll('button')].find((x) => x.textContent === label);
+  const button = (label: string) =>
+    [...container.querySelectorAll('button')].find(
+      (x) => x.textContent === label || x.getAttribute('aria-label') === label,
+    );
   const click = async (label: string) => {
     const target = button(label);
     expect(target?.disabled).toBe(false);
@@ -159,8 +162,9 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     await select(secondRealm);
     expect(reads.at(-1)).toEqual({ realmId: secondRealm, subjectId: work });
     expect(writes).toHaveLength(0);
-    expect(container.querySelector('[role="group"]')?.textContent).toContain(m.realm_publication_reviewed_here());
-    expect(button(secondRealm)?.disabled).toBe(false);
+    expect(container.textContent).toContain(m.realm_publication_reviewed_here());
+    expect(button(realm)?.disabled).toBe(false);
+    expect(button(secondRealm)).toBeUndefined();
     await click(realm);
     expect(reads).toEqual([
       { realmId: realm, subjectId: work },
@@ -168,9 +172,12 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
       { realmId: realm, subjectId: work },
     ]);
     await click(m.realm_publication_publish());
+    expect(container.querySelector('a[href*="node=publications"]')?.getAttribute('href')).toContain(
+      `/realms/${realm}?node=publications#realm-publication-${work}`,
+    );
     expect(writes[0]).toMatchObject({ realmId: realm, subjectId: work, action: 'publish', ifMatch: null });
     await select(realm);
-    await click(m.realm_publication_review_withdraw());
+    await click(m.realm_publication_withdraw());
     expect(writes[1]).toMatchObject({
       realmId: realm,
       subjectId: work,
@@ -210,7 +217,7 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     expect(reads.at(-1)).toEqual({ realmId: secondRealm, subjectId: work });
     const beforeRecovery = reads.length;
     unavailableWrite = true;
-    await click(m.realm_publication_review_withdraw());
+    await click(m.realm_publication_withdraw());
     expect(writes).toHaveLength(4);
     const remembered = button(realm)!;
     expect(remembered.disabled).toBe(true);
@@ -225,6 +232,9 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     expect(writes[4]).toEqual(writes[3]);
     expect(button(realm)?.disabled).toBe(false);
     expect(container.textContent).toContain(m.realm_publication_removed());
+    expect(container.querySelector('a[href*="node=publications"]')?.getAttribute('href')).toContain(
+      `/realms/${secondRealm}?node=publications#realm-published-heading`,
+    );
     expect(button('Realm B')).toBeUndefined();
     inventoryValue = { ...inventoryScope, state: 'preparing' };
     await click(m.realm_publication_same_home_read());
@@ -249,7 +259,8 @@ test('Book Realm editor prepares only the fixed work, then publishes, withdraws,
     await render('no-authority');
     deny = true;
     await select(realm);
-    expect(container.textContent).toContain(m.realm_publication_denied());
+    expect(container.textContent).toContain(m.realm_publication_check_denied());
+    expect(container.textContent).not.toContain(m.realm_publication_denied());
     expect(button(m.realm_publication_publish())).toBeUndefined();
     expect(writes).toHaveLength(5);
   } finally {

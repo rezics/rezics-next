@@ -22,9 +22,17 @@ source observation. Viewer, CSRF-session, locale, source/disclosure replacement 
 preparation, original command and late effects. Strict Mode reconnects a healthy visit synchronously with a fresh
 connection ticket. Selected work, in-flight commands and unknown outcomes use the shared departure owner. Stay
 retains the original retry; confirmed Leave retires local continuations before navigation without cancelling a native
-write. Closing review preserves an unknown retry. Existing picker/clear/opener keyboard focus remains local.
-Shelf-menu actions select and open review; they never execute a decision. Shelf continuation and source/adopted rows
-remain independent of preparation failure.
+write. Closing review preserves an unknown retry.
+
+The responsive shelf shows all loaded works. Curate this shelf opens one catalogue picker and adds Review beside
+each current work. Both routes pass only the original ID into preparation. Review moves focus to the chosen work
+or the read error unless the curator moved on. Back to shelf returns to its title, or the opener when the work
+is missing. A successful response may name the last privately admitted work or Realm label in the receipt. Only the supplying
+shelf read confirms the visible collection. Shelf continuation stays available after a failed preparation.
+
+With no current head, only Publish here is eligible. A published work offers withdrawal and rejection in the Realm.
+Historical heads lead with publication and keep remaining admitted commands under Other decisions. The Book
+editor fixes the work, offers just publication or withdrawal, and links to the Realm shelf after confirmation.
 
 ## Installed caller
 
