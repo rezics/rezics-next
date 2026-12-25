@@ -12,7 +12,8 @@ import {
 import { pickText } from '@rezics/composition';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
-import { contextHref } from '../../pages/context-navigation';
+import { gameOrigin, gameReturnAt, gameVisit } from './reading/navigation';
+import type { GameDefinitions } from './contents';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import type { GameReaderAddress, GameReaderRead, GameReaderTransport } from './model';
 import { WorkReadingProvider, useWorkReading, type WorkReadingPort } from '../work-reading-port';
@@ -50,6 +51,7 @@ type Props = GameReaderAddress & {
   about?: ReactNode;
   community?: ReactNode;
   visitHref?: string | undefined;
+  release?: GameDefinitions | undefined;
   destinations?: GameDestinations;
 };
 
@@ -205,6 +207,7 @@ function GameWindow({
   about,
   community,
   visitHref,
+  release,
   destinations,
   detailHeading,
   initial,
@@ -223,7 +226,9 @@ function GameWindow({
 }) {
   const o = { locale: locale as never };
   const focus = useReaderFocus(current, focusHeading);
+  const returning = gameReturnAt(visitHref);
   const window = useEditionWindow({
+    returnCursor: returning?.group === 'release' ? returning.cursor : undefined,
     address: { id, context, type },
     initial,
     transport,
@@ -234,17 +239,22 @@ function GameWindow({
   const request = (operation: () => Promise<boolean>) => (event: MouseEvent<HTMLButtonElement>) => {
     void focus.request(event, operation);
   };
+  const label = page ? pickText(page.public.subject.labels, locale) : undefined;
+  const origin = gameOrigin({ id, label: label?.text ?? '', context }, locale, realm, visitHref);
   const Link = (props: ComponentProps<'a'>) => (
     <a
       {...props}
-      href={contextHref(props.href ?? '', realm)}
+      href={gameVisit(props.href ?? '', origin, locale, realm)}
       className={props.className ?? linkClass}
-      target="_blank"
-      rel="noopener"
-      onClick={focus.navigate}
+      {...(/^https?:/.test(props.href ?? '')
+        ? { target: '_blank', rel: 'noopener noreferrer', onClick: focus.navigate }
+        : {
+            onClick: (event: MouseEvent<HTMLAnchorElement>) => {
+              if (!current()) event.preventDefault();
+            },
+          })}
     />
   );
-  const label = page ? pickText(page.public.subject.labels, locale) : undefined;
   const returnState = returnSelection
     ? resolveGameReaderReturn({ id, context, type, locale, realm, reader, spoiler }, returnSelection, page, failure)
     : undefined;
@@ -323,7 +333,9 @@ function GameWindow({
       visitHref={visitHref}
       current={current}
       link={Link}
-      navigate={focus.navigate}
+      navigate={(event) => {
+        if (!current()) event.preventDefault();
+      }}
       request={request}
       failureNotice={failureNotice}
     />
@@ -380,6 +392,18 @@ function GameWindow({
       {bound && embedded && (
         <div className={cn(gameColumns, '@2xl/game:has-[>div:not(:empty)]:grid-cols-[minmax(0,1fr)_var(--game-rail)]')}>
           <div className="min-w-0 space-y-8 empty:hidden">
+            {!busy && !failure && (
+              <GameContent
+                page={page}
+                locale={locale}
+                realm={realm}
+                spoiler={spoiler}
+                release={release}
+                visitHref={visitHref}
+                preview
+                href={destinations?.contents}
+              />
+            )}
             {!destinations?.contents && (
               <GameExternalLinks
                 subject={page.public.subject}
@@ -387,16 +411,6 @@ function GameWindow({
                 locale={locale}
                 current={current}
                 contents={{ spoiler, related: page.public.related }}
-              />
-            )}
-            {!busy && !failure && (
-              <GameContent
-                page={page}
-                locale={locale}
-                realm={realm}
-                spoiler={spoiler}
-                preview
-                href={destinations?.contents}
               />
             )}
             {about}

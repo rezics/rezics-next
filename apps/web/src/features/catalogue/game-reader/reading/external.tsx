@@ -106,7 +106,11 @@ export function GameExternalLinks({
       contents.spoiler,
     );
     return (
-      <div className="flex min-w-0 flex-wrap items-start gap-3 empty:hidden" data-slot="game-access">
+      <div
+        className="flex min-w-0 flex-wrap items-start gap-3 border-t border-border pt-4 has-[>h3:only-child]:hidden"
+        data-slot="game-access"
+      >
+        <h3 className="w-full font-semibold">{m.game_access_title({}, { locale: locale as never })}</h3>
         <GameStoreContext value={{ subjectId: subject.id, stores }}>
           <SubjectPurchaseSlot
             region="public"
@@ -199,10 +203,12 @@ function GameActions({
         href={url.href}
       >
         <Icon aria-hidden="true" className={property === 'rezics:gamePlayUrl' ? 'fill-current' : undefined} />
-        <span className={cn(
-          'flex min-w-0 flex-wrap items-center gap-x-3 wrap-anywhere whitespace-normal',
-          inLead && primary && release && 'justify-center',
-        )}>
+        <span
+          className={cn(
+            'flex min-w-0 flex-wrap items-center gap-x-3 wrap-anywhere whitespace-normal',
+            inLead && primary && release && 'justify-center',
+          )}
+        >
           {labels[property]}
           <bdi
             className={cn(

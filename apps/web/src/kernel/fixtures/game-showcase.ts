@@ -319,8 +319,30 @@ const expansions = [
 // Lead the overview with one sample of each collection. Keep every expansion's exact identity.
 const featured = [gameAddon, ...[1, 10, 19, 28, 37, 46, 55, 57].map((index) => expansions[index]!)];
 export const gameAddOns = [...featured, ...expansions.filter((item) => !featured.includes(item))];
-primary.statements['rezics:expansionCounterpart'] = gameAddOns.map(({ id }) =>
-  gameStatement('rezics:expansionCounterpart', id),
+export const gamePackages = [
+  subject(2150, 'rezics:GameEdition', 'Standard Edition', [
+    gameStatement('rezics:editionOfGame', game.id),
+    gameStatement('rezics:includedWork', game.id),
+  ]),
+  subject(2151, 'rezics:GameEdition', 'Deluxe Edition', [
+    gameStatement('rezics:editionOfGame', game.id),
+    gameStatement('rezics:includedWork', game.id),
+    gameStatement('rezics:includedWork', gameAddon.id),
+  ]),
+  subject(2152, 'rezics:GameBundle', 'North Quay Bundle', [
+    gameStatement('rezics:bundleOfGame', game.id),
+    gameStatement('rezics:includedWork', game.id),
+    gameStatement('rezics:includedWork', gameAddon.id),
+    gameStatement('rezics:includedWork', gameAddOns[1]!.id),
+  ]),
+];
+const gameQuests = [
+  subject(2160, 'rezics:GameQuest', 'Repair the lighthouse lamp'),
+  subject(2161, 'rezics:GameQuest', 'Follow the harbour chart'),
+  subject(2162, 'rezics:GameLevel', 'The flooded breakwater'),
+];
+primary.statements['rezics:gamePart'] = gameQuests.map(({ id }, index) =>
+  gameStatement('rezics:gamePart', id, [gameSnak('schema:position', String(index + 1))]),
 );
 export const gameRelated = [
   subject(
@@ -845,6 +867,17 @@ export const letterReleases = [
   return release;
 });
 
+export const novelParts = [
+  subject(2170, 'rezics:GameRoute', 'The keeper’s route'),
+  subject(2171, 'rezics:GameRoute', 'The ferryman’s route'),
+  subject(2172, 'rezics:GameEnding', 'The last morning crossing'),
+];
+visualNovel.statements['rezics:gamePart'] = novelParts.map(({ id }, index) =>
+  gameStatement('rezics:gamePart', id, [
+    gameSnak('schema:position', String(index + 1)),
+    ...(index === 2 ? [gameSnak('rezics:spoilerLevel', { amount: '+2', unit: '1' })] : []),
+  ]),
+);
 export const gameSubjects = [
   subject(930, 'rezics:VideoWork', 'Harbour Lights · Launch trailer', [
     gameStatement('rezics:watchUrl', 'https://www.youtube.com/watch?v=M7lc1UVf-VE'),
@@ -860,6 +893,9 @@ export const gameSubjects = [
     gameStatement('schema:author', gameStudio.id),
     gameStatement('schema:url', 'https://north-quay.example/harbour-lights'),
   ]),
+  ...gamePackages,
+  ...gameQuests,
+  ...novelParts,
   ...letterReleases,
   ...appearanceRoles,
   letterWriter,

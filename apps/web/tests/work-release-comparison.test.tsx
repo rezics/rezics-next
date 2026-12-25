@@ -93,7 +93,7 @@ async function mounted() {
   return { host, render, click, close, window };
 }
 
-test('mounted comparison keeps advice failure separate, shows release roles and restores release-detail focus', async () => {
+test('mounted comparison keeps advice failure separate, shows release roles and opens internal release details in place', async () => {
   const ui = await mounted();
   try {
     const fixture = workReleaseComparisonExample('advice-unavailable');
@@ -126,14 +126,7 @@ test('mounted comparison keeps advice failure separate, shows release roles and 
     expect(ui.host.textContent).toContain('Harbour Development');
 
     const destination = ui.host.querySelector<HTMLAnchorElement>('a[href*="/release?"]');
-    expect(destination?.target).toBe('_blank');
-    destination!.focus();
-    await act(async () =>
-      destination!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 })),
-    );
-    destination!.blur();
-    await act(async () => ui.window.dispatchEvent(new Event('focus')));
-    expect(document.activeElement).toBe(destination);
+    expect(destination?.target).toBe('');
     expect(ui.host.querySelector('[data-slot="work-release-comparison"]')).not.toBeNull();
 
     retire = true;

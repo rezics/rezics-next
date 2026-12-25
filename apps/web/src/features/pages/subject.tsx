@@ -13,7 +13,7 @@ import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/ind
 import { WorkNamesEntry } from '../catalogue/work-names/entry';
 import { GameProfileEntry, gameProfileEntry } from '../catalogue/game-profile-entry';
 import { GameOverview } from './work-reading-binding';
-import { gameDestinationFields, gameExternalReading, gameReleaseType } from '../catalogue/game-reader/external';
+import { gameDestinationFields, gameReleaseType } from '../catalogue/game-reader/external';
 import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { GameContents } from '../catalogue/game-reader/reading/contents';
@@ -1316,12 +1316,7 @@ export function SubjectPage({
     readerPreferencesPending &&
     ((view === 'characters' && detailIdentity?.subject.type === 'wd:Q689445') ||
       (view === 'editions' && gameReaderEntry(detailIdentity?.subject.type ?? '', detailIdentity?.summary?.types)));
-  const hasGameAccess =
-    view === 'contents' &&
-    gameInitial?.ok &&
-    gameInitial.admitted &&
-    !page.continuation &&
-    gameExternalReading(gameInitial.public.subject, gameInitial.destinationFields ?? []).links.length > 0;
+  const hasGameContents = view === 'contents' && gameInitial?.ok && gameInitial.admitted && !page.continuation;
   const renderedDocument = useMemo(() => {
     if (readingOverview) return readingOverviewDocument(selectedDocument, readingDomain);
     // The inline subject tab shows every populated group, preserving sparse, continued and failed reads.
@@ -1338,7 +1333,7 @@ export function SubjectPage({
       );
       if (
         empty.length &&
-        (view === 'relations' || hasGameAccess || profileRelationWindows(page).some(({ rows }) => rows.length))
+        (view === 'relations' || hasGameContents || profileRelationWindows(page).some(({ rows }) => rows.length))
       )
         return literaryDetailDocument(selectedDocument, new Set(empty.map(({ node }) => node)));
     }
@@ -1355,7 +1350,7 @@ export function SubjectPage({
     readingOverview,
     readingDomain,
     detailIdentity,
-    hasGameAccess,
+    hasGameContents,
     selectedDocument,
     literarySubject,
     literaryDefinitions,
@@ -1992,6 +1987,7 @@ export function SubjectPage({
   const gameOverview =
     readingDomain === 'game' && read && semanticProfiles?.gameReader ? (
       <GameOverview
+        release={releasedDefinitions}
         compact
         source={page}
         reader={page.requestedReader ?? null}
@@ -2326,6 +2322,8 @@ export function SubjectPage({
         )}
         {view === 'contents' && gameInitial?.ok && gameInitial.admitted && !page.continuation && (
           <GameContents
+            release={releasedDefinitions}
+            visitHref={currentHref}
             page={gameInitial}
             source={page}
             reader={page.requestedReader ?? null}
