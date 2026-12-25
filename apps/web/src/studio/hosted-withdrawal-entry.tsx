@@ -15,11 +15,12 @@ import {
   type WithdrawalReview,
 } from './hosted-withdrawal';
 import { manuscriptReaderCurrent } from './manuscript-editor-visit';
-import { WithdrawalDetails } from './publication';
+import { SupersededRelease, WithdrawalDetails } from './publication';
 import { workbenchCopy } from './workbench-copy';
 
 type Props = {
   owner: HostedOwnedBook;
+  bookHref: string;
   source: HistoricalReaderSource;
   csrfToken: string;
   locale: Locale;
@@ -38,6 +39,7 @@ type Phase =
   | 'stale'
   | 'expired'
   | { review: WithdrawalReview }
+  | { replacedPublicationId: string }
   | { revisionId: string };
 
 /** Only mounted when the complete-tree workspace is unavailable. */
@@ -63,6 +65,7 @@ export function HostedWithdrawalEntry(props: Props) {
 
 function Withdrawal({
   owner,
+  bookHref,
   source,
   csrfToken,
   locale,
@@ -158,6 +161,8 @@ function Withdrawal({
   }
 
   if (!active || phase === 'denied') return <p role="alert">{m.studio_workspace_ended({}, options)}</p>;
+  if (typeof phase === 'object' && 'replacedPublicationId' in phase)
+    return <SupersededRelease owner={owner} revision={phase.replacedPublicationId} locale={locale} bookHref={bookHref} />;
   return (
     <>
       {!review && phase !== 'sending' && phase !== 'uncertain' ? children : null}

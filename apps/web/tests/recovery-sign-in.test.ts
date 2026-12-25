@@ -10,6 +10,8 @@ import {
   RECOVERY_RETURN_SECONDS,
   SESSION_COOKIE,
 } from '../src/session/cookies';
+import { adaptUnavailableDocument } from '../src/shell/dependency-recovery/document';
+import { websiteEntryReturn, websiteSignInHref, websiteSignUpHref } from '../src/session/return-target';
 import { authRequest } from '../src/session/routes';
 import type { Login, Session } from '../src/session/store';
 
@@ -192,7 +194,8 @@ test('password recovery resumes only the Website pathname through a new interact
   const originalLogin = web.logins.get(originalId);
   expect(originalLogin?.returnTo).toBe(target);
   const recoveryCookie = cookiePair(original, RECOVERY_RETURN_COOKIE);
-  expect(recoveryCookie).toBe(`${RECOVERY_RETURN_COOKIE}=${encodeURIComponent('/ja/library')}`);
+  expect(recoveryCookie.endsWith(encodeURIComponent('/ja/library'))).toBe(true);
+  expect(recoveryCookie).not.toContain(originalLogin!.state);
   expect(setCookie(original, RECOVERY_RETURN_COOKIE)).toBe(
     `${recoveryCookie}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=${RECOVERY_RETURN_SECONDS}`,
   );
@@ -243,6 +246,51 @@ test('password recovery resumes only the Website pathname through a new interact
   expect(web.sessions.size).toBe(1);
 });
 
+test('an expired sign-up callback offers an interactive sign-in to its own path, never a newer tab’s task', async () => {
+  const web = website();
+  const action = '/ja/threads/123/reading?post=456#reply';
+  const original = await web.get(websiteSignUpHref(websiteEntryReturn(action)));
+  const authorizationUrl = authorization(original);
+  expect(authorizationUrl.pathname).toBe('/signup');
+  expect(web.logins.get(loginId(original))?.returnTo).toBe(action);
+  web.logins.delete(loginId(original));
+  const state = authorizationUrl.searchParams.get('state')!;
+  const callback = `/auth/callback?state=${state}&code=expired-code`;
+  const expired = async (cookies: string) => {
+    const request = new Request(origin + callback, { headers: { accept: 'text/html', cookie: cookies } });
+    const machine = await authRequest(request, web.env);
+    expect(machine.status).toBe(400);
+    const page = await adaptUnavailableDocument(request, machine, {
+      fallbackLocale: () => 'en',
+      stylesheet: () => '/assets/site.css',
+    });
+    expect(page.status).toBe(400);
+    expect(page.headers.getSetCookie()).toEqual([]);
+    expect(page.headers.get('referrer-policy')).toBe('no-referrer');
+    const html = await page.text();
+    expect(html).not.toContain(state);
+    expect(html).not.toContain('expired-code');
+    expect(html).not.toContain('post=');
+    return html;
+  };
+
+  const own = await expired(cookiePair(original, RECOVERY_RETURN_COOKIE));
+  const retry = own.match(/href="(\/auth\/sign-in[^"]+)"/)?.[1]?.replaceAll('&amp;', '&');
+  expect(retry).toBe('/auth/sign-in?switch_account=1&return_to=%2Fja%2Fthreads%2F123%2Freading');
+  expect(authorization(await web.get(retry!)).searchParams.get('prompt')).toBe('select_account');
+
+  const latest = await web.get(websiteSignInHref('/fr/studio'));
+  const stale = await expired(
+    [LOGIN_COOKIE, pendingReturnCookie(latest), RECOVERY_RETURN_COOKIE]
+      .map((name) => cookiePair(latest, name))
+      .join('; '),
+  );
+  expect(stale).not.toContain('studio');
+  expect(stale).not.toContain('threads');
+  expect(web.logins.has(loginId(latest))).toBe(true);
+  expect(web.sessions.size).toBe(0);
+});
+
 test('recovery resume ignores other login hints and admits only its exact query and a safe path cookie', async () => {
   const web = website();
   const sitePath = '/fr/editions/0192f3a0-6c1e-7b2a-9d4e-000000000001';
@@ -257,9 +305,14 @@ test('recovery resume ignores other login hints and admits only its exact query 
   expect(authorization(switched).searchParams.get('prompt')).toBe('select_account');
   expect(setCookie(switched, RECOVERY_RETURN_COOKIE)).toBeUndefined();
 
+  const previous = await web.get(websiteSignInHref('/de/settings'));
+  const priorCookie = cookiePair(previous, RECOVERY_RETURN_COOKIE);
+  const replaced = await web.get('/auth/sign-in?switch_account=1&return_to=%2Fja', priorCookie);
+  expect(setCookie(replaced, RECOVERY_RETURN_COOKIE)).toMatch(/Max-Age=0$/);
+
   for (const hint of [undefined, 'https://unrelated.example/path', '/ja/auth/callback', '/ja/' + 'x'.repeat(1100)]) {
     const cookies = [cookiePair(native, LOGIN_COOKIE), cookiePair(native, pendingReturnCookie(native))];
-    if (hint !== undefined) cookies.push(`${RECOVERY_RETURN_COOKIE}=${encodeURIComponent(hint)}`);
+    if (hint !== undefined) cookies.push(`${priorCookie.split('.')[0]}.${encodeURIComponent(hint)}`);
     const response = await web.get(resume, cookies.join('; '));
     expect(authorization(response).searchParams.get('prompt')).toBe('select_account');
     expect(web.logins.get(loginId(response))?.returnTo).toBe('/');

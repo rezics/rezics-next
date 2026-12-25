@@ -8,7 +8,6 @@ import { AccountTaskLink } from '../account-task-link';
 import { AuthNotice, AuthTask, AuthTaskSection, AuthHelp } from '../auth-task-view';
 import { AuthDepartureDialog } from '../auth-departure-dialog';
 import {
-  createContext,
   useCallback,
   useContext,
   useLayoutEffect,
@@ -22,6 +21,7 @@ import { m } from '../paraglide/messages.js';
 import { AuthPage } from '../frame';
 import { failureMessage, RECOVERY_COMPLETE_NOTICE_KEY } from '../api';
 import { ErrorAlert } from '../alert';
+import { RecoverySignInNavigation } from '../recovery-link';
 import { RecoveryAttempt, useRecoveryAttempt } from '../recovery-attempt';
 import {
   completeRecovery,
@@ -48,11 +48,6 @@ const passwordErrorId = 'recovery-password-error';
 const passwordHintId = 'recovery-password-hint';
 type RecoveryControlEvent = ReactMouseEvent<HTMLElement>;
 type AdviceControl = 'retry' | 'fresh' | 'fresh-link';
-
-export const RecoverySignInNavigation = createContext({
-  websiteOrigin: import.meta.env.PUBLIC_ORIGIN as string | undefined,
-  assign: (href: string) => window.location.assign(href),
-});
 
 // One mounted control owns one orientation. Observation never creates intent.
 function useRecoveryFocus() {

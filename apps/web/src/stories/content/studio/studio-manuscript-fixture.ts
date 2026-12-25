@@ -60,12 +60,14 @@ export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevi
 type Scenario =
   | 'returning-author'
   | 'conflict'
+  | 'first-save-changed'
   | 'many'
   | 'empty'
   | 'placed'
   | 'saved'
   | 'endings'
   | 'release'
+  | 'replaced'
   | 'correction'
   | 'published'
   | 'changed-outline';
@@ -73,9 +75,10 @@ type Scenario =
 /** One original book, bounded pages and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
-  const correction = scenario === 'correction';
+  const correction = scenario === 'correction' || scenario === 'replaced';
   let headRevisionId = id(72);
   let concurrentEdit = scenario === 'conflict';
+  let advanceFirstSave = scenario === 'first-save-changed';
   let interruptedPreview = scenario === 'conflict';
   let changed = scenario === 'changed-outline';
   const items: HostedOutlineWindowPage['items'] = [];
@@ -309,6 +312,8 @@ async function manuscriptResponses(scenario: Scenario) {
       const result = release(body.occurrenceIds);
       if (correction && key && !lostReceipt && publicationId) {
         lostReceipt = { key, revisionId: publicationId };
+        // Another device releases its selection before the first device recovers the receipt.
+        if (scenario === 'replaced') release([id(74)]);
         return Response.json({}, { status: 503 });
       }
       return result;
@@ -357,8 +362,16 @@ async function manuscriptResponses(scenario: Scenario) {
     if (pathname === documents) {
       if (method === 'GET')
         return page([...versions.entries()].filter(([key]) => key !== catalogueId).map(([, history]) => history[0]!));
-      if (method === 'POST' && (scenario === 'returning-author' || versions.size <= 20))
-        return save(id(++sequence), v.parse(manuscriptInput, await request.json()));
+      if (method === 'POST' && (scenario === 'returning-author' || versions.size <= 20)) {
+        const draft = v.parse(manuscriptInput, await request.json());
+        const documentId = id(++sequence);
+        const receipt = await save(documentId, draft);
+        if (advanceFirstSave) {
+          advanceFirstSave = false;
+          await save(documentId, { ...draft, body: fromPlainText('The second ticket was a return.', 'blocks') });
+        }
+        return receipt;
+      }
     }
     if (method === 'PUT' && pathname === `${manuscripts}/${catalogueId}/visibility`) {
       if (headers.get('if-match') !== JSON.stringify(first.revisionId)) return stale();
@@ -389,7 +402,7 @@ async function manuscriptResponses(scenario: Scenario) {
         );
       }
       if (method === 'PUT') {
-        if (concurrentEdit && documentId === id(73)) {
+        if (concurrentEdit && documentId !== catalogueId && documentId !== id(76)) {
           concurrentEdit = false;
           await save(documentId, {
             title: head.title,

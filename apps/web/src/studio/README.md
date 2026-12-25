@@ -1124,7 +1124,10 @@ write and idempotency recovery. Success requires the acknowledged empty withdraw
 publication pointer and an admitted current empty release. The native discovery contract excludes that empty
 release; Studio does not scan Subject pages to infer absence. A null pointer, unavailable read, mismatched current
 release or nonempty receipt cannot confirm withdrawal. Uncertain recovery repeats the same command and key even
-after review expiry; stale CAS requires a fresh review after reopening the current Book. Saved chapters can later
+after review expiry. A stale conditional write requires a fresh review after reopening the current Book.
+If an admitted owner read identifies a third release, distinct from both the reviewed release and the
+acknowledged result, the command has settled. Stop replaying it. Reopen the Book for current release
+details before claiming that a publication or withdrawal is live. Saved chapters can later
 be selected and republished with the withdrawal release as the publication precondition.
 
 Sources read before design: `hosted-workspace.ts` review/publication, `hosted-native.ts`, `hosted-adapter.ts`,

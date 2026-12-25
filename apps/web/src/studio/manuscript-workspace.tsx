@@ -237,7 +237,7 @@ function ManuscriptTools({ owner, point, initial, bookHref, ...props }: Workspac
             ((refresh: boolean, revisionId?: string, documentId?: string) => {
               if (!current()) return;
               const row = listing?.returnTo;
-              if (initial && revisionId && documentId && row?.documentId !== documentId) {
+              if (active.kind === 'chapter' && revisionId && documentId && row?.documentId !== documentId) {
                 setListing({ returnTo: { documentId, revisionId, navigation: initialVersionNavigation() } });
               } else if (!row) returning.current = active.kind;
               // Chapter drafts are ordered by last update. A new head can precede the old page.

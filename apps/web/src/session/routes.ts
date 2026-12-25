@@ -19,8 +19,9 @@ import {
   setCookie,
   validId,
 } from './cookies.ts';
-import { decodeRecoveryReturn, recoveryReturnLocale, safeRecoveryReturn } from './unavailable';
-import { accountSwitchReturnTarget, returnTarget } from './return-target';
+import { recoveryHint, recoveryHintPath } from './login-recovery';
+import { recoveryReturnLocale } from './unavailable';
+import { accountSwitchReturnTarget, returnTarget, sessionDestination } from './return-target';
 import {
   nativeHandoffCompletePath,
   nativeHandoffPreparation,
@@ -69,14 +70,12 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
     (native || switches.length !== 1 || switches[0] !== '1' || url.searchParams.getAll('return_to').length > 1)
   )
     throw invalid();
-  const target = resumeRecovery
-    ? (decodeRecoveryReturn(cookie(request, RECOVERY_RETURN_COOKIE), url.origin) ?? null)
-    : url.searchParams.get('return_to');
+  const target = resumeRecovery ? ((await recoveryHintPath(request)) ?? null) : url.searchParams.get('return_to');
   const returnTo = native
     ? nativeReturnTarget(target ?? '', url.origin, sharedLinksEnabled)
-    : switchAccount
-      ? accountSwitchReturnTarget(target, url.origin)
-      : returnTarget(target, url.origin);
+    : sessionDestination(
+        switchAccount ? accountSwitchReturnTarget(target, url.origin) : returnTarget(target, url.origin),
+      );
   const config = await authClient(env);
   const verifier = oidc.randomPKCECodeVerifier();
   const state = oidc.randomState();
@@ -111,14 +110,20 @@ async function signIn(request: Request, env: SessionEnv): Promise<Response> {
   });
   const response = redirect(location.href, 302);
   if (chooseAccount) response.headers.set('referrer-policy', 'no-referrer');
-  const recoveryPath = encodeURIComponent(safeRecoveryReturn(returnTo, url.origin) ?? '/');
+  const hint = await recoveryHint(state, returnTo, url.origin);
   const previous = cookie(request, LOGIN_COOKIE);
   if (validId(previous)) response.headers.append('set-cookie', clearCookie(loginReturnCookieName(previous)));
   response.headers.append('set-cookie', setCookie(LOGIN_COOKIE, id, LOGIN_SECONDS));
-  response.headers.append('set-cookie', setCookie(loginReturnCookieName(id), recoveryPath, LOGIN_SECONDS));
+  response.headers.append('set-cookie', setCookie(loginReturnCookieName(id), hint, LOGIN_SECONDS));
   // Each resume keeps the ordinary Website hint's original lifetime.
-  if (!native && !switchAccount && !resumeRecovery)
-    response.headers.append('set-cookie', setCookie(RECOVERY_RETURN_COOKIE, recoveryPath, RECOVERY_RETURN_SECONDS));
+  if (!resumeRecovery) {
+    if (!native && !switchAccount) {
+      response.headers.append('set-cookie', setCookie(RECOVERY_RETURN_COOKIE, hint, RECOVERY_RETURN_SECONDS));
+    } else if (cookie(request, RECOVERY_RETURN_COOKIE)) {
+      // Device and account changes must not inherit an unrelated browser recovery destination.
+      response.headers.append('set-cookie', clearCookie(RECOVERY_RETURN_COOKIE));
+    }
+  }
   return response;
 }
 
