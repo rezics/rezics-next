@@ -158,11 +158,7 @@ function fixtureSuggestions(fixtures: Fixtures, request: Request): SuggestionRes
   const languages = languageList(url.searchParams.getAll('languages'));
   const subjects = fixtures.subjects
     .filter((subject) => {
-      if (
-        url.searchParams.get('picker') === 'work' &&
-        !workTypes.has(subject.type)
-      )
-        return false;
+      if (url.searchParams.get('picker') === 'work' && !workTypes.has(subject.type)) return false;
       return matchesText(subject, query);
     })
     .slice(0, limit)
@@ -230,8 +226,7 @@ async function suggestionStory(
   const types = clauses.flatMap((clause) =>
     isRecord(clause) && isRecord(clause.type) && Array.isArray(clause.type.in) ? [clause.type.in] : [],
   );
-  if (url.searchParams.get('picker') === 'work')
-    types.push([...workTypes]);
+  if (url.searchParams.get('picker') === 'work') types.push([...workTypes]);
   // The recorded search page only has books. Suggestions also serve the person and organization picker.
   const subjects = [...source.subjects, ...demoAgentSubjects].filter(
     (subject) =>

@@ -107,17 +107,19 @@ test('a shared Book miss reaches the public catalogue and can narrow to an Editi
 });
 
 test('a closed plain search can opt into the public Book family without dropping selectors or looping', () => {
-  const initial = searchLoaderDeps({ q: '白夜行', language: ['ja', 'en'] });
+  const initial = searchLoaderDeps({ q: '白夜行', syntax: 'advanced', language: ['ja', 'en'] });
   const link = (value: SearchLoaderDeps) => bookClosedSearchHref(value, (next) => discoverySearchHref('ja', next));
   const family = stateFromHref(link(initial)!);
   const request = bookCatalogueSearchRequest(family, []);
-  expect(request?.text).toBe(initial.query);
+  expect(family.query).toBe(initial.query);
+  expect(family.syntax).toBe('advanced');
+  expect(request?.text).toEqual({ kind: 'term', value: initial.query });
   expect(request?.languages).toEqual(initial.languages);
   expect(request?.filter.type.in.slice().sort()).toEqual(['bf:Instance', 'schema:Book', 'schema:BookSeries']);
   for (const restricted of [
     family,
     { ...initial, cursor: 'next' },
-    { ...initial, syntax: 'advanced' as const },
+    { ...initial, query: '白夜行 -映画' },
     { ...initial, resourceScope: { kind: 'realm' as const, id: realm } },
     { ...initial, type: 'schema:Movie' },
     { ...initial, kinds: ['schema:Book'] },
@@ -137,7 +139,8 @@ test('the Edition lookup accepts a whole public ISBN without exporting scoped or
   expect(link({ ...edition, query: 'Title 0-8044-2957-X' })).toBeUndefined();
   expect(link({ ...edition, cursor: 'other-page' })).toBeUndefined();
   expect(link({ ...plain, resourceScope: { kind: 'realm', id: realm } })).toBeUndefined();
-  expect(link({ ...plain, syntax: 'advanced' })).toBeUndefined();
+  expect(link({ ...plain, syntax: 'advanced' })).toBe(link(plain));
+  expect(link({ ...plain, syntax: 'advanced', query: '-0-8044-2957-X' })).toBeUndefined();
   expect(link({ ...plain, type: 'schema:Movie' })).toBeUndefined();
   expect(link({ ...edition, facets: { 'schema:genre': ['fiction'] } })).toBeUndefined();
 });

@@ -5,16 +5,27 @@ import { catalogueIsbn } from '../books/catalogue/isbn-intake';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
+import { usesQueryTextOperators } from './query-text-operators';
 import { hasResultSearchIntent } from './search-intent';
 import { bookCatalogueSelection } from './search-request';
 import type { SearchLoaderDeps } from './search-params';
 
 const bookTypes = new Set<string>(BOOK_CATALOGUE_TYPES);
 
+// The header enables operator parsing by default, including for ordinary titles and hyphenated ISBNs.
+function simpleFirstQuery(state: SearchLoaderDeps) {
+  return (
+    !state.invalidInput &&
+    !(state.syntax && usesQueryTextOperators(state.query)) &&
+    !state.resourceScope &&
+    !state.ratingPopulation &&
+    state.cursor === undefined
+  );
+}
+
 // A separate public Edition lookup can take a whole ISBN, never a scoped query or a refinement.
 export function bookIsbnLookupHref(state: SearchLoaderDeps, locale: string) {
-  if (state.invalidInput || state.syntax || state.resourceScope || state.ratingPopulation || state.cursor !== undefined)
-    return;
+  if (!simpleFirstQuery(state)) return;
   const isbn = catalogueIsbn(state.query);
   if (!isbn) return;
   if (!bookCatalogueSelection(state) && hasResultSearchIntent({ ...state, query: '', languages: undefined })) return;
@@ -34,11 +45,7 @@ function familyHref(state: SearchLoaderDeps, hrefForState: (state: SearchLoaderD
 export function bookClosedSearchHref(state: SearchLoaderDeps, hrefForState: (state: SearchLoaderDeps) => string) {
   if (
     !state.query.trim() ||
-    state.invalidInput ||
-    state.syntax ||
-    state.resourceScope ||
-    state.ratingPopulation ||
-    state.cursor !== undefined ||
+    !simpleFirstQuery(state) ||
     hasResultSearchIntent({ ...state, query: '', languages: undefined })
   )
     return;

@@ -277,7 +277,8 @@ accepts one positive Type predicate over Book, Book Series and Edition. A Browse
 with repeated `f.type` values and a portable Type leaf all use that same native Subject request.
 When a standalone first-page text search is closed, offer a separate link into this family.
 Keep the closure visible. A whole ISBN leads to its exact lookup instead. Never retry automatically
-or drop a scope, refinement, advanced syntax, explicit kind or continuation to enter the public path.
+or drop a scope, refinement, explicit kind or continuation to enter the public path. Preserve the header's
+operator setting for ordinary text. Do not offer this shortcut for an expression with operators.
 Keep the submitted text, display languages and native cursor. The header removes the whole Type group.
 The results let readers remove individual alternatives. Filters edits the group in one released picker
 without requesting facet values. Separate predicates, exact result kinds and scoped searches keep their

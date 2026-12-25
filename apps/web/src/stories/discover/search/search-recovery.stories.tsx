@@ -148,7 +148,7 @@ function Journey({
   const [outcome, setOutcome] = useState<SearchOutcome>(() => ({ recovery: searchRecoveryFromResponse(response) }));
   const { conditionMetadata: _metadata, ...withoutMetadata } = base;
   const selectedState = plain
-    ? searchLoaderDeps({ q: 'Mira', language: ['ja', 'en'] })
+    ? searchLoaderDeps({ q: 'Mira', syntax: 'advanced', language: ['ja', 'en'] })
     : identity
       ? metadataUnavailableState
       : state;
@@ -268,6 +268,7 @@ export const PublicBooks: Story = {
     const family = await canvas.findByRole('link', { name: m.search_empty_book_family() });
     const url = new URL(family.getAttribute('href')!, 'https://example.test');
     await expect(url.searchParams.get('q')).toBe('Mira');
+    await expect(url.searchParams.get('syntax')).toBe('advanced');
     await expect(url.searchParams.getAll('language')).toEqual(['ja', 'en']);
     await expect(url.searchParams.getAll('f.type').sort()).toEqual(['bf:Instance', 'schema:Book', 'schema:BookSeries']);
   },
