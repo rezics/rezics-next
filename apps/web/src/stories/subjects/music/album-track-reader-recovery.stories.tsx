@@ -1,51 +1,15 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useMemo } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
-import { AlbumTrackReader } from '../../../features/catalogue/album-track-reader/view';
-import {
-  albumTrackExample,
-  exampleAddress,
-  type AlbumTrackExample,
-} from '../../../features/catalogue/album-track-reader/examples';
-import { getLocale } from '../../../paraglide/runtime';
 import { m } from '../../../paraglide/messages.js';
-import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
-
-function AlbumContentsRecoveryStory({ scenario = 'admitted' }: { scenario?: AlbumTrackExample }) {
-  const locale = getLocale();
-  const fixture = useMemo(() => albumTrackExample(scenario, locale), [scenario, locale]);
-  return (
-    <PatternStory path={`/subjects/${exampleAddress.id}/harbour-sessions`} visitor="Signed Out">
-      <AppShell>
-        <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
-          <h1 className="text-3xl font-semibold">Harbour sessions</h1>
-          <AlbumTrackReader
-            {...exampleAddress}
-            locale={locale}
-            source={fixture}
-            reader={null}
-            transport={fixture.read}
-          />
-        </div>
-      </AppShell>
-    </PatternStory>
-  );
-}
+import { AlbumContentsStory } from './album-contents';
 
 const meta = {
-  title: 'Subjects/Albums/Album Contents Recovery',
+  title: 'Subjects/Music/Album Contents Recovery',
   id: 'pages-catalogue-album-contents-recovery',
-  component: AlbumContentsRecoveryStory,
-  parameters: {
-    layout: 'fullscreen',
-    docs: {
-      description: {
-        component: 'Bounded page navigation and current album route recovery using admitted fixture responses.',
-      },
-    },
-  },
-} satisfies Meta<typeof AlbumContentsRecoveryStory>;
+  tags: ['!dev', 'interaction'],
+  component: AlbumContentsStory,
+  parameters: { layout: 'fullscreen' },
+} satisfies Meta<typeof AlbumContentsStory>;
 export default meta;
 type Story = StoryObj<typeof meta>;
 

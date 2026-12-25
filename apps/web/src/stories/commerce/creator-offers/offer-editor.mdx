@@ -5,15 +5,19 @@ import * as Editor from './offer-editor.stories';
 
 # Offer editor
 
-Use the paired fields to try a configured currency and amount. The amount is disabled until a currency is selected.
-Changing currency in the form clears the amount. Its preview uses the active locale, the selected currency’s
-configured minor units and the entered amount. The Actions panel records each change from the form.
+[Set a price for Night Train](?path=/story/pages-commerce-creator-offer-editor--selected-edition).
+Check the version and licence, name the offer and enter a price. Choose **Your offers** to review
+existing listings. Leaving an edited draft asks whether to keep working or discard it.
+This example allows drafts only.
+
+To start without an edition, [open New offer](?path=/story/pages-commerce-creator-offer-editor--actual-route).
+You can choose an existing edition or start publishing one.
+
+## Price fields
+
+Select USD or EUR and enter an amount. Switching currency in the form clears the amount.
+Use the disabled control to compare a pending request with an editable price.
 
 <Canvas of={Editor.PriceIntent} />
 
 <Controls of={Editor.PriceIntent} />
-
-Open the [frozen fields](?path=/story/pages-commerce-creator-offer-editor--disabled-price-fields) to compare
-a form with a draft price that cannot be edited while a request is resolving. Use the
-[Offer Editor page](?path=/story/pages-commerce-creator-offer-editor--actual-route) to review the complete
-route in the site shell with its own fixture and admission state.

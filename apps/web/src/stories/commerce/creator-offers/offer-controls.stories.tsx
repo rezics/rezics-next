@@ -12,10 +12,8 @@ import {
 } from '../../../kernel/fake/creator-offers';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { AppShell } from '../../../shell/shell';
-import { PatternStory } from '../../page';
+import { CreatorPreview } from './creator-preview';
 
-// Authored UNRUN. All states are explicit interface fixtures, without native availability claims.
 const meta = {
   title: 'Commerce/Creator Offers/Offer Controls',
   id: 'patterns-commerce-creator-offer-controls-disclosure',
@@ -24,7 +22,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The actual offer-list component with illustrative recorded price facts and configured price rules. Normal and Draft cover independent controls; Long title management retains the supplied long title at every toolbar size. Unavailable rules retains honest unknown facts and delist access. Authority retired removes private controls. Pending, uncertain original requests and late completion are authored in creator-offer-controls-disclosure.test.tsx. Stories and tests are UNRUN; native, browser, accessibility and visual verification remain deferred.',
+          'Review an active offer alongside a delisted one. Try a different price or inspect the recorded terms before deciding whether to delist.',
       },
     },
   },
@@ -35,9 +33,9 @@ type Variant = 'normal' | 'long-title' | 'rules-unavailable' | 'unavailable' | '
 const longTitle = 'A captured title / '.repeat(20) + '無空白の長い題名'.repeat(24);
 
 function Example({ variant = 'normal' }: { variant?: Variant }) {
-  const [retired, setRetired] = useState(variant === 'retired');
+  const [retired, setRetired] = useState(false);
   const [refreshed, setRefreshed] = useState(false);
-  const [authority] = useState(() => ({ current: variant !== 'retired' }));
+  const [authority] = useState(() => ({ current: true }));
   const [guard] = useState<CreatorOfferGuard>(() => ({
     isCurrent: () => authority.current,
     csrfToken: () => (authority.current ? 'illustrative-current-origin' : null),
@@ -61,34 +59,32 @@ function Example({ variant = 'normal' }: { variant?: Variant }) {
     },
   };
   return (
-    <PatternStory visitor="Signed In" path="/creator/offers">
-      <AppShell>
-        <div className="min-w-0 space-y-4">
-          {variant === 'changed' && !retired && (
-            <Button type="button" variant="outline" disabled={refreshed} onClick={() => setRefreshed(true)}>
-              Receive a new recorded price
-            </Button>
-          )}
-          {variant !== 'unavailable' && !retired && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                authority.current = false;
-                setRetired(true);
-              }}
-            >
-              Retire illustrative authority
-            </Button>
-          )}
-          {retired || variant === 'unavailable' ? (
-            <CreatorOffersPage locale={getLocale()} page={{ kind: retired ? 'closed' : 'unavailable' }} />
-          ) : (
-            <CreatorOffersPage data={data} locale={getLocale()} guard={guard} />
-          )}
-        </div>
-      </AppShell>
-    </PatternStory>
+    <CreatorPreview path="/creator/offers">
+      <div className="min-w-0 space-y-4">
+        {variant === 'changed' && !retired && (
+          <Button type="button" variant="outline" disabled={refreshed} onClick={() => setRefreshed(true)}>
+            Receive a new recorded price
+          </Button>
+        )}
+        {variant === 'retired' && !retired && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              authority.current = false;
+              setRetired(true);
+            }}
+          >
+            Retire illustrative authority
+          </Button>
+        )}
+        {retired || variant === 'unavailable' ? (
+          <CreatorOffersPage locale={getLocale()} page={{ kind: retired ? 'closed' : 'unavailable' }} />
+        ) : (
+          <CreatorOffersPage data={data} locale={getLocale()} guard={guard} />
+        )}
+      </div>
+    </CreatorPreview>
   );
 }
 
@@ -106,7 +102,7 @@ async function openManagement(canvasElement: HTMLElement, title = creatorOfferFi
 }
 
 export const Normal: Story = {
-  name: 'Open Repricing and Delisting Controls',
+  name: 'Active and delisted prices',
   tags: ['interaction'],
   render: () => <Example />,
   play: async ({ canvasElement }) => {
@@ -141,7 +137,7 @@ export const DraftRemainsVisible: Story = {
 };
 export const ReviewRetainedPrice: Story = {
   name: 'Return to an Edited Price After a Refresh',
-  tags: ['interaction'],
+  tags: ['!dev', 'interaction'],
   render: () => <Example variant="changed" />,
   play: async ({ canvasElement }) => {
     const { view, toggle } = await openManagement(canvasElement);
@@ -206,8 +202,8 @@ export const UnavailableRules: Story = {
 export const Unavailable: Story = { render: () => <Example variant="unavailable" /> };
 export const AuthorityRetired: Story = {
   name: 'Creator Permission Withdrawn',
-  tags: ['interaction'],
-  render: () => <Example />,
+  tags: ['!dev', 'interaction'],
+  render: () => <Example variant="retired" />,
   play: async ({ canvasElement }) => {
     const { view } = await openManagement(canvasElement);
     await userEvent.type(view.getByRole('textbox', { name: m.creator_amount() }), '13.25');
