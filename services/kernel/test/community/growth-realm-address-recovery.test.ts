@@ -52,7 +52,6 @@ async function population(positionBase: number): Promise<Population> {
         partition === hotPartition
           ? addressInPartition(`unrelated-${ordinal.toString(36)}`, hotPartition, [realmId])
           : `unrelated-${ordinal.toString(36)}-${randomUUID().slice(0, 8)}`;
-      const handle = `unrelated-handle-${ordinal.toString(36)}-${randomUUID().slice(0, 8)}`;
       const at = fixture.now.toISOString();
       const transactionId = realmId;
       const position = positionBase + ordinal * 100 + 1;
@@ -162,17 +161,6 @@ async function population(positionBase: number): Promise<Population> {
             subject_id: '00000000-0000-0000-0000-000000000000',
             grant_role: 'community.realm.standing',
             valid: '(,)',
-            transaction_id: transactionId,
-          },
-        ],
-        'access.handle_claim': [
-          {
-            route: hashRoute(handle),
-            normalized_handle: handle,
-            account_id: actor.accountId,
-            state: 'active',
-            expires_at: null,
-            reserved_until: null,
             transaction_id: transactionId,
           },
         ],
@@ -380,7 +368,6 @@ test('The distinct joined native outcomes and three-scale bounded growth retain 
       'community.realm',
       'community.realm_revision',
       'core.receipt',
-      'access.handle_claim',
     ]) {
       expect(sample.cost.relations[relation]?.sequentialScans ?? 0).toBe(0);
     }

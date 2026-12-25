@@ -559,6 +559,11 @@ configure grants do not imply publish, delete, restore or rights in mounted data
 private Zone read or create to anonymous users. Ordinary Global Context grants control create admission;
 this scope does not change registration defaults or auto-enable create for every account.
 
+Attaching a primary Path name such as `z/night-train` affects links to every authored page of the Zone.
+It requires the current `semantic.zone.owner` role and `zone:configure` on the active Zone. The Zone must
+still allow writes and have a live owner account. A delegated editor with only configuration rights cannot
+claim the name. The name grants no access to the Zone or its sources.
+
 `private` is read only with a current resource grant. `unlisted` and `public` permit anonymous direct read
 under the existing public resource eligibility formula. Only `public` is eligible for discovery/sitemaps;
 unlisted direct links remain readable. A suspended valid bearer is refused with 403 `account_suspended` even if the same URL is anonymously readable. Missing, invalid or revoked credentials return 401 where required; they never silently downgrade to anonymous.

@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { ROOT_NAMESPACE_ID } from '@rezics/operations/paths';
 import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createBody, page, resourceFixture, type ResourceFixture } from './resource-fixture.ts';
 
 let f: ResourceFixture;
 beforeAll(async () => {
-  f = await resourceFixture();
+  f = await resourceFixture({ scopes: ['path:read', 'path:write'] });
   await f.available();
 }, 120_000);
 afterAll(async () => {
@@ -181,6 +182,37 @@ test('owned listing is raw-key bounded and binds its cursor to viewer, filter, l
   expect(owned.body.zones.some((z: { id: string }) => z.id === first.id)).toBe(false);
   await f.grant(first.id, 'editor', 'zone:restore');
   expect((await f.call('editor', 'POST', `${path(first.id)}:restore`, {}, f.conditional('1'))).status).toBe(403);
+});
+
+test('a primary Zone name requires current ownership and follows the Zone’s visibility', async () => {
+  const zone = await f.create({ ...createBody(), visibility: 'public' });
+  await f.grant(zone.id, 'editor', 'zone:configure');
+  const target = { family: 'zone', id: zone.id };
+  const claim = { action: 'claim', namespaceId: ROOT_NAMESPACE_ID, path: 'z/night-train', target };
+  const command = '/v1/paths/commands';
+  const lookup = `/v1/paths/resolve?path=${claim.path}`;
+
+  expect((await f.call('editor', 'POST', command, claim)).status).toBe(403);
+  const readOnly = await f.access.bearerFor('owner', ['zone:read', 'path:read', 'path:write']);
+  const limited = await f.call('owner', 'POST', command, claim, { authorization: `Bearer ${readOnly}` });
+  expect(limited.status).toBe(403);
+  expect((await f.call('owner', 'POST', command, claim)).status).toBe(200);
+  expect((await f.call('anonymous', 'GET', lookup)).body.target).toMatchObject(target);
+
+  const hidden = await f.call(
+    'owner',
+    'POST',
+    `${path(zone.id)}:publish`,
+    { visibility: 'private' },
+    f.conditional('1'),
+  );
+  expect(hidden.status).toBe(200);
+  expect((await f.call('anonymous', 'GET', lookup)).status).toBe(404);
+  expect((await f.call('editor', 'GET', lookup)).status).toBe(404);
+  expect((await f.call('owner', 'GET', lookup)).body.target).toMatchObject(target);
+  const noZoneRead = await f.access.bearerFor('owner', ['path:read']);
+  const unscoped = await f.call('owner', 'GET', lookup, undefined, { authorization: `Bearer ${noZoneRead}` });
+  expect(unscoped.status).toBe(404);
 });
 
 test('native suspension refuses the old Zone bearer while other authentication contracts and bad bearer stay unchanged', async () => {
