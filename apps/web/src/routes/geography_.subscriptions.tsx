@@ -7,10 +7,18 @@ import { requirePrivatePageAccess } from '../session/guard';
 import { loadPrivatePage } from '../session/private-page';
 
 export const Route = createFileRoute('/geography_/subscriptions')({
+  // The inventory editor takes its initial snapshot once. Reentry must await this visit's observation.
+  // Splitting a loader drops its blocking reload mode.
+  codeSplitGroupings: [['component'], ['pendingComponent'], ['errorComponent'], ['notFoundComponent']],
+  preload: false,
+  shouldReload: true,
   validateSearch: (search: Record<string, unknown>) => ({ area: parseGeoSubscriptionId(search.area) }),
   beforeLoad: async (context) => ({ sessionAccess: await requirePrivatePageAccess(context) }),
   headers: () => ({ 'cache-control': 'private, no-store' }),
-  loader: ({ context }) => loadPrivatePage(context.sessionAccess, () => readGeoSubscriptions({ data: {} })),
+  loader: {
+    staleReloadMode: 'blocking',
+    handler: ({ context }) => loadPrivatePage(context.sessionAccess, () => readGeoSubscriptions({ data: {} })),
+  },
   head: () => ({
     meta: [{ title: m.geo_subscription_heading() }, { name: 'robots', content: 'noindex, nofollow' }],
   }),
