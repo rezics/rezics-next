@@ -15,7 +15,9 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
   amount with its currency and tax treatment, wrapping the facts below long amounts. Keep the exact recorded
   units available after the action. The button waits for current visitor and operation admission.
   A keyboard purchase that needs recovery announces the outcome before the next control.
-  A changed revision requires a fresh review.
+  A changed revision requires a fresh review. When Commerce confirms an existing purchase or an unresolved
+  payment, explain that no new order was placed. Offer each disclosed record separately. Missing read scope
+  can leave neither link available without making the purchase retryable.
 - Orders identifies each payment by its recorded title, settlement and placement time. Purchased access
   identifies each grant by the disclosed Subject, grant time and current state. Both lists use the captured
   delivery scope from the sale. Where the same title and scope cover different resources on this page, show
