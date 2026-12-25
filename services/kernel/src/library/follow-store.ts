@@ -107,7 +107,7 @@ export async function readFollow(
   return edge;
 }
 
-export async function pageFollows(tx: Client, route: number, accountId: string, page: FollowPage): Promise<Follow[]> {
+export async function pageFollows(tx: Client, route: number, accountId: string, page: FollowPage) {
   if (!Number.isInteger(page.limit) || page.limit < 1) throw new RangeError('Page limit must be a positive integer');
   const rows = await followPagePlan({
     route,
@@ -120,5 +120,5 @@ export async function pageFollows(tx: Client, route: number, accountId: string, 
     has_cursor: page.after !== null,
     limit: Math.min(MAX_FOLLOW_PAGE_SIZE, page.limit),
   }).run(tx);
-  return rows.map(asFollow);
+  return rows.map(({ accountKind, ...row }) => ({ ...asFollow(row), accountKind }));
 }

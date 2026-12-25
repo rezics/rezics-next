@@ -37,6 +37,7 @@ export type MineFollow = {
   state: RawFollow['state'];
   reason: RawFollow['reason'];
   target: FollowingSummary | null;
+  updatedAt?: string;
   destination?: RawFollow['destination'];
   actions?: RawFollow['actions'];
   idempotencyKey: string;
@@ -88,6 +89,7 @@ function present(follow: RawFollow): MineFollow {
     targetType: follow.targetType,
     state: follow.state,
     reason: follow.reason,
+    updatedAt: follow.updatedAt,
     target: followSubject(follow.target, follow),
     ...(follow.destination ? { destination: follow.destination } : {}),
     ...(follow.actions ? { actions: follow.actions } : {}),

@@ -12,9 +12,10 @@ import type { ShelfSort } from './shelf-params';
 const entries = new WeakMap<AnyRouter, { viewer: string; key: string }>();
 const sortFocus = new WeakMap<AnyRouter, { viewer: string; key: string; field: ShelfColumnId }>();
 
-function workLink(region: HTMLElement, subjectId: string) {
+// The same author can appear under several titles or as a work in their own right.
+function workLink(region: HTMLElement, key: string) {
   return Array.from(region.querySelectorAll<HTMLAnchorElement>('a[href]')).find((link) =>
-    link.pathname.includes('/subjects/' + subjectId + '/'),
+    link.dataset.shelfCredit ? link.dataset.shelfCredit === key : link.pathname.includes('/subjects/' + key + '/'),
   );
 }
 
@@ -65,7 +66,7 @@ export function useShelfReturn(
     },
     openWork(event: MouseEvent<HTMLDivElement>) {
       const link = (event.target as Element).closest<HTMLAnchorElement>('a[href]');
-      const key = link?.pathname.match(/\/subjects\/([^/]+)\//)?.[1];
+      const key = link?.dataset.shelfCredit ?? link?.pathname.match(/\/subjects\/([^/]+)\//)?.[1];
       if (!router || !viewer || !link || !key || link.origin !== location.origin || (current && !current())) return;
       if (!rememberHistoryReturnFocus(router, 'library-shelf', event, owner, { link, key })) return;
       event.preventDefault();

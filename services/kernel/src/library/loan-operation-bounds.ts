@@ -48,6 +48,7 @@ export type LoanNativePlan<Row extends QueryResultRow> = Readonly<{
     | 'copy-read'
     | 'loan-read'
     | 'loan-cursor'
+    | 'loan-open-copies'
     | 'loan-page-first'
     | 'loan-page-dated'
     | 'loan-page-undated'
@@ -197,6 +198,7 @@ export type LoanNativeRow = QueryResultRow & {
   copyNote: string | null;
 };
 export type LoanPageInput = Readonly<{
+  copyIds?: readonly string[];
   route: number;
   accountId: string;
   filter: 'open' | 'history';
@@ -267,6 +269,23 @@ export function loanPagePlan(input: LoanPageInput): LoanNativePlan<LoanNativeRow
   const operands: Operand[] = [route, accountId];
   const bind = (value: Operand) => `$${operands.push(value)}`;
   const owner = `l.route=$1 AND l.account_id=$2${direction === undefined ? '' : ` AND l.direction=${bind(direction)}::text`}`;
+
+  if (input.copyIds) {
+    // The partial unique index admits at most one open loan per requested copy.
+    // Keep each seek inside the owner partition even if most loans belong elsewhere.
+    const ids = input.copyIds.map((id) => `(${bind(id)}::uuid)`).join(',');
+    const sql = `SELECT ${pageColumns}, c.*
+      FROM (VALUES ${ids}) AS requested(copy_id)
+      CROSS JOIN LATERAL (
+        SELECT l.route,l.loan_id,l.account_id,l.copy_id,l.direction,l.counterparty_kind,l.counterparty_name,
+               l.counterparty_person_id,l.started_on,l.due_on,l.returned_on,l.voided_on,l.revision
+          FROM library.copy_loan l
+         WHERE ${owner} AND l.copy_id=requested.copy_id AND ${openLoan} LIMIT 1
+      ) p ${copyJoin}
+     ORDER BY p.due_on ASC NULLS LAST,p.loan_id ASC`;
+    const count = input.copyIds.length;
+    return plan('loan-open-copies', sql, operands, count * 3, count * 2, pageProjection(), count * 2, count);
+  }
 
   // A due-through page never seeks the null-due branch. The cutoff and dated
   // continuation are both native bounds on the same ordered index.

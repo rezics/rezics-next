@@ -56,6 +56,12 @@ The mounted API in `services/kernel/src/library/personal-routes.ts` exposes:
   capped at 100 rows; closed history is capped at 50. Each query fetches at most one extra row to create its next
   cursor. Open rows order by due day ascending with undated last, then loan ID ascending. History orders by closing
   day descending, then loan ID descending. Closing day is the return or void date.
+- `GET /v1/copy-loans?copyIds=...` uses the same `copy:list` admission and returns all open matches for
+  1–100 distinct, comma-separated copy IDs. This lookup allows no cursor, direction, cutoff or History
+  filter. The default limit is the number of supplied IDs. Reject a smaller limit to prevent a partial
+  answer from identifying a lent copy as available. One bounded statement uses the owner and route
+  with the unique open loan index for each requested ID, retaining due order and normal revalidation.
+  Absence means no open match for this owner. It conveys no information about another owner's copies.
 - `GET /v1/copy-loans/:loanId` (`copy_loan.get`, `copy:list`) returns `{item, boundary}` for the owner's
   exact open or retained terminal loan. It accepts no query parameters. The item reuses the list's native
   loan and Copy presentation. A foreign or missing loan returns the same private `404 not_found`.

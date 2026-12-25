@@ -62,14 +62,21 @@ export function useLoanHolding(
       ? read.holding
       : 'loading';
   if (typeof holding === 'string') return holding;
-  const { location, note, source, subject } = holding;
+  const { subject } = holding;
   const listed = item.copy.holding?.subject;
   if (listed && (!subject || listed.id !== subject.id)) return 'unavailable';
   return (
+    <HoldingDetails holding={holding} showTitle={!item.copy.holding && item.copy.context.state === 'unsupported'} />
+  );
+}
+
+export function HoldingDetails({ holding, showTitle = false }: { holding: Holding; showTitle?: boolean }) {
+  const { location, note, source, subject } = holding;
+  return (
     <div className="min-w-0 space-y-1 wrap-anywhere empty:hidden">
-      {subject && !item.copy.holding && item.copy.context.state === 'unsupported' ? (
+      {subject && showTitle ? (
         <p className="font-semibold">
-          <LibraryTitle label={subject.label} locale={locale} />
+          <LibraryTitle label={subject.label} locale={getLocale()} />
         </p>
       ) : null}
       {location && (

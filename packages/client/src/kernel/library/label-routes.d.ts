@@ -8484,6 +8484,23 @@ export declare function personalLabelRoutes(app: ReturnType<typeof definitionRou
                             labelId: string;
                             subjectId: string;
                             revision: number;
+                            facts?: Record<string, ({
+                                kind: "item";
+                                id: string;
+                                labels: Record<string, string>;
+                            } | {
+                                kind: "time";
+                                year: number;
+                                month?: number;
+                                day?: number;
+                            } | {
+                                kind: "quantity";
+                                amount: string;
+                                unit: string;
+                            } | {
+                                kind: "code";
+                                value: string;
+                            })[]>;
                             libraryEntry: {
                                 subjectId: string;
                                 state: string;

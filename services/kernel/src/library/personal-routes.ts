@@ -87,6 +87,7 @@ export type {
   PersonalEntryTimestampValue,
 } from './entry-personal-model.ts';
 import {
+  listFacts,
   shelfScoreQuestionSchema,
   shelfScorePreparationSchema,
   shelfTitlePreparationSchema,
@@ -128,11 +129,6 @@ type Dependencies = {
 const closed = { additionalProperties: false } as const;
 const id = t.String();
 const nullable = t.Union([id, t.Null()]);
-function listFacts() {
-  return memoizedValue(listFacts, () =>
-    t.Optional(t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 })),
-  );
-}
 // Request fields remain optional for exact historical receipts; fresh non-null
 // incarnations enforce the guard inside the authorized command after receipt lookup.
 const incarnationId = t.String({ format: 'uuid' });
@@ -2303,6 +2299,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         query: t.Object(
           {
             filter: t.Optional(t.Union([t.Literal('open'), t.Literal('history')])),
+            copyIds: t.Optional(t.String({ minLength: 36, maxLength: 3699 })),
             direction: t.Optional(t.Union([t.Literal('borrowed'), t.Literal('lent')])),
             dueThrough: t.Optional(t.String({ minLength: 10, maxLength: 10 })),
             cursor: t.Optional(t.String({ maxLength: 4096 })),
@@ -2318,9 +2315,11 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         if (!owner.scopes.includes('copy:list')) throw new ProblemError('forbidden');
         set.headers['cache-control'] = 'private, no-store';
         const filter = query.filter ?? 'open';
+        const copyIds = query.copyIds?.split(',');
         const requestInput = {
           filter,
-          limit: query.limit ?? 20,
+          limit: query.limit ?? copyIds?.length ?? 20,
+          ...(copyIds === undefined ? {} : { copyIds }),
           ...(query.direction === undefined ? {} : { direction: query.direction }),
           ...(query.dueThrough === undefined ? {} : { dueThrough: query.dueThrough }),
           ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
@@ -2856,8 +2855,14 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
                 },
               );
               const items =
-                accountKind && query.view === 'FULL'
-                  ? await withFollowAccountTargets(dependencies.pool, response.follows, accountKind, job.deadline)
+                query.view === 'FULL' && shown.some((row) => row.accountKind)
+                  ? await withFollowAccountTargets(
+                      dependencies.pool,
+                      response.follows,
+                      shown,
+                      job.deadline,
+                      targetType === 'subject' && !accountKind,
+                    )
                   : response.follows;
               await admitPrivateFollowRead(dependencies.pool, actor, job.deadline, selectedAt);
               return serializeFollowResponse({ ...response, follows: items });

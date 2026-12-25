@@ -192461,6 +192461,16 @@
           },
           {
             "in": "query",
+            "name": "copyIds",
+            "required": false,
+            "schema": {
+              "maxLength": 3699,
+              "minLength": 36,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "direction",
             "required": false,
             "schema": {
@@ -484509,6 +484519,113 @@
                           "items": {
                             "additionalProperties": false,
                             "properties": {
+                              "facts": {
+                                "maxProperties": 4,
+                                "patternProperties": {
+                                  "^.*$": {
+                                    "items": {
+                                      "anyOf": [
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "id": {
+                                              "format": "uuid",
+                                              "type": "string"
+                                            },
+                                            "kind": {
+                                              "const": "item",
+                                              "type": "string"
+                                            },
+                                            "labels": {
+                                              "patternProperties": {
+                                                "^.*$": {
+                                                  "type": "string"
+                                                }
+                                              },
+                                              "type": "object"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "id",
+                                            "labels"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "day": {
+                                              "maximum": 31,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "kind": {
+                                              "const": "time",
+                                              "type": "string"
+                                            },
+                                            "month": {
+                                              "maximum": 12,
+                                              "minimum": 1,
+                                              "type": "integer"
+                                            },
+                                            "year": {
+                                              "type": "integer"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "year"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "amount": {
+                                              "maxLength": 127,
+                                              "type": "string"
+                                            },
+                                            "kind": {
+                                              "const": "quantity",
+                                              "type": "string"
+                                            },
+                                            "unit": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "amount",
+                                            "unit"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "kind": {
+                                              "const": "code",
+                                              "type": "string"
+                                            },
+                                            "value": {
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "kind",
+                                            "value"
+                                          ],
+                                          "type": "object"
+                                        }
+                                      ]
+                                    },
+                                    "maxItems": 3,
+                                    "type": "array"
+                                  }
+                                },
+                                "type": "object"
+                              },
                               "id": {
                                 "format": "uuid",
                                 "type": "string"

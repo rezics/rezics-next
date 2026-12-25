@@ -27,7 +27,7 @@ const workflow = 'community.account-erasure.step';
 const retentionWorkflow = 'community.account-erasure.retention';
 const RETENTION_PURPOSE = 'Ban reasons kept for complaints by the banned person, open six months after each ban';
 const RECHECK_DELAY_MS = 600_000;
-const FIRST_RATING_RECHECK_MS = 5_000;
+const SHORT_RECHECK_MS = 5_000;
 
 type Phase = 'close' | 'memberships' | 'revisions' | 'records' | 'notices' | 'rating' | 'proof' | 'complete';
 type Cursor = MembershipErasureCursor | NoticeErasureCursor | CommunityRecordsCursor | string | null;
@@ -58,7 +58,13 @@ type Continuation = {
   ratingDueAt?: string;
   retentionAt?: string | null;
 } | null;
-type Page = { next: Cursor; found: number; pending: number; reasonsKeptUntil?: string | null };
+type Page = {
+  next: Cursor;
+  found: number;
+  pending: number;
+  reasonsKeptUntil?: string | null;
+  waitingForOwner?: boolean;
+};
 
 function homeRoute(accountId: string): number {
   const route = routeOf(accountId);
@@ -221,7 +227,7 @@ async function persist(
       // Rating's producer runs on another queue. Spend one short recheck
       // before the normal delay. Commit the absolute time with the progress
       // and receipt, so a lost reply cannot renew the wait on every retry.
-      const wait = progress.phase === 'rating' && !progress.phase_pending ? FIRST_RATING_RECHECK_MS : RECHECK_DELAY_MS;
+      const wait = progress.phase === 'rating' && !progress.phase_pending ? SHORT_RECHECK_MS : RECHECK_DELAY_MS;
       const ratingDueAt =
         next.phase === 'rating' && next.pending
           ? new Date(Date.parse(authoritativeTimeValue(command.time)) + wait).toISOString()
@@ -378,15 +384,18 @@ async function step(
     ) {
       const page = await phasePage(context, accountId, progress, ambient);
       found = page.found > 0;
-      // Notice pending describes the next page, including the mandatory
-      // board and discussion stages even for an empty recipient. A terminal
-      // page settles that cursor. Other owners report unresolved work that
-      // can outlive their own cursor and must survive to the end of a sweep.
-      const seenPending = page.pending > 0 || (progress.phase !== 'notices' && progress.phase_pending);
+      // The membership page rechecks all outstanding intents and retained
+      // locators at EOF. A previously pending owner may have settled on wrap.
+      // Notice pending also describes only its next page.
+      const carry = progress.phase === 'records' || progress.phase === 'revisions';
+      const seenPending = page.pending > 0 || (carry && progress.phase_pending);
       if (progress.phase === 'records') reasonsKeptUntil = later(reasonsKeptUntil, page.reasonsKeptUntil ?? null);
       if (page.next !== null) {
         nextCursor = page.next;
         pending = seenPending;
+        // Yield the governance worker while waiting for account or role
+        // evidence. A moving candidate cursor can continue immediately.
+        if (page.waitingForOwner) delayMs = SHORT_RECHECK_MS;
       } else if (seenPending) {
         nextCursor = null;
         pending = false;

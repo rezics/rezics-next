@@ -520,52 +520,7 @@ async function selectRecording(
       if (query.get('kind') === 'review' && query.get('place') === '01a1a000-0000-7000-8000-000000000002')
         return recordings['subject-review-threads'];
     }
-    const withDeleted = pathname === '/v1/accounts' ? withDeletedOrganization(request, recordings.accounts) : undefined;
-    if (withDeleted) return withDeleted;
-    if (pathname === '/v1/accounts' && new URL(request.url).searchParams.has('agent')) {
-      // An unrelated roster row must never redirect a catalogue credit to an account page.
-      const agent = new URL(request.url).searchParams.get('agent');
-      const accounts = Array.isArray(recordings.accounts?.accounts) ? recordings.accounts.accounts : [];
-      return {
-        status: 200,
-        accounts: accounts.filter(
-          (account) =>
-            agent &&
-            isRecord(account) &&
-            account.state === 'active' &&
-            isRecord(account.subject) &&
-            account.subject.id === agent,
-        ),
-        next: null,
-      };
-    }
-    if (pathname === '/v1/accounts' && new URL(request.url).searchParams.has('handle')) {
-      const handle = new URL(request.url).searchParams.get('handle')!;
-      const accounts = Array.isArray(recordings.accounts?.accounts) ? recordings.accounts.accounts : [];
-      return {
-        status: 200,
-        accounts: accounts.filter(
-          (account) =>
-            isRecord(account) &&
-            account.state === 'active' &&
-            typeof account.handle === 'string' &&
-            account.handle.toLowerCase() === handle.toLowerCase(),
-        ),
-        next: null,
-      };
-    }
-    if (pathname === '/v1/accounts' && new URL(request.url).searchParams.has('ids')) {
-      const ids = new Set(new URL(request.url).searchParams.get('ids')!.split(',').slice(0, 100));
-      const accounts = Array.isArray(recordings.accounts?.accounts) ? recordings.accounts.accounts : [];
-      return {
-        status: 200,
-        accounts: accounts.filter(
-          (account) => isRecord(account) && typeof account.id === 'string' && ids.has(account.id),
-        ),
-        next: null,
-      };
-    }
-    if (pathname === '/v1/accounts') return recordings.accounts;
+    if (pathname === '/v1/accounts') return recordedAccounts(new URL(request.url).searchParams, recordings.accounts);
     const vote = /^\/v1\/subjects\/([^/]+)\/ratings\/([^/]+)\/vote$/.exec(pathname);
     if (
       vote?.[1] &&
@@ -649,8 +604,6 @@ export function createRecordedKernelFetch(recordings: Record<string, KernelRecor
     const exposure = exposureResponse(request);
     if (exposure) return exposure;
     const available = { ...(await discoveredRecordings()), ...recordings };
-    const moduleRecording = await answerFakeRoute('story', request, available);
-    if (moduleRecording) return recordedResponse(moduleRecording);
     const recording = await selectRecording(request, new URL(request.url).pathname, available);
     if (!recording) return new Response(null, { status: 404 });
     return recordedResponse(recording);
@@ -727,15 +680,33 @@ function ownedThreadRecordings(): Record<string, KernelRecording> {
 export const deletedOrganizationId = '01a17a79-0af6-71c2-a357-5eefeef70de1';
 export const deletedOrganizationThreadId = '01a17a7a-1071-720c-8100-2345e36e84de';
 
-/** The identity read for a page whose authors include the deleted organization. */
-function withDeletedOrganization(request: Request, recording: KernelRecording | undefined) {
-  const ids = new URL(request.url).searchParams.get('ids')?.split(',') ?? [];
-  if (!recording || !ids.includes(deletedOrganizationId)) return undefined;
-  const accounts = Array.isArray(recording.accounts) ? recording.accounts : [];
-  return {
-    ...recording,
-    accounts: [...accounts, { id: deletedOrganizationId, kind: 'organization', state: 'deleted' }],
-  };
+// A missing catalogue link must not send the visitor to the first account in the recording.
+function recordedAccounts(query: URLSearchParams, recording: KernelRecording | undefined) {
+  if (recording && recording.status !== 200) return recording;
+  const agent = query.get('agent');
+  const handle = query.get('handle')?.toLowerCase();
+  const ids = new Set(query.get('ids')?.split(',').slice(0, 100));
+  if (agent === null && handle === undefined && !ids.size) return recording;
+
+  const roster: unknown[] = Array.isArray(recording?.accounts) ? recording.accounts : [];
+  const accounts = roster.filter((account) => {
+    if (!isRecord(account)) return false;
+    if (agent !== null)
+      return !!agent && account.state === 'active' && isRecord(account.subject) && account.subject.id === agent;
+    if (handle !== undefined)
+      return (
+        account.state === 'active' && typeof account.handle === 'string' && account.handle.toLowerCase() === handle
+      );
+    return typeof account.id === 'string' && ids.has(account.id);
+  });
+  if (
+    agent === null &&
+    handle === undefined &&
+    ids.has(deletedOrganizationId) &&
+    !accounts.some((account) => isRecord(account) && account.id === deletedOrganizationId)
+  )
+    accounts.push({ id: deletedOrganizationId, kind: 'organization', state: 'deleted' });
+  return { status: 200, accounts, next: null };
 }
 
 /** The recorded owned thread, written by the deleted organization under an id of its own. */

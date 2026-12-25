@@ -783,33 +783,36 @@ A sole explicit Realm owner cannot leave or hand back ownership before transferr
 demotion and interval closure use the same locked last-holder guard. Transfer establishes the new direct holder
 before releasing the exact current source grant in one command. An already explicit recipient keeps its current
 open-ended owner interval and its original transaction identity. Action copies and organization membership do
-not establish explicit ownership. Content must call `assertRealmOwnerMayLeave` in its authorized native Realm
-leave transaction, through the existing membership transition writer.
+not establish explicit ownership. Community calls `assertRealmOwnerMayLeave` at leave acceptance and again
+when publishing the membership change.
 
-When erasure removes the sole owner, the adopted successor order is the longest-serving active administrator,
-then moderator, with ties broken by native principal key. The built-in catalogue has no administrator role;
-a proposed name or inferred action set does not create administrator candidates. With neither candidate the
-Realm remains readable, freezes governance and becomes eligible for a platform claim request after 30 days.
-That deadline permits a request, never automatic acquisition or a Global `realm:manage` bypass. Another real
-explicit owner retains its grant without a new primary-owner election.
+#### Realm succession after account erasure
 
-Content owns lifecycle, orphan state, claim requests and moderation/deletion records. Access's source-bound
-erasure succession preparation/application is not yet delivered: it must validate the committed account erasure,
-release its source connection, resolve bounded current candidate evidence at shared T, then apply grants and
-return the native successor/version or fixed orphan timestamps inside Content's Realm-home transaction.
-The private role reader supplies direct role data only, not current account eligibility or authorization.
-Its optional trusted `access` input selects the actual installed catalogue; omission uses built-in definitions.
-The native current-role frontier and in-transaction active-account admission are available through Access. The
-remaining native succession seam is durable continuation from Community's erasure progress through bounded
-candidate pages to the verified Realm writer transaction, preserving the immutable erasure obligation and
-frontier across retries; the cleanup discovery cursor is not that candidate-work checkpoint.
-The [Access ownership contract](../services/kernel/src/access/README.md#native-realm-ownership) records the exact
-source fields and admission boundary. Platform claim approval uses the exact direct Global
-`realm:approve_claim` authority, native owner grant and Community's same-transaction opaque orphan/request source.
-The installed approval route and its advertised action share that Global anchor; source denial maps at the native
-Access boundary, and successful replays return the stored decision after current authorization. Direct-owner inclusion in own-Realm discovery and Realm/Space delete/restore
-authority remain separate owner decisions, with Semantic for Context obligations. No new permission or
-`globalReach` is implied; section 4's closed governance set remains unchanged.
+An owner can create, receive or claim a Realm without joining. Community discovers direct ownership at the
+committed erasure instant independently of membership. Access decides succession from current direct identity
+grants on that exact Realm. Only roles installed in the service catalogue count.
+
+1. Keep all remaining active explicit owners and their original grants. There is no primary-owner election.
+2. If none remains, grant ownership to the longest-serving active `community.realm.administrator`, then
+   `community.realm.moderator` if no administrator qualifies. The built-in catalogue has no administrator.
+   Within a role, the earliest start of the current grant wins, then the lowest account UUID.
+3. If neither role qualifies, mark the Realm orphaned. Ordinary read and discussion rules still apply.
+   Governance stays read-only.
+
+Neither ordinary membership nor direct `community.realm.member` or `community.realm.standing` grants confer
+governance. Group roles, copied actions, creator history and Global grants cannot supply a successor. A missing,
+suspended or temporarily fenced candidate keeps the decision pending. Excluding a deleted account requires its
+committed erasure and tombstone. Retries recheck unsettled evidence and preserve a settled operation and episode.
+
+The original orphan episode starts at the committed erasure instant. After 720 hours, an authenticated account
+with current `realm:read` and `realm:participate` may request ownership once in that episode. Elapsed time and
+request order grant no ownership. Approval requires direct Global `realm:approve_claim`, the same active orphan
+episode, a pending request and an eligible claimant. Approval installs the native owner grant and clears the
+orphan state atomically. Global `realm:manage` supplies no bypass.
+
+[Access](../services/kernel/src/access/README.md#native-realm-ownership) owns grant evidence, bounded selection
+and application. [Community](../services/kernel/src/community/README.md#ownership-succession) owns the erasure
+participant, Realm state and claim requests. Only their joint Realm transaction can settle succession.
 
 ### Follows boundary
 

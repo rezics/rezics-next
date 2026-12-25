@@ -742,7 +742,9 @@ admission; Commerce owns accepted rule execution and Collection membership.
 # Identifying work context
 
 Personal and label shelves place supplied creator/release facts beneath the title in list, grid and table.
-A creator keeps its released property label (for example Director); no item relation is renamed Author.
+Keep the released role for every credit. On a cover card the conventional author and publication date stand
+alone with their labels available to screen readers. Other roles such as Director stay visible. List, table
+and detail views show the labels in full.
 Only released list-presentation properties with item/time datatypes appear. Item names and localized destinations
 come from the producer's disclosed item facts; empty labels have no destination. Gregorian year/month/day facts
 use the shared precision-preserving date formatter. Missing facts, missing release metadata and unsupported facts
@@ -762,12 +764,9 @@ One existing FULL page supplies context: 20 personal rows by default, at most 10
 properties and three values each per row, with at most four displayed values. Continuations repeat that bounded
 page read. This adds no Subject requests, pagination, sorting, commands or private-context cache.
 
-The named unavailable seam is `suppliedShelfFacts`. The installed personal FULL client publishes optional bounded
-list facts, consumed by the local adapter using the shared generated fact union. FULL label assignments currently
-supply neither facts nor an identifying-context schema: Commerce must add the same optional four-property/three-value facts field
-to `/v1/libraryLabelAssignments?labelId=…&view=FULL`, using the existing bounded attachment with final assignment,
-Entry and reader revalidation. Semantic retains role meaning, accepted source qualification and item disclosure.
-Until those native fields arrive, no alternate endpoint fills the label shelf gap.
+Both personal entries and label assignments carry optional list facts on their FULL page. A hidden work keeps
+its assignment and private reading state, with no identifying context. Never infer a creator from the title or
+query another work to fill a gap. [Kernel owns the attachment and its limits](../../../../services/kernel/src/library/performance-contract.md).
 
 # Browser reader admission
 

@@ -105,6 +105,12 @@ export declare function createRealmOwnershipCommands(config: {
     access: Access;
     clock?: () => Date;
 }): {
+    readErasureOwnerPage: (accountId: string, after: string | null, context: Readonly<{
+        deadline: number;
+    }>) => Promise<{
+        resources: Resource[];
+        next: string | null;
+    }>;
     qualifyErasureSuccession: (input: RealmErasureSuccessionInput, context: Readonly<{
         deadline: number;
     }>) => Promise<RealmErasureSuccessionQualification>;
