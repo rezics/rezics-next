@@ -41,6 +41,7 @@ import {
   bookPageSubjectRead,
   bookSynopsisDocument,
   bookSummary,
+  editionSpecs,
   isBookShowcase,
 } from '../fixtures/book-showcase';
 import { atlasAuthorFollowerCount, atlasSimilarBooks } from '../fixtures/book-overview-atlas';
@@ -81,6 +82,7 @@ const showcasePlan = createShowcaseSubjectPlan(release, digest);
 export const mergedEditionId = bookId(9901);
 export const staleComparisonEdition = bookEditions[14]!;
 export type BookScenario =
+  | 'isbn-comparison'
   | 'rich'
   | 'entry-history'
   | 'sparse'
@@ -816,7 +818,43 @@ function summaryManager(request: Request) {
   );
 }
 
+const comparisonEditions = [bookEditions[2]!, bookEditions[3]!];
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects/isbn',
+    story: ({ request }) => {
+      const isbn = new URL(request.url).searchParams.get('isbn');
+      if (selected.scenario === 'isbn-comparison') {
+        return {
+          status: 200,
+          complete: isbn !== '9784991000034',
+          editions: isbn === '9784991000027' ? comparisonEditions.map(({ id }) => ({ id, label: book.label })) : [],
+        };
+      }
+      const edition = bookEditions[editionSpecs.findIndex((spec) => spec[4] === isbn)];
+      if (!edition) return;
+      return { status: 200, complete: true, editions: [{ id: edition.id, label: edition.labels.en }] };
+    },
+  },
+  {
+    method: 'GET',
+    path: new RegExp('^/v1/subjects/(' + comparisonEditions.map(({ id }) => id).join('|') + ')/source-updates$'),
+    story: () =>
+      selected.scenario === 'isbn-comparison'
+        ? {
+            status: 200,
+            reports: [
+              {
+                id: bookId(3900),
+                evidenceUrl: 'https://lantern-quay.example/books/atlas/revisions',
+                sourceModifiedOn: '2025-04-17',
+                recordedAt: '2025-04-19T07:30:00.000Z',
+              },
+            ],
+          }
+        : undefined,
+  },
   {
     method: 'GET',
     path: summaryPath,
@@ -979,6 +1017,21 @@ export const routes: FakeRoute[] = [
       if (id === mergedEditionId) {
         const to = bookEditions[2]!.id;
         return { status: 308, headers: { location: `/v1/subjects/${to}` }, redirect: { from: id, to } };
+      }
+      if (id && selected.scenario === 'isbn-comparison' && comparisonEditions.some((item) => item.id === id)) {
+        const read = structuredClone(bookSubjectRead(id, language(request)));
+        read.subject.labels = { en: book.label };
+        read.subject.statements['schema:isbn']![0]!.value = { type: 'value', content: '9784991000027' };
+        return {
+          status: 200,
+          ...read,
+          ...(new URL(request.url).searchParams.get('includeViewerActions') === 'true' && {
+            viewerActions: {
+              state: 'available',
+              actions: [{ action: 'statement:propose', operations: ['subject.propose'] }],
+            },
+          }),
+        };
       }
       if (id && isBookShowcase(id)) return { status: 200, ...bookSubjectRead(id, language(request)) };
     },
@@ -1210,14 +1263,6 @@ export const routes: FakeRoute[] = [
         next: null,
       };
     },
-  },
-  {
-    method: 'GET',
-    path: '/v1/accounts',
-    story: ({ request }) =>
-      isBookShowcase(new URL(request.url).searchParams.get('agent') ?? undefined)
-        ? { status: 200, accounts: [], next: null }
-        : undefined,
   },
   {
     method: 'GET',

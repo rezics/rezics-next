@@ -24,11 +24,20 @@ type IntakeResult = { bookmark?: BookIsbnBookmark } & (
   | { state: 'candidates'; isbn: string; editions: readonly IsbnEdition[] }
 );
 
-export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBookIsbn }) {
+export function BookIsbnIntake({
+  locale,
+  read,
+  initialIsbn,
+}: {
+  locale: Locale;
+  read: ReadBookIsbn;
+  initialIsbn?: string | undefined;
+}) {
   const disclosure = useRef<HTMLDetailsElement>(null);
   const inputId = useId();
   const statusId = useId();
-  const [input, setInput] = useState('');
+  const linked = useRef(initialIsbn);
+  const [input, setInput] = useState(initialIsbn ?? '');
   const [result, setResult] = useState<IntakeResult>({ state: 'idle' });
   const active = useRef<AbortController | null>(null);
   const hidden = useRef(false);
@@ -38,7 +47,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
   const options = { locale };
 
   const lookup = useCallback(
-    async (value: string, bookmark?: BookIsbnBookmark) => {
+    async (value: string, source: 'submit' | 'link' | BookIsbnBookmark) => {
       active.current?.abort();
       const isbn = normalizeBookIsbn(value);
       if (!isbn) {
@@ -57,12 +66,13 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
         setResult({ state: 'idle' });
         return;
       }
-      if (next.state === 'unique' && !bookmark) {
+      // A link or a history return must never navigate again without a choice.
+      if (next.state === 'unique' && source === 'submit') {
         writeBookIsbnReturn(window.history, { isbn, action: 'edition', editionId: next.edition.id });
         window.location.assign(subjectHref(next.edition, locale).href);
         return;
       }
-      const returned = bookmark ? { bookmark } : {};
+      const returned = typeof source === 'object' ? { bookmark: source } : {};
       if (next.state === 'ambiguous' || next.state === 'unique') {
         setResult({
           state: 'candidates',
@@ -82,13 +92,14 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
     function restore() {
       const bookmark = bookIsbnReturn(window.history.state);
       if (hidden.current) return;
-      if (!bookmark) {
+      const isbn = bookmark?.isbn ?? linked.current;
+      if (!isbn) {
         setResult((current) => (current.state === 'idle' ? current : { state: 'idle' }));
         return;
       }
       if (disclosure.current) disclosure.current.open = true;
-      setInput(bookmark.isbn);
-      void lookup(bookmark.isbn, bookmark);
+      setInput(isbn);
+      void lookup(isbn, bookmark ?? 'link');
     }
     function hide(event: PageTransitionEvent) {
       hidden.current = true;
@@ -162,7 +173,9 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
       data-slot="book-isbn-intake"
       className="group space-y-2"
       onToggle={(event) => {
-        if (event.currentTarget.open || !active.current) return;
+        if (event.currentTarget.open) return;
+        linked.current = undefined;
+        if (!active.current) return;
         active.current.abort();
         active.current = null;
         setResult({ state: 'idle' });
@@ -178,7 +191,8 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
         onSubmit={(event) => {
           event.preventDefault();
           writeBookIsbnReturn(window.history);
-          void lookup(input);
+          linked.current = undefined;
+          void lookup(input, 'submit');
         }}
       >
         <Field className="min-w-0 gap-1">
@@ -195,6 +209,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
               active.current?.abort();
               active.current = null;
               writeBookIsbnReturn(window.history);
+              linked.current = undefined;
               setInput(event.currentTarget.value);
               setResult({ state: 'idle' });
             }}

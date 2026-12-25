@@ -742,15 +742,6 @@ const subjectPageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) =
 
 export const routes: FakeRoute[] = [
   {
-    method: 'GET',
-    path: '/v1/accounts',
-    story: ({ request }) => {
-      // The catalogue credits have no verified account. A generic account recording would redirect the visit.
-      const agent = new URL(request.url).searchParams.get('agent');
-      if (reviewCreators.some((creator) => creator.id === agent)) return { status: 200, accounts: [], next: null };
-    },
-  },
-  {
     method: 'POST',
     path: '/v1/viewerActions',
     story: async ({ request }) => {

@@ -642,14 +642,6 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
-    path: '/v1/accounts',
-    story: ({ request }) => {
-      const agent = new URL(request.url).searchParams.get('agent');
-      if (agent && peopleReadingFixture().subjects.has(agent)) return { status: 200, accounts: [], next: null };
-    },
-  },
-  {
-    method: 'GET',
     path: '/v1/progressSessions',
     story: ({ request }) => {
       const id = new URL(request.url).searchParams.get('subjectId');
