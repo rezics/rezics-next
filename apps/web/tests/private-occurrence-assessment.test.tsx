@@ -266,6 +266,8 @@ test('assessment omission preserves absence; exact journal intent and independen
     await h.edit('later local edit');
     await act(async () => finish({ kind: 'acknowledged', revision: 4 }));
     expect(h.host.textContent).toContain(m.library_occurrence_acknowledged());
+    expect(h.host.textContent).not.toContain(m.library_journal_current_revision({ revision: 3 }));
+    expect(h.host.textContent).not.toContain(m.library_journal_observation_only());
     await h.click(m.library_occurrence_reopen());
     await h.click(m.library_occurrence_retire());
     expect(lifecycle).toHaveBeenCalledTimes(0);
@@ -325,6 +327,35 @@ test('same-Subject occurrence, credential and exposure replacements discard priv
     expect(h.host.textContent).toContain(m.library_occurrence_unavailable());
   } finally {
     await h.close();
+  }
+});
+
+test('decimal keyboard scores review the selected reading and preserve raw input for correction', async () => {
+  const h = await mount();
+  try {
+    setLocale('de', { reload: false });
+    const reading = { startedAt: '2026-11-13T08:20:00.000Z' };
+    await h.show('exact', true, undefined, reading);
+    await h.show('exact', true, undefined, reading);
+    await h.assess('7,5');
+    await h.review();
+    const comparison = h.host.querySelector('[aria-label="' + m.library_journal_review() + '"]')!;
+    expect(comparison.querySelector('time')?.dateTime).toBe(reading.startedAt);
+    expect(comparison.querySelectorAll('dt')).toHaveLength(1);
+    await h.click(m.library_journal_correct_draft());
+    const score = h.host.querySelector<HTMLInputElement>('input[inputmode="decimal"]')!;
+    expect(document.activeElement).toBe(score);
+    expect(score.value).toBe('7,5');
+    await h.assess('');
+    await h.submit();
+    expect(write).toHaveBeenCalledTimes(0);
+    await h.assess('7,5');
+    await h.submit();
+    expect(write.mock.calls[0]?.[0].data.body).toEqual({ revision: 3, assessment: { units: 15 } });
+    await act(async () => finish({ kind: 'saved', journal: journal('exact', 'exact', 4, 15) }));
+  } finally {
+    await h.close();
+    setLocale('en', { reload: false });
   }
 });
 

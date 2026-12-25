@@ -9,11 +9,16 @@ import type { FakeRoute } from '../fake-modules';
 /** Opt-in constructed native shapes for manual actual-route review; no native acceptance claim. */
 export type PrivateDiaryScenario =
   | 'reading'
+  | 'busy'
   | 'first-use'
   | 'long-note'
   | 'subject-unavailable'
   | 'sparse'
   | 'failed-save'
+  | 'failed-readback'
+  | 'write-denied'
+  | 'reopen'
+  | 'already-reopened'
   | 'conflict'
   | 'conflict-retry'
   | 'unavailable';
@@ -124,6 +129,7 @@ type State = {
   replays: Map<string, { body: string; response: KernelRecording }>;
   failed: boolean;
   conflicted: boolean;
+  reopened?: string;
 };
 let state: State | undefined;
 export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario) {
@@ -143,10 +149,33 @@ export function setPrivateDiaryScenario(scenario?: PrivateDiaryScenario) {
 export function privateDiaryStoryActivity() {
   return { reads: state?.reads ?? 0, patches: state?.patches.slice() ?? [] };
 }
+function scenarioRows(scenario?: PrivateDiaryScenario) {
+  const rows = originalRows();
+  if (scenario !== 'busy') return rows;
+  const additional = [
+    ['The Left Hand of Darkness', 'en', '2026-11-13T16:30:00.000Z'],
+    ['臺北人', 'zh-Hant', '2026-11-12T15:24:00.000Z'],
+    ['Die unendliche Geschichte', 'de', '2026-11-12T11:30:00.000Z'],
+    ['海辺のカフカ', 'ja', '2026-11-07T17:40:00.000Z'],
+  ] as const;
+  for (const [index, [label, language, recordedStartedAt]] of additional.entries()) {
+    const subjectId = '0192f3a0-6c1e-7b2a-9d4e-00000000212' + index;
+    rows.push({
+      ...rows[1]!,
+      subjectId,
+      subject: { id: subjectId, label, language },
+      id: '0192f3a0-6c1e-7b2a-9d4e-00000000202' + index,
+      recordedStartedAt,
+      state: index === 2 ? 'abandoned' : 'active',
+      reportedDates: { availability: 'available', revision: 0, startDate: null, finishDate: null },
+    });
+  }
+  return rows.sort((a, b) => b.recordedStartedAt.localeCompare(a.recordedStartedAt));
+}
 function journal(current: State, id: string): ProgressSessionJournal {
   const saved = current.journals.get(id);
   if (saved) return saved;
-  const row = originalRows().find((item) => item.id === id)!;
+  const row = scenarioRows(current.scenario).find((item) => item.id === id)!;
   const dates = row.reportedDates.availability === 'available' ? row.reportedDates : null;
   return {
     sessionId: id,
@@ -164,7 +193,11 @@ function journal(current: State, id: string): ProgressSessionJournal {
 }
 function occurrences(current: State): DiaryOccurrence[] {
   if (current.scenario === 'first-use') return [];
-  return originalRows().map((row) => {
+  return scenarioRows(current.scenario).map((original) => {
+    const row =
+      current.reopened && original.id === diarySessionId
+        ? { ...original, state: 'active' as const, recordedCompletedAt: null, revision: original.revision + 1 }
+        : original;
     const saved = current.journals.get(row.id);
     if (!saved) return row;
     const { revision, startDate, finishDate, assessment } = saved;
@@ -172,7 +205,7 @@ function occurrences(current: State): DiaryOccurrence[] {
   });
 }
 function rowFor(id: string) {
-  return originalRows().find((row) => row.id === id);
+  return (state?.reopened ? occurrences(state) : scenarioRows(state?.scenario)).find((row) => row.id === id);
 }
 function sessionFor(id: string, scenario: PrivateDiaryScenario, request: Request): NativeProgressSession {
   const row = rowFor(id)!;
@@ -189,7 +222,8 @@ function sessionFor(id: string, scenario: PrivateDiaryScenario, request: Request
     startedAt: row.recordedStartedAt,
     completedAt: row.recordedCompletedAt,
     versionSubjectId: row.versionSubjectId,
-    subject: unavailable ? null : { id: subjectId, type: 'schema:Book', label: row.subject!.label! },
+    subjectId: row.subjectId,
+    subject: unavailable ? null : { id: row.subjectId, type: 'schema:Book', label: row.subject!.label! },
     versionSubject: row.versionSubject ? baseSession.versionSubject : null,
     ...(id === thirdId
       ? ({
@@ -213,7 +247,10 @@ const summary: ConsumptionSummary = {
 // Every changed journal advances the shared native observation, even a reflection-only correction.
 function currentness(current: State) {
   const revisions = Array.from(current.journals.values(), (value) => value.revision);
-  return { state: 'snapshot' as const, revision: [summary.currentness.revision, ...revisions].join('-') };
+  return {
+    state: 'snapshot' as const,
+    revision: [summary.currentness.revision, current.reopened ? 1 : 0, ...revisions].join('-'),
+  };
 }
 function yearSummary(current: State, year: number): ReportedYearSummary {
   const rows = occurrences(current);
@@ -290,13 +327,14 @@ export const routes: FakeRoute[] = [
               : row.reportedDates.finishDate?.month === Number(query.get('month'))),
         );
       const sparse = state.scenario === 'sparse' && !cursor;
+      const limit = state.scenario === 'busy' ? 10 : 3;
       const page: DiaryPage = {
-        occurrences: sparse ? [] : cursor === diaryOlderCursor ? rows.slice(3) : rows.slice(0, 3),
+        occurrences: sparse ? [] : cursor === diaryOlderCursor ? rows.slice(limit) : rows.slice(0, limit),
         order: 'recorded_started_desc_id_desc',
         ...(query.has('year') ? { currentness: currentness(state) } : {}),
         next: sparse
           ? diarySparseCursor
-          : !cursor && rows.length > 3
+          : !cursor && rows.length > limit
             ? diaryOlderCursor
             : cursor === diarySparseCursor
               ? diaryOlderCursor
@@ -320,6 +358,7 @@ export const routes: FakeRoute[] = [
         ? {
             status: 200,
             ...summary,
+            ...(state.reopened ? { completedOccurrences: '1', repeatOccurrences: '0' } : {}),
             currentness: currentness(state),
             ...(state.scenario === 'first-use'
               ? { completedOccurrences: '0', distinctCompletedSubjects: '0', repeatOccurrences: '0' }
@@ -339,6 +378,30 @@ export const routes: FakeRoute[] = [
             headers,
           }
         : undefined,
+  },
+  {
+    method: 'POST',
+    path: /^\/v1\/progressSessions\/([^/]+):retire$/,
+    story: () => (state?.scenario === 'write-denied' ? { status: 403, code: 'forbidden', headers } : undefined),
+  },
+  {
+    method: 'POST',
+    path: /^\/v1\/progressSessions\/([^/]+):reopen$/,
+    story: async ({ request, match }) => {
+      const current = state;
+      if (match![1] !== diarySessionId || !current) return;
+      if (current.scenario === 'already-reopened') {
+        current.reopened = 'other-device';
+        return { status: 409, code: 'conflict', headers };
+      }
+      if (current.scenario !== 'reopen') return;
+      const key = request.headers.get('idempotency-key');
+      const body = (await request.json()) as { revision: number };
+      if (!key || body.revision !== baseSession.revision || (current.reopened && current.reopened !== key))
+        return { status: 409, code: 'conflict', headers };
+      current.reopened = key;
+      return { status: 200, progressSession: sessionFor(diarySessionId, current.scenario, request), headers };
+    },
   },
   {
     method: 'GET',
@@ -381,7 +444,11 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/progressSessions\/([^/]+)\/journal$/,
     story: ({ match }) => {
       if (!state || !rowFor(match![1]!)) return;
-      if (state.scenario === 'conflict-retry' && state.conflicted && !state.failed) {
+      if (
+        !state.failed &&
+        ((state.scenario === 'conflict-retry' && state.conflicted) ||
+          (state.scenario === 'failed-readback' && state.replays.size > 0))
+      ) {
         state.failed = true;
         return { status: 503, code: 'dependency_unavailable', headers };
       }
@@ -395,6 +462,7 @@ export const routes: FakeRoute[] = [
       const current = state;
       const id = match![1]!;
       if (!current || !rowFor(id)) return;
+      if (current.scenario === 'write-denied') return { status: 403, code: 'forbidden', headers };
       const body = await request.text();
       const key = request.headers.get('idempotency-key')!;
       current.patches.push({ key, body });

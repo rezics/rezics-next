@@ -2119,6 +2119,18 @@ function SessionEditor({
         </Exposure>
       ) : null}
       <PrivateOccurrenceControls
+        refreshOccurrence={async (reopenedRevision) => {
+          // The mounted reader owns this observation. Invalidating the route alone cannot
+          // replace its session, and replacing the whole visit would discard private drafts.
+          if (reopenedRevision !== undefined) {
+            setSession((current) =>
+              current.id === session.id && current.revision < reopenedRevision
+                ? { ...current, revision: reopenedRevision, state: 'active', completedAt: null }
+                : current,
+            );
+          }
+          await refreshHistory();
+        }}
         session={session}
         isCurrent={readerIsCurrent}
         lifetime={originating?.lifetime ?? originating}

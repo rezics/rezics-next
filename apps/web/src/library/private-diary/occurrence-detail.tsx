@@ -27,9 +27,13 @@ import {
   useSyncExternalStore,
   useId,
   type FormEvent,
+  type Ref,
   type ReactNode,
 } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { LibraryTitle } from '../title';
+import { SubjectCover, rowRatio } from '../subject-row';
 import { diaryPeriodTitle } from './reading-period';
 import { useOperation } from '../application';
 import { useSession } from '../application';
@@ -72,6 +76,7 @@ type PrivateJournal = Extract<JournalReadResult, { kind: 'ready' }>['journal'];
 type JournalCustody = {
   command?: JournalCommand;
   basis?: PrivateJournal;
+  acknowledgedRevision?: number;
   flight?: object;
   listeners?: Set<() => void>;
   lifecycle?: LifecycleIntent;
@@ -137,6 +142,7 @@ export function PrivateOccurrenceControls(props: {
   session: ProgressSessionView;
   isCurrent: () => boolean;
   lifetime?: object | undefined;
+  refreshOccurrence?: (reopenedRevision?: number) => Promise<void>;
 }) {
   const owner = useSession();
   const location = useLocation();
@@ -192,10 +198,12 @@ function OccurrenceControls({
   session,
   isCurrent,
   lifetime,
+  refreshOccurrence,
 }: {
   session: ProgressSessionView;
   isCurrent: () => boolean;
   lifetime?: object | undefined;
+  refreshOccurrence?: (reopenedRevision?: number) => Promise<void>;
 }) {
   const router = useRouter();
   const location = useLocation();
@@ -286,11 +294,26 @@ function OccurrenceControls({
   const [editing, setEditing] = useState(Boolean(retained));
   const refreshButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
-  const reflectionField = useRef<HTMLDivElement>(null);
+  const journalForm = useRef<HTMLFormElement>(null);
+  const editorHeading = useRef<HTMLHeadingElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const savedStatus = useRef<HTMLDivElement>(null);
+  const focusSaved = useRef(false);
+  const editField = useRef<JournalField | null>(null);
   const returningToRead = useRef(false);
   useEffect(() => {
-    if (editing && !retained) reflectionField.current?.querySelector('textarea')?.focus();
-  }, [editing]);
+    if (!editing || retained) return;
+    if (review) {
+      reviewHeading.current?.focus({ preventScroll: true });
+      reviewHeading.current?.scrollIntoView?.({ block: 'start' });
+    } else if (editField.current) {
+      const field = editField.current;
+      editField.current = null;
+      const group = journalForm.current?.querySelector<HTMLElement>(`[data-journal-field="${field}"]`);
+      group?.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true });
+      (field === 'reflection' ? editorHeading.current : group)?.scrollIntoView?.({ block: 'start' });
+    }
+  }, [editing, review]);
   useEffect(() => {
     if (!editing && returningToRead.current && !query.isFetching) {
       returningToRead.current = false;
@@ -305,12 +328,28 @@ function OccurrenceControls({
         assessment: journalDraftText(journal, draft, 'assessment'),
       }
     : { startDate: '', finishDate: '', reflection: '', assessment: '' };
-  const parsedDraft = buildJournalDraftPatch(journal?.revision ?? 0, draft);
+  // Decimal keyboards may only offer the locale separator. Keep the input and selection
+  // identity intact, and let the shared half-point parser validate the canonical text.
+  const score = draft.assessment;
+  const parsedDraft = buildJournalDraftPatch(
+    journal?.revision ?? 0,
+    score.kind === 'set' && score.text.includes(',') && new Intl.NumberFormat(getLocale()).format(0.5) === '0,5'
+      ? { ...draft, assessment: { kind: 'set', text: score.text.replace(',', '.') } }
+      : draft,
+  );
   const body = parsedDraft.ok && parsedDraft.changedFields.length ? parsedDraft.patch : null;
   const [journalCommand, setJournalCommand] = useState<JournalCommand | null>(retained);
-  const [journalNotice, setJournalNotice] = useState<
-    'uncertain' | 'acknowledged' | 'missing' | 'retired' | 'saved' | 'invalid' | null
-  >(retained ? 'uncertain' : null);
+  const [journalNotice, setJournalNotice] = useState<'saved' | 'invalid' | 'denied' | null>(null);
+  useEffect(() => {
+    if (journalNotice !== 'saved' || !focusSaved.current) return;
+    focusSaved.current = false;
+    const result = savedStatus.current;
+    if (!result || result.ownerDocument.activeElement !== result.ownerDocument.body) return;
+    result.focus({ preventScroll: true });
+    result.scrollIntoView?.({ block: 'start' });
+  }, [journalNotice]);
+  const acceptedRevision = journalCommand ? custody.acknowledgedRevision : undefined;
+  const awaitingReadback = acceptedRevision !== undefined && (!journal || journal.revision < acceptedRevision);
   const [refusedField, setRefusedField] = useState<string | null>(null);
   const [conflictRevision, setConflictRevision] = useState<number | null>(null);
   const rejected = conflictRevision !== null && (!journal || journal.revision <= conflictRevision);
@@ -339,7 +378,7 @@ function OccurrenceControls({
   } | null>(null);
   const lifecycleReading = useRef(false);
   const [readingLifecycle, setReadingLifecycle] = useState(false);
-  const [lifecycleNotice, setLifecycleNotice] = useState<'conflict' | 'uncertain' | 'saved' | null>(
+  const [lifecycleNotice, setLifecycleNotice] = useState<'conflict' | 'uncertain' | 'denied' | 'saved' | null>(
     retainedLifecycle ? 'uncertain' : null,
   );
   const [lifecycleConflictRevision, setLifecycleConflictRevision] = useState<number | null>(
@@ -351,10 +390,10 @@ function OccurrenceControls({
     authority.current = { journalUpdateAllowed, generation: authority.current.generation + 1 };
   useEffect(() => {
     // Admission replacement can retire rendering, but cannot settle a dispatched command.
-    setReview(custody.command ?? null);
-    setReviewBasis(custody.command ? (custody.basis ?? null) : null);
-    setJournalCommand(custody.command ?? null);
-    setJournalNotice(custody.command ? 'uncertain' : null);
+    setReview(retained);
+    setReviewBasis(retained ? (custody.basis ?? null) : null);
+    setJournalCommand(retained);
+    setJournalNotice(null);
   }, [journalUpdateAllowed]);
 
   if (lifecycleChoice.current && !lifecyclePermitted(lifecycleChoice.current)) {
@@ -427,7 +466,7 @@ function OccurrenceControls({
     command: journalCommand
       ? busy || custody.flight
         ? 'pending'
-        : journalNotice === 'acknowledged'
+        : acceptedRevision !== undefined
           ? 'acknowledged'
           : 'uncertain'
       : null,
@@ -465,7 +504,8 @@ function OccurrenceControls({
     )
       return;
     if (custody.command && custody.command !== command) return;
-    if (!custody.command) {
+    const replay = !!custody.command;
+    if (!replay) {
       if (needsComparison || command.body.revision !== journal?.revision) return;
       submittedDraft.current = draft;
     }
@@ -491,9 +531,25 @@ function OccurrenceControls({
       setJournalNotice(null);
       return;
     }
+    // Refusal of a replay cannot establish whether the original write took effect.
+    if (replay && result.kind === 'denied') {
+      setJournalNotice('denied');
+      return;
+    }
+    if (result.kind === 'uncertain' || result.kind === 'acknowledged') {
+      if (result.kind === 'acknowledged') custody.acknowledgedRevision = result.revision;
+      setJournalCommand(command);
+      return;
+    }
+    delete custody.command;
+    delete custody.basis;
+    delete custody.acknowledgedRevision;
+    setJournalCommand(null);
+    setReview(null);
     if (result.kind === 'saved') {
       queryClient.setQueryData<JournalReadResult>(queryKey, (previous) => {
-        if (previous?.kind === 'ready' && previous.journal.revision > result.journal.revision) return previous;
+        if (previous && previous.kind !== 'ready') return previous;
+        if (previous && previous.journal.revision > result.journal.revision) return previous;
         return {
           kind: 'ready',
           viewer: command.viewer,
@@ -501,8 +557,6 @@ function OccurrenceControls({
           journal: result.journal,
         };
       });
-      delete custody.command;
-      delete custody.basis;
       const submitted = submittedDraft.current!;
       setDraft((current) => ({
         startDate: current.startDate === submitted.startDate ? { kind: 'untouched' } : current.startDate,
@@ -511,36 +565,26 @@ function OccurrenceControls({
         assessment: current.assessment === submitted.assessment ? { kind: 'untouched' } : current.assessment,
       }));
       submittedDraft.current = null;
-      setReview(null);
+      focusSaved.current =
+        document.activeElement === document.body ||
+        reviewHeading.current?.parentElement?.contains(document.activeElement) === true;
       setJournalNotice('saved');
-      setJournalCommand(null);
       setConflictRevision(null);
       return;
     }
     if (result.kind === 'conflict') {
-      delete custody.command;
-      delete custody.basis;
-      setReview(null);
-      setJournalCommand(null);
       setConflictRevision(command.body.revision);
-      setJournalNotice(null);
       return;
     }
-    if (result.kind === 'uncertain' || result.kind === 'acknowledged') {
-      setJournalCommand(command);
-      setJournalNotice(result.kind);
+    if (result.kind === 'denied') {
+      setJournalNotice('denied');
       return;
     }
-    delete custody.command;
-    delete custody.basis;
-    setJournalCommand(null);
-    setReview(null);
     if (result.kind === 'invalid') {
       setRefusedField(result.field);
       setJournalNotice('invalid');
       return;
     }
-    setJournalNotice(result.kind);
     if (result.kind === 'missing' || result.kind === 'retired') {
       leaveRetiredDetail();
     }
@@ -594,6 +638,7 @@ function OccurrenceControls({
     )
       return;
     // Only dispatch seals the review. Every replay uses this exact data and the sender captured at review.
+    const replay = custody.lifecycle === intent;
     custody.lifecycle = intent;
     const attempt = {};
     custody.lifecycleFlight = attempt;
@@ -608,13 +653,18 @@ function OccurrenceControls({
     if (!stillCurrent(command)) return;
     setBusy(false);
     if (custody.lifecycle !== intent) return;
-    if (result.kind === 'uncertain') {
+    if (result.kind === 'uncertain' || (replay && result.kind === 'denied')) {
       setLifecycleNotice('uncertain');
       return;
     }
     delete custody.lifecycle;
     lifecycleChoice.current = null;
     setLifecycleCommand(null);
+    if (result.kind === 'denied') {
+      restoreLifecycleFocus('launcher');
+      setLifecycleNotice('denied');
+      return;
+    }
     if (result.kind === 'saved') {
       restoreLifecycleFocus('result');
       delete custody.lifecycleConflict;
@@ -624,7 +674,7 @@ function OccurrenceControls({
         return;
       }
       setLifecycleNotice('saved');
-      void router.invalidate();
+      void (refreshOccurrence?.(result.session.revision) ?? router.invalidate());
       return;
     }
     if (result.kind === 'conflict') {
@@ -632,7 +682,7 @@ function OccurrenceControls({
       custody.lifecycleConflict = intent;
       setLifecycleConflictRevision(command.revision);
       setLifecycleNotice('conflict');
-      void router.invalidate();
+      void (refreshOccurrence?.() ?? router.invalidate());
       return;
     }
     leaveRetiredDetail();
@@ -691,7 +741,7 @@ function OccurrenceControls({
     setReadingLifecycle(true);
     try {
       // The selected occurrence's existing read is an observation, never a receipt for the original write.
-      await router.invalidate();
+      await (refreshOccurrence?.() ?? router.invalidate());
     } finally {
       lifecycleReading.current = false;
       if (live.current && !departed.current && !leaving.current) setReadingLifecycle(false);
@@ -737,7 +787,7 @@ function OccurrenceControls({
         </Link>
       ) : null}
       {query.isPending ? <p role="status">{m.library_occurrence_loading()}</p> : null}
-      {rejected && !editing ? (
+      {journal && rejected && !editing ? (
         <div className="space-y-2">
           <p role="alert">{m.library_occurrence_conflict()}</p>
           <Button
@@ -752,9 +802,9 @@ function OccurrenceControls({
           </Button>
         </div>
       ) : null}
-      {query.isError ? (
+      {query.isError || query.data?.kind === 'denied' ? (
         <div className="space-y-2">
-          <p role="status">{m.library_occurrence_unavailable()}</p>
+          <p role="status">{query.data?.kind === 'denied' ? m.ctxw_denied() : m.library_occurrence_unavailable()}</p>
           {!journal || (!rejected && !needsComparison && !journalCommand) ? (
             <Button className="ui-control" type="button" variant="outline" onClick={() => void query.refetch()}>
               {m.library_progress_retry()}
@@ -773,6 +823,7 @@ function OccurrenceControls({
           onClick={() => {
             if (!enabled || !isCurrent() || rejected) return;
             setConflictRevision(null);
+            editField.current = 'reflection';
             setEditing(true);
           }}
         >
@@ -780,15 +831,18 @@ function OccurrenceControls({
         </Button>
       ) : null}
       {journal && editing ? (
-        <form className="min-w-0 space-y-5" onSubmit={submitJournal} noValidate>
-          <h3 className="text-lg font-semibold">{m.library_journal_edit_entry()}</h3>
+        <form ref={journalForm} className="min-w-0 space-y-5" onSubmit={submitJournal} noValidate>
+          <h3 ref={editorHeading} className="scroll-mt-24 text-lg font-semibold">
+            {m.library_journal_edit_entry()}
+          </h3>
+          <JournalTarget session={session} />
           <p className="text-sm text-muted-foreground">{m.library_journal_selection_help()}</p>
           <div className="grid gap-4 @min-[32rem]/journal:grid-cols-2">
             {(['reflection', 'startDate', 'finishDate', 'assessment'] as const).map((field) => (
               <div
                 key={field}
-                ref={field === 'reflection' ? reflectionField : undefined}
-                className={field === 'reflection' ? 'min-w-0 @min-[32rem]/journal:col-span-2' : 'min-w-0'}
+                data-journal-field={field}
+                className={field === 'reflection' ? 'min-w-0 @min-[32rem]/journal:col-span-2' : 'min-w-0 scroll-mt-24'}
               >
                 <JournalFieldEditor
                   field={field}
@@ -815,11 +869,14 @@ function OccurrenceControls({
               </div>
             ))}
           </div>
+          {journalNotice === 'denied' ? <p role="alert">{m.ctxw_denied()}</p> : null}
           {journalNotice === 'invalid' ? (
             <p role="alert">{m.library_journal_native_refusal({ field: journalFieldLabel(refusedField) })}</p>
           ) : null}
           {review && !changedDuringReview ? (
             <JournalDraftReview
+              heading={reviewHeading}
+              session={session}
               journal={reviewBasis ?? journal}
               draft={draftFromPatch(review.body)}
               revision={review.body.revision}
@@ -839,7 +896,13 @@ function OccurrenceControls({
                   variant="outline"
                   disabled={busy}
                   onClick={() => {
-                    if (isCurrent() && !custody.command) setReview(null);
+                    if (isCurrent() && !custody.command) {
+                      editField.current =
+                        (['reflection', 'startDate', 'finishDate', 'assessment'] as const).find(
+                          (field) => draft[field].kind !== 'untouched',
+                        ) ?? 'reflection';
+                      setReview(null);
+                    }
                   }}
                 >
                   {m.library_journal_correct_draft()}
@@ -886,14 +949,16 @@ function OccurrenceControls({
               </Button>
             </div>
           ) : null}
-          {journalCommand ? (
+          {journalCommand && !custody.flight ? (
             <div className="space-y-2">
               <p role="status">
-                {journalNotice === 'acknowledged'
+                {acceptedRevision !== undefined
                   ? m.library_occurrence_acknowledged()
                   : m.library_occurrence_uncertain()}
               </p>
-              <p className="text-sm text-muted-foreground">{m.library_journal_retry_identity()}</p>
+              {acceptedRevision === undefined ? (
+                <p className="text-sm text-muted-foreground">{m.library_journal_retry_identity()}</p>
+              ) : null}
               <p className="text-sm text-muted-foreground">{m.library_journal_separate_draft()}</p>
               <Button
                 className="ui-control"
@@ -906,7 +971,7 @@ function OccurrenceControls({
               >
                 {m.library_occurrence_read_current()}
               </Button>
-              {query.data?.kind === 'ready' ? (
+              {acceptedRevision === undefined && query.data?.kind === 'ready' ? (
                 <p role="status">
                   {m.library_occurrence_observed({
                     revision: query.data.journal.revision,
@@ -920,7 +985,8 @@ function OccurrenceControls({
             </div>
           ) : null}
           {journalNotice === 'saved' ? (
-            <div className="space-y-2">
+            <div ref={savedStatus} tabIndex={-1} className="scroll-mt-24 space-y-2">
+              <JournalTarget session={session} />
               <p role="status">
                 {m.library_journal_saved()} {hasJournalDraft(draft) ? m.library_journal_saved_with_draft() : null}
               </p>
@@ -953,7 +1019,7 @@ function OccurrenceControls({
               </Button>
               {!rejected ? (
                 <>
-                  <JournalDraftReview journal={journal} draft={draft} revision={journal.revision} />
+                  <JournalDraftReview session={session} journal={journal} draft={draft} revision={journal.revision} />
                   <Button
                     className="ui-control"
                     type="button"
@@ -973,7 +1039,12 @@ function OccurrenceControls({
           ) : null}
         </form>
       ) : null}
-      {journal && !rejected ? <JournalSavedReadout journal={journal} observedOnly={journalCommand !== null} /> : null}
+      {journal && !rejected && !awaitingReadback && !custody.flight ? (
+        <JournalSavedReadout
+          journal={journal}
+          observedOnly={journalCommand !== null && acceptedRevision === undefined}
+        />
+      ) : null}
 
       {reopenAllowed || retireAllowed ? (
         <div className="min-w-0 space-y-3 border-t pt-3">
@@ -1022,6 +1093,7 @@ function OccurrenceControls({
               role="group"
               aria-label={m.library_occurrence_confirm_heading()}
             >
+              <JournalTarget session={session} />
               <p>
                 {lifecycleCommand.data.action === 'reopen'
                   ? m.library_occurrence_confirm_reopen()
@@ -1105,6 +1177,7 @@ function OccurrenceControls({
               </Button>
             </div>
           ) : null}
+          {lifecycleNotice === 'denied' ? <p role="alert">{m.ctxw_denied()}</p> : null}
           {lifecycleNotice === 'saved' ? (
             <p ref={lifecycleResult} role="status" tabIndex={-1}>
               {m.library_occurrence_reopened()}
@@ -1113,6 +1186,47 @@ function OccurrenceControls({
         </div>
       ) : null}
     </section>
+  );
+}
+
+function JournalTarget({ session }: { session: ProgressSessionView }) {
+  const locale = getLocale();
+  return (
+    <div className="flex items-start gap-3 text-sm">
+      <SubjectCover subject={session.subject} ratio={rowRatio([session.subject])} size="xs" />
+      <div className="min-w-0 space-y-1">
+        <p className="font-semibold">
+          {session.subject ? (
+            <LibraryTitle label={session.subject.label} locale={locale} />
+          ) : (
+            m.library_diary_subject_unavailable()
+          )}
+        </p>
+        {session.versionSubjectId !== null ? (
+          <p>
+            {session.versionSubject ? (
+              <LibraryTitle label={session.versionSubject.label} locale={locale} />
+            ) : (
+              m.library_diary_version_unavailable()
+            )}
+          </p>
+        ) : null}
+        <p className="text-muted-foreground">
+          {session.state === 'active'
+            ? m.library_progress_state_active()
+            : session.state === 'completed'
+              ? m.library_progress_state_completed()
+              : m.library_progress_state_abandoned()}{' '}
+          ·{' '}
+          <time dateTime={session.startedAt}>
+            {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium', timeZone: 'UTC' }).format(
+              new Date(session.startedAt),
+            )}{' '}
+            UTC
+          </time>
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -1176,6 +1290,8 @@ function JournalFieldEditor({
       : field === 'assessment'
         ? m.library_occurrence_assessment_help()
         : m.library_occurrence_date_help();
+  const showHelp = !invalid || date;
+  const describedBy = [showHelp && help, status, (invalid || refused) && error].filter(Boolean).join(' ');
   const characters = field === 'reflection' ? Array.from(value).length : 0;
   const bytes = field === 'reflection' ? new TextEncoder().encode(value).byteLength : 0;
   const clearLabel = date
@@ -1185,12 +1301,14 @@ function JournalFieldEditor({
       : m.library_occurrence_clear_assessment();
   return (
     <div className={field === 'reflection' ? 'space-y-2 @min-[32rem]/journal:col-span-2' : 'space-y-2'}>
-      <label htmlFor={id} className="block text-sm font-medium">
+      <label id={id + '-label'} htmlFor={id} className="block text-sm font-medium">
         {journalFieldLabel(field)}
       </label>
-      <p id={help} className="text-sm text-muted-foreground">
-        {description}
-      </p>
+      {!showHelp ? null : (
+        <p id={help} className="text-sm text-muted-foreground">
+          {description}
+        </p>
+      )}
       {field === 'reflection' ? (
         <Textarea
           id={id}
@@ -1200,7 +1318,7 @@ function JournalFieldEditor({
           className="h-auto min-h-64 resize-y text-base leading-relaxed [overflow-wrap:anywhere]"
           dir="auto"
           aria-invalid={invalid || refused}
-          aria-describedby={`${help} ${status}${invalid || refused ? ` ${error}` : ''}`}
+          aria-describedby={describedBy}
           onChange={(event) => onChange({ kind: 'set', text: event.currentTarget.value })}
         />
       ) : (
@@ -1210,7 +1328,7 @@ function JournalFieldEditor({
           disabled={disabled}
           inputMode={date ? 'text' : 'decimal'}
           aria-invalid={invalid || refused}
-          aria-describedby={`${help} ${status}${invalid || refused ? ` ${error}` : ''}`}
+          aria-describedby={describedBy}
           onChange={(event) => onChange({ kind: 'set', text: event.currentTarget.value })}
         />
       )}
@@ -1247,6 +1365,7 @@ function JournalFieldEditor({
           className="ui-control"
           type="button"
           variant="outline"
+          aria-describedby={id + '-label'}
           disabled={disabled || selection.kind === 'clear'}
           onClick={() => onChange({ kind: 'clear' })}
         >
@@ -1257,6 +1376,7 @@ function JournalFieldEditor({
             className="ui-control"
             type="button"
             variant="ghost"
+            aria-describedby={id + '-label'}
             disabled={disabled}
             onClick={() => onChange({ kind: 'untouched' })}
           >
@@ -1283,6 +1403,8 @@ function JournalValue({ value }: { value: string | null }) {
 
 /** Review shows every preserved field as well as the deliberately addressed changes. */
 function JournalDraftReview({
+  heading,
+  session,
   journal,
   draft,
   revision,
@@ -1291,19 +1413,25 @@ function JournalDraftReview({
   journal: PrivateJournal;
   draft: JournalDraft;
   revision: number;
+  heading?: Ref<HTMLHeadingElement>;
+  session: ProgressSessionView;
   children?: ReactNode;
 }) {
   return (
     <section className="space-y-4 border-t border-border pt-4" aria-label={m.library_journal_review()}>
-      <h3 className="font-semibold">{m.library_journal_review()}</h3>
+      <h3 ref={heading} tabIndex={-1} className="scroll-mt-24 font-semibold">
+        {m.library_journal_review()}
+      </h3>
+      <JournalTarget session={session} />
       <p className="text-sm text-muted-foreground">{m.library_journal_review_basis({ revision })}</p>
       <dl className="space-y-4">
-        {reviewJournalDraft(journal, draft).map((field) => (
-          <div key={field.field} className="space-y-2 border-b pb-3 last:border-0">
-            <dt className="font-medium">{journalFieldLabel(field.field)}</dt>
-            <dd className="space-y-2">
-              <p className="text-sm font-medium">{journalSelectionLabel(draft[field.field])}</p>
-              {field.kind !== 'untouched' ? (
+        {reviewJournalDraft(journal, draft)
+          .filter((field) => field.kind !== 'untouched')
+          .map((field) => (
+            <div key={field.field} className="space-y-2 border-b pb-3 last:border-0">
+              <dt className="font-medium">{journalFieldLabel(field.field)}</dt>
+              <dd className="space-y-2">
+                <p className="text-sm font-medium">{journalSelectionLabel(draft[field.field])}</p>
                 <div className="grid gap-2 @min-[32rem]/journal:grid-cols-2">
                   <div className="min-w-0 space-y-1">
                     <p className="text-sm text-muted-foreground">{m.library_journal_original_value()}</p>
@@ -1314,15 +1442,14 @@ function JournalDraftReview({
                     <JournalValue value={field.after} />
                   </div>
                 </div>
-              ) : (
-                <JournalValue value={field.before} />
-              )}
-            </dd>
-          </div>
-        ))}
+              </dd>
+            </div>
+          ))}
       </dl>
       {children ? (
-        <div className="h-auto sticky bottom-0 flex flex-wrap gap-2 border-t bg-background py-3">{children}</div>
+        <div className="h-auto sticky bottom-[var(--bottom-nav-height,0px)] flex flex-wrap gap-2 border-t bg-background py-3">
+          {children}
+        </div>
       ) : null}
     </section>
   );
