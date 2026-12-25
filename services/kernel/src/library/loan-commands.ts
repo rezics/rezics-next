@@ -96,6 +96,8 @@ export type LoanPageItem = Readonly<{
     kind: string | null;
     status: string | null;
     subjectId: string | null;
+    location: string | null;
+    note: string | null;
   }>;
 }>;
 export type LoanPage = Readonly<{
@@ -244,6 +246,8 @@ function rowItem(row: LoanRow, boundary: LoanDueBoundary): LoanPageItem {
       kind: row.copyKind,
       status: row.copyStatus,
       subjectId: row.copySubjectId,
+      location: available ? row.copyLocation : null,
+      note: available ? row.copyNote : null,
     }),
   });
 }
@@ -700,7 +704,15 @@ export function createLoanCommands(config: Dependencies) {
       ? encodeCursor(tokens, binding, { epoch: first.generation, after: first.continuation })
       : null;
     const membership = (items: LoanPage['items']) =>
-      JSON.stringify(items.map((item) => [item.loan.id, item.loan.revision, item.copy.revision, item.copy.state]));
+      JSON.stringify(
+        items.map((item) => [
+          item.loan.id,
+          item.loan.revision,
+          item.copy.revision,
+          item.copy.state,
+          item.copy.subjectId,
+        ]),
+      );
     return {
       page: Object.freeze({ filter, boundary, generation: first.generation, items: first.items, nextCursor }),
       async revalidate() {

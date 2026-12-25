@@ -87,7 +87,10 @@ presentation becomes unavailable, the response uses `state: concealed` and conta
 
 Safe copy presentation uses the existing batch copy-context helper, bounded to 100 raw rows and 65,536 serialized
 context bytes. It reports `available`, `scope`, `withheld`, `missing`, `unsupported` or `unavailable` states without
-withholding the private loan. Person presentation is capped at 100 IDs. Empty language preferences are omitted from
+withholding the private loan. List and exact reads use the same owner-scoped copy join for the current note
+and location. Return these as `copy.holding` with the admitted subject only for an available copy and
+`available` or `unsupported` context. An unsupported work association still allows the disclosed subject
+itself. Recheck the loan and copy revisions, state and subject before release. Person presentation is capped at 100 IDs. Empty language preferences are omitted from
 the Semantic facts request, which otherwise rejects an empty language array.
 
 Decision: each copy context's `facts` is the closed union the generated client declares (`item`, `time`, `quantity`,
