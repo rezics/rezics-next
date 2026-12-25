@@ -172,10 +172,6 @@ export function aniListCanChooseTarget(match: AniListMatchState | null): boolean
   return match === 'unmatched' || match === 'ambiguous' || match === 'unavailable' || match === null;
 }
 
-export function aniListNeedsReplace(row: AniListRow): boolean {
-  return !!row.proposal?.current || !!row.review?.observation?.current;
-}
-
 export function aniListEmptyFields(source: AniListSource): boolean {
   return source.fields.length === 0;
 }

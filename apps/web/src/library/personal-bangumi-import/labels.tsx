@@ -1,3 +1,4 @@
+import { ImportDetails, ImportTarget } from '../personal-list-import/presentation';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -739,21 +740,23 @@ export function BangumiLabelAdoption({
             <p className="break-all text-sm">
               {m.library_bangumi_label_row_revision({ revision: current.labels.review.rowRevision })}
             </p>
-            <p className="break-all text-sm">
-              {m.library_bangumi_label_review_token({ token: current.labels.review.token })}
-            </p>
-            {current.labels.review.subject ? (
-              <dl className="space-y-1 text-sm">
-                <dt className="font-medium">{m.library_bangumi_label_subject_identity()}</dt>
-                <dd className="break-all">
-                  {current.labels.review.subject.subjectId} · {current.labels.review.subject.acceptingType} ·{' '}
-                  {current.labels.review.subject.identityEpoch} ·{' '}
-                  {current.labels.review.subject.releaseDigest ?? m.library_bangumi_label_profile_absent()}
-                </dd>
-              </dl>
-            ) : (
-              <p>{m.library_bangumi_label_subject_unavailable()}</p>
-            )}
+            {subjectId ? <ImportTarget target={subjectId} /> : null}
+            <ImportDetails>
+              <p className="break-all text-sm">
+                {m.library_bangumi_label_review_token({ token: current.labels.review.token })}
+              </p>
+              {current.labels.review.subject ? (
+                <dl className="space-y-1 text-sm">
+                  <dt className="font-medium">{m.library_bangumi_label_subject_identity()}</dt>
+                  <dd className="break-all">
+                    {current.labels.review.subject.subjectId} · {current.labels.review.subject.acceptingType} ·{' '}
+                    {current.labels.review.subject.identityEpoch} ·{' '}
+                    {current.labels.review.subject.releaseDigest ?? m.library_bangumi_label_profile_absent()}
+                  </dd>
+                </dl>
+              ) : null}
+            </ImportDetails>
+            {!subjectId ? <p>{m.library_bangumi_label_subject_unavailable()}</p> : null}
             <ul role="list" className="divide-y divide-border">
               {current.labels.review.items.map((item) => (
                 <li key={item.index} className="min-w-0 py-2" data-bangumi-label-review-index={item.index}>

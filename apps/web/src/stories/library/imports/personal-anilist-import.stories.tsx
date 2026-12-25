@@ -15,7 +15,9 @@ import type {
   AniListRow,
 } from '../../../library/personal-anilist-import/contract';
 import { QUESTION } from '../../../features/pages/subject-ratings';
-import { PatternStory } from '../../page';
+import { reviewMedia } from '../../../kernel/fixtures/collection-showcase';
+import { cataloguePreviews } from './catalogue';
+import { PageStory, PatternStory } from '../../page';
 
 type CleanupState = 'unknown' | 'unavailable';
 
@@ -28,7 +30,13 @@ const reviewIds = Array.from(
   { length: 11 },
   (_, index) => `0192f3a0-6c1e-7b2a-9d4e-${String(index + 1).padStart(12, '0')}`,
 );
-const titles = ['Zero means unrated', 'Clear the old vote', 'Guard unavailable', 'Unmatched source title'];
+const titles = [reviewMedia[2]!.labels.en!, reviewMedia[3]!.labels.en!, 'Beyond the breakwater', 'The Last Crossing'];
+function targetFor(ordinal: number) {
+  return reviewMedia[ordinal + 2]?.id ?? subject;
+}
+function prepareCatalogue() {
+  return cataloguePreviews({ [targetFor(0)]: reviewMedia[2]!, [targetFor(1)]: reviewMedia[3]! });
+}
 const sourceScores = [0, 8, 6, 0];
 const existingVotes: (number | null)[] = [5, 9, null, null];
 
@@ -58,14 +66,14 @@ function row(ordinal: number, score?: AniListJson): AniListRow {
     ...(ordinal === 0 ? { scoreLexeme: '0.00' } : {}),
     match: {
       state: ordinal === 3 ? 'unmatched' : 'matched',
-      candidates: ordinal === 3 ? [] : [subject],
+      candidates: ordinal === 3 ? [] : [targetFor(ordinal)],
       fingerprint: `match-${ordinal}`,
     },
     proposal:
       ordinal === 3
         ? null
         : {
-            subjectId: subject,
+            subjectId: targetFor(ordinal),
             epoch: '1',
             pin: null,
             proposedState: 'active',
@@ -187,7 +195,7 @@ function makeJourneyPort(navigation?: NavigationState, cleanup?: CleanupState) {
       return { kind: 'page', page };
     },
     async review(command) {
-      const selectedSubject = command.subjectId ?? subject;
+      const selectedSubject = command.subjectId ?? targetFor(command.ordinal);
       const existingVote = existingVotes[command.ordinal % existingVotes.length]!;
       const rawScore = command.score
         ? {
@@ -312,7 +320,11 @@ function makeJourneyPort(navigation?: NavigationState, cleanup?: CleanupState) {
   return { port };
 }
 
-function ScoreImportStory({ navigation, cleanup }: { navigation?: NavigationState; cleanup?: CleanupState } = {}) {
+function ScoreImportStory({
+  navigation,
+  cleanup,
+  catalogue = false,
+}: { catalogue?: boolean; navigation?: NavigationState; cleanup?: CleanupState } = {}) {
   const fixture = useMemo(() => makeJourneyPort(navigation, cleanup), [navigation, cleanup]);
   const visit = useMemo(
     () => ({
@@ -328,6 +340,17 @@ function ScoreImportStory({ navigation, cleanup }: { navigation?: NavigationStat
     }),
     [navigation, cleanup],
   );
+  if (catalogue)
+    return (
+      <AniListImportPortContext.Provider value={fixture.port}>
+        <PageStory
+          visitor="Signed In"
+          path="/library/import-anilist"
+          prepareSessionOnEntry
+          prepareFixture={prepareCatalogue}
+        />
+      </AniListImportPortContext.Provider>
+    );
   return (
     <PatternStory path="/library/import-anilist" visitor="Signed In">
       <aside className="mx-auto max-w-5xl space-y-2 border-b p-4 text-sm">
@@ -402,6 +425,13 @@ async function previewSample(canvasElement: HTMLElement) {
   return canvas;
 }
 
+export const CatalogueReview: Story = {
+  parameters: { admitted: ['personal_library', 'library_portability', 'reading_progress', 'collections'] },
+  args: { catalogue: true },
+  play: async ({ canvasElement }) => {
+    await previewSample(canvasElement);
+  },
+};
 export const ScoreScaleAndPreview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await previewSample(canvasElement);
@@ -432,13 +462,13 @@ export const JumpToUnreviewedTitle: Story = {
     await jump(1);
 
     const search = () => canvas.getByRole('searchbox', { name: m.rwimportjump_find() });
-    await userEvent.type(search(), 'unrated');
+    await userEvent.type(search(), 'Lanterns');
     await userEvent.click(skip);
-    await expect(search()).toHaveValue('unrated');
+    await expect(search()).toHaveValue('Lanterns');
     await expect(canvas.getByText(m.rw_portability_reviewed({ count: 0 }))).toBeVisible();
     await userEvent.clear(search());
     await jump(0);
-    await userEvent.type(search(), 'unrated');
+    await userEvent.type(search(), 'Lanterns');
     await userEvent.click(canvas.getByRole('button', { name: m.library_anilist_next_page() }));
     await expect(await canvas.findByRole('heading', { level: 3, name: titles[2]! })).toBeVisible();
     await expect(search()).toHaveValue('');
