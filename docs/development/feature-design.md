@@ -9,21 +9,15 @@ For a complete product structure, use the [reference-led design guide](reference
 
 ## Complete a capability
 
-Start with what someone expects to be true on their next visit. Read the [release scope](../scope.md#public-systems)
-and the resource owner's decision. Follow the ordinary entry point to the production operation and the next read.
-Find the first place where the intended result breaks. A missing command, an unreachable command, a lost update
-and a deliberately private result need different fixes. Prioritize work people cannot finish, find again or undo,
-especially when a mistake loses work or changes who can see it.
+What should still be true on the next visit? Start at the ordinary entry point. Follow the operation to
+the stored result and the next read. Check the [release scope](../scope.md#public-systems) and
+[reuse prior decisions](delivery.md#reuse-a-decision). Prioritize lost work, unintended disclosure and
+tasks people cannot finish or correct. Distinguish a missing capability from an unreachable one or a
+deliberate restriction.
 
-For example, someone who saved a book privately should be able to find it in Library, change their progress,
-and remove it from one curated Collection without losing that progress. A visitor opening the shared Collection
-must not learn the reader's private status. The work needs one ordinary route into these choices. Library owns
-ongoing management. Home needs no extra controls for this outcome.
-
-Reuse the owner's answer wherever the same rule applies. If a second case changes the answer, record the
-distinction once alongside the rule and link to the implementation that makes the decision. A useful distinction
-here is that a repeated Collection entry has its own identity while a reader's progress belongs to the work.
-Revisit the decision when its premise changes. Keep temporary observations in the journey journal.
+A reader can save a book privately, update progress and remove it from a curated Collection without losing
+that progress. A visitor to the Collection must never see the private status. The work needs a way into
+these choices. Library owns ongoing management. Home needs no extra controls for this outcome.
 
 ## Decide what the user needs to choose
 

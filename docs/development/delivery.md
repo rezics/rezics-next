@@ -24,25 +24,15 @@ This is the default for development on `dev`. It takes precedence over routine d
 
 ## Reuse a decision
 
-Start with the [intended result](feature-design.md#complete-a-capability). Look up the owning operation,
-its closest example or test and the decision behind it. If the same conditions still apply, use that answer.
-Reconsider it when a caller differs in a way that matters, the underlying contract changed or an observation
-contradicts it. Distinguish an inference from a result observed in a running product.
+Read the owner's rule and its nearest example. Reuse it while its assumptions hold. A different caller,
+a changed contract or evidence of a better outcome can overturn it. Update the rule and affected cases
+together. Distinguish inference from observation.
 
-Preserve only what a future change could easily get wrong. Choose the existing home that answers the question.
-
-- **What must stay true?** Express it in the shared implementation, type or constraint. For a concrete
-  failure that could silently return, [keep the distinguishing case](verification.md#test-value) in the
-  closest test or interactive story. Extend an existing case when it already reaches the decision.
-- **Why this rule?** Put a local implementation constraint beside the code. For a choice across callers,
-  update the product owner's explanation with the reason and the condition that changes the answer.
-  Replace stale claims at that source. Link to the behavior from other areas.
-- **Where did work stop?** Leave the open question and useful evidence in the existing journey journal.
-  Retire the question when resolved. Skip extra records when the change already explains itself.
-
-For example, removing one appearance of a book from a curated list must leave a second appearance intact.
-The decisive example uses the same book twice. Future callers can reuse the occurrence operation and that
-example without reconstructing why a book ID alone would remove the wrong entry.
+Keep the smallest useful record. A constraint or [focused behavior test](verification.md#test-value)
+can carry the result. For example, the [Collection test](../../services/kernel/test/library/collections.test.ts)
+removes one of two entries for the same Subject and checks which survives. Keep a non-obvious reason beside
+the code or, for a cross-product choice, in the owning document with the condition that would change it.
+Link to that source. Skip extra records when the change explains itself.
 
 ## Parallel ownership
 
@@ -83,18 +73,13 @@ the combined behavior and handles shared translations. Send [questions](#worker-
 
 ## Visible dispatch and continuity
 
-Give the owner the outcome and the new information needed to act. Include a useful starting point,
-any decision that narrows the choice, and actual overlaps or dependencies. For [visual work](interface-review.md#product-owner-brief)
-give the ordinary entry point. The manager retains product direction, cross-area conflicts, integration
-and publication. The owner decides implementation and acceptance.
+Send the [outcome](feature-design.md#complete-a-capability), the useful starting point and any constraints
+or overlaps that change the work. For [visual work](interface-review.md#product-owner-brief) give the ordinary
+entry point. The manager owns coordination and integration. Product owners decide implementation and acceptance.
 
-Use the repository instructions already supplied to the worker. Omit reminders to read `AGENTS.md`,
-apply a workflow or repeat a skill. Pass a special instruction only if it changes this assignment or
-the worker lacks that context. Keep checkout, revision, coordination and [return details](#worker-questions)
-in the assignment context. On follow-up, send only what changed and what remains.
-
-For example, “A reader removing the second copy of a book loses both notes. Preserve the other entry
-after reopening the Collection. Start at the occurrence editor. The shelf owner handles reading progress.”
+Omit standing instructions, workflow reminders and skill lists already available to the worker. Keep checkout,
+revision and [contact details](#worker-questions) with the assignment. On follow-up send only what changed
+and what remains.
 
 Use subagents for independent journeys that can proceed with the supplied context.
 Open a separate native chat when the maintainer needs to follow that work independently or the assignment
