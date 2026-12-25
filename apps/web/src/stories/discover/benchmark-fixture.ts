@@ -50,11 +50,37 @@ const items: BenchmarkPage['items'] = [
   },
 ];
 
-async function fixture(query: URLSearchParams, extended: boolean): Promise<BenchmarkPage | undefined> {
+const reported = {
+  ...header,
+  id: id(39),
+  subjectId: id(3),
+  title: 'Ticket processing',
+  category: 'Operations',
+  version: 'May',
+  mode: 'reported',
+  metric: 'Tickets/hour',
+  instruction: 'Report the number of completed tickets per hour for this shift.',
+  createdAt: '2026-05-15T09:30:00Z',
+} as const;
+export const mixedScale = encodeURIComponent(timetable + '~1,' + reported.id + '~1');
+async function fixture(query: URLSearchParams, extended: boolean, limits: boolean): Promise<BenchmarkPage | undefined> {
   const version = query.get('id');
   const subject = query.get('subjectId');
   const page: BenchmarkPage = { items: [], providers: [], nextCursor: null };
-  if (!version) return { ...page, items: items.filter((item) => !subject || item.subjectId === subject) };
+  const directory = limits ? [...items, reported] : items;
+  if (version === reported.id && limits)
+    return {
+      ...page,
+      detail: {
+        ...reported,
+        tasks: await Promise.all(['Morning shift', 'Afternoon shift', 'Night shift'].map(taskFor)),
+        runs: [],
+        rankings: [],
+        jobs: [],
+        battles: [],
+      },
+    };
+  if (!version) return { ...page, items: directory.filter((item) => !subject || item.subjectId === subject) };
   const item = items.find((v) => v.id === version);
   if (!item) return;
   const product = item.subjectId === id(2);
@@ -125,7 +151,7 @@ async function fixture(query: URLSearchParams, extended: boolean): Promise<Bench
   };
 }
 
-export function prepareBenchmarks(scenario?: 'retry' | 'extended' | 'submission') {
+export function prepareBenchmarks(scenario?: 'retry' | 'extended' | 'submission' | 'limits') {
   let retry = scenario === 'retry';
   const release = scenario === 'submission' ? prepareStoryServerRequests() : undefined;
   let added: BenchmarkRun | undefined;
@@ -161,7 +187,7 @@ export function prepareBenchmarks(scenario?: 'retry' | 'extended' | 'submission'
           retry = false;
           return Response.json({}, { status: 503 });
         }
-        const page = await fixture(url.searchParams, scenario === 'extended');
+        const page = await fixture(url.searchParams, scenario === 'extended', scenario === 'limits');
         if (added && page?.detail?.id === timetable) {
           const detail = page.detail;
           detail.rankings.push({

@@ -1,3 +1,4 @@
+import { RefreshCw } from 'lucide-react';
 import { websiteSignInHref } from '../session/return-target';
 import { rankingPage, useRankingPages } from './ranking-pages';
 import {
@@ -12,7 +13,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useRouter } from '@tanstack/react-router';
 import { useQueries } from '@tanstack/react-query';
-import { useState, useLayoutEffect, useMemo, useCallback, useRef, type MouseEventHandler, type Ref } from 'react';
+import { useState, useLayoutEffect, useMemo, useCallback, useRef, type MouseEventHandler, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { searchPageHref } from '../search/search-address';
@@ -24,7 +25,7 @@ import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { rememberHistoryReturnTarget, restoreHistoryReturnFocus } from '../shell/history-return-focus';
 import { openVersion, returnedChoices } from './navigation';
 import { readSelection, type Selection } from './selection';
-import { columns, date, heading, help, href, link, modes, number, row, SubjectField, Text } from './shared';
+import { columns, heading, help, href, link, modes, number, row, SubjectField, Text } from './shared';
 
 type Comparison = { detail: BenchmarkDetail; weight: number };
 
@@ -35,6 +36,10 @@ type Scope = {
   restore: (link: HTMLAnchorElement | null) => void;
   opener: string | undefined;
 };
+function series(item: BenchmarkPage['items'][number]) {
+  return JSON.stringify([item.subjectId, item.publisher, item.mode]);
+}
+
 function Index({ selection, releaseId, open, restore, opener }: Scope & { selection: Comparison[] }) {
   const rows = compareBenchmarks(selection).filter((model) => !releaseId || model.releaseId === releaseId);
   const [page, setPage] = useState(() => rankingPage(rows.findIndex((row) => opener?.endsWith('-' + cohortKey(row)))));
@@ -48,6 +53,10 @@ function Index({ selection, releaseId, open, restore, opener }: Scope & { select
   if (!rows.length) return <p>{m.benchmark_empty()}</p>;
   return (
     <>
+      {selection.some(({ detail }) => series(detail) !== series(selection[0]!.detail)) && (
+        <p className={help}>{m.benchmark_mixed()}</p>
+      )}
+      {rows.some((model) => model.score === null) && <p className={help}>{m.benchmark_incomplete()}</p>}
       {status()}
       {matrix && (
         <div className={'hidden @3xl:grid gap-4 text-sm items-end ' + tracks}>
@@ -94,9 +103,7 @@ function Index({ selection, releaseId, open, restore, opener }: Scope & { select
                     previous?.score != null &&
                     item.tasks === detail.taskCount &&
                     previous.tasks === prior.taskCount &&
-                    prior.subjectId === detail.subjectId &&
-                    prior.publisher === detail.publisher &&
-                    prior.mode === detail.mode
+                    series(prior) === series(detail)
                       ? item.score - previous.score
                       : null;
                   if (!item)
@@ -264,7 +271,7 @@ function CompareVersions({
         label={m.benchmark_edit_weights()}
         open={editing || failed || selected.length < 2 || selected.some((item) => !validWeight(item.weight))}
         onToggle={(e) => {
-          if (selected.length >= 2) setEditing(e.currentTarget.open);
+          if (!failed && selected.length >= 2) setEditing(e.currentTarget.open);
         }}
       >
         <div className="grid gap-3">
@@ -305,6 +312,10 @@ function CompareVersions({
                       />
                     </div>
                   </>
+                ) : detail && detail.mode === 'reported' ? (
+                  <p role="alert">
+                    {detail.title} · {detail.version} · {m.benchmark_unscaled()}
+                  </p>
                 ) : result.isPending ? (
                   <p>{m.candidate_loading()}</p>
                 ) : (
@@ -334,6 +345,8 @@ function CompareVersions({
 }
 
 export function Directory({
+  refresh,
+  refreshing,
   pageStart,
   returned,
   history,
@@ -343,7 +356,9 @@ export function Directory({
   canPublish,
   accountId,
 }: {
-  pageStart: Ref<HTMLElement>;
+  refresh: () => void;
+  refreshing: boolean;
+  pageStart: RefObject<HTMLElement | null>;
   returned: ReturnType<typeof returnedChoices>;
   history: string[];
   initialComparison: string | undefined;
@@ -364,6 +379,13 @@ export function Directory({
   const items = page.items.filter((item) =>
     [item.title, item.version, item.publisher, item.category].join(' ').toLocaleLowerCase(locale).includes(normalized),
   );
+  const groups = new Map<string, typeof items>();
+  for (const item of items) {
+    const key = JSON.stringify([series(item), item.title]);
+    const group = groups.get(key);
+    if (group) group.push(item);
+    else groups.set(key, [item]);
+  }
   const preset = useMemo(
     () => ({
       list: {
@@ -418,7 +440,20 @@ export function Directory({
         opener={returned?.opener}
         selected={comparison}
         accountId={accountId}
-        update={update}
+        update={(next) => {
+          update(next);
+          if (next.length < comparison.length)
+            requestAnimationFrame(() => {
+              if (document.activeElement !== document.body) return;
+              const target =
+                next.length < 2
+                  ? (pageStart.current?.querySelector<HTMLElement>('button[aria-pressed="false"]:enabled') ??
+                    pageStart.current)
+                  : index.current?.querySelector('summary');
+              target?.focus({ preventScroll: true });
+              target?.scrollIntoView({ block: 'center' });
+            });
+        }}
         open={open}
         releaseId={query.releaseId}
       />
@@ -445,22 +480,39 @@ export function Directory({
             <h2 className={heading}>{m.benchmark_versions()}</h2>
           )}
           <a
-            className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
+            className={buttonVariants({ variant: 'outline', className: 'ui-control ms-auto' })}
             href={canPublish ? publish : websiteSignInHref(publish)}
             aria-description={canPublish ? undefined : m.account_sign_in()}
           >
             {m.benchmark_publish()}
           </a>
-          {!!comparison.length && !initialComparison && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={refresh}
+            disabled={refreshing}
+            aria-label={m.managed_refresh()}
+            title={m.managed_refresh()}
+          >
+            <RefreshCw className="size-4" aria-hidden />
+          </Button>
+        </div>
+        <div className={row + ' justify-between'}>
+          <p className={help}>{m.benchmark_choose_versions()}</p>
+          {!!comparison.length && (
             <Button
               size="sm"
               variant="outline"
               onClick={() => {
-                index.current?.focus();
-                index.current?.scrollIntoView({ block: 'start' });
+                const editor = index.current?.querySelector('details');
+                if (editor) {
+                  editor.open = true;
+                  editor.querySelector('summary')?.focus({ preventScroll: true });
+                  index.current?.scrollIntoView({ block: 'start' });
+                }
               }}
             >
-              {m.asset_versions_compare()} · {comparison.length}
+              {m.benchmark_edit_weights()} · {comparison.length}
             </Button>
           )}
         </div>
@@ -487,55 +539,106 @@ export function Directory({
           <p className={help}>{normalized ? m.editor_workbench_no_matches() : m.benchmark_no_versions()}</p>
         )}
         <ul className="divide-y border-y">
-          {items.map((item) => {
-            const included = comparison.some((s) => s.id === item.id);
+          {Array.from(groups, ([id, group]) => {
+            const first = group[0]!;
+            const pair = group.slice(0, 2);
             return (
-              <li key={item.id} className="grid min-w-0 grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 py-3">
-                <a
-                  ref={restore}
-                  id={'version-' + item.id}
-                  data-history-return-key={item.id}
-                  onClick={open}
-                  href={href({
-                    id: item.id,
-                    ...(query.releaseId && item.mode !== 'arena' ? { releaseId: query.releaseId } : {}),
+              <li key={id} className="grid min-w-0 gap-x-8 gap-y-2 py-4 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                <div className="grid min-w-0 content-start justify-items-start gap-2">
+                  <div className="min-w-0">
+                    <h3 className="text-lg font-semibold">{first.title}</h3>
+                    <p className={help}>
+                      {first.publisher} · {first.category} · {modes()[first.mode]}
+                    </p>
+                  </div>
+                  {first.mode === 'reported' ? (
+                    <p className={help}>{m.benchmark_unscaled()}</p>
+                  ) : (
+                    pair.length === 2 &&
+                    !comparison.length && (
+                      <Button
+                        size="sm"
+                        className="ui-control-sm max-w-full min-h-9 h-auto whitespace-normal wrap-anywhere"
+                        onClick={(event) => {
+                          showResults.current = event.currentTarget;
+                          update(pair.map((item) => ({ id: item.id, weight: '1' })));
+                        }}
+                      >
+                        {m.board_compare_action()} {pair[1]!.version} ↔ {pair[0]!.version}
+                        <span className="sr-only">
+                          {first.title} · {first.publisher}
+                        </span>
+                      </Button>
+                    )
+                  )}
+                </div>
+                <ul className="divide-y divide-border/60">
+                  {group.map((item) => {
+                    const included = comparison.some((s) => s.id === item.id);
+                    return (
+                      <li
+                        key={item.id}
+                        className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-1"
+                      >
+                        <a
+                          ref={restore}
+                          id={'version-' + item.id}
+                          data-history-return-key={item.id}
+                          onClick={open}
+                          href={href({
+                            id: item.id,
+                            ...(query.releaseId && item.mode !== 'arena' ? { releaseId: query.releaseId } : {}),
+                          })}
+                          aria-labelledby={'title-' + item.id}
+                          aria-describedby={'info-' + item.id}
+                          className="ui-touch-target flex flex-wrap min-h-11 min-w-0 items-center justify-between gap-x-3 text-base font-medium"
+                        >
+                          <span
+                            id={'title-' + item.id}
+                            className="underline underline-offset-4 decoration-muted-foreground/40 hover:decoration-current"
+                          >
+                            <span className="sr-only">{item.title} · </span>
+                            {item.version}
+                          </span>
+                          <span id={'info-' + item.id} className={help}>
+                            {m.benchmark_tasks()} {item.taskCount} ·{' '}
+                            <time dateTime={item.createdAt}>
+                              {new Date(item.createdAt).toLocaleDateString(locale, { dateStyle: 'medium' })}
+                            </time>
+                            {item.visibility === 'private' && ' · ' + m.library_visibility_private()}
+                          </span>
+                        </a>
+                        {item.mode !== 'reported' && (
+                          <Button
+                            size="sm"
+                            className="ui-control-sm"
+                            variant={included ? 'default' : 'outline'}
+                            aria-pressed={included}
+                            disabled={!included && comparison.length >= 5}
+                            aria-describedby={'title-' + item.id}
+                            onClick={(event) => {
+                              showResults.current = !included && comparison.length > 0 ? event.currentTarget : null;
+                              update(
+                                included
+                                  ? comparison.filter((s) => s.id !== item.id)
+                                  : [...comparison, { id: item.id, weight: '1' }],
+                              );
+                            }}
+                          >
+                            {included ? m.condition_remove() : m.correction_add()}
+                          </Button>
+                        )}
+                      </li>
+                    );
                   })}
-                  className="ui-touch-target inline-flex min-h-10 min-w-0 items-center text-lg font-semibold underline-offset-4 hover:underline"
-                >
-                  {item.title} · {item.version}
-                </a>
-                {item.mode !== 'reported' && (
-                  <Button
-                    size="sm"
-                    className="ui-control-sm"
-                    variant={included ? 'default' : 'outline'}
-                    aria-pressed={included}
-                    disabled={!included && comparison.length >= 5}
-                    aria-describedby={'version-' + item.id}
-                    onClick={(event) => {
-                      showResults.current = !included && comparison.length > 0 ? event.currentTarget : null;
-                      update(
-                        included
-                          ? comparison.filter((s) => s.id !== item.id)
-                          : [...comparison, { id: item.id, weight: '1' }],
-                      );
-                    }}
-                  >
-                    {included ? m.condition_remove() : m.board_compare_action()}
-                  </Button>
-                )}
-                <p className={help + ' col-span-full'}>
-                  {item.publisher} · {item.category} · {modes()[item.mode]} · {m.benchmark_tasks()} {item.taskCount}
-                  {item.visibility === 'private' && ' · ' + m.library_visibility_private()}
-                </p>
-                <time className={help + ' col-span-full'}>{date(item.createdAt)}</time>
+                </ul>
               </li>
             );
           })}
         </ul>
       </section>
       {!initialComparison && comparisonView}
-      <NativeDisclosure label={m.benchmark_subject() + ' · ' + m.conversation_release()}>
+      <NativeDisclosure label={m.nav_search() + ' · ' + m.benchmark_subject() + ' / ' + m.conversation_release()}>
         <div className={columns}>
           <SubjectField
             label={m.benchmark_subject()}
@@ -562,8 +665,8 @@ export function Directory({
         </div>
       </NativeDisclosure>
       {!selected && !initialComparison && (
-        <NativeDisclosure label={m.benchmark_judgment()}>
-          <p className="font-medium">{m.benchmark_judgment_question()}</p>
+        <NativeDisclosure label={m.benchmark_judgment_question()}>
+          <p className="font-medium">{m.benchmark_judgment()}</p>
           <p className={help}>{m.benchmark_judgment_intro()}</p>
         </NativeDisclosure>
       )}
