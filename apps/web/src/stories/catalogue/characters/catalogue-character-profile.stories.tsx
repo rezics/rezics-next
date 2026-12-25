@@ -157,15 +157,19 @@ export const LanguageRowRecovery: Story = {
     await userEvent.type(await canvas.findByRole('textbox', { name: m.catalogue_create_label() }), 'A new traveler');
     await chooseSelectValue(canvas.getByRole('combobox', { name: m.character_initial_fact() }), 'schema:url');
     await userEvent.click(canvas.getByRole('button', { name: m.character_add_fact() }));
-    await userEvent.type(canvas.getByRole('textbox', { name: m.correction_value() }), 'https://example.org/traveler');
+    await userEvent.type(
+      canvas.getAllByRole('textbox', { name: m.correction_url() })[0]!,
+      'https://example.org/traveler',
+    );
     const observed = args.onCreate as ReturnType<typeof createObserver>;
     const terms = await recoverLanguageRow(
       canvasElement,
-      m.character_create(),
+      m.character_create_review(),
       observed,
       'A new traveler',
       '新しい旅人',
     );
+    await userEvent.click(canvas.getByRole('button', { name: m.character_create_review() }));
     await retryLanguageRecovery(canvasElement, m.character_create(), m.catalogue_create_retry(), observed, {
       type: 'wd:Q95074',
       ...terms,
@@ -311,14 +315,20 @@ export const UncertainRetry: Story = {
     await expect(addFact).toBeDisabled();
     await chooseSelectValue(initial, 'schema:url');
     await userEvent.click(addFact);
-    await userEvent.type(canvas.getByRole('textbox', { name: m.correction_value() }), 'https://example.org/removed');
+    await userEvent.type(
+      canvas.getAllByRole('textbox', { name: m.correction_url() })[0]!,
+      'https://example.org/removed',
+    );
     await phoneControls();
     await userEvent.click(canvas.getByRole('button', { name: m.recipe_remove_field() }));
     await userEvent.click(canvas.getByRole('button', { name: m.recipe_remove_field() }));
-    await expect(canvas.queryByRole('textbox', { name: m.correction_value() })).toBeNull();
+    await expect(canvas.queryByRole('textbox', { name: m.correction_url() })).toBeNull();
     await chooseSelectValue(initial, 'schema:url');
     await userEvent.click(addFact);
-    await userEvent.type(canvas.getByRole('textbox', { name: m.correction_value() }), 'https://example.org/traveler');
+    await userEvent.type(
+      canvas.getAllByRole('textbox', { name: m.correction_url() })[0]!,
+      'https://example.org/traveler',
+    );
     await expectSelectValue(initial, '');
     await expect(addFact).toBeDisabled();
     await phoneControls();

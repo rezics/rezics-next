@@ -4,6 +4,7 @@ import { env } from 'cloudflare:workers';
 import { kernelClient, requestLocale } from '../kernel/client';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../session/request';
+import { readCopyPage, copySubjectOf } from './copies-read';
 import { loanAddressId, loanCalendarDay, loansAddress, loansReadQuery, type LoansAddress } from './loans-query';
 import {
   extendLoan,
@@ -56,6 +57,22 @@ async function loansPageBody(input: unknown): Promise<LoansCurrentRead> {
       requested,
       page: { ...page, signedIn: false, items: [], next: null, csrfToken: null },
     };
+  // One bounded owner window, never a scan or a point read per loan. Exact review still reads independently.
+  const visible = page.items.filter(
+    ({ copy, loan }) =>
+      loan.viewer.state === 'owner' &&
+      copy.id === loan.copyId &&
+      copy.state === 'available' &&
+      copy.context.state === 'available',
+  );
+  if (visible.length) {
+    const inventory = await readCopyPage(kernelClient(requested.locale), credential, {}).catch(() => null);
+    for (const item of visible) {
+      const copy = inventory?.copies.find((row) => row.id === item.loan.copyId && row.revision === item.copy.revision);
+      if (!copy) continue;
+      item.holding = { subject: copySubjectOf(copy.subject), location: copy.location, note: copy.note };
+    }
+  }
   return {
     sessionSubject: subject,
     requested,

@@ -118,20 +118,17 @@ function fieldName(property: string) {
 }
 async function addField(canvasElement: HTMLElement, property: string) {
   const canvas = within(canvasElement);
-  await chooseSelectValue(await canvas.findByRole('combobox', { name: m.character_add_fact() }), property);
-  await userEvent.click(canvas.getByRole('button', { name: m.correction_add() }));
+  const picker = await canvas.findByRole('combobox', { name: m.character_add_fact() });
+  await chooseSelectValue(picker, property);
+  const chooser = within(picker.closest('[data-slot="field"]')!.parentElement!);
+  await userEvent.click(chooser.getByRole('button', { name: m.correction_add() }));
   const heading = canvas.getAllByRole('heading', { name: fieldName(property) }).at(-1)!;
   return within(heading.closest('section')!);
 }
 async function cite(scope: ReturnType<typeof within>, url: string) {
-  await userEvent.click(scope.getByRole('button', { name: m.correction_add_reference() }));
-  const group = [...scope.getByRole('heading').closest('section')!.querySelectorAll('fieldset')]
-    .filter((node) => node.querySelector('legend')?.textContent?.includes(m.correction_references()))
-    .at(-1)!;
-  const region = within(group as HTMLElement);
-  await chooseSelectValue(region.getByRole('combobox', { name: m.correction_add_part() }), 'schema:url');
-  await userEvent.click(region.getByRole('button', { name: m.correction_add() }));
-  await userEvent.type(region.getByRole('textbox', { name: m.correction_url() }), url);
+  await userEvent.click(scope.getByRole('button', { name: m.correction_cite_url() }));
+  const citation = scope.getByRole('group', { name: `${m.correction_references()} 1` });
+  await userEvent.type(within(citation).getByRole('textbox', { name: m.correction_url() }), url);
 }
 async function fill(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);

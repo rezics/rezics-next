@@ -9,6 +9,9 @@ the Book to review its current state. The discussion composer and the option to 
 discussion opening remain separate choices.
 
 On the Studio overview, choose **Chapter drafts** beside an original Book to resume writing.
+The chapter list and **New chapter** addresses use the admitted Book owner and load only the requested
+writing task. The Studio menu returns to the Table of contents for outline changes and publication,
+or to Works for the selected inventory page.
 In **Works**, open a Book by title or go straight to **Chapter drafts** or **New chapter**.
 **Organize** contains the outline tools and the separate option to reuse a discussion opening.
 Returning to **Works** from a Book opened in that list reloads the same page. Studio focuses
@@ -24,9 +27,11 @@ can open them after the chapter.
 **New chapter** opens a blank editor. **Save draft** stores a private working document. **Chapter drafts** lists the Book’s documents independently
 of the outline, including a chapter saved just before an interrupted placement. A page can be empty and still
 offer a continuation. Choose **Preview** beside a draft to read the saved version listed on this page.
-This helps distinguish chapters with the same name and save time. Opening another preview closes the
-first. Escape returns to the same row. **Edit latest draft** and the title both fetch the current
-working text, which can be newer than the preview.
+When a page repeats a title, choosing it first previews the exact saved text. Choose **Edit latest draft**
+to open the current working text, which can be newer. Unique titles open the current draft directly.
+Opening another preview closes the first. Escape returns to the same row. Returning from the editor
+focuses and marks the document by identity. After a save, look for it on the refreshed first page.
+Saving from a private preview keeps the confirmed text in view. Escape returns to writing.
 Choose **Chapter drafts** in the editor to return to the same page and document, even if another
 chapter has the same title. After a save or a detected conflict, Studio starts at the first page because
 recently updated drafts move to the top. If the page has expired, reload the first page to choose again.

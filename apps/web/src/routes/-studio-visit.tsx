@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router';
+import { BookOpen, LayoutDashboard, ListTree } from 'lucide-react';
+import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
+import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   CreatorCenter,
@@ -52,7 +55,7 @@ import { hostedReleaseTransport } from '../studio/hosted-release-preparation-act
 import { hostedReleaseActivationTransport } from '../studio/hosted-release-activation-actions';
 import { HostedBookImportEntry, HostedBookImportLink } from '../studio/hosted-import-entry';
 import { sameHostedViewer } from '../studio/hosted-contract';
-import { hostedBookAnchor, hostedOwnerBookHref } from '../studio/hosted-inventory';
+import { hostedBookAnchor, hostedOwnerBookHref, hostedOwnerBookSearch } from '../studio/hosted-inventory';
 import { HostedWithdrawalEntry } from '../studio/hosted-withdrawal-entry';
 import { StudioMessage, StudioPreparing } from './-studio-state';
 import type { StudioSearch } from './studio';
@@ -172,29 +175,62 @@ export default function StudioVisit({
 function StudioCanvas({
   children,
   returnBook,
+  bookSearch,
 }: {
+  bookSearch?: ReturnType<typeof hostedOwnerBookSearch>;
   children: React.ReactNode;
   returnBook?: { catalogueId: string; cursor: string | null };
 }) {
-  return (
-    <div className="mx-auto w-full max-w-screen-2xl px-1 pb-6 sm:px-4">
-      <nav
-        className="flex flex-wrap items-center gap-x-5 text-sm text-muted-foreground"
-        aria-label={m.studio_account_sections()}
-      >
-        <Link className="inline-flex min-h-11 items-center hover:underline" to="/studio" search={{}}>
-          {m.rw_studio_overview()}
-        </Link>
+  const linkClass = bookSearch ? shellNavigationLinkClass : 'inline-flex min-h-11 items-center hover:underline';
+  const navigation = (
+    <nav
+      className={bookSearch ? 'grid gap-1' : 'flex flex-wrap items-center gap-x-5 text-sm text-muted-foreground'}
+      aria-label={m.studio_account_sections()}
+    >
+      {bookSearch ? (
         <Link
-          className="inline-flex min-h-11 items-center hover:underline"
+          className={linkClass}
+          activeOptions={{ exact: true }}
           to="/studio"
-          search={{ books: '1', ...(returnBook?.cursor ? { cursor: returnBook.cursor } : {}) }}
-          hash={returnBook ? hostedBookAnchor(returnBook.catalogueId) : ''}
-          hashScrollIntoView={false}
+          preload={false}
+          search={{ ...bookSearch, ...(returnBook?.cursor ? { cursor: returnBook.cursor } : {}) }}
         >
-          {m.rw_studio_works()}
+          <ListTree aria-hidden="true" className="size-4 shrink-0" />
+          {m.studio_book_outline_heading()}
         </Link>
-      </nav>
+      ) : null}
+      <Link preload={false} activeOptions={{ exact: true }} className={linkClass} to="/studio" search={{}}>
+        {bookSearch ? <LayoutDashboard aria-hidden="true" className="size-4 shrink-0" /> : null}
+        {m.rw_studio_overview()}
+      </Link>
+      <Link
+        className={linkClass}
+        to="/studio"
+        search={{ books: '1', ...(returnBook?.cursor ? { cursor: returnBook.cursor } : {}) }}
+        hash={returnBook ? hostedBookAnchor(returnBook.catalogueId) : ''}
+        preload={false}
+        hashScrollIntoView={false}
+      >
+        {bookSearch ? <BookOpen aria-hidden="true" className="size-4 shrink-0" /> : null}
+        {m.rw_studio_works()}
+      </Link>
+    </nav>
+  );
+  return (
+    <div
+      className={
+        bookSearch
+          ? 'studio-chapter-desk mx-auto w-full max-w-3xl px-1 pb-6'
+          : 'mx-auto w-full max-w-screen-2xl px-1 pb-6 sm:px-4'
+      }
+    >
+      {bookSearch ? (
+        <ShellContextNavigation workspace label={m.studio_title()}>
+          {navigation}
+        </ShellContextNavigation>
+      ) : (
+        navigation
+      )}
       {children}
     </div>
   );
@@ -581,6 +617,7 @@ function BookStudioVisit({
   csrfToken: string | null;
   locale: Locale;
 }) {
+  const chapterTask = chapter === 'new' || chapter === 'drafts' ? chapter : undefined;
   const [origin] = useState(() => source?.read());
   const [attempt, setAttempt] = useState(0);
   const [opened, setOpened] = useState<HostedOwnedBook | null>(null);
@@ -639,6 +676,11 @@ function BookStudioVisit({
           return;
         }
         owner = fresh.value;
+      }
+      // The private chapter list and blank chapter need the admitted owner, not the publishing workspace.
+      if (chapterTask) {
+        setOpened(owner);
+        return;
       }
       const book = owner.item;
       const { admitsPost, resolveTarget } = hostedBookSources(
@@ -715,7 +757,7 @@ function BookStudioVisit({
       controller.abort();
       picker?.dispose();
     };
-  }, [admission, attempt, origin, source, accountId, csrfToken, locale]);
+  }, [admission, attempt, origin, source, accountId, csrfToken, locale, chapterTask]);
 
   const error = result && !result.ok ? result.error : null;
   const retryable = error?.kind === 'stale' || error?.kind === 'unavailable';
@@ -751,6 +793,13 @@ function BookStudioVisit({
       </StudioMessage>
     );
   }
+  if (manuscript && chapterTask) {
+    return (
+      <StudioCanvas returnBook={returnBook} bookSearch={hostedOwnerBookSearch(opened.item, opened.viewer)}>
+        <ManuscriptBookTools {...manuscript} bookHref={bookHref} initial={chapterTask} />
+      </StudioCanvas>
+    );
+  }
   if (manuscript && chapter && outlineRevision && result?.ok) {
     const { input, port } = result.value;
     return (
@@ -768,13 +817,7 @@ function BookStudioVisit({
   }
   return (
     <StudioCanvas returnBook={returnBook}>
-      {manuscript && !outlineRevision ? (
-        <ManuscriptBookTools
-          {...manuscript}
-          bookHref={bookHref}
-          initial={chapter === 'drafts' || chapter === 'new' ? chapter : undefined}
-        />
-      ) : null}
+      {manuscript && !outlineRevision ? <ManuscriptBookTools {...manuscript} bookHref={bookHref} /> : null}
       {!result ? (
         <StudioPreparing />
       ) : result.ok ? (

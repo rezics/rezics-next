@@ -4,6 +4,7 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { ShellPathLink } from '../shell/path-link';
 import { hostedBookHref } from '../books/reader/address';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
@@ -17,7 +18,12 @@ import {
 } from './hosted-contract';
 import { HostedHistoryDisclosure } from './hosted-history-view';
 import { manuscriptCopy } from './manuscript-editor-copy';
-import { type HostedInventoryVisit, hostedBookAnchor, hostedOwnerBookHref } from './hosted-inventory';
+import {
+  type HostedInventoryVisit,
+  hostedBookAnchor,
+  hostedOwnerBookHref,
+  hostedOwnerBookSearch,
+} from './hosted-inventory';
 
 const bookActionClass =
   'inline-flex min-h-10 items-center underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring';
@@ -130,13 +136,15 @@ function BookRow({
           </span>
         </div>
         {section === 'overview' && book.threadId === null ? (
-          <a
+          <ShellPathLink
+            path="/studio"
+            search={{ ...hostedOwnerBookSearch(book, page.viewer), chapter: 'drafts' }}
             className={buttonVariants({ variant: 'secondary', className: 'ui-control' })}
             href={editorHref + '&chapter=drafts'}
           >
             {manuscriptCopy[locale].chapters}
             <span className="sr-only"> — {label}</span>
-          </a>
+          </ShellPathLink>
         ) : null}
       </div>
       {section === 'works' ? (

@@ -1,3 +1,4 @@
+import { Link } from '@tanstack/react-router';
 import { PencilIcon } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -33,7 +34,12 @@ type Context = {
 };
 export type ChapterReturn = { navigation: VersionNavigation; documentId: string; revisionId: string };
 type Listing = Context & { catalogueId: string } & (
-    | { kind: 'chapters'; returnTo?: ChapterReturn | undefined; open: (row: ChapterReturn) => void }
+    | {
+        kind: 'chapters';
+        standalone: boolean;
+        returnTo?: ChapterReturn | undefined;
+        open: (row: ChapterReturn) => void;
+      }
     | {
         kind: 'history';
         documentId: string;
@@ -153,6 +159,7 @@ export function ManuscriptList(props: Listing) {
   const [error, setError] = useState<StudioFailure>();
   const chapterButton = useRef<HTMLButtonElement>(null);
   const notice = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const preview = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
@@ -228,7 +235,14 @@ export function ManuscriptList(props: Listing) {
   const expired = !request.target && cursor !== null && error?.kind === 'stale';
   const missing = page && request.focusChapter && !page.items.some((item) => item.documentId === request.focusChapter);
   useEffect(() => {
-    if (loading || (!request.focusChapter && !expired) || !current()) return;
+    if (loading || !current() || request.target) return;
+    if (!documentId && request.navigation.staged && !request.focusChapter && !expired) {
+      const destination = notice.current ?? list.current;
+      destination?.focus({ preventScroll: true });
+      destination?.scrollIntoView?.({ block: 'start' });
+      return;
+    }
+    if (!request.focusChapter && !expired) return;
     (chapterButton.current ?? notice.current)?.focus();
   }, [loading, request, expired, current]);
 
@@ -268,9 +282,36 @@ export function ManuscriptList(props: Listing) {
   const listId = useId();
   const title = documentId ? m.studio_workspace_versions({}, options) : copy.chapters;
   return (
-    <section className="studio-stack border-t pt-3" aria-label={title} aria-busy={loading}>
-      <h3 ref={heading} tabIndex={-1}>{title}</h3>
-      {props.kind === 'chapters' ? <p className="studio-help">{copy.listHelp}</p> : null}
+    <section
+      ref={list}
+      className="studio-stack scroll-mt-24 border-t pt-3"
+      aria-label={title}
+      aria-busy={loading}
+      tabIndex={-1}
+    >
+      {props.kind === 'chapters' && props.standalone ? null : (
+        <h3 ref={heading} tabIndex={-1}>
+          {title}
+        </h3>
+      )}
+      {props.kind === 'chapters' ? (
+        props.standalone ? (
+          <div className="flex flex-wrap items-center justify-between gap-x-3">
+            <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>
+            <Link
+              from="/studio"
+              to="/studio"
+              search={({ chapter: _, ...book }) => book}
+              preload={false}
+              className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 md:hidden"
+            >
+              {m.studio_book_outline_heading({}, options)}
+            </Link>
+          </div>
+        ) : (
+          <p className="studio-help">{copy.listHelp}</p>
+        )
+      ) : null}
       {props.kind === 'history' && props.pinned ? (
         <Button
           className="ui-control"
@@ -386,41 +427,73 @@ export function ManuscriptList(props: Listing) {
             if (props.kind === 'chapters') {
               const selected = chapterPreview === item;
               const expanded = selected && !!(exact || error || loading);
-              const edit = () => props.open({
-                navigation: page.navigation,
-                documentId: item.documentId,
-                revisionId: item.revisionId,
-              });
+              const ambiguous = page.items.some(
+                (other) =>
+                  other.documentId !== item.documentId &&
+                  other.title.trim().normalize() === item.title.trim().normalize(),
+              );
+              const previewLabel = expanded
+                ? m.studio_workspace_preview_close({}, options)
+                : m.studio_workspace_preview({}, options);
+              const edit = () =>
+                props.open({
+                  navigation: page.navigation,
+                  documentId: item.documentId,
+                  revisionId: item.revisionId,
+                });
               return (
-                <li key={item.documentId} className="min-w-0 max-w-[42rem] py-1">
+                <li
+                  key={item.documentId}
+                  aria-current={props.returnTo?.documentId === item.documentId ? 'true' : undefined}
+                  className="min-w-0 py-1 aria-[current=true]:bg-muted/60 aria-[current=true]:shadow-[inset_3px_0_var(--primary)]"
+                >
                   <div className="flex items-center gap-2">
                     <Button
                       type="button"
                       variant="ghost"
                       className="h-auto min-w-0 flex-1 justify-between gap-2 px-2 py-3 text-start whitespace-normal"
-                      aria-label={m.studio_book_edit_chapter({ title: item.title }, options)}
+                      aria-label={
+                        ambiguous
+                          ? `${previewLabel} · ${item.title}`
+                          : m.studio_book_edit_chapter({ title: item.title }, options)
+                      }
+                      aria-expanded={ambiguous ? expanded : undefined}
                       aria-describedby={description}
                       disabled={loading}
                       ref={item.documentId === request.focusChapter ? chapterButton : undefined}
-                      onClick={edit}
+                      onClick={(event) => {
+                        if (!ambiguous) edit();
+                        else if (expanded) closeChapterPreview();
+                        else inspect(item, event.currentTarget);
+                      }}
                     >
                       <span className="grid min-w-0 gap-1 wrap-anywhere">
-                        <span id={description + '-title'} className="text-base font-semibold">{item.title}</span>
+                        <span id={description + '-title'} className="text-base font-semibold">
+                          {item.title}
+                        </span>
                         <span id={description}>{updated}</span>
                       </span>
-                      <PencilIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+                      {ambiguous ? (
+                        <span className="inline-flex min-h-10 max-w-1/2 items-center rounded-full border bg-background px-3 text-sm font-medium">
+                          {previewLabel}
+                        </span>
+                      ) : (
+                        <PencilIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+                      )}
                     </Button>
-                    <Button
-                      className="ui-control"
-                      type="button"
-                      variant="outline"
-                      aria-describedby={description + '-title'}
-                      aria-expanded={expanded}
-                      disabled={loading}
-                      onClick={(event) => expanded ? closeChapterPreview() : inspect(item, event.currentTarget)}
-                    >
-                      {expanded ? m.studio_workspace_preview_close({}, options) : m.studio_workspace_preview({}, options)}
-                    </Button>
+                    {!ambiguous ? (
+                      <Button
+                        className="ui-control"
+                        type="button"
+                        variant="outline"
+                        aria-describedby={description + '-title'}
+                        aria-expanded={expanded}
+                        disabled={loading}
+                        onClick={(event) => (expanded ? closeChapterPreview() : inspect(item, event.currentTarget))}
+                      >
+                        {previewLabel}
+                      </Button>
+                    ) : null}
                   </div>
                   {selected && loading ? <p role="status">{m.studio_workspace_reading_version({}, options)}</p> : null}
                   {selected && error ? (
@@ -429,13 +502,18 @@ export function ManuscriptList(props: Listing) {
                       <Button className="ui-control" variant="outline" type="button" onClick={() => load({ ...request })}>
                         {m.own_drafts_retry_selection({}, options)}
                       </Button>
+                      {ambiguous ? (
+                        <Button className="ui-control" type="button" onClick={edit}>
+                          {m.studio_release_edit_draft({}, options)}
+                        </Button>
+                      ) : null}
                     </div>
                   ) : null}
                   {selected && exact && current() ? (
                     <div
                       ref={preview}
                       tabIndex={-1}
-                      className="studio-stack mb-3 max-w-[42rem] rounded-md bg-muted/40 p-4 outline-offset-4"
+                      className="studio-stack mb-3 max-w-[42rem] scroll-mt-24 rounded-md bg-muted/40 p-4 outline-offset-4"
                       onKeyDown={(event) => {
                         if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
                           event.preventDefault();
@@ -443,6 +521,12 @@ export function ManuscriptList(props: Listing) {
                         }
                       }}
                     >
+                      {exact.headRevisionId !== exact.revisionId ? (
+                        <p role="status">{m.studio_draft_changed({}, options)}</p>
+                      ) : null}
+                      <Button type="button" className="ui-control w-fit" onClick={edit}>
+                        {m.studio_release_edit_draft({}, options)}
+                      </Button>
                       <StudioDraftPreview heading="h3" title={exact.title} unsaved={false} locale={locale}>
                         <DocumentBody
                           renderExtension={previewBookAtlas}
@@ -452,10 +536,6 @@ export function ManuscriptList(props: Listing) {
                           visitKey={exact.revisionId}
                         />
                       </StudioDraftPreview>
-                      {exact.headRevisionId !== exact.revisionId ? <p role="status">{m.studio_draft_changed({}, options)}</p> : null}
-                      <Button type="button" className="ui-control w-fit" onClick={edit}>
-                        {m.studio_release_edit_draft({}, options)}
-                      </Button>
                     </div>
                   ) : null}
                 </li>

@@ -1,3 +1,6 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { SubjectCover, rowRatio } from './subject-row';
+import { subjectHref } from '../subject/subject-href';
 import type { ReactNode } from 'react';
 import { listKeyFacts } from '../media/type-presentation';
 import { pickText } from '@rezics/composition';
@@ -41,7 +44,7 @@ export function loanCopyTitle(item: LoanItem): { text: string; lang?: string | n
 }
 
 /** A copy can have several loans over time. Keep the identifiers together even without a work title. */
-export function LoanReferences({ loan, id }: { loan: Loan; id?: string }) {
+export function LoanReferences({ loan, id }: { loan: Loan; id?: string | undefined }) {
   return (
     <div id={id} className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground wrap-anywhere">
       <p className="min-w-0">
@@ -65,11 +68,13 @@ export function LoanIdentity({
   item,
   id,
   confirmation,
+  receiptId,
   children,
 }: {
   item: LoanItem;
   id?: string;
   confirmation?: boolean;
+  receiptId?: string;
   children?: ReactNode;
 }) {
   const context = item.copy.state === 'available' && item.copy.id === item.loan.copyId ? item.copy.context : undefined;
@@ -85,47 +90,91 @@ export function LoanIdentity({
       : [];
   const Title = confirmation ? 'p' : 'h2';
   const title = loanCopyTitle(item);
+  const work = context?.state === 'available' ? context.work[0] : null;
+  const holding = work ? item.holding : null;
+  const subject = holding?.subject;
+  const heading = <bdi>{title.text}</bdi>;
   return (
-    <div id={id} className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-      <div className={confirmation ? 'grid min-w-0 gap-2 sm:grid-cols-2' : undefined}>
-        <div className="min-w-0 space-y-1">
-          <Title
-            lang={title.lang ?? undefined}
-            className="text-base font-semibold leading-snug tracking-tight sm:text-lg"
-          >
-            <bdi>{title.text}</bdi>
-          </Title>
-          {context?.state === 'available' &&
-            context.work.slice(1).map((work) => {
-              const label = pickText(work.labels, locale);
-              return (
-                <p key={work.id} className="text-sm font-medium">
-                  <bdi lang={label.lang ?? undefined}>{label.text}</bdi>
+    <div id={id} className="flex min-w-0 items-start gap-3 [overflow-wrap:anywhere]">
+      {subject && (
+        <div className="w-16 shrink-0 sm:w-20">
+          <SubjectCover subject={subject} ratio={rowRatio([subject])} size="fill" />
+        </div>
+      )}
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className={confirmation ? 'grid min-w-0 gap-2 sm:grid-cols-2' : undefined}>
+          <div className="min-w-0 space-y-1">
+            <Title
+              lang={title.lang ?? undefined}
+              className="text-base font-semibold leading-snug tracking-tight sm:text-lg"
+            >
+              {work && !confirmation ? (
+                <a
+                  className="underline-offset-4 hover:underline"
+                  href={subjectHref({ id: work.id, label: title.text }, locale).href}
+                >
+                  {heading}
+                </a>
+              ) : (
+                heading
+              )}
+            </Title>
+            {context?.state === 'available' &&
+              context.work.slice(1).map((work) => {
+                const label = pickText(work.labels, locale);
+                return (
+                  <p key={work.id} className="text-sm font-medium">
+                    <bdi lang={label.lang ?? undefined}>{label.text}</bdi>
+                  </p>
+                );
+              })}
+            {facts.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {facts.map((fact, index) => (
+                  <span key={index}>
+                    {index > 0 && ' · '}
+                    <bdi lang={fact.lang}>{fact.text}</bdi>
+                  </span>
+                ))}
+              </p>
+            )}
+          </div>
+          {confirmation && (
+            <div className="min-w-0 space-y-1">
+              {children}
+              {!receiptId && (
+                <p className="text-sm">
+                  {item.loan.direction === 'lent' ? m.library_loans_lent() : m.library_loans_borrowed()} ·{' '}
+                  <bdi className="whitespace-pre-wrap">{loanCounterparty(item.loan)}</bdi>
                 </p>
-              );
-            })}
-          {facts.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {facts.map((fact, index) => (
-                <span key={index}>
-                  {index > 0 && ' · '}
-                  <bdi lang={fact.lang}>{fact.text}</bdi>
-                </span>
-              ))}
-            </p>
+              )}
+            </div>
           )}
         </div>
-        {confirmation && (
-          <div className="min-w-0 space-y-1">
-            {children}
-            <p className="text-sm">
-              {item.loan.direction === 'lent' ? m.library_loans_lent() : m.library_loans_borrowed()} ·{' '}
-              <bdi className="whitespace-pre-wrap">{loanCounterparty(item.loan)}</bdi>
-            </p>
+        {!confirmation && holding && (
+          <div className="space-y-0.5 text-sm">
+            {holding.note && <p className="line-clamp-2">{holding.note}</p>}
+            {holding.location && <p className="line-clamp-1 text-muted-foreground">{holding.location}</p>}
           </div>
         )}
+        {work ? (
+          <NativeDisclosure
+            className="text-xs text-muted-foreground"
+            label={
+              <>
+                {m.library_loans_copy_id()}{' '}
+                <bdi dir="ltr" className="font-mono">
+                  …{item.loan.copyId.slice(-6)}
+                </bdi>
+              </>
+            }
+          >
+            <LoanReferences id={receiptId} loan={item.loan} />
+          </NativeDisclosure>
+        ) : (
+          <LoanReferences id={receiptId} loan={item.loan} />
+        )}
       </div>
-      <LoanReferences loan={item.loan} />
     </div>
   );
 }

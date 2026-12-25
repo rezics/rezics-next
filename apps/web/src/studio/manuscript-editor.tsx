@@ -27,7 +27,8 @@ import {
   type HostedDraftPointNative,
   type HostedRootAppendNative,
 } from './hosted-contract';
-import { hostedOwnerBookHref } from './hosted-inventory';
+import { ShellPathLink } from '../shell/path-link';
+import { hostedOwnerBookHref, hostedOwnerBookSearch } from './hosted-inventory';
 import { manuscriptNative } from './manuscript-actions';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manuscript-editor-history';
@@ -51,7 +52,7 @@ type Props = {
   owner: HostedOwnedBook | undefined;
   selection: ManuscriptSelection;
   current: () => boolean;
-  onBack: (refresh: boolean, revisionId?: string) => void;
+  onBack: (refresh: boolean, revisionId?: string, documentId?: string) => void;
 };
 const books: Pick<HostedBookNative, 'readOwn'> & HostedDraftPointNative & HostedRootAppendNative = {
   readOwn: (...args) => hostedBookNative.readOwn(...args),
@@ -99,9 +100,14 @@ function BookLinks({ owner, locale, bookHref, created }: {
   return (
     <div className="studio-action-row">
       {created ? (
-        <a className="studio-skip font-semibold" href={href + '&chapter=new'}>
+        <ShellPathLink
+          path="/studio"
+          search={{ ...hostedOwnerBookSearch(owner.item, owner.viewer), chapter: 'new' }}
+          className="studio-skip font-semibold"
+          href={href + '&chapter=new'}
+        >
           {manuscriptCopy[locale].newChapter}
-        </a>
+        </ShellPathLink>
       ) : null}
       <a className="studio-skip" href={href}>
         {manuscriptCopy[locale].openBook}
@@ -181,7 +187,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
   const leave = () => {
     if (!visit.isCurrent()) return;
     visit.dispose();
-    onBack(stale || (placement ? Boolean(state.placed) : state.acknowledged), saved?.revisionId);
+    onBack(stale || (placement ? Boolean(state.placed) : state.acknowledged), saved?.revisionId, saved?.documentId);
   };
   const afterDiscard = useRef<'leave' | 'reopen'>('leave');
   const discard = () => {
@@ -236,7 +242,15 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
       : m.studio_workspace_private_draft({}, options);
   }
   const canPreview = !busy && snapshot === 'ready' && !uploading && hasBody;
-  const previewing = preview && canPreview;
+  const previewing = preview && (canPreview || sending || phase === 'confirming');
+  const savingPreview = useRef(false);
+  useLayoutEffect(() => {
+    if (!savingPreview.current || pending) return;
+    savingPreview.current = false;
+    if (error) setPreview(false);
+    else if (previewing && state.acknowledged && document.activeElement === document.body)
+      previewPanel.current?.focus();
+  }, [pending, previewing, state.acknowledged, error]);
   useLayoutEffect(() => {
     if (previewing) previewPanel.current?.focus();
     else if (preview) setPreview(false);
@@ -388,6 +402,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
             <Button
               type="button"
               className="ui-control w-fit"
+              variant="outline"
               disabled={uploading || snapshot === 'pending'}
               onClick={() => {
                 afterDiscard.current = 'reopen';
@@ -407,7 +422,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
           aria-label={documentHeading}
           onSubmit={(event) => {
             event.preventDefault();
-            setPreview(false);
+            savingPreview.current = previewing;
             void visit.save();
           }}
           onInvalidCapture={(event) => {
@@ -474,7 +489,7 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
             {opening ? <p className="font-semibold">{copy.opening}</p> : null}
             <PreferredRichTextEditor
               {...atlasEditor}
-              className="studio-rich-text"
+              className={hasBody ? 'studio-rich-text studio-written' : 'studio-rich-text'}
               toolbar="auto"
               lang={locale}
               labels={labels}
@@ -532,7 +547,12 @@ function Editor({ visit, binding, selection, owner, bookHref, fromChapterList, o
                 }
               }}
             >
-              <StudioDraftPreview heading="h3" title={working.title.trim() || documentHeading} unsaved={dirty} locale={locale}>
+              <StudioDraftPreview
+                heading="h3"
+                title={working.title.trim() || documentHeading}
+                unsaved={dirty || pending}
+                locale={locale}
+              >
                 <DocumentBody
                   renderExtension={previewBookAtlas}
                   document={working.body}

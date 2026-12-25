@@ -1,3 +1,4 @@
+import { CatalogueNameFields } from './catalogue-name-fields';
 import { catalogueReturnFocus } from './catalogue-return-focus';
 import { ArrowLeft } from 'lucide-react';
 import { CorrectionChoice } from './correction-context';
@@ -21,8 +22,6 @@ import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { Input } from '@rezics/ui/shadcn/input';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { m } from '../../paraglide/messages.js';
@@ -836,46 +835,30 @@ function MangaCreate({
             </ContentItemHeading>
           </legend>
           {terms.map((term, index) => (
-            <ContentItemFrame
-              as="div"
-              key={term.id}
-              id={`${termsId}-row-${term.id}`}
-              className="grid min-w-0 gap-4 py-3 sm:grid-cols-2 sm:py-4"
-            >
-              {(['language', 'label', 'description', 'aliases'] as const).map((field) => {
-                const label = {
-                  language: m.catalogue_create_language({}, o),
-                  label: m.catalogue_create_label({}, o),
-                  description: m.catalogue_create_description({}, o),
-                  aliases: m.catalogue_create_aliases({}, o),
-                }[field];
-                const props = {
-                  id: `${termsId}-${field}-${term.id}`,
-                  value: term[field],
-                  'aria-invalid':
-                    feedback.some((error) => error.target === `${termsId}-${field}-${term.id}`) || undefined,
+            <ContentItemFrame as="div" key={term.id} id={`${termsId}-row-${term.id}`} className="min-w-0 space-y-3">
+              <CatalogueNameFields
+                term={term}
+                locale={locale}
+                additional={index > 0}
+                control={(field) => `${termsId}-${field}-${term.id}`}
+                feedback={(id) => ({
+                  'aria-invalid': feedback.some((error) => error.target === id),
                   'aria-describedby':
                     feedback
-                      .filter((error) => error.target === `${termsId}-${field}-${term.id}`)
+                      .filter((error) => error.target === id)
                       .map((error) => error.id)
                       .join(' ') || undefined,
-                  onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-                    const changed = changeTerms(terms, (previous) =>
-                      previous.map((item) => (item.id === term.id ? { ...item, [field]: event.target.value } : item)),
-                    );
-                    if (changed && term.id === 0 && (field === 'label' || field === 'language')) {
-                      setIdentityRevision((current) => current + 1);
-                      setIdentityConfirmation(null);
-                    }
-                  },
-                };
-                return (
-                  <Field key={field} className="min-w-0">
-                    <FieldLabel htmlFor={props.id}>{label}</FieldLabel>
-                    {field === 'aliases' ? <Textarea {...props} /> : <Input {...props} />}
-                  </Field>
-                );
-              })}
+                })}
+                onChange={(field, value) => {
+                  const changed = changeTerms(terms, (previous) =>
+                    previous.map((item) => (item.id === term.id ? { ...item, [field]: value } : item)),
+                  );
+                  if (changed && term.id === 0 && (field === 'label' || field === 'language')) {
+                    setIdentityRevision((current) => current + 1);
+                    setIdentityConfirmation(null);
+                  }
+                }}
+              />
               {index > 0 && (
                 <CreateSubjectLanguageRemove
                   locale={locale}

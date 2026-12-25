@@ -86,7 +86,9 @@ export const OpenDueUndated: Story = {
     review!.focus();
     await userEvent.keyboard('{Enter}');
     await expect(await main.findByRole('heading', { name: m.library_loans_inspect() })).toHaveFocus();
-    await main.findByText('Blue cloth binding, gold star on the spine.');
+    await within(review!.closest('li')!.querySelector('section')!).findByText(
+      'Blue cloth binding, gold star on the spine.',
+    );
     const mark = main.getByRole('button', { name: m.library_loans_return() });
     await userEvent.click(mark);
     await expect(main.getByRole('heading', { name: m.library_loans_return() })).toHaveFocus();
@@ -177,7 +179,9 @@ export const UnknownExactRetry: Story = {
     );
     await userEvent.click(main.getByRole('link', { name: m.library_loans_filter_history() }));
     await main.findByText(m.library_loans_returned(), { selector: 'dt' });
-    await expect(main.getByText(loan.id, { exact: true })).toBeVisible();
+    const reference = main.getByText(loan.id, { exact: true });
+    await userEvent.click(reference.closest('details')!.querySelector('summary')!);
+    await expect(reference).toBeVisible();
     await userEvent.click(main.getByRole('link', { name: m.library_loans_filter_open() }));
     await expect(await main.findByText(m.library_loans_empty())).toBeVisible();
   },

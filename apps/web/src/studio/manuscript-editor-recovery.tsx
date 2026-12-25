@@ -1,10 +1,17 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { manuscriptCopy } from './manuscript-editor-copy';
 import { documentText } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import { exportRawWriting, exportWriting, PortableWritingError, type WritingRepairs } from '../threads/portable-writing';
+import {
+  exportRawWriting,
+  exportWriting,
+  PortableWritingError,
+  type WritingRepairs,
+} from '../threads/portable-writing';
 import { portableErrorText } from '../threads/portable-writing-controls';
 import { WritingRepairNotice, writingActionClass } from '../threads/portable-writing-preview';
 import { currentClipboard, writeCodeToClipboard } from '../threads/wide-document-copy';
@@ -77,37 +84,38 @@ export function ManuscriptRecovery({
   const disabled = result?.kind === 'pending' || snapshot === 'pending';
   return (
     <div className="studio-stack" aria-busy={result?.kind === 'pending'}>
-      <p role="alert">{m.studio_workspace_failure_stale({}, options)}</p>
-      <p className="studio-help">
-        {snapshot === 'invalid' ? m.thread_portable_raw_warning({}, options) : m.arc_author_recover_help({}, options)}
-      </p>
-      {snapshot === 'ready' ? (
-        <p className="studio-help">
-          {m.arc_author_paste_hint({ action: m.arc_author_paste_open({}, options) }, options)}
-        </p>
-      ) : null}
-      <div className="studio-action-row">
-        {snapshot !== 'invalid' ? (
-          <Button
-            type="button"
-            variant="outline"
-            className={writingActionClass}
-            disabled={disabled}
-            onClick={() => void copy('text')}
-          >
+      <p role="alert">{manuscriptCopy[locale].conflict}</p>
+      {snapshot === 'invalid' ? (
+        <>
+          <p className="studio-help">{m.thread_portable_raw_warning({}, options)}</p>
+          <Button type="button" className={writingActionClass} disabled={disabled} onClick={() => void copy('json')}>
+            {m.arc_author_recover_json({}, options)}
+          </Button>
+        </>
+      ) : (
+        <div className="studio-action-row">
+          <Button type="button" className={writingActionClass} disabled={disabled} onClick={() => void copy('text')}>
             {m.arc_author_recover_text({}, options)}
           </Button>
-        ) : null}
-        <Button
-          type="button"
-          variant="outline"
-          className={writingActionClass}
-          disabled={disabled}
-          onClick={() => void copy('json')}
-        >
-          {m.arc_author_recover_json({}, options)}
-        </Button>
-      </div>
+          <NativeDisclosure label={m.arc_author_recover_json({}, options)} className="open:w-full">
+            <div className="studio-stack">
+              <p className="studio-help">{m.arc_author_recover_help({}, options)}</p>
+              <p className="studio-help">
+                {m.arc_author_paste_hint({ action: m.arc_author_paste_open({}, options) }, options)}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                className={writingActionClass}
+                disabled={disabled}
+                onClick={() => void copy('json')}
+              >
+                {m.thread_portable_copy({}, options)}
+              </Button>
+            </div>
+          </NativeDisclosure>
+        </div>
+      )}
       {result?.kind === 'error' ? <p role="alert">{result.message}</p> : null}
       {result?.kind === 'copied' ? <p role="status">{m.thread_portable_copied({}, options)}</p> : null}
       {result?.kind === 'manual' ? (

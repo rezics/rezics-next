@@ -1,3 +1,4 @@
+import { CatalogueNameFields } from './catalogue-name-fields';
 import { CorrectionEntry } from './correction-entry';
 import { CreateSubjectActions } from './create-subject-layout';
 import { candidateContext } from '../pages/visit-host-port';
@@ -22,12 +23,11 @@ import { useBlocker, useRouter } from '@tanstack/react-router';
 import { pickText } from '@rezics/composition';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { PreferredRichTextEditor as RichTextEditor } from '../../editor/preferred-rich-text-editor';
-import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
+import { EntityPicker } from '@rezics/ui/entity-picker';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -1070,49 +1070,18 @@ function RecipeEditorLive({
                 {terms.map((term, index) => (
                   <fieldset key={term.id} id={`${termsId}-${term.id}`} className="min-w-0 space-y-3">
                     <legend className="sr-only">{term.language || m.catalogue_create_language({}, o)}</legend>
-                    {(['language', 'label', 'description', 'aliases'] as const).map((field) => (
-                      <Field key={field}>
-                        <FieldLabel htmlFor={`${termsId}-${field}-${term.id}`}>
-                          {
-                            {
-                              language: m.catalogue_create_language({}, o),
-                              label: m.catalogue_create_label({}, o),
-                              description: m.catalogue_create_description({}, o),
-                              aliases: m.catalogue_create_aliases({}, o),
-                            }[field]
-                          }
-                        </FieldLabel>
-                        {field === 'aliases' ? (
-                          <Textarea
-                            id={`${termsId}-${field}-${term.id}`}
-                            {...recipeInvalid(corrections, `${termsId}-${field}-${term.id}`)}
-                            className={recipeInputClassName}
-                            value={term[field]}
-                            onChange={(event) =>
-                              setTerms((previous) =>
-                                previous.map((value) =>
-                                  value.id === term.id ? { ...value, [field]: event.target.value } : value,
-                                ),
-                              )
-                            }
-                          />
-                        ) : (
-                          <Input
-                            id={`${termsId}-${field}-${term.id}`}
-                            {...recipeInvalid(corrections, `${termsId}-${field}-${term.id}`)}
-                            className={recipeInputClassName}
-                            value={term[field]}
-                            onChange={(event) =>
-                              setTerms((previous) =>
-                                previous.map((value) =>
-                                  value.id === term.id ? { ...value, [field]: event.target.value } : value,
-                                ),
-                              )
-                            }
-                          />
-                        )}
-                      </Field>
-                    ))}
+                    <CatalogueNameFields
+                      term={term}
+                      locale={locale}
+                      additional={index > 0}
+                      control={(field) => `${termsId}-${field}-${term.id}`}
+                      feedback={(target) => recipeInvalid(corrections, target)}
+                      onChange={(field, value) =>
+                        setTerms((previous) =>
+                          previous.map((item) => (item.id === term.id ? { ...item, [field]: value } : item)),
+                        )
+                      }
+                    />
                     {index > 0 && (
                       <CreateSubjectLanguageRemove
                         locale={locale}

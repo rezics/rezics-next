@@ -10,12 +10,13 @@ export type LoanWriteFailure = {
 };
 export type LoanSaved = { ok: true; loan: Loan; boundary: LoanMutation['boundary'] };
 export type LoanWriteResult = LoanSaved | LoanWriteFailure;
+export type LoanHoldingSummary = Pick<import('./copies-read').CopyItem, 'subject' | 'location' | 'note'>;
 export type LoansPageData = LoansFilters & {
   signedIn: boolean;
   requestedCursor: string | null;
   inventoryState?: 'forbidden' | 'unavailable';
   boundary: LoanPage['boundary'] | null;
-  items: LoanPage['items'];
+  items: Array<LoanPage['items'][number] & { holding?: LoanHoldingSummary }>;
   next: string | null;
   csrfToken?: string | null;
 };
