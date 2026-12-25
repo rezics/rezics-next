@@ -79,9 +79,12 @@ export declare function readPublicAccountByAgent(client: Pool, subjectId: string
  * Each native batch contains at most 100 Account anchors; errors retain the owner's normal failure semantics.
  */
 export declare function readContributionAttributions(client: Queryable, accountIds: readonly string[]): Promise<Map<string, ContributionAttribution>>;
+type FollowAccount = LiveContributionAttribution & {
+    handle: string | null;
+};
 /** Current account identities for already admitted terminal Subject keys. An ordinary
  * catalogue Person or Organization alone establishes no account binding. */
-export declare function readFollowAgentAttributions(client: Queryable, subjectIds: readonly string[], work?: AccessWorkAccounting): Promise<Map<string, LiveContributionAttribution>>;
+export declare function readFollowAgentAttributions(client: Queryable, subjectIds: readonly string[], work?: AccessWorkAccounting): Promise<Map<string, FollowAccount>>;
 /** Resolve retained attribution through the exact bounded native owner relation.
  * Public profile absence is not deletion; only the anchored account tombstone is.
  * This does not compose avatar, biography, graph labels or account-page disclosure.

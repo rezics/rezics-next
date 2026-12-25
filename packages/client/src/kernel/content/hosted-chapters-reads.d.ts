@@ -27,6 +27,8 @@ export declare function selectHostedCatalogue(deps: HostedDependencies, catalogu
             threadId: string;
             revisionId: string;
             authorId: string;
+            createdAt: string;
+            isReply: boolean;
             licence: string;
             sha256: string;
             visibility: import("./model.ts").Visibility;
@@ -133,6 +135,8 @@ export declare function readHostedOccurrenceSelection(deps: HostedDependencies, 
                 threadId: string;
                 revisionId: string;
                 authorId: string;
+                createdAt: string;
+                isReply: boolean;
                 licence: string;
                 sha256: string;
                 visibility: import("./model.ts").Visibility;

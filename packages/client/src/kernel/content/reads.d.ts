@@ -127,6 +127,8 @@ export type NativePostMetadata = Readonly<{
     threadId: string;
     revisionId: string;
     authorId: string;
+    createdAt: string;
+    isReply: boolean;
     licence: string;
     sha256: string;
     visibility: Visibility;
