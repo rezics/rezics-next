@@ -1925,7 +1925,7 @@ function CollectionPageLifetime({
             />
             <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} />
             {linksOwner ? (
-              <CollectionSavedLinks collectionId={page.id} owner={linksOwner} isCurrent={isCurrent} />
+              <CollectionSavedLinks collectionTitle={page.title} collectionId={page.id} owner={linksOwner} isCurrent={isCurrent} />
             ) : null}
           </>
         ) : null}

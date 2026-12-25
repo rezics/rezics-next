@@ -49,8 +49,12 @@ including a link to a Collection itself. Choosing another audience in the dialog
 Repeating a save preserves its existing audience. Reopen Save link to check all copies of this
 exact source, select a destination and confirm a new audience there. Keep removal separate. A failed
 lookup offers retry without showing a default. After a change, including an uncertain response,
-confirm the same entry ID and audience against a fresh owner read. In Favorites, open
-Manage visibility to filter across destinations and change individual links. Sharing a link never shares
+confirm the same entry ID and audience against a fresh owner read.
+
+In Favorites and the curator’s Saved links, show the audience beside each link. Edit the exact copy
+in place. When Content withholds the source, allow a public link to become private and keep a private
+link read-only for visibility until the source is available. Open Manage visibility in Favorites to
+filter across destinations and change individual links. Sharing a link never shares
 the destination Collection, its members, notes, rank, dates or save ID. Saving the same target in two
 places creates independent records. Each must be made private to remove both links from the public view.
 
@@ -115,7 +119,7 @@ rejected. No members, nested links or permissions are copied, traversed or inher
 Creating a favorite requires current disclosure of the exact source. The private record stores
 the target keys, note and ordering data in the account's home. Source titles and bodies are read in place. On
 each list the same Content policy decides whether to project the source identity and current title. A withheld,
-deleted or newly inaccessible source yields an unavailable entry with the owner's entry ID, note and dates.
+deleted or newly inaccessible source yields an unavailable entry with the owner's entry ID, audience, note and dates.
 Its source keys, title and destination are omitted. The owner can still edit, reorder or remove it. Temporary
 unavailability of the authority service keeps the read retryable. Direct navigation follows ordinary Content
 disclosure again. Private reads use no-store responses.

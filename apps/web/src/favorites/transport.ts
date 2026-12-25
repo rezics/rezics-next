@@ -149,7 +149,11 @@ export const writeFavorite = createServerFn({ method: 'POST' })
           : data.kind === 'remove'
             ? await client({ id: data.id }).delete(undefined, request)
             : await client({ id: data.id }).patch(
-                data.kind === 'annotate' ? { note: data.note, expectedNote: data.expectedNote } : { moveToFirst: true },
+                data.kind === 'annotate'
+                  ? { note: data.note, expectedNote: data.expectedNote }
+                  : data.kind === 'visibility'
+                    ? { audience: data.audience }
+                    : { moveToFirst: true },
                 request,
               );
       const receipt = result.data;

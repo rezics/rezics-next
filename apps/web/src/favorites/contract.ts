@@ -23,6 +23,7 @@ export type FavoriteCommand =
   | (SaveOptions & { kind: 'save'; threadId: string; postId?: string })
   | (SaveOptions & { kind: 'save'; resource: FavoritePageKey })
   | { kind: 'annotate'; id: string; note: string | null; expectedNote: string | null }
+  | { kind: 'visibility'; id: string; audience: 'public' | 'private' }
   | { kind: 'move'; id: string }
   | { kind: 'remove'; id: string };
 export type FavoriteWrite = FavoriteCommand & {
@@ -124,6 +125,8 @@ export function validateFavoriteWrite(value: unknown): FavoriteWrite {
       threadId: id(input.threadId),
       ...(input.postId === undefined ? {} : { postId: id(input.postId) }),
     };
+  if (input.kind === 'visibility' && (audience === 'public' || audience === 'private'))
+    return { ...owner, kind: 'visibility', id: id(input.id), audience };
   if (input.kind === 'move' && ('expectedNote' in input || 'note' in input)) throw new Error('Invalid favorite move');
   if (input.kind === 'move' || input.kind === 'remove') return { ...owner, kind: input.kind, id: id(input.id) };
   if (input.kind === 'annotate' && isFavoriteNote(input.note) && isFavoriteNote(input.expectedNote))
