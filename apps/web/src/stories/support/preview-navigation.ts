@@ -58,6 +58,24 @@ export function bindPreviewNavigation({
     else history.push(href);
   }
 
+  function openPreview(url: URL) {
+    if (typeof previewNewTabs !== 'function') return false;
+    const preview = previewNewTabs(url);
+    if (!preview || preview.origin !== window.location.origin) return false;
+    // The destination selects its locale. Read the other toolbar choices at activation,
+    // including changes made after the manager mounted this canvas.
+    const source = window.frameElement ? window.parent : window;
+    const globals = new URLSearchParams(source.location.search).get('globals');
+    const selected = preview.searchParams.get('globals')?.split(';') ?? [];
+    const keys = new Set(selected.map((setting) => setting.split(':', 1)[0]));
+    for (const setting of globals?.split(';') ?? []) {
+      if (setting && !keys.has(setting.split(':', 1)[0])) selected.push(setting);
+    }
+    if (selected.length) preview.searchParams.set('globals', selected.join(';'));
+    window.open(preview.href, '_blank', 'noopener,noreferrer');
+    return true;
+  }
+
   function click(event: MouseEvent): void {
     if (
       event.defaultPrevented ||
@@ -81,16 +99,8 @@ export function bindPreviewNavigation({
     if (href.startsWith('#')) return;
     const url = destination(href);
     if (!url) return;
-    if (anchor.target === '_blank' && typeof previewNewTabs === 'function') {
-      // A second renderer can own its own locale and session while preserving this tab's draft.
-      const preview = previewNewTabs(url);
-      if (preview && preview.origin === window.location.origin) {
-        event.preventDefault();
-        window.open(preview.href, '_blank', 'noopener,noreferrer');
-        return;
-      }
-    }
     event.preventDefault();
+    if (anchor.target === '_blank' && openPreview(url)) return;
     visit(url);
   }
 
@@ -110,16 +120,8 @@ export function bindPreviewNavigation({
     for (const [name, value] of new FormData(form, submitter))
       params.append(name, typeof value === 'string' ? value : value.name);
     url.search = params.toString();
-    if (target === '_blank' && typeof previewNewTabs === 'function') {
-      // A second renderer can own its own locale and session while preserving this tab's draft.
-      const preview = previewNewTabs(url);
-      if (preview && preview.origin === window.location.origin) {
-        event.preventDefault();
-        window.open(preview.href, '_blank', 'noopener,noreferrer');
-        return;
-      }
-    }
     event.preventDefault();
+    if (target === '_blank' && openPreview(url)) return;
     visit(url);
   }
 

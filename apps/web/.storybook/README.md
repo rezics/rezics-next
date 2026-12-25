@@ -316,7 +316,10 @@ Set literal CSF `title` values and keep the sidebar order in `storySorts` in the
 [Browser Extensions config](../../browser-extension/.storybook/main.ts).
 All six catalogues alphabetize titles within their ordered
 sections. The Web catalogue uses export order within a title. Set the explicit CSF `id` when a continuing
-story moves to a different title. [Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts),
+story moves to a different title. When splitting a file across components, keep the old prefix with
+one owner. Route moved bookmarks through the [link resolver](story-link-redirect.js). Reusing a
+component ID across files causes the manifest to publish only one file's description and props.
+[Storybook 11 sorting](https://storybook.js.org/docs/11/api/main-config/main-config-story-sorts),
 [Storybook permalinks](https://storybook.js.org/docs/11/configure/user-interface/sidebar-and-urls#permalinks).
 
 Update current documentation links and affected [smoke selectors](../scripts/storybook-smoke.ts).

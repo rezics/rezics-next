@@ -47,7 +47,7 @@ function MusicShowcase({
 }
 
 const meta = {
-  title: 'Subjects/Music/Overview',
+  title: 'Subjects/Music/Albums and performances',
   id: 'pages-subjects-music-showcase',
   component: MusicShowcase,
   parameters: {
@@ -63,7 +63,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Album: Story = { args: { member: true } };
+export const Album: Story = { name: 'Subject', args: { member: true } };
 export const SameTitleEditions: Story = {
   name: 'Two vinyl pressings and a CD',
   args: { entry: 'reissue' },

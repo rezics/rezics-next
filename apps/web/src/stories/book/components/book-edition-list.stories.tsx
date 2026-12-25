@@ -13,13 +13,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Editions: Story = {
-  parameters: { __id: 'pages-subjects-literary-grain--editions', layout: 'fullscreen', controls: { disable: true } },
+  parameters: { layout: 'fullscreen', controls: { disable: true } },
   render: () => <BookStory view="editions" member={false} />,
 };
 
 export const LongJapanese: Story = {
   decorators: [literaryReaderContext],
-  parameters: { __id: 'pages-subjects-literary-grain--long-japanese' },
   args: {
     ...grainExample('schema:Book'),
     view: 'editions',
@@ -32,7 +31,6 @@ export const LongJapanese: Story = {
 };
 export const TraditionalChinese: Story = {
   decorators: [literaryReaderContext],
-  parameters: { __id: 'pages-subjects-literary-grain--traditional-chinese' },
   args: {
     ...grainExample('schema:Book'),
     view: 'editions',

@@ -1,13 +1,36 @@
+import activeDefinitions from '../recorded/definitions-active.json';
 import { recordedProgressPresentation } from './library-progress-labels';
 import type { FakeRoute } from '../fake-modules';
 import type { KernelRecording } from '../fake';
 import { LIBRARY_PAGE_LIMIT } from '../../library/reads';
+import shelfPage from '../recorded/subject-page.json';
 import entriesRecording from '../recorded/library-entries.json';
 import sessionsRecording from '../recorded/library-progress-sessions.json';
 
 export type MemberShelfState = 'populated' | 'sparse' | 'large' | 'first-use' | 'preparing' | 'unavailable';
 export const largeShelfCount = 257;
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
+const shelfDescriptions = new Map([
+  [
+    '01a17a3b-6b89-748f-a486-33c354ef3c9a',
+    'A student befriends a reserved man he calls Sensei. A letter reveals the friendship that shaped his life.',
+  ],
+  [
+    '01a17a3b-6bd9-706f-b395-987536454933',
+    'A nameless cat watches a schoolteacher and his visitors argue over art, money and manners in Meiji Japan.',
+  ],
+  [
+    '01a17a3b-6bc3-764f-8727-7872d197bd93',
+    'Genji and the generations that follow him navigate love, rivalry and loss at the imperial court.',
+  ],
+  [
+    '01a17a3b-6bab-705b-935e-d6dc0cacd82d',
+    'A familiar song brings Toru Watanabe back to his student years in Tokyo and his relationships with Naoko and Midori.',
+  ],
+  [id(2201), 'A radio crew picks up messages from a town that disappeared twenty years ago.'],
+  [id(2202), 'Two strangers cross the city together on the last tram of the night.'],
+  [id(2203), 'Explore a changing coastline and record its hidden footpaths in a hand-drawn atlas.'],
+]);
 const labelId = id(801);
 const labels = [
   { id: labelId, name: 'Reading list', revision: 1 },
@@ -295,6 +318,31 @@ export function createMemberShelfFixture() {
       next: null,
     };
   };
+  function shelfSubject(subjectId: string | undefined) {
+    // Keep the fully recorded work and its translated page with their own handlers.
+    if (!state || !subjectId || subjectId === shelfPage.subject) return;
+    const row = population.find((entry) => entry.subjectId === subjectId);
+    if (!row) return;
+    const { label, type } = row.subject;
+    const synopsis = shelfDescriptions.get(subjectId);
+    return {
+      status: 200,
+      account: null,
+      related: {},
+      summary: { ...row.subject, creativeWork: true },
+      subject: {
+        ...shelfPage.reads.r0.body.subject,
+        release: activeDefinitions.digest,
+        id: subjectId,
+        type,
+        labels: { [label.language]: label.value },
+        descriptions: synopsis ? { en: synopsis } : {},
+        aliases: {},
+        statements: {},
+        relationCounts: {},
+      },
+    };
+  }
   const routes: FakeRoute[] = [
     {
       method: 'GET',
@@ -357,29 +405,45 @@ export function createMemberShelfFixture() {
     },
     {
       method: 'GET',
-      path: /^\/v1\/subjects\/[^/:]+$/,
-      story: ({ request, recordings }) => {
-        if (!state) return undefined;
-        const row = population.find((entry) => new URL(request.url).pathname.endsWith(entry.subjectId));
-        if (!row) return undefined;
-        const recorded = recordings.subject;
-        const source = recorded?.subject as Record<string, unknown> | undefined;
-        if (!source) return undefined;
+      path: /^\/v1\/subjects\/([^/:]+)$/,
+      story: ({ match }) => shelfSubject(match?.[1]),
+    },
+    {
+      method: 'GET',
+      path: /^\/v1\/subjects\/([^/]+)\/links$/,
+      story: ({ match }) => {
+        if (shelfSubject(match?.[1])?.subject.type !== 'schema:TVSeries') return;
         return {
-          ...recorded,
           status: 200,
-          related: [],
-          summary: { ...row.subject, creativeWork: true },
-          subject: {
-            ...source,
-            id: row.subjectId,
-            type: row.subject.type,
-            labels: { en: row.subject.label.value },
-            descriptions: {},
-            aliases: {},
-            statements: {},
-            relationCounts: {},
+          links: [],
+          next: null,
+          freshness: { consistency: 'eventual', target_seconds: 10, caught_up: true },
+        };
+      },
+    },
+    {
+      method: 'POST',
+      path: '/v1/pages:read',
+      story: async ({ request }) => {
+        if (!state) return;
+        const body = await request.json().catch(() => undefined);
+        const target = body?.target;
+        if (!target?.subject || (target.view && target.view !== 'overview')) return;
+        const read = shelfSubject(target.subject);
+        if (!read) return;
+        const { status, ...subject } = read;
+        // Only the header and synopsis belong to this work. Never copy another book's relations.
+        return {
+          status,
+          subject: target.subject,
+          profile: shelfPage.profile,
+          template: shelfPage.template,
+          document: {
+            root: shelfPage.document.root,
+            content: shelfPage.document.content.filter(({ type }) => type === 'Slot' || type === 'Summary'),
           },
+          views: ['overview'],
+          reads: { r0: { status, body: subject } },
         };
       },
     },

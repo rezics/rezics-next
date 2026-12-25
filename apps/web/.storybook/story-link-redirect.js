@@ -26,6 +26,41 @@
     ['pages-library-progress--owner-discovery-phone', ['pages-library-progress--owner-discovery', 'phone390']],
   ]);
 
+  // A published link can outlive a split. Keep each component's manifest with its own CSF file.
+  const moved = new Map([['pages-books-catalogue--anonymous-browse', 'zones-books--index']]);
+  function moveStories(from, to, stories) {
+    for (const story of stories) moved.set(`${from}--${story}`, `${to}--${story}`);
+  }
+  moveStories('pages-books-catalogue', 'discover-search-book-results', [
+    'complete-book-list',
+    'empty',
+    'sparse',
+    'large-book-list',
+    'unavailable-recovery',
+  ]);
+  moveStories('zones-candidates-books', 'pages-community-zone', ['platform-closed', 'semantic-not-ready']);
+  moveStories('patterns-header-search', 'search-keyboard-entry', [
+    'keyboard-entry',
+    'subject-default-composition-naming',
+  ]);
+
+  moveStories('pages-subjects-literary-work', 'book-components-overview', ['book']);
+  moveStories('pages-subjects-literary-grain', 'book-components-edition-list', [
+    'editions',
+    'long-japanese',
+    'traditional-chinese',
+  ]);
+  moveStories('pages-subjects-literary-grain', 'book-components-volume-states', [
+    'preparing',
+    'withheld',
+    'unavailable',
+    'empty',
+    'unsupported',
+    'loading',
+    'multiple-streams',
+  ]);
+  moveStories('pages-book-catalogue-stress', 'book-works-after-the-last-tram', ['manga-chapters-and-volumes']);
+
   // Map exact published locale links only. Some language names also identified different outcomes.
   const localeStories = new Map();
   function localeLinks(component, target, variants) {
@@ -243,7 +278,9 @@
     ['public-still-pending', 'pending'],
   ]);
   const review = group === 'patterns-candidate-comparison-family' && comparisons.get(previous.split('--')[1]);
-  const id = review ? `patterns-subject-candidate-review--${review}` : (sizeTarget ?? localized?.id);
+  const id = review
+    ? `patterns-subject-candidate-review--${review}`
+    : (sizeTarget ?? localized?.id ?? moved.get(previous));
   if (!id) return;
 
   if (path) url.searchParams.set('path', `/${path[1]}/${id}`);
