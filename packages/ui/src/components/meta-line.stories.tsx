@@ -7,7 +7,7 @@ const meta = {
   component: MetaLine,
   args: { items: [] },
   decorators: [withSurface],
-  parameters: { layout: 'centered' },
+  parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof MetaLine>;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -18,7 +18,7 @@ function Examples({ locale }: { locale: 'en' | 'zh-Hans' }) {
       ? ['Mira Okabe', '@mira', '5 days ago', 'Edited', 'Public post']
       : ['冈部未来', '@mira', '5 天前', '已编辑', '公开帖子'];
   return (
-    <main lang={locale} className="w-[min(100vw-3rem,32rem)] space-y-6">
+    <main lang={locale} className="mx-auto max-w-lg space-y-6">
       <section className="grid gap-2 text-sm">
         <MetaLine items={items.slice(0, 2)} />
         <MetaLine items={items.slice(0, 3)} />
