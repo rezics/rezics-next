@@ -55,7 +55,7 @@ export function musicReleaseRoute(search: string, base: MusicReleaseAddress): Mu
   return focus ? { address, focus } : { address };
 }
 
-function addressedSubject(href: string, context: string, realm?: string) {
+export function addressedMusicSubject(href: string, context: string, realm?: string) {
   const url = new URL(href, 'https://rezics.invalid');
   url.searchParams.set('context', context);
   return contextHref(`${url.pathname}${url.search}`, realm);
@@ -72,7 +72,7 @@ export function musicReleaseReturnHref({
   focus,
 }: MusicReleaseReturn): string {
   const url = new URL(
-    addressedSubject(subjectHref({ id: address.id, label }, locale).href, address.context, realm),
+    addressedMusicSubject(subjectHref({ id: address.id, label }, locale).href, address.context, realm),
     'https://rezics.invalid',
   );
   if (address.stream) url.searchParams.set('musicReturnStream', address.stream);
@@ -88,7 +88,7 @@ export function musicReleaseReturnHref({
 
 export function musicReleaseLinkHref(href: string, current: MusicReleaseReturn): string {
   if (!/^\/[^/]+\/subjects\//u.test(href)) return href;
-  const addressed = addressedSubject(href, current.address.context, current.realm);
+  const addressed = addressedMusicSubject(href, current.address.context, current.realm);
   return withSubjectVisitReturn(addressed, musicReleaseReturnHref(current), current.locale);
 }
 
