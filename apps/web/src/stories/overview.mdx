@@ -1,3 +1,4 @@
+import { restoreCatalogueLink } from '../../../../scripts/storybook/overview-links';
 import './overview.css';
 import { Meta } from '@storybook/addon-docs/blocks';
 import { BuildMetadata } from './build-metadata';
@@ -8,7 +9,7 @@ import { BuildMetadata } from './build-metadata';
 
 Choose a task. Change the language in the toolbar. Use Back to return here.
 
-<nav className="catalogue-directory" aria-label="Catalogue examples">
+<nav ref={restoreCatalogueLink} data-catalogue-links="" className="catalogue-directory" aria-label="Catalogue examples">
   <div className="catalogue-labels" aria-hidden="true">
     <span>Catalogue</span>
     <span>Start here</span>
@@ -57,7 +58,7 @@ Reset **Tag filters** if an example is missing.
 
 ## Explore by task
 
-<nav className="catalogue-groups" aria-label="Explore by task">
+<nav ref={restoreCatalogueLink} data-catalogue-links="" className="catalogue-groups" aria-label="Explore by task">
   <div>
     <h3>Find a book</h3>
     <a href="/?path=/story/pages-discovery-home--signed-in" target="_parent">Web home</a>
@@ -153,7 +154,7 @@ Reset **Tag filters** if an example is missing.
 
 ## Shared components
 
-<nav className="catalogue-groups" aria-label="Shared components">
+<nav ref={restoreCatalogueLink} data-catalogue-links="" className="catalogue-groups" aria-label="Shared components">
   <div>
     <h3>Edit a document</h3>
     <a href="/?path=/story/ui_editor-overview--catalogue" target="_parent">Editor examples</a>
