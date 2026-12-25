@@ -176,6 +176,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     source: object | undefined;
     locale: string;
     layout: 'list' | 'grid';
+    hideFinished: boolean;
     opener: HTMLButtonElement;
   }>();
   const selectionCurrent =
@@ -185,6 +186,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     selection.source === returnSource &&
     selection.locale === locale &&
     selection.layout === layout &&
+    selection.hideFinished === hideFinished &&
     pageReady;
   const selectedIndex = selectionCurrent
     ? members.findIndex(
@@ -323,6 +325,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
       <MemberReadingItem
         key={key}
         layout={layout}
+        standalone={visibleMemberCount === 1}
         {...(subject
           ? {
               href: collectionComparisonHref(subject.id, title, locale, occurrenceHref, member.id),
@@ -378,21 +381,15 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
             ) : null}
           </>
         }
-        detail={
-          sharedNote ? (
-            <>
-              <CollectionMemberNote note={sharedNote} heading="h3" />
-              {inspection}
-            </>
-          ) : (
-            inspection
-          )
-        }
+        note={sharedNote && <CollectionMemberNote note={sharedNote} heading="h3" />}
+        detail={inspection}
         detailId={detailId}
         expanded={Boolean(selected && selection?.key === key)}
         inspectLabel={m.collection_reading_inspect()}
         onClose={() => setSelection(undefined)}
-        onInspect={(opener) => setSelection({ key, pageKey, members, source: returnSource, locale, layout, opener })}
+        onInspect={(opener) =>
+          setSelection({ key, pageKey, members, source: returnSource, locale, layout, hideFinished, opener })
+        }
       />
     );
   });
@@ -421,7 +418,7 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
       ref={region}
       aria-label={m.library_collection_members()}
       data-slot="collection-reading-region"
-      className="min-w-0 space-y-2 [&_[data-collection-occurrence-availability]:focus]:bg-accent/60"
+      className="min-w-0 space-y-2 [&_[data-collection-occurrence-availability]:not(:only-child):focus]:bg-accent/60"
     >
       {find && (
         <div data-collection-find className="flex min-w-0 items-center gap-2 border-b pb-2 text-sm">
@@ -478,7 +475,6 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
             checked={hideFinished}
             onCheckedChange={(checked) => {
               setFinishedFilter(checked ? { pageKey, source: returnSource, rows: viewerProjection.rows } : undefined);
-              if (checked && completedPositions.has(selectedIndex)) setSelection(undefined);
             }}
           />
           <label

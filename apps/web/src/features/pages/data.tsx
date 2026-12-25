@@ -1399,6 +1399,7 @@ function nodesOfType(content: readonly unknown[], type: string): { id: string; p
 
 export function PageData({
   locale,
+  pageLabel,
   subject = null,
   subjectType,
   subjectLabel,
@@ -1446,6 +1447,7 @@ export function PageData({
   children,
 }: {
   locale: string;
+  pageLabel?: string;
   subject?: string | null;
   subjectType?: string | undefined;
   subjectLabel?: string;
@@ -1821,7 +1823,7 @@ export function PageData({
           readingView,
         ])}
         preferences={preferences}
-        label={overviewSubjectLabel || resolved.unlabelled}
+        label={overviewSubjectLabel || pageLabel || resolved.unlabelled}
       >
         <overview.OverviewRoot value={overviewValue} PageValue={CandidateValue}>
           <CharacterReadingBinding>

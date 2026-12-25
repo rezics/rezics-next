@@ -101,6 +101,7 @@ export function RoutePage({
   listHref,
   memberHref,
   components,
+  root = PageRoot,
 }: {
   page: RoutePageData;
   locale: string;
@@ -113,6 +114,7 @@ export function RoutePage({
   currentHref?: string;
   listHref?: (node: string, cursor?: string) => string | undefined;
   components?: ComponentProps<typeof CompositionRender>['components'];
+  root?: ComponentProps<typeof CompositionRender>['root'];
   memberHref?: (subject: { id: string; label: string }) => string;
 }) {
   const jsonLd = routePageJsonLd(page, locale);
@@ -126,6 +128,7 @@ export function RoutePage({
           listTarget={page.route.startsWith('/') ? { route: page.route } : undefined}
           pageTarget={page.route.startsWith('/') ? { route: page.route } : undefined}
           subject={page.subject ?? null}
+          pageLabel={heading}
           document={page.document}
           reads={page.reads}
           messages={messages}
@@ -138,7 +141,7 @@ export function RoutePage({
             document={page.document}
             definitions={pageDefinitions}
             components={{ ...layoutComponents, ...dataComponents, ...components }}
-            root={PageRoot}
+            root={root}
           />
         </PageData>
       </PageHost>
@@ -199,6 +202,7 @@ export function ZoneRoutePage({
           appendCoverSources
           locale={locale}
           subject={page.subject ?? null}
+          pageLabel={heading}
           document={page.document}
           reads={page.reads}
           messages={messages}

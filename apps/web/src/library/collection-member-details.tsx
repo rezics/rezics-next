@@ -87,7 +87,7 @@ export function CollectionMemberSummary({
       {note ? (
         <p
           data-collection-note-available
-          className="line-clamp-3 sm:line-clamp-2 border-s-2 ps-2 whitespace-pre-line text-foreground wrap-anywhere"
+          className="line-clamp-3 sm:line-clamp-2 border-s-2 ps-2 whitespace-normal text-foreground wrap-anywhere"
         >
           <span className="sr-only">{m.collection_reading_note()} </span>
           {note}
@@ -99,11 +99,11 @@ export function CollectionMemberSummary({
 
 export function CollectionMemberNote({ note, heading: Heading = 'h4' }: { note: string; heading?: 'h3' | 'h4' }) {
   return (
-    <section className="min-w-0 space-y-1 border-s-2 ps-3">
-      <Heading className="font-medium">{m.collection_reading_note()}</Heading>
+    <section className="min-w-0 max-w-prose space-y-1 border-s-2 ps-3">
+      <Heading className="text-sm font-medium text-muted-foreground">{m.collection_reading_note()}</Heading>
       <p
         data-slot="collection-member-note"
-        className="min-w-0 max-w-full whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]"
+        className="min-w-0 max-w-full whitespace-pre-wrap text-base leading-relaxed text-foreground [overflow-wrap:anywhere]"
       >
         {note}
       </p>
@@ -184,6 +184,7 @@ function CollectionLinkCopy({
         type="button"
         variant="link"
         disabled={state === 'pending'}
+        focusableWhenDisabled
         data-copy-reference={referenceId}
         aria-label={ariaLabel}
         className="ui-control justify-start px-0 text-start text-sm"

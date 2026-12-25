@@ -22,11 +22,19 @@ import type { StoryObj } from '@storybook/react-vite';
 import { anonymousReadMode, type ReadCredentialMode } from '../kernel/credential';
 import { sessionQuery } from '../session/query';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { createContext, useContext, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react';
 import '../../.storybook/route-root';
 import { routeTree } from '../routeTree.gen';
 import { setStoryRequestContext } from '../../.storybook/react-start';
-import { deLocalizeUrl, getLocale, localizeUrl } from '../paraglide/runtime.js';
+import { LocaleProvider, useLocale } from '@rezics/ui/locale';
+import {
+  deLocalizeUrl,
+  extractLocaleFromUrl,
+  getLocale,
+  isLocale,
+  localizeUrl,
+  setLocale,
+} from '../paraglide/runtime.js';
 import { deletedOrganizationThreadId } from '../kernel/fake';
 import { PendingPage } from '../shell/pending';
 import { DefaultReaderProvider } from '../shell/default-reader';
@@ -142,8 +150,8 @@ function stringifySearch(search: Record<string, unknown>): string {
   return query ? `?${query}` : '';
 }
 
-function localizedEntry(path: string): string {
-  const url = localizeUrl(new URL(path, 'http://rezics.local'));
+function localizedEntry(path: string, locale = getLocale()): string {
+  const url = localizeUrl(new URL(path, 'http://rezics.local'), { locale });
   return `${url.pathname}${url.search}${url.hash}`;
 }
 
@@ -187,8 +195,11 @@ export function PageStory({
   /** Let a routed story drive current admission and history through this page's actual owners. */
   onReady?: (context: PageStoryContext) => void | (() => void);
 }) {
-  const entry = localizedEntry(path);
-  const locale = getLocale();
+  // Keep the story entry bound to the toolbar. A language choice inside the
+  // page has its own destination and must not reset the visit to the entry.
+  const toolbar = useLocale();
+  const locale = isLocale(toolbar.locale) ? toolbar.locale : getLocale();
+  const entry = localizedEntry(path, locale);
   const source = useMemo(
     () => ({
       entry,
@@ -216,6 +227,12 @@ export function PageStory({
     ],
   );
   const [visit, setVisit] = useState<{ source: typeof source; router: AnyRouter; queryClient: QueryClient }>();
+  const [retiringDocument, retireDocument] = useState(false);
+  // Let subscriptions to the previous document unmount before its replacement
+  // reads the same recorded account and query cache.
+  useEffect(() => {
+    if (retiringDocument) retireDocument(false);
+  }, [retiringDocument]);
   const [limitation, setLimitation] = useState<string>();
 
   useLayoutEffect(() => {
@@ -260,6 +277,14 @@ export function PageStory({
       ssr: {},
       rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
     });
+    // Switch only on committed history entries, including Back. Remount the
+    // document so confirmed departures release editor state as on a page load.
+    const unsubscribeLocale = router.history.subscribe(({ location }) => {
+      const next = extractLocaleFromUrl(new URL(location.href, window.location.origin));
+      if (!next || next === getLocale()) return;
+      setLocale(next, { reload: false });
+      retireDocument(true);
+    });
     const releaseHistory = buyerHistory?.mount(router);
     const unbind = bindPreviewNavigation({
       router,
@@ -281,6 +306,7 @@ export function PageStory({
     else mount();
     return () => {
       active = false;
+      unsubscribeLocale();
       releaseHistory?.();
       unbind();
       for (const match of router.state.matches) match.abortController.abort();
@@ -310,7 +336,11 @@ export function PageStory({
       <QueryClientProvider client={visit.queryClient}>
         <StorySavedResources signedIn={visitor === 'Signed In' && !nativeFavorites}>
           <WorkAudienceProvider value={audienceFixture && workAudienceFixtures[audienceFixture]}>
-            <RouterProvider router={visit.router} />
+            {!retiringDocument && (
+              <LocaleProvider locale={getLocale()}>
+                <RouterProvider router={visit.router} />
+              </LocaleProvider>
+            )}
           </WorkAudienceProvider>
         </StorySavedResources>
         {limitation && (

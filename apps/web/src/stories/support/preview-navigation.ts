@@ -1,3 +1,4 @@
+import { localeDocumentHref } from '../../router-departure';
 import type { AnyRouter, RouterHistory } from '@tanstack/react-router';
 
 type PreviewNavigateEvent = Event & {
@@ -141,7 +142,11 @@ export function bindPreviewNavigation({
     const url = destination(event.destination.url);
     if (!url) return;
     event.preventDefault();
-    visit(url, event.navigationType === 'replace');
+    const href = `${url.pathname}${url.search}${url.hash}`;
+    // A locale document reaches window.location only after the router's guards
+    // have approved that exact URL. Don't ask them to discard the draft twice.
+    if (href === localeDocumentHref(router)) history.push(href, undefined, { ignoreBlocker: true });
+    else visit(url, event.navigationType === 'replace');
   }
 
   function popstate(event: PopStateEvent): void {

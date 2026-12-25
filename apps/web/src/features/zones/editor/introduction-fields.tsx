@@ -26,6 +26,7 @@ export function ZoneIntroductionFields({
 }) {
   const options = { locale };
   const display = new Intl.DisplayNames([locale], { type: 'language' });
+  const translated = UI_LOCALES.filter((language) => language !== primaryLanguage && introductions?.[language]?.trim());
   const field = (language: ZoneLanguage) => {
     const id = `zone-introduction-${language}`;
     const invalid = Boolean(descriptions[id]);
@@ -63,10 +64,17 @@ export function ZoneIntroductionFields({
         </p>
         {field(primaryLanguage)}
         <details>
-          <NativeDisclosureSummary className="w-fit cursor-pointer rounded-sm text-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
-            {m.zone_name_translations({}, options)}
+          <NativeDisclosureSummary className="min-h-10 cursor-pointer content-center rounded-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring">
+            {m.zone_editor_introduction_translations({}, options)}
+            {translated.length > 0 && (
+              <span className="ms-2 text-sm font-normal text-muted-foreground">
+                {translated.length === 1
+                  ? display.of(translated[0]!)
+                  : new Intl.NumberFormat(locale).format(translated.length)}
+              </span>
+            )}
           </NativeDisclosureSummary>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div className="mt-4 grid gap-4">
             {UI_LOCALES.filter((language) => language !== primaryLanguage).map(field)}
           </div>
         </details>

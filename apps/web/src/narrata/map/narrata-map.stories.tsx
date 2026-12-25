@@ -55,8 +55,7 @@ export const RevealedRoute: Story = {
     await waitFor(() => expect(details.getByText('Visit the cargo hold')).toBeVisible());
     await expect(details.getByText('Taken')).toBeVisible();
     await expect(details.getByRole('link', { name: 'Open chapter' })).toHaveAttribute('href', '#the-quay');
-    const connections = details.getAllByRole('list')[1]!;
-    await userEvent.click(within(connections).getByRole('button', { name: 'The cargo hold' }));
+    await userEvent.click(details.getByRole('button', { name: 'The cargo hold' }));
     const moved = within(await body.findByRole('dialog', { name: 'The cargo hold' }));
     await expect(moved.queryByRole('link', { name: 'Open chapter' })).toBeNull();
     await userEvent.keyboard('{Escape}');

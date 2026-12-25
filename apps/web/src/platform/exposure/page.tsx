@@ -1,13 +1,13 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react';
-import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { ArrowRight, Globe, LockKeyhole, RefreshCw } from 'lucide-react';
+import { ArrowRight, RefreshCw } from 'lucide-react';
 import { PlatformReturn } from '../return-link';
+import { Availability } from './availability';
+import { exposureGroupLabel } from './groups';
 import { ExposureReview, actionLabel, controlClass } from './review';
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
-import { localizeHref } from '../../paraglide/runtime.js';
 import type { Action, ExposureQuery, ExposureReaderEnvelope, Intent, Outcome, Page } from './data';
 import { ExposureOperation } from './operation';
 import { useExposureVisit, type ExposureBoundIO } from './lifetime';
@@ -32,23 +32,6 @@ type ViewProps = {
   onCancel(): void;
 };
 
-function GroupName({ group }: { group: string }) {
-  return (
-    <bdi>
-      {group.split('_').map((part, index) => (
-        <Fragment key={index}>
-          {index > 0 && (
-            <>
-              _<wbr />
-            </>
-          )}
-          {part}
-        </Fragment>
-      ))}
-    </bdi>
-  );
-}
-
 function ExposureView({
   page,
   selection,
@@ -68,7 +51,6 @@ function ExposureView({
     page.status === 'ready' ? (['open', 'close'] as const).filter((action) => page.current.actions[action]) : [];
   const current = page.status === 'ready' ? page.current : null;
   const discovery = page.discovery.status === 'available' ? page.discovery.groups.slice(0, 20) : null;
-  const at = current?.exposureGroups[0]?.at;
   const groups = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement>(null);
   const review = useRef<HTMLElement>(null);
@@ -106,23 +88,19 @@ function ExposureView({
       />
     ) : null;
   return (
-    <article className="@container mx-auto w-full min-w-0 max-w-4xl space-y-6 pb-8 wrap-anywhere">
+    <article className="@container mx-auto w-full min-w-0 max-w-4xl space-y-4 pb-8 wrap-anywhere">
       <header className="space-y-3">
         <PlatformReturn to="staff" />
-        <PageHeading>{m.exposure_title()}</PageHeading>
-      </header>
-
-      <div className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 space-y-2">
-            <h2
+            <PageHeading
               ref={groups}
               tabIndex={-1}
               id="exposure-groups-heading"
-              className="scroll-mt-24 text-xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              className="focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
-              {m.exposure_groups()}
-            </h2>
+              {m.exposure_title()}
+            </PageHeading>
             {!current && (
               <p role="status" className="max-w-prose font-medium">
                 {page.status === 'signed-out'
@@ -155,6 +133,8 @@ function ExposureView({
             </Button>
           </div>
         </div>
+      </header>
+      <div className="space-y-4">
         {outcome?.status === 'not-sent' && <p role="status">{m.exposure_not_sent()}</p>}
         {!current && outcome?.status === 'uncertain' && <p role="status">{m.exposure_uncertain()}</p>}
         {!current && outcome?.status === 'recorded' && <p role="status">{m.exposure_recorded()}</p>}
@@ -167,16 +147,18 @@ function ExposureView({
                 <p id="exposure-unknown" className="text-sm font-medium">
                   {m.exposure_unknown()}
                 </p>
-                <ul
-                  aria-labelledby="exposure-groups-heading"
-                  aria-describedby="exposure-unknown"
-                  className="divide-y border-y"
-                >
-                  {discovery.map((group) => (
-                    <li key={group} className="py-3">
-                      <GroupName group={group} />
-                    </li>
-                  ))}
+                <ul aria-label={m.exposure_groups()} aria-describedby="exposure-unknown" className="divide-y border-y">
+                  {discovery.map((group) => {
+                    const label = exposureGroupLabel(group);
+                    return (
+                      <li key={group} className="py-3">
+                        {label && <bdi title={group}>{label}</bdi>}
+                        {label?.toLowerCase() !== group && (
+                          <code className="ms-2 first:ms-0 select-all text-sm text-muted-foreground">{group}</code>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </>
             ) : discovery ? (
@@ -185,68 +167,35 @@ function ExposureView({
           </>
         ) : (
           <>
-            {at && (
-              <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
-                {!offered.length && (
-                  <span role="status" className="font-medium">
-                    {m.exposure_actions_unavailable()}
-                  </span>
-                )}
-                <p className="text-muted-foreground">
-                  {m.exposure_observed_at()}{' '}
-                  <time className="tabular-nums" dateTime={at}>
-                    {at}
-                  </time>
-                </p>
-              </div>
-            )}
-            {at && <p className="text-sm text-muted-foreground">{m.exposure_grants_help()}</p>}
-            {!current.exposureGroups.length && <p role="status">{m.exposure_no_visible_groups()}</p>}
-            <ul
-              aria-labelledby="exposure-groups-heading"
-              aria-busy={busy}
-              className="min-w-0 divide-y border-y empty:hidden"
-            >
-              {current.exposureGroups.map(({ group, open }) => {
-                const Icon = open ? Globe : LockKeyhole;
-                return (
-                  <li key={group} className="min-w-0">
-                    <div className="grid min-w-0 items-center gap-x-5 gap-y-2 py-3 @xl:grid-cols-[minmax(0,1fr)_auto]">
-                      <div className="grid min-w-0 items-center gap-x-3 gap-y-1 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                        <h3 className="min-w-0 font-semibold">
-                          <GroupName group={group} />
-                        </h3>
-                        <p className="flex min-w-0 items-center gap-2 text-sm font-medium">
-                          <Icon aria-hidden className="size-4 shrink-0" />
-                          {open ? m.exposure_state_open() : m.exposure_state_closed()}
-                        </p>
-                      </div>
-                      {offered.length > 0 && (
-                        <div className="flex min-w-0 flex-wrap gap-2">
-                          {offered.map((action) => (
-                            <Button
-                              key={action}
-                              variant={open === (action === 'open') ? 'ghost' : 'outline'}
-                              className={controlClass}
-                              disabled={busy || !canReview}
-                              aria-label={m.exposure_action_group({ action: actionLabel(action), group })}
-                              onClick={(event) => {
-                                opener.current = event.currentTarget;
-                                focusAfter.current = 'review';
-                                onReview(group, action);
-                              }}
-                            >
-                              {actionLabel(action)}
-                            </Button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                    {intent?.group === group && change}
-                  </li>
-                );
-              })}
-            </ul>
+            <Availability
+              rows={current.exposureGroups}
+              paged={!!(current.next || selection.cursor)}
+              busy={busy}
+              readOnly={!offered.length}
+              review={(group) => intent?.group === group && change}
+              actions={({ group, open }) =>
+                offered.length > 0 && (
+                  <div className="flex min-w-0 flex-wrap gap-2">
+                    {offered.map((action) => (
+                      <Button
+                        key={action}
+                        variant={open === (action === 'open') ? 'ghost' : 'outline'}
+                        className={controlClass}
+                        disabled={busy || !canReview}
+                        aria-label={m.exposure_action_group({ action: actionLabel(action), group })}
+                        onClick={(event) => {
+                          opener.current = event.currentTarget;
+                          focusAfter.current = 'review';
+                          onReview(group, action);
+                        }}
+                      >
+                        {actionLabel(action)}
+                      </Button>
+                    ))}
+                  </div>
+                )
+              }
+            />
             {current.next && (
               <Button
                 className={controlClass}
@@ -264,17 +213,6 @@ function ExposureView({
           </>
         )}
       </div>
-      {current && (
-        <footer>
-          <a
-            className="inline-flex ui-control items-center gap-2 rounded-md font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-            href={localizeHref(`/access/${PAGE_GLOBAL_CONTEXT}`)}
-          >
-            {m.exposure_grants_link()}
-            <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-          </a>
-        </footer>
-      )}
     </article>
   );
 }

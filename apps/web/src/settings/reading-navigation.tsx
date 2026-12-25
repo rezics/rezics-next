@@ -1,3 +1,4 @@
+import { useLocaleDeparture } from '../router-departure';
 import {
   createContext,
   useCallback,
@@ -87,8 +88,8 @@ export class SettingsNavigationDrafts {
       this.refresh();
     };
   };
-  block = (currentPathname: string, nextPathname: string): boolean | Promise<boolean> => {
-    if (currentPathname === nextPathname || !this.needsDecision()) return false;
+  block = (currentPathname: string, nextPathname: string, leavesDocument = false): boolean | Promise<boolean> => {
+    if ((!leavesDocument && currentPathname === nextPathname) || !this.needsDecision()) return false;
     // A second attempt cannot replace the destination of the decision already on screen.
     if (this.blocked) return true;
     return new Promise<boolean>((resolve) => {
@@ -219,17 +220,19 @@ export function SettingsNavigationProvider({
   useSyncExternalStore(navigation.subscribe, navigation.snapshot, navigation.snapshot);
   const returnFocus = useRef<HTMLElement | null>(null);
   const cancelled = useRef(false);
+  const leavingForLocale = useLocaleDeparture();
   const shouldBlockFn = useCallback<ShouldBlockFn>(
     ({ current, next }) => {
       const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      const result = navigation.block(current.pathname, next.pathname);
+      const departure = leavingForLocale();
+      const result = navigation.block(current.pathname, next.pathname, !!departure);
       if (result instanceof Promise) {
         cancelled.current = false;
-        returnFocus.current = focused;
+        returnFocus.current = departure?.opener ?? focused;
       }
       return result;
     },
-    [navigation],
+    [leavingForLocale, navigation],
   );
   // Own the resolver synchronously: teardown can release even between shouldBlockFn and the router's await.
   useBlocker({ shouldBlockFn, withResolver: false, enableBeforeUnload: navigation.warnOnUnload });

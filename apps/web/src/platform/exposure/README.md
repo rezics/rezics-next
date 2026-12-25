@@ -11,18 +11,35 @@ checks current `access:grant`, client/principal authority and delegable gate act
 and closing retain tester grants; the operator explicitly revokes a grant through Resource access. A link is
 navigation, not grant advice. Unavailable or denied management retains no tester-grant link or private inventory.
 
+## Investigating access
+
+Start at Staff tools → Public availability. Read the closed groups first. Each section keeps the response
+order within this page. Only a supplied continuation leads to more groups. The observation time is the
+shared read instant in UTC. **Show IDs and exact time** reveals the original precision and each group's
+identifier for inspection and copy. A read cannot tell when a setting changed.
+
+A closed group requires a grant. Some require a direct account grant. The response supplies no per-group
+eligibility to open, grant inventory, dependency graph or diagnosis of a person's access. For an open group,
+check the other permissions and groups required for the affected operation. Resource access independently
+authorizes the review of tester grants.
+
+Use [group labels](groups.ts) for the same known feature in this list, recorded activity and gate permission
+descriptions. For unfamiliar groups, space the words of a readable code on the list and keep the original ID
+available. Show IDs immediately when names coincide. Exact IDs remain the targets for navigation and commands.
+When the staff workspace has a current activity duty, the group name opens the existing activity log filtered
+by that exact ID. The log checks its own read. A direct visit requires no extra discovery.
+
 ## Reviewing a change
 
-Staff tools is the return destination, including after a refusal. Keep the current observation time, reload and
-page recovery beside the group list. At phone widths stack the group name, public state and permitted actions.
-On a wider screen align these fields across rows. Read-only viewers get the current state and no change buttons.
-Show a continuation only when the current response supplies one. If management succeeds, an optional discovery
-failure has no bearing on that view. If it fails, label the whole fallback list as partial with unknown status.
+Staff tools is the return destination, including after a refusal. Keep the observation, reload and recovery
+with the list. On narrow screens put permitted actions below the group name. Read-only viewers get the
+current state and no change buttons. Optional discovery failure has no bearing on a successful management
+read. On failure, label any fallback list as partial with unknown status.
 
 Selecting Open or Close moves focus to the review under that group. Show the exact group, effect and separate
 confirmation. Cancel or Escape before submission sends nothing and restores focus to the opener when present.
 While a read or command is pending, keep the current rows visible and prevent another send. After a page change,
-focus the group heading. If the selected group is on another page, keep the review above the list and require
+focus the page heading. If the selected group is on another page, keep the review above the list and require
 the original group and action to be available again before sending. A failed or refused management read hides
 the private selection, actions and grant link. An unknown result stays distinguishable from a recorded action
 even when its details cannot be shown. Only explicit retry can repeat an uncertain command.

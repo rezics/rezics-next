@@ -1,4 +1,5 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { ArrowRight, LibraryBig } from 'lucide-react';
 import { useEffect, useMemo, useRef } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -55,23 +56,27 @@ export function CollectionGuideStart({
   }, []);
 
   return (
-    <div ref={surface} className="mx-auto w-full max-w-4xl min-w-0 space-y-5" data-collection-shared-member>
-      <h1 className="text-2xl font-semibold wrap-anywhere">
-        <a href={collectionAddress} className="hover:underline focus-visible:underline">
-          {page.collection.title}
-        </a>
-      </h1>
-      {contextHref && (
-        <a
-          href={contextHref}
-          className={buttonVariants({
-            variant: 'outline',
-            className: 'ui-control py-1.5 text-left',
-          })}
-        >
-          {m.collection_reading_find_in_collection()}
-        </a>
-      )}
+    <div ref={surface} className="mx-auto w-full max-w-4xl min-w-0 space-y-3" data-collection-shared-member>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h1 className="min-w-0 text-lg font-semibold wrap-anywhere">
+          <a href={collectionAddress} className="flex items-center gap-2 hover:underline focus-visible:underline">
+            <LibraryBig aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+            {page.collection.title}
+          </a>
+        </h1>
+        {contextHref && (
+          <a
+            href={contextHref}
+            className={buttonVariants({
+              variant: 'link',
+              className: 'ui-control max-w-full py-1.5 text-start whitespace-normal wrap-anywhere has-[>svg]:px-0',
+            })}
+          >
+            {m.collection_reading_find_in_collection()}
+            <ArrowRight aria-hidden className="rtl:rotate-180" />
+          </a>
+        )}
+      </div>
       <h2 className="sr-only">{m.library_collection_members()}</h2>
       <CollectionReadMembers
         key={point ? `point:${point.id}` : `context:${anchorId}`}
