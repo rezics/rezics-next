@@ -3,7 +3,7 @@ import { useCallback, useRef } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
 import { bookReviewCursor, selectBookListReview } from '../../../kernel/fake/a-collection-review';
 import { fantasyBookCondition } from '../../../kernel/fake/search-link';
-import { reviewGenres } from '../../../kernel/fixtures/collection-showcase';
+import { reviewGenres, reviewLiterary } from '../../../kernel/fixtures/collection-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { BookListVisit } from '../../book/book-list-visit';
@@ -54,12 +54,36 @@ export const SharedBookSearch: Story = {
 };
 
 export const Empty: Story = {
-  render: () => <BookListVisit key={getLocale()} path="/search?q=unwritten&type=schema%3ABook" scenario="empty" />,
-  play: async ({ canvasElement }) => {
+  name: 'Find an edition after a Book miss',
+  render: () => <BookResultsReturn path="/search?q=Illustrated+English&type=schema%3ABook" />,
+  play: async ({ canvasElement, userEvent }) => {
     const results = within(await searchStoryResults(canvasElement));
     const empty = await results.findByRole('heading', { name: m.search_no_results() });
     await expect(empty.closest('[role="status"]')).toBeVisible();
     await expect(results.queryByRole('link', searchPageAction(m.search_window_next()))).toBeNull();
+    const { router } = bookVisit(canvasElement);
+    const origin = router.state.location.publicHref;
+    const family = { name: m.search_empty_book_family() };
+    await userEvent.click(results.getByRole('link', family));
+    const edition = reviewLiterary.find((entry) => entry.type === 'bf:Instance')!;
+    const editionLink = () =>
+      canvasElement.querySelector<HTMLAnchorElement>(
+        `[data-search-results] a[data-slot="list-row-link"][href*="/subjects/${edition.id}/"]`,
+      );
+    await waitFor(() => expect(editionLink()).toBeVisible());
+    const expanded = router.state.location.publicHref;
+    await userEvent.click(editionLink()!);
+    await expect(
+      await within(canvasElement).findByRole('heading', { level: 1, name: edition.labels.en }),
+    ).toBeVisible();
+    router.history.back();
+    await waitFor(() => {
+      expect(router.state.location.publicHref).toBe(expanded);
+      expect(editionLink()).toHaveFocus();
+    });
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
+    await expect(await within(canvasElement).findByRole('link', family)).toBeVisible();
   },
 };
 export const Sparse: Story = {
@@ -87,7 +111,14 @@ function prepareBookResults() {
   return () => selectBookListReview(undefined, false);
 }
 
-function BookResultsReturn() {
+function bookVisit(canvasElement: HTMLElement) {
+  const host = canvasElement.querySelector<HTMLDivElement>('[data-book-results-return-story]');
+  const current = host && resultVisits.get(host);
+  if (!current) throw new Error('The Book results router has not mounted');
+  return current;
+}
+
+function BookResultsReturn({ path = bookResultsEntry }: { path?: string }) {
   const host = useRef<HTMLDivElement>(null);
   const onReady = useCallback((visit: PageStoryContext) => {
     const element = host.current;
@@ -99,7 +130,7 @@ function BookResultsReturn() {
   }, []);
   return (
     <div ref={host} data-book-results-return-story>
-      <PageStory visitor="Signed Out" path={bookResultsEntry} prepareFixture={prepareBookResults} onReady={onReady} />
+      <PageStory visitor="Signed Out" path={path} prepareFixture={prepareBookResults} onReady={onReady} />
     </div>
   );
 }
@@ -119,13 +150,7 @@ export const BookPageReturn: Story = {
   render: () => <BookResultsReturn />,
   play: async ({ canvasElement, userEvent }) => {
     await pageReady({ canvasElement });
-    const visit = await waitFor(() => {
-      const host = canvasElement.querySelector<HTMLDivElement>('[data-book-results-return-story]');
-      const current = host && resultVisits.get(host);
-      if (!current) throw new Error('The Book results router has not mounted');
-      return current;
-    });
-    const { router } = visit;
+    const { router } = await waitFor(() => bookVisit(canvasElement));
     const canvas = within(canvasElement);
     const resultName = { name: m.search_results() };
     const subjectId = '0193c000-0000-7000-8000-000000001150';
