@@ -1,5 +1,5 @@
 import { m } from '../paraglide/messages.js';
-import type { Locale } from '../paraglide/runtime.js';
+import { isLocale, type Locale } from '../paraglide/runtime.js';
 import type { LibraryCountForms } from '@rezics/definitions';
 import type { ProgressFailure, ProgressMode } from './progress-reads';
 
@@ -79,12 +79,14 @@ export function progressView(progress: ProgressLabelInput | null, locale: string
   const unitLabel = progress.unitLabel
     ? ((countCategory ? progress.unitCountForms?.[countCategory] : undefined) ?? progress.unitLabel)
     : undefined;
+  // An exact historical label may use a different language from the number beside it.
+  const unitOptions = isLocale(progress.unitLabelLanguage) ? { locale: progress.unitLabelLanguage } : options;
   const valueText = percent
     ? new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 6 }).format(amount / 100)
     : unitLabel
       ? withTotal === null
-        ? m.home_continue_amount({ amount: amountText, unit: unitLabel }, options)
-        : m.home_continue_amount_of_total({ amount: amountText, total: totalText, unit: unitLabel }, options)
+        ? m.home_continue_amount({ amount: amountText, unit: unitLabel }, unitOptions)
+        : m.home_continue_amount_of_total({ amount: amountText, total: totalText, unit: unitLabel }, unitOptions)
       : (withTotal ?? amountText);
   const share = percent ? amount : total !== null && total > 0 ? (amount / total) * 100 : null;
   return {

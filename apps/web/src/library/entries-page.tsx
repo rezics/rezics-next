@@ -539,7 +539,12 @@ export function PersonalLibraryPage({
           ) : null}
         </div>
         {entriesAdmitted && !firstUse && (
-          <ShelfTitleSearch view={firstPage} locale={locale} direction={sort.direction} isCurrent={isCurrent} />
+          <ShelfTitleSearch
+            view={firstPage}
+            locale={locale}
+            direction={sort.orderBy === 'title' ? sort.direction : 'asc'}
+            isCurrent={isCurrent}
+          />
         )}
         {page.readState ? filters : null}
         {page.cursorReset && !prefix ? <p role="status">{m.library_sort_restarted()}</p> : null}

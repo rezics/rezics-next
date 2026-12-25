@@ -33,7 +33,7 @@ import {
   recordTitle,
 } from './presentation';
 import { ArchiveEntryRecordLayout, ArchiveEntryWorkspace } from './entry-workspace';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { ArchiveReviewItem, ArchiveRow } from './native';
 import { recoverySelectionLimit } from './selection';
@@ -1043,14 +1043,6 @@ export function ArchiveEntryRecoveryView({
       ) : null}
     </>
   );
-  const footer = (
-    <nav aria-label={m.library_archive_destinations()} className="flex flex-wrap gap-3">
-      <a href={localizeHref('/library')} className={control + ' inline-flex items-center underline'}>
-        {phase === 'complete' ? m.library_archive_entry_open_library() : m.library_archive_return()}
-      </a>
-    </nav>
-  );
-
   return (
     <ArchiveEntryWorkspace
       mainRef={workspace}
@@ -1089,7 +1081,9 @@ export function ArchiveEntryRecoveryView({
           )}
           {passageNotebook}
           <ArchiveRecoveryDestinations current="entries" />
-          {footer}
+          <a href={localizeHref('/library')} className={buttonVariants({ variant: 'link', className: control })}>
+            {phase === 'complete' ? m.library_archive_entry_open_library() : m.library_archive_return()}
+          </a>
         </div>
       }
     />
