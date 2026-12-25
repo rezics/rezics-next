@@ -12404,6 +12404,8 @@
   "report_rate_limited": "請等待 {seconds} 秒後再送出此檢舉。",
   "report_realm_title": "檢舉此社群",
   "report_reasons": "你為什麼要檢舉？",
+  "report_retry_stop": "停止重試",
+  "report_retry_stop_hint": "停止後將無法在此重試。已收到的檢舉不會被撤回。",
   "report_retry_uncertain": "無法確認是否已收到你的檢舉。請重新完成驗證，再次送出同一份檢舉。",
   "report_spam": "垃圾訊息",
   "report_spam_description": "此內容重複或具宣傳性質。",

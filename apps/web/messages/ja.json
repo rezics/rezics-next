@@ -12404,6 +12404,8 @@
   "report_rate_limited": "{seconds} 秒待ってから、報告を再送信してください。",
   "report_realm_title": "このコミュニティを通報",
   "report_reasons": "報告する理由は何ですか？",
+  "report_retry_stop": "再試行をやめる",
+  "report_retry_stop_hint": "ここから再試行できなくなります。受け付け済みの報告は取り下げられません。",
   "report_retry_uncertain": "通報が届いたか確認できませんでした。同じ内容で再送するには、もう一度認証を行ってください。",
   "report_spam": "スパム",
   "report_spam_description": "繰り返しの投稿や宣伝です。",

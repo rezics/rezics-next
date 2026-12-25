@@ -12,6 +12,11 @@ references for selected rows, revisions and items without a reader link. Submiss
 The page performs one exact report GET with the current viewer credential, with private no-store responses.
 A missing or unrelated report uses the same concealed unknown/not-visible state. Service failures use retry without submitting another report.
 
+Follow Report from a Post through Lost Response. Close and reopen recovery, verify again and retry.
+Match the receipt in Reporter History → Similar Reports. Both posts are unavailable with the same timestamps
+and reason. Select the matching report, open its status and return to the focused selection.
+The report remains actioned independently of later appeals or availability.
+
 The receipt separates the ordered UTC timeline from the submitted evidence, current availability and reference
 disclosure. The `FullEvidence` pattern keeps a long submission visible and checks both timestamps and the reachable
 report, target and revision references. The routed history and receipt stories prepare synthetic signed-in report

@@ -12404,6 +12404,8 @@
   "report_rate_limited": "Attendez {seconds} secondes avant de renvoyer ce signalement.",
   "report_realm_title": "Signaler cette communauté",
   "report_reasons": "Pourquoi signalez-vous ce contenu ?",
+  "report_retry_stop": "Arrêter les tentatives",
+  "report_retry_stop_hint": "Vous ne pourrez plus réessayer ici. Un signalement déjà reçu ne sera pas retiré.",
   "report_retry_uncertain": "Nous n’avons pas pu confirmer la réception de votre signalement. Refaites la vérification pour renvoyer le même signalement.",
   "report_spam": "Contenu indésirable",
   "report_spam_description": "Ce contenu est répétitif ou publicitaire.",

@@ -12404,6 +12404,8 @@
   "report_rate_limited": "Warte {seconds} Sekunden, bevor du diese Meldung erneut sendest.",
   "report_realm_title": "Diesen Realm melden",
   "report_reasons": "Warum meldest du diesen Inhalt?",
+  "report_retry_stop": "Nicht erneut versuchen",
+  "report_retry_stop_hint": "Damit entfällt hier die Wiederholungsmöglichkeit. Eine eingegangene Meldung wird dadurch nicht zurückgezogen.",
   "report_retry_uncertain": "Wir konnten den Eingang deiner Meldung nicht bestätigen. Schließe die Verifizierung erneut ab, um dieselbe Meldung noch einmal zu senden.",
   "report_spam": "Spam",
   "report_spam_description": "Dieser Inhalt wiederholt sich oder ist Werbung.",

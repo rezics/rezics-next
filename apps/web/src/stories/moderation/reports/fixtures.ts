@@ -16,6 +16,13 @@ export const submittedReport: ReporterStatus = {
   targetAvailability: 'available',
 };
 
+export const postFiling = {
+  reportId: '0192f3a0-6c1e-7b2a-9d4e-000000000813',
+  targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000013',
+  revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000113',
+  reporterId: submittedReport.reporterId,
+} as const;
+
 export const reporterStatusViewports = {
   phone390: { name: 'Phone 390', styles: { width: '390px', height: '844px' } },
   desktop1280: { name: 'Desktop 1280', styles: { width: '1280px', height: '900px' } },
