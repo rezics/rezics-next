@@ -914,10 +914,15 @@ the editor, another page or private drafts. It makes no network request and writ
 
 ### Search replies in this discussion
 
-Place the reply search field immediately after the order selector. Below 28rem of conversation width,
-show a magnifier that opens the same field over the toolbar. Keep results in a scrollable overlay so opening,
-submitting and closing search leave the comments in place. Escape and Close restore focus to the magnifier
-or the wide field. Clicking outside dismisses the search without taking focus from the destination.
+The addressed discussion registers Replies in the [shared search field](../search/README.md#page-presets).
+Keep the search and its current page of matches together over the conversation. Returning from a result
+tab preserves both. Switching to global search opens a separate draft and releases the matches.
+Find on this page still follows branches within the loaded comments.
+
+Without a mounted header or in an embedded discussion, keep the field beside the order selector. Below
+28rem of conversation width, a magnifier opens it over the toolbar. In either placement, scroll results
+independently of the comments. Escape and Close restore focus. Clicking outside dismisses the search
+without taking focus from the destination.
 
 This separate search starts at the first reply, even when the reader opened a later post. Each explicit
 submission sends the text in a private Web POST. Next and Previous request one native reading page each.
