@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 
 export type FeedBrowsing = 'continuous' | 'pages';
 
@@ -39,6 +39,11 @@ export function setFeedBrowsing(value: FeedBrowsing) {
   listeners.forEach((notify) => notify());
 }
 
+/** A fixed presentation for an embedded example must never change a real device preference. */
+export const FeedBrowsingMode = createContext<FeedBrowsing | null>(null);
+
 export function useFeedBrowsing(): FeedBrowsing {
-  return useSyncExternalStore(subscribe, readFeedBrowsing, (): FeedBrowsing => 'continuous');
+  const fixed = useContext(FeedBrowsingMode);
+  const preference = useSyncExternalStore(subscribe, readFeedBrowsing, (): FeedBrowsing => 'continuous');
+  return fixed ?? preference;
 }

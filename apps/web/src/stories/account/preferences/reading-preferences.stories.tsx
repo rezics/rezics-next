@@ -176,29 +176,32 @@ export const ShellDisplayChoices: Story = {
       window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches
         ? 'radio'
         : 'menuitemradio';
-    const language = view.getByRole('button', { name: (name) => name.startsWith(m.shell_language()) });
+    const language = () => view.getByRole('button', { name: (name) => name.startsWith(m.shell_language()) });
     const locale = getLocale();
     const localeCookie = document.cookie.match(/(?:^|;\s*)rezics_locale=([^;]+)/)?.[1];
-    await userEvent.click(language);
+    const activeLanguage = language().textContent!.trim();
+    await userEvent.click(language());
     await expect(await menu.findAllByRole(choiceRole)).toHaveLength(locales.length);
     const currentLanguage = menu.getByRole(choiceRole, { checked: true });
-    await expect(language).toHaveTextContent(currentLanguage.textContent!.trim());
+    await expect(currentLanguage).toHaveAccessibleName(activeLanguage);
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(language).toHaveFocus());
+    await waitFor(() => expect(menu.queryAllByRole(choiceRole)).toHaveLength(0));
+    await waitFor(() => expect(language()).toHaveFocus());
     await expect(getLocale()).toBe(locale);
     await expect(document.cookie.match(/(?:^|;\s*)rezics_locale=([^;]+)/)?.[1]).toBe(localeCookie);
 
-    const theme = view.getByRole('button', { name: m.shell_theme() });
+    const theme = () => view.getByRole('button', { name: m.shell_theme() });
     const labels = { system: m.shell_theme_system(), dark: m.shell_theme_dark(), light: m.shell_theme_light() };
     const initialTheme = globals.theme === 'dark' ? 'dark' : 'light';
     let currentTheme: keyof typeof labels = initialTheme;
     for (const value of ['system', 'dark', 'light', initialTheme] as const) {
-      await userEvent.click(theme);
+      await userEvent.click(theme());
       await expect(await menu.findAllByRole(choiceRole)).toHaveLength(3);
       await expect(menu.getByRole(choiceRole, { name: labels[currentTheme] })).toBeChecked();
       if (value === currentTheme) await userEvent.keyboard('{Escape}');
       else await userEvent.click(menu.getByRole(choiceRole, { name: labels[value] }));
-      await waitFor(() => expect(theme).toHaveFocus());
+      await waitFor(() => expect(menu.queryAllByRole(choiceRole)).toHaveLength(0));
+      await waitFor(() => expect(theme()).toHaveFocus());
       await expect(document.cookie).toContain(`rezics_theme=${value}`);
       const dark =
         value === 'dark' || (value === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);

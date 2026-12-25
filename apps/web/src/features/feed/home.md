@@ -58,7 +58,24 @@ browser qualification. Whole-request denial, unavailability, expired-page recove
 progress and genuine empty results retain their truthful distinctions. Restart keeps current filters; an
 unavailable selection stays selected until explicitly refreshed or cleared.
 
-## Continuous reading
+## Feed browsing
+
+Home and Following share [one browser preference](browsing.ts) with other activity feeds. Choose
+**Continuous scrolling** (the default) or **Pagination** under Settings → Display. The account menu
+offers the same choice to visitors and members. Keep this preference out of stream filters and sort
+options. Browser storage preserves existing opt-outs. If storage is blocked the choice lasts for this
+document. Changing presentation keeps the response containing the active or visible card without an
+extra read. A short page can limit how far the viewport can scroll.
+
+### Pagination
+
+Use [VisitedPageNavigation](../../search/visited-page-navigation.tsx) near the first result and again
+after a long page. Read the chosen position into one page. Keep the last successful page visible on
+a transient failure and retry the requested page. Count from the first page only when the position is
+known. Remember up to eight earlier addresses in memory. A fresh return with an opaque cursor offers a
+restart and any supplied next position. Never infer totals or walk the whole feed to satisfy a jump.
+
+### Continuous scrolling
 
 Home and Following use one ordered list. Downward travel near its end reads one more response in native
 order. Keep the displayed cards interactive and in place during that read. The same control works by
@@ -66,9 +83,7 @@ keyboard and touch. A failed continuation leaves the original rows and offers re
 An expired or repeated frontier offers Start again with the same filters. An authority refusal retires
 the reading. Selection and reader changes cancel outstanding work and reject late responses.
 
-The Auto-load switch belongs beside the stream selector. It defaults on and remembers an opt-out for
-both streams in browser storage. When storage is blocked the choice lasts for the tab. Switching modes
-never requests another response. Require fresh downward movement after each read. Stop on a sparse or
+Use the shared `useContinuousList` hook. Require fresh downward movement after each read. Stop on a sparse or
 duplicate-only response, partial sources, an open filter panel, active interactions or a failed read.
 The explicit control stays available, including for readers who pause to reach the footer.
 
@@ -96,7 +111,7 @@ On Home and Following a primary card, reply count, Library, author or reviewed S
 Within the same browser visit the Shell remembers the current history key, reader, selection, row ID and
 viewport offset in memory. Each accepted continuation replaces the current descriptor without adding a
 Back step. Home remembers the order and exact activated request for this one entry. Back reads that request
-again. Where the viewport crossed a boundary it can also read one adjacent response on either side,
+again. In continuous scrolling, where the viewport crossed a boundary it can also read one adjacent response on either side,
 serially, after the same selector validation. The anonymous seed cannot consume a member return. Only that same surviving card can regain
 focus and position through its primary link. A changed reader,
 selection, removed activity or deliberate interaction during loading prevents restoration. Modified clicks,

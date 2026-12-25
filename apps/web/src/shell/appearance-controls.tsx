@@ -386,8 +386,7 @@ export type AppearanceControlsProps = { className?: string; menu?: boolean };
 export function AppearanceControls({ className, menu = false }: AppearanceControlsProps) {
   return (
     <section aria-label={m.shell_appearance()} className={cn('space-y-3', className)}>
-      {!menu && <h3 className="text-sm font-semibold">{m.shell_appearance()}</h3>}
-      <div className={menu ? 'grid min-w-0 gap-1' : 'flex min-w-0 flex-wrap items-center gap-3'}>
+      <div className={menu ? 'grid min-w-0 gap-1' : 'flex min-w-0 flex-wrap items-start gap-3'}>
         <LanguageControl menu={menu} />
         <ThemeControl menu={menu} />
       </div>

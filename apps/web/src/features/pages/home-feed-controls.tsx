@@ -41,7 +41,6 @@ export function HomeFeedControls({
   pendingStream,
   onSelect,
   sort,
-  autoLoad,
   hasFilters,
   open,
   onOpenChange,
@@ -58,7 +57,6 @@ export function HomeFeedControls({
   pendingStream?: FeedStream | undefined;
   onSelect: ((stream: FeedStream) => void) | undefined;
   sort?: ReactNode;
-  autoLoad?: ReactNode;
   hasFilters: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -220,7 +218,6 @@ export function HomeFeedControls({
             {signedIn ? streamLabel : m.home_feed_discovery({}, options)}
           </h2>
         )}
-        {autoLoad}
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           {sort}
           {hasFilters ? (

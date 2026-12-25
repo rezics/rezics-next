@@ -171,7 +171,7 @@ optional `excerpt` contains native document plain text, with whitespace collapse
 and cut before a grapheme would cross the cap. Empty or withheld bodies omit the excerpt; missing identities omit
 the author, with no identifier fallback. No row ratings are added. Collection summaries contain its current ID, title and description.
 
-Each response carries at most 20 rows. [Continuous Home reading](../apps/web/src/features/feed/home.md#continuous-reading)
+Each response carries at most 20 rows. [Continuous Home reading](../apps/web/src/features/feed/home.md#feed-browsing)
 retains at most four responses in one mounted list. The rating-question directory returns at most 20 choices.
 Realm restoration uses one current Realm point read. The wire has no aggregate disclosed-summary byte cap,
 and its Following Collection description has no `maxLength`. Public Collection, review and Realm summary
@@ -506,7 +506,7 @@ different request. The reader can switch back before a response arrives. Only th
 its page. A timeout or temporary dependency failure keeps the page and offers a retry of the requested selection.
 A changed Realm, question, locale, account or disclosure decision retires the affected content and actions.
 
-Home holds a [bounded reading window](../apps/web/src/features/feed/home.md#continuous-reading) per mounted
+Home holds a [bounded reading window](../apps/web/src/features/feed/home.md#feed-browsing) per mounted
 reader. TanStack Query runs cancellable reads outside the reusable public page cache and hydration payload.
 Concurrent continuations share one completion. An accepted continuation replaces the current descriptor
 without adding a Back step. Explicit continuation moves focus to the first new row. Automatic continuation

@@ -16,8 +16,10 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { Switch } from '@rezics/ui/shadcn/switch';
-import { useHomeContinuation, useHomeAutoLoad, type ContinueFeed } from './home-feed-continuation';
+import { useContinuousList, type ContinueList } from '@rezics/ui/hooks/use-continuous-list';
+import { readFeedBrowsing, useFeedBrowsing } from '../feed/browsing';
+import { VisitedPageNavigation } from '../../search/visited-page-navigation';
+import { advanceTrail, startTrail, type PageMove, type PageTrail } from '../../search/visited-pages';
 import { ArrowDown } from 'lucide-react';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../feed/community-feed-layout';
@@ -52,7 +54,7 @@ import {
   createHomeFeedWindow,
   followingEntryForReader,
   type FeedBatch,
-  type FeedNeighbors,
+  type FeedPosition,
   HOME_FEED_BATCHES,
   HOME_FEED_HISTORY_CURSOR_LIMIT,
   HOME_FEED_HISTORY_KEY,
@@ -70,7 +72,7 @@ import {
 type StreamOrder = 'default' | 'new' | 'oldest' | 'title';
 const returnReading = new WeakMap<
   object,
-  { key: string; owner: string; order: StreamOrder; input: FeedInput; neighbors: FeedNeighbors }
+  { key: string; owner: string; order: StreamOrder; input: FeedInput; neighbors: FeedPosition }
 >();
 
 type FollowingOrder = Exclude<StreamOrder, 'new'>;
@@ -95,7 +97,9 @@ function FollowingSort({
   };
   return (
     <div data-slot="page-sort" className="inline-flex min-w-0 items-center gap-1 text-sm text-muted-foreground">
-      <span aria-hidden>{scope}</span>
+      <span aria-hidden className="hidden sm:inline">
+        {scope}
+      </span>
       <SortSelector label={scope} current={labels[order]}>
         <SortOption selected={order === 'default'} onSelect={() => onChange('default')}>
           {labels.default}
@@ -148,6 +152,8 @@ export function HomeFeed({
   suppressResultMessage = false,
   onRetry,
   onNext,
+  onPage,
+  onKeepPage,
   onRestart,
 }: {
   result: HomeFeedResult;
@@ -177,7 +183,9 @@ export function HomeFeed({
   /** The selected metadata control already explains and recovers its own blocked selection. */
   suppressResultMessage?: boolean;
   onRetry?: () => void;
-  onNext?: ContinueFeed;
+  onNext?: ContinueList;
+  onKeepPage?: (batch: FeedBatch) => void;
+  onPage?: (input: FeedInput, trail: PageTrail) => void;
   onRestart?: () => void;
 }) {
   const options = { locale: locale as Locale };
@@ -189,9 +197,12 @@ export function HomeFeed({
   useLoadingFeedback(!background && busy && !loading);
   const [mounted, setMounted] = useState(false);
   const filterId = useId();
-  const autoLoadId = useId();
-  const autoLoad = useHomeAutoLoad();
+  const browsing = useFeedBrowsing();
+  const wantsPages = browsing === 'pages' && !!onPage;
+  const [paged, setPaged] = useState(wantsPages);
+  const trail = bindings?.snapshot.trail ?? startTrail(displayed?.cursor);
   const boundary = useRef<HTMLElement>(null);
+  const pageTop = useRef<HTMLDivElement>(null);
   const edge = useRef<HTMLButtonElement>(null);
   const appending = bindings?.snapshot.appending === true;
   const failure = bindings?.snapshot.appendFailure;
@@ -217,8 +228,9 @@ export function HomeFeed({
     // Focusing a cover link here would open its preview over the next title. Tab reaches that link.
     const target = added ?? edge.current ?? region;
     target.focus({ preventScroll: true });
-    target.scrollIntoView?.({ block: 'start' });
-  }, [busy, appending, failure, result, requestKey, refreshFailure]);
+    const start = paged ? (pageTop.current ?? target) : target;
+    start.scrollIntoView?.({ block: 'start' });
+  }, [busy, appending, failure, result, requestKey, refreshFailure, paged]);
   function restart(event: MouseEvent<HTMLButtonElement>) {
     if (!onRestart || busy || advancing.current) return;
     advancing.current = { button: event.currentTarget, selection: requestKey, previous: new Set() };
@@ -315,7 +327,12 @@ export function HomeFeed({
     const rows = Array.from(boundary.current?.querySelectorAll<HTMLElement>('[data-feed-id]') ?? []).filter((row) =>
       positions.has(row.dataset.feedId!),
     );
-    const neighbors: FeedNeighbors = {};
+    const neighbors: FeedPosition = {
+      trail:
+        batch.input.cursor === displayed?.cursor
+          ? trail
+          : advanceTrail(trail, displayed?.cursor, batch.input.cursor, 'previous'),
+    };
     if (
       previous &&
       (previous.cursor?.length ?? 0) <= HOME_FEED_HISTORY_CURSOR_LIMIT &&
@@ -331,7 +348,7 @@ export function HomeFeed({
     void router.navigate({ href });
   }
 
-  const earlier = bindings?.snapshot.earlier;
+  const earlier = paged ? undefined : bindings?.snapshot.earlier;
   const batches = useMemo(
     () => (result.state === 'ready' ? [...(earlier ?? []), { result, input: displayed ?? { stream } }] : []),
     [result, earlier, displayed, stream],
@@ -343,7 +360,7 @@ export function HomeFeed({
 
   const dated = batches.some(({ result }) => result.page.feedItems.some((item) => item.occurredAt !== null));
   const order = !dated && (selection === 'new' || selection === 'oldest') ? 'default' : selection;
-  const omitted = bindings?.snapshot.omitted;
+  const omitted = paged ? undefined : bindings?.snapshot.omitted;
   const groups = useMemo(() => {
     const seen = new Set(omitted);
     const collator = order === 'title' ? new Intl.Collator(locale, { numeric: true }) : null;
@@ -367,14 +384,16 @@ export function HomeFeed({
   const canRequest = !!next && !!onNext && !stale && !refreshing && !retryBatch;
   const canContinue = canRequest && !appending;
   const batchLabel = groups.length > 1 ? m.home_feed_batch_sort({}, options) : m.sort_page({}, options);
-  useHomeContinuation({
+  const rememberReadingRow = useContinuousList({
     region: boundary,
     edge,
     next,
     onNext,
-    retiring: groups.length >= HOME_FEED_BATCHES ? groups[0]?.items : undefined,
+    rowAttribute: 'data-feed-id',
+    retiringKeys: groups.length >= HOME_FEED_BATCHES ? groups[0]?.items.map((item) => item.id) : undefined,
     enabled:
-      autoLoad.enabled &&
+      !paged &&
+      !wantsPages &&
       canRequest &&
       !failure &&
       !filtersOpen &&
@@ -383,6 +402,27 @@ export function HomeFeed({
       !incomplete &&
       !!groups.at(-1)?.items.length,
   });
+  useLayoutEffect(() => {
+    if (paged === wantsPages || busy || appending || refreshing || retryBatch || refreshFailure) return;
+    const id = rememberReadingRow();
+    if (wantsPages && earlier?.length) {
+      const group = groups.find(({ items }) => items.some((item) => item.id === id)) ?? groups.at(-1);
+      if (group) onKeepPage?.(group.batch);
+    }
+    setPaged(wantsPages);
+  }, [
+    paged,
+    wantsPages,
+    busy,
+    appending,
+    refreshing,
+    retryBatch,
+    refreshFailure,
+    rememberReadingRow,
+    earlier,
+    groups,
+    onKeepPage,
+  ]);
   const results: FeedResultsResult<FeedItem> =
     result.state === 'ready'
       ? {
@@ -416,6 +456,27 @@ export function HomeFeed({
   const resultMessages = homeFeedRecoveryMessages(locale, emptyContext, sources);
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
   const lead = items.find((item) => item.source === 'discovery' && admittedFeedWorkId(item) === item.key.id);
+  function movePage(target: string | undefined, movement: PageMove, button: HTMLButtonElement) {
+    if (!displayed || !onPage || advancing.current || stale || appending || refreshing || retryBatch) return;
+    advancing.current = { button, selection: requestKey, previous: new Set() };
+    const { cursor, ...rest } = displayed;
+    onPage(target ? { ...rest, cursor: target } : rest, advanceTrail(trail, cursor, target, movement));
+  }
+  const pages = (footer = false) =>
+    paged &&
+    page &&
+    displayed && (
+      <VisitedPageNavigation
+        current={displayed.cursor}
+        offered={next}
+        section={feedHeading}
+        trail={trail}
+        onSelect={movePage}
+        busy={stale || appending || !!refreshing || !!retryBatch}
+        footer={footer}
+        locale={locale}
+      />
+    );
   const reading = (
     <Root
       className="mx-auto w-full min-w-0 max-w-[50rem] text-foreground"
@@ -440,25 +501,6 @@ export function HomeFeed({
           busy={busy}
           pendingStream={background || (applied && applied.stream !== input?.stream) ? input?.stream : undefined}
           onSelect={onSelect}
-          autoLoad={
-            bindings && onNext ? (
-              <div className="flex min-h-11 items-center gap-2 px-2 text-sm">
-                <label
-                  className="flex min-h-11 cursor-pointer items-center"
-                  id={autoLoadId + '-label'}
-                  htmlFor={autoLoadId}
-                >
-                  {m.home_feed_auto_load({}, options)}
-                </label>
-                <Switch
-                  id={autoLoadId}
-                  aria-labelledby={autoLoadId + '-label'}
-                  checked={autoLoad.enabled}
-                  onCheckedChange={autoLoad.change}
-                />
-              </div>
-            ) : null
-          }
           sort={
             items.length > 1 && stream === 'following' ? (
               <FollowingSort
@@ -470,6 +512,7 @@ export function HomeFeed({
             ) : items.length > 1 ? (
               <PageSort<StreamOrder>
                 scope={batchLabel}
+                compact
                 orders={dated ? ['default', 'new', 'oldest', 'title'] : ['default', 'title']}
                 order={order}
                 onChange={setOrder}
@@ -491,8 +534,9 @@ export function HomeFeed({
         </HomeFeedControls>
         <HomeExplore locale={locale} following={signedIn && stream === 'following'} compact />
       </header>
-      <div className="min-w-0">
-        {batches[0]?.input.cursor && items.length > 0 && failure?.state !== 'cursor' && onRestart && (
+      <div className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+0.5rem)]" ref={pageTop}>
+        {pages()}
+        {!paged && batches[0]?.input.cursor && items.length > 0 && failure?.state !== 'cursor' && onRestart && (
           <Button variant="ghost" className="ui-control" disabled={busy} onClick={restart}>
             {resultMessages.restart}
           </Button>
@@ -502,7 +546,17 @@ export function HomeFeed({
         {refreshFailure && !suppressResultMessage && (
           <div role="alert" className="flex flex-wrap items-center gap-2 py-2 text-sm">
             {resultMessages.failure[refreshFailure.state]}
-            <Button className="ui-control" variant="outline" aria-disabled={busy} onClick={() => !busy && onRetry?.()}>
+            <Button
+              className="ui-control"
+              variant="outline"
+              aria-disabled={busy}
+              onClick={(event) => {
+                if (busy || !onRetry) return;
+                if (paged)
+                  advancing.current = { button: event.currentTarget, selection: requestKey, previous: new Set() };
+                onRetry();
+              }}
+            >
               {resultMessages.retry}
             </Button>
           </div>
@@ -565,7 +619,11 @@ export function HomeFeed({
           onRestart={onRestart}
           suppressResultMessage={suppressResultMessage || loading || (busy && !!page)}
           nextControl={
-            failure?.state === 'cursor' ? (
+            paged ? (
+              items.length > 3 ? (
+                pages(true)
+              ) : undefined
+            ) : failure?.state === 'cursor' ? (
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span role="alert">{resultMessages.failure.cursor}</span>
                 <Button ref={edge} variant="outline" className="ui-control" onClick={restart}>
@@ -613,7 +671,7 @@ export function HomeFeed({
           }
           emptyActions={
             <>
-              {emptyContext === 'continuation' && !page?.next && onRestart ? (
+              {!paged && emptyContext === 'continuation' && !page?.next && onRestart ? (
                 <Button className="ui-control" variant="outline" disabled={busy} onClick={restart}>
                   {m.home_feed_restart({}, options)}
                 </Button>
@@ -796,13 +854,13 @@ export function HomeFeedConsumer({
     }
     return false;
   }
-  const loadSelection = (input: FeedInput, historyMode: 'push' | 'replace' = 'push') => {
+  const loadSelection = (input: FeedInput, historyMode: 'push' | 'replace' = 'push', trail?: PageTrail) => {
     restoreGeneration.current++;
     saveNavigation(input, historyMode);
     choices.retire();
     realms.retire();
     questions.retire();
-    if (!loadRefusal(input)) void window.load(input);
+    if (!loadRefusal(input)) void window.load(input, false, trail ? { trail } : undefined);
   };
   const retry = () => {
     if (!realms.snapshot().available) {
@@ -950,7 +1008,7 @@ export function HomeFeedConsumer({
     input: FeedInput,
     frontierUnavailable = false,
     background = false,
-    neighbors?: FeedNeighbors,
+    neighbors?: FeedPosition,
   ) => {
     const current = ++restoreGeneration.current;
     choices.retire();
@@ -1042,7 +1100,11 @@ export function HomeFeedConsumer({
       input,
       selection?.frontierUnavailable === true,
       !force && requestIdentity(input) === requestIdentity({ stream: 'home' }),
-      resume && saved ? saved.neighbors : undefined,
+      resume && saved
+        ? readFeedBrowsing() === 'pages'
+          ? { trail: saved.neighbors.trail ?? startTrail(saved.input.cursor) }
+          : saved.neighbors
+        : undefined,
     );
   });
   useEffect(() => {
@@ -1134,6 +1196,10 @@ export function HomeFeedConsumer({
         const { cursor: _cursor, ...selection } = snapshot.input;
         loadSelection(selection, 'replace');
       }}
+      onKeepPage={(batch) => {
+        if (window.keepPage(snapshot, batch)) saveNavigation(batch.input, 'replace');
+      }}
+      onPage={(input, trail) => loadSelection(input, 'replace', trail)}
       onNext={(cursor, beforeAutomaticCommit) => {
         if (window.snapshot() !== snapshot || loadRefusal(snapshot.input)) return;
         const generation = restoreGeneration.current;

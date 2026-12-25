@@ -85,4 +85,23 @@ export function useContinuousList({
       view.removeEventListener('scroll', scroll);
     };
   }, [enabled, next, region]);
+
+  // Before changing presentation, keep the page containing the active or visible item.
+  // Return its identity so the owner can discard other batches without another request.
+  return function rememberReadingRow() {
+    const list = region.current;
+    const view = list?.ownerDocument.defaultView;
+    if (!list || !view) return;
+    const selector = `[${rowAttribute}]`;
+    const focused = list.ownerDocument.activeElement?.closest<HTMLElement>(selector);
+    const rows = Array.from(list.querySelectorAll<HTMLElement>(selector));
+    const row =
+      focused && list.contains(focused)
+        ? focused
+        : (rows.find((item) => item.getBoundingClientRect().bottom > view.innerHeight * 0.2) ?? rows.at(-1));
+    if (!row) return;
+    const rect = row.getBoundingClientRect();
+    if (view.scrollY > 0 && rect.bottom > 0 && rect.top < view.innerHeight) anchor.current = { row, top: rect.top };
+    return row.getAttribute(rowAttribute);
+  };
 }
