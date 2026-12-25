@@ -199,6 +199,7 @@ test('Following uses shared item headings and independent native actions while p
     expect(write.mock.calls).toHaveLength(1);
     expect(write.mock.calls[0]![0].data).toEqual({
       targetId: subject.targetId,
+      expectedReader: 'owner',
       following: false,
       idempotencyKey: subject.idempotencyKey,
     });
