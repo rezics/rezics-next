@@ -33,6 +33,7 @@ import { Access } from './access';
 import { Browse, type Filter } from './browse';
 import { VaultProfile, useProfileDestination } from './vault-profile';
 import { EditorActivity, LockSoon, type EditorKind } from './editor-activity';
+import type { LoginSelection } from './site-login-conflict';
 import { LoginLibrary } from './login-library';
 import { AuthenticatorPage } from './authenticator-page';
 import { liveFolder } from './folders';
@@ -179,6 +180,10 @@ function Manager({
   if (direction) nav.push({ id: 'workspace', title: 'Workspace snapshot', icon: FolderOpen });
   const current = nav.find((entry) => entry.id === page) ?? nav[0]!;
   const active: Page = page === 'logins' || page === 'settings' || page === 'totp' || folder ? page : current.id;
+  const [selectedLogin, selectLogin] = useState<LoginSelection>();
+  useLayoutEffect(() => {
+    if (active !== 'logins') selectLogin(undefined);
+  }, [active]);
   function openFolder(item?: string) {
     setPage(item ? `folder:${item}` : 'folders');
   }
@@ -300,7 +305,21 @@ function Manager({
             </Button>
           </div>
         )}
-        <SiteLogins state={state} view={view} createVault={() => setCreate('new')} {...login} />
+        <SiteLogins
+          state={state}
+          view={view}
+          createVault={() => setCreate('new')}
+          {...login}
+          openConflict={
+            editing
+              ? undefined
+              : (target) => {
+                  setVault(target.vault);
+                  selectLogin(target);
+                  setPage('logins');
+                }
+          }
+        />
       </header>
       <div className={cn('grid min-h-0 min-w-0', view && 'lg:grid-cols-[15.5rem_minmax(0,1fr)]')}>
         {view && (
@@ -458,6 +477,8 @@ function Manager({
             />
           ) : active === 'logins' ? (
             <LoginLibrary
+              selected={selectedLogin}
+              select={selectLogin}
               fillPlatform={login.site ? undefined : fillPlatform}
               siteControls={siteControls}
               requestSite={login.site}

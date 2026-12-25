@@ -1,4 +1,4 @@
-import type { Entry, State } from '@rezics/vault';
+import type { Entry, State, View } from '@rezics/vault';
 import { group, itemAudience, writable } from './model';
 import { loginFields, origin } from './site-origin';
 import { blocked } from './site-exceptions';
@@ -19,6 +19,59 @@ export function trashedLogins(state: State, site: string) {
   return state.delegation || blocked(state, site) ? [] : siteEntries(state, site, true);
 }
 
+// An older local copy can remain readable after delivery stops. Website
+// choices require a current item or vault grant in addition to readable data.
+function granted(view: View, profile: string, item: string) {
+  return view.directory.members.some(
+    (member) => member.id === profile && (member.item === null || member.item === item),
+  );
+}
+
+function currentLogin(row: Entry) {
+  return !row.deleted && !row.redacted && !row.destroyed && !row.invalid && row.value.kind === 'login';
+}
+
+// A conflict belongs to the manual library. Keep its summary distinct from
+// Login so a current branch can never be passed to a website action.
+export function siteConflicts(state: State, site: string) {
+  const profile = state.profileId;
+  if (!profile || state.locked || blocked(state, site)) return [];
+  return state.vaults.flatMap((view) =>
+    [...group(view.heads).values()].flatMap((versions) => {
+      if (versions.length < 2) return [];
+      const item = versions[0]!.item;
+      if (!granted(view, profile, item)) return [];
+      const readable = versions.filter(currentLogin);
+      const rows = readable.filter((row) => origin(row.value.url) === site);
+      if (!rows.length) return [];
+      const audience = itemAudience(view, profile, item);
+      const readOnly = !!state.delegation || !writable(view, profile, item);
+      return [
+        {
+          // audience.key includes profile and vault IDs, vault name and all readers.
+          id: JSON.stringify([
+            item,
+            view.directory.epoch,
+            audience.key,
+            readOnly,
+            versions.map((row) => [row.id, !!row.redacted, !!row.destroyed, !!row.invalid, !!row.deleted]).sort(),
+            rows.map((row) => row.id).sort(),
+          ]),
+          vault: view.directory.id,
+          name: view.name,
+          item,
+          title: [...new Set(rows.map((row) => row.value.title))].join(' / '),
+          ambiguous: state.vaults.some((other) => other !== view && other.name === view.name),
+          otherSites: rows.length !== readable.length,
+          usernames: [...new Set(rows.flatMap((row) => (row.value.username ? [row.value.username] : [])))],
+          readOnly,
+          readers: audience.readers,
+        },
+      ];
+    }),
+  );
+}
+
 function siteEntries(state: State, site: string, deleted: boolean) {
   const profile = state.profileId;
   if (state.locked || !profile) return [];
@@ -33,6 +86,7 @@ function siteEntries(state: State, site: string, deleted: boolean) {
       if (
         !current ||
         versions.length !== 1 ||
+        !granted(view, profile, current.item) ||
         current.deleted !== deleted ||
         current.destroyed ||
         current.redacted ||

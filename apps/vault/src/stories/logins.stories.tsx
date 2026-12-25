@@ -479,9 +479,13 @@ export const SharedSiteLogin: Story = {
   },
 };
 
-function LoginDestinations({ library = false }: { library?: boolean }) {
-  const [client] = useState(() => previewClient(library ? 'loginLibrary' : 'loginDestinations'));
-  const [site, setSite] = useState<string | undefined>('https://mail.example.invalid:8443');
+function LoginDestinations({ library = false, conflict = false }: { library?: boolean; conflict?: boolean }) {
+  const [client] = useState(() =>
+    previewClient(conflict ? 'siteConflict' : library ? 'loginLibrary' : 'loginDestinations'),
+  );
+  const [site, setSite] = useState<string | undefined>(
+    conflict ? 'https://mail.example.invalid' : 'https://mail.example.invalid:8443',
+  );
   return (
     <ClientContext value={client}>
       <VaultSession
@@ -514,4 +518,44 @@ export const SaveFromAuthenticator: Story = {
 export const SaveFromLogins: Story = {
   name: 'Site request above the login library',
   render: () => <LoginDestinations library />,
+};
+
+export const ConflictDuplicate: Story = {
+  name: 'Same username in an unresolved login',
+  render: () => <Website scenario="conflict" />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add login for this site' }));
+    const draft = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    await userEvent.type(draft.getByLabelText('Username or email'), 'mina@example.invalid');
+    await expect(draft.getByText(/This username has conflicting versions/)).toBeVisible();
+    const choice = draft.getByRole('checkbox', { name: 'Save as a separate login' });
+    await expect(choice).not.toBeChecked();
+    await expect(draft.queryByRole('button', { name: 'Save' })).toBeNull();
+    await userEvent.click(choice);
+    await expect(draft.getByRole('button', { name: 'Save' })).toBeVisible();
+    await userEvent.click(choice);
+  },
+};
+
+export const ConflictReturn: Story = {
+  name: 'Resolve a login saved on two different ports',
+  render: () => <LoginDestinations conflict />,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const body = within(canvasElement.ownerDocument.body);
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review conflicts (1)' }));
+    const conflicts = within(await body.findByRole('dialog', { name: 'Review conflicts' }));
+    await expect(conflicts.queryByText(/port-member/)).toBeNull();
+    await userEvent.click(conflicts.getByRole('button', { name: /mina@example.invalid.*Studio/ }));
+    const versions = await canvas.findAllByRole('button', { name: 'Review and merge' });
+    await userEvent.click(versions[1]!);
+    const editor = within(await body.findByRole('dialog', { name: 'Review and merge' }));
+    await expect(editor.getByLabelText('Website or host')).toHaveValue('https://mail.example.invalid:8443');
+    await userEvent.click(editor.getByRole('button', { name: 'Save merged version' }));
+    await waitFor(() => expect(canvas.queryByRole('button', { name: /Review conflicts/ })).toBeNull());
+    await userEvent.click(await canvas.findByRole('button', { name: 'Review login' }));
+    const review = within(await body.findByRole('dialog', { name: 'Review login' }));
+    await waitFor(() => expect(review.getByText(/Personal mail/)).toBeVisible());
+    await expect(review.queryByText(/port-member/)).toBeNull();
+    await expect(review.getByRole('button', { name: 'Fill login' })).toBeEnabled();
+  },
 };
