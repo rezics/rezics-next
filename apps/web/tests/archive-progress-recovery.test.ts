@@ -314,13 +314,36 @@ test('cancel then restart reuses the original archive bytes under a new upload k
   await journey.upload(new File(['{"manifest":{}}'], 'archive.json'));
   await journey.cancel();
   expect(journey.snapshot().cancelled).toBe(true);
-  expect(journey.snapshot().hasOriginalArchive).toBe(true);
+  expect(journey.snapshot().originalName).toBe('archive.json');
   journey.restart();
   expect(journey.snapshot().upload).toBeNull();
   await journey.adoptOriginal();
   expect(keys).toHaveLength(2);
   expect(keys[1]).not.toBe(keys[0]);
   expect(journey.snapshot().upload?.uploadId).toBe(id);
+});
+
+test('interrupted evidence removal retires local reuse and continues only the original archive', async () => {
+  const ids: string[] = [];
+  const native = port(async () => {
+    throw new Error('Removal cannot apply a review');
+  });
+  native.remove = async (uploadId) => {
+    ids.push(uploadId);
+    if (ids.length === 2) return { kind: 'uncertain' };
+    return { kind: 'ok', value: { uploadId, removed: ids.length === 1 ? 1 : 0, complete: ids.length === 3 } };
+  };
+  const journey = new ProgressRecoveryJourney(native, crypto.randomUUID(), () => true);
+  await prepare(journey);
+  await journey.remove();
+  expect(journey.snapshot()).toMatchObject({ removing: true, removed: 1, originalName: null, review: null });
+  journey.restart();
+  await journey.review(input);
+  expect(journey.snapshot().review).toBeNull();
+  await journey.remove();
+  expect(ids).toEqual([id, id, id]);
+  await journey.adoptOriginal();
+  expect(journey.snapshot()).toMatchObject({ notice: 'removed', upload: null, originalName: null });
 });
 
 test('a refusal after response loss preserves apply custody, and lost cancellation remains pending after apply acknowledgement', async () => {

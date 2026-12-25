@@ -107,6 +107,8 @@ export function VndbScoreReview({
   function review() {
     if (!canReview || !question || !targetId) return;
     const selection = choice === 'vote' ? { kind: 'vote' as const, units: Number(units) } : { kind: 'clear' as const };
+    setConsent(false);
+    setReplace(false);
     onReview({
       ordinal: row.ordinal,
       action: 'score',

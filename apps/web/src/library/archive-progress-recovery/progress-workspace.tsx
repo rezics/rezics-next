@@ -6,35 +6,42 @@ export function ProgressWorkspace({
   occurrenceBrowser,
   plan,
   operation,
-  restoredSession,
+  outcomeFirst,
   archiveActions,
 }: {
   sourceContext: ReactNode;
   occurrenceBrowser: ReactNode;
   plan: ReactNode;
   operation: ReactNode;
-  restoredSession: ReactNode;
+  outcomeFirst: boolean;
   archiveActions: ReactNode;
 }) {
-  return (
-    <div
-      className={
-        plan || operation
-          ? 'grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]'
-          : 'grid min-w-0 max-w-3xl gap-4'
-      }
-    >
-      <div className="min-w-0 space-y-4">
+  const source =
+    sourceContext || occurrenceBrowser ? (
+      <div key="source" className="min-w-0 space-y-4">
         {sourceContext}
         {occurrenceBrowser}
       </div>
-      {plan || operation || restoredSession ? (
-        <div className="min-w-0 space-y-4 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
-          {plan}
-          {operation}
-          {restoredSession}
-        </div>
-      ) : null}
+    ) : null;
+  const work =
+    plan || operation ? (
+      <div key="work" className="min-w-0 space-y-4">
+        {outcomeFirst ? operation : null}
+        {plan}
+        {!outcomeFirst ? operation : null}
+      </div>
+    ) : null;
+  return (
+    <div
+      className={
+        work && source
+          ? outcomeFirst
+            ? 'grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]'
+            : 'grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]'
+          : 'grid min-w-0 max-w-3xl gap-4'
+      }
+    >
+      {outcomeFirst ? [work, source] : [source, work]}
       {archiveActions ? <div className="min-w-0 lg:col-span-full">{archiveActions}</div> : null}
     </div>
   );

@@ -24,7 +24,8 @@ replacement. After admission, a localized expiry precedes the work. Counts, cove
 metadata and the explicit status read stay in the inventory after the task. Scope and replacement have separate
 disclosures there. Choosing a replacement ends this visit's drafts. Acknowledged effects remain. Restart and reuse of the original file retain their existing native meaning.
 
-Show only the local basename for a pending or admitted archive in the current private visit. Never copy it into
+Show only the local basename for a pending, admitted or reusable archive in the current private visit.
+The shared intake names the retained source next to reuse, separate from any newer file selection. Never copy it into
 the address, a request or persistent storage. Derive the next step from that visit's selection, conflict check,
 current review and apply phase. Changing the visible area or reading results cannot advance an unresolved apply.
 Failed page reads point back to their own retry. An uncertain upload keeps its original retry outside the file

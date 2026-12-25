@@ -235,6 +235,10 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
   const outcomes = new Map<string, VndbOutcome>();
   const effectReferences = new Map<string, VndbEffect>();
   let retiredUnattempted: VndbEffect[] = [];
+  // A refused replacement leaves the previous review on the native page.
+  // Keep one retired identity per independent effect and source row for this upload.
+  const withdrawnStates = new Map<number, string>();
+  const withdrawnScores = new Map<number, string>();
   const scoreNotices = new Map<number, VndbScoreNotice>();
   let applyQueue: Extract<VndbCommand, { kind: 'apply' }>[] = [];
   let currentApply: Extract<VndbCommand, { kind: 'apply' }> | null = null;
@@ -371,7 +375,11 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     };
   }
 
-  function clearForReplacement(): void {
+  function clearForReplacement(nextUploadId?: string): void {
+    if (nextUploadId !== uploadId) {
+      withdrawnStates.clear();
+      withdrawnScores.clear();
+    }
     notice = null;
     uploadId = null;
     total = 0;
@@ -403,6 +411,8 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     if (rows.size) retiredUnattempted = unappliedEffects([...rows.values()], outcomes);
     page = null;
     rows.clear();
+    withdrawnStates.clear();
+    withdrawnScores.clear();
     scoreNotices.clear();
     sourceXML = null;
     sourceVisible = false;
@@ -478,23 +488,32 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     page = response.value;
     pageOffset = offset;
     total = response.value.total;
-    for (const row of response.value.rows) {
-      restoreRowOutcome(row);
+    for (const source of response.value.rows) {
+      restoreRowOutcome(source);
+      let row = source;
+      const state = row.decision;
+      if (
+        state &&
+        state.reviewId === withdrawnStates.get(row.ordinal) &&
+        ['reviewed', 'skipped', 'unsupported'].includes(state.status)
+      ) {
+        row = { ...row, decision: null };
+      }
       const decision = scoreDecision(row);
-      if (decision?.status === 'reviewed' && !scoreReviewMatchesPreview(row)) {
+      if (decision?.status === 'reviewed' && decision.reviewId === withdrawnScores.get(row.ordinal)) {
+        row = { ...row, scoreDecision: null };
+      } else if (decision?.status === 'reviewed' && !scoreReviewMatchesPreview(row)) {
+        withdrawnScores.set(row.ordinal, decision.reviewId);
         scoreNotices.set(row.ordinal, {
           ordinal: row.ordinal,
           reason: 'native-current-vote-changed',
           reviewId: decision.reviewId,
           targetId: decision.targetId,
         });
-        const refreshed = { ...row, scoreDecision: null };
-        rows.set(row.ordinal, refreshed);
-        rememberRowEffects(refreshed);
-      } else {
-        rows.set(row.ordinal, row);
-        rememberRowEffects(row);
+        row = { ...row, scoreDecision: null };
       }
+      rows.set(row.ordinal, row);
+      rememberRowEffects(row);
     }
     page = { ...response.value, rows: response.value.rows.map((row) => rows.get(row.ordinal) ?? row) };
     cancelled = response.value.state === 'cancelled';
@@ -508,7 +527,7 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
   async function reopen(address: VndbReviewAddress): Promise<VndbJourneySnapshot> {
     if (!live() || cleanupCommand || pending > 0 || unknown) return snapshot();
     generation += 1;
-    clearForReplacement();
+    clearForReplacement(address.uploadId);
     uploadId = address.uploadId;
     stage = 'review';
     return loadPage(address.offset);
@@ -649,7 +668,13 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
     stage = 'review';
     confirmed = [];
     const pendingRow: VndbRow = body.action === 'score' ? { ...row, scoreDecision: null } : { ...row, decision: null };
-    if (body.action === 'score') scoreNotices.delete(row.ordinal);
+    if (body.action === 'score') {
+      const old = scoreDecision(row);
+      if (old?.status === 'reviewed') withdrawnScores.set(row.ordinal, old.reviewId);
+      scoreNotices.delete(row.ordinal);
+    } else if (row.decision) {
+      withdrawnStates.set(row.ordinal, row.decision.reviewId);
+    }
     rows.set(row.ordinal, pendingRow);
     if (page) page = { ...page, rows: page.rows.map((item) => (item.ordinal === row.ordinal ? pendingRow : item)) };
     const response = await run(command, () => port.review(command), { retry: !!retryCommand });
@@ -660,6 +685,7 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
         // Require another explicit review before this new basis can be selected.
         const prior = row.nativeScore.currentVote;
         if (JSON.stringify(prior) !== JSON.stringify(response.value.currentVote)) {
+          withdrawnScores.set(row.ordinal, response.value.reviewId);
           scoreNotices.set(row.ordinal, {
             ordinal: row.ordinal,
             reason: 'native-current-vote-changed',
@@ -682,13 +708,21 @@ export function createVndbJourney(input: { port: VndbPort; visit: VndbVisit }) {
         scoreNotices.set(row.ordinal, { ordinal: row.ordinal, reason: response.value.reason });
       }
     } else if (!isScoreDecision(response.value) && !('reason' in response.value)) {
-      const updated: VndbRow = { ...row, decision: response.value };
+      const targetChanged = response.value.targetId !== (row.target?.targetId ?? null);
+      if (targetChanged) {
+        const old = scoreDecision(row);
+        if (old?.status === 'reviewed') withdrawnScores.set(row.ordinal, old.reviewId);
+        scoreNotices.delete(row.ordinal);
+      }
+      const updated: VndbRow = targetChanged
+        ? { ...row, decision: response.value, target: null, scoreDecision: null }
+        : { ...row, decision: response.value };
       rows.set(row.ordinal, updated);
       rememberRowEffects(updated);
       if (page) page = { ...page, rows: page.rows.map((item) => (item.ordinal === row.ordinal ? updated : item)) };
       // Explicit matching changes the native vote/profile basis. Read it before offering score consent;
       // the review receipt itself is not a current target or vote preview.
-      if (response.value.targetId && response.value.targetId !== row.target?.targetId) {
+      if (targetChanged) {
         return loadPage(pageOffset);
       }
     }

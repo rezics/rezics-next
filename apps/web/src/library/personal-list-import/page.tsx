@@ -127,7 +127,7 @@ function VndbImportSession({
   const journey = useRef<VndbJourney | null>(null);
   const main = useRef<HTMLElement>(null);
   const [focusRequest, setFocusRequest] = useState<{
-    kind: 'stage' | 'window';
+    kind: 'stage' | 'window' | 'notice';
     stage: VndbJourneySnapshot['stage'];
     trigger: HTMLElement | null;
   } | null>(null);
@@ -152,19 +152,21 @@ function VndbImportSession({
       return;
     }
     const target =
-      focusRequest.kind === 'window'
-        ? (main.current?.querySelector<HTMLElement>('[data-import-review-status]') ??
-          main.current?.querySelector<HTMLElement>(`[data-vndb-stage="${focusRequest.stage}"]`))
-        : focusRequest.stage === 'cleanup'
-          ? main.current?.querySelector<HTMLElement>('[data-import-cleanup]')
-          : main.current?.querySelector<HTMLElement>(`[data-vndb-stage="${focusRequest.stage}"]`);
-    target?.focus({ preventScroll: true });
+      focusRequest.kind === 'notice'
+        ? main.current?.querySelector<HTMLElement>('[data-import-notice]')
+        : focusRequest.kind === 'window'
+          ? (main.current?.querySelector<HTMLElement>('[data-import-review-status]') ??
+            main.current?.querySelector<HTMLElement>(`[data-vndb-stage="${focusRequest.stage}"]`))
+          : focusRequest.stage === 'cleanup'
+            ? main.current?.querySelector<HTMLElement>('[data-import-cleanup]')
+            : main.current?.querySelector<HTMLElement>(`[data-vndb-stage="${focusRequest.stage}"]`);
+    target?.focus({ preventScroll: focusRequest.kind !== 'notice' });
     setFocusRequest(null);
   }, [focusRequest]);
 
   async function act(
     run: (current: VndbJourney) => Promise<VndbJourneySnapshot> | VndbJourneySnapshot,
-    focus?: 'stage' | 'window',
+    focus?: 'stage' | 'window' | 'notice',
   ) {
     if (!journey.current) return;
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -174,7 +176,7 @@ function VndbImportSession({
     setSnap(next);
     if (next.page && next.reviewCurrent && !next.busy)
       onAddressChange?.({ uploadId: next.page.uploadId, offset: next.offset });
-    if (focus) setFocusRequest({ kind: focus, stage: next.stage, trigger });
+    if (focus && (focus !== 'notice' || next.notice)) setFocusRequest({ kind: focus, stage: next.stage, trigger });
   }
 
   function downloadResults(rows: readonly VndbResultRow[]): boolean {
@@ -224,7 +226,7 @@ function VndbImportSession({
             recovery: (
               <>
                 {notice ? (
-                  <p role="status" aria-live="polite">
+                  <p role="status" aria-live="polite" tabIndex={-1} data-import-notice className="scroll-mt-24">
                     {notice}
                   </p>
                 ) : null}
@@ -357,7 +359,7 @@ function VndbImportSession({
           <VndbReviewPage
             snap={snap}
             busy={snap.busy || locked}
-            onReview={(body) => void act((current) => current.review(body))}
+            onReview={(body) => void act((current) => current.review(body), 'notice')}
             onNext={() => void act((current) => current.loadPage(snap.page?.next ?? 0), 'window')}
             onPrevious={() => void act((current) => current.loadPage(Math.max(0, snap.offset - 8)), 'window')}
             onRefresh={() => void act((current) => current.loadPage(snap.offset), 'window')}
