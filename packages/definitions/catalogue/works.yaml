@@ -267,7 +267,17 @@ slots:
   about:
     slot_uri: schema:about
     description: The creative work this quotation cites. A substring match never creates this relationship.
-    range: CreativeWork
+    any_of:
+      - range: CreativeWork
+      - range: Recipe
+      - range: SoftwareApplication
+      - range: SoftwareRelease
+      - range: AIModelFamily
+      - range: AIModel
+      - range: AIModelRelease
+      - range: VideoGameRelease
+      - range: MusicEvent
+      - range: GameElement
     multivalued: true
     annotations:
       datatype: wikibase-item

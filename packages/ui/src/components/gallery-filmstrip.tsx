@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronLeft, ChevronRight, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Film, Image, Play } from 'lucide-react';
 import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { MediaButton } from './media-viewer';
 import { ScrollArea, ScrollBar } from '../shadcn/scroll-area';
@@ -98,13 +98,21 @@ export function GalleryFilmstrip({
               ref={item === entry ? activeRef : null}
               className="group/thumbnail relative opacity-100 aspect-video h-auto w-[clamp(5.5rem,17vw,9rem)] shrink-0 overflow-hidden rounded-md border-0 p-0 ring-1 ring-inset ring-border aria-pressed:outline-2 aria-pressed:outline-solid aria-pressed:-outline-offset-2 aria-pressed:outline-primary focus-visible:ring-inset [&_img]:size-full [&_img]:object-cover"
             >
-              {item.kind === 'video' ? (
+              {item.kind === 'work' ? (
+                <span className="grid size-full place-items-center text-foreground">
+                  {item.medium === 'video' ? (
+                    <Film aria-hidden className="size-5" />
+                  ) : (
+                    <Image aria-hidden className="size-5" />
+                  )}
+                </span>
+              ) : item.kind === 'video' ? (
                 <span className="grid size-full place-items-center text-foreground">
                   <Play aria-hidden="true" className="size-5 fill-current" />
                 </span>
               ) : (
                 <>
-                  {renderThumbnail?.(item)}
+                  {item.kind === 'image' && renderThumbnail?.(item)}
                   <span aria-hidden="true" className="absolute text-xs group-has-[img]/thumbnail:hidden">
                     {number + 1}
                   </span>

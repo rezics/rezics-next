@@ -22,7 +22,7 @@ properties:
   rezics:editorialNote: '編集者注'
   schema:citation: '引用作品'
   schema:pagination: '引用ページ'
-  rezics:chapterLocator: '章・節'
+  rezics:chapterLocator: "出典箇所"
   rezics:timecode: 'タイムコード'
   wdt:P813: '閲覧日'
   wdt:P1065: 'アーカイブ URL'
@@ -193,7 +193,7 @@ propertyDescriptions:
   rezics:storyArc: 'この作品に属する物語の区間。修飾子で順序と最初・最後のエピソード番号や章番号を示します。'
   rezics:firstPart: '区間の最初のエピソード番号または章番号。作品の番号表記をそのまま使います。'
   rezics:lastPart: '区間の最後のエピソード番号または章番号。作品の番号表記をそのまま使います。'
-  wdt:P518: 'この出演やクレジットが対象とする物語の区間。'
+  wdt:P518: "この記述が該当する部分や版。"
   schema:url: 'この対象を識別するURL。'
   schema:name: '出典の題名や名前を言語付きテキストとして提案する文。表示ラベルへ自動で採用されるものではありません。'
   schema:sameAs: '別のデータセットで同じ実体を表す正規URI。単に関連するページとは区別します。'

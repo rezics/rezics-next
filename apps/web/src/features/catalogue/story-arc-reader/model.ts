@@ -82,8 +82,8 @@ export function arcStreams(release: Definitions, type: string, locale: string, a
       )
         return [];
       if (relation.group !== 'membership' && relation.group !== 'order') return [];
-      // This property is a qualifier naming an arc, not a member-work stream.
-      if (property === 'wdt:P518') return [];
+      // P518 scopes an appearance. Direct parts have their own ordered catalogue reader.
+      if (property === 'wdt:P518' || property === 'rezics:arcPart') return [];
       const inverse =
         type === storyArcType &&
         field.targets?.some((target) => types.has(target)) &&

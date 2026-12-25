@@ -72,18 +72,23 @@ test('a recommended article and its archived source must both be navigable web a
   ]);
 });
 
-test('the catalogue admits external Gallery videos on the supported Subject types', () => {
+test('the gallery names a work even without delivery and only the video owns watch addresses', () => {
+  const id = '0193d000-0000-7000-8000-000000000911';
+  const url = 'https://youtu.be/M7lc1UVf-VE';
+  const watch = 'rezics:watchUrl';
   for (const type of ['schema:VideoGame', 'schema:Movie', 'schema:SoftwareApplication']) {
-    expect(checkSubjectInput(input(type, video, 'https://youtu.be/M7lc1UVf-VE'), bundledRelease).violations).toEqual(
-      [],
-    );
+    for (const property of [video, 'rezics:galleryArtwork']) {
+      expect(checkSubjectInput(input(type, property, id), bundledRelease).violations).toEqual([]);
+      expect(checkSubjectInput(input(type, property, url), bundledRelease).violations.length).toBeGreaterThan(0);
+    }
   }
-  for (const url of ['http://video.example/v', 'https://reader:key@video.example/v']) {
-    expect(checkSubjectInput(input('schema:VideoGame', video, url), bundledRelease).violations).toContainEqual({
-      pointer: '/statements/rezics:galleryVideo/0/value/content',
-      code: 'invalid_format',
-    });
-    expect(checkStatementInput(value(video, url), bundledRelease).violations).toContainEqual({
+  expect(checkSubjectInput(input('rezics:VideoWork', watch, url), bundledRelease).violations).toEqual([]);
+  for (const invalid of [
+    'http://video.example/v',
+    'https://reader:key@video.example/v',
+    'https://video.example:8888/v',
+  ]) {
+    expect(checkStatementInput(value(watch, invalid), bundledRelease).violations).toContainEqual({
       pointer: '/statement/value/content',
       code: 'invalid_format',
     });

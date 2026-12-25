@@ -1,7 +1,7 @@
 id: https://rezics.com/catalogue/gallery
 name: gallery
 version: 1.0.0
-description: Images and externally hosted video explicitly selected for a Subject gallery.
+description: Images and independently identified works selected for a Subject gallery.
 prefixes:
   linkml: https://w3id.org/linkml/
   rezics: https://rezics.com/vocab/
@@ -19,12 +19,17 @@ slots:
       qualifiers: galleryImagePurpose galleryCaption position spoilerLevel
   galleryVideo:
     slot_uri: rezics:galleryVideo
-    description: The public watch URL for a video intentionally included in this Subject's gallery.
-    range: uri
+    description: An identified video included in this gallery, whether or not playback is available.
+    range: VideoWork
     multivalued: true
     annotations:
-      datatype: url
-      qualifiers: galleryVideoPurpose galleryCaption galleryCredit position spoilerLevel
+      datatype: wikibase-item
+      qualifiers: galleryVideoPurpose galleryCaption galleryCredit position listingPart spoilerLevel
+      relation_group: membership
+      inverse: rezics:videoInGallery
+      relation_order: position
+      relation_slot_key: wdt:P642
+      acyclic: true
   galleryImagePurpose:
     slot_uri: rezics:galleryImagePurpose
     description: The purpose of an image in a gallery.
@@ -34,7 +39,7 @@ slots:
   galleryVideoPurpose:
     slot_uri: rezics:galleryVideoPurpose
     description: The purpose of a video in a gallery.
-    pattern: '^trailer$'
+    pattern: '^(trailer|mv|opening|ending|promo|clip)$'
     annotations:
       datatype: string
   galleryCaption:
@@ -45,6 +50,6 @@ slots:
       datatype: monolingualtext
   galleryCredit:
     slot_uri: rezics:galleryCredit
-    description: The attribution supplied for the external video. The statement references retain the evidence for attribution.
+    description: The attribution supplied for the video. The statement references retain the evidence for attribution.
     annotations:
       datatype: string

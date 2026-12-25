@@ -19,9 +19,9 @@ properties:
 inverseProperties:
   bf:hasPart: 'Veröffentlichungen mit diesem Werk'
   marcrel:fds: 'Filmveröffentlichungen'
-  schema:isPartOf: 'Episoden'
+  schema:isPartOf: "Staffeln und Folgen"
   wdt:P449: 'Erstausstrahlungen'
-  schema:associatedMedia: 'Veröffentlichungen mit dieser Datei'
+  schema:associatedMedia: "Werke und Ausgaben mit dieser Datei"
   schema:encodesCreativeWork: 'Dateien mit dieser Episode'
 typeDescriptions:
   rezics:AnimeRelease: 'Eine eigenständig identifizierte Veröffentlichung oder Vertriebsversion von Anime-Inhalten. Getrennt von Werk, Folge, Wiedergabedatei und persönlichem Exemplar; Sprachen und Formate allein erzeugen keine weiteren Veröffentlichungen.'
@@ -129,9 +129,9 @@ propertyDescriptions:
   schema:copyrightNotice: 'Der Urheberrechtshinweis aus der Quelle; er begründet keine Lizenz zur Weiterverwendung.'
   schema:duration: 'Die angegebene Laufzeit als nichtnegative ganzzahlige Menge in Sekunden (wd:Q11574), etwa 1440 für 24 Minuten.'
   schema:episodeNumber: 'Die Folgennummer aus der Quelle als Text, auch 0, Specials oder Bruchzahlen; getrennt von der Folgenkennung.'
-  schema:isPartOf: 'Die Fernsehserie oder Staffel, zu der diese Folge gehört.'
+  schema:isPartOf: "Serie oder Staffel, zu der dieser Teil gehört."
   schema:numberOfEpisodes: 'Die Folgenzahl dieses Werks oder dieser Staffel als nichtnegative, einheitenlose ganzzahlige Menge.'
   wdt:P449: 'Die von der Quelle als ursprünglicher Sender bezeichnete Organisation, nicht jeder spätere Vertrieb.'
 
-  schema:associatedMedia: 'Eine Katalogdatei, die dieser identifizierten Anime-Veröffentlichung zugeordnet ist; die Verknüpfung macht die Datei nicht zur Veröffentlichung.'
+  schema:associatedMedia: "Katalogdatei dieses Werks oder dieser Ausgabe."
   schema:encodesCreativeWork: 'Die Episode, die diese genaue Katalogdatei enthält; die Beziehung belegt weder Besitz noch einen Gesehen-Status.'

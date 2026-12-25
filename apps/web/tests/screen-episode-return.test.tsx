@@ -249,6 +249,7 @@ test('series, season and episode return to the admitted membership and original 
     expect(returnAddress.searchParams.get('realm')).toBe(contextId);
     expect(returnAddress.searchParams.get('screenCursor')).toBe('season-window-two');
     expect(returnAddress.searchParams.get('screenSelection')).toBe(episodeMembership);
+    expect(returnAddress.searchParams.get('via')).toBe(seasonAddress.searchParams.get('via'));
     expect(returnAddress.hash).toBe(`#screen-episode-entry-${episodeMembership}`);
     await clickText(host, m.screen_episode_reader_return({}, { locale: 'en' }), window);
     expect(new URL(app.current(), window.location.origin).pathname).toBe(`/en/subjects/${seasonId}/season-one`);

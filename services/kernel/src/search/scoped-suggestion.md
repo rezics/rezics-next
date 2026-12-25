@@ -10,8 +10,8 @@ An exact positive [Book, Series or Edition predicate](request.ts) uses the publi
 explicit filter and the ordinary unfiltered prefix require Search admission. A picker without a filter
 can instead ask for `picker=subject` or `picker=work`. Kernel checks the same viewer's Search grant before
 reading candidates. On a closed decision, both pickers select only the three public catalogue Types.
-With Search access the Subject picker uses the ordinary prefix and the work picker selects the concrete
-creative works of the current release. A picker and an authored filter cannot be combined. All paths keep
+With Search access the Subject picker uses the ordinary prefix and the work picker selects the current
+release's concrete quotation sources through `schema:about`, including inherited work parts. A picker and an authored filter cannot be combined. All paths keep
 the original actor, Subject authorization, deadlines and native refusal or preparation outcomes.
 
 The cookie-backed `GET /api/search/suggestions` BFF carries the picker or `filter` and repeated `language` values, prepares the

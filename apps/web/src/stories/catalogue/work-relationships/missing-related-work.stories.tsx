@@ -20,16 +20,22 @@ import { catalogueIntakeFixture } from '../changes-and-corrections/catalogue-cre
 const source = { id: '01939240-28a1-7c61-870c-f64ca28d03f2', label: 'North Quay · Winter colours' };
 const live = () => true;
 
-function MissingWorkExample({ refused = false, part }: { refused?: boolean; part?: 'chapter' | 'track' }) {
-  const property = part === 'chapter' ? 'rezics:chapter' : part === 'track' ? 'schema:track' : 'rezics:variantOf';
-  const title =
-    part === 'chapter' ? 'The Night Train · Illustrated edition' : part === 'track' ? 'Harbour sessions' : source.label;
+const examples = {
+  variant: { property: 'rezics:variantOf', title: source.label, type: 'rezics:CreativeAsset' },
+  scene: { property: 'rezics:scene', title: 'The Last Crossing', type: 'schema:Movie' },
+  chapter: { property: 'rezics:chapter', title: 'The Night Train · Illustrated edition', type: 'bf:Instance' },
+  track: { property: 'schema:track', title: 'Harbour sessions', type: 'schema:MusicAlbum' },
+  bundle: { property: 'rezics:includedWork', title: 'Harbour lights · Complete collection', type: 'rezics:GameBundle' },
+} as const;
+
+function MissingWorkExample({ refused = false, part }: { refused?: boolean; part?: keyof typeof examples }) {
+  const { property, title, type } = examples[part ?? 'variant'];
   const locale = getLocale();
   const { creation, relations } = useMemo(() => {
     const read = structuredClone(recorded) as unknown as SubjectRead;
     Object.assign(read.subject, {
       id: source.id,
-      type: part === 'chapter' ? 'bf:Instance' : part === 'track' ? 'schema:MusicAlbum' : 'rezics:CreativeAsset',
+      type,
       release: definitions.digest,
       labels: { en: title },
       statements: {},
@@ -38,7 +44,7 @@ function MissingWorkExample({ refused = false, part }: { refused?: boolean; part
     const relations = relationFixture('empty', locale, read);
     relations.setActions(['subject.propose']);
     return { creation: catalogueIntakeFixture('ready', locale, false, refused ? 'gate' : undefined), relations };
-  }, [locale, refused, part, title]);
+  }, [locale, refused, type, title]);
   const [token, setToken] = useState<string>();
   const [returned, setReturned] = useState<RelatedWorkHandoff>();
   const path = subjectViewHref({ id: source.id, label: title }, locale, 'relation-edit');
@@ -121,7 +127,7 @@ async function startVariant(canvasElement: HTMLElement) {
 
 async function createAndReturn(
   page: ReturnType<typeof within>,
-  identity: 'rezics:CreativeAsset' | 'schema:Chapter' | 'schema:MusicComposition',
+  identity: 'rezics:CreativeAsset' | 'rezics:Scene' | 'schema:Chapter' | 'schema:MusicComposition',
 ) {
   const type = pickText(definitions.release.types[identity].labels, getLocale()).text;
   await userEvent.click(await page.findByRole('button', { name: type }));
@@ -201,6 +207,25 @@ function addPart(part: 'chapter' | 'track'): StoryObj<typeof meta> {
 
 export const AddPrintChapter = addPart('chapter');
 export const AddTrackWithoutAudio = addPart('track');
+
+export const Bundle: StoryObj<typeof meta> = { args: { part: 'bundle' } };
+export const Scene: StoryObj<typeof meta> = { args: { part: 'scene' } };
+export const AddSceneWithoutVideo: StoryObj<typeof meta> = {
+  args: { part: 'scene' },
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await userEvent.type(await page.findByRole('textbox', { name: m.catalogue_part_position() }), '7');
+    await userEvent.click(page.getByRole('checkbox', { name: m.work_parts_cite() }));
+    const locator = page.getByRole('textbox', { name: m.work_parts_locator() });
+    await userEvent.clear(locator);
+    await userEvent.type(locator, 'Festival cut · 28:15');
+    await userEvent.click(page.getByRole('button', { name: m.catalogue_part_create() }));
+    const question = await createAndReturn(page, 'rezics:Scene');
+    await expect(question).toHaveTextContent('Festival cut · 28:15');
+    await submitProposal(page, question);
+  },
+};
 
 export const RefusedCreation: StoryObj<typeof meta> = {
   args: { refused: true },

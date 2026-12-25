@@ -30,6 +30,7 @@ classes:
       - datePublished
       - galleryImage
       - galleryVideo
+      - galleryArtwork
       - licenseName
       - license
       - acquireLicensePage
@@ -187,6 +188,7 @@ classes:
       - abstract
       - galleryImage
       - galleryVideo
+      - galleryArtwork
     annotations:
       list_presentation:
         imageAspect: portrait

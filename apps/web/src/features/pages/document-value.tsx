@@ -1,7 +1,7 @@
 import { useSynopsisFootnotes } from './synopsis-footnotes';
 import { checkDocument, type DocumentSnapshot } from '@rezics/document';
 import { ReadingDisclosureScope } from '@rezics/ui/cover';
-import { useContext } from 'react';
+import { useContext, type ReactNode } from 'react';
 import { DocumentBody } from '../../document-body';
 import type { ValueLabels } from './values';
 
@@ -16,6 +16,7 @@ export function DocumentValue({
   locale,
   labels,
   footerNotes,
+  renderTextBlockEnd,
   fullWidth = false,
 }: {
   document: DocumentSnapshot;
@@ -24,6 +25,7 @@ export function DocumentValue({
   locale?: string;
   labels: ValueLabels;
   footerNotes?: boolean;
+  renderTextBlockEnd?: (blockId: string) => ReactNode;
   fullWidth?: boolean;
 }) {
   const navigation = useSynopsisFootnotes(locale ?? 'en');
@@ -34,6 +36,7 @@ export function DocumentValue({
         key={disclosure}
         className={fullWidth ? 'max-w-none' : ''}
         document={document}
+        {...(renderTextBlockEnd ? { renderTextBlockEnd } : {})}
         {...(footerNotes ? { footnoteNavigation: navigation } : {})}
         {...(locale === undefined ? {} : { locale })}
         labels={{ revealSpoiler: labels.documentSpoiler }}

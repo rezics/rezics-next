@@ -60,7 +60,7 @@ import { linkClass, linkColor, isRecord, PlainLink, type PageLink } from './shar
 import { SubjectPage } from './subject';
 import { DetailContext } from './subject-encyclopedia';
 import type { ViewNavigation } from './view-tabs';
-import { typeExtends } from './type-inheritance';
+import { typeExtends } from '@rezics/definitions/contract';
 import { isSeriesReturn } from '../catalogue/literary-reader/navigation';
 import { literaryGrain } from '../catalogue/literary-reader/model';
 import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';

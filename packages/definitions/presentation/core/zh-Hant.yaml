@@ -22,7 +22,7 @@ properties:
   rezics:editorialNote: '編者註'
   schema:citation: '引用作品'
   schema:pagination: '引用頁碼'
-  rezics:chapterLocator: '章節'
+  rezics:chapterLocator: "出處位置"
   rezics:timecode: '時間碼'
   wdt:P813: '查閱日期'
   wdt:P1065: '存檔網址'
@@ -193,7 +193,7 @@ propertyDescriptions:
   rezics:storyArc: '此作品所包含的故事篇章，以限定詞記錄順序及起訖集數或章節編號。'
   rezics:firstPart: '篇章第一集或第一章的編號，沿用作品自身的編號方式。'
   rezics:lastPart: '篇章最後一集或最後一章的編號，沿用作品自身的編號方式。'
-  wdt:P518: '這次角色登場或署名實際適用的故事篇章。'
+  wdt:P518: "此陳述適用的確切部分或版本。"
   schema:url: '用來識別此對象的 URL。'
   schema:name: '將來源中的標題或名稱以帶語言文字提出的陳述，不會自動採用為顯示標籤。'
   schema:sameAs: '同一實體在其他資料集中的標準 URI；僅有關聯的頁面並非精確對應。'

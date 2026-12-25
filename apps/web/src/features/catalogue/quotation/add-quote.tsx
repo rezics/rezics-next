@@ -29,7 +29,7 @@ type Entry = {
   onPublished?: () => void;
   title: string;
   subjectType?: string | undefined;
-} & ({ id: string; selection?: never } | { id?: never; selection: () => QuoteDraft | null });
+} & ({ id: string; selection?: () => QuoteDraft | null } | { id?: never; selection: () => QuoteDraft | null });
 
 export const AddQuote = candidateSession(function AddQuote(props: Entry) {
   const reader = useCatalogueLifetime('quote-create');
@@ -61,9 +61,19 @@ export type QuoteTransport = {
 };
 
 function editionTargets(type?: string) {
+  if (type === 'schema:SoftwareApplication' || type === 'rezics:SoftwareRelease') return ['rezics:SoftwareRelease'];
+  if (type === 'rezics:AIModel' || type === 'rezics:AIModelRelease') return ['rezics:AIModelRelease'];
+  if (type === 'rezics:CreativeAsset' || type === 'rezics:AssetVersion') return ['rezics:AssetVersion'];
+  if (type === 'schema:ComicSeries' || type === 'schema:PublicationVolume') return ['schema:PublicationVolume'];
+  if (type === 'schema:Chapter')
+    return ['bf:Instance', 'schema:PublicationVolume', 'rezics:DocumentWork', 'wd:Q20631656'];
+  if (type === 'schema:VideoGame' || type === 'wd:Q689445' || type === 'wd:Q209163' || type?.startsWith('rezics:Game'))
+    return ['wd:Q20631656', 'rezics:GameEdition'];
+  if (type === 'rezics:Scene') return ['rezics:AnimeRelease', 'rezics:VideoWork'];
+  if (type === 'rezics:Performance' || type === 'schema:MusicEvent')
+    return ['schema:MusicRecording', 'rezics:VideoWork'];
   if (type?.startsWith('schema:Music')) return ['schema:MusicRelease'];
-  if (type === 'schema:Book' || type === 'schema:BookSeries' || type === 'schema:Chapter' || type === 'bf:Instance')
-    return ['bf:Instance'];
+  if (type === 'schema:Book' || type === 'schema:BookSeries' || type === 'bf:Instance') return ['bf:Instance'];
   if (type === 'rezics:Package' || type === 'rezics:PackageRelease') return ['rezics:PackageRelease'];
   if (
     type === 'rezics:AnimeRelease' ||
@@ -185,7 +195,8 @@ export function QuoteAction(props: Entry & QuoteTransport) {
           id: result.id,
           label: result.reader.identity.label,
           locale,
-          returnTo: subjectHref({ id: work.id, label: work.title }, locale).href,
+          returnTo:
+            props.id && props.selection ? props.returnTo : subjectHref({ id: work.id, label: work.title }, locale).href,
         })
       : null;
   return (

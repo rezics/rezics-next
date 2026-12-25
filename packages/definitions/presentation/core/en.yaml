@@ -22,7 +22,7 @@ properties:
   rezics:editorialNote: 'Editorial note'
   schema:citation: 'Cites'
   schema:pagination: 'Pages'
-  rezics:chapterLocator: 'Chapter or section'
+  rezics:chapterLocator: "Source location"
   rezics:timecode: 'Timecode'
   wdt:P813: 'Accessed'
   wdt:P1065: 'Archive URL'
@@ -197,7 +197,7 @@ propertyDescriptions:
   rezics:storyArc: 'A story arc belonging to this work; qualifiers give its order and first and last episode or chapter numbers.'
   rezics:firstPart: 'The first episode or chapter number in the arc, written as the work numbers it.'
   rezics:lastPart: 'The last episode or chapter number in the arc, written as the work numbers it.'
-  wdt:P518: 'The story arc to which this particular appearance or credit applies.'
+  wdt:P518: "The exact part or edition this statement applies to."
   schema:url: 'A URL identifying this subject, rather than a description of an unrelated subject.'
   schema:name: 'A source title or name as language-tagged text proposed in a statement; it does not automatically become the display label.'
   schema:sameAs: 'The canonical URI for this same entity in another dataset; a related page is not an exact match.'

@@ -22,7 +22,7 @@ properties:
   rezics:editorialNote: '编者注'
   schema:citation: '引用作品'
   schema:pagination: '引用页码'
-  rezics:chapterLocator: '章节'
+  rezics:chapterLocator: "出处位置"
   rezics:timecode: '时间码'
   wdt:P813: '查阅日期'
   wdt:P1065: '存档网址'
@@ -57,7 +57,7 @@ properties:
   schema:birthDate: '出生日期'
   schema:deathDate: '死亡日期'
   schema:author: '作者'
-  schema:position: '系列序号'
+  schema:position: 顺序
   schema:datePublished: '出版日期'
   schema:version: '版本'
   schema:dateModified: '最后更新'
@@ -204,7 +204,7 @@ propertyDescriptions:
   rezics:storyArc: '属于此作品的故事篇章，用限定词记录顺序及首尾集数或章节编号。'
   rezics:firstPart: '篇章的首集或首章编号，保留作品自身的编号写法。'
   rezics:lastPart: '篇章的末集或末章编号，保留作品自身的编号写法。'
-  wdt:P518: '此次角色登场或署名实际适用的故事篇章。'
+  wdt:P518: "此陈述适用的具体部分或版本。"
   schema:url: '用于识别此对象的 URL。'
   schema:name: '将来源中的标题或名称作为带语言文本提出的陈述，不会自动成为显示标签。'
   schema:sameAs: '此同一实体在其他数据集中的规范 URI；仅相关的页面不属于精确匹配。'

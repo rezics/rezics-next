@@ -247,6 +247,7 @@ export const filmStills = [
   'Morning at the end of the route',
 ].map((title, index) => ({ id: animeId(75 + index), title }));
 export const filmClips = Array.from({ length: 6 }, (_, index) => ({
+  id: animeId(9800 + index),
   title: `External sample clip ${index + 1}`,
   href: `https://developer.mozilla.org/shared-assets/videos/flower.mp4#t=${index / 2},${index / 2 + 1}`,
 }));
@@ -282,10 +283,10 @@ const special = subject(animeSpecial.id, 'schema:Movie', animeSpecial.label, [
       snak('rezics:galleryCaption', { language: 'en', text: title }),
     ]),
   ),
-  ...filmClips.map(({ href, title }, index) =>
-    animeStatement('rezics:galleryVideo', href, [
+  ...filmClips.map(({ id, title }, index) =>
+    animeStatement('rezics:galleryVideo', id, [
       ...position(String(index + 1)),
-      snak('rezics:galleryVideoPurpose', 'trailer'),
+      snak('rezics:galleryVideoPurpose', 'clip'),
       snak('rezics:galleryCaption', { language: 'en', text: title }),
       snak('rezics:galleryCredit', 'MDN video example · placeholder footage'),
     ]),
@@ -324,6 +325,9 @@ const concepts = [
   subject(animeId(25), 'skos:Concept', 'Live-action prologue'),
 ];
 export const animeSubjects = [
+  ...filmClips.map(({ id, title, href }) =>
+    subject(id, 'rezics:VideoWork', title, [animeStatement('rezics:watchUrl', href)]),
+  ),
   series,
   ...animeSeasons,
   ...animeEpisodes,

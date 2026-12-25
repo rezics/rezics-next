@@ -1,7 +1,8 @@
+import { workLinkProperty } from './work-lists';
 import type { RelationDraft, RelationSlot } from '../../subject/relation-candidates';
 import { candidateContext } from '../../subject/candidates';
 
-/** Only ordered catalogue parts share the work creator among membership relations. */
+/** Only membership relations with a catalogue creation journey enter this handoff. */
 export const relatedWorkRelationGroups = ['derivation', 'world', 'association', 'order'] as const;
 export type RelatedWorkRelationGroup = (typeof relatedWorkRelationGroups)[number] | 'membership';
 
@@ -34,7 +35,7 @@ const typeId = /^[A-Za-z][A-Za-z0-9+.-]*:[^\s]{1,256}$/;
 const handoffLifetime = 30 * 60 * 1000;
 
 export function isRelatedWorkGroup(group: string, property?: string): group is RelatedWorkRelationGroup {
-  if (group === 'membership') return property === 'schema:track' || property === 'rezics:chapter';
+  if (group === 'membership') return !!property && workLinkProperty(property);
   return (relatedWorkRelationGroups as readonly string[]).includes(group);
 }
 
@@ -71,9 +72,19 @@ function validSnak(value: unknown): boolean {
 }
 
 function validQualifier(value: unknown, relation: string) {
-  if (relation !== 'schema:citation' && relation !== 'rezics:furtherReading') return validSnak(value);
+  if (relation !== 'schema:citation' && relation !== 'rezics:furtherReading' && !workLinkProperty(relation))
+    return validSnak(value);
   const item = record(value);
   const property = record(item?.property);
+  if (property?.id === 'rezics:galleryCaption') {
+    const caption = record(record(item?.value)?.content);
+    return (
+      property.data_type === 'monolingualtext' &&
+      typeof caption?.language === 'string' &&
+      typeof caption.text === 'string' &&
+      Object.keys(caption).length === 2
+    );
+  }
   if (property?.id !== 'rezics:spoilerLevel') return validSnak(value);
   const body = record(item?.value);
   const amount = record(body?.content);

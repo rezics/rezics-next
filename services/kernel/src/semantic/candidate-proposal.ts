@@ -63,8 +63,9 @@ function validatedStatement(
     raw,
     subjectErrors.length ? undefined : release.release,
     allowContent
-      ? {}
+      ? { holderType: type }
       : {
+          holderType: type,
           rejectContent: authoredDocuments
             ? (definition, primary) => rejectContent(definition) && !(primary && selectedImage)
             : rejectBulkContent,

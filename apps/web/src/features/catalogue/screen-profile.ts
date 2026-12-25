@@ -126,7 +126,11 @@ export async function readScreenProfile(client: KernelClient, address: ScreenAdd
           })
         : undefined,
       client.definitions.active.get(),
-      seriesId ? client.subjects({ id: seriesId }).get() : undefined,
+      seriesId
+        ? client
+            .subjects({ id: seriesId })
+            .get({ query: { context }, fetch: { cache: 'no-store', redirect: 'manual' } })
+        : undefined,
     ]);
     if (subject && [403, 404, 308].includes(subject.status)) return { ok: false, reason: 'concealed' };
     if (active.status !== 200 || !active.data || (id && (subject?.status !== 200 || subject.data?.subject.id !== id)))
@@ -145,7 +149,11 @@ export async function readScreenProfile(client: KernelClient, address: ScreenAdd
     let suggested: SubjectRead | null = null;
     if (seriesId) {
       if (!series || [403, 404].includes(series.status)) seriesIssue = 'concealed';
-      else if (series.status === 308 || (series.data && series.data.subject.id !== seriesId)) seriesIssue = 'invalid';
+      else if (
+        series.status === 308 ||
+        (series.data && (series.data.subject.id !== seriesId || series.data.subject.context !== context))
+      )
+        seriesIssue = 'invalid';
       else if (series.status !== 200 || !series.data) seriesIssue = 'unavailable';
       else {
         suggested = series.data;

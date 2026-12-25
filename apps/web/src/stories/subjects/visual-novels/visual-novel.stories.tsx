@@ -1,51 +1,27 @@
+import accounts from '../../../kernel/recorded/accounts.json';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
-import {
-  gameDirector,
-  gameSubjectMap,
-  gameSummary,
-  letterReleases,
-  visualNovel,
-} from '../../../kernel/fixtures/game-showcase';
+import { gameDirector, gameSummary, letterReleases, visualNovel } from '../../../kernel/fixtures/game-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { selectSharedOption } from '../../support/shared-select-interaction';
 import { PageStory } from '../../page';
 
-// Open the same disclosed address in another fixture-backed renderer, leaving filters and spoiler choices mounted.
-function exactSubject(url: URL) {
-  const [, locale, resource, id] = url.pathname.split('/');
-  if (locale !== getLocale() || resource !== 'subjects' || !id || !gameSubjectMap.has(id)) return;
-  const preview = new URL('iframe.html', window.location.href);
-  preview.searchParams.set('viewMode', 'story');
-  preview.searchParams.set('id', 'pages-library-visual-novel-detail--exact');
-  preview.searchParams.set('globals', 'locale:' + locale);
-  preview.searchParams.set('subject', url.pathname + url.search);
-  return preview;
-}
-
 function VisualNovelWork({ entry = 'work' }: { entry?: 'work' | 'exact' }) {
   const locale = getLocale();
   const prepare = useMemo(() => () => prepareGameShowcase('rich', 'show'), []);
-  const selected = new URLSearchParams(window.location.search).get('subject');
   const id = entry === 'exact' ? letterReleases[2]!.id : visualNovel.id;
   const start = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale).href;
-  const path =
-    entry === 'exact' &&
-    selected?.startsWith('/' + locale + '/subjects/') &&
-    gameSubjectMap.has(selected.split('/')[3] ?? '')
-      ? selected
-      : start;
   return (
     <PageStory
       key={locale}
       visitor="Signed In"
+      accountId={accounts.accounts[0]!.id}
       credentialMode="session"
-      previewNewTabs={exactSubject}
-      path={path}
+      path={start}
       prepareFixture={prepare}
       audienceFixture="game"
       ratingsFixture="subject-ratings-empty"
@@ -62,7 +38,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The Ferryman’s Letters has two Windows releases. Find the one with Traditional Chinese, then close its tab and check which characters appear with minor spoilers. The catalogue links to a download from Contents. All records are fictional.',
+          'The Ferryman’s Letters has two Windows releases. Find the one with Traditional Chinese, then return to the work and check which characters appear with minor spoilers. The catalogue links to a download from Contents. All records are fictional.',
       },
     },
   },
@@ -122,11 +98,14 @@ export const Characters: Story = {
     const roster = await page.findByRole('group', { name: m.settings_spoiler_legend() }, { timeout: 15000 });
     const captain = page.getByRole('link', { name: /Tariq, the ferry captain/ }).closest('article')!;
     const voice = within(captain).getByRole('link', { name: /Mei Lin|林美/ });
-    await expect(voice).toHaveAttribute('target', '_blank');
-    await expect(voice).toHaveAttribute('href', expect.stringContaining(encodeURIComponent('/characters')));
+    await expect(voice).not.toHaveAttribute('target');
+    await expect(voice).toHaveAttribute(
+      'href',
+      expect.stringContaining(encodeURIComponent('/characters#vn-character-')),
+    );
     await expect(page.queryByText(/Jun, keeper/)).toBeNull();
     await userEvent.click(within(roster).getByText(m.settings_spoiler_1_title()));
-    await expect(page.getByRole('link', { name: /Jun, keeper/ })).toHaveAttribute('target', '_blank');
+    await expect(page.getByRole('link', { name: /Jun, keeper/ })).not.toHaveAttribute('target');
     await expect(page.queryByText(/Nell, the letter writer/)).toBeNull();
   },
 };

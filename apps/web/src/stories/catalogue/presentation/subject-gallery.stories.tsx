@@ -10,10 +10,14 @@ import type { Subject } from '../../../subject/read-contract';
 const imageProperty = 'rezics:galleryImage';
 const videoProperty = 'rezics:galleryVideo';
 const type = 'schema:VideoGame';
+const selectedVideo = '0192f3a0-6c1e-7b2a-9d4e-000000000004';
 const selectedImage = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
 const definitions = {
   types: { [type]: { properties: [imageProperty, videoProperty] } },
-  properties: { [imageProperty]: { datatype: 'media' }, [videoProperty]: { datatype: 'url' } },
+  properties: {
+    [imageProperty]: { datatype: 'media' },
+    [videoProperty]: { datatype: 'wikibase-item', targets: ['rezics:VideoWork'] },
+  },
 } as unknown as Pick<Release, 'types' | 'properties'>;
 const messages: SubjectGalleryMessages = {
   label: 'Gallery',
@@ -56,11 +60,11 @@ const screenshot: Stmt = {
 const trailer: Stmt = {
   id: 'gallery-external',
   rank: 'normal',
-  ...value(videoProperty, 'url', 'https://www.youtube.com/watch?v=M7lc1UVf-VE'),
+  ...value(videoProperty, 'wikibase-item', selectedVideo),
   qualifiers: [
     value('rezics:galleryVideoPurpose', 'string', 'trailer'),
-    value('rezics:galleryCaption', 'monolingualtext', { language: 'en', text: 'Sample external video' }),
-    value('rezics:galleryCredit', 'string', 'Google for Developers'),
+    value('rezics:galleryCaption', 'monolingualtext', { language: 'en', text: 'Launch trailer' }),
+    value('rezics:galleryCredit', 'string', 'The Observatory collective'),
   ],
   references: [],
 };
@@ -93,6 +97,10 @@ function Example({ sparse = false }: { sparse?: boolean }) {
     <ArtworkReaderContext.Provider
       value={{
         incarnation: 1,
+        readMember: async () => ({
+          kind: 'video',
+          choices: [{ statement: 'source', source: { provider: 'youtube', id: 'M7lc1UVf-VE' } }],
+        }),
         read: async (id) => {
           if (id === selectedImage && attempts.current++ === 1)
             await new Promise<void>((settle) => setPending(() => settle));
@@ -104,6 +112,9 @@ function Example({ sparse = false }: { sparse?: boolean }) {
         <h1 className="text-xl font-semibold">Observatory Signal</h1>
         <SubjectGallery
           subject={subject}
+          related={{
+            [selectedVideo]: { type: 'rezics:VideoWork', labels: { en: 'Observatory Signal · A light above the sea' } },
+          }}
           definitions={definitions}
           reader={{ spoilerLevel: 0, suitability: 'show' }}
           locale="en"
@@ -143,8 +154,8 @@ export const InaccessibleImageAndVideo: Story = {
     await expect(canvas.getByRole('button', { name: 'Complete the simulated image read' })).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Next media' }));
     await userEvent.click(canvas.getByRole('button', { name: 'Complete the simulated image read' }));
-    await expect(canvas.getByRole('heading', { name: 'Sample external video' })).toBeVisible();
-    await expect(canvas.getByText('Google for Developers')).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: 'Launch trailer' })).toBeVisible();
+    await expect(canvas.getByText('The Observatory collective')).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
     await expect(canvasElement.querySelector('picture')).toBeNull();
   },

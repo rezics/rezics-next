@@ -253,17 +253,26 @@ export function visualNovelCharacterRows(
   );
   const profiles = section.body.visualNovelCharacterProfiles as Record<string, CharacterProfileExcerpt> | undefined;
   const voices = section.body.visualNovelCharacterVoices as Record<string, Performance[]> | undefined;
-  const destination = (id: string, label: string) =>
-    withSubjectVisitReturn(
-      relationTargetHref({ id, label }, value.locale, value.context),
-      returnTo ?? '',
-      value.locale,
-    );
   return items.flatMap((item): VisualNovelCharacter[] => {
     const statement = item.statement ? statements.get(item.statement) : undefined;
     if (!statement || spoilerLevel(statement) > level) return [];
     const name = item.label.text || value.unlabelled;
+    const appearance = returnTo ? returnTo.split('#')[0] + '#vn-character-' + item.id + '-' + statement.id : '';
+    const destination = (id: string, label: string, voice?: string) =>
+      withSubjectVisitReturn(
+        relationTargetHref({ id, label }, value.locale, value.context),
+        appearance + (voice ? '-voice-' + voice : ''),
+        value.locale,
+      );
     const detail = visibleDetail(profiles && Object.hasOwn(profiles, item.id) ? profiles[item.id] : undefined, level);
+    detail.facts = detail.facts.map((fact) => ({
+      ...fact,
+      values: fact.values.map((entry) => {
+        if (!entry.href) return entry;
+        const target = new URL(entry.href, 'https://rezics.invalid').pathname.split('/')[3];
+        return target ? { ...entry, href: destination(target, entry.text) } : entry;
+      }),
+    }));
     const role = item.qualified?.find((entry) => entry.property === 'wdt:P3831');
     const age = item.qualified?.find((entry) => entry.property === 'wdt:P3629')?.quantity?.presentation;
     const group = roleOf(item);
@@ -291,7 +300,7 @@ export function visualNovelCharacterRows(
                       {
                         text: voice.name,
                         ...(voice.lang ? { lang: voice.lang } : {}),
-                        href: destination(voice.person, voice.name),
+                        href: destination(voice.person, voice.name, voice.person),
                         languages: voice.languages,
                       },
                     ]

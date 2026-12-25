@@ -122,8 +122,8 @@ export function isExploreId(value: string): boolean {
   return uuid.test(value);
 }
 
-export { typeExtends } from '../type-inheritance';
-import { typeExtends } from '../type-inheritance';
+export { typeExtends } from '@rezics/definitions/contract';
+import { typeExtends } from '@rezics/definitions/contract';
 
 export function graphQueryOf(input: {
   property?: string | readonly string[] | undefined;

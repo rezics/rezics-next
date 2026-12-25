@@ -1,3 +1,5 @@
+import { quotationSource, type Release } from '@rezics/definitions/contract';
+import definitions from '../recorded/definitions-release.json';
 import { demoAgentSubjects } from '../agent-fixtures';
 import type { KernelClient } from '@rezics/client';
 import defaultFixtures from '../fixtures.json' with { type: 'json' };
@@ -11,6 +13,9 @@ type SearchResponse = Extract<
 >;
 type SuggestionResponse = NonNullable<Awaited<ReturnType<KernelClient['subjects']['$suggest']['get']>>['data']>;
 
+const workTypes = new Set(
+  Object.keys(definitions.release.types).filter((type) => quotationSource(definitions.release as Release, type)),
+);
 const storyFixtures = defaultFixtures as unknown as Fixtures;
 
 function requestType(filter: unknown): string | undefined {
@@ -155,7 +160,7 @@ function fixtureSuggestions(fixtures: Fixtures, request: Request): SuggestionRes
     .filter((subject) => {
       if (
         url.searchParams.get('picker') === 'work' &&
-        !fixtures.types[subject.type]?.bases.includes('schema:CreativeWork')
+        !workTypes.has(subject.type)
       )
         return false;
       return matchesText(subject, query);
@@ -226,11 +231,7 @@ async function suggestionStory(
     isRecord(clause) && isRecord(clause.type) && Array.isArray(clause.type.in) ? [clause.type.in] : [],
   );
   if (url.searchParams.get('picker') === 'work')
-    types.push(
-      Object.keys(storyFixtures.types).filter((type) =>
-        storyFixtures.types[type]?.bases.includes('schema:CreativeWork'),
-      ),
-    );
+    types.push([...workTypes]);
   // The recorded search page only has books. Suggestions also serve the person and organization picker.
   const subjects = [...source.subjects, ...demoAgentSubjects].filter(
     (subject) =>

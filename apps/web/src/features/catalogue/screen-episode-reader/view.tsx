@@ -1,4 +1,4 @@
-import { useState, type MouseEvent } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { Cover } from '@rezics/ui/cover';
 import { coverSrc } from '../../../media/cover-src';
@@ -148,6 +148,7 @@ export function ScreenEpisodeList({
   visit,
   origin,
   parentType,
+  contribution,
   compact = false,
   contentsHref,
   readerSpoilerLevel = 0,
@@ -163,6 +164,7 @@ export function ScreenEpisodeList({
   visit?: ScreenEpisodeVisit;
   origin: ScreenEpisodeOrigin;
   parentType?: string;
+  contribution?: ReactNode;
   compact?: boolean;
   contentsHref?: string | undefined;
   readerSpoilerLevel?: number;
@@ -230,18 +232,21 @@ export function ScreenEpisodeList({
       href={contentsHref}
       link={Link}
       action={
-        entries.length > 0 && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="ui-control-sm text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
-            aria-pressed={selection.evidence}
-            onClick={() => setSelection({ ...selection, selected: undefined, evidence: !selection.evidence })}
-          >
-            {m.subject_sources({}, o)}
-          </Button>
-        )
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3">
+          {contribution}
+          {entries.length > 0 && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="ui-control-sm text-muted-foreground aria-pressed:bg-accent aria-pressed:text-foreground"
+              aria-pressed={selection.evidence}
+              onClick={() => setSelection({ ...selection, selected: undefined, evidence: !selection.evidence })}
+            >
+              {m.subject_sources({}, o)}
+            </Button>
+          )}
+        </div>
       }
       tabIndex={-1}
       data-screen-episode-list

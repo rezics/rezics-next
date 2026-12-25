@@ -11,7 +11,7 @@ import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../she
 import { CandidateValue } from './scalar-value';
 import { fieldLabel, pageText, type PageLink, type Related, type Subject } from './shared';
 import { publicPublicationStatements } from './subject-metadata';
-import { typeExtends } from './type-inheritance';
+import { typeExtends } from '@rezics/definitions/contract';
 
 const operator = 'rezics:operatedBy';
 const listing = 'rezics:distributedOn';

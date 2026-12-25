@@ -637,6 +637,8 @@ function subjectHeader(
               </p>
             )}
             <h1
+              id="subject-heading"
+              tabIndex={-1}
               lang={label.lang}
               className={cn(
                 'font-work-title leading-tight font-semibold tracking-tight text-balance wrap-anywhere',
@@ -702,6 +704,8 @@ function subjectHeader(
     const heading = (
       <>
         <h1
+          id="subject-heading"
+          tabIndex={-1}
           lang={label.lang}
           className={cn(
             'font-sans font-semibold leading-tight tracking-tight text-balance wrap-anywhere',
@@ -828,6 +832,8 @@ function subjectHeader(
         >
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1
+              id="subject-heading"
+              tabIndex={-1}
               lang={label.lang}
               className={cn(
                 'min-w-0 wrap-anywhere text-balance',

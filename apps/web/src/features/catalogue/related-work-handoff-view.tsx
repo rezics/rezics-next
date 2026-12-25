@@ -132,15 +132,26 @@ export function RelatedWorkCreate({
       return;
     }
     let cancelled = false;
-    void Promise.all(current.targets.map((type) => directory.descriptor(type))).then((results) => {
+    // CreativeWork is a structural base. Offer concrete starting points and keep directory search
+    // open to every type admitted by the original relation, including types outside this shortlist.
+    const suggestions = current.targets.includes('schema:CreativeWork')
+      ? current.propertyId === 'rezics:includedWork'
+        ? ['schema:VideoGame', 'wd:Q209163', 'wd:Q689445', 'rezics:GameEdition']
+        : ['schema:Book', 'schema:Movie', 'schema:MusicRecording', 'schema:VideoGame']
+      : current.targets;
+    void Promise.all(suggestions.map((type) => directory.descriptor(type).catch(() => undefined))).then((results) => {
       if (cancelled) return;
       const nextOffered: CreateType[] = [];
       const nextUnavailable: string[] = [];
-      current.targets.forEach((type, index) => {
+      suggestions.forEach((type, index) => {
         const result = results[index];
-        if (result?.ok && relatedWorkTargetAdmitted(result.type.id, result.type.bases ?? [], current.targets))
+        if (
+          result?.ok &&
+          result.type.id === type &&
+          relatedWorkTargetAdmitted(result.type.id, result.type.bases ?? [], current.targets)
+        )
           nextOffered.push(result.type);
-        else nextUnavailable.push(type);
+        else if (current.targets.includes(type)) nextUnavailable.push(type);
       });
       setOffered(nextOffered);
       setUnavailable(nextUnavailable);
@@ -328,6 +339,7 @@ export function RelatedWorkCreate({
             {...(visibleHandoff
               ? {
                   typeAdmission: {
+                    identityOnly: true,
                     offered,
                     unavailable,
                     admitType: (type: CreateType) => {

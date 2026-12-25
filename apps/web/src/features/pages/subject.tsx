@@ -3,6 +3,7 @@ export { PageReadError, pageReadError } from './page-read-failure';
 import { PageStreamHeadingContext } from './view-heading';
 import { selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
+import { VideoOverview } from '../catalogue/subject-gallery/video';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
 import { AssetDiscovery, AssetOverview } from './asset-overview';
 import { isAssetProfile } from './asset-publication';
@@ -12,7 +13,7 @@ import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/ind
 import { WorkNamesEntry } from '../catalogue/work-names/entry';
 import { GameProfileEntry, gameProfileEntry } from '../catalogue/game-profile-entry';
 import { GameOverview } from './work-reading-binding';
-import { gameDestinationFields, gameExternalReading, gameReleaseType } from '../catalogue/game-reader/external';
+import { gameDestinationFields, gameReleaseType } from '../catalogue/game-reader/external';
 import { GameReleaseLinks } from '../catalogue/game-reader/reading/external';
 import { gameOverviewMedia } from '../catalogue/game-reader/reading/gallery';
 import { GameContents } from '../catalogue/game-reader/reading/contents';
@@ -30,6 +31,7 @@ import { AuthoredFieldEntry } from '../catalogue/authored-field-entry';
 import { RecipeEditorEntry } from '../catalogue/recipe-editor-entry';
 import { CharacterProfileEntry } from '../catalogue/character-profile-entry';
 import { CharacterRelationshipsEntry } from '../catalogue/character-relationships/entry';
+import { ScreenPartEntry } from '../catalogue/screen-part-actions';
 import { ScreenProfileEntry } from '../catalogue/screen-profile-entry';
 import { screenEpisodeReturnTarget } from '../catalogue/screen-episode-reader/navigation';
 import { ScreenProfileOverview } from '../catalogue/screen-profile-reader';
@@ -88,7 +90,7 @@ import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { atlasListHref } from '../../atlas/address';
 import { DefaultReaderProvider } from '../../shell/current-reading';
-import { typeExtends } from './type-inheritance';
+import { quotationSource, typeExtends } from '@rezics/definitions/contract';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { WorkAudienceStatus } from './work-audience';
 import { libraryProfile } from '../../library/profiles';
@@ -149,7 +151,13 @@ import type { VerificationConfig } from '../../report/turnstile';
 import { subjectUrlForView } from '../../subject/subject-href';
 import { ContextNavigation, contextHref } from './context-navigation';
 import { candidateContext } from '../../subject/candidates';
-import { subjectVisitReturn, withSubjectVisitReturn, zoneVisitReturn } from './subject-visit-navigation';
+import {
+  crossSubjectLink,
+  subjectReadingOrigin,
+  subjectVisitReturn,
+  withSubjectVisitReturn,
+  zoneVisitReturn,
+} from './subject-visit-navigation';
 import { MangaReaderEntry } from './work-reading-binding';
 import { MangaSeriesNavigation } from '../catalogue/manga-reader/entry';
 import { isMangaReaderType, mangaReaderWindowScope } from '../catalogue/manga-reader/model';
@@ -182,6 +190,7 @@ import { showcaseWorkKind } from './showcase-work/model';
 import {
   AlbumCurrentVisitReturn,
   CataloguePartEditor,
+  WorkConnections,
   CharacterAssociationBridge,
   HostedChapterEditor,
   SubjectQuotes,
@@ -930,13 +939,14 @@ export function SubjectPage({
     (read?.subject.type === 'schema:Episode' || read?.subject.type === 'schema:TVSeason') &&
     visitReturn &&
     screenEpisodeReturnTarget(visitReturn)?.href;
-  const musicOrigin =
-    read &&
-    ['schema:MusicComposition', 'schema:MusicRecording', 'schema:MusicAlbum', 'schema:MusicRelease'].includes(
-      read.subject.type,
-    )
-      ? (subjectVisitReturn(currentHref, locale) ?? workReturn)
-      : undefined;
+  const originAddress =
+    workAddress ??
+    (!page.account && page.subject && subjectLabel
+      ? subjectHref({ id: page.subject, label: subjectLabel }, locale)
+      : undefined);
+  const readingOrigin = originAddress
+    ? subjectReadingOrigin(currentAddress, contextHref(subjectUrlForView(originAddress, view), realm), locale)
+    : undefined;
   const ContextLink = useMemo(() => {
     const Link = link ?? PlainLink;
     return function SelectedLink(props: ComponentProps<PageLink>) {
@@ -944,12 +954,14 @@ export function SubjectPage({
       // The episode return and local File receipt already carry the exact destination and Context.
       if (props.href === screenReturn || fileEvidenceAt(props.href, locale)) return <Link {...props} />;
       const existingReturn = destination.searchParams.get('via');
+      const origin =
+        page.subject && crossSubjectLink(destination.pathname, page.subject, locale) ? readingOrigin : visitReturn;
       const href = subjectVisitReturn(existingReturn, locale)
         ? props.href
-        : withSubjectVisitReturn(props.href, literaryReturn ?? mangaReturn ?? musicOrigin ?? visitReturn ?? '', locale);
+        : withSubjectVisitReturn(props.href, literaryReturn ?? mangaReturn ?? origin ?? '', locale);
       return <Link {...props} href={contextHref(href, realm)} />;
     };
-  }, [link, locale, literaryReturn, mangaReturn, musicOrigin, realm, screenReturn, visitReturn]);
+  }, [link, locale, literaryReturn, mangaReturn, page.subject, readingOrigin, realm, screenReturn, visitReturn]);
   const releasedDefinitions = page.catalogue?.state === 'released' ? page.catalogue.definitions : undefined;
   const editionTranslator =
     bookOverview && literarySubject && page.catalogue?.state === 'released'
@@ -980,12 +992,13 @@ export function SubjectPage({
       <SoftwareApplicationFacts
         fields={softwareFacts}
         current={page.softwareCurrent}
+        returnTo={readingOrigin}
         historyHref={softwareHistoryHref}
         locale={locale}
         realm={realm}
       />
     ) : softwareFacts?.kind === 'release' ? (
-      <SoftwareReleaseFacts fields={softwareFacts} locale={locale} realm={realm} />
+      <SoftwareReleaseFacts fields={softwareFacts} locale={locale} realm={realm} returnTo={readingOrigin} />
     ) : null;
   const recipeReading =
     read && page.catalogue?.type === read.subject.type
@@ -1304,12 +1317,7 @@ export function SubjectPage({
     readerPreferencesPending &&
     ((view === 'characters' && detailIdentity?.subject.type === 'wd:Q689445') ||
       (view === 'editions' && gameReaderEntry(detailIdentity?.subject.type ?? '', detailIdentity?.summary?.types)));
-  const hasGameAccess =
-    view === 'contents' &&
-    gameInitial?.ok &&
-    gameInitial.admitted &&
-    !page.continuation &&
-    gameExternalReading(gameInitial.public.subject, gameInitial.destinationFields ?? []).links.length > 0;
+  const hasGameContents = view === 'contents' && gameInitial?.ok && gameInitial.admitted && !page.continuation;
   const renderedDocument = useMemo(() => {
     if (readingOverview) return readingOverviewDocument(selectedDocument, readingDomain);
     // The inline subject tab shows every populated group, preserving sparse, continued and failed reads.
@@ -1326,7 +1334,7 @@ export function SubjectPage({
       );
       if (
         empty.length &&
-        (view === 'relations' || hasGameAccess || profileRelationWindows(page).some(({ rows }) => rows.length))
+        (view === 'relations' || hasGameContents || profileRelationWindows(page).some(({ rows }) => rows.length))
       )
         return literaryDetailDocument(selectedDocument, new Set(empty.map(({ node }) => node)));
     }
@@ -1343,7 +1351,7 @@ export function SubjectPage({
     readingOverview,
     readingDomain,
     detailIdentity,
-    hasGameAccess,
+    hasGameContents,
     selectedDocument,
     literarySubject,
     literaryDefinitions,
@@ -1390,7 +1398,8 @@ export function SubjectPage({
     detailTop && !readingOverview && !peopleFamily
       ? projectReadingDocument(composition.remaining, (node) => {
           if (node.type === 'Summary' || node.type === 'Sources') return true;
-          if ((recipeReading || releaseReading) && node.type === 'Statements') return true;
+          if ((recipeReading || releaseReading || read.subject.type === 'rezics:VideoWork') && node.type === 'Statements')
+            return true;
           if (viewNavigation && ['ThreadList', 'CollectionList'].includes(node.type)) return true;
           if (software || softwareFacts || music || mangaSubject || isAssetProfile(read.subject.type)) {
             return [
@@ -1448,7 +1457,14 @@ export function SubjectPage({
   const vocabulary = read && subjectCatalogueTagDefinitions(read.subject, page.catalogue);
   const creativeWork = !!read && !!vocabulary && typeExtends(vocabulary, read.subject.type, 'schema:CreativeWork');
   const subjectQuotes =
-    readingLayout && creativeWork && read && !read.account && workAddress && read.subject.context === factsContext ? (
+    overview &&
+    !framed &&
+    read &&
+    !read.account &&
+    workAddress &&
+    vocabulary &&
+    quotationSource(vocabulary, read.subject.type) &&
+    read.subject.context === factsContext ? (
       <SubjectQuotes
         key={JSON.stringify([read.subject.id, read.subject.release, factsContext, realm, locale, page.requestedReader])}
         id={read.subject.id}
@@ -1972,6 +1988,7 @@ export function SubjectPage({
   const gameOverview =
     readingDomain === 'game' && read && semanticProfiles?.gameReader ? (
       <GameOverview
+        release={releasedDefinitions}
         compact
         source={page}
         reader={page.requestedReader ?? null}
@@ -2007,6 +2024,8 @@ export function SubjectPage({
           gameGalleryHref
             ? gameOverviewMedia({
                 subject: read.subject,
+                related: read.related,
+                realm,
                 definitions: releasedDefinitions,
                 reader: reader ?? defaultReader,
                 locale,
@@ -2304,6 +2323,8 @@ export function SubjectPage({
         )}
         {view === 'contents' && gameInitial?.ok && gameInitial.admitted && !page.continuation && (
           <GameContents
+            release={releasedDefinitions}
+            visitHref={currentHref}
             page={gameInitial}
             source={page}
             reader={page.requestedReader ?? null}
@@ -2340,6 +2361,20 @@ export function SubjectPage({
                   locale={locale}
                 />
               }
+            />
+          )}
+        {view === 'contents' &&
+          bookRead &&
+          !page.account &&
+          !framed &&
+          (bookRead.subject.type === 'schema:TVSeries' || bookRead.subject.type === 'schema:TVSeason') && (
+            <ScreenPartEntry
+              id={bookRead.subject.id}
+              type={bookRead.subject.type}
+              label={subjectLabel ?? pageText(bookRead.subject.labels, locale).text}
+              locale={locale}
+              context={bookRead.subject.context}
+              realm={realm}
             />
           )}
         {view === 'contents' && bookRead && (literarySubject || mangaSubject) ? (
@@ -2398,7 +2433,7 @@ export function SubjectPage({
             locale={locale}
             reader={publicationReader}
             link={ContextLink}
-            returnTo={workReturn}
+            returnTo={readingOrigin ?? workReturn}
             galleryHref={viewHref('gallery')}
             community={null}
             realm={realm}
@@ -2406,8 +2441,10 @@ export function SubjectPage({
           />
         ) : null}
         {!detailTop && platformOverview}
-        {detailTop && vocabulary && read && recipeReading ? (
+        {detailTop && vocabulary && read && read.subject.type === 'schema:Recipe' ? (
           <RecipeMethod
+            address={currentAddress}
+            realm={realm}
             subject={read.subject}
             related={read.related}
             definitions={vocabulary}
@@ -2524,6 +2561,7 @@ export function SubjectPage({
           (read.subject.relationCounts?.['rezics:storyArc'] ?? 0) > 0 ||
           (read.subject.statements['rezics:storyArc']?.length ?? 0) > 0) ? (
           <StoryArcOverview
+            address={currentAddress}
             arcSubject={read.subject.type === 'wd:Q2620972'}
             source={page}
             reader={page.requestedReader ?? null}
@@ -2570,6 +2608,16 @@ export function SubjectPage({
             locale={locale}
             link={ContextLink}
           />
+        ) : null}
+        {overview &&
+        !framed &&
+        read &&
+        !page.account &&
+        !read.account &&
+        read.subject.type === 'rezics:VideoWork' &&
+        read.subject.context === factsContext &&
+        vocabulary?.types[read.subject.type]?.properties.includes('rezics:watchUrl') ? (
+          <VideoOverview subject={read.subject} locale={locale} reader={publicationReader} realm={realm ?? factsRealm} />
         ) : null}
         {overview && read && !page.account && read.subject.type === 'schema:MusicAlbum' ? (
           <>
@@ -2651,6 +2699,7 @@ export function SubjectPage({
         ) : null}
         {overview && read && !page.account && musicLocationEntry(read.subject.type, read.summary?.types) ? (
           <MusicLocationOverview
+            currentHref={currentAddress}
             source={page}
             reader={page.requestedReader ?? null}
             subject={composedSubjectRead(read)}
@@ -2660,6 +2709,28 @@ export function SubjectPage({
           />
         ) : null}
 
+        {overview &&
+          !framed &&
+          !page.account &&
+          read &&
+          !read.account &&
+          vocabulary &&
+          read.subject.context === factsContext && (
+            <WorkConnections
+              id={read.subject.id}
+              type={read.subject.type}
+              label={subjectPageTitle(page, locale)}
+              context={read.subject.context}
+              locale={locale}
+              realm={realm ?? factsRealm}
+              digest={read.subject.release}
+              release={vocabulary}
+              populated={Object.entries(read.subject.statements)
+                .filter(([, rows]) => rows?.length)
+                .map(([id]) => id)}
+              spoiler={(reader ?? defaultReader).spoilerLevel}
+            />
+          )}
         <SubjectCommunityRefreshContext.Provider value={refreshCommunityAdvice}>
           <SubjectCommunityContext.Provider
             value={page.community ? { ...page.community, queryKey: communityQueryKey } : undefined}
@@ -2756,7 +2827,7 @@ export function SubjectPage({
             </SubjectCommunityVerificationContext.Provider>
           </SubjectCommunityContext.Provider>
         </SubjectCommunityRefreshContext.Provider>
-        {detailCommunity && subjectQuotes}
+        {!readingOverview && subjectQuotes}
         {detailCommunity && viewNavigation && (
           <ReadingCommunity
             {...viewNavigation}

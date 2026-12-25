@@ -9,13 +9,14 @@ import { StatementCorrectionLink } from '../statement-editor-link';
 import { GalleryCopyLink } from './copy-link';
 import { canonicalMediaId } from '../subject-artwork/read';
 import { m } from '../../../paraglide/messages.js';
-import type { Subject } from '../../../subject/read-contract';
+import type { Related, Subject } from '../../../subject/read-contract';
 import type { Reader } from '../../../subject/reader';
 import { DocumentImageGallery } from '../../../threads/document-image-inspector';
 import { pageText } from '../../pages/shared';
 import { SubjectArtworkSession } from '../subject-artwork/session';
 import { SubjectArtwork, SubjectArtworkBoundary, useArtworkVisit } from '../subject-artwork/view';
 import { projectSubjectGallery, type GalleryPurpose, type SubjectGalleryEntry } from './model';
+import { GalleryMember } from './member';
 import { GalleryThumbnail } from './thumbnail';
 import style from './gallery.module.css';
 
@@ -28,6 +29,8 @@ export type SubjectGalleryMessages = GalleryMessages & {
 
 type SubjectGalleryProps = {
   subject: Subject;
+  related?: Related | undefined;
+  realm?: string | undefined;
   definitions: Pick<Release, 'types' | 'properties'> | undefined;
   locale: string;
   reader: Reader;
@@ -69,7 +72,9 @@ export function subjectGalleryFilmstrip(
 }
 
 export function SubjectGallery(props: SubjectGalleryProps) {
-  const admitted = projectSubjectGallery(props).filter(({ kind }) => !props.imagesOnly || kind === 'image');
+  const admitted = projectSubjectGallery(props).filter(
+    (entry) => !props.imagesOnly || entry.kind === 'image' || entry.medium === 'artwork',
+  );
   return <GalleryBoundary {...props} admitted={admitted} />;
 }
 
@@ -150,7 +155,17 @@ function GallerySurface(props: AdmittedGallery) {
 function GalleryPlayer(props: AdmittedGallery) {
   const { incarnation, canRead } = useArtworkVisit();
   const { subject, locale, imagesOnly } = props;
-  const scope = JSON.stringify([incarnation, subject.context, subject.release, subject.revision, locale, imagesOnly]);
+  const scope = JSON.stringify([
+    incarnation,
+    subject.id,
+    subject.context,
+    subject.release,
+    subject.revision,
+    locale,
+    imagesOnly,
+    props.realm,
+    props.reader,
+  ]);
   return <GalleryVisit key={scope} {...props} canRead={!!canRead} />;
 }
 
@@ -160,6 +175,7 @@ function GalleryVisit({
   reader,
   messages,
   galleryHref,
+  realm,
   browse,
   imagesOnly = false,
   previewSelectedImage = false,
@@ -170,10 +186,19 @@ function GalleryVisit({
   target,
   canRead,
 }: AdmittedGallery & { canRead: boolean }) {
+  const [expandable, setExpandable] = useState<string>();
   const [picked, setPicked] = useState<string>();
   const entries: GalleryEntry[] = admitted.map((entry, index) => ({
     ...entry,
-    title: entry.title ?? messages.entryTitle(entry.purpose ?? entry.kind, index + 1),
+    title:
+      entry.title ??
+      (entry.kind === 'work'
+        ? admitted.some(
+            (other) => other.kind === 'work' && other.target.id === entry.target.id && other.id !== entry.id,
+          )
+          ? messages.entryTitle(entry.purpose ?? entry.medium, index + 1) + ' · ' + entry.target.label
+          : entry.target.label
+        : messages.entryTitle(entry.purpose ?? entry.kind, index + 1)),
   }));
   const byId = new Map(admitted.map((item) => [item.id, item]));
   const title = pageText(subject.labels, locale).text;
@@ -203,15 +228,17 @@ function GalleryVisit({
         current && galleryHref && canonicalMediaId(current.id) ? (
           <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1 md:flex-col">
             <GalleryCopyLink key={current.id} href={galleryItemHref(galleryHref, current.id)} />
-            <StatementCorrectionLink
-              gallery
-              id={subject.id}
-              title={title}
-              locale={locale}
-              statement={current.id}
-              property={current.kind === 'image' ? 'rezics:galleryImage' : 'rezics:galleryVideo'}
-              datatype={current.kind === 'image' ? 'media' : 'url'}
-            />
+            {current.kind === 'image' && (
+              <StatementCorrectionLink
+                gallery
+                id={subject.id}
+                title={title}
+                locale={locale}
+                statement={current.id}
+                property="rezics:galleryImage"
+                datatype="media"
+              />
+            )}
           </div>
         ) : undefined
       }
@@ -223,7 +250,27 @@ function GalleryVisit({
       }
       captionAction={current && filmstrip?.captionAction(current.id)}
       closeInspector={m.subject_gallery_close({}, { locale: locale as never })}
-      expandVideo={m.subject_gallery_expand({}, { locale: locale as never })}
+      {...(activeId && activeId === expandable
+        ? { expandVideo: m.subject_gallery_expand({}, { locale: locale as never }) }
+        : {})}
+      renderWork={(entry, stage, cue) => {
+        const exact = byId.get(entry.id);
+        return exact?.kind === 'work' ? (
+          <GalleryMember
+            key={entry.id}
+            member={exact}
+            subject={subject}
+            reader={reader}
+            locale={locale}
+            realm={realm}
+            galleryPage={browse !== undefined}
+            canRead={canRead}
+            stage={stage}
+            cue={cue}
+            expandable={setExpandable}
+          />
+        ) : null;
+      }}
       renderThumbnail={(entry) => {
         const exact = byId.get(entry.id);
         return canRead && reader.suitability === 'show' && exact?.kind === 'image' ? (

@@ -185,7 +185,8 @@ test('mounted anonymous Character keeps assertions separate, retries only credit
     expect(host.textContent).not.toContain(id(12));
     expect(host.querySelectorAll(`a[href*="statement=${id(11)}"]`)).toHaveLength(1); // unqualified original still inspectable
     const original = host.querySelector<HTMLAnchorElement>(`a[href*="statement=${id(10)}"]`)!;
-    expect(original.target).toBe('_blank');
+    expect(original.target).toBe('');
+    expect(new URL(original.href).searchParams.get('via')).toContain(id(10));
     expect(original.href).toContain(`/subjects/${id(2)}/`);
     fail = false;
     const retry = host.querySelector('[data-connections-recovery="credits"] button') as HTMLButtonElement;

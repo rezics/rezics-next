@@ -3,7 +3,7 @@ import { facetProperties, readNativeSpoilerLevel } from '@rezics/filter';
 import type { Related, Subject } from '../../../subject/read-contract';
 import { subjectHref } from '../../../subject/subject-href';
 import { bestRank, pageText, type Stmt } from '../../pages/shared';
-import { typeExtends } from '../../pages/type-inheritance';
+import { typeExtends } from '@rezics/definitions/contract';
 
 export const WORK_TAG_PAGE_SIZE = 12;
 

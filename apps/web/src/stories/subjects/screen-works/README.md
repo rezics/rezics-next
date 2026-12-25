@@ -38,7 +38,7 @@ show three featured reviews, and the Parents Guide preview presents five advisor
 Tech specs each have four rows.
 
 The Film Demo supplies eight released Details fields, with four independently rendered language values. Its
-production-company row has a real Credits destination beside the independent company link. Six external sample-clip positions and five images populate the current Gallery read. The native Gallery contract has no aggregate or
+production-company row has a real Credits destination beside the independent company link. Six independent Video works with optional external viewing links and five image attachments populate the current Gallery read. The native Gallery contract has no aggregate or
 continuation for a larger unseen photo or video catalogue. The synthetic Cast fixture has 109 exact credits
 and the native Subject read exposes a 12-occurrence relation preview. The Credits route retains the full
 population and its native continued query. Film has three featured review slots and seven synthetic reviews

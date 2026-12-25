@@ -113,6 +113,7 @@ export function SoftwareOverview({
             <div data-slot="software-gallery" className="min-w-0 rounded-xl bg-muted/60">
               <SubjectGallery
                 subject={gallery.subject}
+                related={gallery.related}
                 definitions={gallery.definitions}
                 locale={locale}
                 reader={reader}

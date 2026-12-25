@@ -136,7 +136,8 @@ export async function readRelationTypeDescriptor(typeId: string, locale: string)
   const result = await readCurrentDescriptor(client, typeId, locale);
   if (!result.ok) return result;
   const { descriptor } = result;
-  const missing = new Set<string>();
+  // A reference cites the inspected holder even when citation is not a primary field on its Type.
+  const missing = new Set(['schema:citation', 'rezics:chapterLocator'].filter((id) => !descriptor.properties[id]));
   for (const id of descriptor.definition.properties) {
     const property = descriptor.properties[id];
     if (!property || !relationHasTargetSlot(id, property.relation) || !Array.isArray(property.qualifiers)) continue;
@@ -154,6 +155,7 @@ export async function readRelationTypeDescriptor(typeId: string, locale: string)
     const completed = { ...descriptor.properties };
     for (const id of missing) {
       const definition = properties[id];
+      if (!definition && (id === 'schema:citation' || id === 'rezics:chapterLocator')) continue;
       if (!definition?.labels || !Object.keys(definition.labels).length) return { ok: false, reason: 'unavailable' };
       completed[id] = definition;
     }

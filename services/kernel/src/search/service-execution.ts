@@ -1,3 +1,4 @@
+import { quotationSource } from '@rezics/definitions/contract';
 import { carryRecoveryCut, recoveryCut, type RecoveryCut } from './recovery-cut.ts';
 import {
   geoSearchAfter,
@@ -2746,12 +2747,11 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       let parsed = read?.filter === undefined ? undefined : requestPlanner.admit({ filter: read.filter }).filter;
       const current = parsed || read?.creativeWorks ? await readActiveRelease() : undefined;
       if (read?.creativeWorks) {
-        // Expand this abstract target against the same release checked again at disclosure.
+        // Resolve quote targets (including inherited work parts) against the release checked again at disclosure.
         if (!current) throw indexNotReady();
         if (parsed) invalid('/picker', 'invalid_format');
-        const works = Object.entries(current.release.types)
-          .filter(([id, type]) => id === 'schema:CreativeWork' || type.bases?.includes('schema:CreativeWork'))
-          .map(([id]) => id);
+        const works = Object.keys(current.release.types).filter((type) => quotationSource(current.release, type));
+        if (!works.length) throw indexNotReady();
         parsed = requestPlanner.admit({ filter: { type: { in: works } } }).filter;
       }
       const admitted = parsed ? await admitQuery(undefined, parsed, current?.release, false) : undefined;

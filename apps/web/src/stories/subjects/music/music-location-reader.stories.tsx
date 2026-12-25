@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
+import { musicReleaseReturnHref } from '../../../features/catalogue/music-release-reader/navigation';
 import { MusicLocationReader } from '../../../features/catalogue/music-location-reader/view';
 import type { MusicLocationTransport } from '../../../features/catalogue/music-location-reader/model';
 import {
@@ -12,12 +13,20 @@ import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 
-type Scenario = MusicLocationExample | 'retained-failed-navigation' | 'current-refresh' | 'retired-reading';
+type Scenario =
+  | MusicLocationExample
+  | 'returned-occurrence'
+  | 'retained-failed-navigation'
+  | 'current-refresh'
+  | 'retired-reading';
 function MusicLocationStory({ scenario = 'admitted-place' }: { scenario?: Scenario }) {
   const locale = getLocale();
   const [recovery, setRecovery] = useState<{ generation: number; stream?: string | undefined }>({ generation: 0 });
   const base =
-    scenario === 'retained-failed-navigation' || scenario === 'current-refresh' || scenario === 'retired-reading'
+    scenario === 'returned-occurrence' ||
+    scenario === 'retained-failed-navigation' ||
+    scenario === 'current-refresh' ||
+    scenario === 'retired-reading'
       ? 'admitted-place'
       : scenario;
   const fixture = useMemo(() => musicLocationExample(base, locale), [base, locale, recovery.generation]);
@@ -32,12 +41,30 @@ function MusicLocationStory({ scenario = 'admitted-place' }: { scenario?: Scenar
     [fixture, scenario, recovery.generation],
   );
   const title = Object.values(fixture.public.subject.labels)[0] ?? 'Music context';
+  const row = fixture.nextInverse.links[0]!;
+  const currentHref =
+    scenario === 'returned-occurrence'
+      ? musicReleaseReturnHref({
+          address: {
+            id: fixture.address.id,
+            context: fixture.address.context,
+            stream: 'in:schema:location',
+            cursor: 'opaque:music-location/events/next',
+          },
+          locale,
+          label: title,
+          revision: fixture.address.revision,
+          digest: fixture.address.release,
+          focus: { holder: row.subject, statementId: row.statement },
+        })
+      : undefined;
   return (
     <PatternStory path={`/subjects/${fixture.address.id}/music-context`} visitor="Signed Out">
       <AppShell>
         <div className="mx-auto w-full max-w-5xl space-y-6 p-4 sm:p-8">
           <h1 className="text-3xl font-semibold">{title}</h1>
           <MusicLocationReader
+            currentHref={currentHref}
             subject={fixture.public}
             context={fixture.address.context}
             source={fixture.source}
@@ -45,7 +72,9 @@ function MusicLocationStory({ scenario = 'admitted-place' }: { scenario?: Scenar
             locale={locale}
             transport={transport}
             refresh={async (stream) => setRecovery({ generation: recovery.generation + 1, stream })}
-            restoreStream={recovery.stream ?? (base === 'admitted-place' ? 'out:schema:containedInPlace' : undefined)}
+            restoreStream={
+              recovery.stream ?? (base === 'admitted-place' && !currentHref ? 'out:schema:containedInPlace' : undefined)
+            }
           />
         </div>
       </AppShell>
@@ -78,8 +107,25 @@ export const AdmittedPlace: Story = {
     const target = await canvas.findByRole('link', { name: /concert/i });
     await expect(target).toHaveAttribute('href', expect.stringContaining('/en/subjects/'));
     await expect(target).not.toHaveAttribute('target');
+    const destination = new URL(target.getAttribute('href')!, 'https://rezics.invalid');
+    const origin = new URL(destination.searchParams.get('via')!, 'https://rezics.invalid');
+    await expect(origin.searchParams.get('musicReturnStream')).toBe('in:schema:location');
+    await expect(origin.searchParams.get('musicReturnHolder')).toBe(destination.pathname.split('/')[3]);
     await expect(canvas.getByRole('button', { name: 'Venue for' })).toBeVisible();
-    await expect(canvas.getByText(/2024/)).toBeVisible();
+    await expect(canvas.getByText(/2024/, { selector: '[data-time-state=supported] > span' })).toBeVisible();
+  },
+};
+export const ReturnedOccurrence: Story = {
+  args: { scenario: 'returned-occurrence' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const row = await canvas.findByRole('link', { name: 'River concert' });
+    await expect(row).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'Harbour concert' })).toBeNull();
+    const target = new URL(row.getAttribute('href')!, 'https://rezics.invalid');
+    const origin = new URL(target.searchParams.get('via')!, 'https://rezics.invalid');
+    await expect(origin.searchParams.get('musicReturnCursor')).toBe('opaque:music-location/events/next');
+    await expect(canvas.getByRole('button', { name: m.music_location_start() })).toBeEnabled();
   },
 };
 export const AdmittedEvent: Story = { args: { scenario: 'admitted-event' } };
