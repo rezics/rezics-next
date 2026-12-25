@@ -5588,6 +5588,7 @@
   "inbox_unread_denied": "Tu sesión o tus permisos no permiten leer el resumen de no leídas.",
   "inbox_unread_loading": "Cargando el resumen de no leídas…",
   "inbox_unread_lower_bound": "Al menos {count} notificaciones sin leer",
+  "inbox_unread_mismatch": "El total de notificaciones sin leer no coincide con esta página.",
   "inbox_unread_none": "No hay notificaciones sin leer.",
   "inbox_unread_retry": "Reintentar el resumen de no leídas",
   "inbox_unread_signed_out": "Inicia sesión para ver tu resumen de no leídas.",

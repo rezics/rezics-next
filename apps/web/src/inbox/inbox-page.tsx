@@ -717,7 +717,8 @@ export function ViewerInboxPage({
     selection === 'all' &&
     visibleItems.length > 0 &&
     episodeOwnerCurrent();
-  const hasUnread = visibleItems.some((item) => item.unread);
+  const loadedUnread = visibleItems.reduce((count, item) => count + Number(item.unread), 0);
+  const hasUnread = loadedUnread > 0;
   // A receipt confirms the original range. A refresh can show newer arrivals or a different page.
   let rangeConfirmation: string | null = null;
   if (seenConfirmed) {
@@ -1684,7 +1685,7 @@ export function ViewerInboxPage({
           >
             {m.inbox_heading()}
           </h1>
-          <InboxUnreadSummary />
+          <InboxUnreadSummary loadedUnread={loadedUnread} />
         </div>
         {!pageSignedOut ? (
           <InboxPreferencesLink ref={settingsLink} onOpen={(href) => navigateFromInbox(href, null, 'settings')} />

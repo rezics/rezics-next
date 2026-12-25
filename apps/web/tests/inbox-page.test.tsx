@@ -713,7 +713,15 @@ test('a failed unread summary stays unavailable on a usable page, and Retry-Afte
 
 test('ready zero and lower-bound summaries stay distinct from the selected page, and signed-out is not a zero count', async () => {
   countSpy.mockImplementation(async () => nativeCount(0));
-  const empty = await mount(async () => readyInboxPage([notice('visible')], null, 'alice'));
+  const divergent = await mount(async () => readyInboxPage([notice('visible')], null, 'alice'));
+  try {
+    expect(divergent.host.textContent).not.toContain(m.inbox_unread_none());
+    expect(divergent.host.textContent).toContain(m.inbox_unread_retry());
+    expect(divergent.host.textContent).toContain('Private reply visible');
+  } finally {
+    await divergent.unmount();
+  }
+  const empty = await mount(async () => readyInboxPage([notice('visible', false)], null, 'alice'));
   try {
     expect(empty.host.textContent).toContain(m.inbox_unread_none());
     expect(empty.host.textContent).not.toContain(m.inbox_empty());

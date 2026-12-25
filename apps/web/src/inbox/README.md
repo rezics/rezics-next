@@ -46,7 +46,8 @@ cursor permits individual actions only. Distinguish retrying the original range 
 reloading the current page. Each command uses its original account, identity and
 idempotency key for an explicit retry; an uncertain result does not change unread rows or subtract from the badge. The badge preserves the native basis,
 capped state and disclosure witness, and lower bounds are labelled as lower bounds. The Inbox page shows the same
-viewer-scoped native summary and a deliberate retry when that read fails. A valid Retry-After is stored once as an
+viewer-scoped native summary and a deliberate retry when that read fails or its exact total falls below the unread
+rows on the current page. Only another summary read can supply the total. A valid Retry-After is stored once as an
 absolute wait on the current viewer; expiry enables that retry and does not fetch. Count, page and acknowledgement
 waits stay independent. A failed or zero summary does not hide the loaded page or invent mark-seen authority.
 

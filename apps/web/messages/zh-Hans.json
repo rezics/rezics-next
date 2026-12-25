@@ -5588,6 +5588,7 @@
   "inbox_unread_denied": "你的登录状态或权限不允许查看未读摘要。",
   "inbox_unread_loading": "正在加载未读摘要…",
   "inbox_unread_lower_bound": "至少 {count} 条未读通知",
+  "inbox_unread_mismatch": "未读通知总数与本页显示的内容不符。",
   "inbox_unread_none": "没有未读通知。",
   "inbox_unread_retry": "重试未读摘要",
   "inbox_unread_signed_out": "请登录以查看未读摘要。",
