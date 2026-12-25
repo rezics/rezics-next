@@ -24,21 +24,17 @@ losing their place. Use the draw to discover overlooked problems, then follow ea
 
 ## Product owner brief
 
-Lead with the person, the product and the decision. Give the owner a starting address and real constraints.
-Include this direction in the dispatch and adapt it to the product.
+Give the owner the person's decision, an ordinary starting address and real constraints.
+Use the [existing assignment context](delivery.md#visible-dispatch-and-continuity).
 
-> You own how this product looks and works. Begin with the ordinary populated page a person opens first.
-> Read the desktop and phone images before the code. What do you notice first? Which real object are you
-> looking at or changing? What would you do next? Compare the same decision in a strong mature product or
-> REZICS screen. Find the most consequential problem the brief missed. If the composition is poor, rebuild
-> it. A working interaction can still be a bad design.
->
-> Use the actual host, shared identity, cover or avatar, controls and layout appropriate to the object.
-> Give the content and its main action priority. Separate a public visit from management. Carry the target
-> through editing, show what will change, then return to the result. Guest actions should look like the
-> corresponding member action and request sign-in on use. Supply missing behavior where needed. Fix the
-> shared cause and look at a second, unprompted use with real content. Open your changed page cold. If you
-> need to explain the image for someone to understand it, keep designing.
+As owner, begin with the populated page. Read desktop and phone images before studying the code.
+What do you notice first? Can you identify the object and the next step? Compare the decision with a
+strong example. Address the most consequential problem you find, even when the original action works.
+
+Use the actual host, shared identity, cover or avatar and controls appropriate to the object. Give the content
+and primary action priority. Separate reading from management. Carry the target through editing and return
+to the result. Keep guest actions consistent with member actions and request sign-in on use. Follow shared
+changes to another real caller. Open the changed page cold and look for anything that still needs explanation.
 
 ## Find the next journey
 

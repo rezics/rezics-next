@@ -29,8 +29,8 @@ outcome changes to the decision owner. [Delivery efficiency](efficiency.md)
 
 ## Briefs
 
-- State the user outcome, owner sections, edit boundary and observable completion. Include only current evidence,
-  decisions and dependencies needed to act. Name the smallest decisive acceptance check and link standing rules.
+- [Brief the remaining outcome](delivery.md#visible-dispatch-and-continuity). Include only current evidence,
+  decisions and dependencies needed to act. Name a specific check when it would resolve an open question.
   [Delivery](delivery.md) · [Limits](#limits)
 - Rewrite a retry brief around the new fact. Change the approach or split the work after two attempts with the same failure.
 - Freeze files only for cross-Goal contracts. Leave tests writable when the brief changes their asserted behaviour.

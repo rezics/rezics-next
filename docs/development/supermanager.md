@@ -9,13 +9,13 @@ Archived sessions, grants, queue entries and commands confer no authority on a n
 Choose [how to delegate](delivery.md#visible-dispatch-and-continuity) first. For a separate desktop assignment,
 start a visible Codex chat and native Goal in its worktree. Use the configured
 project, pool and capacity. Confirm the actual thread and worktree before recording the assignment locally.
-Include the [worker contact instructions](delivery.md#worker-questions) and verify the return path.
+Confirm the assignment supplies a working [manager contact and return path](delivery.md#worker-questions).
 Reconcile an uncertain launch before retrying. If dispatch is unavailable, leave the brief unassigned.
 
 ## Execution units
 
-Use [maximum efficiency mode](delivery.md#maximum-efficiency-mode) in every development brief.
-Name the integrating manager, disjoint write boundaries and observable outcome. [Implementation and acceptance](delivery.md#implementation-and-acceptance)
+Development uses [maximum efficiency mode](delivery.md#maximum-efficiency-mode).
+Keep the integrating manager and disjoint write boundaries with the assignment. [Implementation and acceptance](delivery.md#implementation-and-acceptance)
 
 Use [native unit registration](../../tools/goal/README.md#native-execution-unit-entrypoints) for commands that
 require a verified check context. Register a new unit name, active Goal, thread and linked worktree. Reuse the
@@ -24,7 +24,7 @@ host and watchers stopped. Keep publisher, pool and check-host authority separat
 
 ## Writing briefs
 
-State the outcome, write scope, owner links, dependencies and acceptance. Use the
+Send the [remaining outcome and relevant changes](delivery.md#visible-dispatch-and-continuity). Use the
 [Goal contract](../goals/README.md#outcome) and [brief preflight](delivery.md#brief-preflight).
 Keep runtime identifiers and private evidence in local state.
 
