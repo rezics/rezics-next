@@ -212,26 +212,27 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
     const Icon = starterIcons[choice.id] ?? PanelsTopLeft;
     const description = starterId + '-' + choice.id;
     return (
-      <button
+      <div
         key={choice.id}
-        type="button"
-        value={choice.id}
-        ref={simple ? choose : undefined}
-        aria-label={name.text}
-        aria-describedby={description}
-        onClick={() => changeStarter(choice.id)}
         className={cn(
-          'flex min-w-0 w-full items-center gap-3 text-start hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring',
+          'relative flex min-w-0 w-full items-center gap-3 hover:bg-muted',
           simple
-            ? 'relative rounded-xl bg-muted/60 p-4 @min-[48rem]/create-zone:flex-col @min-[48rem]/create-zone:items-start @min-[48rem]/create-zone:p-6'
+            ? 'rounded-xl bg-muted/60 p-4 @min-[48rem]/create-zone:flex-col @min-[48rem]/create-zone:items-start @min-[48rem]/create-zone:p-6'
             : 'py-3 border-b border-border',
         )}
       >
         <Icon className={cn('size-5 shrink-0', simple && '@min-[48rem]/create-zone:size-10')} aria-hidden />
         <span className="min-w-0 flex-1 space-y-1">
-          <bdi lang={name.lang} className="block font-semibold">
-            {name.text}
-          </bdi>
+          <button
+            type="button"
+            value={choice.id}
+            ref={simple ? choose : undefined}
+            aria-describedby={description}
+            onClick={() => changeStarter(choice.id)}
+            className="block text-start font-semibold after:absolute after:inset-0 after:z-[1] after:rounded-lg focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
+          >
+            <bdi lang={name.lang}>{name.text}</bdi>
+          </button>
           <span id={description} className="block text-sm text-muted-foreground">
             {simple
               ? m.zones_create_simple_help({}, options)
@@ -245,7 +246,7 @@ function CreateVisit<T extends CreateCommand | DuplicateCommand>({
           )}
           aria-hidden
         />
-      </button>
+      </div>
     );
   }
 
