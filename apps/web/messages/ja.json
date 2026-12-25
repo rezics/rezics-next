@@ -10863,6 +10863,8 @@
   "order_tax_code": "税コード",
   "order_tax_unavailable": "税情報を取得できません。",
   "order_technical_details": "注文の技術情報",
+  "orders_check_status": "状況を確認",
+  "orders_details": "詳細を見る",
   "orders_empty": "購入したものはまだありません。",
   "orders_entitlement_label": "利用権",
   "orders_entitlement_none": "利用権はありません",

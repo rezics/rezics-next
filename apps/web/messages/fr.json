@@ -10863,6 +10863,8 @@
   "order_tax_code": "Code de taxe",
   "order_tax_unavailable": "Les informations fiscales sont indisponibles.",
   "order_technical_details": "Détails techniques de la commande",
+  "orders_check_status": "Vérifier le statut",
+  "orders_details": "Voir les détails",
   "orders_empty": "Vous n’avez encore rien acheté.",
   "orders_entitlement_label": "Accès",
   "orders_entitlement_none": "Aucun droit d’accès",

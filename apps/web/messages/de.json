@@ -10863,6 +10863,8 @@
   "order_tax_code": "Steuercode",
   "order_tax_unavailable": "Steuerinformationen sind nicht verfügbar.",
   "order_technical_details": "Technische Bestelldetails",
+  "orders_check_status": "Status prüfen",
+  "orders_details": "Details ansehen",
   "orders_empty": "Du hast noch nichts gekauft.",
   "orders_entitlement_label": "Zugriff",
   "orders_entitlement_none": "Keine Berechtigung",
