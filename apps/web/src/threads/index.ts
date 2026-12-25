@@ -28,6 +28,7 @@ export { ownDraftNativeCommandTransport, useOwnDraftVisit, type OwnDraftCommandT
 export {
   readSelectedOwnDraft,
   indexOwnDraftPage,
+  isStudioDraft,
   type OwnDraftEntry,
   type OwnDraftIdentity,
   type OwnDraftSelection,

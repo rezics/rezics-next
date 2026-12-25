@@ -3,6 +3,7 @@ import { editionDocumentDigest } from '../content-editions/edition-model';
 import { m } from '../paraglide/messages.js';
 import { getLocale, isLocale, type Locale } from '../paraglide/runtime.js';
 import {
+  isStudioDraft,
   readSelectedOwnDraft,
   type OwnDraftCommands,
   type OwnDraftEntry,
@@ -62,14 +63,14 @@ function writeFailure(reason: string, locale: string): StudioResult<never> {
   return failure('withdrawn', m.studio_draft_withdrawn({}, options));
 }
 
-function summary(entry: OwnDraftEntry, locale: string): StudioDocument {
+function summary(entry: OwnDraftEntry, accountId: string, locale: string): StudioDocument {
   return {
     postId: entry.id,
     title: entry.title ?? m.own_drafts_no_title({}, accountOptions(locale)),
     revisionId: entry.revisionId,
     updatedAt: entry.savedAt,
     state: 'draft',
-    openable: entry.kind === 'discussion' && entry.documentKind === 'opening',
+    openable: isStudioDraft(entry, accountId),
   };
 }
 
@@ -184,7 +185,7 @@ export function createStudioAccountPort(
 
   async function open(postId: string, signal: AbortSignal): Promise<StudioResult<StudioSelection>> {
     const entry = visibleEntries.get(postId) ?? selectedEntries.get(postId);
-    if (!entry || entry.documentKind !== 'opening' || entry.kind !== 'discussion')
+    if (!entry || !isStudioDraft(entry, accountId))
       return failure('withdrawn', m.studio_discussion_only({}, accountOptions(locale)));
     return openEntry(entry, signal, () => documents.open({ projectId, postId }, signal));
   }
@@ -478,7 +479,7 @@ export function createStudioAccountPort(
       for (const entry of page.drafts) visibleEntries.set(entry.id, entry);
       return {
         ok: true,
-        value: { items: page.drafts.map((entry) => summary(entry, locale)), nextCursor: page.next },
+        value: { items: page.drafts.map((entry) => summary(entry, accountId, locale)), nextCursor: page.next },
       };
     },
     open: (request, signal) =>

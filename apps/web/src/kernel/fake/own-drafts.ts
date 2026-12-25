@@ -50,7 +50,7 @@ export function ownDraftStoryPage(
   return { state, viewer: { accountId, authnEpoch: 7 }, drafts, next };
 }
 
-type Scenario = 'inventory' | 'empty' | 'resume-retry' | 'viewer-mismatch';
+type Scenario = 'older' | 'inventory' | 'empty' | 'resume-retry' | 'viewer-mismatch';
 type Fixture = { scenario: Scenario; resumeFailed: boolean };
 let active: Fixture | undefined;
 
@@ -135,6 +135,12 @@ export const routes: FakeRoute[] = [
 
       const entry = ownDraftStoryEntry();
       if (!match[2]) {
+        if (fixture.scenario === 'older') {
+          const cursor = new URL(request.url).searchParams.get('cursor');
+          if (cursor && cursor !== 'older') return notFound;
+          const page = cursor ? ownDraftStoryPage([entry]) : ownDraftStoryPage([], 'ready', 'older');
+          return { status: 200, ...page, headers: responseHeaders };
+        }
         const page = ownDraftStoryPage(fixture.scenario === 'empty' ? [] : [entry]);
         const viewer =
           fixture.scenario === 'viewer-mismatch' ? { ...page.viewer, accountId: differentViewer } : page.viewer;
