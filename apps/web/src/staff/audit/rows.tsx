@@ -2,6 +2,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { routedId } from '../../accounts/resource-access/data';
 import { rolePresentation } from '../../accounts/resource-access/permission-presentation';
+import { exposureGroupName } from '../../platform/exposure/groups';
 import { StaffLink } from '../navigation';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -13,8 +14,24 @@ import { actions, icons, results } from './labels';
 const linkClass = 'rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-ring';
 const account = (id: string) => staffHref({ view: 'accounts', q: id });
 
-function Reference({ id, handle, href }: { id: string; handle: string | null; href: string | null }) {
-  const label = handle ? `@${handle}` : id === 'active_accounts' ? m.access_active_accounts() : id;
+function Reference({
+  id,
+  handle,
+  href,
+  group,
+}: {
+  id: string;
+  handle: string | null;
+  href: string | null;
+  group?: boolean;
+}) {
+  const label = group
+    ? exposureGroupName(id)
+    : handle
+      ? `@${handle}`
+      : id === 'active_accounts'
+        ? m.access_active_accounts()
+        : id;
   const text = <bdi className={routedId(label) ? 'font-mono text-xs' : 'font-medium'}>{label}</bdi>;
   return href ? (
     <StaffLink className={linkClass} href={href}>
@@ -158,7 +175,12 @@ export function ActivityRows({ items, compact }: { items: Activity[]; compact: b
                 </span>
                 <span>
                   <span className="text-muted-foreground">{m.staff_audit_target()} </span>
-                  <Reference id={item.targetId} handle={item.targetHandle} href={targetHref} />
+                  <Reference
+                    id={item.targetId}
+                    group={category === 'exposure'}
+                    handle={item.targetHandle}
+                    href={targetHref}
+                  />
                   {item.subjectRole && (
                     <span> · {item.subjectRole === 'owner' ? m.access_org_owners() : m.access_org_members()}</span>
                   )}

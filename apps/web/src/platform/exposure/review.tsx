@@ -3,6 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { CheckCircle2, TriangleAlert } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Action, Intent, Outcome } from './data';
+import { exposureGroupName } from './groups';
 
 export const actionLabel = (action: Action) => (action === 'open' ? m.exposure_open() : m.exposure_close());
 export const controlClass = 'ui-control';
@@ -39,10 +40,13 @@ export function ExposureReview({ ref, intent, outcome, busy, canSend, onCancel, 
         {recorded ? m.rw_staff_receipt() : uncertain ? m.exposure_uncertain() : m.exposure_confirm_title()}
       </h3>
       <p className="font-medium">
-        {m.exposure_action_group({ action: actionLabel(intent.action), group: intent.group })}
+        {m.exposure_action_group({ action: actionLabel(intent.action), group: exposureGroupName(intent.group) })}
       </p>
       {recorded ? (
         <div role="status" className="max-w-prose space-y-1">
+          <code className="block select-all" dir="ltr">
+            {intent.group}
+          </code>
           <p>{outcome.receipt.changed ? m.exposure_changed() : m.exposure_unchanged()}</p>
           <p className="text-muted-foreground">{m.exposure_recorded()}</p>
         </div>

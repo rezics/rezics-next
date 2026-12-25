@@ -10,6 +10,7 @@ import { PatternStory } from '../../page';
 
 // Illustrative Page fixtures cover presentation states; they do not claim installed data or native permission proof.
 const unavailable: Page = { status: 'unavailable', discovery: { status: 'unavailable' } };
+const checked = '2026-10-31T00:00:00.123456Z';
 const managementOnly: Extract<Page, { status: 'ready' }> = {
   status: 'ready',
   discovery: { status: 'unavailable' },
@@ -17,7 +18,7 @@ const managementOnly: Extract<Page, { status: 'ready' }> = {
     status: 'available',
     viewer: { accountId: 'story-account', clientId: 'story-client' },
     actions: { open: false, close: false },
-    exposureGroups: [{ group: 'collections', open: false, at: '2026-10-31T00:00:00.123456Z' }],
+    exposureGroups: [{ group: 'collections', open: false, at: checked }],
     next: null,
   },
 };
@@ -26,10 +27,49 @@ const readOnly: Page = {
   current: {
     ...managementOnly.current,
     exposureGroups: ['catalogue_contribution_review_and_publication_notifications', 'collections', 'search'].map(
-      (group) => ({ group, open: group !== 'collections', at: managementOnly.current.exposureGroups[0]!.at }),
+      (group) => ({ group, open: group !== 'collections', at: checked }),
     ),
   },
 };
+// A complete first read after an expired cursor. Include IDs with matching ends and IDs that both read “Messages” in English.
+const catalogue = [
+  'account_erasure',
+  'agent_verification',
+  'application_data',
+  'catalogue_contribution_review_and_publication_notifications',
+  'catalogue_correction_review_and_publication_notifications',
+  'collections',
+  'content_favorites',
+  'definition_publication',
+  'library_portability',
+  'messages',
+  'messaging',
+  'payment_methods',
+  'personal_library',
+  'private_files',
+  'profile_search',
+  'purchases',
+  'reading_progress',
+  'search',
+  'search_advanced',
+  'selling',
+  'subject_identity',
+];
+function cataloguePage(cursor?: string): Page {
+  const start = cursor ? 20 : 0;
+  return {
+    ...managementOnly,
+    current: {
+      ...managementOnly.current,
+      exposureGroups: catalogue.slice(start, start + 20).map((group) => ({
+        group,
+        open: ['collections', 'reading_progress', 'search'].includes(group),
+        at: cursor ? '2026-10-31T00:02:00.456789Z' : checked,
+      })),
+      next: cursor ? null : 'more',
+    },
+  };
+}
 const openOnly: Extract<Page, { status: 'ready' }> = {
   status: 'ready',
   discovery: { status: 'available', groups: ['collections'] },
@@ -133,8 +173,8 @@ export const ManagementOnly: Story = {
 };
 
 export const InvalidContinuation: Story = {
-  name: 'Recover an expired page',
-  args: { initial: invalidContinuation, io: { ...meta.args.io, read: async () => readOnly } },
+  name: 'Recover an expired page and inspect the next groups',
+  args: { initial: invalidContinuation, io: { ...meta.args.io, read: async (query) => cataloguePage(query?.cursor) } },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText(m.exposure_invalid_cursor())).toBeVisible();
