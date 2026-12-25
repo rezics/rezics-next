@@ -33,7 +33,7 @@
   grid-area: language;
 }
 
-[data-zone-directory-entry] [data-zone-more] {
+[data-zone-directory-entry] [data-slot='content-action-trigger'] {
   position: relative;
   grid-area: more;
 }

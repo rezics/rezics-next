@@ -36,6 +36,7 @@ export function DiscussionRows({
   const questions = new Map(page.questions?.map(({ threadId, status }) => [threadId, status]));
   function row(thread: ReadyPage['threads'][number], pinned: boolean) {
     const status = questions.get(thread.id);
+    const title = thread.title ?? m.threads_untitled();
     const href = threadLocation(locale, thread, undefined, undefined, undefined, returnHref);
     return (
       <ContentItem
@@ -46,14 +47,17 @@ export function DiscussionRows({
         railPlacement="beside"
         primaryLinkDataSlot={realm ? thread.id : 'discussion'}
         headingLevel={pinned ? 3 : 2}
-        title={thread.title ?? m.threads_untitled()}
+        title={title}
         href={href}
         className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] py-3 [overflow-wrap:anywhere]
           [&_[data-content-item-slot=title]]:text-base [&_[data-content-item-slot=title]]:leading-snug sm:[&_[data-content-item-slot=title]]:text-[17px]
           [&_[data-content-item-slot=metadata]]:mt-1 [&_[data-content-item-slot=preview]]:mt-1
+          [&>div:has([data-slot=discussion-row-actions])]:grid-cols-[minmax(0,1fr)_auto_auto] [&>div:has([data-slot=discussion-row-actions])]:gap-x-1
+          [&_div:has(>[data-content-item-slot=actions])]:contents [&_[data-content-item-slot=actions]]:contents [&_[data-slot=discussion-row-actions]]:contents
           max-sm:[&_div:has(>[data-content-item-slot=title])]:contents
-          max-sm:[&_div:has(>[data-content-item-slot=actions])]:col-start-2 max-sm:[&_div:has(>[data-content-item-slot=actions])]:row-start-1
-          max-sm:[&_[data-content-item-slot=metadata]]:col-span-full max-sm:[&_[data-content-item-slot=preview]]:col-span-full"
+          max-sm:[&_[data-content-item-slot=metadata]]:col-span-full max-sm:[&_[data-content-item-slot=metadata]]:order-1
+          max-sm:[&_[data-content-item-slot=preview]]:col-span-full max-sm:[&_[data-content-item-slot=preview]]:order-2
+          [&_[data-slot=content-action-feedback]]:order-last [&_[data-slot=content-action-feedback]]:mt-2"
         metadata={
           <>
             <Byline
@@ -90,6 +94,7 @@ export function DiscussionRows({
             />
           ) : realm ? undefined : (
             <ResourceMoreActions
+              contentTitle={title}
               target={{ kind: 'thread', id: thread.id }}
               canonicalHref={threadLocation(locale, thread)}
               {...(thread.revisionId && verification ? { revisionId: thread.revisionId, verification } : {})}

@@ -249,11 +249,12 @@ export const CreditsAndReviewActions: Story = {
           expect(actions.getByRole('button', { name: m.favorites_save() })).toHaveFocus();
         });
       }
-      const trigger = actions.getByRole('button', { name: m.report_more() });
+      const name = `${m.report_more()}: ${bookReviewTitles[index]}`;
+      const trigger = actions.getByRole('button', { name });
       trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
       await userEvent.click(trigger);
       const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
-      const menu = await portal.findByRole(sheet ? 'dialog' : 'menu', { name: m.report_more() });
+      const menu = await portal.findByRole(sheet ? 'dialog' : 'menu', { name: sheet ? m.report_more() : name });
       const items = within(menu);
       const role = sheet ? 'button' : 'menuitem';
       await waitFor(() => {
@@ -269,7 +270,7 @@ export const CreditsAndReviewActions: Story = {
       await userEvent.keyboard('{Escape}');
       await waitFor(() => {
         expect(menu).not.toBeInTheDocument();
-        const button = within(row).getByRole('button', { name: m.report_more() });
+        const button = within(row).getByRole('button', { name });
         expect(button).toHaveFocus();
         const { left, top, width, height } = button.getBoundingClientRect();
         const hit = button.ownerDocument.elementFromPoint(left + width / 2, top + height / 2);

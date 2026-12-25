@@ -250,6 +250,7 @@ export function ResourceMoreActions({
   reportEntry,
   canonicalHref,
   shareTitle,
+  contentTitle,
   showCopyLink = true,
   commandLease,
   labels: actionLabels,
@@ -270,6 +271,8 @@ export function ResourceMoreActions({
   /** The admitted share destination for this target. */
   canonicalHref?: string;
   shareTitle?: string | undefined;
+  /** Visible row identity only. Does not authorize sharing or supply report evidence. */
+  contentTitle?: string | undefined;
   showCopyLink?: boolean;
   /** Optional original native operation lease for a mounted contribution action. */
   commandLease?: OperationLease<'report'>;
@@ -320,7 +323,14 @@ export function ResourceMoreActions({
 
   if (!showCopyLink && !verification && !extraEntries?.length) return null;
   if (waitingForReader)
-    return <ContentActionTrigger aria-busy aria-label={actionLabels?.moreActions ?? m.report_more()} disabled />;
+    return (
+      <ContentActionTrigger
+        contentTitle={contentTitle}
+        aria-busy
+        aria-label={actionLabels?.moreActions ?? m.report_more()}
+        disabled
+      />
+    );
 
   return (
     <ReportActionsVisit
@@ -337,6 +347,7 @@ export function ResourceMoreActions({
       verification={verification}
       showCopyLink={showCopyLink}
       shareTitle={shareTitle}
+      contentTitle={contentTitle}
       canStartReport={canStartReport}
       actionLabels={actionLabels}
       favoriteThreadId={favoriteThreadId}
@@ -367,6 +378,7 @@ function ReportActionsVisit({
   reportEntry,
   canonicalHref,
   shareTitle,
+  contentTitle,
   showCopyLink,
   commandLease,
   actionLabels,
@@ -392,6 +404,7 @@ function ReportActionsVisit({
   reportEntry?: ReportEntry;
   canonicalHref?: string;
   shareTitle?: string | undefined;
+  contentTitle: string | undefined;
   showCopyLink: boolean;
   commandLease?: OperationLease<'report'>;
 }) {
@@ -863,7 +876,7 @@ function ReportActionsVisit({
       activeReportEntry?.title ?? resourceReportLabel ?? m.report_title(),
       actionLabels?.target
         ? `${actionLabels.target} · ${m.reporter_status_privacy()}`
-        : reportContext(reportKind, shareTitle),
+        : reportContext(reportKind, contentTitle ?? shareTitle),
     ),
     ...(activeReportEntry
       ? { description: activeReportEntry.description, detailsRequiredHint: activeReportEntry.detailsHint }
@@ -885,6 +898,7 @@ function ReportActionsVisit({
             <ContentActions
               key={ceremony}
               ownsContent={false}
+              contentTitle={contentTitle}
               extraEntries={favorite ? [favorite, ...entries] : entries}
               onCopyLink={() => sendLink(false)}
               showCopyLink={showCopyLink}
@@ -983,9 +997,13 @@ function ReportActionsVisit({
       ) : null}
       {/* Keep the selected URL and its deliberate Close action together in the content action flow. */}
       {copyResult ? (
-        <div className="min-w-0 max-w-full space-y-2 text-sm">
+        <div
+          data-slot="content-action-feedback"
+          className="relative z-10 col-span-full min-w-0 max-w-full basis-full space-y-2 text-sm wrap-anywhere"
+        >
           <p id={copyStatusId} role="status">
             {copyResult.kind === 'copied' ? m.report_copy_success() : m.report_copy_recovery_description()}
+            {contentTitle?.trim() ? <span className="sr-only"> {contentTitle}</span> : null}
           </p>
           {copyResult.kind === 'manual' ? (
             <>

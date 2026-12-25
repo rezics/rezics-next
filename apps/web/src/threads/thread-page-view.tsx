@@ -1432,6 +1432,15 @@ export function ThreadReadingPost({
   }
 
   const author = authorId === undefined ? undefined : authors?.[authorId];
+  const contentTitle =
+    target.kind === 'post'
+      ? [
+          m.thread_branch_position({ position: pageIndex + 1 }),
+          postAuthorName(author?.id === authorId ? author : undefined),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : (threadTitle ?? undefined);
   const guestReply = guestReplyHref
     ? {
         returnTo: guestReplyHref,
@@ -1586,6 +1595,7 @@ export function ThreadReadingPost({
                 ) : !sessionKnown || titleReadbackCurrent ? (
                   <ContentActionMenu
                     title={labels.moreActions}
+                    contentTitle={contentTitle}
                     entries={entries}
                     triggerRef={menuButton}
                     closeOnNavigation
@@ -1595,6 +1605,7 @@ export function ThreadReadingPost({
                     key={lifetime.id}
                     closeOnNavigation
                     labels={labels}
+                    contentTitle={contentTitle}
                     extraEntries={entries}
                     onCopyLink={copyLink}
                     onDelete={deletePost}
@@ -1613,6 +1624,7 @@ export function ThreadReadingPost({
                   />
                 ) : (
                   <ResourceMoreActions
+                    contentTitle={contentTitle}
                     triggerRef={menuButton}
                     extraEntries={entries}
                     target={target}

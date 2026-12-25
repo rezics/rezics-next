@@ -98,7 +98,7 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
     return (
       <ListRow
         data-discovery-card="row"
-        className={cn('flex min-w-0 items-center gap-3 py-3 sm:gap-4', props.className)}
+        className={cn('flex min-w-0 flex-wrap items-center gap-3 py-3 sm:gap-4', props.className)}
       >
         {props.visual ?? portrait}
         <div className="min-w-0 flex-1 wrap-anywhere">
@@ -118,7 +118,11 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
             </div>
           )}
         </div>
-        {actions && <ListRowControl>{actions}</ListRowControl>}
+        {actions && (
+          <ListRowControl className="content-item-controls has-[[data-slot=content-action-feedback]]:contents">
+            {actions}
+          </ListRowControl>
+        )}
       </ListRow>
     );
 

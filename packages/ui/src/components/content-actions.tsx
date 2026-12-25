@@ -32,7 +32,12 @@ export const contentActionsLabels = {
 
 export type ContentActionsLabels = { readonly [K in keyof typeof contentActionsLabels]: string };
 
-interface ContentActionsCommonProps {
+interface ContentIdentity {
+  /** The admitted title displayed beside this menu, when there is one. */
+  contentTitle?: string | undefined;
+}
+
+interface ContentActionsCommonProps extends ContentIdentity {
   onCopyLink: () => void | Promise<void>;
   showCopyLink?: boolean;
   labels?: Partial<ContentActionsLabels>;
@@ -66,7 +71,11 @@ export interface OtherContentActionsProps extends ContentActionsCommonProps {
 
 export type ContentActionsProps = OwnerContentActionsProps | OtherContentActionsProps;
 
-export function ContentActionTrigger(props: Omit<ComponentProps<typeof Button>, 'children' | 'variant'>) {
+export function ContentActionTrigger({
+  contentTitle,
+  'aria-label': label,
+  ...props
+}: ContentIdentity & Omit<ComponentProps<typeof Button>, 'children' | 'variant'>) {
   return (
     <Button
       type="button"
@@ -74,6 +83,7 @@ export function ContentActionTrigger(props: Omit<ComponentProps<typeof Button>, 
       variant="ghost"
       className="ui-touch-target"
       {...props}
+      aria-label={label && contentTitle?.trim() ? `${label}: ${contentTitle.trim()}` : label}
       data-slot="content-action-trigger"
     >
       <EllipsisIcon aria-hidden="true" />
@@ -83,12 +93,13 @@ export function ContentActionTrigger(props: Omit<ComponentProps<typeof Button>, 
 
 export function ContentActionMenu({
   title,
+  contentTitle,
   entries,
   triggerRef,
   triggerSize,
   closeOnNavigation = false,
   backLabel,
-}: {
+}: ContentIdentity & {
   title: string;
   entries: MenuEntry[];
   triggerRef?: Ref<HTMLButtonElement>;
@@ -99,11 +110,23 @@ export function ContentActionMenu({
   return (
     <Menu
       title={title}
+      sheetDescription={
+        contentTitle?.trim() ? (
+          <span className="line-clamp-4" dir="auto">
+            {contentTitle}
+          </span>
+        ) : undefined
+      }
       entries={entries}
       closeOnNavigation={closeOnNavigation}
       {...(backLabel ? { backLabel } : {})}
       trigger={
-        <ContentActionTrigger aria-label={title} ref={triggerRef} {...(triggerSize ? { size: triggerSize } : {})} />
+        <ContentActionTrigger
+          contentTitle={contentTitle}
+          aria-label={title}
+          ref={triggerRef}
+          {...(triggerSize ? { size: triggerSize } : {})}
+        />
       }
     />
   );
@@ -228,6 +251,7 @@ export function ContentActions(props: ContentActionsProps) {
     <>
       <ContentActionMenu
         title={labels.moreActions}
+        contentTitle={props.contentTitle}
         backLabel={labels.cancel}
         triggerRef={triggerRef}
         closeOnNavigation={props.closeOnNavigation ?? false}

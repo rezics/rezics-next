@@ -13,25 +13,36 @@ import { ShelfToolbar } from './shelf-toolbar.tsx';
 function Example({ entries, title = 'Actions' }: { entries: MenuEntry[]; title?: string }) {
   return <Menu title={title} backLabel="Back" entries={entries} trigger={<Button>Open menu</Button>} />;
 }
-function RadioExample() {
+function RadioExample({ submenu = false }: { submenu?: boolean }) {
   const [value, setValue] = useState('planned');
+  const status: MenuEntry = {
+    type: 'radio',
+    label: 'Status',
+    value,
+    onValueChange: setValue,
+    options: [
+      { value: 'planned', label: 'Planned' },
+      { value: 'reading', label: 'Reading' },
+      { value: 'completed', label: 'Completed' },
+    ],
+  };
+  if (!submenu) return <Example title="Status" entries={[status]} />;
   return (
-    <Example
-      title="Status"
-      entries={[
-        {
-          type: 'radio',
-          label: 'Status',
-          value,
-          onValueChange: setValue,
-          options: [
-            { value: 'planned', label: 'Planned' },
-            { value: 'reading', label: 'Reading' },
-            { value: 'completed', label: 'Completed' },
-          ],
-        },
-      ]}
-    />
+    <article className="flex max-w-sm items-center justify-between gap-4">
+      <div>
+        <h2 className="text-lg font-semibold">Kokoro</h2>
+        <output className="text-sm text-muted-foreground">
+          {status.options.find((option) => option.value === value)?.label}
+        </output>
+      </div>
+      <Menu
+        title="Book actions"
+        sheetDescription="Kokoro"
+        backLabel="Back"
+        entries={[{ type: 'submenu', label: 'Status', entries: [status] }]}
+        trigger={<Button aria-label="Actions for Kokoro">Actions</Button>}
+      />
+    </article>
   );
 }
 const meta = { title: 'Overlays/Menu', component: Example } satisfies Meta<typeof Example>;
@@ -118,22 +129,26 @@ export const CustomList: Story = {
 };
 
 export const SubmenuPage: Story = {
-  args: {
-    entries: [
-      { type: 'submenu', label: 'Status', entries: [{ type: 'item', label: 'Completed', onSelect: () => {} }] },
-    ],
-  },
+  args: { entries: [] },
+  render: () => <RadioExample submenu />,
   play: async () => {
-    await userEvent.click(await screen.findByRole('button', { name: 'Open menu' }));
-    await userEvent.click(await screen.findByRole(sheetPresentation() ? 'button' : 'menuitem', { name: 'Status' }));
-    await waitFor(() => expect(screen.getByText('Completed')).toBeVisible());
-    if (sheetPresentation()) {
+    const sheet = sheetPresentation();
+    const trigger = () => screen.getByRole('button', { name: 'Actions for Kokoro' });
+    const status = () => screen.findByRole(sheet ? 'button' : 'menuitem', { name: 'Status' });
+    const role = sheet ? 'radio' : 'menuitemradio';
+    await userEvent.click(trigger());
+    await userEvent.click(await status());
+    await expect(await screen.findByRole(role, { name: 'Planned' })).toBeChecked();
+    if (sheet) {
+      await expect(screen.getByRole('dialog', { name: 'Status' })).toHaveAccessibleDescription('Kokoro');
       await userEvent.click(await screen.findByRole('button', { name: 'Back' }));
-      await expect(await screen.findByRole('button', { name: 'Status' })).toBeVisible();
     } else {
       await userEvent.keyboard('{Escape}');
-      await expect(await screen.findByRole('menuitem', { name: 'Status' })).toBeVisible();
     }
+    await userEvent.click(await status());
+    await userEvent.click(await screen.findByRole(role, { name: 'Reading' }));
+    await waitFor(() => expect(trigger()).toHaveFocus());
+    await expect(screen.getByRole('status')).toHaveTextContent('Reading');
   },
 };
 export const BrowserBack: Story = {
@@ -157,11 +172,11 @@ export const BrowserBack: Story = {
     }
     window.history.back();
     await waitFor(() => expect(screen.queryByText('Completed')).not.toBeInTheDocument());
-    await expect(screen.getByRole('button', { name: 'Back' })).toBeVisible();
+    await expect(screen.getByRole('button', { name: 'Status' })).toBeVisible();
     window.history.back();
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await expect(window.location.href).toBe(route);
-    await expect(trigger).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Open menu' })).toHaveFocus());
   },
 };
 export const RadioEntries: Story = {

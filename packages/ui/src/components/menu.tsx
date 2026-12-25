@@ -42,6 +42,8 @@ export interface MenuProps {
   content?: ReactNode;
   trigger: ReactElement;
   title: string;
+  /** Context for an opener obscured by the phone sheet. */
+  sheetDescription?: ReactNode;
   backLabel?: string;
   sheetSide?: 'left' | 'bottom';
   /** Close after a link or an explicitly admitted contextual selection. */
@@ -115,6 +117,7 @@ export function Menu({
   content,
   trigger,
   title,
+  sheetDescription,
   backLabel,
   sheetSide = 'bottom',
   closeOnNavigation = false,
@@ -178,6 +181,9 @@ export function Menu({
     const next = preferredForm();
     openingRef.current = true;
     formRef.current = next;
+    // Keep the selected row mounted while the sheet closes. Losing it moves focus to the
+    // outgoing drawer before the opener can reclaim focus.
+    if (stack.length) setStack([]);
     setForm(next);
     setOpen(true);
     onOpenChange?.(true);
@@ -200,7 +206,6 @@ export function Menu({
     cancelReturnFocus();
     setOpen(false);
     onOpenChange?.(false);
-    setStack([]);
     if (historyDepth.current && !fromHistory) window.history.go(-historyDepth.current);
     historyDepth.current = 0;
     const secondary = secondaryTrigger.current;
@@ -431,6 +436,7 @@ export function Menu({
             }
           }}
           title={title}
+          description={sheetDescription}
           page={page}
           resolvedBackLabel={resolvedBackLabel}
           goBack={() => {

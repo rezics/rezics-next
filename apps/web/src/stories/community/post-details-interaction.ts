@@ -11,7 +11,9 @@ export async function openRevisionDetails(canvasElement: HTMLElement) {
 
 async function openPanel(canvasElement: HTMLElement, action: string, title: string) {
   const page = within(canvasElement.ownerDocument.body);
-  const [more] = await within(canvasElement).findAllByRole('button', { name: action });
+  const [more] = await within(canvasElement).findAllByRole('button', {
+    name: (name) => name === action || name.startsWith(`${action}: `),
+  });
   await expect(page.queryByRole('dialog', { name: title })).toBeNull();
   more!.focus();
   await userEvent.keyboard('{Enter}');

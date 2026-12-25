@@ -116,6 +116,7 @@ function ContributionReportVisit({
     >
       {retaining && target && lease ? (
         <Report
+          contentTitle={presentation.contentTitle}
           target={target}
           {...(reference?.sourceRevisionId ? { revisionId: reference.sourceRevisionId } : {})}
           canonicalHref={canonicalHref}

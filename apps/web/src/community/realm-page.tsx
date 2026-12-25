@@ -704,6 +704,7 @@ function RealmHome({
         target={{ kind: 'realm', id: page.realm.id }}
         verification={verification ?? undefined}
         canonicalHref={actionHref}
+        contentTitle={page.realm.title}
         waitingForReader={waitingForReader}
         extraEntries={entries}
         {...(sourceIsCurrent ? { sourceIsCurrent } : {})}

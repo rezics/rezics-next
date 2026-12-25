@@ -210,27 +210,48 @@ export const DiscussionMenuInteraction: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const pins = within(await canvas.findByRole('region', { name: m.board_pin_section_heading() }));
-    const more = pins.getByRole('button', { name: m.report_more() });
-    more.focus();
+    const name = `${m.report_more()}: ${conversationDiscussion.title}`;
+    const more = () => pins.getByRole('button', { name });
+    more().focus();
     await userEvent.keyboard('{Enter}');
     const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
-    const menu = await screen.findByRole(sheet ? 'dialog' : 'menu', { name: m.report_more() });
+    const menu = await screen.findByRole(sheet ? 'dialog' : 'menu', { name: sheet ? m.report_more() : name });
     const actions = within(menu);
     const copy = await actions.findByRole(sheet ? 'button' : 'menuitem', { name: m.report_copy() });
     await waitFor(() => expect(copy).toBeVisible());
     await expect(screen.queryByText(m.thread_content_edit())).toBeNull();
-    if (sheet) {
-      // The shared sheet ignores dismissals during its two opening animation frames.
-      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    } else {
-      await waitFor(() => expect(copy).toHaveFocus());
-    }
+    if (sheet) await expect(menu).toHaveAccessibleDescription(conversationDiscussion.title!);
+    else await waitFor(() => expect(copy).toHaveFocus());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => {
       expect(menu).not.toBeInTheDocument();
-      expect(pins.getByRole('button', { name: m.report_more() })).toHaveFocus();
+      expect(more()).toHaveFocus();
     });
     await expect(pins.getByRole('link', { name: conversationDiscussion.title! })).toBeVisible();
+
+    // A blocked copy must leave the URL in its own row and the trigger beside the title.
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const left = more().getBoundingClientRect().left;
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+      await userEvent.click(more());
+      await userEvent.click(await screen.findByRole(sheet ? 'button' : 'menuitem', { name: m.report_copy() }));
+      const field = await pins.findByRole('textbox', { name: m.report_copy_recovery_link_label() });
+      await expect(field).toHaveAccessibleDescription(
+        `${m.report_copy_recovery_description()} ${conversationDiscussion.title}`,
+      );
+      await expect(field).toHaveValue(
+        new URL(threadLocation(getLocale(), conversationDiscussion), location.origin).href,
+      );
+      await expect(field.getBoundingClientRect().right).toBeLessThanOrEqual(canvasElement.clientWidth);
+      await expect(more().getBoundingClientRect().left).toBeCloseTo(left, 0);
+      field.focus();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(more()).toHaveFocus());
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
   },
 };
 

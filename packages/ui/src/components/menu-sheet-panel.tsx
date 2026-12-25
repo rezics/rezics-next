@@ -13,6 +13,7 @@ export function MenuSheet({
   open,
   onOpenChange,
   title,
+  description,
   page,
   resolvedBackLabel,
   goBack,
@@ -28,6 +29,7 @@ export function MenuSheet({
   open: boolean;
   onOpenChange: ComponentProps<typeof DrawerPanel>['onOpenChange'];
   title: string;
+  description: ReactNode;
   page?: { label: string; entries: MenuEntry[] } | undefined;
   resolvedBackLabel: string;
   goBack: () => void;
@@ -47,10 +49,11 @@ export function MenuSheet({
       open={open}
       onOpenChange={onOpenChange}
       title={page?.label ?? title}
+      description={description}
       before={
         page ? (
           <Button variant="ghost" size="sm" className="ui-control-sm shrink-0" onClick={goBack}>
-            ‹ {resolvedBackLabel}
+            <span aria-hidden="true">‹</span> {resolvedBackLabel}
           </Button>
         ) : undefined
       }

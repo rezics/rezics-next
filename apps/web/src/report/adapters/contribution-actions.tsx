@@ -6,6 +6,7 @@ import type { OperationLease } from '../../session';
 export function ReportActionAdapter(props: ContributionReportMount) {
   return (
     <ResourceMoreActions
+      contentTitle={props.contentTitle}
       target={props.target}
       {...(props.revisionId ? { revisionId: props.revisionId } : {})}
       canonicalHref={props.canonicalHref}

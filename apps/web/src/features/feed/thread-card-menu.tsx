@@ -18,6 +18,7 @@ type Props = {
   postId?: string;
   revisionId?: string;
   title: string;
+  contentTitle?: string;
   href: string;
   shareHref?: string;
   verification?: VerificationConfig;
@@ -31,12 +32,9 @@ type Props = {
 
 export function FeedCardHeader({ children, menu }: { children?: ReactNode; menu: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-slot="feed-card-header">
-      <div className="min-w-0 flex-1">{children}</div>
-      <div
-        className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2 self-start"
-        data-slot="feed-card-menu"
-      >
+    <div className="flex min-w-0 flex-wrap items-start gap-x-2 gap-y-1" data-slot="feed-card-header">
+      <div className="min-w-0 flex-1 self-center">{children}</div>
+      <div className="contents" data-slot="feed-card-menu">
         {menu}
       </div>
     </div>
@@ -76,6 +74,7 @@ export function ThreadCardMenu({
   postId,
   revisionId,
   title,
+  contentTitle = title,
   href,
   shareHref,
   verification,
@@ -115,6 +114,7 @@ export function ThreadCardMenu({
             verification={verification}
             triggerRef={triggerRef}
             extraEntries={[...entries, ...inspection]}
+            contentTitle={contentTitle}
             shareTitle={title}
             showCopyLink={shareHref !== undefined}
             {...(shareHref ? { canonicalHref: shareHref } : {})}

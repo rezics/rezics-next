@@ -502,7 +502,9 @@ export const Edit: Story = {
     }
     await expect(context.querySelector('details')).toBeNull();
     const article = canvasElement.querySelector<HTMLElement>(`[id="post-${threadRecording.thread.firstPost.id}"]`)!;
-    await userEvent.click(await within(article).findByRole('button', { name: m.thread_content_more_actions() }));
+    await userEvent.click(
+      await within(article).findByRole('button', { name: `${m.thread_content_more_actions()}: ${reviewTitle}` }),
+    );
     const screen = within(canvasElement.ownerDocument.body);
     const edit = await screen.findByText(m.thread_content_edit(), { exact: true });
     await userEvent.click(edit);
