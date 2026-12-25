@@ -17,7 +17,14 @@ import type {
 import { zoneReadEligibility } from './eligibility.ts';
 import { publicDocument, zonePublic, zoneReadable, zoneWithheld } from './resource-projection.ts';
 import { hasWithholding } from './takedown.ts';
-import { hasZoneOwnerRole, ownerZoneKeys, readZoneHead, type ZoneHead, zoneOwnerIsActive } from './resource-store.ts';
+import {
+  hasZoneOwnerRole,
+  isCurrentZoneOwner,
+  ownerZoneKeys,
+  readZoneHead,
+  type ZoneHead,
+  zoneOwnerIsActive,
+} from './resource-store.ts';
 import { zoneImages } from './adapters/presentation-media.ts';
 import {
   zoneResourceAccess,
@@ -144,6 +151,21 @@ export type ZoneReadDependencies = ZoneResourceRuntimeDependencies & {
 export function createZoneReads(dependencies: ZoneReadDependencies) {
   const { pool, access, tokens, clock } = dependencies;
   const ports = dependencies.ports ?? zoneResourceAccess();
+  /** A primary name affects every authored page. A delegated editor needs the current owner role too. */
+  async function canName(actor: ZoneActor, id: string, deadline: number): Promise<boolean> {
+    const route = routeOf(id);
+    if (actor.kind !== 'account' || route === null) return false;
+    const configure = await ports.checkAction(access, actor, 'zone:configure', { route, id }, { pool, deadline });
+    return zoneReadTransaction(
+      pool,
+      async (client) => {
+        const time = await mintReadTime(client, clock);
+        return (await isCurrentZoneOwner(client, actor, id, authoritativeTimeValue(time))) && configure(client, time);
+      },
+      deadline,
+      ports,
+    );
+  }
   async function withPublicZone<T>(
     actor: ZoneActor,
     id: string,
@@ -417,6 +439,7 @@ export function createZoneReads(dependencies: ZoneReadDependencies) {
     },
     list,
     page,
+    canName,
   };
 }
 

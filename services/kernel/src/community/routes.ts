@@ -10,7 +10,6 @@ import {
   ContentNotFoundError,
   exactRealmPresentationImage,
   approveRealmClaim,
-  normalizeHandle,
   deadlineClient,
   ResourceAccessWriteDeniedError,
   idempotencyKeyOf,
@@ -63,7 +62,7 @@ import { routeOf } from '../route/route.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
 import type { definitionRoutes } from '../semantic/http/definitions.ts';
-import { claimRealmAddress, readRealmAddress, RealmAddressConflictError } from './realm-address.ts';
+import { claimRealmAddress, resolveRealmAddress, RealmAddressConflictError } from './realm-address.ts';
 import { createRealm, RealmConflictError, updateRealm, type RealmDependencies } from './realm.ts';
 import { readRealm } from './realm-read.ts';
 import { RealmInputError } from './contract/index.ts';
@@ -1352,20 +1351,9 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
         },
       },
       async ({ params: { address }, actor, admission, job }) => {
-        let normalized: string;
-        try {
-          normalized = normalizeHandle(address);
-        } catch {
-          throw new ProblemError('not_found');
-        }
-        const current = await admission.run('normal', job, async () => {
-          const claim = await withBoundedReadConnection(dependencies.pool, job.deadline, (client) =>
-            readRealmAddress(client, normalized),
-          );
-          if (!claim) return null;
-          const realm = await readRealm(realmDependencies(), actor, claim.realmId, { deadline: job.deadline });
-          return realm?.address === normalized ? realm : null;
-        });
+        const current = await admission.run('normal', job, () =>
+          resolveRealmAddress(realmDependencies(), actor, address, job.deadline),
+        );
         if (!current) throw new ProblemError('not_found');
         return { realmId: current.realmId };
       },

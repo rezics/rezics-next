@@ -28,3 +28,4 @@ export {
 } from './realm-claim-approval.ts';
 
 export { readPublication } from './publication.ts';
+export { resolveRealmAddress } from './realm-address.ts';

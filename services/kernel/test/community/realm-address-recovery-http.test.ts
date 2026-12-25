@@ -12,7 +12,7 @@ import {
   type RealmAddressRecoveryFixture,
 } from './realm-address-recovery-fixture.ts';
 
-// `realm-address.test.ts` already covers ordinary claim/change and handle impersonation; this suite joins the
+// `realm-address.test.ts` already covers ordinary claim/change and handle independence. This suite joins the
 // independent anchors at their real HTTP and transaction boundaries.
 
 let fixture: RealmAddressRecoveryFixture;

@@ -14,6 +14,7 @@ import {
   type LiveContributionAttribution,
 } from './contribution-attribution.ts';
 import type { PublicViews } from './public-views.ts';
+import { handleRoute } from './handle-route.ts';
 import handleRead from './lifecycle-handle-read.sql';
 import publicRead from './account-public-read.sql';
 import agentPageRead from './agent-verification-page-read.sql';
@@ -97,11 +98,14 @@ async function boundAgentsForSubjects(client: Queryable, subjects: readonly stri
 }
 
 function readPublicHandleClaim(client: Queryable, handle: string) {
-  const route = createHash('sha256').update(handle).digest().readUInt16BE(0);
-  return handleRead.run(client, { route, handle });
+  return handleRead.run(client, { route: handleRoute(handle), handle });
 }
 
 type PublicAccountRow = NonNullable<Awaited<ReturnType<typeof publicRead.run>>>;
+
+function hasPublicHandle(row: PublicAccountRow | null | undefined): row is PublicAccountRow & { handle: string } {
+  return !!row?.handle && row.state !== 'pending' && row.state !== 'deleted';
+}
 
 /** Only Account-owned fields that the ordinary handle page can disclose. */
 function reportProfileVersion(row: PublicAccountRow) {
@@ -123,36 +127,62 @@ function reportProfileVersion(row: PublicAccountRow) {
 }
 
 /** Resolve an immutable Account ID back to its current ordinary public page. */
-export async function readPublicAccountReportSource(client: Queryable, accountId: string) {
+async function currentPublicAccountPage(client: Queryable, accountId: string) {
   const route = routeOf(accountId);
   if (route === null) return null;
   const row = await publicRead.run(client, { route, account_id: accountId });
-  if (!row?.handle || row.state === 'pending' || row.state === 'deleted') return null;
+  if (!hasPublicHandle(row)) return null;
   const claim = await readPublicHandleClaim(client, row.handle);
   if (claim?.state !== 'active' || claim.accountId !== accountId) return null;
+  return row;
+}
+
+export async function readPublicAccountReportSource(client: Queryable, accountId: string) {
+  const row = await currentPublicAccountPage(client, accountId);
+  if (!row) return null;
   return { id: accountId, handle: row.handle, displayName: row.displayName, version: reportProfileVersion(row) };
 }
 
 /** Resolve an active claim or live former-handle forward, then read the account on its own anchor. */
+async function resolvePublicHandle(client: Queryable, handle: string, at: Date) {
+  const claim = await readPublicHandleClaim(client, handle);
+  if (!claim) return null;
+  const forwards = claim.formerUntil !== null && Date.parse(claim.formerUntil) > at.getTime();
+  if (claim.state !== 'active' && !forwards) return null;
+  const row = await publicRead.run(client, { route: routeOf(claim.accountId)!, account_id: claim.accountId });
+  if (!hasPublicHandle(row)) return null;
+  // An active claim names the account's current spelling only; a stale claim must not stand in for it.
+  if (claim.state === 'active' && row.handle !== handle) return null;
+  if (forwards && (row.state !== 'active' || row.handle === handle)) return null;
+  return { row, forwards };
+}
+
+/** Public profile destination without avatar, links, verification or Subject hydration. */
+export async function readPublicAccountDestination(
+  client: Queryable,
+  selector: { id: string } | { handle: string },
+  at: Date,
+) {
+  const row =
+    'id' in selector
+      ? await currentPublicAccountPage(client, selector.id)
+      : (await resolvePublicHandle(client, selector.handle, at))?.row;
+  return row ? { id: row.accountId, handle: row.handle, displayName: row.displayName } : null;
+}
+
 export async function readPublicAccountByHandle(
   client: Pool,
   handle: string,
   at = new Date(),
 ): Promise<(PublicIdentity | PublicHandleIdentity | PublicAccountProfile)[]> {
-  const claim = await readPublicHandleClaim(client, handle);
-  if (!claim) return [];
-  const forwards = claim.formerUntil !== null && Date.parse(claim.formerUntil) > at.getTime();
-  if (claim.state !== 'active' && !forwards) return [];
-  const row = await publicRead.run(client, { route: routeOf(claim.accountId)!, account_id: claim.accountId });
-  if (!row || row.state === 'pending' || row.state === 'deleted') return [];
-  // An active claim names the account's current spelling only; a stale claim must not stand in for it.
-  if (claim.state === 'active' && row.handle !== handle) return [];
-  if (forwards && (row.state !== 'active' || row.handle === null || row.handle === handle)) return [];
+  const page = await resolvePublicHandle(client, handle, at);
+  if (!page) return [];
+  const { row, forwards } = page;
   return publicIdentityForAccount(
     client,
     row,
-    forwards ? row.handle! : undefined,
-    claim.state === 'active' && !forwards ? reportProfileVersion(row) : undefined,
+    forwards ? row.handle : undefined,
+    forwards ? undefined : reportProfileVersion(row),
   );
 }
 
