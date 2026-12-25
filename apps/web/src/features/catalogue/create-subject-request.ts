@@ -1,6 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import { checkSubjectStructure } from '@rezics/definitions/validate';
+import { checkSubjectStructure, type Violation } from '@rezics/definitions/validate';
 import { MediaProblem } from '../../media/kernel';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, viewerCredential } from '../../session/request';
@@ -36,6 +36,17 @@ export async function readCreatedSubject(client: KernelClient, id: string, local
   }
 }
 
+// A definition can withdraw a field. Treating every refusal as malformed text
+// sends contributors back to retype valid data the current release cannot accept.
+const violationCodes: readonly Violation['code'][] = [
+  'required',
+  'unknown_field',
+  'invalid_type',
+  'invalid_format',
+  'out_of_range',
+  'unsupported',
+];
+
 function refusal(status: number, problem: unknown): CreateFailure {
   if (status === 401) return { ok: false, reason: 'signed-out' };
   if (status === 403) return { ok: false, reason: 'denied' };
@@ -47,7 +58,9 @@ function refusal(status: number, problem: unknown): CreateFailure {
       ? raw.flatMap((error: unknown) => {
           if (!error || typeof error !== 'object') return [];
           const pointer: unknown = Reflect.get(error, 'pointer');
-          return typeof pointer === 'string' ? [{ pointer, code: 'invalid_format' as const }] : [];
+          const reason: unknown = Reflect.get(error, 'code');
+          const code = violationCodes.find((value) => value === reason) ?? 'invalid_format';
+          return typeof pointer === 'string' ? [{ pointer, code }] : [];
         })
       : [];
     return { ok: false, reason: 'invalid', errors, refreshDefinitions: true };

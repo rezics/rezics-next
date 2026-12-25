@@ -206,6 +206,30 @@ review projects the current native rank separately so deprecated assertions rema
 editable operands. Current and proposed assertions remain independent, with an explicit absent baseline.
 Review is a projection of the caller's captured draft: it neither prepares commands nor renews caller authority.
 
+### Recording an album
+
+Choose Album in the subject directory to open `/catalogue/album`. The existing-subject lookup opens
+the entered title in another tab. Data language describes the title and aliases. Album language is a
+separate fact. Artist, release date, genre and album language are shortcuts into the same released
+field chooser. Show a shortcut only while the field is available, including repeated artists.
+An empty editor makes no statements. Tracks and individual releases have their own identities.
+
+A release date retains the chosen precision and calendar. Expanding the time options exposes offsets
+and uncertainty, and the closed summary keeps any entered values visible. Each credit retains the
+chosen artist and role names in the editor for as long as the corresponding targets survive.
+Review presents those names, the submitted sources and each exact editing destination. It groups
+technical identifiers and ordinary ranks in one disclosure. The native command contains only the
+submitted terms and statements. Refreshing definitions, revising values or leaving review retires
+the previous approval to send.
+
+Only explicit confirmation can send a reviewed album. An uncertain response keeps the same item and
+key for retry. Preserve a known validation reason when a request is refused. A withdrawn field
+remains inspectable until the contributor reconciles the draft. After success the confirmation uses
+submitted credits and date alongside the created ID. Only the independent reader check supplies an
+Open subject link. Retrying that read never sends another creation.
+
+### Album editions
+
 Album Editions keeps the composed released album facts independent of its native windows. Deliberate Next and
 Previous reads retain at most eight previous exact addresses, one admitted page and one pending request; server
 tokens stay opaque. Previous rereads its address instead of caching page bodies. A retryable continuation failure

@@ -416,6 +416,7 @@ test('Album recovery retires every current surface and retains private drafts an
     };
     const type = (control: HTMLElement, value: string) => act(async () => user.type(control, value));
     await type(text(m.catalogue_create_label()), 'Private Album');
+    await act(async () => user.click(within(host).getByText(m.album_other_names())));
     await type(text(m.catalogue_create_description()), 'Private description');
     await type(text(m.catalogue_create_aliases()), 'Private alias');
     await click(m.catalogue_create_add_language());

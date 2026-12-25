@@ -101,10 +101,12 @@ test('specialist and publication reviews retain reference meaning, group order a
     const summaries = [...host.querySelectorAll('dl')];
     expect(summaries.length).toBeGreaterThanOrEqual(2);
     for (const dl of summaries) {
-      if (dl.querySelector('code')?.textContent !== 'schema:url') continue;
-      expect(dl.querySelector('dt')?.textContent).toBe('Evidence URL');
-      expect(dl.querySelector('dt')?.getAttribute('lang')).toBe('en');
-      expect(dl.querySelectorAll('dt')).toHaveLength(3);
+      const album = dl.closest('[id^="album-review-"]');
+      if (!album && dl.querySelector('code')?.textContent !== 'schema:url') continue;
+      const label = album ? album.previousElementSibling : dl.querySelector('dt');
+      expect(label?.textContent).toBe('Evidence URL');
+      expect(label?.getAttribute('lang')).toBe('en');
+      expect(dl.querySelectorAll('dt')).toHaveLength(album ? 2 : 3);
       const summary = dl.parentElement!;
       const groups = [...summary.querySelectorAll(':scope > ol > li')];
       expect(groups).toHaveLength(sanitized ? 2 : 3);
@@ -151,12 +153,14 @@ test('specialist and publication reviews retain reference meaning, group order a
           { id: 'album-second', statement: assertion },
         ]}
         onJumpFact={jump}
-        onBack={() => jump('back')}
       />,
     );
     evidence(true);
+    const review = host.querySelector('[data-album-create-review]')!;
+    expect(review.querySelectorAll('[id^="album-review-"] dl')).toHaveLength(2);
+    expect([...review.querySelectorAll('details code')].some((code) => code.textContent === 'schema:url')).toBe(true);
     await clickAll();
-    expect(jumps).toEqual(['en-language', 'en-label', 'album-first', 'album-second', 'back']);
+    expect(jumps).toEqual(['en-language', 'en-label', 'album-first', 'album-second']);
 
     await render(
       <CharacterCreateReview
@@ -299,8 +303,9 @@ test('specialist and publication reviews retain reference meaning, group order a
     const proposed = columns.filter((column) => column.getAttribute('aria-label') === m.facts_review_proposed({}, o));
     expect(old).toHaveLength(2);
     expect(proposed).toHaveLength(1);
-    expect(columns.find((column) => column.getAttribute('aria-label') === m.facts_addition({}, o))?.textContent)
-      .toContain(m.candidate_rank_preferred({}, o));
+    expect(
+      columns.find((column) => column.getAttribute('aria-label') === m.facts_addition({}, o))?.textContent,
+    ).toContain(m.candidate_rank_preferred({}, o));
     expect(old[0]!.textContent).toContain(m.changes_rank_deprecated({}, o));
     expect(old[0]!.textContent).not.toContain(m.candidate_rank_normal({}, o));
     expect(old[1]!.textContent).not.toContain(m.facts_no_value({}, o));

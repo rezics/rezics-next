@@ -11,7 +11,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@rezics/ui/shadcn/select';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { LANGUAGE_PROPERTY } from '../../subject/language';
 
@@ -31,6 +32,7 @@ type Handoff = {
   release: Release;
   locale: string;
   result?: Addition;
+  shortcut: boolean;
   cancel: () => void;
 };
 
@@ -44,6 +46,7 @@ export function InitialFieldChoice({
   disabled,
   addLabel,
   fieldLabel,
+  shortcuts,
   atLimit = false,
   fieldClassName,
   labelClassName,
@@ -59,6 +62,8 @@ export function InitialFieldChoice({
   disabled: boolean;
   addLabel?: string | undefined;
   fieldLabel?: (id: string) => string | undefined;
+  /** Order a short set of frequent fields without changing which choices the release admits. */
+  shortcuts?: readonly { property: string; label: string }[];
   atLimit?: boolean;
   fieldClassName: string;
   labelClassName: string;
@@ -83,11 +88,13 @@ export function InitialFieldChoice({
     const target = document.getElementById(intent.result.targetId);
     if (!target) return;
     intent.cancel();
-    if (document.activeElement !== intent.source && document.activeElement !== document.body) return;
+    if (document.activeElement !== intent.source && document.activeElement !== document.body && !intent.shortcut)
+      return;
     const control = target.querySelector<HTMLElement>(
-      'input:not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)',
+      'input:not([type=hidden]):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not(:disabled)',
     );
     (control ?? target).focus();
+    if (intent.shortcut) target.scrollIntoView?.({ block: 'center' });
   });
   const offeredGroups = groups.map((group) => ({
     ...group,
@@ -101,6 +108,45 @@ export function InitialFieldChoice({
   if (withdrawn) setChoice({ property: '', withdrawn: true });
   const property = withdrawn ? '' : choice.property;
   const explanation = withdrawn || choice.withdrawn;
+  const direct = shortcuts?.filter((option) => offered.has(option.property));
+  function insert(event: MouseEvent<HTMLButtonElement>, property: string, shortcut = false) {
+    handoff.current?.cancel();
+    if (disabled || atLimit || !offered.has(property)) return;
+    const source = event.currentTarget;
+    const document = source.ownerDocument;
+    let intent: Handoff | undefined;
+    // Match the catalogue's explicit keyboard recovery intent: movement retires it.
+    if ((event.detail === 0 && document.activeElement === source) || shortcut) {
+      const cancel = () => {
+        document.removeEventListener('focusin', moved, true);
+        document.removeEventListener('pointerdown', cancel, true);
+        document.removeEventListener('keydown', tabbed, true);
+        if (handoff.current === intent) handoff.current = null;
+      };
+      const moved = (event: FocusEvent) => {
+        if (event.target !== source) cancel();
+      };
+      const tabbed = (event: KeyboardEvent) => {
+        if (event.key === 'Tab') cancel();
+      };
+      intent = { source, release, locale, cancel, shortcut };
+      handoff.current = intent;
+      document.addEventListener('focusin', moved, true);
+      document.addEventListener('pointerdown', cancel, true);
+      document.addEventListener('keydown', tabbed, true);
+    }
+    let result: ReturnType<typeof add>;
+    try {
+      result = add(property);
+    } catch (error) {
+      intent?.cancel();
+      throw error;
+    }
+    if (intent && result) intent.result = result;
+    else intent?.cancel();
+    if (result === false) return;
+    setChoice({ property: '', withdrawn: false });
+  }
   const options = (properties: string[]) =>
     properties.map((id) => {
       const local = fieldLabel?.(id);
@@ -113,6 +159,23 @@ export function InitialFieldChoice({
     });
   return (
     <>
+      {direct && direct.length > 0 && (
+        <div className="flex min-w-0 basis-full flex-wrap gap-2">
+          {direct.map(({ property, label }) => (
+            <Button
+              key={property}
+              type="button"
+              variant="outline"
+              className={buttonClassName}
+              disabled={disabled || atLimit}
+              onClick={(event) => insert(event, property, true)}
+            >
+              <Plus aria-hidden className="size-4" />
+              {label}
+            </Button>
+          ))}
+        </div>
+      )}
       <Field className={fieldClassName}>
         <FieldLabel className={labelClassName} htmlFor={selectId}>
           {addLabel ?? m.character_add_fact({}, o)}
@@ -130,7 +193,7 @@ export function InitialFieldChoice({
             className={selectClassName}
             aria-describedby={explanation ? `${selectId}-withdrawn` : undefined}
           >
-            <SelectValue placeholder={m.correction_choose({}, o)} />
+            <SelectValue placeholder={direct?.length ? m.facts_other_fields({}, o) : m.correction_choose({}, o)} />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
@@ -157,44 +220,7 @@ export function InitialFieldChoice({
         variant="outline"
         className={buttonClassName}
         disabled={disabled || atLimit || !offered.has(property)}
-        onClick={(event) => {
-          handoff.current?.cancel();
-          if (disabled || atLimit || !offered.has(property)) return;
-          const source = event.currentTarget;
-          const document = source.ownerDocument;
-          let intent: Handoff | undefined;
-          // Match the catalogue's explicit keyboard recovery intent: movement retires it.
-          if (event.detail === 0 && document.activeElement === source) {
-            const cancel = () => {
-              document.removeEventListener('focusin', moved, true);
-              document.removeEventListener('pointerdown', cancel, true);
-              document.removeEventListener('keydown', tabbed, true);
-              if (handoff.current === intent) handoff.current = null;
-            };
-            const moved = (event: FocusEvent) => {
-              if (event.target !== source) cancel();
-            };
-            const tabbed = (event: KeyboardEvent) => {
-              if (event.key === 'Tab') cancel();
-            };
-            intent = { source, release, locale, cancel };
-            handoff.current = intent;
-            document.addEventListener('focusin', moved, true);
-            document.addEventListener('pointerdown', cancel, true);
-            document.addEventListener('keydown', tabbed, true);
-          }
-          let result: ReturnType<typeof add>;
-          try {
-            result = add(property);
-          } catch (error) {
-            intent?.cancel();
-            throw error;
-          }
-          if (intent && result) intent.result = result;
-          else intent?.cancel();
-          if (result === false) return;
-          setChoice({ property: '', withdrawn: false });
-        }}
+        onClick={(event) => insert(event, property)}
       >
         {m.correction_add({}, o)}
       </Button>

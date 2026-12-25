@@ -1486,7 +1486,7 @@ export function DefinitionGuideLink({
   const o = { locale: locale as never };
   return (
     <a
-      className="inline-flex max-w-full items-center whitespace-normal text-sm text-primary underline underline-offset-4 [overflow-wrap:anywhere]"
+      className="ui-touch-target inline-flex max-w-full items-center whitespace-normal text-sm text-primary underline underline-offset-4 [overflow-wrap:anywhere]"
       href={definitionGuideHref(locale, address)}
       target="_blank"
       rel="noopener noreferrer"

@@ -1,6 +1,7 @@
 import { CatalogueNameFields, CatalogueNameLookup } from './catalogue-name-fields';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { creditLabel, distinguishTargets, roleFirst, targetPeers, type ScopedTargetSearch } from './credit-fields';
+import { ReadingDate } from '../pages/reading-date';
 import { firstStatementControl } from './statement-focus';
 import { CreatedSubjectIdentity, CreateSubjectActions } from './create-subject-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
@@ -8,16 +9,16 @@ import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { EntityPicker } from '@rezics/ui/entity-picker';
+import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Field, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
+import { Field, FieldError, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { albumCreateCorrections, type AlbumCorrection, type AlbumRow } from './album-create-guidance';
-import { AlbumCreateReview, albumCreateFingerprint } from './album-create-review';
+import { albumFieldLabel, albumCreateCorrections, type AlbumCorrection, type AlbumRow } from './album-create-guidance';
+import { AlbumCreateReview, SubmittedAlbumFacts, albumCreateFingerprint } from './album-create-review';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
 import { CreateSubjectLanguageRemove } from './create-subject-language-remove';
@@ -36,6 +37,7 @@ import { CreateAuthorityStatus } from './identity-intake-view';
 import { QualifierInput } from './relation-editor';
 import type { StatementInput } from './statement-editor';
 import { ScalarControl } from './statement-editor-view';
+import { DefinitionGuideLink } from './definition-guide-view';
 import { DefinitionMeaning } from './definition-meaning';
 import { InitialFieldChoice } from './initial-field-choice';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../../threads/authoring-departure';
@@ -46,10 +48,23 @@ type StatementEdit = (current: StatementInput) => StatementInput | undefined;
 
 // Semantic form owners retain form state; the lower family supplies only presentation.
 const panelClassName =
-  'min-w-0 max-w-full space-y-4 p-4 sm:p-5 [overflow-wrap:anywhere] [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-ring [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-ring [&:focus-visible]:outline-2 [&:focus-visible]:outline-offset-2 [&:focus-visible]:outline-ring [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-offset-2 [&_textarea:focus-visible]:outline-ring';
+  'min-w-0 max-w-full space-y-4 border-t pt-4 [overflow-wrap:anywhere] [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring [&_button:focus-visible]:outline-2 [&_button:focus-visible]:outline-offset-2 [&_button:focus-visible]:outline-ring [&_input:focus-visible]:outline-2 [&_input:focus-visible]:outline-offset-2 [&_input:focus-visible]:outline-ring [&:focus-visible]:outline-2 [&:focus-visible]:outline-offset-2 [&:focus-visible]:outline-ring [&_textarea:focus-visible]:outline-2 [&_textarea:focus-visible]:outline-offset-2 [&_textarea:focus-visible]:outline-ring';
 
 const actionClassName = 'ui-control';
 const inputClassName = 'min-w-0';
+function albumControl(target: HTMLElement) {
+  const precision = target.querySelector<HTMLElement>('[id$="-fact-precision"]');
+  if (precision) {
+    if (precision.hasAttribute('data-placeholder')) return precision;
+    return (
+      target.querySelector<HTMLElement>('[id$="-fact-day"]') ??
+      target.querySelector<HTMLElement>('[id$="-fact-month"]') ??
+      target.querySelector<HTMLElement>('[id$="-fact-year"]') ??
+      precision
+    );
+  }
+  return firstStatementControl(target) ?? target;
+}
 const labelClassName = 'min-w-0 max-w-full flex-wrap [overflow-wrap:anywhere]';
 // Keep the shared Select trigger at the same phone target size as its neighboring fields.
 const selectClassName = 'w-full min-w-0 max-w-full';
@@ -221,7 +236,11 @@ function AlbumProfileCreateLive({
   const currentDraft = useRef({ release, terms: currentTerms.current, rows: currentRows.current, metadataCurrent });
   currentDraft.current = { release, terms: currentTerms.current, rows: currentRows.current, metadataCurrent };
   const fields = albumFields(release);
-  const choices = metadataReady ? [...fields.scalar, ...fields.relations, ...fields.classifications] : [];
+  const choices = metadataReady ? [...new Set([...fields.scalar, ...fields.relations, ...fields.classifications])] : [];
+  const shortcuts = ['schema:contributor', 'schema:datePublished', 'schema:genre', 'schema:inLanguage']
+    .filter((property) => choices.includes(property))
+    .map((property) => ({ property, label: albumFieldLabel(property, locale)! }));
+  const featured = shortcuts.map(({ property }) => property);
   const locked = busy || !!pending.current || !enabled || !metadataReady;
   const admission = useRef({ locked, created });
   admission.current = { locked, created };
@@ -232,6 +251,29 @@ function AlbumProfileCreateLive({
     !running.current &&
     !pending.current &&
     metadataCurrent(release);
+  const reviewing = reviewReady && metadataReady;
+  const outcome = useRef<HTMLDivElement>(null);
+  const failureRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const destination = created ? outcome.current : failure && !busy ? failureRef.current : null;
+    if (!destination) return;
+    destination.focus({ preventScroll: true });
+    destination.scrollIntoView?.({ block: 'center' });
+  }, [created, failure, busy]);
+
+  function editFromReview(targetId: string) {
+    if (!editable()) return;
+    reviewRevision.current++;
+    if (admissionEpisode.current) setAdmissionNotice('stale');
+    flushSync(() => setReview({ status: 'closed' }));
+    const target = formRef.current?.ownerDocument.getElementById(targetId);
+    if (!target) return;
+    const details = target.closest('details');
+    if (details) details.open = true;
+    const input = albumControl(target);
+    input.focus({ preventScroll: true });
+    input.scrollIntoView?.({ block: 'center' });
+  }
   const definiteFailure = failure && failure.reason !== 'unavailable';
   const [departed, setDeparted] = useState(false);
 
@@ -472,7 +514,19 @@ function AlbumProfileCreateLive({
             </span>
           </ContentItemHeading>
           <div data-content-item-slot="preview" className="min-w-0 space-y-4">
-            <CreatedSubjectIdentity id={created.id} item={pending.current?.item} locale={locale} />
+            <div
+              ref={outcome}
+              tabIndex={-1}
+              className="min-w-0 space-y-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            >
+              <CreatedSubjectIdentity
+                id={created.id}
+                item={pending.current?.item}
+                locale={locale}
+                typeLabel={m.rw_catalogue_album({}, o)}
+              />
+              {pending.current && <SubmittedAlbumFacts item={pending.current.item} rows={rows} locale={locale} />}
+            </div>
             {created.reader.state === 'ready' ? (
               <a className={buttonVariants({ className: actionClassName })} href={created.reader.href}>
                 {m.catalogue_create_open({}, o)}
@@ -523,7 +577,7 @@ function AlbumProfileCreateLive({
       aria-busy={busy || admissionPending}
       onSubmit={(event) => {
         event.preventDefault();
-        void submit();
+        if (!reviewReady && !pending.current) void submit();
       }}
     >
       {transport.eligibility ? (
@@ -540,162 +594,227 @@ function AlbumProfileCreateLive({
       ) : null}
       {admissionPending && <p role="status">{m.identity_intake_authority_reading({}, o)}</p>}
       {admissionNotice === 'stale' && <p role="status">{m.catalogue_create_review_stale({}, o)}</p>}
-      <fieldset disabled={locked} className="min-w-0">
-        <legend className="sr-only">{m.catalogue_create_terms({}, o)}</legend>
-        <div className="min-w-0 space-y-4">
-          <ContentItemHeading className="text-xl font-semibold">{m.catalogue_create_terms({}, o)}</ContentItemHeading>
-          <div data-content-item-slot="preview" className="min-w-0 space-y-5">
-            {terms.map((term, index) => (
-              <fieldset
-                key={term.id}
-                id={`${termsId}-${term.id}`}
-                className="min-w-0 space-y-3 not-first:border-t not-first:pt-5"
-              >
-                <legend className="sr-only">{term.language || m.catalogue_create_language({}, o)}</legend>
-                <CatalogueNameFields
-                  term={term}
-                  locale={locale}
-                  additional={index > 0}
-                  lookup={index === 0 ? <CatalogueNameLookup locale={locale} name={term.label} /> : null}
-                  control={(field) => `${termsId}-${field}-${term.id}`}
-                  onChange={(field, value) => updateTerm(term.id, field, value)}
-                  feedback={(id) => ({ error: issues.find((entry) => entry.target === id)?.advice })}
-                />
-                {index > 0 && (
-                  <CreateSubjectLanguageRemove
+      <div hidden={reviewing} className="min-w-0 space-y-6">
+        <fieldset disabled={locked} className="min-w-0">
+          <legend className="sr-only">{m.catalogue_create_terms({}, o)}</legend>
+          <div className="min-w-0 space-y-4">
+            <ContentItemHeading className="sr-only">{m.catalogue_create_terms({}, o)}</ContentItemHeading>
+            <div data-content-item-slot="preview" className="flex min-w-0 flex-wrap items-end gap-x-4 gap-y-2">
+              {terms.map((term, index) => (
+                <fieldset
+                  key={term.id}
+                  id={`${termsId}-${term.id}`}
+                  className={index === 0 ? 'min-w-0 w-full space-y-2' : 'w-full min-w-0 space-y-3 border-t pt-5'}
+                >
+                  <legend className="sr-only">{term.language || m.catalogue_create_language({}, o)}</legend>
+                  <CatalogueNameFields
+                    term={term}
                     locale={locale}
-                    populated={!!(term.language || term.label || term.description || term.aliases)}
-                    rowId={`${termsId}-${term.id}`}
-                    focusId={terms[index + 1] ? `${termsId}-language-${terms[index + 1]!.id}` : `${termsId}-add`}
-                    disabled={locked}
-                    onRemove={() => {
-                      if (locked || running.current || pending.current || !metadataCurrent(release)) return false;
-                      replaceTerms((previous) => previous.filter((row) => row.id !== term.id));
-                      setFailure(undefined);
-                      return true;
-                    }}
+                    additional={index > 0}
+                    optionalLabel={index === 0 ? m.album_other_names({}, o) : undefined}
+                    lookup={index === 0 ? <CatalogueNameLookup locale={locale} name={term.label} /> : null}
+                    control={(field) => `${termsId}-${field}-${term.id}`}
+                    onChange={(field, value) => updateTerm(term.id, field, value)}
+                    feedback={(id) => ({ error: issues.find((entry) => entry.target === id)?.advice })}
                   />
-                )}
-              </fieldset>
-            ))}
-            <Button
-              id={`${termsId}-add`}
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={locked}
-              onClick={(event) => {
-                if (!termEditingAdmitted.current() || currentRelease.current !== release) return;
-                const id = nextTermId.current++;
-                replaceTerms((previous) => [
-                  ...previous,
-                  { id, language: '', label: '', description: '', aliases: '' },
-                ]);
-                focusAddedLanguage(
-                  event,
-                  `${termsId}-language-${id}`,
-                  () => termEditingAdmitted.current() && currentRelease.current === release && termIds.current.has(id),
-                );
-              }}
-            >
-              {m.catalogue_create_add_language({}, o)}
-            </Button>
+                  {index > 0 && (
+                    <CreateSubjectLanguageRemove
+                      locale={locale}
+                      populated={!!(term.language || term.label || term.description || term.aliases)}
+                      rowId={`${termsId}-${term.id}`}
+                      focusId={terms[index + 1] ? `${termsId}-language-${terms[index + 1]!.id}` : `${termsId}-add`}
+                      disabled={locked}
+                      onRemove={() => {
+                        if (locked || running.current || pending.current || !metadataCurrent(release)) return false;
+                        replaceTerms((previous) => previous.filter((row) => row.id !== term.id));
+                        setFailure(undefined);
+                        return true;
+                      }}
+                    />
+                  )}
+                </fieldset>
+              ))}
+              <Button
+                id={`${termsId}-add`}
+                className="ui-control px-0 text-sm underline underline-offset-4"
+                type="button"
+                variant="link"
+                disabled={locked}
+                onClick={(event) => {
+                  if (!termEditingAdmitted.current() || currentRelease.current !== release) return;
+                  const id = nextTermId.current++;
+                  replaceTerms((previous) => [
+                    ...previous,
+                    { id, language: '', label: '', description: '', aliases: '' },
+                  ]);
+                  focusAddedLanguage(
+                    event,
+                    `${termsId}-language-${id}`,
+                    () =>
+                      termEditingAdmitted.current() && currentRelease.current === release && termIds.current.has(id),
+                  );
+                }}
+              >
+                {m.catalogue_create_add_language({}, o)}
+              </Button>
+            </div>
           </div>
-        </div>
-      </fieldset>
-      <section
-        role="group"
-        className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
-        aria-label={m.album_initial_facts({}, o)}
-      >
-        <ContentItemHeading className="text-xl font-semibold">{m.album_initial_facts({}, o)}</ContentItemHeading>
-        <p className="text-sm text-muted-foreground">{m.album_initial_help({}, o)}</p>
-        {rows.map((row) => (
-          <AlbumInitialField
-            key={row.id}
-            row={row}
-            release={release}
-            metadataReady={metadataReady}
-            locale={locale}
-            search={search}
-            disabled={locked}
-            change={(update) => {
-              if (!editable()) return false;
-              const item = currentRows.current.find((item) => item.id === row.id);
-              if (!item) return false;
-              const statement = update(item.statement);
-              if (!statement) return false;
-              const before = item.statement.qualifiers ?? [];
-              if (statement.qualifiers?.length !== item.statement.qualifiers?.length) setFailure(undefined);
-              let nextQualifierId = item.nextQualifierId ?? before.length;
-              const qualifierIds = (statement.qualifiers ?? []).map((part) => {
-                const at = before.findIndex((old) => old.property.id === part.property.id);
-                return at < 0 ? nextQualifierId++ : (item.qualifierIds?.[at] ?? at);
-              });
-              replaceRows(
-                currentRows.current.map((current) =>
-                  current === item ? { ...item, statement, qualifierIds, nextQualifierId } : current,
-                ),
-              );
-              return true;
-            }}
-            remove={() => {
-              if (!editable()) return;
-              replaceRows(currentRows.current.filter((item) => item.id !== row.id));
-            }}
-          />
-        ))}
-        <fieldset disabled={locked} className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-end">
-          <InitialFieldChoice
-            id={`${termsId}-field`}
-            fieldLabel={(id) => (id === 'schema:contributor' ? m.relation_credit_artist({}, o) : undefined)}
-            groups={[{ properties: choices }]}
-            release={release}
-            occupied={rows.map((row) => row.statement.property.id)}
-            locale={locale}
-            disabled={locked}
-            fieldClassName="w-full min-w-0 sm:flex-1"
-            labelClassName={labelClassName}
-            selectClassName="w-full"
-            buttonClassName="ui-control"
-            add={(property) => {
-              if (!editable()) return false;
-              const id = crypto.randomUUID();
-              replaceRows([
-                ...currentRows.current,
-                {
-                  id,
-                  statement: {
-                    property: { id: property },
-                    value: { type: 'value', content: '' },
-                    qualifiers: [],
-                    references: [],
-                    rank: 'normal',
-                  },
-                },
-              ]);
-              return {
-                targetId: `album-row-${id}-value`,
-                current: () => editable() && currentRows.current.some((row) => row.id === id),
-              };
-            }}
-          />
         </fieldset>
-      </section>
-      <div className="space-y-3">
-        {!metadataReady && <p role="alert">{m.album_missing({}, o)}</p>}
-        <Button
-          className={actionClassName}
-          type="button"
-          variant="outline"
-          disabled={busy}
-          onClick={() => void onReload()}
+        <section
+          role="group"
+          className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
+          aria-label={m.album_initial_facts({}, o)}
         >
-          {m.correction_reload({}, o)}
-        </Button>
+          <ContentItemHeading className="text-lg font-semibold">{m.album_initial_facts({}, o)}</ContentItemHeading>
+          {!rows.length && <p className="text-sm text-muted-foreground">{m.album_initial_help({}, o)}</p>}
+          {rows.map((row) => (
+            <AlbumInitialField
+              key={row.id}
+              row={row}
+              corrections={issues}
+              release={release}
+              metadataReady={metadataReady}
+              locale={locale}
+              search={search}
+              disabled={locked}
+              change={(update, selected) => {
+                if (!editable()) return false;
+                const item = currentRows.current.find((item) => item.id === row.id);
+                if (!item) return false;
+                const statement = update(item.statement);
+                if (!statement) return false;
+                const before = item.statement.qualifiers ?? [];
+                if (failure?.reason === 'invalid') {
+                  const id = 'album-row-' + row.id;
+                  const changedParts = before.flatMap((part, index) =>
+                    statement.qualifiers?.includes(part)
+                      ? []
+                      : [id + '-qualifier-' + (item.qualifierIds?.[index] ?? index)],
+                  );
+                  const remaining = corrections.filter(({ target }) => {
+                    if (target === id || (target && changedParts.includes(target))) return false;
+                    if (target === 'album-citation-' + row.id)
+                      return statement.references === item.statement.references;
+                    if (target === id + '-value' || target?.startsWith(id + '-fact-'))
+                      return statement.value === item.statement.value;
+                    return true;
+                  });
+                  if (remaining.length !== corrections.length) setCorrections(remaining);
+                  if (!remaining.length) setFailure(undefined);
+                }
+                let nextQualifierId = item.nextQualifierId ?? before.length;
+                const qualifierIds = (statement.qualifiers ?? []).map((part) => {
+                  const at = before.findIndex((old) => old.property.id === part.property.id);
+                  return at < 0 ? nextQualifierId++ : (item.qualifierIds?.[at] ?? at);
+                });
+                // Only retain labels for the exact targets still present in this admitted row.
+                const targets = [statement, ...(statement.qualifiers ?? [])].flatMap((part) => {
+                  const value = part.value.type === 'value' ? part.value.content : null;
+                  if (typeof value !== 'string' || release.properties[part.property.id]?.datatype !== 'wikibase-item')
+                    return [];
+                  const descriptor = selected?.find((candidate) => candidate.id === value) ?? item.picked?.[value];
+                  return descriptor?.id === value ? [[value, descriptor] as const] : [];
+                });
+                replaceRows(
+                  currentRows.current.map((current) =>
+                    current === item
+                      ? { ...item, picked: Object.fromEntries(targets), statement, qualifierIds, nextQualifierId }
+                      : current,
+                  ),
+                );
+                return true;
+              }}
+              remove={() => {
+                if (!editable()) return;
+                replaceRows(currentRows.current.filter((item) => item.id !== row.id));
+                if (failure?.reason === 'invalid') {
+                  const remaining = corrections.filter(
+                    ({ target }) =>
+                      target !== 'album-citation-' + row.id &&
+                      target !== 'album-row-' + row.id &&
+                      !target?.startsWith('album-row-' + row.id + '-'),
+                  );
+                  setCorrections(remaining);
+                  if (!remaining.length) setFailure(undefined);
+                }
+              }}
+            />
+          ))}
+          <fieldset disabled={locked} className="flex min-w-0 flex-wrap items-end gap-3">
+            <InitialFieldChoice
+              id={`${termsId}-field`}
+              fieldLabel={(id) => albumFieldLabel(id, locale)}
+              shortcuts={shortcuts}
+              groups={[{ properties: featured }, { properties: choices.filter((id) => !featured.includes(id)) }]}
+              release={release}
+              occupied={rows.map((row) => row.statement.property.id)}
+              locale={locale}
+              disabled={locked}
+              fieldClassName="min-w-0 flex-1"
+              labelClassName="sr-only"
+              selectClassName="w-full"
+              buttonClassName="ui-control"
+              add={(property) => {
+                if (!editable()) return false;
+                const id = crypto.randomUUID();
+                replaceRows([
+                  ...currentRows.current,
+                  {
+                    id,
+                    statement: {
+                      property: { id: property },
+                      value: { type: 'value', content: '' },
+                      qualifiers: [],
+                      references: [],
+                      rank: 'normal',
+                    },
+                  },
+                ]);
+                return {
+                  targetId:
+                    property === 'schema:datePublished'
+                      ? `album-row-${id}-fact-precision`
+                      : property === 'schema:inLanguage'
+                        ? `album-row-${id}-fact-value`
+                        : `album-row-${id}-value`,
+                  current: () => editable() && currentRows.current.some((row) => row.id === id),
+                };
+              }}
+            />
+          </fieldset>
+        </section>
+        <div className="min-w-0 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+          {!metadataReady ? (
+            <p role="alert">{m.album_missing({}, o)}</p>
+          ) : (
+            <NativeDisclosure label={m.rw_works_scope({}, o)} className="open:w-full text-sm">
+              <p className="max-w-prose">{m.album_grain({}, o)}</p>
+              <p className="max-w-prose">{m.album_scope({}, o)}</p>
+              <DefinitionGuideLink
+                locale={locale}
+                address={{ type: albumType, returnTo: '/' + locale + '/catalogue/album' }}
+              />
+            </NativeDisclosure>
+          )}
+          <Button
+            className="ui-control px-0 text-sm"
+            type="button"
+            variant="link"
+            disabled={busy}
+            id={termsId + '-reload'}
+            onClick={() => void onReload()}
+          >
+            {m.correction_reload({}, o)}
+          </Button>
+        </div>
       </div>
       {failure && (
-        <div role="alert" className="space-y-3 rounded-xl border border-destructive/40 p-4">
+        <div
+          ref={failureRef}
+          tabIndex={-1}
+          role="alert"
+          className="space-y-3 rounded-xl border border-destructive/40 p-4"
+        >
           <p>
             {failure.reason === 'invalid'
               ? m.catalogue_create_invalid({}, o)
@@ -723,7 +842,7 @@ function AlbumProfileCreateLive({
                     correction.target!.startsWith(`album-row-${row.id}-`),
                 )) ? (
                 <a
-                  className="inline-flex max-w-full items-center underline [overflow-wrap:anywhere]"
+                  className="ui-touch-target inline-flex max-w-full items-center font-medium underline underline-offset-4 wrap-anywhere"
                   href={`#${correction.target}`}
                   onClick={(event) => {
                     event.preventDefault();
@@ -736,23 +855,19 @@ function AlbumProfileCreateLive({
                       });
                     }
                     const target = event.currentTarget.ownerDocument.getElementById(correction.target!);
-                    const input = target?.matches('input,textarea,select')
-                      ? target
-                      : target?.querySelector<HTMLElement>(
-                          'input:not(:disabled),textarea:not(:disabled),select:not(:disabled),[role="combobox"]',
-                        );
-                    const control = input ?? target;
+                    const disclosure = target?.closest('details');
+                    if (disclosure) disclosure.open = true;
+                    const control = target && albumControl(target);
                     control?.focus({ preventScroll: true });
                     control?.scrollIntoView?.({ block: 'center' });
                   }}
                 >
-                  {correction.label}: {correction.advice}
+                  {correction.label}
                 </a>
               ) : (
-                <span>
-                  {correction.label}: {correction.advice}
-                </span>
+                <span>{correction.label}</span>
               )}
+              <span className="block text-sm">{correction.advice}</span>
             </p>
           ))}
           {issues.length > 0 && (
@@ -770,8 +885,15 @@ function AlbumProfileCreateLive({
               type="button"
               variant="outline"
               onClick={() => {
-                pending.current = null;
-                setFailure({ ...failure });
+                if (!lifetime.active() || busy || !pending.current) return;
+                flushSync(() => {
+                  pending.current = null;
+                  setFailure(undefined);
+                });
+                const destination = formRef.current?.ownerDocument.getElementById(
+                  metadataCurrent(release) ? termsId + '-label-0' : termsId + '-reload',
+                );
+                destination?.focus();
               }}
             >
               {m.catalogue_create_review_new({}, o)}
@@ -779,7 +901,8 @@ function AlbumProfileCreateLive({
           )}
         </div>
       )}
-      {review.status !== 'closed' && (
+      {review.status === 'stale' && <p role="status">{m.catalogue_create_review_stale({}, o)}</p>}
+      {reviewing && (
         <AlbumCreateReview
           item={
             albumDraft(
@@ -791,60 +914,69 @@ function AlbumProfileCreateLive({
           rows={rows}
           release={release}
           locale={locale}
-          stale={review.status === 'stale' || review.fingerprint !== fingerprint}
           editTerm={(language, field) => {
             const matchingRows = terms.filter((row) => row.language.trim() === language);
             const [term] = matchingRows;
             if (!term || matchingRows.length !== 1 || locked) return undefined;
-            return () => {
-              if (lifetime.active())
-                formRef.current?.ownerDocument.getElementById(`${termsId}-${field}-${term.id}`)?.focus();
-            };
+            return () => editFromReview(`${termsId}-${field}-${term.id}`);
           }}
-          onJumpFact={(id) => {
-            if (!lifetime.active()) return;
-            document.getElementById(`album-row-${id}`)?.focus();
-          }}
-          onBack={() => {
-            if (lifetime.active() && !pending.current) {
-              reviewRevision.current++;
-              reviewReturnFocus.current = true;
-              if (admissionEpisode.current) setAdmissionNotice('stale');
-              setReview({ status: 'closed' });
-            }
-          }}
+          onJumpFact={(id) => editFromReview(`album-row-${id}-value`)}
         />
       )}
-      <CreateSubjectActions name={reviewReady ? undefined : terms[0]?.label}>
-        <Button
-          className="ui-control-lg"
-          type="submit"
-          size="lg"
-          disabled={
-            busy ||
-            !enabled ||
-            (!pending.current && !metadataReady) ||
-            (!!pending.current && !!definiteFailure) ||
-            eligibilityBlocksNewCreate
+      {!(pending.current && definiteFailure) && (
+        <CreateSubjectActions
+          name={reviewReady ? undefined : terms[0]?.label}
+          detail={
+            reviewing
+              ? m.album_create_review_native({}, o)
+              : !pending.current
+                ? m.rw_catalogue_review_hint({}, o)
+                : undefined
           }
         >
-          {busy
-            ? m.catalogue_create_saving({}, o)
-            : admissionPending
-              ? m.identity_intake_authority_reading({}, o)
-              : pending.current
-                ? m.catalogue_create_retry({}, o)
-                : reviewReady
-                  ? m.album_create({}, o)
-                  : m.album_create_review({}, o)}
-        </Button>
-      </CreateSubjectActions>
+          {reviewing && (
+            <Button
+              type="button"
+              className="ui-control-lg"
+              variant="outline"
+              onClick={() => {
+                if (lifetime.active() && !pending.current) {
+                  reviewRevision.current++;
+                  reviewReturnFocus.current = true;
+                  if (admissionEpisode.current) setAdmissionNotice('stale');
+                  setReview({ status: 'closed' });
+                }
+              }}
+            >
+              {m.character_create_back({}, o)}
+            </Button>
+          )}
+          <Button
+            className="ui-control-lg"
+            type={reviewReady || pending.current ? 'button' : 'submit'}
+            onClick={reviewReady || pending.current ? () => void submit() : undefined}
+            size="lg"
+            disabled={busy || !enabled || (!pending.current && !metadataReady) || eligibilityBlocksNewCreate}
+          >
+            {busy
+              ? m.catalogue_create_saving({}, o)
+              : admissionPending
+                ? m.identity_intake_authority_reading({}, o)
+                : pending.current
+                  ? m.catalogue_create_retry({}, o)
+                  : reviewReady
+                    ? m.album_create({}, o)
+                    : m.album_create_review({}, o)}
+          </Button>
+        </CreateSubjectActions>
+      )}
     </form>
   );
 }
 
 function AlbumInitialField({
   row,
+  corrections,
   release,
   metadataReady,
   locale,
@@ -854,17 +986,20 @@ function AlbumInitialField({
   remove,
 }: {
   row: Row;
+  corrections: readonly AlbumCorrection[];
   release: Release;
   metadataReady: boolean;
   locale: string;
   search: ScopedTargetSearch;
   disabled: boolean;
-  change: (update: StatementEdit) => boolean;
+  change: (update: StatementEdit, selected?: EntityPickerSubject[]) => boolean;
   remove: () => void;
 }) {
   const o = { locale: locale as never };
-  const [picked, setPicked] = useState<Record<string, EntityPickerSubject>>({});
+  const picked = row.picked;
   const statement = row.statement;
+  const value = statement.value;
+  const chosen = value.type === 'value' && typeof value.content === 'string' ? picked?.[value.content] : undefined;
   const definition = release.properties[statement.property.id];
   const qualifiers = statement.qualifiers ?? [];
   const qualifierIsAdmitted = (current: StatementInput, currentRelease: Release, qualifier: string) => {
@@ -1001,31 +1136,47 @@ function AlbumInitialField({
         disabled={disabled}
         className="min-w-0 space-y-3"
       >
-        <legend>{statement.property.id}</legend>
-        <p role="status">{m.correction_preserved({}, o)}</p>
-        <pre className="whitespace-pre-wrap break-all text-sm" dir="ltr">
-          {JSON.stringify(statement, null, 2)}
-        </pre>
+        <legend className="text-lg font-semibold">
+          {albumFieldLabel(statement.property.id, locale) ?? statement.property.id}
+        </legend>
+        {statement.property.id === 'schema:datePublished' && statement.value.type === 'value' && (
+          <ReadingDate value={statement.value.content} locale={locale} />
+        )}
+        {chosen && (
+          <p>
+            <bdi>{chosen.title}</bdi>
+          </p>
+        )}
+        <p role="status">{metadataReady ? m.correction_stale({}, o) : m.correction_preserved({}, o)}</p>
+        <NativeDisclosure label={m.catalogue_creation_technical_details({}, o)}>
+          {!definition && <p>{m.guide_missing({}, o)}</p>}
+          <pre className="whitespace-pre-wrap break-all text-sm" dir="ltr">
+            {JSON.stringify(statement, null, 2)}
+          </pre>
+        </NativeDisclosure>
         {removal}
       </fieldset>
     );
   const qualifierId = (at: number) => row.qualifierIds?.[at] ?? at;
   const qualifierControlId = (at: number) => `album-row-${row.id}-qualifier-${qualifierId(at)}`;
   const named = (id: string) =>
-    id === 'schema:contributor'
-      ? m.relation_credit_artist({}, o)
-      : (creditLabel(id, locale) ?? pickText(release.properties[id]?.labels ?? {}, locale).text);
+    albumFieldLabel(id, locale) ??
+    creditLabel(id, locale) ??
+    pickText(release.properties[id]?.labels ?? {}, locale).text;
   const artist = statement.property.id === 'schema:contributor';
   const Details = artist ? 'details' : 'div';
-  const heading = artist ? (
-    named(statement.property.id)
-  ) : (
-    <DefinitionMeaning values={definition.labels} locale={locale} />
+  const primaryLabel = albumFieldLabel(statement.property.id, locale);
+  const fieldId = 'album-row-' + row.id;
+  const errors = corrections.flatMap(({ target, advice, label }, index) =>
+    target && (target === fieldId || target === fieldId + '-value' || target.startsWith(fieldId + '-fact-'))
+      ? [{ id: fieldId + '-notice-' + index, target, label, instruction: advice }]
+      : [],
   );
+  const heading = primaryLabel ?? <DefinitionMeaning values={definition.labels} locale={locale} />;
   const target = (value: unknown): EntityPickerSubject[] =>
     typeof value === 'string' && value
       ? [
-          picked[value] ?? {
+          picked?.[value] ?? {
             id: value,
             title: m.subject_value_unlabelled({}, o),
             types: [],
@@ -1034,14 +1185,10 @@ function AlbumInitialField({
           },
         ]
       : [];
-  const remember = (items: EntityPickerSubject[]) =>
-    setPicked((previous) => ({ ...previous, ...Object.fromEntries(items.map((item) => [item.id, item])) }));
   // Admission happens before either private values or picker descriptors change. Each
   // callback compares only its own part, then patches the latest surviving statement.
   const edit = (update: StatementEdit, items?: EntityPickerSubject[]) => {
-    if (!editable() || !section.current?.isConnected || !change(update)) return false;
-    if (items) remember(items);
-    return true;
+    return editable() && !!section.current?.isConnected && change(update, items);
   };
   const deferQualifierFocus = (button: HTMLButtonElement, qualifier: string) => {
     qualifierFocus.current?.cancel();
@@ -1135,7 +1282,6 @@ function AlbumInitialField({
   };
   const editValue = (value: StatementInput['value'], items?: EntityPickerSubject[]) =>
     edit((latest) => (latest.value === statement.value ? { ...latest, value } : undefined), items);
-  const chosen = statement.value.type === 'value' ? target(statement.value.content)[0] : undefined;
   const targetSearch =
     (property: string): EntityPickerSearch =>
     async (text, signal) =>
@@ -1152,18 +1298,21 @@ function AlbumInitialField({
           {heading}
         </ContentItemHeading>
         <div data-content-item-slot="preview" className="min-w-0 space-y-4">
-          {(!definition || !release.types[albumType]?.properties.includes(statement.property.id)) && (
-            <p role="alert">{m.correction_stale({}, o)}</p>
-          )}
-          {!artist && (
+          {!primaryLabel && (
             <p className="text-sm text-muted-foreground">
               <DefinitionMeaning values={definition?.descriptions} locale={locale} />
             </p>
           )}
+          {errors.map((error) => (
+            <FieldError role="note" id={error.id} key={error.id}>
+              {error.instruction}
+            </FieldError>
+          ))}
           <div id={`album-row-${row.id}-value`} tabIndex={-1}>
             {definition?.datatype === 'wikibase-item' ? (
               <EntityPicker
                 label={named(statement.property.id)}
+                placeholder={m.classification_search({}, o)}
                 search={targetSearch(statement.property.id)}
                 src={coverSrc}
                 disabled={disabled}
@@ -1174,7 +1323,11 @@ function AlbumInitialField({
               />
             ) : (
               <ScalarControl
-                feedback={{ id: `album-row-${row.id}`, address: 'fact', errors: [] }}
+                compactDate={statement.property.id === 'schema:datePublished'}
+                languageLabel={
+                  statement.property.id === 'schema:inLanguage' ? m.catalogue_file_language({}, o) : undefined
+                }
+                feedback={{ id: fieldId, address: 'fact', errors }}
                 part={statement}
                 definition={definition}
                 read={{ release, public: { related: {} } }}

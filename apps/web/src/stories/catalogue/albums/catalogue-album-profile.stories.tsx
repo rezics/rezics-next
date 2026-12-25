@@ -5,6 +5,8 @@ import { expect, userEvent, within } from 'storybook/test';
 import { useMemo } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { pickText } from '@rezics/composition';
+import { CatalogueCreatePage } from '../../../features/catalogue/create-subject-layout';
+import { allowedCreateAuthority } from '../../../features/catalogue/identity-intake';
 import { AlbumProfile } from '../../../features/catalogue/album-profile-view';
 import { MusicAlbumOverview } from '../../../features/catalogue/music-reader-view';
 import { readAlbumEditions, type AlbumEditionRead } from '../../../features/catalogue/music-reader';
@@ -12,6 +14,9 @@ import {
   albumFixture,
   albumId,
   artistId,
+  genreId,
+  pianistId,
+  pianoId,
   roleId,
   seriesId,
   partId,
@@ -67,7 +72,7 @@ function AlbumStory({
   const transport = useMemo(
     () => ({
       ...fixture.transport,
-      ...(correction ? { load: fixture.loadCorrection } : {}),
+      ...(correction ? { load: fixture.loadCorrection } : { eligibility: async () => allowedCreateAuthority }),
       create: async (command: Parameters<typeof fixture.transport.create>[0]) => {
         const result = await fixture.transport.create(command);
         onCreate?.(structuredClone(fixture.calls));
@@ -82,30 +87,32 @@ function AlbumStory({
       visitor={signedOut ? 'Signed Out' : 'Signed In'}
     >
       <AppShell>
-        <AlbumProfile
-          {...(correction ? { id: albumId } : {})}
-          locale={locale}
-          session={signedOut ? 'signed-out' : 'signed-in'}
-          transport={transport}
-          editors={fixture.editors}
-          search={async (text) =>
-            [artistId, roleId, seriesId, partId].flatMap((id) => {
-              const related = fixture.publicRead.related[id]!;
-              const title = pickText(related.labels, locale).text;
-              return title.toLowerCase().includes(text.toLowerCase())
-                ? [
-                    {
-                      id,
-                      title,
-                      types: [related.type!],
-                      typeLabel: pickText(fixture.release.types[related.type!]?.labels ?? {}, locale).text,
-                      cover: null,
-                    },
-                  ]
-                : [];
-            })
-          }
-        />
+        <CatalogueCreatePage locale={locale} contextual={correction}>
+          <AlbumProfile
+            {...(correction ? { id: albumId } : {})}
+            locale={locale}
+            session={signedOut ? 'signed-out' : 'signed-in'}
+            transport={transport}
+            editors={fixture.editors}
+            search={async (text) =>
+              [artistId, roleId, seriesId, partId, genreId, pianistId, pianoId].flatMap((id) => {
+                const related = fixture.publicRead.related[id]!;
+                const title = pickText(related.labels, locale).text;
+                return title.toLowerCase().includes(text.toLowerCase())
+                  ? [
+                      {
+                        id,
+                        title,
+                        types: [related.type!],
+                        typeLabel: pickText(fixture.release.types[related.type!]?.labels ?? {}, locale).text,
+                        cover: null,
+                      },
+                    ]
+                  : [];
+              })
+            }
+          />
+        </CatalogueCreatePage>
       </AppShell>
     </PatternStory>
   );
@@ -120,7 +127,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Declared original album examples use the existing generated native request helpers. No provider prose or cover. Native integration and Web visual review remain pending. Locale, viewport and theme use globals; names retain their actual data language.',
+          'Record a live album, check both artist credits and their roles, and follow a simulated creation or correction. The fixtures use local responses and the active catalogue definitions.',
       },
     },
   },
@@ -138,9 +145,8 @@ const fieldName = (id: string) =>
 async function fill(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.type(await canvas.findByRole('textbox', { name: m.catalogue_create_label() }), 'Harbour sessions');
-  await chooseSelectValue(canvas.getByRole('combobox', { name: m.character_add_fact() }), 'schema:datePublished');
-  await userEvent.click(canvas.getByRole('button', { name: m.correction_add() }));
-  const date = within(canvas.getByRole('group', { name: fieldName('schema:datePublished') }));
+  await userEvent.click(canvas.getByRole('button', { name: m.album_release_date() }));
+  const date = within(canvas.getByRole('group', { name: m.album_release_date() }));
   await chooseSelectValue(date.getByRole('combobox', { name: m.correction_precision() }), '9');
   await userEvent.type(date.getByRole('textbox', { name: m.correction_year() }), '2024');
   await userEvent.type(date.getByRole('textbox', { name: m.relation_citation() }), 'https://artist.example/harbour');
@@ -194,7 +200,7 @@ export const LanguageRowRecovery: Story = {
       for (const target of region.querySelectorAll<HTMLElement>(
         'input:not([type="hidden"]), textarea, select, button[data-slot="button"], a',
       )) {
-        if (target.closest('[aria-hidden="true"]') || !target.getClientRects().length) continue;
+        if (target.closest('[aria-hidden="true"]') || !target.checkVisibility()) continue;
         // A compound combobox has a single painted touch target, including its padding.
         const control = target.matches('[data-slot="input-group-control"][role="combobox"]')
           ? (target.closest('[data-slot="input-group"]') ?? target)
@@ -209,10 +215,12 @@ export const LanguageRowRecovery: Story = {
         await expect(rect.right).toBeLessThanOrEqual(Math.min(bounds.right, parent.right) + 1);
       }
       for (const label of region.querySelectorAll<HTMLElement>('[data-slot="field-label"], button, a')) {
+        if (label.matches('.sr-only') || !label.checkVisibility()) continue;
         const box = label.getBoundingClientRect();
         const walker = document.createTreeWalker(label, 4 /* SHOW_TEXT */);
         while (walker.nextNode()) {
-          if (!walker.currentNode.textContent?.trim()) continue;
+          if (!walker.currentNode.textContent?.trim() || walker.currentNode.parentElement?.closest('.sr-only'))
+            continue;
           const range = document.createRange();
           range.selectNodeContents(walker.currentNode);
           for (const line of range.getClientRects()) {
@@ -257,6 +265,7 @@ export const LanguageRowRecovery: Story = {
     await expect(artist.queryByRole('textbox', { name: fieldName('wdt:P1932') })).toBeNull();
     await expect(artist.getByRole('combobox', { name: m.subject_credit_role() })).toHaveValue('');
     const observed = args.onCreate as ReturnType<typeof createObserver>;
+    await userEvent.click(canvas.getByText(m.album_other_names()));
     const terms = await recoverLanguageRow(
       canvasElement,
       m.album_create_review(),
@@ -329,25 +338,60 @@ export const Concealed: Story = { args: { correction: true, scenario: 'concealed
 export const Correction: Story = { args: { correction: true } };
 export const Denied = failure('denied', () => m.catalogue_create_denied());
 export const Invalid = failure('invalid', () => m.catalogue_create_invalid());
+export const CheckReleaseDate: Story = {
+  name: 'Correct a release day before creating',
+  play: async ({ canvasElement }) => {
+    const canvas = await fill(canvasElement);
+    await chooseSelectValue(canvas.getByRole('combobox', { name: m.correction_precision() }), '11');
+    await userEvent.type(canvas.getByRole('spinbutton', { name: m.correction_month() }), '2');
+    const day = canvas.getByRole('spinbutton', { name: m.correction_day() });
+    await userEvent.type(day, '30');
+    await userEvent.click(canvas.getByRole('button', { name: m.album_create_review() }));
+    const error = within(await canvas.findByRole('alert'));
+    await userEvent.click(error.getByRole('link', { name: m.album_release_date() }));
+    await expect(day).toHaveFocus();
+    await expect(day).toHaveValue(30);
+    await expect(day).toHaveAttribute('aria-invalid', 'true');
+    await expect(day).toHaveAccessibleDescription();
+  },
+};
 export const Conflict = failure('conflict', () => m.catalogue_create_conflict());
 export const StaleMetadata = failure('stale-metadata', () => m.catalogue_create_invalid());
 export const ReaderUnavailable = failure('reader-unavailable', () => m.catalogue_create_reader_unavailable());
+async function albumCredits(canvasElement: HTMLElement) {
+  const canvas = await fill(canvasElement);
+  const popup = within(canvasElement.ownerDocument.body);
+  for (const [index, name, role] of [
+    [0, 'The Harbour Ensemble', 'Performer'],
+    [1, 'Mae Shore', 'Pianist'],
+  ] as const) {
+    await userEvent.click(canvas.getByRole('button', { name: m.relation_credit_artist() }));
+    const artist = within(canvas.getAllByRole('group', { name: m.relation_credit_artist() })[index]!);
+    await userEvent.type(artist.getByRole('combobox', { name: m.relation_credit_artist() }), name);
+    await userEvent.click(await popup.findByRole('option', { name: new RegExp(name) }));
+    await userEvent.type(artist.getByRole('combobox', { name: m.subject_credit_role() }), role);
+    await userEvent.click(await popup.findByRole('option', { name: new RegExp(role) }));
+  }
+  await userEvent.click(canvas.getByRole('button', { name: m.rw_works_genre() }));
+  await userEvent.type(canvas.getByRole('combobox', { name: m.rw_works_genre() }), 'Jazz');
+  await userEvent.click(await popup.findByRole('option', { name: /Jazz/ }));
+  await userEvent.click(canvas.getByRole('button', { name: m.album_create_review() }));
+  const review = within(canvas.getByRole('region', { name: m.album_create_review_title() }));
+  for (const label of ['The Harbour Ensemble', 'Performer', 'Mae Shore', 'Pianist', 'Jazz']) {
+    await expect(review.getByText(label)).toBeVisible();
+  }
+  return canvas;
+}
+
+export const CheckCredits: Story = {
+  name: 'Check the live album credits',
+  play: async ({ canvasElement }) => {
+    await albumCredits(canvasElement);
+  },
+};
 export const Created: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = await fill(canvasElement);
-    await chooseSelectValue(canvas.getByRole('combobox', { name: m.character_add_fact() }), 'schema:contributor');
-    await userEvent.click(canvas.getByRole('button', { name: m.correction_add() }));
-    const artist = within(canvas.getByRole('group', { name: fieldName('schema:contributor') }));
-    await userEvent.type(artist.getByRole('combobox', { name: fieldName('schema:contributor') }), 'Harbour');
-    await userEvent.click(
-      await within(canvasElement.ownerDocument.body).findByRole('option', { name: /The Harbour Ensemble/ }),
-    );
-    await userEvent.type(artist.getByRole('combobox', { name: m.subject_credit_role() }), 'Performer');
-    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Performer/ }));
-    await userEvent.type(
-      artist.getByRole('textbox', { name: m.relation_citation() }),
-      'https://artist.example/harbour',
-    );
+    const canvas = await albumCredits(canvasElement);
     await confirmAlbum(canvas);
     await expect(await canvas.findByText(m.catalogue_create_created())).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
@@ -387,16 +431,16 @@ export const Proposed: Story = {
     await userEvent.click(sections.getByRole('button', { name: m.album_facts() }));
     await expect(canvas.getByRole('heading', { name: m.album_facts() })).toHaveFocus();
     await expect(year).toHaveValue('2025');
-    const submit = canvas.getByRole('button', { name: m.facts_submit() });
-    const review = canvas.getByRole('button', { name: m.facts_review() });
-    await expect(submit).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
     await userEvent.click(field.getByRole('button', { name: m.facts_review_title() }));
     await expect(canvas.getByRole('region', { name: m.facts_review_title() })).toHaveFocus();
     const comparison = within(canvas.getByRole('region', { name: m.facts_review_title() }));
     await userEvent.click(comparison.getByRole('button', { name: m.facts_review_open_field() }));
     await expect(field.getByText(m.facts_private(), { exact: false, selector: '[data-fact-holder]' })).toHaveFocus();
-    await expect(submit).toBeDisabled();
-    await userEvent.click(review);
+    await expect(canvas.getByRole('button', { name: m.facts_submit() })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
+    const submit = canvas.getByRole('button', { name: m.facts_submit() });
+    await expect(submit).toBeEnabled();
     await userEvent.click(submit);
     await expect(await field.findByText(m.correction_proposed())).toBeVisible();
     await expect(field.getByText(m.candidate_actions_unavailable())).toBeVisible();

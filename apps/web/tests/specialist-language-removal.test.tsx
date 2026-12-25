@@ -119,6 +119,7 @@ test('specialist language choices preserve stable drafts, focus, corrections and
         await new Promise((resolve) => setTimeout(resolve, 20));
       });
       {
+        if (family === 'Album') await act(async () => user.click(canvas.getByText(m.album_other_names())));
         const add = canvas.getByRole('button', { name: m.catalogue_create_add_language() });
         const keyboardAdd = () =>
           act(async () => {
