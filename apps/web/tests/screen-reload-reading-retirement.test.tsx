@@ -105,6 +105,7 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
   try {
     await mount();
     expect(reading().textContent).toContain('Supplied assertion');
+    await click(m.screen_episode_reader_inspect(), reading());
     expect(reading().querySelector('span[lang="ja"]')?.textContent).toContain('出典名');
     expect(reading().textContent).toContain('test:url');
     expect(reading().querySelectorAll('a[href="https://source.test/citation"]')).toHaveLength(1);

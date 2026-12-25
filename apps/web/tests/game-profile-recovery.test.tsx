@@ -139,8 +139,11 @@ test('Game retires refused readings, privately retains exact corrections, and re
     await render();
     await status(m.game_profile_current());
     // Reference fields and qualifier fields remain identifiable, scoped to the actual statement.
-    const citation = host.querySelector('a[href="https://example.test/game-notes"]')!.closest('dl')!;
-    expect(citation.querySelector('dt')?.textContent).toBe(initial.release.properties['schema:url']!.labels.en);
+    await click(within(host).getByRole('button', { name: m.screen_episode_reader_inspect() }));
+    const citation = host.querySelector('a[href="https://example.test/game-notes"]')!.closest('li')!;
+    expect(citation.querySelector('[role="term"]')?.textContent).toContain(
+      initial.release.properties['schema:url']!.labels.en,
+    );
     const summary = [...host.querySelectorAll<HTMLElement>('summary')].find(
       (node) => node.textContent === m.game_profile_classification(),
     )!;

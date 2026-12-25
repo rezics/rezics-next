@@ -164,7 +164,7 @@ test('Game source admission preserves Realm, refuses contradictory intent, and n
     expect(within(host).getByRole('link', { name: m.game_visit_return() }).getAttribute('href')).toBe(
       parsed.visit.source!,
     );
-    expect(within(host).queryByRole('heading', { name: m.game_visit_inspection_title() })).toBeNull();
+    expect(within(host).queryByRole('region', { name: m.game_visit_inspection_title() })).toBeNull();
     const selectedVisit = {
       ...parsed.visit,
       reader: null,
@@ -174,35 +174,37 @@ test('Game source admission preserves Realm, refuses contradictory intent, and n
     if (!selectedInput.valid) throw new Error('Expected an admitted exact assertion locator');
     await render(selectedInput.visit);
     await waitFor(() => expect(host.textContent).toContain(m.game_profile_current()));
-    const currentInspection = within(host).getByRole('heading', { name: m.game_visit_inspection_title() });
-    expect(currentInspection.parentElement!.parentElement!.querySelector(`a[href="${secondEvidence}"]`)).not.toBeNull();
-    expect(currentInspection.parentElement!.parentElement!.querySelector(`a[href="${firstEvidence}"]`)).toBeNull();
-    const admittedInspectors = within(host).getAllByRole('button', {
-      name: m.game_visit_inspect_assertion({ property: 'genre' }),
-    });
-    expect(admittedInspectors).toHaveLength(2);
-    const firstButton = host.querySelector<HTMLButtonElement>(`[data-game-inspect-assertion="${firstAssertion}"]`)!;
+    const currentInspection = within(host).getByRole('region', { name: m.game_visit_inspection_title() });
+    expect(currentInspection.querySelector(`a[href="${secondEvidence}"]`)).not.toBeNull();
+    expect(currentInspection.querySelector(`a[href="${firstEvidence}"]`)).toBeNull();
+    const inspectButton = (number: string) =>
+      within(host).getByRole('button', {
+        name: [
+          m.game_visit_inspect_assertion({ property: 'Genre' }),
+          m.graph_explore_statement_number({ number }),
+        ].join(' · '),
+      });
+    const firstButton = inspectButton('1');
+    expect(inspectButton('2').getAttribute('aria-expanded')).toBe('true');
     firstButton.focus();
     await act(async () => {
       host
         .querySelector<HTMLElement>(`[data-game-inspect-assertion="${firstAssertion}"]`)!
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     });
-    const chosenFirst = within(host).getByRole('heading', { name: m.game_visit_inspection_title() });
-    expect(window.document.activeElement).toBe(chosenFirst);
+    const chosenFirst = within(host).getByRole('region', { name: m.game_visit_inspection_title() });
+    expect(window.document.activeElement).toBe(within(chosenFirst).getByRole('heading'));
     expect(firstButton.getAttribute('aria-expanded')).toBe('true');
-    expect(chosenFirst.parentElement!.parentElement!.getAttribute('data-game-inspected-assertion')).toBe(
-      firstAssertion,
-    );
-    expect(chosenFirst.parentElement!.parentElement!.querySelector(`a[href="${firstEvidence}"]`)).not.toBeNull();
-    expect(chosenFirst.parentElement!.parentElement!.querySelector(`a[href="${secondEvidence}"]`)).toBeNull();
+    expect(chosenFirst.getAttribute('data-game-inspected-assertion')).toBe(firstAssertion);
+    expect(chosenFirst.querySelector(`a[href="${firstEvidence}"]`)).not.toBeNull();
+    expect(chosenFirst.querySelector(`a[href="${secondEvidence}"]`)).toBeNull();
     await act(async () => {
       within(host)
         .getByRole('button', { name: m.game_visit_close_inspection() })
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     });
     await waitFor(() =>
-      expect(within(host).queryByRole('heading', { name: m.game_visit_inspection_title() })).toBeNull(),
+      expect(within(host).queryByRole('region', { name: m.game_visit_inspection_title() })).toBeNull(),
     );
     expect(window.document.activeElement).toBe(firstButton);
     expect(firstButton.getAttribute('aria-expanded')).toBe('false');
@@ -212,16 +214,11 @@ test('Game source admission preserves Realm, refuses contradictory intent, and n
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     });
     await waitFor(() => expect(host.textContent).toContain(m.game_profile_current()));
-    expect(within(host).queryByRole('heading', { name: m.game_visit_inspection_title() })).toBeNull();
-    const inspectors = within(host).getAllByRole('button', {
-      name: m.game_visit_inspect_assertion({ property: 'genre' }),
-    });
-    expect(inspectors).toHaveLength(2);
+    expect(within(host).queryByRole('region', { name: m.game_visit_inspection_title() })).toBeNull();
     await act(async () => {
-      inspectors[1]!.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+      inspectButton('2').dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     });
-    const inspectionHeading = within(host).getByRole('heading', { name: m.game_visit_inspection_title() });
-    const inspection = inspectionHeading.parentElement!.parentElement!;
+    const inspection = within(host).getByRole('region', { name: m.game_visit_inspection_title() });
     expect(inspection.querySelector(`a[href="${secondEvidence}"]`)).not.toBeNull();
     expect(inspection.querySelector(`a[href="${firstEvidence}"]`)).toBeNull();
     const returnLink = within(host).getByRole('link', { name: m.game_visit_return() });

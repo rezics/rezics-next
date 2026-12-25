@@ -1,15 +1,17 @@
-import { CorrectionIdentityDetails } from './correction-identity-details';
+import { ArrowLeft } from 'lucide-react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { FactRows } from '../pages/fact-rows';
+import { CurrentFacts, CurrentFactRow, CurrentAssertion } from './current-facts';
+import { AssertionName, StatementChoice } from './assertion-reading';
 import { WorkIdentity, workLink } from './work-identity';
 import { WorkSections, workSectionTarget } from './work-sections';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { ProfileTask, UnfilledFields, specialistPage, specialistRow } from './specialist-profile';
-import { StatementReferenceGroups } from './statement-reference-groups';
+import { ProfileTask, UnfilledFields, specialistPage } from './specialist-profile';
 import { candidateContext } from '../pages/visit-host-port';
 import { gameClassificationReturnHref, gameVisitSearch, type GameCurrentVisit } from './game-current-visit';
 import type { GameClassificationLocator } from './game-current-visit-descriptor';
 import { gameClassificationReturnStorageKey } from './game-current-visit-descriptor';
 import { GameVisitNotice } from './game-current-visit-view';
-import { GameClassificationAssertion } from './game-classification-view';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -21,9 +23,6 @@ import { subjectHref } from '../../subject/subject-href';
 import type { CandidateTransport } from '../../subject/candidate-review';
 import { relationFields, type RelationTransport } from '../../subject/relation-candidates';
 import { ViewHeading } from '../pages/view-heading';
-import { SpoilerBlur } from '../pages/values';
-import { spoilerLevel } from '../pages/shared';
-import { CandidateValue } from '../pages/data';
 import { CreateSubjectForm } from './create-subject-form';
 import type { CreatedReader, CreateResult } from './create-subject';
 import type { CreateAuthority } from './identity-intake';
@@ -36,18 +35,10 @@ import type { FactsTransport } from './subject-facts';
 import { RelationEditor } from './relation-editor';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { EditorFailure } from './statement-editor-view';
-import { statementInput, type StatementInput } from './statement-editor';
+import type { StatementInput } from './statement-editor';
 import { gameCreationAddress } from './game-creation-address';
 import { GameClassifications, GameInitialFacts, gameGroupLabel } from './game-profile-fields';
-import {
-  gameDefinitions,
-  gameDraft,
-  gameGroups,
-  gameUuid,
-  type GameCommand,
-  type GameItem,
-  type GameRead,
-} from './game-profile';
+import { gameDefinitions, gameDraft, gameGroups, type GameCommand, type GameItem, type GameRead } from './game-profile';
 import { AuthoringDepartureBoundary } from '../../threads/authoring-departure';
 import { GameDraftDeparture } from './game-classification-departure';
 
@@ -502,7 +493,14 @@ function GameCorrection({
   const canonical = subjectHref({ id: subject.id, label: title.text }, locale).href;
   const href = visit?.source ?? canonical;
   const opener = useRef<HTMLButtonElement | null>(null);
+  const selectedControl = useRef<HTMLButtonElement | null>(null);
+  const closing = useRef<{ button: HTMLButtonElement; keyboard: boolean } | null>(null);
   const inspectionHeading = useRef<HTMLHeadingElement>(null);
+  const returnRow = useRef<HTMLDivElement>(null);
+  function showInspection(keyboard: boolean) {
+    if (keyboard) inspectionHeading.current?.focus({ preventScroll: true });
+    (returnRow.current ?? inspectionHeading.current?.closest('section'))?.scrollIntoView?.({ block: 'start' });
+  }
   const opening = useRef<'pointer' | 'keyboard' | undefined>(undefined);
   const incoming = resolveGameSelection(read, visit, reader, locale);
   const incomingSelection = incoming?.kind === 'current' ? incoming.selection : undefined;
@@ -522,7 +520,9 @@ function GameCorrection({
     });
   const selected = inspection.owner === read.public ? inspection.selection : (incomingSelection ?? null);
   const selectedStatement = selected
-    ? subject.statements[selected.property]?.find((statement) => statement.id === selected.statement)
+    ? subject.statements[selected.property]?.find(
+        (statement) => statement.id === selected.statement && statement.property.id === selected.property,
+      )
     : undefined;
   const correctionReturn = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!visit?.source) return;
@@ -571,6 +571,12 @@ function GameCorrection({
       subject.statements[id]?.length ? [] : [{ id, ...pickText(read.release.properties[id]!.labels, locale) }],
     );
   useLayoutEffect(() => {
+    const returning = closing.current;
+    closing.current = null;
+    if (returning && visible && !selectedStatement && returning.button.isConnected) {
+      if (returning.keyboard) returning.button.focus({ preventScroll: true });
+      returning.button.scrollIntoView?.({ block: 'center' });
+    }
     const button = opener.current;
     const mode = opening.current;
     opening.current = undefined;
@@ -582,8 +588,8 @@ function GameCorrection({
       button.dataset.gameInspectAssertion !== selectedStatement.id
     )
       return;
-    if (mode === 'pointer') inspectionHeading.current?.scrollIntoView?.({ block: 'nearest' });
-    else if (button.ownerDocument.activeElement === button) inspectionHeading.current?.focus();
+    if (mode === 'keyboard' && button.ownerDocument.activeElement !== button) return;
+    showInspection(mode === 'keyboard');
   }, [selectedStatement, visible]);
   const fields = useMemo(
     () => relationFields(read.release, subject.type, locale),
@@ -650,14 +656,15 @@ function GameCorrection({
             )}
           </WorkIdentity>
           {visit?.source && (
-            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-              <a className={gameReturnClass} href={selectedReturnHref} onClick={correctionReturn}>
+            <div ref={returnRow} className={workSectionTarget + ' flex flex-wrap items-center gap-x-4 gap-y-1 text-sm'}>
+              <a className={workLink} href={selectedReturnHref} onClick={correctionReturn}>
+                <ArrowLeft className="me-1 size-4 rtl:rotate-180" aria-hidden />
                 {m.game_visit_return({}, o)}
               </a>
-              <p className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
-                {m.game_visit_context({ context: visit.context }, o)}
-                {visit.realm ? ` · ${m.game_visit_realm({ realm: visit.realm }, o)}` : ''}
-              </p>
+              <NativeDisclosure label={m.provider_scope_context({}, o)} className="text-muted-foreground open:w-full">
+                <p>{m.game_visit_context({ context: visit.context }, o)}</p>
+                {visit.realm && <p>{m.game_visit_realm({ realm: visit.realm }, o)}</p>}
+              </NativeDisclosure>
             </div>
           )}
 
@@ -669,31 +676,27 @@ function GameCorrection({
       {visible && selected && selectedStatement ? (
         <section
           key={`${projection.current.revision}:${read.public.subject.id}:${read.public.subject.context}:${read.digest}:${selected.property}:${selected.statement}`}
-          className="min-w-0 space-y-3 border-s-2 border-primary ps-4"
-          aria-labelledby="game-current-assertion-heading"
+          className={workSectionTarget + ' space-y-2 border-s-2 border-primary ps-4'}
+          id="game-current-assertion"
+          aria-label={m.game_visit_inspection_title({}, o)}
           data-game-inspected-assertion={selected.statement}
         >
-          <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
             <h2
               ref={inspectionHeading}
               tabIndex={-1}
-              id="game-current-assertion-heading"
-              className="font-sans text-xl font-semibold"
+              className="min-w-0 text-base font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
-              {m.game_visit_inspection_title({}, o)}
+              <AssertionName read={read.public} release={read.release} locale={locale} statement={selectedStatement} />
             </h2>
             <Button
               className={gameActionClass}
               type="button"
               variant="outline"
               onClick={(event) => {
-                const trigger = opener.current;
-                if (
-                  event.detail === 0 &&
-                  trigger?.isConnected &&
-                  trigger.dataset.gameInspectAssertion === selected.statement
-                )
-                  trigger.focus();
+                const button = selectedControl.current;
+                if (button?.dataset.gameInspectAssertion === selected.statement)
+                  closing.current = { button, keyboard: event.detail === 0 };
                 opener.current = null;
                 setInspection({ owner: read.public, selection: null, closed: true });
                 onCloseInspection();
@@ -702,29 +705,13 @@ function GameCorrection({
               {m.game_visit_close_inspection({}, o)}
             </Button>
           </div>
-          {spoilerLevel(selectedStatement) > 0 ? (
-            <SpoilerBlur
-              key={selectedStatement.id}
-              label={m.thread_reveal_spoiler({}, o)}
-              hideLabel={m.subject_spoiler_hide({}, o)}
-            >
-              <GameClassificationAssertion
-                statement={statementInput(selectedStatement)}
-                rank={selectedStatement.rank}
-                read={{ ...read, source: null }}
-                locale={locale}
-                missing={m.facts_no_value({}, o)}
-              />
-            </SpoilerBlur>
-          ) : (
-            <GameClassificationAssertion
-              statement={statementInput(selectedStatement)}
-              rank={selectedStatement.rank}
-              read={{ ...read, source: null }}
-              locale={locale}
-              missing={m.facts_no_value({}, o)}
-            />
-          )}
+          <CurrentAssertion
+            inspect
+            statement={selectedStatement}
+            read={read.public}
+            release={read.release}
+            locale={locale}
+          />
         </section>
       ) : null}
       {visible && !selected && visit?.selection && incoming && incoming.kind !== 'current' ? (
@@ -806,10 +793,13 @@ function GameCorrection({
         </div>
       )}
       {visible && (
-        <div className="min-w-0 space-y-4">
-          <h2 id="game-current" tabIndex={-1} className={workSectionTarget + ' text-xl font-semibold'}>
-            {m.candidate_current({}, o)}
-          </h2>
+        <CurrentFacts
+          locale={locale}
+          headingId="game-current"
+          hasValues={Object.values(groups)
+            .flat()
+            .some((id) => subject.statements[id]?.length)}
+        >
           {Object.entries(groups)
             .map(([group, ids]) => ({ group, ids: ids.filter((id) => subject.statements[id]?.length) }))
             .filter(({ ids }) => ids.length)
@@ -818,61 +808,67 @@ function GameCorrection({
                 <h3 className="border-b border-border pb-2 text-sm font-semibold text-muted-foreground">
                   {gameGroupLabel(group, locale)}
                 </h3>
-                <dl className="min-w-0 divide-y divide-border">
-                  {ids.map((property) => {
-                    const label = pickText(read.release.properties[property]!.labels, locale);
-                    return (
-                      <div key={property} className={specialistRow}>
-                        <dt className="text-sm font-medium" lang={label.lang ?? undefined}>
-                          {label.text}
-                        </dt>
-                        <dd className="min-w-0 space-y-3 break-words">
-                          <ol className="space-y-3">
-                            {(subject.statements[property] ?? []).map((statement) =>
-                              group === 'classification' ? (
-                                <li key={statement.id} className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-                                  {spoilerLevel(statement) === 0 && (
-                                    <CandidateValue snak={statement} related={read.public.related} locale={locale} />
+                <FactRows>
+                  {ids.map((property) => (
+                    <CurrentFactRow
+                      key={property}
+                      read={read.public}
+                      release={read.release}
+                      locale={locale}
+                      property={property}
+                      selected={selected?.property === property ? selected.statement : undefined}
+                      action={
+                        group !== 'classification'
+                          ? undefined
+                          : (statement, number, field) => {
+                              const active = selected?.property === property && selectedStatement?.id === statement.id;
+                              return (
+                                <Button
+                                  className={gameActionClass + ' max-w-full whitespace-normal'}
+                                  type="button"
+                                  variant={active ? 'default' : 'outline'}
+                                  size="sm"
+                                  aria-label={[
+                                    m.game_visit_inspect_assertion({ property: field }, o),
+                                    number && m.graph_explore_statement_number({ number: String(number) }, o),
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                  data-game-inspect-assertion={statement.id}
+                                  ref={active ? selectedControl : undefined}
+                                  aria-expanded={active}
+                                  aria-controls={active ? 'game-current-assertion' : undefined}
+                                  onClick={(event) => {
+                                    opener.current = event.currentTarget;
+                                    if (active) {
+                                      showInspection(event.detail === 0);
+                                      return;
+                                    }
+                                    opening.current = event.detail === 0 ? 'keyboard' : 'pointer';
+                                    setInspection({
+                                      owner: read.public,
+                                      selection: { holder: subject.id, property, statement: statement.id },
+                                      closed: false,
+                                    });
+                                  }}
+                                >
+                                  {number ? (
+                                    <StatementChoice locale={locale} number={number} selected={active} />
+                                  ) : (
+                                    m.game_visit_inspect({}, o)
                                   )}
-                                  <Button
-                                    className={gameActionClass}
-                                    type="button"
-                                    variant="outline"
-                                    aria-label={m.game_visit_inspect_assertion({ property: label.text || property }, o)}
-                                    data-game-inspect-assertion={statement.id}
-                                    aria-expanded={selectedStatement?.id === statement.id}
-                                    onClick={(event) => {
-                                      opener.current = event.currentTarget;
-                                      if (selectedStatement?.id === statement.id) {
-                                        inspectionHeading.current?.focus();
-                                        return;
-                                      }
-                                      opening.current = event.detail === 0 ? 'keyboard' : 'pointer';
-                                      setInspection({
-                                        owner: read.public,
-                                        selection: { holder: subject.id, property, statement: statement.id },
-                                        closed: false,
-                                      });
-                                    }}
-                                  >
-                                    {m.game_visit_inspect({}, o)}
-                                  </Button>
-                                </li>
-                              ) : (
-                                <GameStatement key={statement.id} statement={statement} read={read} locale={locale} />
-                              ),
-                            )}
-                          </ol>
-                        </dd>
-                      </div>
-                    );
-                  })}
-                </dl>
+                                </Button>
+                              );
+                            }
+                      }
+                    />
+                  ))}
+                </FactRows>
               </section>
             ))}
           <UnfilledFields locale={locale} fields={unfilled} />
           <p className="text-sm text-muted-foreground">{m.game_profile_support({}, o)}</p>
-        </div>
+        </CurrentFacts>
       )}
     </article>
   );
@@ -907,97 +903,11 @@ function resolveGameSelection(
     return { kind: 'unsupported' };
   const statements = subject.statements[selection.property] ?? [];
   if (!statements.length) return { kind: 'no-value' };
-  if (!statements.some((statement) => statement.id === selection.statement)) return { kind: 'removed' };
+  if (
+    !statements.some(
+      (statement) => statement.id === selection.statement && statement.property.id === selection.property,
+    )
+  )
+    return { kind: 'removed' };
   return { kind: 'current', selection };
-}
-
-/** Keep the assertion, qualifier meaning and each individually labelled citation together. */
-function GameStatement({
-  statement,
-  read,
-  locale,
-}: {
-  statement: ReadyGame['public']['subject']['statements'][string][number];
-  read: ReadyGame;
-  locale: string;
-}) {
-  const o = { locale: locale as never };
-  const target =
-    statement.value.type === 'value' &&
-    typeof statement.value.content === 'string' &&
-    gameUuid.test(statement.value.content)
-      ? statement.value.content
-      : undefined;
-  const related = target ? read.public.related[target] : undefined;
-  const rank =
-    statement.rank === 'preferred'
-      ? m.candidate_rank_preferred({}, o)
-      : statement.rank === 'deprecated'
-        ? m.changes_rank_deprecated({}, o)
-        : m.candidate_rank_normal({}, o);
-  const content = (
-    <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
-      <div className="flex min-w-0 items-center justify-between gap-2">
-        <div className="min-w-0">
-          <CandidateValue snak={statement} related={read.public.related} locale={locale} />
-        </div>
-        {target && related?.type && related.labels && pickText(related.labels, locale).text && (
-          <CorrectionIdentityDetails
-            subject={{ id: target, type: related.type, labels: related.labels, aliases: {}, descriptions: {} }}
-            locale={locale}
-          />
-        )}
-      </div>
-      <p className="text-sm">
-        {m.candidate_rank({}, o)}: {rank}
-      </p>
-      <dl className="space-y-2 text-sm">
-        {statement.qualifiers.map((part, index) => (
-          <GamePart key={index} part={part} read={read} locale={locale} />
-        ))}
-      </dl>
-      <StatementReferenceGroups
-        references={statement.references}
-        locale={locale}
-        label={(id) => pickText(read.release.properties[id]?.labels ?? read.public.related[id]?.labels ?? {}, locale)}
-        value={(part) => <CandidateValue snak={part} related={read.public.related} locale={locale} />}
-      />
-    </div>
-  );
-  return (
-    <li>
-      {spoilerLevel(statement) > 0 ? (
-        <SpoilerBlur label={m.thread_reveal_spoiler({}, o)} hideLabel={m.subject_spoiler_hide({}, o)}>
-          {content}
-        </SpoilerBlur>
-      ) : (
-        content
-      )}
-    </li>
-  );
-}
-
-function GamePart({
-  part,
-  read,
-  locale,
-}: {
-  part: ReadyGame['public']['subject']['statements'][string][number]['qualifiers'][number];
-  read: ReadyGame;
-  locale: string;
-}) {
-  const label = pickText(
-    read.release.properties[part.property.id]?.labels ?? read.public.related[part.property.id]?.labels ?? {},
-    locale,
-  );
-  return (
-    <div className="min-w-0 space-y-1">
-      <dt className="text-muted-foreground" lang={label.lang ?? undefined}>
-        {label.text || <code>{part.property.id}</code>}
-      </dt>
-      <dd className="min-w-0">
-        <CandidateValue snak={part} related={read.public.related} locale={locale} />
-      </dd>
-    </div>
-  );
 }

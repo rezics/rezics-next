@@ -1,5 +1,6 @@
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
+import { StatementChoice } from './assertion-reading';
 import { catalogueEntries } from './catalogue-entry';
 import {
   screenCurrentSourceAddress,
@@ -15,7 +16,9 @@ export function ScreenProfileEntry({
   label = '',
   locale,
   visit,
-  inspect = false,
+  inspect,
+  inspectNumber,
+  selected,
   quiet = false,
   targetId,
   context,
@@ -28,7 +31,9 @@ export function ScreenProfileEntry({
   label?: string;
   locale: string;
   visit?: ScreenCurrentVisit;
-  inspect?: boolean;
+  inspect?: string;
+  inspectNumber?: number | undefined;
+  selected?: boolean;
   quiet?: boolean;
   targetId?: string;
   context?: string;
@@ -71,15 +76,34 @@ export function ScreenProfileEntry({
   return (
     <a
       id={targetId}
+      aria-current={selected ? 'true' : undefined}
+      aria-label={
+        inspect
+          ? [
+              m.screen_visit_inspect({}, { locale: locale as never }),
+              inspect,
+              inspectNumber &&
+                m.graph_explore_statement_number({ number: String(inspectNumber) }, { locale: locale as never }),
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : undefined
+      }
       className={cn(
-        quiet
+        quiet && !inspectNumber
           ? 'inline-block text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline'
-          : buttonVariants({ variant: 'outline', size: 'sm' }),
-        'ui-control-sm shrink text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+          : buttonVariants({ variant: selected ? 'default' : 'outline', size: 'sm' }),
+        'ui-control-sm shrink max-w-full whitespace-normal text-center focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
       )}
       href={href}
     >
-      {inspect ? m.screen_visit_inspect({}, { locale: locale as never }) : entry.label}
+      {inspectNumber ? (
+        <StatementChoice number={inspectNumber} locale={locale} selected={!!selected} />
+      ) : inspect ? (
+        m.screen_visit_inspect({}, { locale: locale as never })
+      ) : (
+        entry.label
+      )}
     </a>
   );
 }
