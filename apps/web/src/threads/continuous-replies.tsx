@@ -124,7 +124,7 @@ export function useContinuousReplies({
     focus.current = undefined;
     if (target && list.current?.contains(target)) {
       target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: 'nearest' });
+      target.scrollIntoView({ block: 'start' });
     }
   }, [pages, list]);
 
