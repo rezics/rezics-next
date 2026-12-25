@@ -159,11 +159,17 @@ page and source anchor when building a work visit. The shared view never constru
 Editorial fixtures retain their local filtering, ordered rows, known totals and scope. Search and Library retain
 their native filter and disclosure boundaries.
 
-The UI library's `SearchResultRow` wraps the full title, including long unbroken names. The Web adapter supplies
-localized labels, covers, match evidence, facts and destinations. Keep the type, date and key facts ahead of
-aliases so readers can distinguish same-name works. Current work details sit beside the date and retain the
-links and qualifiers of the admitted statements. When those details cover the results, repeat the selected
-title with the row's available cover, type and brief description so same-name works remain identifiable.
+The UI library's `SearchResultRow` wraps the full title, including long unbroken names. Its single title link
+also covers artwork and plain facts such as the year. A mouse drag can select text without opening the result.
+Supply linked credits and controls as independent elements in their slots. Raising an entire metadata block
+would leave the year outside the link. Keep exact matches highlighted in place and disclose additional match
+details inline below the summary. Compare [the matched Book and its author](https://storybook.rezics.com/?path=/story/discover-search-result-components--subjects).
+
+The Web adapter supplies localized labels, covers, match evidence, facts and destinations.
+Keep the type, date and key facts ahead of aliases so readers can distinguish same-name works.
+Current work details sit beside the date and retain the links and qualifiers of the admitted statements.
+When those details cover the results, repeat the selected title with the row's available cover, type and
+brief description so same-name works remain identifiable.
 Account, Collection, review, Realm and template results use the shared `ContentItem` with their admitted
 summaries. The results region supplies reader actions to those rows. The
 [public result rules](discovery-public-results.md) cover which facts and actions are useful at a glance. Open the UI library's

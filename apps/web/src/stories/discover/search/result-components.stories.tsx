@@ -40,7 +40,10 @@ const subjects: ResultHit[] = [
       types: ['schema:Book'],
       cover: bookCover,
     },
-    facts: { 'schema:author': [{ kind: 'item', id: authorId, labels: { en: 'Nao Mizuno' } }] },
+    facts: {
+      'schema:datePublished': [{ kind: 'time', year: book.year! }],
+      'schema:author': [{ kind: 'item', id: authorId, labels: { en: 'Nao Mizuno' } }],
+    },
     listPresentation: { imageAspect: 'portrait', keyFacts: ['schema:author'] },
     matchEvidence: {
       state: 'current',
@@ -52,6 +55,12 @@ const subjects: ResultHit[] = [
           language: 'en',
           text: bookTitle,
           spans: [{ start: bookTitle.indexOf('Harbours'), end: bookTitle.length }],
+        },
+        {
+          field: 'alias',
+          language: 'en',
+          text: 'Quiet Harbours',
+          spans: [{ start: 6, end: 14 }],
         },
       ],
     },
@@ -180,15 +189,24 @@ export const Subjects: Story = {
       hits={subjects}
       hitTypes={{ 'schema:Book': { en: 'Book' }, 'schema:Movie': { en: 'Film' }, 'schema:Person': { en: 'Person' } }}
       locale={getLocale()}
-      yearProperties={[]}
+      yearProperties={['schema:datePublished']}
     />
   ),
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
     const book = canvas.getAllByRole('listitem')[0]!;
-    await expect(within(book).getByRole('link', { name: bookTitle })).toBeVisible();
-    await expect(within(book).getByRole('link', { name: 'Nao Mizuno' })).toBeVisible();
-    await expect(book.querySelector('mark')).toHaveTextContent('Harbours');
+    const result = within(book).getByRole('link', { name: bookTitle });
+    const credit = within(book).getByRole('link', { name: 'Nao Mizuno' });
+    const explanation = book.querySelector('summary')!;
+    await expect(result.querySelector('mark')).toHaveTextContent('Harbours');
+    // A role query alone cannot catch a stretched link covering the disclosure or missing the year.
+    function targetAt(element: Element) {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return element.ownerDocument.elementFromPoint(left + width / 2, top + height / 2)?.closest('a, summary');
+    }
+    await expect(targetAt(book.querySelector('[data-slot="year"]')!)).toBe(result);
+    await expect(targetAt(credit)).toBe(credit);
+    await expect(targetAt(explanation)).toBe(explanation);
   },
 };
 export const Accounts: Story = {
