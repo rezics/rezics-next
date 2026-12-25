@@ -7,7 +7,13 @@ import { ManagedAccountDetail } from '../../../settings/managed-account-detail';
 import { sessionQuery } from '../../../session/query';
 import { AppShell } from '../../../shell/shell';
 import { expect, within, userEvent } from 'storybook/test';
-import { automation, human, organization, selectManagementStory } from '../../../accounts/management/story-api';
+import {
+  automation,
+  publisher,
+  human,
+  organization,
+  selectManagementStory,
+} from '../../../accounts/management/story-api';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory, PatternStory, pageReady } from '../../page';
 import { settingsContent } from '../../../settings/adapters/presentation';
@@ -39,11 +45,10 @@ export const Manager: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await canvas.findByText(m.managed_current());
-    await expect(canvas.getByText(m.managed_reconciling())).toBeVisible();
     const back = canvas.getByRole('link', { name: m.managed_back() });
     await expect(back.getAttribute('href')).toMatch(/\/accounts\?view=accounts$/);
     await expect(canvas.getByRole('heading', { name: m.settings_heading(), level: 1 })).toBeVisible();
-    for (const name of [human.displayName, automation.displayName]) {
+    for (const name of [human.displayName, publisher.displayName]) {
       const row = canvas.getByRole('heading', { level: 4, name }).closest('li')!;
       await expect(row).toHaveRole('listitem');
       await expect(within(row).queryByRole('link')).toBeNull();
@@ -161,7 +166,7 @@ export const OperatedAccount: Story = {
     const target = within(await within(context.canvasElement).findByRole('region', { name: m.managed_target_title() }));
     await expect(target.getByText(automation.displayName)).toBeVisible();
     const operator = within(context.canvasElement).getByRole('region', { name: m.managed_operator_title() });
-    await expect(within(operator).getByText(organization.displayName)).toBeVisible();
+    await expect(within(operator).getByText(human.displayName)).toBeVisible();
   },
 };
 

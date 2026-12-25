@@ -187,13 +187,15 @@ test('whole-detail retry recovers initial and refreshed reads without leaving a 
     await settle(() => button(host, m.settings_retry()).click());
     expect(host.textContent).toContain(longName);
     result = { ok: false, failure: { status: 429, transient: true, retryAfter: '60' } };
-    await settle(() => button(host, m.managed_refresh()).click());
+    await settle(() => button(host, m.managed_actions_refresh_access()).click());
     expect(button(host, m.settings_retry()).disabled).toBe(true);
     const saved = reader.snapshot();
     await refresh();
     await reader.load();
     expect(reader.snapshot()).toBe(saved);
-    expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.managed_refresh())).toBe(false);
+    expect(
+      [...host.querySelectorAll('button')].some((node) => node.textContent === m.managed_actions_refresh_access()),
+    ).toBe(false);
     expect(host.textContent).toContain(longName);
     expect(calls).toEqual(Array.from({ length: 3 }, () => ({ viewerId: viewer, accountId: target })));
   } finally {
@@ -288,7 +290,7 @@ test('each continuation retains its page during Retry-After and disables both re
         expect(control.disabled).toBe(true);
         await settle(() => control.click());
       }
-      expect(button(host, m.managed_refresh()).disabled).toBe(true);
+      expect(button(host, m.managed_actions_refresh_access()).disabled).toBe(true);
       expect(reader.snapshot()[section].page).toBe(retained);
       await settle(() => new Promise((resolve) => setTimeout(resolve, 1100)));
       expect(button(host, `${m.settings_retry()} · ${label}`).disabled).toBe(false);
