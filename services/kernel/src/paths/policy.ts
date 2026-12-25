@@ -15,6 +15,7 @@ import { PACKAGE_ID_PATTERN } from '../launcher/contract.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { AuthenticationError, type AccessClient, type Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
+import { ZONE_PAGE_ID_PATTERN } from '../zones/index.ts';
 import namespaceSql from './namespace.sql';
 import lockSql from './lock.sql';
 import bindingSql from './binding.sql';
@@ -78,11 +79,7 @@ export function validTarget(target: PathTarget) {
       if (target.id === ROOT_NAMESPACE_ID || routeOf(target.id) === null) throw invalid();
       break;
     case 'zone-page':
-      if (
-        !target.zoneId ||
-        routeOf(target.zoneId) === null ||
-        !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(target.id)
-      )
+      if (!target.zoneId || routeOf(target.zoneId) === null || !new RegExp(ZONE_PAGE_ID_PATTERN).test(target.id))
         throw invalid();
       break;
     default:

@@ -1,6 +1,12 @@
 import { t } from 'elysia';
 import type { Static } from 'typebox';
-import { PATH_FAMILIES, PATH_GRANT_LIMIT, PATH_MAX_BYTES, PATH_PAGE_SIZE } from '@rezics/operations/paths';
+import {
+  type PathFamily,
+  PATH_FAMILIES,
+  PATH_GRANT_LIMIT,
+  PATH_MAX_BYTES,
+  PATH_PAGE_SIZE,
+} from '@rezics/operations/paths';
 
 const closed = { additionalProperties: false } as const;
 const id = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' });
@@ -13,7 +19,7 @@ const role = t.Union([t.Literal('editor'), t.Literal('reader')]);
 const grants = t.Array(t.Object({ accountId: id, role }, closed), { maxItems: PATH_GRANT_LIMIT });
 const after = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
 const next = t.Nullable(t.String({ maxLength: 4096 }));
-const family = t.Union(PATH_FAMILIES.map((value) => t.Literal(value)));
+const family = t.Unsafe<PathFamily>(t.Union(PATH_FAMILIES.map((value) => t.Literal(value))));
 const targetId = t.String({ minLength: 1, maxLength: 256 });
 const identity = { family, id: targetId, zoneId: t.Optional(id) };
 const target = t.Object(
@@ -30,7 +36,11 @@ export const namespace = t.Object(
   { id, ownerId: id, title, policy, visibility, version: revision, role: t.Union([t.Literal('owner'), role]), grants },
   closed,
 );
-export const binding = t.Object({ namespaceId: id, path, target, primary: t.Boolean(), revision }, closed);
+const namespaceKind = t.Optional(t.Literal('zone'));
+export const binding = t.Object(
+  { namespaceId: id, namespaceKind, path, target, primary: t.Boolean(), revision },
+  closed,
+);
 export const namespacePage = t.Object({ items: t.Array(namespace, { maxItems: PATH_PAGE_SIZE }), next }, closed);
 export const bindingPage = t.Object(
   { items: t.Array(binding, { maxItems: PATH_PAGE_SIZE }), next, canEdit: t.Optional(t.Boolean()) },
@@ -39,7 +49,7 @@ export const bindingPage = t.Object(
 export const namespaceQuery = t.Object({ id }, closed);
 export const inventoryQuery = t.Object({ ownerId: t.Optional(id), after }, closed);
 export const resolveQuery = t.Object(
-  { namespaceId: t.Optional(id), path: t.String({ minLength: 1, maxLength: PATH_MAX_BYTES + 72 }) },
+  { namespaceId: t.Optional(id), namespaceKind, path: t.String({ minLength: 1, maxLength: PATH_MAX_BYTES + 72 }) },
   closed,
 );
 export const bindingQuery = t.Object(

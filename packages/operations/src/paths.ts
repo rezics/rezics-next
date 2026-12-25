@@ -40,6 +40,8 @@ export type PathNamespace = {
 };
 export type PathBinding = {
   namespaceId: string;
+  /** A Zone supplies its own exact page namespace. It can be selected without a Root name. */
+  namespaceKind?: 'zone';
   path: string;
   target: PathTarget;
   primary: boolean;
@@ -50,7 +52,7 @@ export type CreateNamespace = Pick<PathNamespace, 'title' | 'policy' | 'visibili
 export type UpdateNamespace = Pick<PathNamespace, 'id' | 'version' | 'title' | 'visibility' | 'grants'>;
 export type PathClaim = Pick<PathBinding, 'namespaceId' | 'path' | 'target'>;
 export type PathEdit = Pick<PathBinding, 'namespaceId' | 'path' | 'revision'>;
-export type PathLookup = { namespaceId?: string; path: string };
+export type PathLookup = { namespaceId?: string; namespaceKind?: 'zone'; path: string };
 export type PathList = { namespaceId: string; prefix?: string; target?: PathTarget; after?: string };
 export const PATH_PAGE_SIZE = 20;
 export const PATH_GRANT_LIMIT = 16;
@@ -65,7 +67,8 @@ const reserved = new Set(['p', 'u', 'r', 'z', 'space']);
 
 /** Input is decoded text. Never decode escapes or interpret a prefix as another lookup. */
 export function normalizePath(raw: string, policy: PathPolicy = 'exact'): string | null {
-  if (typeof raw !== 'string' || !raw || raw.length > PATH_MAX_BYTES) return null;
+  if (typeof raw !== 'string' || !raw || raw.length > PATH_MAX_BYTES || bytes.encode(raw).length > PATH_MAX_BYTES)
+    return null;
   let key = raw.normalize('NFC');
   if (policy === 'folded') key = key.toLowerCase().normalize('NFC');
   if (policy === 'npm' && key.startsWith('@') && key.includes('/')) key = key.slice(1);
@@ -97,7 +100,7 @@ export function splitPublicPath(input: string): { root: string; local: string | 
   if (!first || second === '' || tail.some((part) => !part)) return null;
   const key = first.toLowerCase();
   if (key === 'u' || key === 'r') {
-    if (!second || !/^[a-zA-Z0-9_-]{1,64}$/.test(second) || tail.length) return null;
+    if (!second || !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(second) || tail.length) return null;
     return { root: key + '/' + second.toLowerCase(), local: null };
   }
   if (key === 'z' || key === 'space') {

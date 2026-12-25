@@ -140,6 +140,9 @@ identifies what people can expect at launch.
 - **What did I save?** A **Resource** keeps its own identity wherever it appears. A reader can save a reply
   or a book directly. A curator can place either one twice in a [Collection](library-and-collections.md)
   with a different note each time. Each reader still needs permission to see the source.
+- **What name can I use?** A [Path](paths.md) names a Resource in a particular namespace.
+  An editor can find a plugin by name using a configured namespace ID. A community can give a
+  Zone and its pages short public addresses. One organization can manage several such catalogs.
 - **What are we talking about?** A **Subject** identifies a work, software release, person, character or
   idea in the shared catalogue. Book, Video Game and Series are Subject types.
   Communities can refer to the same Subject and make different editorial choices about it.

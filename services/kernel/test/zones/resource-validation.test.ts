@@ -185,12 +185,25 @@ test('owned listing is raw-key bounded and binds its cursor to viewer, filter, l
 });
 
 test('a primary Zone name requires current ownership and follows the Zone’s visibility', async () => {
-  const zone = await f.create({ ...createBody(), visibility: 'public' });
+  const input = createBody();
+  const guide = { id: crypto.randomUUID(), route: 'guide/setup', aliases: ['start'], document: page('Setup') };
+  input.configuration.pages = [{ id: crypto.randomUUID(), route: '', document: page('Home') }, guide];
+  input.configuration.scope = [];
+  const zone = await f.create({ ...input, visibility: 'public' });
   await f.grant(zone.id, 'editor', 'zone:configure');
   const target = { family: 'zone', id: zone.id };
   const claim = { action: 'claim', namespaceId: ROOT_NAMESPACE_ID, path: 'z/night-train', target };
   const command = '/v1/paths/commands';
   const lookup = `/v1/paths/resolve?path=${claim.path}`;
+  const byId = `/v1/paths/resolve?namespaceKind=zone&namespaceId=${zone.id}&path=start`;
+  const resolved = await f.call('anonymous', 'GET', byId);
+  expect(resolved.body).toMatchObject({
+    namespaceId: zone.id,
+    namespaceKind: 'zone',
+    path: 'start',
+    primary: false,
+    target: { family: 'zone-page', zoneId: zone.id, id: guide.id, route: 'guide/setup' },
+  });
 
   expect((await f.call('editor', 'POST', command, claim)).status).toBe(403);
   const readOnly = await f.access.bearerFor('owner', ['zone:read', 'path:read', 'path:write']);
@@ -198,6 +211,8 @@ test('a primary Zone name requires current ownership and follows the Zone’s vi
   expect(limited.status).toBe(403);
   expect((await f.call('owner', 'POST', command, claim)).status).toBe(200);
   expect((await f.call('anonymous', 'GET', lookup)).body.target).toMatchObject(target);
+  expect((await f.call('anonymous', 'GET', lookup + '/start')).body).toEqual(resolved.body);
+  expect((await f.call('anonymous', 'GET', lookup + '/guide')).status).toBe(404);
 
   const hidden = await f.call(
     'owner',
@@ -208,6 +223,8 @@ test('a primary Zone name requires current ownership and follows the Zone’s vi
   );
   expect(hidden.status).toBe(200);
   expect((await f.call('anonymous', 'GET', lookup)).status).toBe(404);
+  expect((await f.call('anonymous', 'GET', byId)).status).toBe(404);
+  expect((await f.call('anonymous', 'GET', lookup + '/guide/setup')).status).toBe(404);
   expect((await f.call('editor', 'GET', lookup)).status).toBe(404);
   expect((await f.call('owner', 'GET', lookup)).body.target).toMatchObject(target);
   const noZoneRead = await f.access.bearerFor('owner', ['path:read']);

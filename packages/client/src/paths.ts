@@ -70,7 +70,12 @@ export function paths(client: KernelClient) {
   }
 
   return {
-    async resolve(query: PathLookup, signal?: AbortSignal): Promise<PathBinding> {
+    async resolve({ namespaceId, namespaceKind, path }: PathLookup, signal?: AbortSignal): Promise<PathBinding> {
+      const query = {
+        path,
+        ...(namespaceId !== undefined ? { namespaceId } : {}),
+        ...(namespaceKind ? { namespaceKind } : {}),
+      };
       return unwrap(await api.resolve.get({ query, fetch: transport(signal) }));
     },
     async get(id: string, signal?: AbortSignal): Promise<PathNamespace> {

@@ -61,6 +61,25 @@ async function lookup(db: AccessClient, actor: Actor, id: string, raw: string, a
   return row;
 }
 
+async function pageBinding(
+  config: DestinationConfig,
+  actor: Actor,
+  zoneId: string,
+  path: string,
+  deadline: number,
+): Promise<PathBinding> {
+  const page = await resolveZonePage(config, actor, zoneId, path, deadline);
+  if (!page) throw missing();
+  return {
+    namespaceId: zoneId,
+    namespaceKind: 'zone',
+    path,
+    target: { family: 'zone-page', id: page.id, zoneId, route: page.route },
+    primary: page.route === path,
+    revision: 1,
+  };
+}
+
 export async function resolve(
   config: DestinationConfig,
   viewer: Actor,
@@ -69,6 +88,10 @@ export async function resolve(
 ): Promise<PathBinding> {
   const actor = reader(viewer);
   const id = query.namespaceId ?? ROOT_NAMESPACE_ID;
+  if (query.namespaceKind === 'zone') {
+    if (id === ROOT_NAMESPACE_ID) throw invalid();
+    return pageBinding(config, actor, id, query.path, deadline);
+  }
   const parts = id === ROOT_NAMESPACE_ID ? splitPublicPath(query.path) : { root: query.path, local: null };
   if (!parts || (query.namespaceId && parts.local !== null)) throw invalid();
   const { root, local } = parts;
@@ -95,16 +118,7 @@ export async function resolve(
     if (!target) throw missing();
     result = present(leaf, target);
   } else {
-    const zoneId = entry.target_id;
-    const page = await resolveZonePage(config, actor, zoneId, local!, deadline);
-    if (!page) throw missing();
-    result = {
-      namespaceId: zoneId,
-      path: local!,
-      target: { family: 'zone-page', id: page.id, zoneId, route: page.route },
-      primary: page.route === local,
-      revision: 1,
-    };
+    result = await pageBinding(config, actor, entry.target_id, local!, deadline);
   }
   // A rename, promotion or lost namespace grant during the owner read must not disclose a stale route.
   const current = await select();
