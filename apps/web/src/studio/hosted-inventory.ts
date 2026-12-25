@@ -174,12 +174,16 @@ export function hostedBookAnchor(catalogueId: string) {
 }
 
 /** This URL carries a native viewer comparison, never an account or home authorization claim. */
-export function hostedOwnerBookHref(book: HostedOwnerBook, viewer: HostedOwnerViewer, append = false): string {
-  const query = new URLSearchParams({
+export function hostedOwnerBookSearch(book: HostedOwnerBook, viewer: HostedOwnerViewer) {
+  return {
     catalogueId: book.catalogueId,
     ownerAccount: viewer.accountId,
     ownerEpoch: String(viewer.authnEpoch),
-  });
+  };
+}
+
+export function hostedOwnerBookHref(book: HostedOwnerBook, viewer: HostedOwnerViewer, append = false): string {
+  const query = new URLSearchParams(hostedOwnerBookSearch(book, viewer));
   if (append) query.set('append', '1');
   return `/studio?${query}`;
 }

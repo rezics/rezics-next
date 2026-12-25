@@ -29,7 +29,7 @@ const binding: HostedOwnerBinding = {
   viewer: author,
   scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
 };
-const catalogueId = id(71);
+export const catalogueId = id(71);
 export const bookPath = `/studio?catalogueId=${catalogueId}&ownerAccount=${author.accountId}&ownerEpoch=${author.authnEpoch}`;
 export const opening = {
   title: 'The Last Ferry',
@@ -55,7 +55,17 @@ const target = ({ documentId, revisionId, sha256 }: ManuscriptView): ManuscriptR
 });
 
 export const placedChapterPath = bookPath + '&chapter=' + id(74) + '&outlineRevision=' + id(72);
-type Scenario = 'conflict' | 'many' | 'empty' | 'placed' | 'saved' | 'endings' | 'release' | 'published' | 'changed-outline';
+type Scenario =
+  | 'returning-author'
+  | 'conflict'
+  | 'many'
+  | 'empty'
+  | 'placed'
+  | 'saved'
+  | 'endings'
+  | 'release'
+  | 'published'
+  | 'changed-outline';
 
 /** One original book, bounded pages and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
@@ -87,7 +97,12 @@ async function manuscriptResponses(scenario: Scenario) {
 
   if (scenario !== 'empty') {
     for (const [documentId, { title, text }] of [
-      [catalogueId, opening],
+      [
+        catalogueId,
+        scenario === 'conflict'
+          ? { ...opening, title: 'The Island Line · A winter on the last ferry route across the strait' }
+          : opening,
+      ],
       [id(73), chapter],
     ] as const) {
       await save(
@@ -140,13 +155,33 @@ async function manuscriptResponses(scenario: Scenario) {
     });
   }
 
-  if (scenario === 'many') {
+  if (scenario === 'many' || scenario === 'returning-author') {
     for (let day = 1; day <= 22; day++) {
       await save(id(300 + day), {
         title: `Night ${day} · ${day % 2 ? 'Departure' : 'Return'}`,
         licence: 'LicenseRef-rezics-terms',
         subjectIds: [],
         body: fromPlainText(`Night ${day}. The lights are on at both ends of the crossing.`, 'blocks'),
+      });
+    }
+  }
+
+  if (scenario === 'returning-author') {
+    for (const [index, text] of [
+      'Mara waited for the last bus up the hill. Behind her, someone was taking down the timetable.',
+      [
+        'The river had gone quiet. All along the quay, the lamps came on in pairs, two on this bank and two on the other.',
+        'I held the tickets up to the glass. One was stamped for the crossing at six. The second was a return, dated tomorrow.',
+        '“There isn’t a boat at six,” Mara said. She was still wearing her blue uniform, though the ferry company had closed the office weeks ago.',
+        'On the far bank a little crowd had gathered in the rain. I could just make out a bicycle with a yellow basket and a woman trying to close an umbrella.',
+        'Then a bell sounded under the boards at our feet.',
+      ].join('\n'),
+    ].entries()) {
+      await save(id(330 + index), {
+        title: 'The crossing',
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [],
+        body: fromPlainText(text, 'blocks'),
       });
     }
   }
@@ -188,8 +223,9 @@ async function manuscriptResponses(scenario: Scenario) {
       publicationId,
       createdAt: date,
     };
-    if (scenario === 'many' && method === 'GET' && pathname === documents) {
-      const rows = [...versions.values()].map((history) => history[0]!)
+    if ((scenario === 'many' || scenario === 'returning-author') && method === 'GET' && pathname === documents) {
+      const rows = [...versions.values()]
+        .map((history) => history[0]!)
         .filter((row) => row.documentId !== catalogueId)
         .sort((a, b) => b.revisionId.localeCompare(a.revisionId));
       const cursor = searchParams.get('cursor');
@@ -275,7 +311,7 @@ async function manuscriptResponses(scenario: Scenario) {
     if (pathname === documents) {
       if (method === 'GET')
         return page([...versions.entries()].filter(([key]) => key !== catalogueId).map(([, history]) => history[0]!));
-      if (method === 'POST' && versions.size <= 20)
+      if (method === 'POST' && (scenario === 'returning-author' || versions.size <= 20))
         return save(id(++sequence), v.parse(manuscriptInput, await request.json()));
     }
     if (method === 'PUT' && pathname === `${manuscripts}/${catalogueId}/visibility`) {

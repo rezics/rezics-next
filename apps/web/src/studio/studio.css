@@ -151,6 +151,18 @@
   padding-block: 0.5rem;
   gap: 0.5rem;
 }
+.studio-chapter-desk > .studio-workspace {
+  padding-block-start: 0.25rem;
+}
+.studio-chapter-desk [data-slot='manuscript-editor'] > .studio-section-heading {
+  gap: 0.5rem;
+}
+.studio-chapter-desk .studio-manuscript-toolbar {
+  padding-block-start: 0;
+}
+.studio-chapter-desk .studio-written > [data-editor-surface] {
+  border-color: transparent;
+}
 .studio-manuscript-toolbar {
   border-block-start: 0;
 }

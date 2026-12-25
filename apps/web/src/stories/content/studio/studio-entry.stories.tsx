@@ -8,24 +8,23 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import type { HostedOwnerInventory } from '../../../studio/hosted-contract';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
 import { workbenchCopy } from '../../../studio/workbench-copy';
+import { catalogueId, opening, prepareManuscript } from './studio-manuscript-fixture';
 import { PageStory } from '../../page';
 
 const { accountId } = ownDraftStoryIds;
 const draft = ownDraftStoryEntry({ title: 'How we mapped the winter shoreline' });
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const titles = ['war-and-peace', 'les-miserables'].map(
-  (key) => classicBooks.find((book) => book.key === key)!.title.en!,
-);
+const titles = [opening.title, classicBooks.find((book) => book.key === 'les-miserables')!.title.en!];
 const books: HostedOwnerInventory = {
   scope: { kind: 'all-homes', route: 1, crossHome: 'complete' },
   viewer: { accountId, authnEpoch: 7 },
   items: titles.map((title, i): HostedOwnerInventory['items'][number] => ({
     title,
-    catalogueId: id(10 + i),
+    catalogueId: i === 0 ? catalogueId : id(10 + i),
     ...(i === 0
-      ? { threadId: null, documentRevisionId: id(30), visibility: 'draft' as const }
+      ? { threadId: null, documentRevisionId: id(101), visibility: 'draft' as const }
       : { threadId: id(20 + i), postRevisionId: id(30 + i), postVisibility: 'published' as const }),
-    headRevisionId: id(40 + i),
+    headRevisionId: i === 0 ? id(72) : id(40 + i),
     publicationId: i === 0 ? null : id(50),
     createdAt: i === 0 ? '2026-10-27T10:00:00Z' : '2026-09-12T09:00:00Z',
   })),
@@ -34,6 +33,7 @@ const books: HostedOwnerInventory = {
 
 function prepareStudio(scenario: 'complete' | 'empty' | 'partial' | 'unavailable' | 'drafts-unavailable') {
   return () => {
+    const releaseManuscript = prepareManuscript(scenario === 'empty' ? 'empty' : 'returning-author')();
     const previous = globalThis.fetch;
     let failed = false;
     const fetch: typeof globalThis.fetch = Object.assign(
@@ -73,7 +73,7 @@ function prepareStudio(scenario: 'complete' | 'empty' | 'partial' | 'unavailable
           const outline = books.items.find(
             (item) => url.pathname === `/v1/hostedCatalogues/${item.catalogueId}/outline`,
           );
-          if (outline && scenario !== 'empty') {
+          if (outline && outline.catalogueId !== catalogueId && scenario !== 'empty') {
             const revisionId = url.searchParams.get('revisionId');
             const release = revisionId === outline.publicationId;
             const withdrawn = outline.publicationId !== null && revisionId === id(49);
@@ -171,15 +171,16 @@ function prepareStudio(scenario: 'complete' | 'empty' | 'partial' | 'unavailable
               failed = true;
               return Promise.resolve(Response.json({ code: 'unavailable' }, { status: 503 }));
             }
-            return Promise.resolve(
-              Response.json(
-                scenario === 'empty'
-                  ? { ...books, items: [] }
-                  : scenario === 'partial'
-                    ? { ...books, scope: { ...books.scope, crossHome: 'partial' } }
-                    : books,
-              ),
-            );
+            // Reuse the live fixture revision after creating a book or changing its outline.
+            return previous(input, init).then(async (response) => {
+              if (!response.ok || scenario === 'empty') return response;
+              const inventory = (await response.json()) as HostedOwnerInventory;
+              return Response.json({
+                ...inventory,
+                scope: scenario === 'partial' ? { ...books.scope, crossHome: 'partial' } : books.scope,
+                items: [...inventory.items, published],
+              });
+            });
           }
         }
         return previous(input, init);
@@ -189,6 +190,7 @@ function prepareStudio(scenario: 'complete' | 'empty' | 'partial' | 'unavailable
     globalThis.fetch = fetch;
     return () => {
       if (globalThis.fetch === fetch) globalThis.fetch = previous;
+      releaseManuscript();
     };
   };
 }
@@ -239,12 +241,37 @@ export const Overview: Story = {
       'href',
       expect.stringContaining(`catalogueId=${books.items[0]!.catalogueId}`),
     );
-    const chapters = canvasElement.querySelector('a[href$="&chapter=drafts"]');
+    const chapters = canvas.getByRole('link', { name: manuscriptCopy[getLocale()].chapters + ' — ' + opening.title });
     await expect(chapters).toHaveAttribute(
       'href',
       expect.stringContaining(`catalogueId=${books.items[0]!.catalogueId}`),
     );
     await expect(canvas.queryByRole('form', { name: m.studio_account_create() })).not.toBeInTheDocument();
+  },
+};
+
+export const ResumeChapter: Story = {
+  render: () => <StudioPage />,
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const copy = manuscriptCopy[getLocale()];
+    const row = (await canvas.findByRole('link', { name: opening.title })).closest('li')!;
+    await userEvent.click(within(row).getByRole('link', { name: copy.chapters + ' — ' + opening.title }));
+    const drafts = within(await canvas.findByRole('region', { name: copy.chapters }));
+    const matches = await drafts.findAllByText('The crossing');
+    expect(matches).toHaveLength(2);
+    await userEvent.click(matches[1]!);
+    const preview = await drafts.findByRole('region', { name: m.studio_workspace_preview_region() });
+    await expect(preview).toHaveTextContent('Mara waited');
+    await userEvent.click(drafts.getByRole('button', { name: m.studio_release_edit_draft() }));
+    await expect(await canvas.findByRole('textbox', { name: copy.chapterText })).toHaveTextContent('Mara waited');
+    await userEvent.click(canvas.getByRole('button', { name: copy.chapters }));
+    await waitFor(() => {
+      const selected = canvasElement.querySelector('li[aria-current="true"]');
+      expect(selected).toHaveTextContent('The crossing');
+      expect(selected).toContainElement(canvasElement.ownerDocument.activeElement);
+    });
   },
 };
 
