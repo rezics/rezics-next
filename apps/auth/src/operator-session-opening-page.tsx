@@ -1,4 +1,4 @@
-import { OperatedIdentity } from './operated-identity';
+import { OperatedIdentity, OpeningIdentities } from './operated-identity';
 import { operatorWebsiteHref } from './operator-opening-navigation';
 import { operatorOpeningSelection } from '@rezics/auth-contract';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
@@ -55,7 +55,7 @@ export function OperatorSessionOpeningPage() {
   const [page, setPage] = useState<{ key: number; isCurrent: () => boolean } | null>(null);
   const [entries, setEntries] = useState<OpeningReturnEntry[]>([]);
   const retireReview = useRef<(() => void) | null>(null);
-  const historyFocus = useRef<HTMLElement | null>(null);
+  const historyFocus = useRef<HTMLDetailsElement | null>(null);
   const bindRetirement = useCallback((retire: (() => void) | null) => {
     retireReview.current = retire;
   }, []);
@@ -78,8 +78,8 @@ export function OperatorSessionOpeningPage() {
   }, [focusAfterDismissal]);
 
   useLayoutEffect(() => {
-    if (entries.length) historyFocus.current?.focus();
-  }, [entries]);
+    if (!page && entries.length) historyFocus.current?.focus();
+  }, [entries, page]);
 
   useLayoutEffect(() => {
     let generation = 0;
@@ -118,7 +118,6 @@ export function OperatorSessionOpeningPage() {
   return (
     <AuthPage heading={m.auth_opening_heading()}>
       <div id="opening-return-container" className="mt-6 space-y-5" tabIndex={-1}>
-        <OpeningReturnHistoryView entries={entries} focusRef={historyFocus} dismiss={dismissHistory} />
         {page ? (
           <OpeningReview
             key={page.key}
@@ -127,6 +126,7 @@ export function OperatorSessionOpeningPage() {
             recordHistory={recordHistory}
           />
         ) : null}
+        <OpeningReturnHistoryView retired={!page} entries={entries} focusRef={historyFocus} dismiss={dismissHistory} />
       </div>
     </AuthPage>
   );
@@ -231,7 +231,6 @@ function OpeningReview({
   const confirmation = useRef<HTMLHeadingElement>(null);
   const markProgress = (phase: OpeningReturnPhase) => {
     progress.current = phase;
-    if (phase === 'acknowledged' || phase === 'unconfirmed' || phase === 'refused') recordHistory(phase);
   };
 
   function retireObservation() {
@@ -419,8 +418,7 @@ function OpeningReview({
     if (status) (stepUpFocus.current ?? feedback.current)?.focus();
   }, [status]);
   useEffect(() => {
-    if (outcomeSource === 'session-readback' && outcome?.kind === 'opened')
-      document.getElementById('opening-current-state-heading')?.focus();
+    if (outcome?.kind === 'opened') document.getElementById('opening-current-state-heading')?.focus();
   }, [outcome, outcomeSource]);
   useEffect(() => {
     if (metadata) confirmation.current?.focus();
@@ -456,6 +454,7 @@ function OpeningReview({
       setStatus('unavailable');
       return;
     }
+    if (restart && progress.current) recordHistory(progress.current);
     markProgress('review');
     bypassDeparture.current = true;
     window.location.assign(managementOperationStepUpUrl('opening'));
@@ -542,12 +541,23 @@ function OpeningReview({
             <p ref={stepUpFocus} role="status" tabIndex={-1}>
               {m.auth_opening_step_up()}
             </p>
-            <dl className="divide-y">
-              <OperatedIdentity label={m.auth_account_identity_heading()} id={accountId} />
-              <OperatedIdentity label={m.auth_opening_target()} id={attempt.operation.subjectAccountId} />
-              <OperatedIdentity label={m.auth_opening_responsible()} id={attempt.operation.operatorAccountId} />
-            </dl>
+            <OpeningIdentities
+              human={accountId}
+              subject={attempt.operation.subjectAccountId}
+              operator={attempt.operation.operatorAccountId}
+            />
           </section>
+        ) : status === 'unknown' && attempt ? (
+          <div role="status" ref={feedback} tabIndex={-1} className="space-y-3 outline-offset-4">
+            <p>{m.auth_opening_unknown()}</p>
+            <dl>
+              <OperatedIdentity
+                role="target"
+                label={m.auth_opening_requested()}
+                id={attempt.operation.subjectAccountId}
+              />
+            </dl>
+          </div>
         ) : status ? (
           <ErrorAlert ref={feedback} tabIndex={-1}>
             {message(status)}
@@ -565,19 +575,19 @@ function OpeningReview({
         ) : null}
         {!attempt && accountId && status !== 'unavailable' ? (
           <div className="space-y-4">
-            <dl className="divide-y">
-              <OperatedIdentity label={m.auth_account_identity_heading()} id={accountId} />
-              {selection ? (
-                <>
-                  <OperatedIdentity label={m.auth_opening_target()} id={subjectId} />
-                  <OperatedIdentity label={m.auth_opening_responsible()} id={operatorId} />
-                </>
-              ) : null}
-            </dl>
+            {selection ? (
+              <>
+                <p className="text-sm text-muted-foreground">{m.auth_opening_link()}</p>
+                <OpeningIdentities human={accountId} subject={subjectId} operator={operatorId} />
+              </>
+            ) : (
+              <dl>
+                <OperatedIdentity role="human" label={m.auth_account_identity_heading()} id={accountId} />
+              </dl>
+            )}
             <p>{m.auth_opening_effect()}</p>
             {selection ? (
               <form className="space-y-4" method="post" action="/automated/open" onSubmit={review}>
-                <p className="text-sm text-muted-foreground">{m.auth_opening_link()}</p>
                 <Button type="submit" disabled={busy}>
                   {m.auth_opening_review()}
                 </Button>
@@ -647,15 +657,12 @@ function OpeningReview({
             </h2>
             <div>
               <p className="text-sm text-muted-foreground">{m.auth_opening_identity_undisclosed()}</p>
-              <dl className="divide-y">
-                <OperatedIdentity label={m.auth_opening_human()} id={metadata.viewer.accountId} />
-                <OperatedIdentity label={m.auth_opening_subject()} id={metadata.subject.id} />
-                <OperatedIdentity label={m.auth_opening_operator()} id={metadata.operator.id}>
-                  {metadata.operator.kind === 'organization'
-                    ? m.auth_opening_operator_organization()
-                    : m.auth_opening_operator_actor()}
-                </OperatedIdentity>
-              </dl>
+              <OpeningIdentities
+                human={metadata.viewer.accountId}
+                subject={metadata.subject.id}
+                operator={metadata.operator.id}
+                kind={metadata.operator.kind}
+              />
             </div>
             <section aria-labelledby="opening-consequences">
               <h3 className="font-semibold" id="opening-consequences">
@@ -704,8 +711,9 @@ function OpeningReview({
           />
         ) : null}
         {terminal && attempt ? (
-          <div className="flex flex-wrap gap-3">
+          <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
             <Button
+              aria-busy={busy}
               variant={outcome?.kind === 'opened' ? 'outline' : 'default'}
               disabled={busy}
               onClick={async () => {
@@ -713,6 +721,9 @@ function OpeningReview({
                 const owner = beginObservation();
                 lock.current = true;
                 setBusy(true);
+                setStatus('');
+                setOutcome(null);
+                setOutcomeSource(null);
                 try {
                   await reconcile(attempt, owner);
                 } finally {
@@ -724,9 +735,9 @@ function OpeningReview({
                 }
               }}
             >
-              {m.auth_opening_readback()}
+              {busy ? m.auth_inventory_loading() : m.auth_opening_readback()}
             </Button>
-            <Button id="opening-restart" variant="outline" disabled={busy} onClick={() => stepUp(true)}>
+            <Button id="opening-restart" variant="link" disabled={busy} onClick={() => stepUp(true)}>
               {m.auth_opening_restart()}
             </Button>
           </div>

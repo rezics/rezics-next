@@ -596,10 +596,20 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
           ) : created ? (
             <div role="status" className="space-y-3">
               <dl id="automated-result" className="divide-y">
-                <OperatedIdentity label={m.auth_automated_created()} id={created}>
+                <OperatedIdentity
+                  role="subject"
+                  peers={[created, selection?.operatorId ?? '']}
+                  label={m.auth_automated_created()}
+                  id={created}
+                >
                   <strong>@{selection?.handle}</strong>
                 </OperatedIdentity>
-                <OperatedIdentity label={m.auth_automated_operator()} id={selection?.operatorId} />
+                <OperatedIdentity
+                  role="operator"
+                  peers={[created]}
+                  label={m.auth_automated_operator()}
+                  id={selection?.operatorId}
+                />
               </dl>
               <div className="flex flex-wrap gap-4 underline underline-offset-4">
                 <a href="/security">{m.auth_security_heading()}</a>
@@ -676,11 +686,21 @@ export function AutomatedAccountCreatePage({ initial }: { initial?: ManagementSe
                 {m.auth_automated_confirm_heading()}
               </h2>
               <dl className="divide-y">
-                <OperatedIdentity label={m.auth_opening_human()} id={selection.accountId} />
+                <OperatedIdentity
+                  role="human"
+                  peers={[selection.operatorId]}
+                  label={m.auth_opening_human()}
+                  id={selection.accountId}
+                />
                 <OperatedIdentity label={m.auth_signup_handle()}>
                   <strong>@{selection.handle}</strong>
                 </OperatedIdentity>
-                <OperatedIdentity label={m.auth_automated_operator()} id={selection.operatorId}>
+                <OperatedIdentity
+                  role="operator"
+                  peers={[selection.accountId]}
+                  label={m.auth_automated_operator()}
+                  id={selection.operatorId}
+                >
                   {page?.operator && (
                     <bdi className="block max-h-24 overflow-auto">
                       {page.operator.displayName?.trim() ||
