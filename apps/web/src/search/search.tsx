@@ -124,7 +124,7 @@ import { useSearchQuery } from './use-search-query';
 import type { RealmDiscoveryState } from '../community/realm-discovery';
 import { conditionAdmission, conditionSearchState } from './condition-editor-model';
 import { conditionConceptSuggestionFilter } from './condition-concept-model';
-import { createFilterDraft, resetFilterDraft, type FilterDraftBaseline } from './filter-draft-reset';
+import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
 import { useFilterSurfaceFocus } from './filter-surface-focus';
 import { useConditionComposition } from './condition-composition';
@@ -491,20 +491,52 @@ export function SearchPage({
     enabled: !filtersOnly && isCurrent(),
     resultReturn: standalone,
   });
-  const stateKey = JSON.stringify([committedState, locale, session]);
+  const filterApplicability =
+    data?.refinementApplicability ??
+    (data?.discovery?.status === 'ready' ? data.discovery.page.applicability : undefined);
+  const typeApplicability = filterApplicability?.type ?? 'unknown';
+  const statementApplicability = filterApplicability?.statement ?? 'unknown';
+  const typeRefinementAvailable = typeApplicability === 'all' || typeApplicability === 'partial';
+  const statementRefinementAvailable = statementApplicability === 'all' || statementApplicability === 'partial';
+  const simpleConditions = conditionFacets(committedState.condition);
+  // A shared condition can encode the same controls as a native search. Repeated
+  // statements are AND, while a multi-value facet is OR. Keep those trees intact.
+  const projectCondition = Boolean(
+    standalone &&
+    !localEditor &&
+    !committedState.type &&
+    !Object.keys(committedState.facets).length &&
+    simpleConditions.length &&
+    new Set(simpleConditions.map(({ property }) => property)).size === simpleConditions.length &&
+    simpleConditions.every(({ property, value, clause }) =>
+      property === 'type'
+        ? 'type' in clause && typeRefinementAvailable && data?.conditionMetadata?.types[value]
+        : property !== RESOURCE_LANGUAGE_PROPERTY &&
+          statementRefinementAvailable &&
+          data?.refinement?.properties.some((entry) => entry.property === property && entry.mode === 'values'),
+    ),
+  );
+  const stateKey = JSON.stringify([committedState, locale, session, projectCondition]);
   const composition = useConditionComposition(stateKey);
   const latestStateKey = useRef(stateKey);
   latestStateKey.current = stateKey;
   const filterFocus = useFilterSurfaceFocus(stateKey);
   const [rangeDraftState, setRangeDraftState] = useState(() => createRangeDraftState(stateKey));
   if (rangeDraftState.key !== stateKey) setRangeDraftState(createRangeDraftState(stateKey));
-  const baseline: FilterDraftBaseline = {
+  const baseline = {
     condition: data?.condition,
     languages: committedState.languages,
     type: committedState.type,
     kinds: committedState.kinds,
     facets: committedState.facets,
   };
+  if (projectCondition) {
+    baseline.condition = undefined;
+    baseline.type = simpleConditions.find(({ property }) => property === 'type')?.value;
+    baseline.facets = Object.fromEntries(
+      simpleConditions.filter(({ property }) => property !== 'type').map(({ property, value }) => [property, [value]]),
+    );
+  }
   const [draft, setDraft] = useState(() => createFilterDraft(stateKey, baseline));
   const [revertedKey, setRevertedKey] = useState<string>();
   const [revertVersion, setRevertVersion] = useState(0);
@@ -550,7 +582,7 @@ export function SearchPage({
   const localIssues = admit?.(draft.condition, editedState) ?? [];
   const issues = [
     ...(data?.problem?.errors ?? []),
-    ...(draft.attempted || draft.condition !== data?.condition ? localIssues : []),
+    ...(draft.attempted || draft.condition !== baseline.condition ? localIssues : []),
   ];
   const advancedDetails = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
@@ -558,7 +590,7 @@ export function SearchPage({
   }, [issues.length, data?.problem, filterSurface]);
   const editing =
     discoverySearchHref(locale, editedState) !==
-      discoverySearchHref(locale, { ...committedState, cursor: undefined }) ||
+      discoverySearchHref(locale, { ...committedState, ...(projectCondition ? baseline : {}), cursor: undefined }) ||
     Object.keys(rangeDraftState.properties).length > 0 ||
     conditionEditorHasRawEdits(conditionDraftState.current);
   const conceptFilter = data?.conditionMetadata ? conditionConceptSuggestionFilter(data.conditionMetadata) : undefined;
@@ -703,7 +735,7 @@ export function SearchPage({
         ...committedState,
         facets: { ...selectedFacets, [property]: values.filter((entry) => entry !== value) },
       });
-  const simpleConditions = conditionFacets(committedState.condition);
+
   if (simpleConditions.length) {
     simpleConditions.forEach(({ property, value }, index) => {
       const rest = simpleConditions.filter((_, position) => position !== index).map(({ clause }) => clause);
@@ -858,7 +890,8 @@ export function SearchPage({
   const outlet = useRegisterHeaderSearchFilters(hasFilterPanel && !localEditor, filterRegion);
   const mountedPanel = standalone ? outlet : null;
   const editor = localEditor ?? mountedPanel?.editor;
-  const pendingRequest = editor ? { ...editedState, query: editor.query } : editedState;
+  const applied = projectCondition && !editing ? { ...committedState, cursor: undefined } : editedState;
+  const pendingRequest = editor ? { ...applied, query: editor.query } : applied;
   const previewKey = editor
     ? JSON.stringify([locale, session, readerOwner, pendingRequest, data?.conditionMetadata?.digest])
     : undefined;
@@ -942,8 +975,19 @@ export function SearchPage({
       <SaveQuery id="catalogue-search" selection={savedQuery} />
     ));
   const saveByCriteria = standalone && constraints.length > 0 && !filtersOnly;
+  const hasSubjectType = Boolean(
+    type || selectedFacets.type?.length || simpleConditions.some(({ property }) => property === 'type'),
+  );
+  const saveAction =
+    saveByCriteria &&
+    nativeObservation &&
+    data?.queryState &&
+    (!data.recovery || data.recovery.status === 'ready') &&
+    !editing &&
+    save;
   const results = (
     <SearchResultsRegion
+      subjectRestricted={standalone && hasSubjectType}
       key={isBookCatalogueSearch(committedState) ? stateKey : JSON.stringify([stateKey, locale, session, readerOwner])}
       query={query}
       result={result}
@@ -1071,7 +1115,7 @@ export function SearchPage({
       return;
     }
     if (router) {
-      const nextHref = discoverySearchHref(locale, editedState);
+      const nextHref = discoverySearchHref(locale, applied);
       const params = new URL(nextHref, 'https://rezics.invalid').searchParams;
       const action = new URL(formAction ?? `/${locale}/search`, 'https://rezics.invalid');
       for (const [key, value] of params) action.searchParams.append(key, value);
@@ -1082,7 +1126,7 @@ export function SearchPage({
         conditionDraftState.current = undefined;
         setRevertVersion((previous) => previous + 1);
       }
-      navigate(standalone ? hrefFor(editedState) : `${action.pathname}${action.search}`);
+      navigate(standalone ? hrefFor(applied) : `${action.pathname}${action.search}`);
     }
   };
   const invalidInput = (event: React.FormEvent<HTMLFormElement>) => {
@@ -1124,10 +1168,16 @@ export function SearchPage({
     event.preventDefault();
     navigate(anchor.getAttribute('href')!);
   };
-  // Keep the subject family, exact result kind and a distinguishing facet together.
-  const hasSubjectType =
-    type || selectedFacets.type?.length || simpleConditions.some(({ property }) => property === 'type');
-  const visibleFilterCount = hasSubjectType && committedState.kinds?.length === 1 ? 3 : 2;
+  const visibleFilterCount = standalone || (hasSubjectType && committedState.kinds?.length === 1) ? 3 : 2;
+  const subjectPrefix = m.search_subject_type({}, options) + ': ';
+  const chipLabel = (text: string, index: number) =>
+    standalone &&
+    hasSubjectType &&
+    !committedState.kinds?.length &&
+    labelCounts.get(text) === 1 &&
+    text.startsWith(subjectPrefix)
+      ? text.slice(subjectPrefix.length)
+      : constraintLabel(text, index);
   const filterChips = constraints.map(({ key, text, state, lang, description, descriptionLang }, index) => (
     <li key={key} className="min-w-0 max-w-full">
       <a
@@ -1135,6 +1185,7 @@ export function SearchPage({
           buttonVariants({ variant: 'outline', size: 'sm' }),
           'ui-touch-target h-auto min-h-8 max-w-full whitespace-normal',
         )}
+        title={text}
         aria-describedby={description ? `${constraintId}-${index}` : undefined}
         aria-label={m.refinement_remove(
           {
@@ -1145,7 +1196,7 @@ export function SearchPage({
         href={hrefFor(state)}
       >
         <span lang={lang} className="min-w-0 text-start wrap-anywhere">
-          {constraintLabel(text, index)}
+          {chipLabel(text, index)}
         </span>
         <XIcon aria-hidden="true" />
       </a>
@@ -1157,7 +1208,7 @@ export function SearchPage({
     </li>
   ));
   const resultHeading = standalone && heading == null && !filtersOnly && (
-    <PageHeading className="text-xl sm:text-2xl">
+    <PageHeading className="text-lg sm:text-2xl">
       {query ? (
         <>
           <span className="sr-only">{m.search_page_title({}, options)} </span>
@@ -1186,6 +1237,7 @@ export function SearchPage({
             </div>
           )}
           <div className={cn('flex shrink-0 flex-wrap items-center justify-end gap-1', standalone && 'max-w-[65%]')}>
+            {saveAction}
             {standalone && composer && (
               <Button
                 type="button"
@@ -1200,6 +1252,7 @@ export function SearchPage({
               </Button>
             )}
             <Button
+              title={filterTitle}
               id="search-filter-entry"
               type="button"
               variant="outline"
@@ -1209,7 +1262,7 @@ export function SearchPage({
               onClick={filterSurface ? closeFilters : openFilters}
             >
               <SlidersHorizontalIcon aria-hidden="true" />
-              {filterTitle}
+              <span className={saveAction ? 'sr-only sm:not-sr-only' : undefined}>{filterTitle}</span>
             </Button>
           </div>
         </div>
@@ -1238,7 +1291,12 @@ export function SearchPage({
                 <li className="min-w-0 max-w-full">
                   <NativeDisclosure
                     data-search-more-constraints
-                    label={`+${number.format(filterChips.length - visibleFilterCount)} · ${filterCopy.current}`}
+                    label={
+                      <span>
+                        +{number.format(filterChips.length - visibleFilterCount)}
+                        <span className="sr-only"> · {filterCopy.current}</span>
+                      </span>
+                    }
                   >
                     <ul className="flex min-w-0 flex-wrap gap-1.5">{filterChips.slice(visibleFilterCount)}</ul>
                   </NativeDisclosure>
@@ -1273,12 +1331,6 @@ export function SearchPage({
               </ResourceDetails>
             )}
           </div>
-          {saveByCriteria &&
-            nativeObservation &&
-            data?.queryState &&
-            (!data.recovery || data.recovery.status === 'ready') &&
-            !editing &&
-            save && <div className="ms-auto">{save}</div>}
         </div>
       )}
     </div>
@@ -1296,9 +1348,6 @@ export function SearchPage({
         options,
       )
     : undefined;
-  const filterApplicability =
-    data?.refinementApplicability ??
-    (data?.discovery?.status === 'ready' ? data.discovery.page.applicability : undefined);
   const kindDirectory =
     data?.discovery?.status === 'ready'
       ? { initial: data.discovery.page.kinds, checkpoint: data.discovery.page.as_of }
@@ -1307,10 +1356,6 @@ export function SearchPage({
         : undefined;
   // A Discovery continuation belongs to the whole admitted page, even when its directory fields are unchanged.
   const kindDirectoryOwner = data?.discovery?.status === 'ready' ? data.discovery.page : kindDirectory;
-  const typeApplicability = filterApplicability?.type ?? 'unknown';
-  const statementApplicability = filterApplicability?.statement ?? 'unknown';
-  const typeRefinementAvailable = typeApplicability === 'all' || typeApplicability === 'partial';
-  const statementRefinementAvailable = statementApplicability === 'all' || statementApplicability === 'partial';
   const selectedTypeCondition = Boolean(type || selectedFacets.type?.length);
   const selectedStatementCondition =
     Object.keys(selectedFacets).some((property) => property !== 'type') ||
@@ -1326,6 +1371,14 @@ export function SearchPage({
   const unavailableSemanticCondition =
     (selectedTypeCondition && typeApplicability === 'unknown') ||
     (selectedStatementCondition && statementApplicability === 'unknown');
+  // Keep applied properties inside Refinement's bounded first page, even on
+  // shared links that initially load the catalogue-wide property directory.
+  const refinementPriority = (property: string) =>
+    standalone && (baseline.facets[property]?.length || committedState.ranges?.[property])
+      ? 0
+      : property === RESOURCE_LANGUAGE_PROPERTY
+        ? 1
+        : 2;
   const filterRefinementProperties = applicableRefinementProperties(
     data?.refinement?.properties ?? [],
     filterApplicability,
@@ -1349,9 +1402,7 @@ export function SearchPage({
           }
         : entry,
     )
-    .sort((left, right) =>
-      left.property === RESOURCE_LANGUAGE_PROPERTY ? -1 : right.property === RESOURCE_LANGUAGE_PROPERTY ? 1 : 0,
-    );
+    .sort((left, right) => refinementPriority(left.property) - refinementPriority(right.property));
 
   const typeChoices = Object.entries(data?.conditionMetadata?.types ?? {}).map(([value, definition]) => ({
     value,

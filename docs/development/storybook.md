@@ -215,9 +215,12 @@ A preview can open during a publication or outlive one. All six static catalogue
 script before the entry module. A missing entry, stylesheet or [lazy import](https://vite.dev/guide/build.html#load-error-handling)
 during startup triggers a bounded retry. Probe the available entry, its runtime and styles. If the entry is
 unchanged, also check all known failed imports, preloads and dependencies in small batches. A module named
-in an error may already be available while its dependencies are still missing. Discard the old dependency list
-when the entry changes. Once ready, reload the same address at most once a minute, preserving the query
-and fragment. Offer manual retry if storage is unavailable or the problem persists. Once a story
+in an error may already be available while its dependencies are still missing. For each failed file fetch a
+fresh copy into the browser cache before automatic or manual reload. The immutable headers can also apply
+to a temporary 404, which a successful HEAD request cannot replace. A browser check for this failure needs
+a real HTTP cache across two visits. Discard the old dependency list when the entry changes. Once ready,
+reload the same address at most once a minute, preserving the query and fragment.
+Offer manual retry if storage is unavailable or the problem persists. Once a story
 is running or the user has interacted, keep their work in place and let them decide whether to reload.
 Leave application errors to Storybook.
 

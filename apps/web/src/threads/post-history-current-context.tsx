@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { PageAuthors } from '../identity/read';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -25,8 +26,7 @@ export function HistoryCurrentContext({
   const conversation = context.conversation;
   const failed = context.retry.state === 'same_cursor';
   return (
-    <aside aria-label={m.post_history_current_context()} className="min-w-0 space-y-2 rounded-lg bg-muted/40 p-3">
-      <p className="font-medium">{m.post_history_current_context()}</p>
+    <aside aria-label={m.post_history_current_context()} className="min-w-0 space-y-1 border-t pt-2 text-sm">
       <ConversationContextBreadcrumb
         items={[
           context.place.kind === 'global'
@@ -43,8 +43,13 @@ export function HistoryCurrentContext({
           },
         ]}
       />
-      <p>{conversation.kind === 'review' ? m.realm_board_purpose_reviews() : m.realm_board_purpose_discussion()}</p>
-      <Byline author={authors?.[conversation.authorId]} createdAt={conversation.createdAt} now={now} />
+      <details>
+        <NativeDisclosureSummary className="ui-touch-target text-muted-foreground">
+          {m.post_history_current_context()}
+        </NativeDisclosureSummary>
+        <p>{conversation.kind === 'review' ? m.realm_board_purpose_reviews() : m.realm_board_purpose_discussion()}</p>
+        <Byline author={authors?.[conversation.authorId]} createdAt={conversation.createdAt} now={now} />
+      </details>
       {context.authors.state === 'current' && context.authors.items.some((item) => item.state === 'concealed') ? (
         <p>{m.post_history_author_concealed()}</p>
       ) : null}

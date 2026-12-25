@@ -12,7 +12,8 @@ import { chosenLabels, isRecord, languageList } from './languages';
 import { discussionAuthors } from './board-conversation';
 import { authoredReadingPage } from './thread-reading-page';
 import { storyAccountId } from './identities';
-import { classicBook, classicFixtureId, classicSummary } from '../fixtures/classic-books';
+import { storyPublicationReview, type StoryDecision } from './publication-review';
+import { classicBook, classicBooks, classicFixtureId, classicSummary } from '../fixtures/classic-books';
 import classics from '../../../../../fixtures/literature/classics.json';
 import { communityCharacter } from './subject-community';
 
@@ -329,7 +330,7 @@ function adoption(summary: ReturnType<typeof classicSummary>, publicationId: str
 }
 
 // Only these current publications belong to this Realm. Category pages retain the same order and identities.
-function adoptions(languages: readonly string[]) {
+function originalAdoptions(languages: readonly string[]) {
   const locale = languages[0] ?? 'en';
   const character = (subjectId: string) =>
     adoption(classicSummary(subjectId, locale), classicFixtureId(subjectId, 800));
@@ -357,6 +358,48 @@ function adoptions(languages: readonly string[]) {
     adoption(classicSummary(classicBook('ulysses').id, locale), id(7406)),
     character('0193d100-0000-7000-8000-000000000414'), // Stephen Dedalus
   ];
+}
+
+// This visit starts just before the curator adds Dream of the Red Chamber.
+// Keep every other Realm story on its original published window.
+export const curatorId = id(7450);
+export const candidateBook = classicBook('dream-of-the-red-chamber');
+type ShelfDecisions = Map<string, NonNullable<StoryDecision>>;
+let decisions: ShelfDecisions | undefined;
+
+export function prepareCuratorShelf() {
+  const visit: ShelfDecisions = new Map();
+  for (const { publication } of originalAdoptions(['en'])) {
+    if (publication.subjectId !== candidateBook.id)
+      visit.set(publication.subjectId, {
+        publicationId: publication.publicationId,
+        verdict: 'adopt',
+        decidedAt: publication.publishedAt,
+      });
+  }
+  decisions = visit;
+  return () => {
+    if (decisions === visit) decisions = undefined;
+  };
+}
+
+function adoptions(languages: readonly string[]) {
+  const original = originalAdoptions(languages);
+  if (!decisions || storyAccountId() !== curatorId) return original;
+  return [...decisions.entries()].flatMap(([subjectId, decision]) => {
+    const item = original.find(({ summary }) => summary.id === subjectId);
+    if (!item || decision.verdict !== 'adopt') return [];
+    return [
+      {
+        ...item,
+        publication: { ...item.publication, publicationId: decision.publicationId, publishedAt: decision.decidedAt },
+      },
+    ];
+  });
+}
+
+function curatorRequest(request: Request) {
+  return storyAccountId() === curatorId && request.headers.has('authorization') ? decisions : undefined;
 }
 
 const categoryIds = { characters: id(74), works: id(7410), concepts: id(7411) };
@@ -546,6 +589,95 @@ function fixtureRealmHome(signedIn: boolean, languages: readonly string[]) {
 }
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: '/v1/subjects:suggest',
+    story: ({ request }) => {
+      if (!decisions || storyAccountId() !== curatorId) return;
+      const params = new URL(request.url).searchParams;
+      const query = params.get('q')?.trim().toLowerCase();
+      if (!query || params.has('filter')) return;
+      const languages = requestLanguages(request);
+      const subjects = classicBooks
+        .filter((book) => Object.values(book.title).some((text) => text.toLowerCase().includes(query)))
+        .map((book) => ({
+          id: book.id,
+          type: 'schema:Book',
+          labels: chosenLabels(book.title, languages),
+          summary: classicSummary(book.id, languages[0]),
+          facts: { 'schema:datePublished': [{ kind: 'time', year: book.year }] },
+        }));
+      if (subjects.length) return { status: 200, subjects, as_of: createdAt };
+    },
+  },
+  {
+    method: 'GET',
+    path: new RegExp(`^/v1/realms/${interfaceRealmId}/publications/([^/]+)/preparation$`),
+    story: ({ request, match }) => {
+      const visit = curatorRequest(request);
+      if (!visit) return;
+      const subjectId = match?.[1];
+      const locale = request.headers.get('accept-language')?.split(',')[0] ?? 'en';
+      const item = originalAdoptions([locale]).find(({ summary }) => summary.id === subjectId);
+      if (!item || !subjectId) return { status: 404, code: 'not_found' };
+      const { label, cover } = item.summary;
+      const preparation = storyPublicationReview(
+        curatorId,
+        { realmId: interfaceRealmId, contextId: id(7), title: { state: 'available', value: interfaceRealmTitle } },
+        subjectId,
+        {
+          label: label ? { state: 'available', ...label } : { state: 'empty' },
+          cover: cover ? { state: 'available', value: cover } : { state: 'empty' },
+        },
+        visit.get(subjectId) ?? null,
+      );
+      return { status: 200, preparation };
+    },
+  },
+  {
+    method: 'POST',
+    path: new RegExp(`^/v1/realms/${interfaceRealmId}/publications(?:/([^/]+):(withdraw|reject))?$`),
+    story: async ({ request, match }) => {
+      const visit = curatorRequest(request);
+      if (!visit) return;
+      const body: unknown = match?.[1] ? null : await request.json();
+      const subjectId = match?.[1] ?? (isRecord(body) ? body.subjectId : undefined);
+      const verdict = match?.[2] ?? 'adopt';
+      if (
+        typeof subjectId !== 'string' ||
+        !originalAdoptions(['en']).some(({ summary }) => summary.id === subjectId) ||
+        !request.headers.has('idempotency-key') ||
+        (verdict !== 'adopt' && verdict !== 'withdraw' && verdict !== 'reject')
+      ) {
+        return { status: 400, code: 'invalid_request' };
+      }
+      const existing = visit.get(subjectId);
+      if (
+        (!existing && verdict !== 'adopt') ||
+        request.headers.get('if-match') !== (existing ? JSON.stringify(existing.publicationId) : null)
+      )
+        return { status: 412, code: 'precondition_failed' };
+      const publicationId = crypto.randomUUID();
+      const publishedAt = new Date().toISOString();
+      visit.delete(subjectId);
+      const rest = [...visit.entries()];
+      visit.clear();
+      visit.set(subjectId, { publicationId, verdict, decidedAt: publishedAt });
+      for (const [key, value] of rest) visit.set(key, value);
+      return {
+        status: 201,
+        publication: {
+          realmId: interfaceRealmId,
+          subjectId,
+          publicationId,
+          verdict,
+          publishedAt,
+          subjectRevisionId: null,
+          predecessor: existing?.publicationId ?? null,
+        },
+      };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/accounts',

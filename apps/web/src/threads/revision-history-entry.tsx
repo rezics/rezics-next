@@ -82,12 +82,11 @@ export function RevisionEntry({
           showAuthor
           className="[&_.truncate]:overflow-visible [&_.truncate]:text-clip [&_.truncate]:whitespace-normal"
         />
-        <RevisionInspector
+        <HistoryDocument revision={revision} mentions={mentions} documentMedia={documentMedia} />
+        <RevisionProvenance
           revision={revision}
-          mentions={mentions}
-          documentMedia={documentMedia}
           subjects={subjects}
-          currentVote={currentVote}
+          currentVote={currentVote ?? null}
           currentVotes={currentVotes}
           review={review}
         />
@@ -96,53 +95,34 @@ export function RevisionEntry({
   );
 }
 
-/** The original body/media/provenance composition, mounted only for the selected returned row. */
-function RevisionInspector({
+function HistoryDocument({
   revision,
   mentions,
   documentMedia,
-  subjects,
-  currentVote,
-  currentVotes,
-  review,
 }: {
   revision: Revision;
   mentions: HistoryPage['mentions'];
   documentMedia: HistoryPage['documentMedia'];
-  subjects: HistoryPage['subjects'];
-  currentVote: HistoryPage['reviewVotes'][string] | undefined;
-  currentVotes?: HistoryPage['reviewVotes'] | undefined;
-  review: boolean;
 }) {
   const locale = getLocale();
+  if (revision.availability !== 'available' || !revision.body) return null;
   return (
-    <>
-      {revision.availability === 'available' && revision.body ? (
-        <PostImageSources locale={locale} enabled={revision.mediaIds.length > 0} headingLevel={5}>
-          <DocumentBody
-            className="mx-0! w-full overflow-x-auto [overflow-wrap:anywhere]"
-            document={revision.body}
-            mentions={mentions}
+    <PostImageSources locale={locale} enabled={revision.mediaIds.length > 0} headingLevel={5}>
+      <DocumentBody
+        className="mx-0! w-full overflow-x-auto [overflow-wrap:anywhere]"
+        document={revision.body}
+        mentions={mentions}
+        locale={locale}
+        renderImage={(occurrence) => (
+          <NativeDocumentImage
+            image={revisionDocumentImage(documentMedia, revision, occurrence.mediaId)}
+            occurrence={occurrence}
+            alt={occurrence.alt}
             locale={locale}
-            renderImage={(occurrence) => (
-              <NativeDocumentImage
-                image={revisionDocumentImage(documentMedia, revision, occurrence.mediaId)}
-                occurrence={occurrence}
-                alt={occurrence.alt}
-                locale={locale}
-              />
-            )}
           />
-        </PostImageSources>
-      ) : null}
-      <RevisionProvenance
-        revision={revision}
-        subjects={subjects}
-        currentVote={currentVote ?? null}
-        currentVotes={currentVotes}
-        review={review}
+        )}
       />
-    </>
+    </PostImageSources>
   );
 }
 
@@ -152,6 +132,7 @@ const historyAction =
 /** A compact row keeps its immutable address even while its full inspector is unmounted. */
 export function RevisionSummaryRow({
   summary,
+  currentVersion,
   entry,
   expanded,
   restored,
@@ -173,6 +154,7 @@ export function RevisionSummaryRow({
   openExactRevision,
 }: {
   summary: RevisionSummary;
+  currentVersion: boolean;
   entry: { revision: Revision; documentMedia: HistoryPage['documentMedia']; native?: HistoryRevisionContext };
   expanded: boolean;
   restored: boolean;
@@ -205,6 +187,59 @@ export function RevisionSummaryRow({
     timeZone: 'UTC',
   }).format(new Date(summary.recordedAt));
 
+  const metadata = (
+    <>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {expanded && active ? (
+          <Byline author={inspectorAuthor} createdAt={summary.recordedAt} now={now} showTime={false} size="sm" />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {summary.authorHref ? (
+              <a href={summary.authorHref} className={historyAction}>
+                {summary.author}
+              </a>
+            ) : (
+              <span>{summary.author}</span>
+            )}
+          </p>
+        )}
+        <p className="text-sm text-muted-foreground">
+          <span>{summary.revised ? m.revision_history_revised() : m.revision_history_created()} </span>
+          <time dateTime={summary.recordedAt} title={fullDateTime(summary.recordedAt, locale)}>
+            {timestamp} UTC
+          </time>
+        </p>
+      </div>
+      <ul id={availabilityId} className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        <li id={`${availabilityId}-body`} className={bodyAvailable ? 'sr-only' : undefined}>
+          {bodyAvailable
+            ? m.revision_history_body_available()
+            : summary.availability === 'erased'
+              ? m.revision_history_body_erased()
+              : m.revision_history_body_unavailable()}
+        </li>
+        {summary.licence ? (
+          <li>
+            {m.thread_history_licence()}: {summary.licence}
+          </li>
+        ) : null}
+        {summary.subjectCount > 0 ? (
+          <li>{m.revision_history_subjects({ count: new Intl.NumberFormat(locale).format(summary.subjectCount) })}</li>
+        ) : null}
+        {summary.scored ? (
+          <li>{m.revision_history_rating_recorded()}</li>
+        ) : review ? (
+          <li>
+            {entry.native
+              ? entry.native.reviewState === 'unavailable'
+                ? m.post_history_score_failed()
+                : m.post_history_score_concealed()
+              : m.thread_provenance_unscored()}
+          </li>
+        ) : null}
+      </ul>
+    </>
+  );
   return (
     <li
       id={revisionHistoryAnchor(summary.postId, summary.revisionId)}
@@ -216,10 +251,10 @@ export function RevisionSummaryRow({
         as="article"
         data-slot="content-item-frame"
         aria-labelledby={headingId}
-        className="min-w-0 space-y-3 [overflow-wrap:anywhere]"
+        className="min-w-0 space-y-2 [overflow-wrap:anywhere]"
       >
-        <header className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-1">
-          <div className="min-w-0 flex-1 space-y-1">
+        <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
             <ContentItemHeading
               level={4}
               id={headingId}
@@ -238,25 +273,9 @@ export function RevisionSummaryRow({
                 {m.thread_history_version({ number: ordinal })}
               </a>
             </ContentItemHeading>
-            {expanded && active ? (
-              <Byline author={inspectorAuthor} createdAt={summary.recordedAt} now={now} showTime={false} size="sm" />
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {summary.authorHref ? (
-                  <a href={summary.authorHref} className={historyAction}>
-                    {summary.author}
-                  </a>
-                ) : (
-                  <span>{summary.author}</span>
-                )}
-              </p>
+            {currentVersion && (
+              <span className="text-xs font-medium text-muted-foreground">{m.thread_edit_current_title()}</span>
             )}
-            <p className="text-sm text-muted-foreground">
-              <span>{summary.revised ? m.revision_history_revised() : m.revision_history_created()} </span>
-              <time dateTime={summary.recordedAt} title={fullDateTime(summary.recordedAt, locale)}>
-                {timestamp} UTC
-              </time>
-            </p>
           </div>
           <Button
             id={triggerId}
@@ -267,49 +286,20 @@ export function RevisionSummaryRow({
             aria-describedby={availabilityId}
             data-history-inspect={summary.index}
             onClick={expanded ? onCollapse : onInspect}
-            className="ui-control text-start"
+            className="ui-control max-w-full whitespace-normal text-start"
           >
             {expanded
               ? m.revision_history_collapse({ number: ordinal })
               : m.revision_history_inspect({ number: ordinal })}
           </Button>
         </header>
-        <ul id={availabilityId} className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <li id={`${availabilityId}-body`} className={bodyAvailable ? 'sr-only' : undefined}>
-            {bodyAvailable
-              ? m.revision_history_body_available()
-              : summary.availability === 'erased'
-                ? m.revision_history_body_erased()
-                : m.revision_history_body_unavailable()}
-          </li>
-          {summary.licence ? (
-            <li>
-              {m.thread_history_licence()}: {summary.licence}
-            </li>
-          ) : null}
-          {summary.subjectCount > 0 ? (
-            <li>
-              {m.revision_history_subjects({ count: new Intl.NumberFormat(locale).format(summary.subjectCount) })}
-            </li>
-          ) : null}
-          {summary.scored ? (
-            <li>{m.revision_history_rating_recorded()}</li>
-          ) : review ? (
-            <li>
-              {entry.native
-                ? entry.native.reviewState === 'unavailable'
-                  ? m.post_history_score_failed()
-                  : m.post_history_score_concealed()
-                : m.thread_provenance_unscored()}
-            </li>
-          ) : null}
-        </ul>
+        {!(expanded && active) && metadata}
         {expanded && active ? (
           <section
             id={inspectorId}
             aria-label={m.revision_history_inspector({ number: ordinal })}
             data-history-inspector=""
-            className="min-w-0 space-y-4 rounded-xl bg-muted/40 p-3 sm:p-5"
+            className="min-w-0 space-y-2"
             onKeyDown={(event) => {
               // Nested media, spoiler and provenance controls retain their own Escape behaviour.
               if (event.key === 'Escape' && !event.defaultPrevented && event.target === event.currentTarget) {
@@ -319,17 +309,6 @@ export function RevisionSummaryRow({
             }}
             tabIndex={-1}
           >
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-medium">{m.revision_history_inspector({ number: ordinal })}</p>
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={onCollapse}
-                className="ui-control text-start"
-              >
-                {m.revision_history_close_inspector()}
-              </Button>
-            </div>
             {restored ? (
               <p role="status" className="text-sm text-muted-foreground">
                 {m.revision_return_restored()}
@@ -339,7 +318,7 @@ export function RevisionSummaryRow({
               <Button
                 type="button"
                 variant="outline"
-                className="ui-control"
+                className="sr-only focus:not-sr-only focus:ui-control"
                 onClick={() => {
                   if (isCurrent()) document.getElementById(`${inspectorId}-actions`)?.focus();
                 }}
@@ -355,7 +334,45 @@ export function RevisionSummaryRow({
               </p>
             ) : null}
             {entry.revision.parentId ? <p>{m.post_history_reply()}</p> : null}
-            <details className="min-w-0 text-sm [overflow-wrap:anywhere]">
+            <HistoryComparisonReader comparison={entry.native?.comparison} isCurrent={isCurrent}>
+              {metadata}
+              <HistoryDocument revision={entry.revision} mentions={mentions} documentMedia={entry.documentMedia} />
+              <footer
+                id={`${inspectorId}-actions`}
+                tabIndex={-1}
+                className="scroll-mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/60 pt-2"
+              >
+                <div className="contents">
+                  {bodyAvailable && openExactRevision ? (
+                    <ExactRevisionInHistoryButton
+                      onOpen={() => {
+                        if (isCurrent()) openExactRevision(summary.postId, summary.revisionId);
+                      }}
+                      className={historyAction}
+                    />
+                  ) : null}
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-describedby={bodyAvailable ? undefined : `${availabilityId}-body`}
+                    className={historyAction}
+                  >
+                    {m.revision_history_open_exact()}
+                  </a>
+                </div>
+                {bodyAvailable ? (
+                  <div
+                    role="group"
+                    aria-labelledby={headingId}
+                    className="flex min-w-0 flex-wrap items-center gap-2 text-sm"
+                  >
+                    <CopyDiscussionLink href={href} copyOnly />
+                  </div>
+                ) : null}
+              </footer>
+            </HistoryComparisonReader>
+            <details className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere]">
               <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
                 {m.thread_provenance_heading()}
               </NativeDisclosureSummary>
@@ -369,68 +386,25 @@ export function RevisionSummaryRow({
                   <dd dir="ltr">{entry.revision.authorId}</dd>
                 </div>
               </dl>
+              <RevisionProvenance
+                revision={entry.revision}
+                subjects={subjects}
+                currentVote={currentVote ?? null}
+                currentVotes={currentVotes}
+                review={entry.native ? false : review}
+              />
+              {entry.native ? <HistoryNativeProvenance native={entry.native} review={review} /> : null}
             </details>
-            <RevisionInspector
-              revision={entry.revision}
-              mentions={mentions}
-              documentMedia={entry.documentMedia}
-              subjects={subjects}
-              currentVote={currentVote}
-              currentVotes={currentVotes}
-              review={entry.native ? false : review}
-            />
-            {entry.native ? <HistoryNativeProvenance native={entry.native} review={review} /> : null}
-            <footer
-              id={`${inspectorId}-actions`}
-              tabIndex={-1}
-              className="scroll-mt-6 space-y-2 border-t border-border/60 pt-3"
-            >
-              <p id={`${inspectorId}-selected`} className="text-sm font-medium">
-                {m.post_history_comparison_from()}: <span dir="ltr">{summary.revisionId}</span>
-              </p>
-              <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-                {bodyAvailable && openExactRevision ? (
-                  <ExactRevisionInHistoryButton
-                    onOpen={() => {
-                      if (isCurrent()) openExactRevision(summary.postId, summary.revisionId);
-                    }}
-                    className={historyAction}
-                  />
-                ) : null}
-                <a
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-describedby={bodyAvailable ? undefined : `${availabilityId}-body`}
-                  className={historyAction}
-                >
-                  {m.revision_history_open_exact()}
-                </a>
-                {onNavigate ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={onNavigate}
-                    className="ui-control text-start"
-                  >
-                    {m.revision_history_back_to_navigator()}
-                  </Button>
-                ) : null}
-              </div>
-              {bodyAvailable ? (
-                <div
-                  role="group"
-                  aria-labelledby={`${inspectorId}-selected`}
-                  className="flex min-w-0 flex-wrap items-center gap-2 text-sm"
-                >
-                  <p className="min-w-0 grow basis-56 text-muted-foreground">{m.exact_revision_permalink_hint()}</p>
-                  <CopyDiscussionLink href={href} copyOnly />
-                </div>
+            <div className="flex flex-wrap gap-2">
+              {onNavigate ? (
+                <Button type="button" variant="ghost" onClick={onNavigate} className="ui-control text-start">
+                  {m.revision_history_back_to_navigator()}
+                </Button>
               ) : null}
-            </footer>
-            {entry.native?.comparison ? (
-              <HistoryComparisonReader comparison={entry.native.comparison} isCurrent={isCurrent} />
-            ) : null}
+              <Button type="button" variant="ghost" onClick={onCollapse} className="ui-control text-start">
+                {m.revision_history_close_inspector()}
+              </Button>
+            </div>
           </section>
         ) : null}
       </ContentItemFrame>

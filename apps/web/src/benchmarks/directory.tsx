@@ -580,26 +580,22 @@ export function Directory({
                         key={item.id}
                         className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-1"
                       >
-                        <a
-                          ref={restore}
-                          id={'version-' + item.id}
-                          data-history-return-key={item.id}
-                          onClick={open}
-                          href={href({
-                            id: item.id,
-                            ...(query.releaseId && item.mode !== 'arena' ? { releaseId: query.releaseId } : {}),
-                          })}
-                          aria-labelledby={'title-' + item.id}
-                          aria-describedby={'info-' + item.id}
-                          className="ui-touch-target flex flex-wrap min-h-11 min-w-0 items-center justify-between gap-x-3 text-base font-medium"
-                        >
-                          <span
-                            id={'title-' + item.id}
-                            className="underline underline-offset-4 decoration-muted-foreground/40 hover:decoration-current"
+                        <div className="relative flex flex-wrap min-h-11 min-w-0 items-center justify-between gap-x-3 text-base font-medium">
+                          <a
+                            ref={restore}
+                            id={'version-' + item.id}
+                            data-history-return-key={item.id}
+                            onClick={open}
+                            href={href({
+                              id: item.id,
+                              ...(query.releaseId && item.mode !== 'arena' ? { releaseId: query.releaseId } : {}),
+                            })}
+                            aria-describedby={'info-' + item.id}
+                            className="min-w-0 underline underline-offset-4 decoration-muted-foreground/40 hover:decoration-current after:absolute after:inset-0 after:z-[1] focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring"
                           >
                             <span className="sr-only">{item.title} · </span>
                             {item.version}
-                          </span>
+                          </a>
                           <span id={'info-' + item.id} className={help}>
                             {m.benchmark_tasks()} {item.taskCount} ·{' '}
                             <time dateTime={item.createdAt}>
@@ -607,7 +603,7 @@ export function Directory({
                             </time>
                             {item.visibility === 'private' && ' · ' + m.library_visibility_private()}
                           </span>
-                        </a>
+                        </div>
                         {item.mode !== 'reported' && (
                           <Button
                             size="sm"
@@ -615,7 +611,7 @@ export function Directory({
                             variant={included ? 'default' : 'outline'}
                             aria-pressed={included}
                             disabled={!included && comparison.length >= 5}
-                            aria-describedby={'title-' + item.id}
+                            aria-describedby={'version-' + item.id}
                             onClick={(event) => {
                               showResults.current = !included && comparison.length > 0 ? event.currentTarget : null;
                               update(

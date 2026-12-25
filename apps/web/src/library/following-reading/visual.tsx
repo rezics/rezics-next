@@ -1,10 +1,10 @@
 import { AccountAvatar } from '@rezics/ui/account-avatar';
 import { initials } from '@rezics/ui/avatar-initials';
-import { UserRound } from 'lucide-react';
+import { BookOpen, Folder, Globe, Layers, ListTree, ShieldQuestion, UserRound } from 'lucide-react';
 import { SubjectCover } from '../subject-row';
 import type { MineFollow } from '../mine-following';
 
-export function followingVisual(target: MineFollow['target'], inspecting = false) {
+export function followingVisual({ target, targetType }: MineFollow, inspecting = false) {
   if (target?.accountKind) {
     const name = (typeof target.label === 'string' && target.label.trim()) || target.accountHandle;
     return (
@@ -17,5 +17,19 @@ export function followingVisual(target: MineFollow['target'], inspecting = false
       </AccountAvatar>
     );
   }
-  return target?.cover ? <SubjectCover subject={target} ratio="2:3" size="sm" /> : null;
+  if (target?.cover) return <SubjectCover subject={target} ratio="2:3" size={inspecting ? 'sm' : 'xs'} />;
+  const Icon = !target
+    ? ShieldQuestion
+    : {
+        subject: BookOpen,
+        collection: Folder,
+        realm: Layers,
+        zone: Globe,
+        realm_category: ListTree,
+      }[targetType];
+  return (
+    <span aria-hidden className="grid size-12 place-items-center rounded-xl bg-muted text-muted-foreground">
+      <Icon className="size-5" />
+    </span>
+  );
 }

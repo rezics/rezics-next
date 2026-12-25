@@ -442,7 +442,12 @@ export const readRealmPublicationPreparation = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data }) => {
     const prepared = await setupReadPreparation();
-    return readPublicationPreparation(kernelClient(), prepared.authorization, data, prepared.request.signal);
+    return readPublicationPreparation(
+      kernelClient(requestLocale(prepared.request)),
+      prepared.authorization,
+      data,
+      prepared.request.signal,
+    );
   });
 
 export const changeRealmPublication = createServerFn({ method: 'POST' })

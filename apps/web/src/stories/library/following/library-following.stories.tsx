@@ -1,3 +1,4 @@
+import { followingReturnLocationState } from '../../../library/following-reading/return-context';
 import { interfaceRealmTitle, interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
 import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -161,7 +162,8 @@ export const AccountAndSubject: Story = {
       expect.stringContaining(`/${getLocale()}/subjects/${id}/`),
     );
     const article = row.closest('article')!;
-    await expect(within(article).getByText(m.character_person_people())).toHaveAttribute('aria-current', 'page');
+    const kinds = within(article).getByRole('navigation', { name: m.following_kind_label() });
+    await expect(within(kinds).getByText(m.character_person_people())).toBeVisible();
     await expect(within(article).getByRole('link', { name: m.following_browse_accounts() })).toHaveAttribute(
       'href',
       `/${getLocale()}/search?kinds=account`,
@@ -197,9 +199,15 @@ export const RealmCategories: Story = {
     await libraryHeadingReady({ canvasElement }, m.library_following_heading);
     const canvas = within(canvasElement);
     const filter = { name: m.rwcatfollow_categories() };
-    await userEvent.click(await canvas.findByRole('link', filter));
+    const kinds = await canvas.findByRole('navigation', { name: m.following_kind_label() });
+    const picker = within(kinds).queryByRole('button', { expanded: false });
+    if (picker) await userEvent.click(picker);
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('link', filter));
     await waitFor(() => expect(libraryFollowingStoryReads().at(-1)?.targetType).toBe('realm_category'));
-    await waitFor(() => expect(canvas.getByRole('link', filter)).toHaveAttribute('aria-current', 'page'));
+    await waitFor(() => {
+      if (picker) return expect(canvas.getByRole('button', filter)).toBeVisible();
+      return expect(canvas.getByRole('link', filter)).toHaveAttribute('aria-current', 'page');
+    });
     await waitFor(() => expect(canvasElement.querySelectorAll('[data-follow-target-type]')).toHaveLength(4));
     const names = {
       characters: m.subject_characters(),
@@ -576,6 +584,35 @@ export const CollectionExposureWithdrawal: Story = {
     const current = await within(canvasElement).findByRole('dialog');
     await expect(within(current).getByText(m.following_reading_collection_withdrawn())).toBeVisible();
     await expect(within(current).queryByRole('link')).toBeNull();
+  },
+};
+
+export const ReturnToChangedPage: Story = {
+  name: 'Return after a follow moved off this page',
+  render: () => FollowingStory(),
+  play: async (context) => {
+    await libraryFollowingReady(context);
+    const canvas = within(context.canvasElement);
+    const previous = window.history.state;
+    // The story host keeps its iframe address. Supply the bookmark a normal visit would have captured.
+    const bookmark = followingReturnLocationState({
+      locale: getLocale(),
+      subject: 'story-viewer',
+      cursor: null,
+      kind: 'all',
+      targetId: '00000000-0000-4000-8000-000000000088',
+    });
+    try {
+      window.history.replaceState({ ...previous, ...bookmark }, '');
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      await canvas.findByText(m.following_reading_return_preparing());
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      await expect(await canvas.findByText(m.following_reading_return_missing())).toBeVisible();
+      await expect(canvas.getByRole('heading', { level: 1 })).toHaveFocus();
+      await expect(canvas.queryByRole('dialog')).toBeNull();
+    } finally {
+      window.history.replaceState(previous, '');
+    }
   },
 };
 

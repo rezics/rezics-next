@@ -111,6 +111,7 @@ export const ReviewZeroScaleRetiredMergedTarget: Story = {
   play: async (context) => {
     await visit(context);
     const canvas = within(context.canvasElement);
+    await userEvent.click(canvas.getByText(m.thread_provenance_heading(), { selector: 'summary' }));
     await expect(canvas.getByText(m.post_history_question_retired())).toBeVisible();
     await expect(
       canvas.getByText('Merged terminal book', { selector: '[aria-label="Recorded revision context"] a' }),

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Cover, sharedRatio, type CoverSubject } from '@rezics/ui/cover';
-import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
+import { CoverCard, CoverGrid } from '@rezics/ui/cover-card';
+import { subjectTitle as disclosedTitle } from './realm-community/category-presentation';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ArrowLeftIcon, CalendarCheckIcon, ChevronRightIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
@@ -67,13 +68,7 @@ export type { RealmShelfTransport } from './contract/visit';
 export type { RealmPublicationCompletion } from './realm-community/completion';
 
 function subjectTitle(subject: PublishedSubject, locale: string): string {
-  return (
-    subject.labels[locale] ??
-    subject.label ??
-    subject.labels.en ??
-    Object.values(subject.labels)[0] ??
-    m.library_subject_unavailable()
-  );
+  return disclosedTitle(subject, locale) ?? m.library_subject_unavailable();
 }
 
 function NextReadingMeeting({
@@ -202,6 +197,64 @@ function Published({
     cover: { id: subject.id, title: subjectTitle(subject, locale), types: subject.types },
   }));
   const ratio = sharedRatio(titled.map((item) => item.cover));
+  const shelf = (review: ((id: string) => void) | null) =>
+    titled.length ? (
+      <CoverGrid ratio={ratio} fixedDensity>
+        {titled.map(({ subject, cover }) => (
+          <div
+            key={subject.id}
+            id={`realm-publication-${subject.id}`}
+            onClickCapture={(event) => {
+              if (!current()) {
+                event.preventDefault();
+                event.stopPropagation();
+              }
+            }}
+            onAuxClickCapture={(event) => {
+              if (!current()) {
+                event.preventDefault();
+                event.stopPropagation();
+              }
+            }}
+            onContextMenu={(event) => {
+              if (!current()) event.preventDefault();
+            }}
+            ref={subject.id === focus.firstId ? focus.itemRef : undefined}
+            role="group"
+            tabIndex={-1}
+            aria-label={subject.id === focus.firstId ? focus.regionLabel : undefined}
+            className="h-full scroll-my-28 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <CoverCard
+              href={application.publicationHref(
+                { id: subject.id, label: cover.title },
+                realm.id,
+                returnFor(subject.id) ?? '',
+                locale,
+              )}
+              cover={{ subject: cover, cover: subject.cover, src: application.coverSrc }}
+              title={cover.title}
+              secondary={subject.typeName}
+              state={
+                review && subject.publicationId ? (
+                  <div className="flex justify-center">
+                    <Button
+                      className="ui-control-sm scroll-my-28"
+                      variant="outline"
+                      size="sm"
+                      aria-label={m.realm_publication_review_item({ title: cover.title })}
+                      onClick={() => review(subject.id)}
+                    >
+                      {m.realm_publication_review_button()}
+                    </Button>
+                  </div>
+                ) : undefined
+              }
+            />
+          </div>
+        ))}
+      </CoverGrid>
+    ) : null;
   return (
     <RealmShelfSection
       node="publications"
@@ -210,69 +263,10 @@ function Published({
       continuation={continuation}
     >
       {editable ? (
-        <PublicationControls control={control} refresh={refresh} search={search} onCommand={onCommand} />
-      ) : null}
-      {titled.length ? (
-        <CoverRow ratio={ratio} label={`${m.realm_published_heading()} (${titled.length})`}>
-          {titled.map(({ subject, cover }) => (
-            <div
-              key={subject.id}
-              id={`realm-publication-${subject.id}`}
-              onClickCapture={(event) => {
-                if (!current()) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                }
-              }}
-              onAuxClickCapture={(event) => {
-                if (!current()) {
-                  event.preventDefault();
-                  event.stopPropagation();
-                }
-              }}
-              onContextMenu={(event) => {
-                if (!current()) event.preventDefault();
-              }}
-              ref={subject.id === focus.firstId ? focus.itemRef : undefined}
-              role="group"
-              tabIndex={-1}
-              aria-label={subject.id === focus.firstId ? focus.regionLabel : undefined}
-              className="h-full focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <CoverCard
-                href={application.publicationHref(
-                  { id: subject.id, label: cover.title },
-                  realm.id,
-                  returnFor(subject.id) ?? '',
-                  locale,
-                )}
-                cover={{ subject: cover, cover: subject.cover, src: application.coverSrc }}
-                title={cover.title}
-                secondary={subject.typeName}
-                menuLabel={m.realm_publication_actions({ title: cover.title })}
-                {...(editable
-                  ? {
-                      menuEntries: [
-                        {
-                          type: 'item' as const,
-                          label: m.realm_publication_withdraw(),
-                          disabled: control.locked || !subject.publicationId,
-                          onSelect: () => void control.choose({ ...subject, title: cover.title }, 'withdraw'),
-                        },
-                        {
-                          type: 'destructive' as const,
-                          label: m.realm_publication_reject(),
-                          disabled: control.locked || !subject.publicationId,
-                          onSelect: () => void control.choose({ ...subject, title: cover.title }, 'reject'),
-                        },
-                      ],
-                    }
-                  : {})}
-              />
-            </div>
-          ))}
-        </CoverRow>
-      ) : null}
+        <PublicationControls control={control} refresh={refresh} search={search} onCommand={onCommand} shelf={shelf} />
+      ) : (
+        shelf(null)
+      )}
       {(realm.unavailablePublished ?? 0) > 0 ? (
         <p className="text-muted-foreground">{m.realm_published_unavailable()}</p>
       ) : !titled.length && complete ? (
@@ -432,7 +426,7 @@ function PublicationShelf({
         unavailablePublished: publications.unavailable,
       }}
       control={control}
-      onCommand={captureCommandFocus}
+      onCommand={onCompleted ? captureCommandFocus : undefined}
       editable={!frozen && !publicationRestoring && state === 'signed-in' && Boolean(csrfToken)}
       complete={!publicationRestoring && !publications.next && !publications.failure}
       refresh={() => publications.load(true)}
@@ -856,9 +850,15 @@ function RealmHome({
                   >
                     {m.realm_view_about()}
                   </RealmPageLink>
-                  {currentView === 'home' && page.realm.presentation?.state === 'available' &&
-                    page.realm.presentation.value.rules.state === 'available' ? (
-                    <RealmPageLink navigation={navigation} to="about" rules className="ui-control-sm text-sm font-medium">
+                  {currentView === 'home' &&
+                  page.realm.presentation?.state === 'available' &&
+                  page.realm.presentation.value.rules.state === 'available' ? (
+                    <RealmPageLink
+                      navigation={navigation}
+                      to="about"
+                      rules
+                      className="ui-control-sm text-sm font-medium"
+                    >
                       {m.board_community_rules()}
                     </RealmPageLink>
                   ) : null}

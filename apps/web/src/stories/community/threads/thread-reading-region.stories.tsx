@@ -204,6 +204,7 @@ export const History: Story = {
     await expect(first.getByText('The first words stay visible.')).toBeVisible();
     await expect(first.getByRole('link', { name: 'An example link' })).toBeVisible();
     await expect(first.getByText('const saved = true;')).toBeVisible();
+    await userEvent.click(first.getByText(m.thread_provenance_heading(), { selector: 'summary' }));
     await expect(first.getByRole('complementary', { name: m.post_history_recorded_context() })).toBeVisible();
     await expect(versions.children[0]).toHaveTextContent('LicenseRef-rezics-terms');
 

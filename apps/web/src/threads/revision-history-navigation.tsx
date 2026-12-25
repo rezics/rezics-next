@@ -1,3 +1,4 @@
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -18,6 +19,7 @@ type ReturnSelection = {
 };
 
 type RevisionHistoryNavigationProps = {
+  currentRevisionId?: string | undefined;
   entries: HistoryView['revisions'];
   authors: HistoryPage['authors'];
   mentions: HistoryPage['mentions'];
@@ -62,6 +64,7 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
   const locale = getLocale();
   const prefix = `history-inspection-${useId().replaceAll(':', '')}`;
   const helpId = `${prefix}-help`;
+  const showNavigator = entries.length > 5;
   const statusId = `${prefix}-status`;
   const [selected, setSelected] = useState<number | null>(null);
   const [restored, setRestored] = useState(false);
@@ -182,7 +185,7 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
 
   return (
     <>
-      <div className="min-w-0 space-y-3 rounded-lg bg-muted/40 p-3 [overflow-wrap:anywhere]">
+      <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1 [overflow-wrap:anywhere]">
         <p className="text-sm font-medium">{m.revision_history_loaded({ count: number(summaries.length) })}</p>
         <details className="min-w-0 text-sm text-muted-foreground">
           <NativeDisclosureSummary className="inline-flex max-w-full cursor-pointer items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
@@ -195,11 +198,15 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
             {hasMore ? <p>{m.revision_history_more_help()}</p> : null}
           </div>
         </details>
-        {summaries.length > 1 ? (
-          <nav aria-label={m.revision_history_navigator()} aria-describedby={helpId} className="min-w-0 space-y-3">
-            <div className="flex min-w-0 flex-wrap items-end gap-2">
+        {showNavigator ? (
+          <nav
+            aria-label={m.revision_history_navigator()}
+            aria-describedby={helpId}
+            className="flex min-w-0 basis-full flex-wrap items-end gap-2"
+          >
+            <div className="flex min-w-0 grow basis-52 flex-wrap items-end gap-2">
               <div className="grid min-w-0 flex-1 gap-1">
-                <label htmlFor={`${prefix}-destination`} className="text-sm font-medium">
+                <label htmlFor={`${prefix}-destination`} className="sr-only">
                   {m.revision_history_choose()}
                 </label>
                 <SharedSelect.Select
@@ -251,20 +258,26 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
                 <Button
                   type="button"
                   variant="ghost"
-                  className={navigationAction}
+                  size="icon"
+                  className="ui-control"
+                  aria-label={m.revision_history_previous()}
+                  title={m.revision_history_previous()}
                   disabled={inspecting === 0}
                   onClick={() => inspect(inspecting - 1, true)}
                 >
-                  {m.revision_history_previous()}
+                  <ChevronLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
                 </Button>
                 <Button
                   type="button"
                   variant="ghost"
-                  className={navigationAction}
+                  size="icon"
+                  className="ui-control"
+                  aria-label={m.revision_history_next()}
+                  title={m.revision_history_next()}
                   disabled={inspecting === summaries.length - 1}
                   onClick={() => inspect(inspecting + 1, true)}
                 >
-                  {m.revision_history_next()}
+                  <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
                 </Button>
               </div>
             ) : null}
@@ -288,6 +301,7 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
             <RevisionSummaryRow
               key={summary.revisionId}
               summary={summary}
+              currentVersion={summary.revisionId === props.currentRevisionId}
               entry={entry}
               active={active}
               isCurrent={ownsInteraction}
@@ -311,7 +325,7 @@ export function RevisionHistoryNavigation(props: RevisionHistoryNavigationProps)
               onInspect={() => inspect(summary.index)}
               onCollapse={() => collapse(summary.index)}
               onNavigate={
-                summaries.length > 1
+                showNavigator
                   ? () => {
                       if (ownsInteraction()) document.getElementById(`${prefix}-destination`)?.focus();
                     }

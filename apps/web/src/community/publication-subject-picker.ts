@@ -8,6 +8,8 @@ import {
 } from './realm-publication-preparation';
 import { pickText } from '@rezics/composition';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
+import { distinguishTargets } from '../features/catalogue/credit-fields';
+import { hitCalendarDate } from '../search/release-search-date';
 import { coverOf, coverSubject } from '../media/summary';
 import {
   loadGlobalHeaderSuggestions,
@@ -24,16 +26,19 @@ export function publicationSubjectSearch(
 ): EntityPickerSearch {
   return async (query, signal) => {
     const result = await readHeaderSuggestions(load, query, locale, signal);
-    return result.subjects.map((subject) => {
-      const title = pickText(subject.labels, locale).text;
-      return {
-        id: subject.id,
-        title,
-        types: coverSubject(subject.id, title, subject.summary, subject.type).types,
-        typeLabel: pickText(result.types[subject.type] ?? {}, locale).text,
-        cover: coverOf(subject.summary),
-      };
-    });
+    return distinguishTargets(
+      result.subjects.map((subject) => {
+        const title = pickText(subject.labels, locale).text;
+        return {
+          id: subject.id,
+          title,
+          types: coverSubject(subject.id, title, subject.summary, subject.type).types,
+          typeLabel: pickText(result.types[subject.type] ?? {}, locale).text,
+          cover: coverOf(subject.summary),
+          year: hitCalendarDate(subject.facts)?.year ?? null,
+        };
+      }),
+    );
   };
 }
 
@@ -44,10 +49,10 @@ type Draft = {
   target: PublicationTarget | null;
   outcome: PublicationOutcome | null;
   busy: boolean;
+  receiptRealm?: string;
   action?: PublicationChange['action'];
   preparation?: RealmPublicationPreparation | null;
   preparationState?: 'loading' | 'ready' | 'denied' | 'unavailable' | undefined;
-  reviewAction?: PublicationChange['action'];
 };
 type DraftBinding = {
   current: () => boolean;
@@ -71,7 +76,7 @@ export function createPublicationDraft(
   let request: { input: PublicationChange; target: PublicationTarget } | null = null;
   let selected: PublicationTarget | null = null;
   // Picker disclosure is only a selection hint; native review owns its own presentation.
-  const identity = (target: PublicationTarget): PublicationTarget => ({
+  const identity = (target: Pick<PublicationTarget, 'id'>): PublicationTarget => ({
     id: target.id,
     title: '',
     label: '',
@@ -122,7 +127,15 @@ export function createPublicationDraft(
     const read = ++reading;
     // Display metadata is replaceable; the original command input remains sealed.
     if (request) request.target = identity(request.target);
-    update({ ...state, target: identity(target), preparation: null, preparationState: 'loading' });
+    // A new read supersedes old notices. An unknown command still owns its original retry.
+    update({
+      target: identity(target),
+      outcome: request ? state.outcome : null,
+      busy: false,
+      ...(request ? { action: request.input.action } : {}),
+      preparation: null,
+      preparationState: 'loading',
+    });
     if (!current(ticket)) return;
     let result: PublicationPreparationResult;
     try {
@@ -160,7 +173,7 @@ export function createPublicationDraft(
       preparationState: 'ready',
     });
   }
-  function choose(next: PublicationTarget | null, ticket = serial, action?: PublicationChange['action']) {
+  function choose(next: Pick<PublicationTarget, 'id'> | PublicationTarget | null, ticket = serial) {
     if (locked(ticket)) return;
     request = null;
     selected = next ? identity(next) : null;
@@ -169,12 +182,12 @@ export function createPublicationDraft(
       target: next ? identity(next) : null,
       outcome: null,
       busy: false,
-      ...(action ? { reviewAction: action } : {}),
     });
     if (next) return inspect(ticket);
   }
   async function performIntent(intent: { input: PublicationChange; target: PublicationTarget }, ticket: number) {
     if (!current(ticket) || state.busy) return;
+    const destination = state.preparation?.realm.title;
     request = intent;
     reading++;
     update({
@@ -206,7 +219,17 @@ export function createPublicationDraft(
       target:
         result.kind === 'denied'
           ? null
-          : { ...identity(intent.target), ...(result.kind === 'saved' ? { publicationId: result.head } : {}) },
+          : result.kind === 'saved'
+            ? // Only the latest admitted label identifies this receipt. A reread already replaced
+              // any concealed or unavailable presentation on the sealed request.
+              {
+                ...identity(intent.target),
+                title: intent.target.title,
+                labels: intent.target.labels,
+                publicationId: result.head,
+              }
+            : identity(intent.target),
+      ...(result.kind === 'saved' && destination?.state === 'available' ? { receiptRealm: destination.value } : {}),
       outcome: Object.freeze({ ...result }),
       busy: false,
       action: intent.input.action,
@@ -215,7 +238,7 @@ export function createPublicationDraft(
   }
   function change(action: PublicationChange['action'], subject = state.target, ticket = serial) {
     if (!subject || locked(ticket)) return;
-    if (subject.id !== state.target?.id) return choose(subject, ticket, action);
+    if (subject.id !== state.target?.id) return choose(subject, ticket);
     const preparation = state.preparation;
     if (!preparation || state.preparationState !== 'ready') return;
     const command = admittedPublicationCommand(preparation, action);
@@ -268,7 +291,7 @@ export function createPublicationDraft(
   function bind() {
     const ticket = serial;
     return {
-      choose: (next: PublicationTarget | null, action?: PublicationChange['action']) => choose(next, ticket, action),
+      choose: (next: Parameters<typeof choose>[0]) => choose(next, ticket),
       change: (action: PublicationChange['action'], subject = state.target) => change(action, subject, ticket),
       retry: () => retry(ticket),
       review: () => review(ticket),
