@@ -1,7 +1,7 @@
 # Feed results
 
 The [mixed Home consumer](home.md) owns default-path acceptance, conjunctive selections, exact Space lookup,
-question receiving, one-page costs and the Home composition; this guide owns its shared result and card family.
+question receiving, continuous reading costs and the Home composition; this guide owns its shared result and card family.
 
 Decision: Home loader regressions include both the native route catalogue and mixed-feed reads, keeping both
 anonymous before the separate member read. Install Worker bindings before importing their production component graph.
@@ -39,7 +39,10 @@ The caller projects its existing owner result to `FeedResultsResult<T>`:
   `ContentItemProps` except `headingLevel`, which belongs to this region. Rows stay in the supplied order; the
   renderer does not fetch, merge, sort, filter, deduplicate, accumulate, or interpret them.
 
-The owner keeps `busy`, retry/restart callbacks, and the actual Next control. `nextControl` is an existing button,
+A continuous stream can pass `rows` with the same `ContentItem` elements grouped under their original
+response providers. [Home](home.md#continuous-reading) owns that grouping and its lifetime.
+
+The owner keeps `busy`, retry/restart callbacks, and the actual continuation control. `nextControl` is an existing button,
 Router `Link`, or anchor, so its original cursor, scope, sort, disabled state, and browser navigation behaviour stay
 with the owner. `emptyActions` is rendered only for a ready page with no returned items. A selector may set
 `suppressResultMessage` only when it explains the current blocked result; ready rows, partial availability, and
@@ -52,15 +55,14 @@ a short heading and separate recovery controls. A partial page can add the affec
 When the page already has rows, only those statuses appear, with the partial heading as a fallback.
 The explanation alone is live, so controls are not repeatedly announced. Ordinary empty, sparse, partial,
 loading, auth and closed states use status; a failed request, denied access, expired cursor, timeout or fully
-unavailable result uses alert. No frame moves focus. Home retains its current-visit explicit Next focus owner;
-background refresh never moves focus.
+unavailable result uses alert. No frame moves focus. Home owns explicit continuation focus. Automatic loading and background refresh leave focus in place.
 
 - A complete terminal empty result explains discovery, Following, an admitted filter, or the end of a continued
-  window. Only the last case offers Start again. A sparse page offers its original cursor-bound Next control
+  window. Only the last case offers Start again. A sparse page offers its continuation control
   and never claims that the entire feed is empty.
 - Preparing or unavailable sources take precedence over empty/sparse wording. A wholly unavailable result is
   explained as unreadable, not empty. With actual rows, only the source explanation is announced beneath the
-  unchanged list; the rows, item actions, Next control and explicit retry remain intact.
+  unchanged list; the rows, item actions, continuation control and explicit retry remain intact.
 - While a complete empty result is refreshing, loading replaces empty wording. Existing rows remain visible
   during refresh. Caller `emptyActions` survive sparse and partial pages and appear only without rows.
 - Auth uses the owner's localized sign-in link. Closed and denied results keep their gates without retry.
@@ -233,7 +235,7 @@ after **Show spoilers**. The latter uses the admitted opening post and links to 
 available. Hiding a preview removes its text and gallery. Changing readers, sources or revisions closes
 the previous preview. Opening a post still starts a new visit with its own inline disclosure controls.
 
-`useHomeReactionCurrentness` binds one displayed page to its result, request/cursor, stream, filters, Space, source
+`useHomeReactionCurrentness` binds each mounted response to its result, request/cursor, stream, filters, Space, source
 states and existing session-cache observation. Beginning a replacement read, changing any binding or observing
 session replacement retires the old action origin immediately, including equal session success. This observer
 makes no reads and does not install a missing reaction baseline.

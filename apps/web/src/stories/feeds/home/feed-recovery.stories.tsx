@@ -211,7 +211,7 @@ const journey: Story['play'] = async ({ canvasElement, args }) => {
   await expect(canvas.getByRole('heading', { name: m.home_empty_filtered_title() })).toBeVisible();
   await select('sparse');
   await expect(live()).toHaveTextContent(m.home_feed_sparse());
-  const next = within(frame()).getByRole('button', { name: m.library_next_page() });
+  const next = within(frame()).getByRole('button', { name: m.home_feed_more() });
   next.focus();
   await userEvent.keyboard('{Enter}');
   const discover = canvas.getByRole('region', { name: m.home_feed_discovery() });

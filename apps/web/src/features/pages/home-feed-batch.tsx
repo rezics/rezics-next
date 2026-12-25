@@ -1,0 +1,228 @@
+import { ContentItem } from '@rezics/ui/content-item';
+import { useContext, useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
+import { FollowSignIn } from '../../library/follow-sign-in';
+import type { VerificationConfig } from '../../report/turnstile';
+import type { FeedItemPresentation } from '../feed/feed-results';
+import type { useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
+import { useHomeReactionCurrentness } from '../feed/home-reaction-currentness';
+import { homeFeedDestination } from './home-feed-destination';
+import type {
+  createHomeFeedWindow,
+  FeedBatch,
+  FeedInput,
+  FeedItem,
+  FeedWindow,
+  HomeFeedResult,
+} from './home-feed-read';
+import { homeFeedItemPresentation } from '../feed/home-feed-item';
+import { HomeFeedActions, HomeFeedHeader } from '../feed/home-feed-actions';
+import { HomeWorkLibraryProvider } from '../feed/home-work-library/view';
+import { homeFollowTargetType, HomeOwnerFollows, HomeOwnerFollowsContext } from '../feed/home-public-owner/follows';
+import type {
+  HomeWorkLibraryLease,
+  HomeWorkLibraryProjection,
+  HomeWorkLibraryScope,
+} from '../feed/home-work-library/contract';
+
+export type BatchBindings = {
+  window: ReturnType<typeof createHomeFeedWindow>;
+  snapshot: FeedWindow;
+  reader: string | null | undefined;
+  credentialEpoch: string | null | undefined;
+  catalogueObservation: string | undefined;
+  homeWorkLibrary: HomeWorkLibraryProjection | undefined;
+  read: (input: FeedInput, signal: AbortSignal) => Promise<HomeFeedResult>;
+};
+type BatchProps = {
+  batch: FeedBatch;
+  items: readonly FeedItem[];
+  lead: FeedItem | undefined;
+  stale: boolean;
+  signedIn: boolean;
+  signedOut: boolean;
+  locale: string;
+  verification: VerificationConfig | undefined;
+  onRetry: (() => void) | undefined;
+  recovery: ReturnType<typeof useHomeReactionRecovery>;
+  open: (event: MouseEvent<HTMLLIElement>, item: FeedItem, href: string | undefined, batch: FeedBatch) => void;
+  bindings: BatchBindings | undefined;
+};
+
+export function HomeBatch(props: BatchProps) {
+  if (!props.bindings) return <BatchRows {...props} />;
+  return <BoundBatch {...props} bindings={props.bindings} />;
+}
+
+// Keep each original response and its bounded Library, Follow and reaction advice together.
+function BoundBatch(props: BatchProps & { bindings: BatchBindings }) {
+  const { batch, locale, signedIn } = props;
+  const { reader, credentialEpoch, window: streamWindow, read, catalogueObservation, homeWorkLibrary } = props.bindings;
+  const { result, input: displayed } = batch;
+  const snapshot = useMemo<FeedWindow>(
+    () => ({ result, input: displayed, busy: props.stale }),
+    [result, displayed, props.stale],
+  );
+  const window = useMemo(
+    () => ({
+      subscribe: streamWindow.subscribe,
+      snapshot: () => {
+        const live = streamWindow.snapshot();
+        return (live.result === result || live.earlier?.some((item) => item.result === result)) &&
+          !!(
+            live.busy ||
+            live.refreshFailure ||
+            live.refreshing?.result === result ||
+            live.retryBatches?.some((retry) => retry.result === result)
+          ) === snapshot.busy
+          ? snapshot
+          : live;
+      },
+    }),
+    [streamWindow, result, snapshot],
+  );
+  const feedLease = useMemo<HomeWorkLibraryLease>(
+    () => ({
+      isCurrent: () => window.snapshot().result === result,
+      snapshot: () => (window.snapshot().result === result ? 1 : 0),
+      subscribe: (listener) => window.subscribe(listener),
+    }),
+    [window, result],
+  );
+  const privateObservation = JSON.stringify([
+    result.page.asOf,
+    result.page.feedItems.map((item) => [
+      item.id,
+      item.source,
+      item.key,
+      item.destination,
+      'id' in item.summary ? item.summary.id : null,
+      'creativeWork' in item.summary ? item.summary.creativeWork : null,
+    ]),
+    catalogueObservation ?? 'unavailable',
+  ]);
+  const homeWorkLibraryScope: HomeWorkLibraryScope = {
+    reader: reader ?? '',
+    credentialEpoch: credentialEpoch ?? '',
+    source: JSON.stringify(displayed),
+    observation: privateObservation,
+    locale,
+    route: '/',
+  };
+  // The installed page supplies personal facts for its own rows; the provider maps them under this window's lease.
+  const personal = result.page.viewerPersonalActions;
+  const feed = <BatchRows {...props} />;
+  return (
+    <HomeWorkLibraryProvider
+      expectedScope={homeWorkLibraryScope}
+      signedIn={signedIn}
+      enabled
+      {...(homeWorkLibrary ? { projection: homeWorkLibrary } : {})}
+      {...(personal ? { personal } : {})}
+      feedLease={feedLease}
+    >
+      {signedIn && reader && credentialEpoch ? (
+        <HomeOwnerFollows
+          snapshot={snapshot}
+          reader={reader}
+          credentialEpoch={credentialEpoch}
+          locale={locale}
+          read={read}
+          retry={() => props.onRetry?.()}
+          window={window}
+        >
+          {feed}
+        </HomeOwnerFollows>
+      ) : (
+        feed
+      )}
+    </HomeWorkLibraryProvider>
+  );
+}
+
+function BatchRows({
+  batch,
+  items,
+  lead,
+  signedIn,
+  signedOut,
+  stale,
+  locale,
+  verification,
+  recovery,
+  onRetry,
+  open,
+}: BatchProps) {
+  const { result, input: displayed } = batch;
+  const page = result.page;
+  const stream = displayed.stream;
+
+  const renderFollow = useContext(HomeOwnerFollowsContext);
+  const menuWindow = useMemo(
+    () => ({ page, busy: stale, displayed, stream, locale }),
+    [page, stale, displayed, stream, locale],
+  );
+  const currentMenuWindow = useRef<typeof menuWindow | null>(menuWindow);
+  useLayoutEffect(() => {
+    currentMenuWindow.current = menuWindow;
+    return () => {
+      currentMenuWindow.current = null;
+    };
+  }, [menuWindow]);
+  const reactions = useHomeReactionCurrentness(result, displayed, stream, signedIn, stale);
+
+  return items.map((item) => {
+    const presentation = homeFeedItemPresentation(item, locale, reactions.origin, item === lead);
+    const card: FeedItemPresentation = {
+      ...presentation,
+      tabIndex: -1,
+      primaryLinkDataSlot: 'home-activity',
+      onClick(event: MouseEvent<HTMLLIElement>) {
+        if (currentMenuWindow.current === menuWindow) open(event, item, presentation.href, batch);
+      },
+      context: (
+        <HomeFeedHeader
+          item={item}
+          locale={locale}
+          signedIn={signedIn}
+          verification={verification}
+          origin={reactions.origin}
+          sourceIsCurrent={() => currentMenuWindow.current === menuWindow && !menuWindow.busy}
+        >
+          {presentation.context}
+        </HomeFeedHeader>
+      ),
+      // The primary card link already opens its destination. Only give the row a second action when it can do something else.
+      actions:
+        item.destination.kind === 'realm' || item.destination.kind === 'collection' ? (
+          signedIn && presentation.href ? (
+            renderFollow?.(item)
+          ) : signedOut && !stale && presentation.href && homeFollowTargetType(item) ? (
+            <FollowSignIn />
+          ) : null
+        ) : item.destination.kind === 'account' ? null : (
+          <HomeFeedActions
+            key={item.id}
+            item={item}
+            commandRecovery={{
+              ...recovery.recovery.port(item.id, homeFeedDestination(item, locale) ?? `/${locale}/`),
+              start(command) {
+                recovery.recovery.port(item.id, homeFeedDestination(item, locale) ?? `/${locale}/`).start(command);
+                reactions.retire();
+              },
+            }}
+            reactionPending={recovery.pending(item.id)}
+            locale={locale}
+            signedIn={signedIn}
+            origin={reactions.origin}
+            onRetry={onRetry}
+            busy={stale}
+            reactionsAsOf={page.reactionsAsOf}
+            hasReactionFreshness={Object.hasOwn(page, 'reactionsAsOf')}
+          >
+            {presentation.actions}
+          </HomeFeedActions>
+        ),
+    };
+    return <ContentItem key={item.id} {...card} headingLevel={3} />;
+  });
+}

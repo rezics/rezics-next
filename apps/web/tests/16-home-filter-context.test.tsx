@@ -392,10 +392,11 @@ test('clear-all retires pending metadata and replaces once; history, cursor and 
     await view.chooseAll();
     const admitted = { ...view.calls.at(-1)! };
     await view.click(m.search_close_filters(), view.panel());
-    const more = view.button(m.library_next_page());
+    const more = view.button(m.home_feed_more());
     more.focus();
     await act(async () => more.click());
-    expect(view.browser.document.activeElement).toBe(view.host.querySelector('[data-feed-result-state]'));
+    // The fixture returns its own incoming frontier. Offer a restart instead of following it again.
+    expect(view.browser.document.activeElement).toBe(view.button(m.home_feed_restart()));
     expect(view.calls.at(-1)).toEqual({ ...admitted, cursor: 'prepared-next' });
     await view.click(m.home_feed_following());
     await view.open();

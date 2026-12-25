@@ -18,7 +18,7 @@ type Retained = Readonly<{
 function createRecovery() {
   let entries: readonly Retained[] = [];
   const listeners = new Set<() => void>();
-  const acceptedListeners = new Set<(reader: string) => void>();
+  const acceptedListeners = new Set<(reader: string, occurrence: string) => void>();
   const publish = (next: readonly Retained[]) => {
     entries = next;
     for (const listener of listeners) listener();
@@ -29,8 +29,8 @@ function createRecovery() {
     return entry;
   };
   const accept = (key: string) => {
-    const reader = finish(key)?.command.reader;
-    if (reader) for (const listener of acceptedListeners) listener(reader);
+    const entry = finish(key);
+    if (entry) for (const listener of acceptedListeners) listener(entry.command.reader, entry.occurrence);
   };
   return {
     snapshot: () => entries,
@@ -40,7 +40,7 @@ function createRecovery() {
         listeners.delete(listener);
       };
     },
-    onAccepted(listener: (reader: string) => void) {
+    onAccepted(listener: (reader: string, occurrence: string) => void) {
       acceptedListeners.add(listener);
       return () => {
         acceptedListeners.delete(listener);
@@ -84,7 +84,7 @@ const noSubscribe = () => () => {};
 const noSnapshot = () => undefined;
 
 /** Retain the original intent through Home remounts within the existing browser QueryClient. */
-export function useHomeReactionRecovery(onRefresh?: (() => void) | undefined) {
+export function useHomeReactionRecovery(onRefresh?: ((occurrence: string) => void) | undefined) {
   const client = useContext(QueryClientContext);
   const recovery = useMemo(() => {
     if (!client) return createRecovery();
@@ -116,8 +116,8 @@ export function useHomeReactionRecovery(onRefresh?: (() => void) | undefined) {
   }, [observation, source]);
   useEffect(
     () =>
-      recovery.onAccepted((reader) => {
-        if (reader === currentSession()?.subject) refresh.current?.();
+      recovery.onAccepted((reader, occurrence) => {
+        if (reader === currentSession()?.subject) refresh.current?.(occurrence);
       }),
     [recovery, currentSession],
   );
@@ -144,7 +144,7 @@ export function HomeReactionRecovery({
 }: {
   scope: ReturnType<typeof useHomeReactionRecovery>;
   locale: string;
-  onRefresh?: (() => void) | undefined;
+  onRefresh?: ((occurrence: string) => void) | undefined;
 }) {
   const options = { locale: locale as Locale };
   return scope.entries.length ? (
@@ -190,7 +190,7 @@ export function HomeReactionRecovery({
             onClick={() => {
               if (entry.phase === 'pending' || !scope.canReview(entry.command)) return;
               scope.recovery.discard(entry.command.key);
-              onRefresh?.();
+              onRefresh?.(entry.occurrence);
             }}
           >
             {m.reaction_discard({}, options)}

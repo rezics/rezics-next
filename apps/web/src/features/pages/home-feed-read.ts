@@ -117,7 +117,23 @@ export function loadPublicHomeFeed(
   );
 }
 
+/** Only the adjacent requests needed to reconstruct a viewport that crosses a response boundary. */
+export type FeedNeighbors = { before?: FeedInput; after?: boolean };
+export type FeedBatch = {
+  result: Extract<HomeFeedResult, { state: 'ready' }>;
+  input: FeedInput;
+};
+
+// One rolling window owns both the rendered cards and their private authority.
+export const HOME_FEED_BATCHES = 4;
 export type FeedWindow = {
+  earlier?: readonly FeedBatch[];
+  appending?: true;
+  refreshing?: FeedBatch;
+  retryBatches?: readonly FeedBatch[];
+  appendFailure?: { state: FeedFailure; code: string };
+  /** Repeated IDs still present after their first occurrence rolled out. */
+  omitted?: readonly string[];
   result: HomeFeedResult;
   busy: boolean;
   /** Requested history entry. Only an accepted page can become the applied entry. */
@@ -157,6 +173,19 @@ export function createHomeFeedWindow(
     requests.clear();
     publish({ result, busy: false, input });
   };
+  const request = (input: FeedInput) =>
+    requests
+      .fetchQuery({
+        queryKey: ['home-feed', input],
+        queryFn: ({ signal }) => read(input, signal),
+        networkMode: 'always',
+        retry: false,
+        gcTime: 0,
+      })
+      .catch((): HomeFeedResult => ({ state: 'unavailable', code: 'dependency_unavailable' }));
+  const refused = (result: HomeFeedResult) =>
+    result.state !== 'ready' &&
+    (result.state === 'auth' || result.state === 'denied' || result.state === 'closed' || result.code === 'not_found');
   return {
     snapshot: () => snapshot,
     subscribe: (listener: () => void) => {
@@ -166,12 +195,97 @@ export function createHomeFeedWindow(
       };
     },
     clear: () => replace(seed, head),
+    append(cursor: string, beforeAutomaticCommit?: () => boolean): Promise<void> {
+      const before = snapshot;
+      if (before.appending) return completion!;
+      if (
+        before.busy ||
+        before.refreshing ||
+        before.retryBatches?.length ||
+        before.refreshFailure ||
+        before.result.state !== 'ready' ||
+        !cursor ||
+        before.result.page.next !== cursor
+      )
+        return Promise.resolve();
+      const input = { ...before.input, cursor };
+      const batches = [...(before.earlier ?? []), { input: before.input, result: before.result }];
+      if (beforeAutomaticCommit && before.appendFailure) return Promise.resolve();
+      const pending: FeedWindow = { ...before, appending: true };
+      const done = request(input).then((result) => {
+        if (snapshot !== pending) return;
+        if (result.state !== 'ready') {
+          // A refusal retires prior disclosure. Transport failures leave the reading intact.
+          if (refused(result)) return replace(result, input);
+          publish({
+            ...before,
+            appendFailure: { state: result.state === 'loading' ? 'unavailable' : result.state, code: result.code },
+          });
+          return;
+        }
+        const next = result.page.next;
+        const stalled = next && (next === cursor || batches.some((batch) => batch.input.cursor === next));
+        // Keep the exact response for each batch's admissions. Empty scans need no private facts.
+        const populated = batches.filter((batch) => batch.result.page.feedItems.length);
+        if (beforeAutomaticCommit && !beforeAutomaticCommit()) return publish(before);
+        const earlier = populated.slice(1 - HOME_FEED_BATCHES);
+        const retired = new Set(before.omitted);
+        if (earlier.length < populated.length)
+          for (const item of populated[0]!.result.page.feedItems) retired.add(item.id);
+        const omitted = [...earlier, { input, result }].flatMap((batch) =>
+          batch.result.page.feedItems.map((item) => item.id).filter((id) => retired.has(id)),
+        );
+        publish({
+          input,
+          result,
+          busy: false,
+          earlier,
+          ...(omitted.length ? { omitted } : {}),
+          ...(stalled ? { appendFailure: { state: 'cursor', code: 'stalled_cursor' } } : {}),
+        });
+      });
+      completion = done;
+      publish(pending);
+      return done;
+    },
+    async refreshBatch(batch: FeedBatch) {
+      // A write can settle while a continuation is in flight. Only the issuing response can refresh its facts.
+      while (snapshot.appending || snapshot.refreshing) await completion;
+      const before = snapshot;
+      if (
+        before.busy ||
+        before.refreshFailure ||
+        !(before.result === batch.result || before.earlier?.some((item) => item.result === batch.result))
+      )
+        return;
+      // Recovering a second source must never re-enable advice from a failed one.
+      const retryBatches = (before.retryBatches ?? []).filter((retry) => retry.result !== batch.result);
+      const rest = { ...before, retryBatches };
+      const pending: FeedWindow = { ...rest, refreshing: batch };
+      completion = request(batch.input).then((result) => {
+        if (snapshot !== pending) return;
+        if (result.state !== 'ready') {
+          if (refused(result) || result.state === 'cursor') return replace(result, batch.input);
+          publish({ ...rest, retryBatches: [...retryBatches, batch] });
+          return;
+        }
+        if (before.result === batch.result) publish({ ...rest, result });
+        else
+          publish({
+            ...rest,
+            earlier: (before.earlier ?? []).map((item) => (item.result === batch.result ? { ...item, result } : item)),
+          });
+      });
+      publish(pending);
+      await completion;
+    },
     adoptSeed(result: HomeFeedResult) {
       seed = result;
       if (hashKey([snapshot.input]) !== hashKey([head])) return false;
       const failure = refreshFailure(result);
       if (failure && snapshot.result.state === 'ready') {
-        if (!snapshot.busy) publish({ ...snapshot, refreshFailure: failure });
+        if (!snapshot.busy && !snapshot.appending && !snapshot.refreshing)
+          publish({ ...snapshot, refreshFailure: failure });
         return false;
       }
       replace(result, head);
@@ -181,7 +295,7 @@ export function createHomeFeedWindow(
       const { cursor: _cursor, ...selection } = input;
       replace(result, selection);
     },
-    load(input: FeedInput, background = false): Promise<void> {
+    load(input: FeedInput, background = false, neighbors?: FeedNeighbors): Promise<void> {
       input = { ...input };
       const queryKey = ['home-feed', input];
       const sameRequest = hashKey(queryKey) === hashKey(['home-feed', snapshot.input]);
@@ -195,29 +309,41 @@ export function createHomeFeedWindow(
         applied.ratingQuestionId === input.ratingQuestionId;
       const pending: FeedWindow = {
         result: retain ? snapshot.result : loading,
+        ...(retain && snapshot.earlier ? { earlier: snapshot.earlier } : {}),
+        ...(retain && snapshot.omitted ? { omitted: snapshot.omitted } : {}),
         busy: true,
         input,
         ...(background ? { background: true } : {}),
         ...(sameRequest && snapshot.refreshFailure ? { refreshFailure: snapshot.refreshFailure } : {}),
         ...(retain && hashKey([applied]) !== hashKey([input]) ? { applied } : {}),
       };
-      const done = requests
-        .fetchQuery({
-          queryKey,
-          queryFn: ({ signal }) => read(input, signal),
-          networkMode: 'always',
-          retry: false,
-          gcTime: 0,
-        })
-        .catch((): HomeFeedResult => ({ state: 'unavailable', code: 'dependency_unavailable' }))
-        .then((result) => {
+      const done = request(input).then(async (result) => {
+        if (snapshot !== pending) return;
+        const failure = refreshFailure(result);
+        if (retain && failure) return publish({ ...pending, busy: false, refreshFailure: failure });
+        if (!neighbors || result.state !== 'ready') return publish({ result, busy: false, input });
+        // No stored rows or traversal from the head. A refused neighbor retires the whole reading.
+        const earlier: FeedBatch[] = [];
+        if (neighbors.before) {
+          const prior = await request(neighbors.before);
           if (snapshot !== pending) return;
-          const failure = refreshFailure(result);
-          publish(
-            retain && failure ? { ...pending, busy: false, refreshFailure: failure } : { result, busy: false, input },
-          );
-        });
-      // Subscribers can synchronously join the pending Next request.
+          if (refused(prior)) return replace(prior, input);
+          if (prior.state === 'ready' && prior.page.feedItems.length)
+            earlier.push({ input: neighbors.before, result: prior });
+        }
+        if (neighbors.after && result.page.next && result.page.next !== input.cursor) {
+          const after = { ...input, cursor: result.page.next };
+          const following = await request(after);
+          if (snapshot !== pending) return;
+          if (refused(following)) return replace(following, input);
+          if (following.state === 'ready') {
+            earlier.push({ input, result });
+            return publish({ result: following, input: after, earlier, busy: false });
+          }
+        }
+        publish({ result, input, earlier, busy: false });
+      });
+      // Subscribers can synchronously join a pending read.
       completion = done;
       publish(pending);
       return done;

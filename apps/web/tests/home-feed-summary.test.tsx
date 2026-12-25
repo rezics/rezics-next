@@ -88,7 +88,7 @@ test('Home names each affected lane while keeping the current row and recovery c
   expect(html).not.toContain('data-home-feed-source-status="continue"');
   expect(html).toContain('A discussion');
   expect(html).toContain(m.library_follow_retry({}, options));
-  expect(html).toContain(m.library_next_page({}, options));
+  expect(html).toContain(m.home_feed_more({}, options));
 });
 
 const collectionId = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba2';
