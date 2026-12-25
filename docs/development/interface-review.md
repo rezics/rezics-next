@@ -16,8 +16,8 @@ losing their place. Use the draw to discover overlooked problems, then follow ea
   ordinary content when names repeat or lists grow.
 - Walk the user's task. Put options such as audience at the moment they change an action. Keep a visible
   route to anything a shortcut can do. Supply missing capabilities where the task calls for them.
-- Group findings by shared cause and assign [independent journeys](delivery.md#parallel-ownership)
-  in parallel. Keep one owner responsible for the combined result across screens and components.
+- [Discuss findings with open outcomes](delivery.md#before-assigning-work) before assigning
+  [independent journeys](delivery.md#parallel-ownership). Keep shared causes with one owner across screens.
 - Revisit the improved task in context, including a case that could overturn the design. Check the result
   in a second affected use when changing a shared behavior. Retain representative stories people can use.
   Carry unresolved problems forward and prioritize them alongside unsampled areas and maintainer feedback.
