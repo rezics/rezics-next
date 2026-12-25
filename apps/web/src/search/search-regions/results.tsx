@@ -5,6 +5,7 @@ import { locales } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { ResultList } from '../results.tsx';
 import { ResultEmptyState } from '../result-empty-state';
+import { RatingReadinessMessage } from '../rating-population-control';
 import { SearchSort } from '../sort.tsx';
 import { type LegacySearchPage } from '../discovery';
 import { SearchRecovery } from '../search-recovery-view';
@@ -142,6 +143,14 @@ export function SearchResultsRegion({
         : result?.next
       : undefined;
   const recovery = data?.recovery && data.recovery.status !== 'ready' ? data.recovery : undefined;
+  const unavailableOrder =
+    recovery?.status === 'unavailable' &&
+    recovery.retryAt === undefined &&
+    retryState?.ratingPopulation &&
+    retryState.sort === 'rating' &&
+    data?.ratingReadiness?.status === 'unavailable'
+      ? data.ratingReadiness
+      : undefined;
   const retainedRows =
     recovery &&
     ['loading', 'sparse', 'exhausted', 'index-not-ready', 'source-not-ready', 'unavailable'].includes(
@@ -195,7 +204,7 @@ export function SearchResultsRegion({
               state={retryState}
               ratingPopulations={data?.ratingPopulations}
               ratingPopulation={retryState?.ratingPopulation}
-              ratingReadiness={data?.ratingReadiness}
+              ratingReadiness={unavailableOrder ? undefined : data?.ratingReadiness}
               disabled={invalid}
               formAction={formAction}
               {...(standalone ? { hrefForState: hrefFor, onNavigate } : {})}
@@ -294,15 +303,24 @@ export function SearchResultsRegion({
           </div>
         ) : (
           <>
-            {recovery && data?.queryState && (
-              <SearchRecovery
-                state={recovery}
-                retryHref={hrefFor(retryState ?? data.queryState)}
-                restartHref={hrefFor({ ...data.queryState, cursor: undefined })}
-                onRetry={retryWithoutWaiting}
+            {unavailableOrder && retryState ? (
+              <RatingReadinessMessage
+                readiness={unavailableOrder}
+                restartHref={hrefFor({ ...retryState, cursor: undefined })}
                 locale={locale}
-                {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
               />
+            ) : (
+              recovery &&
+              data?.queryState && (
+                <SearchRecovery
+                  state={recovery}
+                  retryHref={hrefFor(retryState ?? data.queryState)}
+                  restartHref={hrefFor({ ...data.queryState, cursor: undefined })}
+                  onRetry={retryWithoutWaiting}
+                  locale={locale}
+                  {...(retryFocus ? { retryRef: retryFocus.retryRef, onRetryFocus: retryFocus.captureRetryFocus } : {})}
+                />
+              )
             )}
             {(!recovery || retainedRows) &&
               (data?.discovery ? (

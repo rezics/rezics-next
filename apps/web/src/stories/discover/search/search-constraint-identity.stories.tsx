@@ -133,7 +133,7 @@ function CurrentSelection({ labels, retirement = false }: { labels: Labels; reti
           {settled && <p>Fixture: retired response settled</p>}
         </aside>
       )}
-      <SearchPage query={state.query} data={{ ...data, ...outcome }} />
+      <SearchPage standalone query={state.query} data={{ ...data, ...outcome }} />
     </AppShell>
   );
 }
@@ -153,13 +153,29 @@ const meta = {
     docs: {
       description: {
         component:
-          'Actual SearchPage and AppShell with supplied illustrative metadata and exact selected URL operands. No metadata lookup is added. Known, missing, mixed and growth fixtures include long multilingual text. Authority controls exercise the existing recovery/abort adapter, not native authority. Assertions, phone/desktop visuals, native bounds and SSR remain UNRUN; this is no acceptance evidence.',
+          'Actual SearchPage and AppShell with supplied illustrative metadata and exact selected URL operands. No metadata lookup is added. Known, missing, mixed and growth fixtures include long multilingual text. Authority controls exercise the existing recovery/abort adapter, not native authority. Use the disclosure to review additional selections and the details action to identify their exact operands.',
       },
     },
   },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const UnnamedKinds: Story = {
+  name: 'Two result types without translated names',
+  render: () => (
+    <PatternStory
+      path={discoverySearchHref(getLocale(), searchLoaderDeps({ q: 'Mira', kinds: ['schema:Book', 'account'] }))}
+    >
+      <CurrentSelection labels="missing" />
+    </PatternStory>
+  ),
+};
+
+async function showRemaining(selected: HTMLElement) {
+  const summary = selected.querySelector<HTMLElement>('details:not([open])[data-search-more-constraints] > summary');
+  if (summary) await userEvent.click(summary);
+}
 
 export const KnownLabels: Story = {
   render: () => <Journey labels="known" />,
@@ -174,6 +190,7 @@ export const MissingLabels: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const selected = await canvas.findByRole('list', { name: m.refinement_selected() });
+    await showRemaining(selected);
     const links = within(selected).getAllByRole('link');
     await expect(new Set(links.map((link) => link.getAttribute('aria-label'))).size).toBe(links.length);
     await expect(selected.textContent).toContain(m.search_constraint_identity_kind_unavailable());
@@ -197,7 +214,7 @@ export const MissingLabels: Story = {
     // Clear every selected constraint using the existing individual keyboard actions.
     while (canvas.queryByRole('list', { name: m.refinement_selected() })) {
       const first = within(canvas.getByRole('list', { name: m.refinement_selected() })).getAllByRole('link')[0]!;
-      const count = within(canvas.getByRole('list', { name: m.refinement_selected() })).getAllByRole('link').length;
+      const count = canvas.getByRole('list', { name: m.refinement_selected() }).querySelectorAll('a').length;
       first.focus();
       await userEvent.keyboard('{Enter}');
       await waitFor(() =>
@@ -206,7 +223,9 @@ export const MissingLabels: Story = {
         ),
       );
     }
-    await expect(canvasElement.querySelector(`[data-details-label="${m.search_constraint_identity_details()}"]`)).toBeNull();
+    await expect(
+      canvasElement.querySelector(`[data-details-label="${m.search_constraint_identity_details()}"]`),
+    ).toBeNull();
   },
 };
 export const MixedMetadata: Story = { render: () => <Journey labels="mixed" /> };
@@ -214,6 +233,7 @@ export const ManyMissingLongValues: Story = {
   render: () => <Journey labels="many" />,
   play: async ({ canvasElement }) => {
     const selected = await within(canvasElement).findByRole('list', { name: m.refinement_selected() });
+    await showRemaining(selected);
     await expect(within(selected).getAllByRole('link')).toHaveLength(35);
     await expect(selected.querySelector('.truncate')).toBeNull();
   },

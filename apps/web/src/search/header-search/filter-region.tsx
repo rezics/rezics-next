@@ -18,6 +18,7 @@ export type SearchEditor = {
 };
 type Panel = { target: HTMLDivElement; editor: SearchEditor };
 type Composer = {
+  restorePrefix(query: string, type?: string): void;
   editQuery(range?: { start: number; end: number }): void;
   editFilters(): void;
 };
