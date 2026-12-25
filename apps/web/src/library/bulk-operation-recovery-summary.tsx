@@ -38,14 +38,13 @@ export function OperationSummary({ operation, canLeave }: { operation: BulkOpera
         <dd className="text-lg font-semibold">{actionLabel(action)}</dd>
         <dt className="sr-only">{m.library_bulk_recovery_phase()}</dt>
         <dd
-          role="status"
           className={
             operation.phase === 'completed_with_errors' || operation.phase === 'expired'
               ? 'font-semibold text-destructive'
               : 'font-medium'
           }
         >
-          {phaseLabel(operation.phase)}
+          <span role="status">{phaseLabel(operation.phase)}</span>
         </dd>
       </dl>
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">

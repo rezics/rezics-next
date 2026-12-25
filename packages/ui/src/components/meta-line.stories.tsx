@@ -19,13 +19,13 @@ function Examples({ locale }: { locale: 'en' | 'zh-Hans' }) {
       : ['冈部未来', '@mira', '5 天前', '已编辑', '公开帖子'];
   return (
     <main lang={locale} className="w-[min(100vw-3rem,32rem)] space-y-6">
-      <section className="space-y-2">
+      <section className="grid gap-2 text-sm">
         <MetaLine items={items.slice(0, 2)} />
         <MetaLine items={items.slice(0, 3)} />
         <MetaLine items={items} />
       </section>
       <MetaLine
-        className="block max-w-[240px] text-sm"
+        className="block max-w-60 text-sm"
         items={[
           items[0],
           locale === 'en'

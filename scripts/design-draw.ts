@@ -104,47 +104,53 @@ const times = (key: string) => visits.get(key)?.length ?? 0;
 const pass = Math.min(...Array.from(pages.keys(), times));
 const unseen = Array.from(pages).filter(([key]) => times(key) === pass);
 const eligible = Map.groupBy(unseen, ([, stories]) => stories[0]!.journey);
-const picks = Map.groupBy(history, (item) => item.journey);
-const previousCount = (key: string) => picks.get(key)?.length ?? 0;
-const minimum = Math.min(...Array.from(eligible.keys(), previousCount));
-const pool = Array.from(eligible.keys()).filter((key) => previousCount(key) === minimum);
-
+const turns = new Map<string, number>();
+const previousCount = (key: string) => turns.get(key) ?? 0;
+for (const { journey } of history) turns.set(journey, previousCount(journey) + 1);
 const choose = <T>(items: T[]) => items[Math.floor(Math.random() * items.length)]!;
 const routeVisits = Map.groupBy(batches, (batch) => batch.routeLead?.source);
 const routeCount = (route: RouteLead) => routeVisits.get(route.source)?.length ?? 0;
 const leastVisited = Math.min(...routes.map(routeCount));
 const routeLead = routes.length ? choose(routes.filter((route) => routeCount(route) === leastVisited)) : undefined;
 const group = (key: string) => (key.startsWith('web/') ? key.split('/')[1]! : key.split('/')[0]!);
+// Rotate areas before comparing journey counts. Otherwise many new component groups can
+// keep every established product out of consecutive batches despite unseen pages.
+const pool = Map.groupBy([...eligible.keys()], group);
 const draw: Picked[] = [];
-const used = new Set<string>();
-while (pool.length && draw.length < count) {
-  const groups = [...new Set(pool.map(group))];
-  if (groups.every((g) => used.has(g))) used.clear();
-  const available = groups.filter((g) => !used.has(g));
-  const products = available.filter((g) => catalogueSources.some((c) => c.id === g));
-  const selected = choose(products.length ? products : available);
-  used.add(selected);
-  const key = choose(pool.filter((k) => group(k) === selected));
-  pool.splice(pool.indexOf(key), 1);
-  const [title, stories] = choose(eligible.get(key)!);
-  const previous = visits.get(title) ?? [];
-  if (previous.length) {
-    const fresh = stories.filter((s) => !previous.some((p) => p.id === s.id));
-    draw.push(choose(fresh.length ? fresh : stories));
-    continue;
+while (pool.size && draw.length < count) {
+  const round = [...pool.keys()];
+  while (round.length && draw.length < count) {
+    const area = choose(round);
+    round.splice(round.indexOf(area), 1);
+    const journeys = pool.get(area)!;
+    const minimum = Math.min(...journeys.map(previousCount));
+    const key = choose(journeys.filter((journey) => previousCount(journey) === minimum));
+    const titles = eligible.get(key)!;
+    const selected = choose(titles);
+    titles.splice(titles.indexOf(selected), 1);
+    const [title, stories] = selected;
+    turns.set(key, minimum + 1);
+    if (!titles.length) journeys.splice(journeys.indexOf(key), 1);
+    if (!journeys.length) pool.delete(area);
+    const previous = visits.get(title) ?? [];
+    if (previous.length) {
+      const fresh = stories.filter((s) => !previous.some((p) => p.id === s.id));
+      draw.push(choose(fresh.length ? fresh : stories));
+      continue;
+    }
+    // A mixed list such as “Pending, resolved and withheld” is a useful first visit.
+    // Keep transitional snapshots eligible if they are the only examples or this title returns.
+    const settled = stories.filter((s) => !/^(loading|preparing|checking)\b|^pending$/i.test(s.name));
+    const examples = settled.length ? settled : stories;
+    const ordinary = examples.filter(
+      (s) =>
+        !/recovery|unavailable|denied|empty|error|invalid|conflict|prototype|archive|failure|signed out|controls|stress|interrupted|long multilingual/i.test(
+          s.name,
+        ),
+    );
+    const options = ordinary.length ? ordinary : examples;
+    draw.push(options.find((s) => s.id.startsWith('pages-')) ?? options[0]!);
   }
-  // A mixed list such as “Pending, resolved and withheld” is a useful first visit.
-  // Keep transitional snapshots eligible if they are the only examples or this title returns.
-  const settled = stories.filter((s) => !/^(loading|preparing|checking)\b|^pending$/i.test(s.name));
-  const examples = settled.length ? settled : stories;
-  const ordinary = examples.filter(
-    (s) =>
-      !/recovery|unavailable|denied|empty|error|invalid|conflict|prototype|archive|failure|signed out|controls|stress|interrupted|long multilingual/i.test(
-        s.name,
-      ),
-  );
-  const options = ordinary.length ? ordinary : examples;
-  draw.push(options.find((s) => s.id.startsWith('pages-')) ?? options[0]!);
 }
 const path = join(dir, 'draw-' + (Math.max(0, ...files.map((file) => Number(file.slice(5, -5)))) + 1) + '.json');
 writeFileSync(

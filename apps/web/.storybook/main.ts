@@ -236,6 +236,8 @@ const config: StorybookConfig = {
               '@rezics/client > elysia',
               '@rezics/ui > embla-carousel-react',
               '@storybook/addon-a11y > axe-core',
+              // Native form journeys render their real response document in the preview.
+              'react-dom/server',
             ]
           : []),
       ]),

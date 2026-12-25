@@ -62,7 +62,7 @@ import {
   type ProgressMode,
   type ProgressStartInput,
 } from './progress-reads';
-import { progressFailureMessage, progressView } from './progress-label';
+import { progressFailureMessage, progressRecord } from './progress-label';
 import type { ProgressChoices } from './progress-profile';
 import {
   admitProgressIndexWindow,
@@ -1871,7 +1871,7 @@ function SessionRow({
     confirmation.current = { value: action, token: {} };
     setConfirming(action);
   };
-  const progress = progressView(session, getLocale());
+  const progress = progressRecord(session, getLocale());
   async function finish(action: 'complete' | 'abandon') {
     const origin = action === 'complete' ? complete : abandon;
     if (
@@ -2057,8 +2057,12 @@ function SessionRow({
         <div className="space-y-2">
           <div className="pointer-events-none">
             <ProgressRow
-              value={!session.unitLabel || progress?.percent == null ? null : progress.percent / 100}
-              label={progress?.text ?? m.home_continue_in_progress()}
+              value={!session.unitLabel || progress.percent == null ? null : progress.percent / 100}
+              label={
+                session.mode === 'cursor_position' && session.position != null && session.locator
+                  ? session.locator + ' · ' + progress.text
+                  : progress.text
+              }
               menu={
                 <ListRowControl className="pointer-events-auto max-md:p-2.5 pointer-coarse:p-2.5">
                   <ResourceDetails

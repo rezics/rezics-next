@@ -223,16 +223,9 @@ export function BulkOperationUndoView({
             ) : null}
           </>
         ) : null}
-        {attempt.result?.ok && (
-          <p role="status" className="font-semibold">
-            {m.library_bulk_undo_restored()}
-          </p>
+        {attempt.status === 'finished' && attempt.result && (
+          <EntryRestoreFeedback restore={attempt.result} locale={locale} />
         )}
-        {attempt.status === 'finished' &&
-          attempt.result &&
-          (!attempt.result.ok || attempt.result.entry.subject || attempt.result.entry.stateLabel) && (
-            <EntryRestoreFeedback restore={attempt.result} locale={locale} />
-          )}
       </section>
     );
   }

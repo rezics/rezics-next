@@ -274,7 +274,9 @@ function EditTurn({
   const [pending, setPending] = useState(false);
   const [invalid, setInvalid] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
-  useEffect(() => anchor.current?.scrollIntoView({ block: 'start' }), []);
+  useEffect(() => {
+    anchor.current?.scrollIntoView({ block: 'start' });
+  }, []);
   const speaker = participants.find((p) => p.id === message.participantId) ?? newSpeaker;
   const options = messages
     .slice(0, index)
