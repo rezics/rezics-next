@@ -379,6 +379,7 @@ function StudioAccountVisit({
           input,
           port,
           deviceDraftViewer: page.viewer,
+          articlePresentation: port.articlePresentation,
           bookStart: {
             native: hostedBookNative,
             source,

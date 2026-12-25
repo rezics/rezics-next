@@ -6,6 +6,12 @@
   overflow-wrap: anywhere;
 }
 
+.studio-workspace.studio-discussion {
+  max-inline-size: 48rem;
+}
+.studio-discussion > header {
+  margin-block-end: 0.75rem;
+}
 .studio-workspace *,
 .studio-workspace *::before,
 .studio-workspace *::after,
@@ -588,4 +594,22 @@
 }
 .studio-book-header h1 {
   font-size: 1.125rem;
+}
+
+.studio-discussion:has(.studio-publication-region .studio-region-trigger[aria-expanded='true']) .studio-document-toolbar {
+  position: relative;
+  inset-block-start: auto;
+}
+@media (max-height: 32rem) {
+  .studio-scrolled-title {
+    display: none;
+  }
+}
+.studio-discussion:has(.studio-publication-region .studio-region-trigger[aria-expanded='true']) .studio-scrolled-title {
+  display: none;
+}
+.studio-discussion .studio-rich-text:has(.tiptap[contenteditable='false']),
+.studio-discussion .studio-rich-text .tiptap[contenteditable='false'] {
+  min-block-size: 0;
+  padding-block-end: 1rem;
 }
