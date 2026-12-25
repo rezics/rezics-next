@@ -2468,7 +2468,6 @@
   "condition_concept_descendants": "この概念と、認められた下位概念",
   "condition_concept_edit": "概念タグを変更",
   "condition_concept_exact": "この概念のみ",
-  "condition_concept_interest_change": "別の興味・関心を選ぶ",
   "condition_concept_interest_genre": "ジャンルとして追加",
   "condition_concept_interest_missing": "この項目には利用できるスキームがありません。別の項目を選んでください。",
   "condition_concept_interest_search": "タグやジャンルを検索",

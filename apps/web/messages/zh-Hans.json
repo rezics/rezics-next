@@ -2468,7 +2468,6 @@
   "condition_concept_descendants": "此概念及其已纳入的下位概念",
   "condition_concept_edit": "更改概念标签",
   "condition_concept_exact": "仅此概念",
-  "condition_concept_interest_change": "选择其他兴趣",
   "condition_concept_interest_genre": "添加为类型",
   "condition_concept_interest_missing": "此条目没有可用的分类体系。请选择其他兴趣。",
   "condition_concept_interest_search": "搜索标签或类型",

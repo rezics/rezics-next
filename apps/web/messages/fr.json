@@ -2468,7 +2468,6 @@
   "condition_concept_descendants": "Ce Concept et ses descendants admis",
   "condition_concept_edit": "Modifier le tag Concept",
   "condition_concept_exact": "Concept exact",
-  "condition_concept_interest_change": "Choisir un autre centre d’intérêt",
   "condition_concept_interest_genre": "Ajouter comme genre",
   "condition_concept_interest_missing": "Aucun schéma n’est disponible pour cette entrée. Choisissez un autre centre d’intérêt.",
   "condition_concept_interest_search": "Rechercher un tag ou un genre",
