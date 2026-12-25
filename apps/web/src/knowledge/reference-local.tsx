@@ -1,3 +1,4 @@
+import { documentTextOutsideSpoilers } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
@@ -15,7 +16,7 @@ type Exact = Extract<KnowledgeReferenceTarget, { kind: 'revision' }>;
 type View =
   | { state: 'loading' }
   | { state: 'outline'; page: KnowledgeOutlinePage; request: Page }
-  | { state: 'review'; title: string; target: Exact; request: Page }
+  | { state: 'review'; title: string; excerpt: string; target: Exact; request: Page }
   | { state: 'failed'; request: Page };
 export type LocalReferenceSource = {
   notebookId: string;
@@ -107,7 +108,10 @@ export function LocalReferencePicker({
         });
         if (exact?.kind === 'revision') {
           if (target.kind === 'document') {
-            setView({ state: 'review', title: result.title, target: exact, request });
+            // Keep a short reading cue only in the review, never in the authored label.
+            const text = documentTextOutsideSpoilers(result.body).join(' … ').trim();
+            const excerpt = text.length > 240 ? text.slice(0, 240).trimEnd() + '…' : text;
+            setView({ state: 'review', title: result.title, excerpt, target: exact, request });
             return;
           }
           if (target.revisionId === exact.revisionId && target.sha256 === exact.sha256) {
@@ -190,6 +194,11 @@ export function LocalReferencePicker({
           <p>
             <bdi>{view.title}</bdi>
           </p>
+          {view.excerpt && (
+            <blockquote dir="auto" className="border-s-2 border-border ps-3 text-sm leading-relaxed">
+              {view.excerpt}
+            </blockquote>
+          )}
           <KnowledgeDetails label={copy.details}>
             <dl className="space-y-2">
               <KnowledgeValue label={copy.documentId} value={view.target.documentId} exact />
