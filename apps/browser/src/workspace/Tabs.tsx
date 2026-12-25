@@ -1,3 +1,4 @@
+import { trustedPage, workspacePage } from '@rezics/browser-contract/workspace';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { readableTab } from '../agent/page';
 import { ListRow } from '@rezics/ui/list-row';
@@ -5,18 +6,36 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { NativeSelect } from '@rezics/ui/shadcn/native-select';
-import { useEffect, useState } from 'react';
-import { FolderPlus, Globe2, MoreHorizontal, Pencil, Sparkles, Pin, PinOff, Star, Volume2, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRightLeft,
+  Check,
+  Columns2,
+  FolderPlus,
+  Globe2,
+  MoreHorizontal,
+  Pencil,
+  Sparkles,
+  Pin,
+  PinOff,
+  Star,
+  Volume2,
+  X,
+} from 'lucide-react';
 import { Dialog, field } from './common';
-import { errorText, siteLabel, type Run } from './library';
+import { errorText, selectSpace, siteLabel, type Run, type Workspace } from './library';
+import { canSplit, separate } from './pairing';
+import { assignWorkspaceTab, membershipKey, moveWorkspaceTab, readMembership } from './tabMembership';
 
 type Group = chrome.tabGroups.TabGroup;
 type Tab = chrome.tabs.Tab & { id: number };
 
-export function useTabs() {
-  const [tabs, setTabs] = useState<Tab[]>([]);
+export function useTabs(space?: Workspace, spaces?: Workspace[]) {
+  const [allTabs, setTabs] = useState<Tab[]>([]);
+  const [owners, setOwners] = useState<Record<number, string>>({});
   const [groups, setGroups] = useState<Group[]>([]);
   const [error, setError] = useState('');
+  const spaceId = space?.id;
   useEffect(() => {
     if (!chrome.tabs) {
       setError('This browser does not support managing open tabs.');
@@ -28,23 +47,39 @@ export function useTabs() {
       if (document.hidden) return;
       try {
         const self = await chrome.tabs.getCurrent();
-        const [list, groups] = await Promise.all([
-          chrome.tabs.query({ currentWindow: true }),
+        const [list, groups, owners] = await Promise.all([
+          chrome.tabs.query(self?.windowId == null ? { currentWindow: true } : { windowId: self.windowId }),
           chrome.tabGroups?.query({ windowId: self?.windowId }) ?? [],
+          spaceId ? readMembership() : {},
         ]);
         if (current !== generation) return;
-        setTabs(list.filter((tab): tab is Tab => tab.id != null && tab.id !== self?.id));
+        setTabs(list.filter((tab): tab is Tab => tab.id != null && tab.id !== self?.id && !tab.incognito));
         setGroups(groups);
+        setOwners(owners);
         setError('');
       } catch (e) {
-        setError(errorText(e));
+        if (current === generation) setError(errorText(e));
       }
+    }
+    function changed(changes: Record<string, chrome.storage.StorageChange>) {
+      if (changes[membershipKey]) void refresh();
+    }
+    function show() {
+      void refresh();
+      // A native address-bar navigation replaces the visible new tab page.
+      // Remember that tab now, without claiming other windows or the reader.
+      if (spaceId && !document.hidden && trustedPage(workspacePage))
+        void chrome.tabs
+          .getCurrent()
+          .then((self) => self && assignWorkspaceTab(spaceId, self))
+          .catch((e) => setError(errorText(e)));
     }
     const events = [
       chrome.tabs.onCreated,
       chrome.tabs.onUpdated,
       chrome.tabs.onMoved,
       chrome.tabs.onRemoved,
+      chrome.tabs.onReplaced,
       chrome.tabs.onActivated,
       chrome.tabs.onAttached,
       chrome.tabs.onDetached,
@@ -53,15 +88,28 @@ export function useTabs() {
       chrome.tabGroups?.onRemoved,
     ];
     for (const event of events) event?.addListener(refresh);
-    document.addEventListener('visibilitychange', refresh);
-    void refresh();
+    const session = chrome.storage?.session;
+    session?.onChanged.addListener(changed);
+    document.addEventListener('visibilitychange', show);
+    show();
     return () => {
       ++generation;
       for (const event of events) event?.removeListener(refresh);
-      document.removeEventListener('visibilitychange', refresh);
+      session?.onChanged.removeListener(changed);
+      document.removeEventListener('visibilitychange', show);
     };
-  }, []);
-  return { tabs, groups, error };
+  }, [spaceId]);
+
+  const valid = new Set(spaces?.map((s) => s.id));
+  const membership = new Map<number, string>();
+  for (const tab of allTabs) {
+    const id = owners[tab.id];
+    if (id && valid.has(id)) membership.set(tab.id, id);
+  }
+  const unassigned = allTabs.filter((t) => !membership.has(t.id));
+  const tabs = spaceId ? allTabs.filter((t) => (membership.get(t.id) ?? spaces?.[0]?.id) === spaceId) : allTabs;
+  const visibleGroups = new Set(tabs.map((tab) => tab.groupId));
+  return { tabs, groups: groups.filter((g) => visibleGroups.has(g.id)), allTabs, unassigned, membership, error };
 }
 
 export function tabSite(tab: Tab) {
@@ -136,21 +184,121 @@ function GroupEditor({ tab, group, groups, close }: { tab?: Tab; group?: Group; 
   );
 }
 
+function tabName(tab: Tab) {
+  return tab.title || 'Tab ' + (tab.index + 1);
+}
+
+function isSplit(tab: Tab) {
+  return (tab.splitViewId ?? -1) >= 0;
+}
+
+type Move = { tab: Tab; from: Workspace; to: Workspace };
+
+function BringTab({
+  space,
+  choices,
+  move,
+  close,
+}: {
+  space: Workspace;
+  choices: Move[];
+  move: (choice: Move) => Promise<void>;
+  close: () => void;
+}) {
+  const [choice, choose] = useState<Move>();
+  const available = choice && choices.some((c) => c.tab.id === choice.tab.id && c.from.id === choice.from.id);
+  return (
+    <Dialog
+      title="Bring a tab here"
+      close={close}
+      disabled={!available}
+      label={choice && isSplit(choice.tab) ? 'Move split' : 'Move tab'}
+      save={async () => {
+        if (choice) await move(choice);
+      }}
+    >
+      <p>
+        Move an open tab to <bdi className="font-semibold">{space.name}</bdi>.
+        {choices.some((c) => isSplit(c.tab)) && ' Both sides of a split move together.'}
+      </p>
+      {!choices.length && <p>No other tabs in this window.</p>}
+      <ul className="choices">
+        {choices.map((entry) => {
+          const { tab, from } = entry;
+          const url = tabSite(tab);
+          const selected = choice?.tab.id === tab.id;
+          return (
+            <li key={tab.id}>
+              <Button
+                type="button"
+                className="w-full"
+                variant={selected ? 'secondary' : 'ghost'}
+                aria-pressed={selected}
+                onClick={() => choose(entry)}
+              >
+                <span className="row-label flex-1">
+                  <bdi>{tabName(tab)}</bdi>
+                  <small className="destination">
+                    <bdi>{from.name}</bdi>
+                    {url && ' · ' + siteLabel(url)}
+                    {isSplit(tab) && ' · Split'}
+                  </small>
+                </span>
+                {selected && <Check />}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </Dialog>
+  );
+}
+
 export function Tabs({
+  space,
+  spaces,
+  split,
   state,
   run,
   addSite,
   ask,
 }: {
+  space: Workspace;
+  spaces: Workspace[];
+  split?: (tab: chrome.tabs.Tab) => void;
   ask: (tab: Tab) => void;
   state: ReturnType<typeof useTabs>;
   run: Run;
   addSite: (url: string, name: string) => void;
 }) {
   const [editing, setEditing] = useState<{ group: Group } | { tab: Tab }>();
-  const { tabs, groups, error } = state;
+  const [bringing, bring] = useState(false);
+  const [moved, setMoved] = useState<Move>();
+  const receipt = useRef<HTMLDivElement>(null);
+  const restoreFocus = useRef<number | 'bring' | null>(null);
+  const { tabs, groups, allTabs, membership, error } = state;
+  const byId = new Map(spaces.map((s) => [s.id, s]));
+  const choices: Move[] = [];
+  for (const tab of allTabs) {
+    const from = byId.get(membership.get(tab.id) ?? spaces[0]!.id)!;
+    if (from.id !== space.id) choices.push({ tab, from, to: space });
+  }
+  const destination = moved && membership.get(moved.tab.id) === moved.to.id && byId.get(moved.to.id);
+  useEffect(() => {
+    if (restoreFocus.current == null) return;
+    const button = document.getElementById('workspace-tab-' + restoreFocus.current);
+    if (button) {
+      restoreFocus.current = null;
+      button.focus();
+    }
+  });
+  const recent = tabs.length > 1 && tabs.reduce((a, b) => (a.lastAccessed > b.lastAccessed ? a : b));
+  async function move(choice: Move) {
+    await moveWorkspaceTab(choice.tab, choice.from.id, choice.to.id, space.id);
+    setMoved(choice);
+    requestAnimationFrame(() => receipt.current?.focus());
+  }
   if (error) return <p role="alert">{error}</p>;
-  if (!tabs.length) return <p className="empty">Your other tabs in this window will appear here.</p>;
   const sections = new Map<number, Tab[]>();
   for (const tab of tabs) {
     if (!sections.has(tab.groupId)) sections.set(tab.groupId, []);
@@ -158,6 +306,35 @@ export function Tabs({
   }
   return (
     <>
+      {moved && destination && (
+        <div ref={receipt} tabIndex={-1} className="actions mb-2 rounded-lg bg-muted px-3 py-1">
+          <span role="status" className="min-w-0 flex-1">
+            Moved {isSplit(moved.tab) ? 'split' : 'tab'} to <bdi className="font-semibold">{destination.name}</bdi>
+          </span>
+          {destination.id !== space.id && (
+            <Button variant="outline" size="sm" onClick={() => run(() => selectSpace(destination.id))}>
+              Switch
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              run(async () => {
+                await moveWorkspaceTab(moved.tab, destination.id, moved.from.id, space.id);
+                restoreFocus.current = moved.from.id === space.id ? moved.tab.id : 'bring';
+                setMoved(undefined);
+              })
+            }
+          >
+            Undo
+          </Button>
+          <Button variant="ghost" size="icon-sm" aria-label="Dismiss" onClick={() => setMoved(undefined)}>
+            <X />
+          </Button>
+        </div>
+      )}
+      {!tabs.length && <p className="empty">No other tabs in this workspace.</p>}
       {Array.from(sections, ([groupId, members]) => {
         const group = groups.find((g) => g.id === groupId);
         return (
@@ -183,7 +360,7 @@ export function Tabs({
             <ul className="rows">
               {members.map((tab) => {
                 const url = tabSite(tab);
-                const name = tab.title || 'Tab ' + (tab.index + 1);
+                const name = tabName(tab);
                 const path = url && siteLabel(url);
                 const destination = path ? name + ' · ' + path : name;
                 const pin = tab.pinned ? 'Unpin tab' : 'Pin tab';
@@ -194,6 +371,27 @@ export function Tabs({
                     label: 'Ask about this tab',
                     icon: <Sparkles />,
                     onSelect: () => ask(tab),
+                  });
+                if (split && canSplit(tab))
+                  entries.push({ type: 'item', label: 'Split with…', icon: <Columns2 />, onSelect: () => split(tab) });
+                if (isSplit(tab) && typeof chrome.tabs.unsplit === 'function')
+                  entries.push({
+                    type: 'item',
+                    label: 'Separate tabs',
+                    icon: <Columns2 />,
+                    onSelect: () => run(() => separate(space.id, tab)),
+                  });
+                if (spaces.length > 1 && chrome.storage.session)
+                  entries.push({
+                    type: 'submenu',
+                    label: isSplit(tab) ? 'Move split to workspace' : 'Move to workspace',
+                    entries: spaces
+                      .filter((s) => s.id !== space.id)
+                      .map((to) => ({
+                        type: 'item',
+                        label: to.name,
+                        onSelect: () => run(() => move({ tab, from: space, to })),
+                      })),
                   });
                 if (chrome.tabGroups && !tab.pinned)
                   entries.push({
@@ -221,12 +419,16 @@ export function Tabs({
                   <ListRow key={tab.id}>
                     <Button
                       variant="ghost"
+                      id={'workspace-tab-' + tab.id}
                       className="row-main"
                       onClick={() => run(() => chrome.tabs.update(tab.id, { active: true }))}
                     >
-                      {tab.audible ? <Volume2 /> : <Globe2 />}
+                      {tab.audible ? <Volume2 /> : isSplit(tab) ? <Columns2 /> : tab.pinned ? <Pin /> : <Globe2 />}
                       <span className="row-label">
-                        <bdi>{name}</bdi>
+                        <bdi>
+                          {name}
+                          {recent === tab && !!tab.lastAccessed && <small className="ms-2">Last active</small>}
+                        </bdi>
                         {url && <small className="destination">{path}</small>}
                       </span>
                     </Button>
@@ -264,6 +466,12 @@ export function Tabs({
           </div>
         );
       })}
+      {!!choices.length && chrome.storage.session && (
+        <Button id="workspace-tab-bring" className="ui-control mt-2" variant="outline" onClick={() => bring(true)}>
+          <ArrowRightLeft /> Bring a tab here
+        </Button>
+      )}
+      {bringing && <BringTab space={space} choices={choices} move={move} close={() => bring(false)} />}
       {editing && <GroupEditor {...editing} groups={groups} close={() => setEditing(undefined)} />}
     </>
   );
