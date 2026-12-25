@@ -16,6 +16,7 @@ type Props = {
   allowPublic?: boolean;
   isCurrent?: (() => boolean) | undefined;
   manageOnly?: boolean;
+  showDirectory?: boolean;
   locale?: Locale | undefined;
   context?: string | undefined;
   panelTarget?: string | undefined;
@@ -40,6 +41,7 @@ export function FollowAction({
   allowPublic = true,
   isCurrent,
   manageOnly = false,
+  showDirectory = false,
   locale = getLocale(),
   context,
   panelTarget = context,
@@ -134,6 +136,7 @@ export function FollowAction({
         targetId={targetId}
         locale={locale}
         isCurrent={isCurrent}
+        showDirectory={showDirectory}
         allowPublic={allowPublic}
         close={close}
         remove={

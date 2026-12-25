@@ -45,10 +45,11 @@ export function prepareFollowing(page: MineFollowingPage, locale: string) {
         .filter((follow) => follow.state === 'following')
         .map((follow) => {
           const { target } = follow;
+          const handle = target?.accountHandle ? '@' + target.accountHandle : undefined;
           const label = !target
             ? { text: m.library_subject_unavailable(), lang: undefined }
             : target.accountKind && typeof target.label === 'string' && !target.label.trim()
-              ? { text: m.discovery_unnamed_account(), lang: undefined }
+              ? { text: handle ?? m.discovery_unnamed_account(), lang: undefined }
               : displayLibraryTitle(target.label, locale);
           const destination = suppliedDestination(follow, label.text, locale);
           const targetKind = followingTargetKind(follow, destination, language);
@@ -60,10 +61,13 @@ export function prepareFollowing(page: MineFollowingPage, locale: string) {
           const actionTitle =
             destination?.kind === 'realm_category'
               ? m.rwcatfollow_name({ realm: title.text, category: targetKind }, { locale: language })
-              : title.text;
+              : handle && title.text !== handle
+                ? title.text + ' · ' + handle
+                : title.text;
           return {
             follow: concealed ? { ...follow, target: null } : follow,
             title,
+            handle: title.text === handle ? undefined : handle,
             actionTitle,
             targetKind,
             kind: followingKind(follow, targetKind),

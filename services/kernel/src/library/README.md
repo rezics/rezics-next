@@ -3698,7 +3698,9 @@ ordinary Subject follow. Unfollow and refollow start a new selection with the cu
 
 BASIC returns the private edge. Ordinary FULL pages keep the Subject summary. For account-filtered FULL pages,
 the current authorized terminal Subject supplies the key for a fresh account observation. A matching account
-supplies `target: {id, kind, displayName}`. A concealed Subject, lost binding, unavailable identity or changed
+supplies `target: {id, kind, displayName}` and the optional sibling `accountHandle` from the same active
+account observation. A handle is a current label only. The original Subject remains the navigation and
+command key. A concealed Subject, lost binding, unavailable identity or changed
 kind yields `target: null`. The row remains removable and consumes its place on the page.
 
 - All-kind pages use `follow_account_page`, selected target types use `follow_account_kind_page`, and account

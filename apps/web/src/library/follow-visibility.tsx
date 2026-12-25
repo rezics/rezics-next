@@ -1,3 +1,6 @@
+import { Link } from '@tanstack/react-router';
+import { ArrowRightIcon } from 'lucide-react';
+import { followingKindLabel } from './following-kind-navigation/labels';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -9,13 +12,14 @@ import { changeSavedAudience } from './saved-record-actions';
 import type { RecordAudience } from './record-audience';
 import { FollowAudienceChoices } from './follow-audience-choices';
 
-const operations = ['follow.get', 'follow.audience'] as const;
+const operations = ['follow.get', 'follow.audience', 'follow.list'] as const;
 
 /** Mounted only while the options for an existing follow are open. */
 export function FollowVisibility({
   targetId,
   locale,
   allowPublic,
+  showDirectory,
   close,
   remove,
   isCurrent,
@@ -23,6 +27,7 @@ export function FollowVisibility({
   targetId: string;
   locale: Locale;
   allowPublic: boolean;
+  showDirectory: boolean;
   close: () => void;
   isCurrent?: (() => boolean) | undefined;
   remove: ReactNode;
@@ -129,6 +134,21 @@ export function FollowVisibility({
               setDraft({ transactionId: record.transactionId, audience });
             }}
           />
+          {showDirectory && record.directory && origin.allowed[2] && choice === record.audience && (
+            <Link
+              to="/library/following"
+              search={{ kind: record.directory }}
+              preload={false}
+              className="ui-control inline-flex w-fit max-w-full items-center gap-2 text-sm text-primary hover:underline"
+              onClick={(event) => {
+                if (!current() || !origin.current(2)) event.preventDefault();
+                else if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) close();
+              }}
+            >
+              {m.library_nav_following({}, options)} · {followingKindLabel(record.directory)}
+              <ArrowRightIcon aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+            </Link>
+          )}
           {!canEdit && <p role="status">{m.library_follow_forbidden({}, options)}</p>}
           {outcome === 'saved' && (
             <p role="status">

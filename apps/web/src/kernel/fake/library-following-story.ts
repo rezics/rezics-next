@@ -250,6 +250,7 @@ function list(request: Request) {
         follow.targetId === subjectId
           ? {
               ...follow,
+              accountHandle: 'minac',
               target: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000022', kind: 'actor', displayName: 'Mina Chen · 陳敏' },
             }
           : follow,

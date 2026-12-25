@@ -33,6 +33,9 @@ row menu open the exact target in place, including on later pages. Read its [own
 on opening. A missing or unavailable observation offers no editable choice. Save uses that follow's
 transaction ID and verifies the audience against the same episode, including after a lost response.
 Closing discards unsaved edits. A new-record preference never supplies a current audience.
+An existing follow’s visibility panel outside Following links to its kind when the list is available
+and the editor has no unsaved change. An account attribution leads to People or Organizations.
+The link carries only the kind. Following reads its own current window on arrival.
 
 Opening a review or post byline's Follow dialog resolves the active account's Subject and reads the
 signed-in viewer's edge. Check the current session, author ID and handle together. A concealed, deleted
@@ -108,7 +111,9 @@ local removal speaks only for that page. After removal, focus in the removed row
 visible Inspect control, falling back to the heading. One inspection precedes the list on phones and sits
 beside it on wide screens. Closing it restores the surviving row's Inspect control.
 
-For an agent Subject, FULL may supply a live account name and kind. Show that attribution but open the followed
+For an agent Subject, a People or Organizations page can supply a live account name, kind and current
+handle. Search matches that handle with or without @. Include it when naming Inspect and visibility controls
+and use it as the title when the account has no display name. Open the followed
 Subject by its original target ID and a neutral slug. Never substitute the account ID. Deleted attribution
 supplies no destination. The account presentation requires no additional read.
 

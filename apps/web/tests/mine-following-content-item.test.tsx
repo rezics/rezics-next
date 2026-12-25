@@ -190,8 +190,11 @@ test('Following uses shared item headings and independent native actions while p
       await user.keyboard('{Enter}');
       await tick();
     });
-    const action = window.document.querySelector<HTMLElement>('[role="menuitem"]');
-    expect(action?.textContent).toBe(m.library_follow_unfollow());
+    const removeAction = () =>
+      [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+        (item) => item.textContent === m.library_follow_unfollow(),
+      )!;
+    const action = removeAction();
     await act(async () => {
       await user.click(action!);
       await tick();
@@ -217,7 +220,7 @@ test('Following uses shared item headings and independent native actions while p
     await act(async () => {
       await user.click(trigger);
       await tick();
-      await user.click(window.document.querySelector<HTMLElement>('[role="menuitem"]')!);
+      await user.click(removeAction());
       await tick();
     });
     expect(write.mock.calls).toHaveLength(2);
@@ -226,6 +229,31 @@ test('Following uses shared item headings and independent native actions while p
     expect(heading.isConnected).toBe(false);
     expect(rows.slice(1).every((row) => row.isConnected)).toBe(true);
     expect(host.querySelector('[role="status"]')?.textContent).toBe(m.library_follow_removed());
+    const recover = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent === m.library_follow() + ' · ' + m.library_visibility_private(),
+    )!;
+    write
+      .mockResolvedValueOnce({ ok: false, reason: 'unavailable' })
+      .mockResolvedValueOnce({ ok: true, following: true });
+    for (let i = 0; i < 2; i++) {
+      await act(async () => {
+        await user.click(recover);
+        await tick();
+      });
+    }
+    const attempt = write.mock.calls[2]![0].data;
+    expect(attempt).toMatchObject({
+      targetId: subject.targetId,
+      following: true,
+      expectedReader: 'owner',
+      audience: 'private',
+    });
+    expect(attempt.idempotencyKey).not.toBe(write.mock.calls[1]![0].data.idempotencyKey);
+    expect(write.mock.calls[3]![0].data).toBe(attempt);
+    expect(host.querySelectorAll('li[data-slot="list-row"]')).toHaveLength(4);
+    expect(host.querySelector('[data-follow-target="' + subject.targetId + '"]')?.textContent).not.toContain(
+      m.library_follow_reason_library(),
+    );
     expect(navigations).toBe(0);
     expect(router.state.location.href).toBe('/library/following');
     expect(window.location.pathname).toBe('/en/library/following');

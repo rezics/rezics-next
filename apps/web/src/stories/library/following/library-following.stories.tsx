@@ -151,15 +151,17 @@ export const AccountAndSubject: Story = {
   play: async ({ canvasElement }) => {
     const name = 'Mina Chen · 陳敏';
     const row = await followRow(canvasElement, name);
+    const action = name + ' · @minac';
+    await expect(within(row).getByText('@minac')).toBeVisible();
     const view = within(row);
     const id = followsRecording.follows[2]!.targetId;
     await expect(view.getByText(m.home_card_kind_account())).toBeVisible();
-    await expect(view.getByRole('link', { name })).toHaveAttribute(
+    await expect(view.getByRole('link', { name: action })).toHaveAttribute(
       'href',
       expect.stringContaining(`/${getLocale()}/subjects/${id}/`),
     );
     const article = row.closest('article')!;
-    await expect(within(article).getByRole('heading', { level: 1 })).toHaveTextContent(m.character_person_people());
+    await expect(within(article).getByText(m.character_person_people())).toHaveAttribute('aria-current', 'page');
     await expect(within(article).getByRole('link', { name: m.following_browse_accounts() })).toHaveAttribute(
       'href',
       `/${getLocale()}/search?kinds=account`,
@@ -169,18 +171,21 @@ export const AccountAndSubject: Story = {
       'href',
       `/${getLocale()}/library/follow-counts`,
     );
-    const inspect = view.getByRole('button', { name: m.following_reading_inspect_target({ title: name }) });
+    const inspect = view.getByRole('button', { name: m.following_reading_inspect_target({ title: action }) });
     inspect.focus();
     await userEvent.keyboard('{Enter}');
-    const dialog = await within(article).findByRole('dialog', { name });
-    await expect(within(dialog).getByRole('heading', { name })).toHaveFocus();
-    await expect(within(dialog).queryByRole('navigation', { name: m.rwfollowdesk_links({ title: name }) })).toBeNull();
+    const dialog = await within(article).findByRole('dialog', { name: action });
+    await expect(within(dialog).getByRole('heading', { name: action })).toHaveFocus();
+    await expect(
+      within(dialog).queryByRole('navigation', { name: m.rwfollowdesk_links({ title: action }) }),
+    ).toBeNull();
     const details = await openResourceDetails(dialog, m.following_reading_details());
     await expect(details.getByText(id)).toBeVisible();
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(details.queryByText(id)).not.toBeInTheDocument());
     await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
     await userEvent.keyboard('{Escape}');
-    await expect(inspect).toHaveFocus();
+    await waitFor(() => expect(inspect).toHaveFocus());
     await expect(within(article).queryByRole('dialog')).toBeNull();
   },
 };
@@ -430,7 +435,11 @@ export const RemoveUnavailableTarget: Story = {
   play: async ({ canvasElement, ...context }) => {
     await libraryHeadingReady({ canvasElement, ...context }, m.library_following_heading);
     const canvas = within(canvasElement);
-    const section = canvasElement.querySelector<HTMLElement>('[data-follow-target-type="collection"]')!;
+    const section = await waitFor(() => {
+      const collection = canvasElement.querySelector<HTMLElement>('[data-follow-target-type="collection"]');
+      if (!collection) throw new globalThis.Error('Waiting for the unavailable collection');
+      return collection;
+    });
     const heading = await within(section).findByRole('heading', { level: 2, name: m.library_subject_unavailable() });
     const row = heading.closest<HTMLElement>('li[data-slot="list-row"]');
     if (!row) throw new globalThis.Error('Unavailable follow row is missing');
