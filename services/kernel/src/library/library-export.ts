@@ -1,3 +1,5 @@
+import type { ResourceReader } from '../resource/reader.ts';
+import { readableMemberTargets } from './member-target.ts';
 import { memoizedValue } from '../memoized.ts';
 import type { Pool } from 'pg';
 import { bundledRelease } from '@rezics/definitions/bundled';
@@ -29,6 +31,7 @@ import {
 } from './library-export-format.ts';
 
 export type LibraryExportDependencies = {
+  readResources?: ResourceReader;
   pool: Pool;
   access: Access;
   tokens: KeyRing;
@@ -376,7 +379,9 @@ export function createLibraryExport(deps: LibraryExportDependencies) {
             manifest: null,
           };
         const seek = seekOf(deps, accountId, capture, token, now);
-        const page = await readExportSourcePage(tx, route, accountId, seek, capture.created_at);
+        const page = await readExportSourcePage(tx, route, accountId, seek, capture.created_at, (targets) =>
+          readableMemberTargets(deps, actor, targets, deadlineFor(5000)),
+        );
         // The control row and the matching native generation remain locked on this transaction.
         // Evidence can still expire by the clock while the page is read.
         const final = await settleCapture(tx, route, accountId, capture, Math.max(now, clock().getTime()), false);

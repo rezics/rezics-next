@@ -130,6 +130,7 @@ const collection: RecoveryCollection = {
 function occurrence(id: string, note: string, orderKey: string): RecoveryOccurrence {
   return {
     sourceOccurrenceId: id,
+    sourceTarget: { family: 'subject', id: subjectId },
     sourceSubjectId: subjectId,
     note,
     notePresent: true,
@@ -188,6 +189,7 @@ function reviewResult(selectedOccurrences = 2): RecoveryReview {
       completeOrder: true,
       completeMembership: true,
       selectedOccurrences,
+      unavailableOccurrenceIds: [],
       mappings: [mapping],
     },
     mappings: [mapping],
@@ -215,6 +217,8 @@ function outcomesPage(
       : [
           {
             sourceOccurrenceId: occurrenceOne,
+            sourceTarget: { family: 'subject', id: subjectId },
+            target: { family: 'subject', id: targetId },
             sourceSubjectId: subjectId,
             targetSubjectId: targetId,
             nativeMemberId: '00000000-0000-4000-8000-000000000008',
@@ -232,6 +236,8 @@ function outcomesPage(
           },
           {
             sourceOccurrenceId: occurrenceThree,
+            sourceTarget: { family: 'subject', id: subjectId },
+            target: { family: 'subject', id: targetId },
             sourceSubjectId: subjectId,
             targetSubjectId: targetId,
             nativeMemberId: null,

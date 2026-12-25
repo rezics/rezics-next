@@ -82,6 +82,12 @@ The format is `https://rezics.com/formats/library-export`, `version:1`, with cov
 Annotation and journal operations are specified in
 [Personal archive annotation, journal and assessment recovery](library-archive-personal-fact-recovery.md).
 
+Each page of curated occurrences checks at most 16 original targets against current source access for the
+exporting account. Only a Subject carries a non-null `subject_id` and its reference. A withdrawn or erased
+target contributes no row, note or bytes. The cursor still advances over withheld rows, even on empty pages.
+A failed access check interrupts the page for retry. Each permitted occurrence keeps its own note and order,
+including repeated references to the same Post. No target summary or nested Collection contents are copied.
+
 Independent facts use independent owner-indexed selections. An annotation record preserves the account and Subject,
 the current entry incarnation and profile pin when an entry row exists, `annotationRevision`, note, priority and
 `annotationUpdatedAt`. A revision remains present after both values are cleared. A missing entry row does not hide
@@ -249,7 +255,7 @@ current metadata visibility, provider identity or entitlement. No subject metada
 | holdings       | `copy_id`, subject, kind/status, all three stored profile pins, location/source, acquired/disposed dates, note, revision and creation/update timestamps; only retained live copies                                                         |
 | collections    | Own active metadata: identity, title/description/privacy/revision, membership kind, builtin identity/pins, presentation kind, stored rule/filter/sort/release/revision and dates                                                           |
 | collectionPins | Owner `collection_ids` ordering and revision; references do not disclose referenced Collections                                                                                                                                            |
-| occurrences    | Own curated live `member_id`, parent/subject IDs, note, `ordinal_key`, member revision and `added_at`; duplicates retain independent identity and order                                                                                    |
+| occurrences    | Own curated live `member_id`, `collection_id`, `target` with family and ID, nullable `subject_id`, note, `ordinal_key`, member revision and `added_at`                                                                                    |
 | annotations    | owner/Subject identity, entry incarnation and pin when present, note/priority and annotation revision/update time; independent of other optional rows                                                                     |
 | provenance     | one accepted owner observation with declared provider/record ID, native revision, privacy and source timestamp precision                                                                                                  |
 | journals       | Private journal dates, reflection and assessment `{meaningRevision,units}`; only supported meanings are adoptable                                                                      |
