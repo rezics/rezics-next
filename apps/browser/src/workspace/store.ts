@@ -11,7 +11,14 @@ export type Item = Site | Server | Local;
 export type Workflow = Saved & { questions: string[] };
 export type Shared = Saved & { items: (Site | Server)[]; updated: number };
 export type Layout = Saved & { itemIds: string[]; split: boolean };
-export type Workspace = Saved & { items: Item[]; folders?: LinkFolder[]; layouts?: Layout[]; workflows?: Workflow[]; following?: Shared[] };
+export type Workspace = Saved & {
+  items: Item[];
+  folders?: LinkFolder[];
+  layouts?: Layout[];
+  workflows?: Workflow[];
+  following?: Shared[];
+  notes?: import('./note-library').ResearchNote[];
+};
 export type Library = { current: string; spaces: Workspace[] };
 
 export const key = 'workspaceLibrary';

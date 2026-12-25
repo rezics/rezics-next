@@ -1,0 +1,306 @@
+import { ListRow } from '@rezics/ui/list-row';
+import { RezicsMark } from '@rezics/ui/rezics-mark';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Label } from '@rezics/ui/shadcn/label';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { ArrowUpRight, Paperclip, Unlink, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Dialog } from './common';
+import { errorText, useLibrary, type Item } from './library';
+import { describeLink, openReference, saveNote, type ResearchNote } from './note-library';
+
+function AddReferences({ items, add, close }: { items: Item[]; add: (ids: string[]) => void; close: () => void }) {
+  const [query, search] = useState('');
+  const [picked, pick] = useState<string[]>([]);
+  const needle = query.trim().toLowerCase();
+  const results = items.filter((item) => (item.name + ' ' + describeLink(item)).toLowerCase().includes(needle));
+  const removed = picked.some((id) => !items.some((item) => item.id === id));
+  return (
+    <Dialog
+      title="Add references"
+      label={picked.length ? 'Add (' + picked.length + ')' : 'Add'}
+      disabled={!picked.length || removed}
+      close={close}
+      save={async () => add(picked)}
+    >
+      <Input
+        type="search"
+        autoComplete="off"
+        aria-label="Find saved links"
+        placeholder="Find saved links"
+        value={query}
+        onChange={(event) => search(event.target.value)}
+      />
+      <div className="source-links">
+        {results.map((item) => (
+          <Label key={item.id} className="grid min-w-0 leading-snug">
+            <Checkbox
+              checked={picked.includes(item.id)}
+              onCheckedChange={(checked) =>
+                pick(checked ? [...picked, item.id] : picked.filter((id) => id !== item.id))
+              }
+            />
+            <span className="grid min-w-0 gap-1">
+              <bdi>{item.name}</bdi>
+              <small dir="ltr">{describeLink(item)}</small>
+            </span>
+          </Label>
+        ))}
+        {!results.length && <p>No saved links match this search.</p>}
+      </div>
+      {removed && <p role="alert">A selected link was removed. Close and choose again.</p>}
+    </Dialog>
+  );
+}
+
+type Draft = { spaceId: string; original: ResearchNote; value: ResearchNote };
+
+export function NoteTab({ id }: { id: string }) {
+  const { library, error } = useLibrary();
+  const body = useRef<HTMLTextAreaElement>(null);
+  const [noteId, setNoteId] = useState(id);
+  const [draft, edit] = useState<Draft>();
+  const [pending, setPending] = useState(false);
+  const [failure, report] = useState('');
+  const [dialog, show] = useState<'add' | 'discard'>();
+  const space = library?.spaces.find((s) =>
+    draft ? s.id === draft.spaceId : s.notes?.some((note) => note.id === noteId),
+  );
+  const active = library?.spaces.find((s) => s.id === library.current);
+  const current = space?.notes?.find((note) => note.id === noteId);
+  const note = draft?.value ?? current;
+  const stale = draft && current?.updated !== draft.original.updated;
+  const dirty = !!draft;
+  const links = new Map(space?.items.map((item) => [item.id, item]));
+  const available = space?.items.filter((item) => !note?.references.includes(item.id)) ?? [];
+
+  useEffect(() => {
+    document.title = (current?.name ?? 'Research note') + ' · REZICS Browser';
+  }, [current?.name]);
+
+  useEffect(() => {
+    if (!dirty) return;
+    function warn(event: BeforeUnloadEvent) {
+      event.preventDefault();
+      event.returnValue = true;
+    }
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  function change(patch: Partial<Pick<ResearchNote, 'name' | 'body' | 'references'>>) {
+    if (!space || !note || pending) return;
+    const original = draft?.original ?? note;
+    const value = { ...note, ...patch };
+    report('');
+    const same =
+      value.name === original.name &&
+      value.body === original.body &&
+      value.references.length === original.references.length &&
+      value.references.every((id, index) => id === original.references[index]);
+    edit(same && !stale ? undefined : { spaceId: space.id, original, value });
+  }
+
+  async function save() {
+    if (!draft || !space || pending || !draft.value.name.trim()) return;
+    setPending(true);
+    report('');
+    try {
+      const saved = await saveNote(space.id, draft.value, stale ? undefined : draft.original);
+      if (saved !== noteId) {
+        if (location.hash === '#note=' + noteId) history.replaceState(history.state, '', '#note=' + saved);
+        setNoteId(saved);
+      }
+      edit(undefined);
+    } catch (e) {
+      report(errorText(e));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <main
+      className="work"
+      onKeyDown={(event) => {
+        if (dialog || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 's') return;
+        event.preventDefault();
+        if (!stale) void save();
+      }}
+    >
+      <header className="section-head border-b pb-3">
+        <a
+          className="inline-flex min-h-11 min-w-0 items-center gap-2 font-semibold"
+          href="./index.html?section=knowledge"
+          onClick={(event) => {
+            if (!dirty || event.metaKey || event.ctrlKey || event.shiftKey) return;
+            event.preventDefault();
+            report('Save or discard your draft before returning to Knowledge.');
+          }}
+        >
+          <RezicsMark product="browser" />
+          <span className="min-w-0">
+            Knowledge
+            <small className="block truncate">
+              <bdi>{active?.name}</bdi>
+            </small>
+          </span>
+        </a>
+        {note && (
+          <div className="actions ms-auto">
+            <small role="status">{pending ? 'Saving…' : dirty ? 'Unsaved' : 'Saved on this device'}</small>
+            {draft && (
+              <Button variant="ghost" className="ui-control" disabled={pending} onClick={() => show('discard')}>
+                Discard
+              </Button>
+            )}
+            <Button className="ui-control" disabled={pending || !draft || !space || !note.name.trim()} onClick={save}>
+              {stale && space ? 'Save a copy' : 'Save'}
+            </Button>
+          </div>
+        )}
+      </header>
+      {space && active && active.id !== space.id && (
+        <p role="status" className="mb-4">
+          This note stays in <bdi>{space.name}</bdi> while <bdi>{active.name}</bdi> is selected.
+        </p>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {failure && <p role="alert">{failure}</p>}
+      {library && !note && <p role="alert">This note was removed or is unavailable in this profile.</p>}
+      {stale && (
+        <p className="mb-4 rounded-lg bg-muted p-3" role="status">
+          {!space
+            ? 'This workspace was removed. Copy your draft before leaving this tab.'
+            : current
+              ? 'Another tab edited this note. Save your draft separately or discard it to see the latest version.'
+              : 'This note was deleted. Save a copy to keep your draft.'}
+        </p>
+      )}
+      {note && (
+        <div className="grid grid-cols-1 gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-9">
+          <section className="grid min-w-0 content-start gap-4" aria-label="Edit note">
+            <Label className="grid min-w-0 gap-2">
+              Title
+              <Textarea
+                dir="auto"
+                rows={1}
+                value={note.name}
+                className="min-h-11 py-2.5 leading-snug font-semibold md:text-lg"
+                autoComplete="off"
+                maxLength={160}
+                readOnly={!space || pending}
+                onChange={(event) => change({ name: event.target.value.replaceAll('\n', ' ') })}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                  event.preventDefault();
+                  body.current?.focus();
+                }}
+              />
+            </Label>
+            {!note.name.trim() && <p role="alert">Enter a title to save this note.</p>}
+            <Label className="grid min-w-0 gap-2">
+              Note
+              <Textarea
+                ref={body}
+                dir="auto"
+                className="max-h-[55dvh] min-h-[28dvh] leading-relaxed font-normal lg:min-h-[50dvh] md:text-base"
+                placeholder="Write your observations…"
+                value={note.body}
+                readOnly={!space || pending}
+                onChange={(event) => change({ body: event.target.value })}
+              />
+            </Label>
+          </section>
+          <section className="min-w-0" aria-label="References">
+            <div className="section-head">
+              <h2>References</h2>
+              {available.length > 0 && (
+                <Button variant="outline" className="ui-control" disabled={pending} onClick={() => show('add')}>
+                  <Paperclip /> Add links
+                </Button>
+              )}
+            </div>
+            {!note.references.length && (
+              <p>
+                {available.length
+                  ? 'Collect saved links from this workspace.'
+                  : 'Save a site, file or server in this workspace to link it here.'}
+              </p>
+            )}
+            <ul className="rows">
+              {note.references.map((linkId) => {
+                const item = links.get(linkId);
+                return (
+                  <ListRow key={linkId}>
+                    {space && item ? (
+                      <Button
+                        variant="ghost"
+                        className="row-main"
+                        onClick={async () => {
+                          report('');
+                          try {
+                            await openReference(space.id, item);
+                          } catch (e) {
+                            report(errorText(e));
+                          }
+                        }}
+                      >
+                        <span className="row-label">
+                          <bdi>{item.name}</bdi>
+                          <small dir="ltr" className="destination">
+                            {describeLink(item)}
+                          </small>
+                        </span>
+                        <ArrowUpRight className="ms-auto" />
+                      </Button>
+                    ) : (
+                      <span className="flex flex-1 items-center gap-2 px-2 text-muted-foreground">
+                        <Unlink className="size-4" /> Removed link
+                      </span>
+                    )}
+                    {space && (
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="ui-touch-target"
+                        disabled={pending}
+                        aria-label={'Detach ' + (item?.name ?? 'removed link')}
+                        onClick={() => change({ references: note.references.filter((id) => id !== linkId) })}
+                      >
+                        <X />
+                      </Button>
+                    )}
+                  </ListRow>
+                );
+              })}
+            </ul>
+          </section>
+          {dialog === 'add' && (
+            <AddReferences
+              items={available}
+              close={() => show(undefined)}
+              add={(ids) => change({ references: [...note.references, ...ids] })}
+            />
+          )}
+        </div>
+      )}
+      {dialog === 'discard' && (
+        <Dialog
+          title="Discard unsaved changes?"
+          close={() => show(undefined)}
+          label="Discard"
+          danger
+          save={async () => {
+            edit(undefined);
+            report('');
+          }}
+        >
+          <p>This draft will be lost. Saved notes and links stay in place.</p>
+        </Dialog>
+      )}
+    </main>
+  );
+}
