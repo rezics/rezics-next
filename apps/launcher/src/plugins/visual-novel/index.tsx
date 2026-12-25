@@ -1,3 +1,4 @@
+import { LastLaunchFailure } from '../launch-diagnostics';
 import { VisualNovelCollection } from './collection';
 import { LaunchPresetContext, VisualNovelPresetsPanel, VisualNovelSetup } from './presets';
 import {
@@ -351,6 +352,7 @@ export const visualNovelFrontend = {
   instance: {
     Icon: BookOpen,
     LaunchSetup: VisualNovelSetup,
+    LaunchRecovery: LastLaunchFailure,
     canLaunch: () => true,
     metadata: () => ['Visual novel'],
   },

@@ -9,7 +9,7 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@rezics/ui/shadcn/empty';
 import { CircleAlert, X } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useContext, useCallback, useEffect, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../renderer/actions';
 import type { DesktopApi } from '../shared/desktop';
 
@@ -34,7 +34,30 @@ const recoveryPanels: Record<
   saves: { panel: 'saves', label: 'Open save history', focus: 'saves-heading' },
 };
 
-function recoveryPanel(instance: Instance, action: LaunchIssue['action'] | undefined) {
+export const LaunchPresetNames = createContext<ReadonlyMap<string, string> | null>(null);
+
+type NovelSetup = LaunchReport['visualNovelSetup'];
+
+function AttemptSetup({ setup }: { setup: NonNullable<NovelSetup> }) {
+  const names = useContext(LaunchPresetNames);
+  if (!setup.presetId) return <>Direct launch</>;
+  if (!names) return <>Launch preset</>;
+  const name = names.get(setup.presetId);
+  return name ? (
+    <>
+      Preset (current name) · <bdi>{name}</bdi>
+    </>
+  ) : (
+    <>Preset no longer saved</>
+  );
+}
+
+function recoveryPanel(instance: Instance, action: LaunchIssue['action'] | undefined, setup?: NovelSetup) {
+  if (instance.kind === 'visual-novel' && setup && (!action || action === 'none' || action === 'settings')) {
+    return setup.presetId
+      ? { panel: 'presets', label: 'Review presets', focus: 'vn-launch-presets' }
+      : { panel: 'settings', label: 'Review settings', focus: 'game-panel-settings' };
+  }
   if (!action || action === 'none') return;
   if (action === 'open-source-repair') return instance.openSource ? recoveryPanels[action] : undefined;
   if (action === 'saves' || instance.kind === 'minecraft') return recoveryPanels[action];
@@ -129,7 +152,8 @@ export function LastLaunchFailure({
     }
   });
   if (pending || error || !data || dismissed === String(data.finishedAt)) return null;
-  const recovery = recoveryPanel(instance, data.action);
+  const setup = instance.kind === 'visual-novel' ? data.visualNovelSetup : undefined;
+  const recovery = recoveryPanel(instance, data.action, setup);
   const finished = new Date(data.finishedAt);
   function dismiss(time: number) {
     setDismissed(String(time));
@@ -149,6 +173,11 @@ export function LastLaunchFailure({
           <CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />
           Last launch failed{data.issue && ' · ' + issueLabel[data.issue]}
         </p>
+        {setup && (
+          <p className="text-sm wrap-anywhere">
+            <AttemptSetup setup={setup} />
+          </p>
+        )}
         <p className="text-xs text-muted-foreground">
           {data.exitCode !== null && 'Exit code ' + data.exitCode + ' · '}
           <time dateTime={finished.toISOString()}>{launchTime.format(finished)}</time>
@@ -197,7 +226,8 @@ function LaunchDiagnostics({
   const [copied, setCopied] = useState(false);
   const issue = data?.issue;
   const [latest, previous] = data?.terminalSummaries ?? [];
-  const recovery = recoveryPanel(instance, issue?.action);
+  const setup = instance.kind === 'visual-novel' ? data?.visualNovelSetup : undefined;
+  const recovery = recoveryPanel(instance, issue?.action, data?.state === 'failed' ? setup : undefined);
 
   return (
     <section className="grid min-w-0 gap-3" aria-labelledby="launch-log-heading">
@@ -250,6 +280,20 @@ function LaunchDiagnostics({
       )}
       {data && (
         <>
+          {setup && (
+            <div className="grid gap-1 text-sm wrap-anywhere">
+              <strong>
+                <AttemptSetup setup={setup} />
+              </strong>
+              {data.state === 'failed' && !issue && (
+                <p>
+                  {setup.presetId
+                    ? 'The exit status alone doesn’t identify the cause. Review available presets or use direct launch before trying again.'
+                    : 'The exit status alone doesn’t identify the cause. Check the executable and working folder before trying again.'}
+                </p>
+              )}
+            </div>
+          )}
           <Failure error={issue?.summary ?? data.error} />
           {issue && data.error && data.error !== issue.summary && (
             <p className="wrap-anywhere text-sm text-muted-foreground">{data.error}</p>
@@ -282,7 +326,11 @@ function LaunchDiagnostics({
               )}
             </section>
           )}
-          {data.output ? (
+          {setup?.outputSuppressed ? (
+            <p className="text-sm text-muted-foreground">
+              Launcher skipped output capture because the game could print its launch arguments.
+            </p>
+          ) : data.output ? (
             <pre className={outputClass} aria-label="Game process output" tabIndex={0}>
               {data.output}
             </pre>

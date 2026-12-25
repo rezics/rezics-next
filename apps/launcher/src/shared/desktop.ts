@@ -8,6 +8,7 @@ import type {
   InstalledOverlayExtension,
   LauncherApi,
   LaunchSummary,
+  LaunchReport,
   LaunchIssue,
   LauncherReleaseActivation,
   LauncherReleaseActivationResult,
@@ -232,7 +233,9 @@ export type DesktopApi = WorkbenchDesktopApi &
     setOverlayShortcut(sessionId: string, shortcut: OverlayShortcut): Promise<void>;
     openWebView2Download(sessionId: string): Promise<void>;
     openMicrosoftSignIn(): Promise<void>;
-    readLastLaunchFailure(instanceId: string): Promise<(LaunchSummary & { action: LaunchIssue['action'] }) | null>;
+    readLastLaunchFailure(
+      instanceId: string,
+    ): Promise<(LaunchSummary & Pick<LaunchReport, 'visualNovelSetup'> & { action: LaunchIssue['action'] }) | null>;
     copyLaunchDiagnostic(instanceId: string): Promise<boolean>;
     onSession(listener: (session: Session | null) => void): () => void;
     onOverlayStatus(listener: (value: OverlayStatus) => void): () => void;

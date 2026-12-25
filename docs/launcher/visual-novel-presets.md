@@ -79,6 +79,24 @@ will keep running. Presets never request elevation, inject code,
 install tools, emulate locales or change system language. Choose a language through the game’s own
 settings or supported launch options.
 
+## After a failed launch
+
+With **Track game process**, a failed attempt appears under Play when you return to this installation.
+Check the time and exit code. The setup above Play describes your next launch. The failure below
+identifies the earlier attempt even if you changed the selection or restarted Launcher.
+
+Choose **View launch log** for details. An exit code alone cannot tell you why the program stopped.
+For a preset, choose **Review presets**. Check the executable, working folder and argument count.
+To compare with the original program, choose **Switch to direct** and review **Use direct launch**.
+For a failed direct launch, choose **Review settings**. Start another attempt explicitly with **Play**.
+A normal exit clears the reminder. Logs compares the last two completed outcomes. Dismissing a reminder
+leaves the report available.
+
+The latest local report stores the preset ID or a direct-launch marker and whether output was skipped.
+It does not snapshot setup fields. A renamed preset appears under its current name. A deleted one is
+identified as no longer saved. Launcher does not add that ID or name to the diagnostic copy.
+Other tracking modes may report only the starting program’s exit.
+
 ## Privacy and recovery
 
 Each installation supports 12 named presets. Up to 64 arguments are allowed, with 1,024 characters per

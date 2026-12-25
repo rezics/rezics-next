@@ -16,6 +16,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { PathField } from '../../renderer/instance-fields';
+import { LaunchPresetNames } from '../launch-diagnostics';
 import type { LaunchSetupProps } from '../builtin-plugins';
 import type { DesktopApi } from '../../shared/desktop';
 
@@ -66,20 +67,25 @@ function identity(preset: VisualNovelPreset | Save) {
 
 export function VisualNovelSetup({ api, instance, children }: LaunchSetupProps) {
   const launch = useVisualNovelLaunch(api, instance);
+  const { data, pending, error } = launch.read;
+  const names =
+    data && !pending && !error && !data.damaged ? new Map(data.presets.map((item) => [item.id, item.label])) : null;
   return (
     <LaunchPresetContext value={launch}>
-      {children({
-        blocked: launch.blocked,
-        revision: launch.read.data?.revision,
-        refresh: launch.read.reload,
-        control: (open) => (
-          <VisualNovelLaunchChoice
-            launch={launch}
-            open={() => open('presets', 'vn-launch-presets')}
-            settings={() => open('settings', 'game-panel-settings')}
-          />
-        ),
-      })}
+      <LaunchPresetNames value={names}>
+        {children({
+          blocked: launch.blocked,
+          revision: launch.read.data?.revision,
+          refresh: launch.read.reload,
+          control: (open) => (
+            <VisualNovelLaunchChoice
+              launch={launch}
+              open={() => open('presets', 'vn-launch-presets')}
+              settings={() => open('settings', 'game-panel-settings')}
+            />
+          ),
+        })}
+      </LaunchPresetNames>
     </LaunchPresetContext>
   );
 }

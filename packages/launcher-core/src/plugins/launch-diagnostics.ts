@@ -28,6 +28,7 @@ class Recording {
   private issue: LaunchIssue | undefined;
   private crashReport: LaunchReport['crashReport'];
   private userStopped = false;
+  visualNovelSetup: LaunchReport['visualNovelSetup'];
 
   constructor(
     private readonly minecraft: boolean,
@@ -37,6 +38,7 @@ class Recording {
   view(): LaunchReport {
     return {
       state: this.state,
+      ...(this.visualNovelSetup && { visualNovelSetup: this.visualNovelSetup }),
       output: this.tail,
       truncated: this.truncated,
       exitCode: this.exitCode,
@@ -189,7 +191,15 @@ class Recording {
 
 function storedReport(value?: LaunchReport): LaunchReport | null {
   if (!value || !['running', 'exited', 'failed'].includes(value.state) || typeof value.output !== 'string') return null;
-  const output = redactLogText(value.output);
+  const setup = value.visualNovelSetup;
+  const visualNovelSetup =
+    setup &&
+    typeof setup.outputSuppressed === 'boolean' &&
+    ((setup.presetId === null && !setup.outputSuppressed) ||
+      (typeof setup.presetId === 'string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/iu.test(setup.presetId)))
+      ? { presetId: setup.presetId, outputSuppressed: setup.outputSuppressed }
+      : undefined;
+  const output = visualNovelSetup?.outputSuppressed ? '' : redactLogText(value.output);
   const issue =
     value.issue &&
     Object.hasOwn(launchIssues, value.issue.kind) &&
@@ -208,6 +218,7 @@ function storedReport(value?: LaunchReport): LaunchReport | null {
   const crashText = crash ? redactLogText(crash.text) : '';
   return {
     state: value.state,
+    ...(visualNovelSetup && { visualNovelSetup }),
     output: output.slice(-outputLimit),
     truncated: value.truncated === true || output.length > outputLimit,
     exitCode: Number.isInteger(value.exitCode) ? value.exitCode : null,
@@ -400,6 +411,9 @@ class GameLogs {
       });
     };
     return {
+      visualNovelSetup(presetId: string | null, outputSuppressed: boolean) {
+        recording.visualNovelSetup = { presetId, outputSuppressed };
+      },
       async prepareMinecraftCrashReports(game: string) {
         observeCrashes = await observeMinecraftCrashes(game);
       },
