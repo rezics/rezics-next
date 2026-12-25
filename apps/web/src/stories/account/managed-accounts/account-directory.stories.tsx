@@ -1,21 +1,18 @@
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
-import { ManagedAccountsPage } from '../../../accounts/management/pages';
+import { expect, userEvent, within, waitFor } from 'storybook/test';
 import {
   archive,
   automation,
   human,
   handlelessGroup,
-  inventoryExample,
   organization,
   readingGroup,
   selectManagementStory,
 } from '../../../accounts/management/story-api';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { PageStory, PatternStory } from '../../page';
+import { PageStory } from '../../page';
 import { directoryLinkName, ready, reviewParameters } from './support';
 const meta = {
   title: 'Account/Managed Accounts/Account Directory',
@@ -75,82 +72,51 @@ export const Current: Story = {
   },
 };
 
-function loadedDirectory() {
-  const inventory = inventoryExample();
-  inventory.organizations.next = 'groups-2';
-  inventory.organizations.items.push(
-    { account: readingGroup, role: 'member', navigation: { state: 'unavailable' } },
-    {
-      account: {
-        ...organization,
-        id: '01a1a000-0000-7000-8000-000000000109',
-        displayName: 'Bibliothèque des traductions indépendantes · 国際翻訳読書会',
-        handle: null,
-      },
-      role: 'owner',
-      navigation: { state: 'admitted' },
-    },
-  );
-  inventory.organizations.items.push({ account: handlelessGroup, role: 'owner', navigation: { state: 'admitted' } });
-  inventory.responsibilities.next = 'operators-2';
-  inventory.responsibilities.items.push({
-    account: archive,
-    accountId: archive.id,
-    reservationId: '01a1a000-0000-7000-8000-000000000110',
-    state: 'reconciling',
-    navigation: { state: 'unavailable' },
-  });
-  return inventory;
-}
-
-function DirectoryExample() {
-  const [value, replace] = useState(loadedDirectory);
-  return (
-    <PatternStory visitor="Signed In" path="/accounts">
-      <main className="mx-auto max-w-5xl p-4">
-        <ManagedAccountsPage
-          page={{ state: 'ready', value, issuer: null, organizationsAvailable: false }}
-          retry={() => replace(loadedDirectory())}
-        />
-      </main>
-    </PatternStory>
-  );
+async function findAccount(canvasElement: HTMLElement, query: string) {
+  const canvas = within(canvasElement);
+  const input = await canvas.findByRole('searchbox', { name: m.acctdirectory_query_id() });
+  await userEvent.clear(input);
+  await userEvent.type(input, query);
+  await userEvent.keyboard('{Enter}');
 }
 
 export const LocateLoadedAccount: Story = {
-  render: () => <DirectoryExample />,
-  play: async ({ canvasElement }) => {
-    const main = within(await within(canvasElement).findByRole('main'));
-    const finder = within(main.getByRole('search', { name: m.rwacclocate_scope() }));
-    const input = finder.getByRole('searchbox');
+  render: () => render('locate'),
+  play: async (context) => {
+    await ready(context);
+    const { canvasElement } = context;
+    const main = within(within(canvasElement).getByRole('main'));
+    const finder = async () => within(await main.findByRole('region', { name: m.rwacclocate_scope() }));
     const operator = main.getByRole('link', { name: directoryLinkName(automation) });
     const pending = main.getByRole('heading', { name: archive.displayName }).closest('li')!;
-    await userEvent.type(input, 'ATLAS');
-    await expect(finder.getByRole('status')).toHaveTextContent(m.managed_organizations_title());
-    await userEvent.keyboard('{ArrowDown}');
-    await expect(finder.getByRole('status')).toHaveTextContent(m.managed_operated_title());
-    await userEvent.keyboard('{Enter}');
+    await findAccount(canvasElement, 'ATLAS');
+    const results = await finder();
+    await expect(results.getByRole('status')).toHaveTextContent(m.managed_organizations_title());
+    await userEvent.click(results.getByRole('button', { name: m.reader_find_next() }));
+    await expect(results.getByRole('status')).toHaveTextContent(m.managed_operated_title());
+    await userEvent.click(results.getByRole('button', { name: m.rwacclocate_jump() }));
     await expect(operator).toHaveFocus();
-    await userEvent.clear(input);
-    await userEvent.type(input, '@night-train');
-    await userEvent.click(finder.getByRole('button', { name: m.reader_find_next() }));
-    await expect(finder.getByRole('status')).toHaveTextContent(m.managed_reconciling());
-    await userEvent.click(finder.getByRole('button', { name: m.rwacclocate_jump() }));
+    await findAccount(canvasElement, '@night-train');
+    const night = await finder();
+    await userEvent.click(night.getByRole('button', { name: m.reader_find_next() }));
+    await expect(night.getByRole('status')).toHaveTextContent(m.managed_reconciling());
+    await userEvent.click(night.getByRole('button', { name: m.rwacclocate_jump() }));
     await expect(pending).toHaveFocus();
     await expect(within(pending).queryByRole('link', { name: directoryLinkName(archive) })).toBeNull();
-    await userEvent.click(finder.getByRole('button', { name: m.profile_activity_search_clear() }));
-    await expect(input).toHaveFocus();
-    await userEvent.type(input, '翻訳');
-    await expect(finder.getByRole('status')).toHaveTextContent('Bibliothèque');
-    await expect(finder.getByRole('status')).toHaveTextContent('01a1a000-0000-7000-8000-000000000109');
+    await findAccount(canvasElement, '翻訳');
+    const translation = await finder();
+    await expect(translation.getByRole('status')).toHaveTextContent('Bibliothèque');
+    await expect(translation.getByRole('status')).toHaveTextContent(
+      shortenIdentifier('01a1a000-0000-7000-8000-000000000109'),
+    );
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
-    await userEvent.keyboard('{Escape}');
-    await userEvent.type(input, '@not-here');
-    await expect(finder.getByRole('status')).toHaveTextContent(m.rw_access_no_matches());
-    await expect(finder.queryByRole('button', { name: m.rwacclocate_jump() })).toBeNull();
+    await findAccount(canvasElement, '@not-here');
+    const missing = await finder();
+    await expect(missing.getByRole('status')).toHaveTextContent(m.rw_access_no_matches());
+    await expect(missing.queryByRole('button', { name: m.rwacclocate_jump() })).toBeNull();
     await expect(operator).toBeVisible();
     await userEvent.click(main.getByRole('button', { name: m.managed_refresh() }));
-    await expect(main.getByRole('searchbox')).toHaveValue('');
+    await waitFor(() => expect(main.queryByRole('region', { name: m.rwacclocate_scope() })).toBeNull());
   },
 };
 export const IdentifyById: Story = {
@@ -158,22 +124,18 @@ export const IdentifyById: Story = {
   play: async (context) => {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
-    const input = main.getByRole('searchbox', { name: m.rwacclocate_scope() });
     const short = shortenIdentifier(handlelessGroup.id);
     const target = () => main.getByRole('link', { name: new RegExp(short) });
-    await userEvent.type(input, short);
-    await userEvent.keyboard('{Enter}');
-    await expect(target()).toHaveFocus();
-    await userEvent.clear(input);
-    await userEvent.type(input, handlelessGroup.id);
-    await userEvent.keyboard('{Enter}');
-    await expect(target()).toHaveFocus();
+    await findAccount(context.canvasElement, short);
+    await waitFor(() => expect(target()).toHaveFocus());
+    await findAccount(context.canvasElement, handlelessGroup.id);
+    await waitFor(() => expect(target()).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     await main.findByRole('link', { name: m.managed_back() });
     await userEvent.click(main.getByTitle(m.resource_id_inspect()));
     await expect(main.getByText(handlelessGroup.id)).toBeVisible();
     await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
-    await main.findByRole('searchbox', { name: m.rwacclocate_scope() });
+    await main.findByRole('link', { name: new RegExp(short) });
     await expect(target()).toHaveFocus();
   },
 };
@@ -225,7 +187,9 @@ export const ReturnToSecondPage: Story = {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
     const next = (name: string) =>
-      within(main.getByRole('region', { name })).getByRole('link', { name: `${m.managed_next()} · ${name}` });
+      within(main.getByRole('region', { name })).getByRole('link', {
+        name: `${m.library_window_number({ page: 2 })} · ${name}`,
+      });
     await userEvent.click(next(m.managed_organizations_title()));
     await main.findByRole('link', { name: directoryLinkName(readingGroup) });
     await expect(main.getByText(automation.displayName, { selector: 'h3' })).toBeVisible();
@@ -244,9 +208,9 @@ export const ReturnToSecondPage: Story = {
     await expect(operated).toBeVisible();
     for (const name of [m.managed_organizations_title(), m.managed_operated_title()]) {
       const section = within(main.getByRole('region', { name }));
-      await expect(section.queryByRole('link', { name: `${m.prq_previous()} · ${name}` })).toBeNull();
+      await expect(section.getByText(m.library_window_number({ page: 2 }))).toBeInTheDocument();
       await expect(
-        section.getByRole('link', { name: `${m.settings_managed_start_first_page()} · ${name}` }),
+        section.getByRole('link', { name: `${m.library_window_number({ page: 1 })} · ${name}` }),
       ).toBeVisible();
     }
     await userEvent.click(operated);
@@ -273,7 +237,7 @@ export const ReturnDuringTransfer: Story = {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
     const name = m.managed_operated_title();
-    await userEvent.click(main.getByRole('link', { name: `${m.managed_next()} · ${name}` }));
+    await userEvent.click(main.getByRole('link', { name: `${m.library_window_number({ page: 2 })} · ${name}` }));
     await userEvent.click(await main.findByRole('link', { name: directoryLinkName(archive) }));
     await main.findByRole('heading', { name: m.managed_operator_title() });
     selectManagementStory('transfer');
@@ -332,7 +296,11 @@ async function directoryJourney({ canvasElement }: { canvasElement: HTMLElement 
     `/${getLocale()}/settings?managedAccount=${organization.id}#account`,
   );
   await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
-  await userEvent.click(await main.findByRole('link', { name: directoryLinkName(human) }));
+  await userEvent.click(
+    await main.findByRole('link', {
+      name: `${human.displayName} ${m.acctdirectory_details({ handle: '@' + human.handle })}`,
+    }),
+  );
   await expect(await main.findByRole('link', { name: m.managed_delete_self() })).toBeVisible();
   await userEvent.click(main.getByText(m.managed_changes_title(), { selector: 'summary' }));
   await expect(main.getByText(m.managed_operation_status())).toBeVisible();

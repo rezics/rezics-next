@@ -10,6 +10,7 @@ import { readCursors } from '../../accounts/management/data';
 import { ManagedAccountsPage } from '../../accounts/management/pages';
 
 export const Route = createFileRoute('/accounts/')({
+  staticData: { publicCache: false, readingWindowSearch: /^(organizationsCursor|operatorsCursor)$/ },
   beforeLoad: requireSignedIn,
   validateSearch: readCursors,
   loaderDeps: ({ search }) => search,
@@ -30,7 +31,7 @@ function AccountsRoute() {
     cursors,
     target: 'inventory',
     navigate: (search) => {
-      void router.navigate({ to: '.', search });
+      void router.navigate({ to: '.', search, resetScroll: false });
     },
     retry: () => {
       void router.invalidate();

@@ -31,7 +31,7 @@ function OrganizationRoute() {
     cursors,
     target: organizationId,
     navigate: (search) => {
-      void router.navigate({ to: '.', search });
+      void router.navigate({ to: '.', search, resetScroll: false });
     },
     retry: () => {
       void router.invalidate();

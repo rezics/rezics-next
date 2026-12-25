@@ -1,7 +1,7 @@
 import { operatorOpeningFragment } from '@rezics/auth-contract';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { useId, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Input } from '@rezics/ui/shadcn/input';
 import {
@@ -43,10 +43,12 @@ import { Badge } from '@rezics/ui/shadcn/badge';
 import { Tombstone } from '@rezics/ui/tombstone';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { usePageFind } from '../../search/header-search/page-find';
 import { PageHeading } from '../../shell/page-heading';
 import { AccountStaffLinks } from '../staff-navigation/links';
 import { managedAccountHref } from './auth-navigation';
 import type { WindowNavigation } from './window-route';
+import { WindowControls } from './window-controls';
 import {
   readCursors,
   issuerPage,
@@ -311,56 +313,6 @@ function Operator({ account }: { account: Identity | null }) {
     <Tombstone shape="row" labels={{ unavailable: m.managed_missing_title() }} />
   );
 }
-function WindowControls({
-  cursor,
-  field,
-  cursors,
-  navigation,
-}: {
-  cursor: string | null;
-  field: keyof Cursors;
-  cursors: Cursors;
-  navigation?: WindowNavigation | undefined;
-}) {
-  const previous = navigation?.previous(field);
-  const next = readCursors({ [field]: cursor })[field];
-  if (!previous && !cursors[field] && !next) return null;
-  const section =
-    field === 'organizationsCursor'
-      ? m.managed_organizations_title()
-      : field === 'membersCursor'
-        ? m.acctdirectory_members()
-        : m.managed_operated_title();
-  const control = (target: string | undefined, movement: 'next' | 'previous' | 'first', label: string) => {
-    const search = { ...cursors };
-    if (target === undefined) delete search[field];
-    else search[field] = target;
-    return (
-      <a
-        className={actionClass}
-        aria-label={`${label} · ${section}`}
-        rel={movement === 'next' ? 'next' : movement === 'previous' ? 'prev' : undefined}
-        href={`?${new URLSearchParams(search)}`}
-        onClick={(event) => navigation?.move(event, field, target, movement)}
-      >
-        {label}
-      </a>
-    );
-  };
-  return (
-    <nav className={actionGroupClass} aria-label={section}>
-      {previous ? control(previous.cursor, 'previous', m.prq_previous()) : null}
-      {cursors[field] ? control(undefined, 'first', m.settings_managed_start_first_page()) : null}
-      {next ? (
-        control(next, 'next', m.managed_next())
-      ) : previous ? (
-        <Button variant="outline" disabled className={retryClass} aria-label={`${m.managed_next()} · ${section}`}>
-          {m.managed_next()}
-        </Button>
-      ) : null}
-    </nav>
-  );
-}
 const regionClass =
   'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
@@ -368,12 +320,9 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
   const input = useRef<HTMLInputElement>(null);
   const status = useId();
   const [find, setFind] = useState({ page, text: '', index: 0 });
-  if (find.page !== page) {
-    setFind({ page, text: '', index: 0 });
-    return null;
-  }
+  const result = useRef<HTMLDivElement>(null);
+  const submitted = useRef(false);
   const organizations = page.organizations.state === 'ready' ? page.organizations.items : [];
-  if (organizations.length + page.responsibilities.items.length < 5) return null;
   // Positions identify occurrences within this read, including the same identity in both lists.
   const entries = [
     ...organizations.map((item, index) => ({
@@ -391,8 +340,19 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
       account: item.navigation?.state === 'concealed' ? null : item.account,
     })),
   ];
-  if (!entries.some(({ account, organizationId }) => account?.displayName || account?.handle || organizationId))
-    return null;
+  const enabled = entries.some(
+    ({ account, organizationId }) => account?.displayName || account?.handle || organizationId,
+  );
+  const placeholder = entries.some((item) => item.organizationId) ? m.acctdirectory_query_id() : m.rwacclocate_query();
+  const inHeader = usePageFind({
+    enabled,
+    label: placeholder,
+    query: find.page === page ? find.text : '',
+    onSubmit(text) {
+      submitted.current = Boolean(text.trim());
+      setFind({ page, text, index: 0 });
+    },
+  });
   const locale = getLocale();
   const fold = (text: string) => text.normalize('NFC').toLocaleLowerCase(locale);
   const peers = directoryIdentifiers(page);
@@ -421,62 +381,85 @@ function DirectoryFinder({ page, lists }: { page: Inventory; lists: RefObject<HT
     target.focus({ preventScroll: true });
     row.scrollIntoView?.({ block: 'center' });
   };
+  useLayoutEffect(() => {
+    if (!submitted.current || !inHeader || find.page !== page) return;
+    submitted.current = false;
+    if (matches.length === 1) jump();
+    else {
+      result.current?.focus({ preventScroll: true });
+      result.current?.scrollIntoView({ block: 'center' });
+    }
+  });
+  if (find.page !== page) {
+    submitted.current = false;
+    setFind({ page, text: '', index: 0 });
+    return null;
+  }
+  if (!enabled || (inHeader ? !query : entries.length < 5)) return null;
   const clear = () => {
     setFind({ page, text: '', index: 0 });
     input.current?.focus();
   };
   const iconClass = 'ui-touch-target shrink-0';
   return (
-    <div role="search" aria-label={m.rwacclocate_scope()} className="min-w-0 space-y-2">
-      <label className="block text-sm font-medium" htmlFor={`${status}-input`}>
-        {m.rwacclocate_scope()}
-      </label>
-      <div className="flex min-w-0 items-center gap-1">
-        <div className="relative min-w-0 flex-1">
-          <Search
-            aria-hidden
-            className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-          />
-          <Input
-            ref={input}
-            id={`${status}-input`}
-            type="search"
-            aria-describedby={status}
-            placeholder={
-              entries.some((item) => item.organizationId) ? m.acctdirectory_query_id() : m.rwacclocate_query()
-            }
-            autoComplete="off"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            enterKeyHint="go"
-            className="ps-9 [&::-webkit-search-cancel-button]:hidden"
-            value={find.text}
-            onChange={(event) => setFind({ page, text: event.currentTarget.value, index: 0 })}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
-              if (event.key === 'Enter') jump();
-              else if (event.key === 'Escape' && find.text) clear();
-              else if (event.key === 'ArrowDown' && matches.length > 1) move(1);
-              else if (event.key === 'ArrowUp' && matches.length > 1) move(-1);
-              else return;
-              event.preventDefault();
-            }}
-          />
-        </div>
-        {find.text && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className={iconClass}
-            aria-label={m.profile_activity_search_clear()}
-            onClick={clear}
-          >
-            <X aria-hidden />
-          </Button>
-        )}
-      </div>
+    <div
+      ref={result}
+      tabIndex={-1}
+      role={inHeader ? 'region' : 'search'}
+      aria-label={m.rwacclocate_scope()}
+      className="min-w-0 space-y-2 focus-visible:outline-ring"
+    >
+      {!inHeader && (
+        <>
+          <label className="block text-sm font-medium" htmlFor={`${status}-input`}>
+            {m.rwacclocate_scope()}
+          </label>
+          <div className="flex min-w-0 items-center gap-1">
+            <div className="relative min-w-0 flex-1">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                ref={input}
+                id={`${status}-input`}
+                type="search"
+                aria-describedby={status}
+                placeholder={placeholder}
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="go"
+                className="ps-9 [&::-webkit-search-cancel-button]:hidden"
+                value={find.text}
+                onChange={(event) => setFind({ page, text: event.currentTarget.value, index: 0 })}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing || event.altKey || event.ctrlKey || event.metaKey) return;
+                  if (event.key === 'Enter') jump();
+                  else if (event.key === 'Escape' && find.text) clear();
+                  else if (event.key === 'ArrowDown' && matches.length > 1) move(1);
+                  else if (event.key === 'ArrowUp' && matches.length > 1) move(-1);
+                  else return;
+                  event.preventDefault();
+                }}
+              />
+            </div>
+            {find.text && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className={iconClass}
+                aria-label={m.profile_activity_search_clear()}
+                onClick={clear}
+              >
+                <X aria-hidden />
+              </Button>
+            )}
+          </div>
+        </>
+      )}
       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <div id={status} role="status" aria-atomic="true" className="min-w-0 flex-1 basis-48 text-sm wrap-anywhere">
           {match?.account ? (
@@ -558,6 +541,7 @@ function Responsibilities({
         </ContentSectionTitle>
       </ContentSectionHeader>
       <ContentSectionBody className="space-y-4">
+        <WindowControls navigation={navigation} cursor={page.next} field="operatorsCursor" cursors={cursors} />
         {page.items.length ? (
           <ul className="divide-y px-1">
             {page.items.map((item, index) => (
@@ -596,7 +580,9 @@ function Responsibilities({
             {page.next ? m.settings_managed_no_responsibilities_page() : m.managed_no_responsibilities()}
           </p>
         )}
-        <WindowControls navigation={navigation} cursor={page.next} field="operatorsCursor" cursors={cursors} />
+        {page.items.length > 4 && (
+          <WindowControls footer navigation={navigation} cursor={page.next} field="operatorsCursor" cursors={cursors} />
+        )}
       </ContentSectionBody>
     </ContentSection>
   );
@@ -667,8 +653,10 @@ export function ManagedAccountsPage({
               href={managementHref(account, cursors)}
               data-content-item-link="management"
               onClick={(event) => navigation?.follow?.(event, { section: 'personal' })}
-              className={cn(linkClass, 'min-w-0 flex-col items-start text-foreground no-underline hover:underline')}
-              aria-label={`${name(account)} · ${personalAction}`}
+              className={cn(
+                linkClass,
+                'min-w-0 flex-col items-start rounded-md text-foreground no-underline hover:bg-muted',
+              )}
             >
               <span className="text-lg font-semibold @4xl:text-xl">{name(account)}</span>
               <DetailAction label={personalAction} />
@@ -733,6 +721,12 @@ export function ManagedAccountsPage({
               )}
             </ContentSectionHeader>
             <ContentSectionBody className="space-y-4">
+              <WindowControls
+                navigation={navigation}
+                cursor={page.value.organizations.next}
+                field="organizationsCursor"
+                cursors={cursors}
+              />
               {page.value.organizations.items.some(({ navigation }) => navigation?.state !== 'admitted') && (
                 <p className="max-w-prose text-sm text-muted-foreground">{m.managed_membership_text()}</p>
               )}
@@ -759,12 +753,15 @@ export function ManagedAccountsPage({
                   {page.value.organizations.next ? m.managed_no_current_page() : m.managed_no_organizations()}
                 </p>
               )}
-              <WindowControls
-                navigation={navigation}
-                cursor={page.value.organizations.next}
-                field="organizationsCursor"
-                cursors={cursors}
-              />
+              {page.value.organizations.items.length > 4 && (
+                <WindowControls
+                  footer
+                  navigation={navigation}
+                  cursor={page.value.organizations.next}
+                  field="organizationsCursor"
+                  cursors={cursors}
+                />
+              )}
             </ContentSectionBody>
           </ContentSection>
           <Responsibilities directory page={page.value.responsibilities} cursors={cursors} navigation={navigation} />
@@ -1067,12 +1064,21 @@ function OrganizationManagement({
             )}
             {members.state !== 'denied' && (
               <>
+                <WindowControls navigation={navigation} cursor={members.next} field="membersCursor" cursors={cursors} />
                 <OrganizationRoster
                   key={JSON.stringify([account.id, cursors.membersCursor])}
                   items={members.items}
                   viewerId={viewerId}
                 />
-                <WindowControls navigation={navigation} cursor={members.next} field="membersCursor" cursors={cursors} />
+                {members.items.length > 4 && (
+                  <WindowControls
+                    footer
+                    navigation={navigation}
+                    cursor={members.next}
+                    field="membersCursor"
+                    cursors={cursors}
+                  />
+                )}
               </>
             )}
           </ContentSectionBody>

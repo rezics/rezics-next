@@ -4,7 +4,13 @@ import { useLayoutEffect, useReducer, useRef, useSyncExternalStore, type MouseEv
 import { browserObservation } from '../../session';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { Cursors, Detail, Inventory, Page } from './data';
-import { directoryOrigin, followManagementLink, restoreDirectoryRow, type DirectoryRow } from './directory-return';
+import {
+  directoryOrigin,
+  returningPages,
+  followManagementLink,
+  restoreDirectoryRow,
+  type DirectoryRow,
+} from './directory-return';
 import { ManagementWindow, type Feed, type Movement } from './window';
 
 export type WindowRead<T> = { page: Page<T>; reader: number | null; scope: string };
@@ -37,7 +43,7 @@ export async function readManagementWindow<T>(
 export type WindowNavigation = {
   directory?: RefObject<HTMLDivElement | null>;
   follow?: (event: MouseEvent<HTMLElement>, row?: DirectoryRow) => void;
-  previous: (field: Feed) => { cursor: string | undefined } | undefined;
+  trail: ManagementWindow['trail'];
   move: (event: MouseEvent<HTMLAnchorElement>, field: Feed, cursor: string | undefined, movement: Movement) => void;
 };
 
@@ -93,13 +99,14 @@ export function useManagementWindow<T extends Inventory | Detail>({
     const staleAddress =
       previous && previous.pathname !== pathname && (previous.seen.has(read) || previous.blocked.has(read));
     retire();
+    const origin = directoryOrigin(router, snapshot);
     owner.current = {
       key,
       pathname,
       seen: new WeakSet(),
       blocked: new WeakSet(staleAddress ? [read] : []),
-      history: new ManagementWindow(cursors),
-      origin: directoryOrigin(router, snapshot),
+      history: new ManagementWindow(cursors, target === 'inventory' ? returningPages(origin, cursors) : undefined),
+      origin,
       initial: new WeakSet([read]),
       hydrated,
       attached: false,
@@ -157,12 +164,16 @@ export function useManagementWindow<T extends Inventory | Detail>({
       const focus = visit.handoff;
       if (focus && admitted(focus.field)) {
         const region = document.querySelector<HTMLElement>(`[data-management-feed="${focus.field}"]`);
-        const owns =
-          document.activeElement === focus.control ||
-          (!focus.control.isConnected && document.activeElement === document.body);
+        const owns = document.activeElement === focus.control || document.activeElement === document.body;
         focus.cancel();
         visit.handoff = undefined;
-        if (owns) region?.focus();
+        if (owns && region) {
+          region.focus({ preventScroll: true });
+          // The new page can move the finder into the shell during layout.
+          region.ownerDocument.defaultView?.requestAnimationFrame(() => {
+            if (current() && document.activeElement === region) region.scrollIntoView?.({ block: 'start' });
+          });
+        }
       }
       render();
     }
@@ -196,9 +207,19 @@ export function useManagementWindow<T extends Inventory | Detail>({
         event.preventDefault();
         return;
       }
-      followManagementLink(router, snapshot, event, visit.origin, row);
+      followManagementLink(
+        router,
+        snapshot,
+        event,
+        visit.origin,
+        {
+          organizationsCursor: visit.history.trail('organizationsCursor').page,
+          operatorsCursor: visit.history.trail('operatorsCursor').page,
+        },
+        row,
+      );
     },
-    previous: (field) => visit.history.previous(field),
+    trail: (field) => (admitted(field) ? visit.history.trail(field) : { page: null, prior: [] }),
     move: (event, field, cursor, movement) => {
       if (!visit.attached || !current()) {
         event.preventDefault();
@@ -206,7 +227,7 @@ export function useManagementWindow<T extends Inventory | Detail>({
       }
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      if (event.detail === 0 && document.activeElement === event.currentTarget) handoff(event.currentTarget, field);
+      if (event.detail > 0 || document.activeElement === event.currentTarget) handoff(event.currentTarget, field);
       else {
         visit.handoff?.cancel();
         visit.handoff = undefined;

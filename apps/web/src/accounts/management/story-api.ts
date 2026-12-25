@@ -48,6 +48,35 @@ const unnamedGroups = Array.from({ length: 5 }, (_, index) => ({
   ...handlelessGroup,
   id: handlelessGroup.id.slice(0, -1) + (5 + index),
 }));
+const longName =
+  'The International Association for Carefully Maintained Independent Bibliographic Archives and Editorial Collections';
+const societies = [
+  'Paper Lantern Press',
+  'The Map Room',
+  'River County Archives',
+  'Letters from Home',
+  'Four Bridges',
+  'East Pier Writers',
+  'The Traveling Shelf',
+  'Grand Central Library',
+  'Small Hours',
+  'The Linocut Society',
+  'Low Tide Journal',
+  'The Quiet Museum',
+  'Second Editions',
+  'Museum of Rain',
+  'Market Street Books',
+  'Harbor Histories',
+  'The Bookmobile',
+  'Seven Springs',
+  'Little Tide Press',
+].map((displayName, index) => ({
+  ...organization,
+  id: '01a1a000-0000-7000-8000-000000000' + (200 + index),
+  displayName,
+  handle: displayName.toLowerCase().replaceAll(' ', '-'),
+}));
+const directoryGroups = [{ ...organization, displayName: longName }, ...societies, readingGroup];
 const admitted = { state: 'admitted' as const };
 function operated(account: typeof automation, operator: typeof human | typeof organization, reservationId: string) {
   return {
@@ -62,6 +91,7 @@ const concealed = { state: 'concealed' as const };
 type Mode =
   | 'populated'
   | 'unnamed'
+  | 'locate'
   | 'loading'
   | 'paged'
   | 'transfer'
@@ -101,8 +131,37 @@ export function inventoryExample(): Inventory {
     },
   };
 }
+const translations = {
+  ...organization,
+  id: '01a1a000-0000-7000-8000-000000000109',
+  displayName: 'Bibliothèque des traductions indépendantes · 国際翻訳読書会',
+  handle: null,
+};
+function loadedDirectory() {
+  const inventory = inventoryExample();
+  inventory.organizations.items.push(
+    { account: readingGroup, role: 'member', navigation: { state: 'unavailable' } },
+    {
+      account: translations,
+      role: 'owner',
+      navigation: { state: 'admitted' },
+    },
+  );
+  inventory.organizations.items.push({ account: handlelessGroup, role: 'owner', navigation: { state: 'admitted' } });
+  inventory.responsibilities.items.push({
+    account: archive,
+    accountId: archive.id,
+    reservationId: '01a1a000-0000-7000-8000-000000000110',
+    state: 'reconciling',
+    navigation: { state: 'unavailable' },
+  });
+  return inventory;
+}
+
 export function detailExample(accountId: string): Detail {
-  const group = [organization, readingGroup, ...unnamedGroups].find((group) => group.id === accountId);
+  const group = [organization, readingGroup, translations, ...unnamedGroups, ...societies].find(
+    (group) => group.id === accountId,
+  );
   const hold = [indexerHold, archiveHold, publisherHold].find((item) => item.responsibility.accountId === accountId);
   const isOrganization = !!group;
   const self = accountId === human.id;
@@ -142,7 +201,7 @@ export const routes: FakeRoute[] = [
       if (mode === 'loading') return new Promise(() => {});
       const error = refusal();
       if (error) return error;
-      const value = inventoryExample();
+      const value = mode === 'locate' ? loadedDirectory() : inventoryExample();
       if (mode === 'unnamed') {
         value.organizations.items = unnamedGroups.map((account) => ({ account, role: 'owner', navigation: admitted }));
         value.responsibilities.items = [];
@@ -176,18 +235,15 @@ export const routes: FakeRoute[] = [
         } else value.responsibilities.next = 'operators-2';
       }
       if (mode === 'long') {
-        value.organizations.items = [
-          {
-            account: {
-              ...organization,
-              displayName:
-                'The International Association for Carefully Maintained Independent Bibliographic Archives and Editorial Collections',
-            },
-            role: 'owner',
-            navigation: admitted,
-          },
-        ];
-        value.organizations.next = 'illustrative-organization-continuation';
+        const after = new URL(request.url).searchParams.get('organizationsCursor');
+        const start = after ? directoryGroups.findIndex(({ handle }) => handle === after) + 1 : 0;
+        const rows = directoryGroups.slice(start, start + 5);
+        value.organizations.items = rows.map((account) => ({
+          account,
+          role: account.id === readingGroup.id ? 'member' : 'owner',
+          navigation: admitted,
+        }));
+        value.organizations.next = start + rows.length < directoryGroups.length ? rows.at(-1)!.handle : null;
       }
       return { status: 200, ...value };
     },
@@ -207,13 +263,8 @@ export const routes: FakeRoute[] = [
       if (mode === 'handleless') {
         value.account = { ...value.account, handle: null, displayName: null };
       }
-      if (mode === 'long') {
-        value.account = {
-          ...value.account,
-          displayName:
-            'The International Association for Carefully Maintained Independent Bibliographic Archives and Editorial Collections',
-        };
-      }
+      if (mode === 'long' && value.account.id === organization.id)
+        value.account = { ...value.account, displayName: longName };
       if (mode === 'empty') {
         value.members.items = [];
         value.responsibilities = { items: [], next: null };
