@@ -36,7 +36,10 @@ export function useBackupFile(pending: boolean) {
     chooser: (
       <>
         <Field
+          // Android offers camera capture for unrestricted inputs. Some document
+          // providers report the exported JSON as generic binary data.
           type="file"
+          accept=".json,application/json,application/octet-stream"
           label={text.backup}
           name="backup"
           disabled={pending}
