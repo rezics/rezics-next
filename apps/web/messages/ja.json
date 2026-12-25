@@ -5588,6 +5588,7 @@
   "inbox_unread_denied": "ログイン状態または権限では、未読の概要を閲覧できません。",
   "inbox_unread_loading": "未読の概要を読み込んでいます…",
   "inbox_unread_lower_bound": "未読通知が少なくとも {count} 件",
+  "inbox_unread_mismatch": "未読通知の合計がこのページの内容と一致しません。",
   "inbox_unread_none": "未読の通知はありません。",
   "inbox_unread_retry": "未読の概要を再試行",
   "inbox_unread_signed_out": "未読の概要を見るにはサインインしてください。",

@@ -5588,6 +5588,7 @@
   "inbox_unread_denied": "Deine Anmeldung oder deine Berechtigungen erlauben nicht, die Ungelesen-Zusammenfassung zu lesen.",
   "inbox_unread_loading": "Ungelesen-Zusammenfassung wird geladen…",
   "inbox_unread_lower_bound": "Mindestens {count} ungelesene Benachrichtigungen",
+  "inbox_unread_mismatch": "Die Anzahl ungelesener Benachrichtigungen stimmt nicht mit dieser Seite überein.",
   "inbox_unread_none": "Keine ungelesenen Benachrichtigungen.",
   "inbox_unread_retry": "Ungelesen-Zusammenfassung erneut versuchen",
   "inbox_unread_signed_out": "Melde dich an, um deine Ungelesen-Zusammenfassung zu sehen.",

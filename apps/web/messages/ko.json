@@ -5588,6 +5588,7 @@
   "inbox_unread_denied": "로그인 상태 또는 권한으로는 읽지 않은 알림 요약을 읽을 수 없습니다.",
   "inbox_unread_loading": "읽지 않은 알림 요약을 불러오는 중…",
   "inbox_unread_lower_bound": "읽지 않은 알림이 적어도 {count}개",
+  "inbox_unread_mismatch": "읽지 않은 알림 수가 이 페이지와 일치하지 않습니다.",
   "inbox_unread_none": "읽지 않은 알림이 없습니다.",
   "inbox_unread_retry": "읽지 않은 알림 요약 다시 시도",
   "inbox_unread_signed_out": "읽지 않은 알림 요약을 보려면 로그인하세요.",
