@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
-  createRootRoute,
+  createRootRouteWithContext,
   createRoute,
   createRouter,
   Outlet,
@@ -14,6 +14,7 @@ import { createNativeEditionCreateApi } from '../../../content-editions/edition-
 import { editionDocumentDigest } from '../../../content-editions/edition-model';
 import { EditionPublication } from '../../../content-editions/edition-create-view';
 import { EditionCreateRoute } from '../../../content-editions/edition-create-route';
+import { requireSignedIn } from '../../../session/guard';
 import { AppShell } from '../../../shell/shell';
 import { deLocalizeUrl, localizeUrl } from '../../../paraglide/runtime.js';
 import { setStoryRequestContext } from '../../../../.storybook/react-start';
@@ -253,7 +254,7 @@ function PublicationRouteExample({ fixture }: { fixture: Awaited<ReturnType<type
   setStoryRequestContext({ visitor: 'Signed In', url: entry });
   const { router, queryClient } = useMemo(() => {
     const queryClient = new QueryClient();
-    const root = createRootRoute({
+    const root = createRootRouteWithContext<{ queryClient: QueryClient; credentialMode: 'session' }>()({
       component: () => (
         <AppShell>
           <Outlet />
@@ -263,6 +264,7 @@ function PublicationRouteExample({ fixture }: { fixture: Awaited<ReturnType<type
     const edition = createRoute({
       getParentRoute: () => root,
       path: '/editions/new',
+      beforeLoad: requireSignedIn,
       validateSearch: editionCreateSearch,
       loader: () => undefined,
       component: () => <EditionCreateRoute api={fixture.api} controller={fixture.controller} />,
