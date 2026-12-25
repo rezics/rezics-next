@@ -227,6 +227,19 @@ type ChapterBody = {
 };
 const generatedChapters = new Map<string, Promise<ChapterBody>>();
 
+// Original Chinese reading samples, not transcriptions of the indexed edition.
+// Keep the same passage for a given placement across interface language changes.
+const courtyardScenes = [
+  '風從庭前過，替窗下的人翻了一頁書。她伸手去按，卻有一瓣桃花先落在紙上，恰恰遮住一個「歸」字。',
+  '次日清早，她拿了書往園裡去。昨夜風大，滿地花瓣都濕了。惟獨書裡那一瓣還是乾的，帶著一點墨香。',
+  '廊下有人喚她。回頭看時，只見竹簾微動，一隻燕子貼著簷角飛了出去。石階上擱著一封沒有封口的信。',
+  '信紙上並無一字，迎著日光，才看出一行細細的針腳。她把紙反過來，認出那是母親從前繡過的花樣。',
+  '針線匣在西屋的櫃頂，已經多年沒有人動了。她搬來一張矮凳，剛要去取，身後便有人替她扶住了凳子。',
+  '「那年繡到這裡，天便黑了。」老人指著半枝桃花說。她等著聽下文，老人卻叫她先去把窗子推開。',
+  '窗外那株桃樹，從這裡看去，枝條正好接上繡片缺了的半邊。兩個人一時都笑了，誰也沒說話。',
+  '到了掌燈時分，她把信和繡片一同夾進書裡。合上書以前，又將那一瓣桃花往旁邊挪了挪。',
+];
+
 // Short excerpts follow the eight repeating chapter titles of After the Last Tram.
 const tramExcerpts = [
   'The last tram was heading north. Nao checked the map again. Until tonight every line had ended at the river.',
@@ -259,7 +272,7 @@ function chapterBody(series: Catalogue['series'], number: number): Promise<Chapt
     }
     const text =
       series.kind === 'classic'
-        ? `Reading sample for chapter ${number}. In the courtyard, a breeze turned the pages of an open book. A petal settled between the leaves and kept the reader’s place.`
+        ? `試讀示例｜${courtyardScenes[(number - 1) % courtyardScenes.length]}`
         : series.kind === 'tide'
           ? tideChapters[number - 1]![1]
           : tramExcerpts[(number - 1) % tramExcerpts.length]!;

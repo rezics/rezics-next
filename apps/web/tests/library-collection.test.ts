@@ -473,7 +473,7 @@ test(
             expect(await page.getByText('Secret note').count()).toBe(0);
             if (!cookie) return;
             await page.goto(`${origin}/en/collections/${night.id}`);
-            await page.getByRole('button', { name: 'Follow', exact: true }).waitFor();
+            await page.getByRole('button', { name: 'Follow · Private', exact: true }).waitFor();
             expect(await page.getByRole('button', { name: 'Edit', exact: true }).count()).toBe(0);
             await page.getByRole('button', { name: 'More actions' }).click();
             await page.getByRole('menu').waitFor();

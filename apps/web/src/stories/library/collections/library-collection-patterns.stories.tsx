@@ -93,7 +93,7 @@ export const FollowingEnabled: Story = {
   play: async ({ canvasElement }) => {
     const view = await collectionReady(canvasElement);
     const follow = await view.findByRole('button', {
-      name: m.library_follow(),
+      name: `${m.library_follow()} · ${m.library_visibility_private()}`,
     });
     await userEvent.click(follow);
     await view.findByText(m.library_following(), { exact: true });

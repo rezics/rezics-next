@@ -68,7 +68,10 @@ async function visit(
 
 async function selectedRequests(since: number) {
   await stack.syncKernelRequests();
-  return stack.kernelRequests().slice(since).filter((request) => !request.fixtureRequest);
+  return stack
+    .kernelRequests()
+    .slice(since)
+    .filter((request) => !request.fixtureRequest);
 }
 
 function targetRead(request: NativeKernelRequest, ids: readonly string[]): boolean {
@@ -199,7 +202,12 @@ describe('native private Following destination', () => {
     const collection = await visit(alice, `/en/collections/${encodeURIComponent(fixture.collection.id)}`);
     expect(collection.response?.status()).toBe(200);
     const control = collection.page.locator('[data-slot="follow-control"]');
-    await control.getByRole('button', { name: m.library_follow({}, en), exact: true }).click();
+    await control
+      .getByRole('button', {
+        name: `${m.library_follow({}, en)} · ${m.library_visibility_private({}, en)}`,
+        exact: true,
+      })
+      .click();
     await control.getByRole('button', { name: m.library_following({}, en), exact: true }).waitFor({ state: 'visible' });
     expect(await waitForNativeFollow(fixture.collection.id, 'following')).toMatchObject({
       targetType: 'collection',
@@ -343,9 +351,9 @@ describe('native private Following destination', () => {
     expect(await restricted?.headerValue('location')).toBe('/auth/sign-in?return_to=%2Fen%2Flibrary%2Ffollowing');
     expect(await restricted?.headerValue('cache-control')).toBe('private, no-store');
     const anonymousReads = await selectedRequests(anonymousStart);
-    expect(
-      anonymousReads.some(({ url }) => new URL(url, stack.kernelOrigin).pathname.startsWith('/v1/follows')),
-    ).toBe(false);
+    expect(anonymousReads.some(({ url }) => new URL(url, stack.kernelOrigin).pathname.startsWith('/v1/follows'))).toBe(
+      false,
+    );
     expect(anonymousList.response?.status()).toBe(200);
     const anonymousFollowingBody = await anonymousList.page.locator('body').innerText();
     expect(noFollowerTotal(anonymousFollowingBody)).toBe(true);
