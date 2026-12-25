@@ -1,40 +1,18 @@
+import type { CollectionMembership, CollectionTarget, ResourceSummary } from '@rezics/operations/resource';
 import type { KernelClient } from './index.ts';
 
 export type FavoriteSort = 'manual' | 'newest' | 'oldest';
-export type FavoritePageKey = {
-  resourceKind: 'subject' | 'zone' | 'realm' | 'collection' | 'conversation';
-  resourceId: string;
-};
-export type FavoriteEntry = SavedCopy & {
-  note: string | null;
-  createdAt: string;
+type Audience = 'private' | 'public';
+export type FavoriteEntry = CollectionMembership & {
+  resource: ResourceSummary | null;
+  audience: Audience;
   updatedAt: string;
-  target:
-    | {
-        threadId: string;
-        postId: string | null;
-        title: string | null;
-        post?: { authorId: string; createdAt: string; isReply: boolean };
-      }
-    | (FavoritePageKey & { title: string | null })
-    | null;
 };
-type Destination = { collectionId?: string };
-export type FavoritePage = Destination & { entries: FavoriteEntry[]; nextCursor: string | null };
-type SavedCopy = { id: string; audience: 'private' | 'public' };
-export type FavoriteStates = Destination & {
-  copies?: {
-    selected: SavedCopy | null;
-    entries: (SavedCopy & {
-      destination: { kind: 'favorites' } | { kind: 'collection'; id: string; title: string } | null;
-    })[];
-    next: string | null;
-  };
-  resource?: FavoritePageKey & { favoriteId: string | null };
+export type FavoritePage = { collectionId: string; entries: FavoriteEntry[]; nextCursor: string | null };
+export type FavoriteStates = {
   available: boolean;
-  threadId: string | null;
-  threadFavoriteId: string | null;
-  posts: { postId: string; favoriteId: string }[];
+  favorite: { id: string; audience: Audience } | null;
+  posts: { postId: string; favoriteId: string; audience: Audience }[];
 };
 
 type Options = { headers: { authorization: string }; fetch: { cache: 'no-store'; signal: AbortSignal } };
@@ -43,24 +21,16 @@ type Result<T> = Promise<{ data: T | null; error?: unknown; status: number }>;
 type FavoriteId = { id: string };
 
 type ContentFavoritesClient = {
-  get(
-    options: Options & { query: Destination & { sort: FavoriteSort; limit: number; cursor?: string } },
-  ): Result<FavoritePage>;
+  get(options: Options & { query: { sort: FavoriteSort; limit: number; cursor?: string } }): Result<FavoritePage>;
   states: {
     get(
       options: Options & {
-        query: Destination & { copies?: string } & ({ threadId: string; postIds?: string } | FavoritePageKey);
+        query: CollectionTarget & { postIds?: string };
       },
     ): Result<FavoriteStates>;
   };
   target: {
-    put(
-      body: Destination & { audience?: 'public' | 'private' } & (
-          | { threadId: string; postId?: string }
-          | FavoritePageKey
-        ),
-      options: WriteOptions,
-    ): Result<FavoriteId>;
+    put(body: { target: CollectionTarget }, options: WriteOptions): Result<FavoriteId>;
   };
   (input: FavoriteId): {
     patch(

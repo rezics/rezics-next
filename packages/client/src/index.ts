@@ -108,7 +108,6 @@ export {
 export {
   contentFavorites,
   type FavoriteEntry,
-  type FavoritePageKey,
   type FavoritePage,
   type FavoriteSort,
   type FavoriteStates,

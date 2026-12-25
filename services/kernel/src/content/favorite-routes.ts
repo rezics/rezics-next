@@ -1,6 +1,7 @@
 import { withHeaders } from '@elysia/openapi';
 import { IDEMPOTENCY_HEADER, SESSION_HEADER } from '@rezics/operations/protocol';
 import { t } from 'elysia';
+import { collectionTargetSchema, resourceSummarySchema } from '../resource/schemas.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
@@ -26,105 +27,7 @@ const idResult = t.Object({ id }, closed);
 const cursor = t.String({ minLength: 1, maxLength: 4096 });
 const date = t.String({ format: 'date-time' });
 const note = t.Union([t.String({ maxLength: FAVORITE_NOTE_LIMIT }), t.Null()]);
-const resourceKind = t.Union([
-  t.Literal('subject'),
-  t.Literal('realm'),
-  t.Literal('zone'),
-  t.Literal('collection'),
-  t.Literal('conversation'),
-]);
-const resource = { resourceKind, resourceId: id };
-const destination = { collectionId: t.Optional(id) };
 const audience = t.Union([t.Literal('public'), t.Literal('private')]);
-const saveFields = { ...destination, audience: t.Optional(audience) };
-const target = t.Union([
-  t.Object({ threadId: id, postId: t.Optional(id), ...saveFields }, closed),
-  t.Object({ ...resource, ...saveFields }, closed),
-]);
-const discussionLink = {
-  threadId: id,
-  postId: t.Union([id, t.Null()]),
-  title: t.Union([t.String({ maxLength: 512 }), t.Null()]),
-};
-const pageLink = t.Object({ ...resource, title: t.Union([t.String(), t.Null()]) }, closed);
-const publicTarget = t.Union([t.Object(discussionLink, closed), pageLink, t.Null()]);
-const savedTarget = t.Union([
-  t.Object(
-    {
-      ...discussionLink,
-      post: t.Optional(t.Object({ authorId: id, createdAt: date, isReply: t.Boolean() }, closed)),
-    },
-    closed,
-  ),
-  pageLink,
-  t.Null(),
-]);
-const publicRecords = t.Object(
-  {
-    entries: t.Array(t.Object({ target: publicTarget }, closed), { maxItems: FAVORITE_PAGE_LIMIT }),
-    next: t.Union([cursor, t.Null()]),
-  },
-  closed,
-);
-const recordDestination = t.Union([
-  t.Object({ kind: t.Literal('favorites') }, closed),
-  t.Object({ kind: t.Literal('collection'), id, title: t.String() }, closed),
-  t.Null(),
-]);
-const records = t.Object(
-  {
-    entries: t.Array(
-      t.Object({ id, audience, savedAt: date, target: savedTarget, destination: recordDestination }, closed),
-      {
-        maxItems: FAVORITE_PAGE_LIMIT,
-      },
-    ),
-    next: t.Union([cursor, t.Null()]),
-  },
-  closed,
-);
-const entry = t.Object(
-  {
-    id,
-    audience,
-    note,
-    createdAt: date,
-    updatedAt: date,
-    target: savedTarget,
-  },
-  closed,
-);
-const page = t.Object(
-  {
-    ...destination,
-    entries: t.Array(entry, { maxItems: FAVORITE_PAGE_LIMIT }),
-    nextCursor: t.Union([cursor, t.Null()]),
-  },
-  closed,
-);
-const states = t.Object(
-  {
-    ...destination,
-    available: t.Boolean(),
-    copies: t.Optional(
-      t.Object(
-        {
-          selected: t.Union([t.Object({ id, audience }, closed), t.Null()]),
-          entries: t.Array(t.Object({ id, audience, destination: recordDestination }, closed), {
-            maxItems: FAVORITE_PAGE_LIMIT,
-          }),
-          next: t.Union([cursor, t.Null()]),
-        },
-        closed,
-      ),
-    ),
-    resource: t.Optional(t.Object({ ...resource, favoriteId: t.Union([id, t.Null()]) }, closed)),
-    threadId: t.Union([id, t.Null()]),
-    threadFavoriteId: t.Union([id, t.Null()]),
-    posts: t.Array(t.Object({ postId: id, favoriteId: id }, closed), { maxItems: FAVORITE_POST_STATE_LIMIT }),
-  },
-  closed,
-);
 const headers = t.Object({ [IDEMPOTENCY_HEADER]: t.String() });
 const sessionHeaders = { [SESSION_HEADER]: t.String() };
 const readFailures = {
@@ -162,13 +65,65 @@ function detail(operationId: string, write = false, body = false) {
 }
 
 export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies) {
+  const resource = collectionTargetSchema();
+  const summary = resourceSummarySchema();
+  const target = t.Object({ target: resource }, closed);
+  const nullableSummary = t.Union([summary, t.Null()]);
+  const publicRecords = t.Object(
+    {
+      entries: t.Array(t.Object({ target: t.Omit(summary, ['post'], closed) }, closed), {
+        maxItems: FAVORITE_PAGE_LIMIT,
+      }),
+      next: t.Union([cursor, t.Null()]),
+    },
+    closed,
+  );
+  const records = t.Object(
+    {
+      entries: t.Array(t.Object({ id, audience, savedAt: date, target: nullableSummary }, closed), {
+        maxItems: FAVORITE_PAGE_LIMIT,
+      }),
+      next: t.Union([cursor, t.Null()]),
+    },
+    closed,
+  );
+  const entry = t.Object(
+    {
+      id,
+      audience,
+      note,
+      addedAt: date,
+      updatedAt: date,
+      target: t.Union([resource, t.Null()]),
+      subjectId: t.Union([id, t.Null()]),
+      resource: nullableSummary,
+    },
+    closed,
+  );
+  const page = t.Object(
+    {
+      collectionId: id,
+      entries: t.Array(entry, { maxItems: FAVORITE_PAGE_LIMIT }),
+      nextCursor: t.Union([cursor, t.Null()]),
+    },
+    closed,
+  );
+  const states = t.Object(
+    {
+      available: t.Boolean(),
+      favorite: t.Union([t.Object({ id, audience }, closed), t.Null()]),
+      posts: t.Array(t.Object({ postId: id, favoriteId: id, audience }, closed), {
+        maxItems: FAVORITE_POST_STATE_LIMIT,
+      }),
+    },
+    closed,
+  );
   return app
     .get(
       FAVORITES_PATH,
       {
         query: t.Object(
           {
-            ...destination,
             sort: t.Optional(t.Union([t.Literal('manual'), t.Literal('newest'), t.Literal('oldest')])),
             limit: t.Optional(t.Numeric({ minimum: 1, maximum: FAVORITE_PAGE_LIMIT, multipleOf: 1 })),
             cursor: t.Optional(cursor),
@@ -220,11 +175,7 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
       {
         query: t.Object(
           {
-            ...destination,
-            threadId: t.Optional(id),
-            resourceKind: t.Optional(resourceKind),
-            resourceId: t.Optional(id),
-            copies: t.Optional(cursor),
+            ...resource.properties,
             postIds: t.Optional(t.String({ minLength: 36, maxLength: FAVORITE_POST_STATE_LIMIT * 37 - 1 })),
           },
           closed,
@@ -253,12 +204,7 @@ export function favoriteRoutes(app: DefinitionRoutes, deps: FavoriteDependencies
             actor,
             {
               kind: 'save',
-              audience: body.audience ?? 'private',
-              ...(body.collectionId ? { collectionId: body.collectionId } : {}),
-              target:
-                'threadId' in body
-                  ? { threadId: body.threadId, postId: body.postId ?? null }
-                  : { resourceId: body.resourceId, resourceKind: body.resourceKind },
+              target: { family: body.target.family, id: body.target.id },
             },
             { idempotencyKey: idempotencyKeyOf(headers[IDEMPOTENCY_HEADER]), deadline: job.deadline },
           ),

@@ -43,9 +43,7 @@ export type PreferenceShelfSortDirection = (typeof PREFERENCE_SHELF_SORT_DIRECTI
 export type PreferenceShelfGridSize = (typeof PREFERENCE_SHELF_GRID_SIZES)[number];
 export type PreferenceShelfColumn = (typeof PREFERENCE_SHELF_TABLE_COLUMNS)[number];
 export type PreferenceShelfStored = {
-  recordAudiences?: Partial<
-    Record<'state' | 'rating' | 'like' | 'follow' | 'favorite' | 'collection', 'public' | 'private'>
-  >;
+  recordAudiences?: Partial<Record<'state' | 'rating' | 'like' | 'follow' | 'collection', 'public' | 'private'>>;
   layouts?: Partial<Record<string, PreferenceShelfLayout>>;
   sorts?: Partial<
     Record<PreferenceShelfTab, { field: PreferenceShelfSortField; direction: PreferenceShelfSortDirection }>
@@ -159,7 +157,7 @@ function storedShelf(value: unknown): PreferenceShelfStored | undefined {
   if (value.recordAudiences !== undefined) {
     if (
       !isRecord(value.recordAudiences) ||
-      !onlyKeys(value.recordAudiences, ['state', 'rating', 'like', 'follow', 'favorite', 'collection']) ||
+      !onlyKeys(value.recordAudiences, ['state', 'rating', 'like', 'follow', 'collection']) ||
       Object.values(value.recordAudiences).some((a) => a !== 'private' && a !== 'public')
     )
       return undefined;

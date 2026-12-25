@@ -13,7 +13,7 @@ import { ProblemError } from '../../http/problem-error.ts';
 import type { Access, Actor } from '../../request/access.ts';
 import { deadlineFor } from '../../request/deadline.ts';
 import { routeOf } from '../../route/route.ts';
-import { builtinCollectionId, type BuiltinCollectionKey } from '../builtin-identity.ts';
+import { builtinCollectionId, type DynamicBuiltinCollectionKey } from '../builtin-identity.ts';
 import { readBuiltinStateReference } from '../builtin-reference-store.ts';
 import {
   isOwnerEverythingEmpty,
@@ -34,7 +34,7 @@ export type BuiltinCollectionView = {
   curatorAccountId: string;
   membershipKind: 'dynamic';
   builtinKind: 'everything' | 'state' | 'liked';
-  builtin: BuiltinCollectionKey;
+  builtin: DynamicBuiltinCollectionKey;
   builtinLabels?: Readonly<Record<string, string>>;
   visibility: 'private' | 'public' | 'unlisted';
   title: string | null;
@@ -47,7 +47,7 @@ export type BuiltinCollectionView = {
 };
 export type DynamicMemberView = { kind: 'dynamic'; subjectId: string };
 
-function descriptor(accountId: string, key: BuiltinCollectionKey): BuiltinCollectionView {
+function descriptor(accountId: string, key: DynamicBuiltinCollectionKey): BuiltinCollectionView {
   return {
     id: builtinCollectionId(accountId, key),
     curatorAccountId: accountId,
@@ -122,7 +122,7 @@ export function createNativeBuiltinRuntime(
       const ownEverything = builtinCollectionId(owner.accountId, {
         kind: 'everything',
       });
-      let key: BuiltinCollectionKey;
+      let key: DynamicBuiltinCollectionKey;
       if (id === ownEverything) key = { kind: 'everything' };
       else if (id === builtinCollectionId(owner.accountId, { kind: 'liked' })) key = { kind: 'liked' };
       else {
@@ -155,7 +155,7 @@ export function createNativeBuiltinRuntime(
     }, deadline);
   }
 
-  async function storedDescriptor(client: Client, accountId: string, key: BuiltinCollectionKey) {
+  async function storedDescriptor(client: Client, accountId: string, key: DynamicBuiltinCollectionKey) {
     const stored = (
       await client.query<{
         kind: string | null;
@@ -191,7 +191,7 @@ export function createNativeBuiltinRuntime(
   async function present(
     client: Client,
     accountId: string,
-    key: BuiltinCollectionKey,
+    key: DynamicBuiltinCollectionKey,
     stored: Awaited<ReturnType<typeof storedDescriptor>>,
   ): Promise<BuiltinCollectionView> {
     const value = descriptor(accountId, key);
@@ -235,7 +235,7 @@ export function createNativeBuiltinRuntime(
           throw new ProblemError('semantic_not_ready');
       }
       // Always logical, even when no profile or native personal fact exists.
-      const keys: BuiltinCollectionKey[] = [{ kind: 'everything' }, { kind: 'liked' }];
+      const keys: DynamicBuiltinCollectionKey[] = [{ kind: 'everything' }, { kind: 'liked' }];
       // One indexed successor per descriptor skips all same-identity pins, including old release fanout.
       const states = await client.query<{
         profileId: string;
@@ -363,7 +363,11 @@ export function createNativeBuiltinRuntime(
       return head?.generation ?? 'absent';
     }, deadline);
   }
-  async function resolve(actor: Actor, key: Exclude<BuiltinCollectionKey, { kind: 'liked' }>, deadline?: number) {
+  async function resolve(
+    actor: Actor,
+    key: Exclude<DynamicBuiltinCollectionKey, { kind: 'liked' }>,
+    deadline?: number,
+  ) {
     if (actor.kind !== 'account') return null;
     return read(actor, builtinCollectionId(actor.accountId, key), 'collection:read', deadline);
   }

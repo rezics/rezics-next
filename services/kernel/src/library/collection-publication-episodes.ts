@@ -22,7 +22,7 @@ import type { Access, Actor } from '../request/access.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { requireLibraryDomain } from './domain-binding.ts';
 import { collectionMutationApplication } from './collection-mutation.ts';
-import type { BuiltinCollectionKey } from './builtin-identity.ts';
+import type { DynamicBuiltinCollectionKey } from './builtin-identity.ts';
 import { readCollection } from './collection-store.ts';
 import type { Collection } from './collection-model.ts';
 import { readSavedCollectionRule, type SavedCollectionRule } from './collection-rules.ts';
@@ -359,7 +359,7 @@ export async function readCollectionPublicationRule(
 
 export type CollectionPublicationMeaning = Readonly<{
   rule: SavedCollectionRule;
-  key: Exclude<BuiltinCollectionKey, { kind: 'liked' }> | null;
+  key: Exclude<DynamicBuiltinCollectionKey, { kind: 'liked' }> | null;
 }>;
 export async function readCollectionPublicationMeaning(
   client: Client,

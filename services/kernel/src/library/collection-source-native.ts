@@ -146,7 +146,7 @@ export type NativeLogicalBuiltinBinding = Readonly<{
   route: number;
   collectionId: string;
   accountId: string;
-  key: BuiltinCollectionKey;
+  key: DynamicBuiltinCollectionKey;
   sourceVersion: string;
   sourceFence: string | null;
   ownerIndexReady: boolean;
@@ -231,7 +231,7 @@ import outputHead from './collection-source-output-head.sql';
 import outputPage from './collection-source-output-page.sql';
 import outputProbe from './collection-source-output-probe.sql';
 import logicalBindingQuery from './collection-source-native-logical-binding.sql';
-import { builtinCollectionId, type BuiltinCollectionKey } from './builtin-identity.ts';
+import { builtinCollectionId, type DynamicBuiltinCollectionKey } from './builtin-identity.ts';
 
 export type { NativeCollectionOrdinalPageBound } from './contract/index.ts';
 import type { NativeCollectionOrdinalPageBound } from './contract/index.ts';
@@ -914,7 +914,7 @@ export function readNativeLogicalBuiltinBinding(
     )
       return { binding: null };
 
-    let key: BuiltinCollectionKey | null = null;
+    let key: DynamicBuiltinCollectionKey | null = null;
     if (input.collectionId === builtinCollectionId(actor.accountId, { kind: 'everything' }))
       key = { kind: 'everything' };
     else if (input.collectionId === builtinCollectionId(actor.accountId, { kind: 'liked' })) key = { kind: 'liked' };

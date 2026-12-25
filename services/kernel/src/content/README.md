@@ -2127,7 +2127,7 @@ current vote through the existing own-vote GET. An absent, cleared or unavailabl
 
 ## Private favorites
 
-[Private Content favorites](private-favorites.md) owns private save and return for ordinary discussions and posts.
+[Favorites](private-favorites.md) is a private built-in Collection. Content owns its unique memberships, personal notes, ordering and explicit sharing of individual saves.
 
 ## Community polls
 

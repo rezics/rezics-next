@@ -8,7 +8,7 @@ import type {
   PrincipalCommandOptions,
 } from '../command/command.ts';
 import type { WorkContext } from '../work/registry.ts';
-import type { BuiltinCollectionKey } from './builtin-identity.ts';
+import type { DynamicBuiltinCollectionKey } from './builtin-identity.ts';
 import type { CollectionRow, CollectionVisibility } from './collection-model.ts';
 import type { CollectionPublicationLocator } from './collection-publication-work-admission.ts';
 import type { SavedCollectionRule } from './collection-rules.ts';
@@ -47,7 +47,7 @@ export type CollectionPublicationRuleRef = Readonly<{
 }> &
   (
     | Readonly<{ kind: 'saved'; revision: SavedCollectionRule['revision'] }>
-    | Readonly<{ kind: 'builtin'; key: Exclude<BuiltinCollectionKey, { kind: 'liked' }> }>
+    | Readonly<{ kind: 'builtin'; key: Exclude<DynamicBuiltinCollectionKey, { kind: 'liked' }> }>
   );
 
 /** Reference to B's actual native allocation. A building generation has no complete receipt. */
