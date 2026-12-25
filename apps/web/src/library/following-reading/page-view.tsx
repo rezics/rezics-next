@@ -11,6 +11,7 @@ export function FollowingPageTools({
   current,
   change,
   shown,
+  hasUnavailable,
   total,
   disabled,
 }: {
@@ -18,10 +19,12 @@ export function FollowingPageTools({
   current: () => boolean;
   change: (next: FollowingPageView) => void;
   shown: number;
+  hasUnavailable: boolean;
   total: number;
   disabled: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const clear = useRef<HTMLButtonElement>(null);
   const callbacks = useRef({ isCurrent: current, change, view });
   callbacks.current = { isCurrent: current, change, view };
   const label = m.following_search_page();
@@ -40,7 +43,7 @@ export function FollowingPageTools({
               query: view.query,
               onSubmit(query: string) {
                 const latest = callbacks.current;
-                if (latest.isCurrent()) latest.change({ ...latest.view, query });
+                if (latest.isCurrent()) latest.change({ ...latest.view, query, unavailableOnly: false });
               },
             },
           },
@@ -48,7 +51,7 @@ export function FollowingPageTools({
   );
   const inHeader = useRegisterHeaderSearchPreset(preset);
   const sortable = total > 1;
-  if (inHeader && !sortable && !view.query && view.order === 'original') return null;
+  if (inHeader && !sortable && !view.unavailableOnly && !view.query && view.order === 'original') return null;
   return (
     <div className={inHeader ? 'contents' : 'min-w-0 basis-full space-y-2 pb-2'}>
       <div className={inHeader ? 'ms-auto min-w-0 max-w-[45%]' : 'flex min-w-0 flex-wrap items-center gap-2'}>
@@ -65,7 +68,7 @@ export function FollowingPageTools({
             placeholder={m.rw_collections_find()}
             disabled={disabled}
             value={view.query}
-            onChange={(event) => change({ ...view, query: event.currentTarget.value })}
+            onChange={(event) => change({ ...view, query: event.currentTarget.value, unavailableOnly: false })}
           />
         )}
         {sortable && (
@@ -82,13 +85,30 @@ export function FollowingPageTools({
           />
         )}
       </div>
-      {view.query || view.order !== 'original' ? (
+      {view.unavailableOnly || view.query || view.order !== 'original' ? (
         <div className="flex min-w-0 basis-full flex-wrap items-center justify-between gap-2 text-sm">
           <p role="status" className="min-w-0 wrap-anywhere text-muted-foreground">
+            {view.unavailableOnly && <span className="me-2 font-medium">{m.library_subject_unavailable()}</span>}
             {inHeader && view.query && <bdi className="me-2 wrap-anywhere font-medium">{view.query}</bdi>}
             {shown ? m.favorites_filter_count({ shown, total }) : m.thread_saved_discussions_no_matches()}
           </p>
+          {view.query && hasUnavailable && (!shown || view.query.trim().startsWith('@')) && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="ui-control-sm"
+              disabled={disabled}
+              onClick={() => {
+                clear.current?.focus();
+                change({ ...view, query: '', unavailableOnly: true });
+              }}
+            >
+              {m.following_show_unavailable()}
+            </Button>
+          )}
           <Button
+            ref={clear}
             type="button"
             size="sm"
             variant="ghost"

@@ -525,7 +525,7 @@ export function createFollowCommands(config: FollowDeps) {
     { cursor, ...page }: FollowSelection & { cursor: FollowPageCursor | null; limit: number },
     deadline = workStepDeadline(),
     admission?: FollowReadAdmission,
-  ): Promise<Follow[]> {
+  ) {
     const account = requireAccount(actor);
     const selectedAt = admission ?? (await admitPrivateFollowRead(pool, account, deadline));
     const route = selectedAt.route;

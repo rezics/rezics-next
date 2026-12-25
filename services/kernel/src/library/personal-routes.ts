@@ -2856,8 +2856,14 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
                 },
               );
               const items =
-                accountKind && query.view === 'FULL'
-                  ? await withFollowAccountTargets(dependencies.pool, response.follows, accountKind, job.deadline)
+                query.view === 'FULL' && shown.some((row) => row.accountKind)
+                  ? await withFollowAccountTargets(
+                      dependencies.pool,
+                      response.follows,
+                      shown,
+                      job.deadline,
+                      targetType === 'subject' && !accountKind,
+                    )
                   : response.follows;
               await admitPrivateFollowRead(dependencies.pool, actor, job.deadline, selectedAt);
               return serializeFollowResponse({ ...response, follows: items });

@@ -15,6 +15,7 @@ import {
   followingStoryZoneTitle,
   libraryFollowingStoryReads,
   setLibraryFollowingStoryAdmission,
+  setFollowingAccountIdentity,
   setLibraryFollowingStoryMode,
   type LibraryFollowingStoryMode,
 } from '../../../kernel/fake/library-following-story';
@@ -230,10 +231,11 @@ export const RealmCategories: Story = {
       const details = await openResourceDetails(panel, m.following_reading_details());
       await expect(details.getByText(targetId)).toBeVisible();
       await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(panel.contains(panel.ownerDocument.activeElement)).toBe(true));
       await userEvent.keyboard('{Escape}');
       await expect(inspect).toHaveFocus();
     }
-    const hidden = canvas.getByText(m.following_reading_identity_unavailable()).closest('li')!;
+    const hidden = canvas.getByText(m.library_subject_unavailable()).closest('li')!;
     await expect(within(hidden).getByText(m.rwcatfollow_category())).toBeVisible();
     await expect(within(hidden).queryByRole('link')).toBeNull();
   },
@@ -273,7 +275,7 @@ export const ZoneUnavailableDestination: Story = {
     await expect(within(row).queryByRole('link')).toBeNull();
     await expect(within(row).getByText(m.following_reading_no_destination())).toBeVisible();
     const hidden = canvasElement.querySelector<HTMLElement>('[data-follow-target$="000085"]')!;
-    await expect(within(hidden).getByText(m.following_reading_identity_unavailable())).toBeVisible();
+    await expect(within(hidden).getByText(m.library_subject_unavailable())).toBeVisible();
     await expect(within(hidden).queryByRole('link')).toBeNull();
     await userEvent.click(
       within(row).getByRole('button', {
@@ -716,5 +718,52 @@ export const Namesakes: Story = {
     );
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(inspect).toHaveFocus());
+  },
+};
+
+export const AccountChanges: Story = {
+  name: 'Following after a handle change or lost access',
+  render: () => FollowingStory('account-changes', '/library/following?kind=actor'),
+};
+
+export const AccountWithdrawn: Story = {
+  ...AccountChanges,
+  name: 'Keep the same follow after a rename, then remove it without a profile',
+  play: async (context) => {
+    const canvas = within(context.canvasElement);
+    const targetId = followsRecording.follows[2]!.targetId;
+    const original = (await canvas.findByText('@minac')).closest('li')!;
+    await expect(original).toHaveAttribute('data-follow-target', targetId);
+    const refresh = canvas.getByRole('button', { name: m.following_reading_refresh() });
+    setFollowingAccountIdentity('renamed');
+    await userEvent.click(refresh);
+    const renamed = (await canvas.findByText('@minareads')).closest('li')!;
+    await expect(renamed).toHaveAttribute('data-follow-target', targetId);
+    await expect(canvas.queryByText('@minac')).toBeNull();
+    await expect(within(renamed).getByRole('link')).toHaveAttribute('href', expect.stringContaining(targetId));
+    setFollowingAccountIdentity('withheld');
+    await userEvent.click(refresh);
+    const reference = '…' + targetId.slice(-6);
+    const hidden = (await canvas.findByText(reference)).closest('li')!;
+    await expect(canvas.queryByText('@minareads')).toBeNull();
+    await expect(within(hidden).queryByRole('link')).toBeNull();
+    await expect(within(hidden).queryByText('Mina Chen')).toBeNull();
+    const namesake = canvas.getByText('@minac').closest('li')!;
+    await expect(namesake).toHaveAttribute('data-follow-target', '0192f3a0-6c1e-7b2a-9d4e-000000000023');
+    const title = m.library_subject_unavailable() + ' · ' + reference;
+    await userEvent.click(within(hidden).getByRole('button', { name: m.library_follow_more_actions({ title }) }));
+    const body = within(context.canvasElement.ownerDocument.body);
+    const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
+    await userEvent.click(await body.findByRole(sheet ? 'button' : 'menuitem', { name: m.library_follow_unfollow() }));
+    const receipt = (await canvas.findByText(m.library_follow_removed())).closest('li')!;
+    await expect(within(receipt).queryByRole('button')).toBeNull();
+    await userEvent.click(refresh);
+    await waitFor(() => expect(canvas.queryByText(m.library_follow_removed())).toBeNull());
+    await expect(context.canvasElement.querySelector(`[data-follow-target="${targetId}"]`)).toBeNull();
+    await expect(canvas.getByText('@minac').closest('li')).toHaveAttribute(
+      'data-follow-target',
+      '0192f3a0-6c1e-7b2a-9d4e-000000000023',
+    );
+    await expect(canvas.getByText('…000025')).toBeVisible();
   },
 };

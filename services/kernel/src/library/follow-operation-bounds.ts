@@ -273,7 +273,7 @@ export function followPagePlan(input: Input<typeof page> & { limit: number }) {
       points: arms,
       seeks: arms,
       output: limit,
-      width: FOLLOW_ROW_BYTES,
+      width: FOLLOW_ROW_BYTES + size({ accountKind: 'organization' }),
     },
   );
 }

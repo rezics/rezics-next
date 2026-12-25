@@ -503,7 +503,9 @@ describe('native private Following destination', () => {
     expect(markup.includes(fixture.collection.id)).toBe(false);
     await followingPage.locator('html[data-hydrated]').waitFor({ state: 'attached' });
     const tombstone = followingPage.locator(`[data-follow-target="${fixture.collection.id}"]`);
-    await browserExpect(tombstone).toContainText(m.following_reading_identity_unavailable({}, en));
+    await browserExpect(tombstone).toContainText(m.library_subject_unavailable({}, en));
+    await browserExpect(tombstone).toContainText('…' + fixture.collection.id.slice(-6));
+    await browserExpect(tombstone.locator('time')).toBeVisible();
     expect(await tombstone.getByRole('link').count()).toBe(0);
     const body = await followingPage.locator('body').innerText();
     expect(body).not.toContain(fixture.collection.title);
@@ -519,7 +521,7 @@ describe('native private Following destination', () => {
     const freshAlicePage = await visit(replacedContext, '/en/library/following');
     expect(freshAlicePage.response?.status()).toBe(200);
     await browserExpect(freshAlicePage.page.locator('[data-follow-target]')).toHaveCount(1);
-    await browserExpect(freshAlicePage.page.getByText(m.following_reading_identity_unavailable({}, en))).toBeVisible();
+    await browserExpect(freshAlicePage.page.getByText('…' + fixture.collection.id.slice(-6))).toBeVisible();
     expect(await freshAlicePage.page.getByRole('heading', { level: 1, name: 'Following' }).count()).toBe(1);
     const freshAliceBody = await freshAlicePage.page.locator('body').innerText();
     expect(freshAliceBody).not.toContain(fixture.collection.title);

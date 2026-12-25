@@ -668,6 +668,7 @@ test('one FULL Realm category page uses only exact disclosed shelves and localiz
 test('live contribution attribution names the Subject without substituting an account ID or linking a deletion', async () => {
   const account = '0192f3a0-6c1e-7b2a-9d4e-000000000022';
   const agent = '0192f3a0-6c1e-7b2a-9d4e-000000000023';
+  const hidden = '0192f3a0-6c1e-7b2a-9d4e-000000000024';
   const target = { id: account, kind: 'actor', displayName: 'Mina Chen' };
   const edge = { targetType: 'subject', state: 'following', reason: 'explicit', updatedAt: stamp };
   const client = createKernelClient('https://kernel.example.test', {
@@ -675,7 +676,7 @@ test('live contribution attribution names the Subject without substituting an ac
       Response.json({
         follows: [
           { ...edge, targetId: agent, target, accountHandle: 'minac' },
-          { ...edge, targetId: 'removed', accountHandle: 'hidden', target: { displayName: 'Deleted account' } },
+          { ...edge, targetId: hidden, accountHandle: 'hidden', target: { displayName: 'Deleted account' } },
         ],
         next: null,
       }),
@@ -687,6 +688,11 @@ test('live contribution attribution names the Subject without substituting an ac
   const lookup = (query: string) => displayedFollows(rows, { query, order: 'original' }, 'en');
   expect(lookup('@MINAC').map((row) => row.follow.targetId)).toEqual([agent]);
   expect(lookup('hidden')).toHaveLength(0);
+  expect(lookup(hidden)).toEqual([rows[1]]);
+  expect(lookup('…000024')).toEqual([rows[1]]);
+  expect(lookup('000024')).toEqual([rows[1]]);
+  expect(lookup('00002')).toHaveLength(0);
+  expect(displayedFollows(rows, { query: '', order: 'original', unavailableOnly: true }, 'en')).toEqual([rows[1]]);
   expect(JSON.stringify(rows)).not.toContain('hidden');
   expect(rows[0]?.follow.target?.accountKind).toBe('actor');
   expect(rows[0]?.destination?.href).toContain(`/en/subjects/${agent}/`);
