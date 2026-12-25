@@ -18,6 +18,7 @@ export function cataloguePreviews(items: Record<string, ReviewItem>) {
             summary: { ...reviewSummary(entry), id },
           })),
         types: {
+          'bf:Instance': { en: 'Edition' },
           'schema:Book': { en: 'Book' },
           'schema:VideoGame': { en: 'Game' },
           'rezics:AnimeRelease': { en: 'Anime' },
@@ -33,7 +34,14 @@ export function cataloguePreviews(items: Record<string, ReviewItem>) {
           {
             original,
             summary: { ...reviewSummary(entry), id: original },
-            typeLabel: entry.type === 'schema:VideoGame' ? 'Game' : entry.type === 'schema:Book' ? 'Book' : 'Anime',
+            typeLabel:
+              entry.type === 'bf:Instance'
+                ? 'Edition'
+                : entry.type === 'schema:VideoGame'
+                  ? 'Game'
+                  : entry.type === 'schema:Book'
+                    ? 'Book'
+                    : 'Anime',
             artwork: [],
           },
         ];

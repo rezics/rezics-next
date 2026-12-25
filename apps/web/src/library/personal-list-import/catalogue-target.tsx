@@ -21,15 +21,7 @@ export function ImportPageContent({
 }
 
 /** Only catalogue IDs cross the preview boundary. A preview never selects or rewrites the command target. */
-export function ImportTarget({
-  target,
-  candidate = false,
-  href,
-}: {
-  target: string | null | undefined;
-  candidate?: boolean;
-  href?: string;
-}) {
+export function useCatalogueTarget(target: string | null | undefined) {
   const root = useRef<HTMLDivElement>(null);
   const [nearby, setNearby] = useState(false);
   useEffect(() => {
@@ -62,6 +54,21 @@ export function ImportTarget({
         cover: record.cover,
       }
     : null;
+  return { root, id, record, previews, subject };
+}
+
+export function ImportTarget({
+  target,
+  candidate = false,
+  href,
+  edition,
+}: {
+  target: string | null | undefined;
+  candidate?: boolean;
+  href?: string;
+  edition?: string;
+}) {
+  const { root, id, record, previews, subject } = useCatalogueTarget(target);
   const label = candidate ? m.library_anilist_match_matched() : m.library_import_target();
   return (
     <div ref={root} className="min-w-0 [overflow-wrap:anywhere]" data-import-chosen-target>
@@ -73,7 +80,7 @@ export function ImportTarget({
             {record ? <SubjectCover subject={subject} ratio={rowRatio([subject])} size="xs" /> : null}
             <a
               className="flex min-w-0 flex-1 items-center gap-3 rounded-md py-1 hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-ring"
-              href={href ?? subjectHref({ id: target, label: record?.title ?? '' }, getLocale()).href}
+              href={href ?? subjectHref({ id: target, label: edition ?? record?.title ?? '' }, getLocale()).href}
               target="_blank"
               rel="noopener noreferrer"
             >
@@ -83,16 +90,17 @@ export function ImportTarget({
                   {record?.typeLabel ? ' · ' + record.typeLabel : null}
                 </span>
                 <bdi className="font-semibold">
-                  {record?.title ??
+                  {edition ??
+                    record?.title ??
                     (record === null ? m.library_subject_unavailable() : m.library_copy_lookup_loading())}
                 </bdi>
-                {!record ? <bdi className="text-xs text-muted-foreground">{target}</bdi> : null}
+                {!record && !edition ? <bdi className="text-xs text-muted-foreground">{target}</bdi> : null}
                 <span className="sr-only">{m.books_catalogue_new_tab()}</span>
               </span>
               <ArrowUpRightIcon aria-hidden className="ms-auto size-4 shrink-0 text-muted-foreground" />
             </a>
           </div>
-          {previews.error(id) ? (
+          {!edition && previews.error(id) ? (
             <Button type="button" variant="link" className="ui-control px-0" onClick={previews.retry}>
               {m.library_progress_retry()}
             </Button>
