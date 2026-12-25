@@ -10,6 +10,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { scrollToPassage } from './scroll-to-passage';
 import { ArrowUp, ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -37,7 +38,7 @@ type InspectionContext = {
 type ReferenceWorkspace = {
   sourceKey: string;
   context: InspectionContext;
-  result: ReferenceInspection | { state: 'loading' };
+  result: ReferenceInspection | { state: 'loading' } | null;
 };
 
 /** The native source manifest is the disclosure authority. No target metadata is inferred or cached here. */
@@ -207,6 +208,7 @@ export function KnowledgeReferenceList({
   const [workspace, setWorkspace] = useState<ReferenceWorkspace | null>(null);
   const [notebookId, setNotebookId] = useState('');
   const inspectionRegion = useRef<HTMLElement>(null);
+  const inspectionHeader = useRef<HTMLDivElement>(null);
   const inspectedBody = useRef<HTMLDivElement>(null);
   const [missingBlock, setMissingBlock] = useState(false);
   const opening = useRef<{ control: HTMLButtonElement; sourceKey: string; enter: 'focus' | 'scroll' | null } | null>(
@@ -253,6 +255,13 @@ export function KnowledgeReferenceList({
       current.current.context === context
     );
   }
+  function changeNotebook(value: string) {
+    setNotebookId(value);
+    // Changing the destination retires even a pending result. Retyping an old ID is not a read.
+    current.current.generation++;
+    current.current.context = null;
+    setWorkspace((previous) => previous && { ...previous, result: null });
+  }
   async function read(item: KnowledgeReference, privateNotebook: string | null) {
     if (!current.current.active || current.current.key !== key || !item.target || item.target.kind === 'subject')
       return;
@@ -294,7 +303,7 @@ export function KnowledgeReferenceList({
       block.tabIndex = -1;
       block.addEventListener('blur', () => block.removeAttribute('tabindex'), { once: true });
     }
-    block.scrollIntoView({ block: 'center' });
+    scrollToPassage(block, inspectionHeader.current);
     block.focus({ preventScroll: true });
   }
   function close(event: MouseEvent<HTMLButtonElement> | KeyboardEvent<HTMLElement>) {
@@ -417,10 +426,10 @@ export function KnowledgeReferenceList({
             close(event);
           }}
         >
-          <div className="sticky top-[var(--shell-header-height,0px)] z-10 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background py-2">
+          <div ref={inspectionHeader} className="sticky top-[var(--shell-rail-top,var(--shell-header-height,0px))] z-10 flex flex-wrap items-center justify-between gap-2 border-b border-border bg-background py-2">
             <span className="text-sm font-medium">
               {(places || privateTargets) && `[${references.findIndex((item) => item.id === reference.id) + 1}] `}
-              {activeWorkspace?.context.notebookId == null ? copy.publicMode : copy.privateMode}
+              {!result ? copy.inspect : activeWorkspace?.context.notebookId == null ? copy.publicMode : copy.privateMode}
             </span>
             <Button type="button" variant="outline" className={referenceControl} onClick={close}>
               {copy.close}
@@ -439,14 +448,17 @@ export function KnowledgeReferenceList({
                 className={referenceInput}
                 value={notebookId}
                 maxLength={36}
-                onChange={(event) => setNotebookId(event.currentTarget.value)}
+                onChange={(event) => changeNotebook(event.currentTarget.value)}
               />
               <div className="flex flex-wrap gap-3">
                 <Button
                   type="button"
                   variant="outline"
                   className={referenceControl}
-                  onClick={() => void read(reference, null)}
+                  onClick={() => {
+                    setNotebookId('');
+                    void read(reference, null);
+                  }}
                 >
                   {copy.publicMode}
                 </Button>

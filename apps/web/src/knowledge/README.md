@@ -131,7 +131,8 @@ phrase range. Follow it to the source row and use Back to passage to focus that 
 repeat. Trailing standalone labels for these references keep their block addresses on the corresponding
 rows. Other authored components remain in place. Public links open in another tab from the body. Escape
 in an inspection returns to its opener. Private inspection requires an explicit notebook ID and never
-adds it to a link.
+adds it to a link. Changing that field retires displayed and pending results immediately. Returning to
+an earlier address requires a fresh inspection.
 
 An owner editing a revision reference can choose a saved source from the same notebook. The picker
 reads one outline window at a time, excludes the current document and requires confirmation of the

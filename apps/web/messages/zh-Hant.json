@@ -5893,6 +5893,8 @@
   "knowledge_private_use_reviewed_head": "繼續編輯我的草稿",
   "knowledge_private_your_draft": "保留的草稿",
   "knowledge_public_compare": "與目前公開版本比較",
+  "knowledge_public_compare_passage": "引用段落",
+  "knowledge_public_compare_no_text": "此段落沒有可供比較的可見文字。",
   "knowledge_public_compare_match": "可見文字及其順序一致。",
   "knowledge_public_compare_previous": "上一處差異",
   "knowledge_public_compare_scope": "依區塊比較可見文字及其順序，不含劇透、格式、媒體和註腳。下方的引用連結仍指向所選修訂版本。",

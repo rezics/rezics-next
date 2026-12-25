@@ -5893,6 +5893,8 @@
   "knowledge_private_use_reviewed_head": "Keep editing my draft",
   "knowledge_private_your_draft": "Your retained draft",
   "knowledge_public_compare": "Compare with the current publication",
+  "knowledge_public_compare_passage": "Cited passage",
+  "knowledge_public_compare_no_text": "No comparable visible text for this passage.",
   "knowledge_public_compare_match": "Visible text and its order match.",
   "knowledge_public_compare_previous": "Previous difference",
   "knowledge_public_compare_scope": "This compares visible text by block and order. Spoilers, formatting, media and footnotes are excluded. Your citation below still points to the selected revision.",

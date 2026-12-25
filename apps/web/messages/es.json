@@ -5893,6 +5893,8 @@
   "knowledge_private_use_reviewed_head": "Seguir editando mi borrador",
   "knowledge_private_your_draft": "Tu borrador conservado",
   "knowledge_public_compare": "Comparar con la publicación actual",
+  "knowledge_public_compare_passage": "Pasaje citado",
+  "knowledge_public_compare_no_text": "No hay texto visible que comparar en este pasaje.",
   "knowledge_public_compare_match": "El texto visible y su orden coinciden.",
   "knowledge_public_compare_previous": "Diferencia anterior",
   "knowledge_public_compare_scope": "Se comparan los bloques de texto visible y su orden. Se excluyen los spoilers, el formato, los archivos multimedia y las notas al pie. La cita de abajo sigue apuntando a la revisión seleccionada.",
