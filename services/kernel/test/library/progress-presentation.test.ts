@@ -6,8 +6,8 @@ import type { LibraryProfileSource } from '../../src/library/profile-source.ts';
 
 const unit = {
   id: 'page',
-  labels: { en: 'leaf' },
-  countForms: { en: { one: '{count} leaf', other: '{count} leaves' } },
+  labels: { en: 'leaf', 'zh-Hant': '葉', fr: 'feuillet' },
+  countForms: { en: { one: 'leaf', other: 'leaves' }, fr: { one: 'feuillet', other: 'feuillets' } },
   minimum: '0',
   maximum: '1000',
   precision: 2,
@@ -75,6 +75,22 @@ test('exact accepted label and count forms survive current rename and narrowed r
     recording: { state: 'supported', inputRules: { min: '0', max: '10', step: '0.01', total: 'optional' } },
   });
   expect(session).toEqual(before);
+});
+
+test('the selected historic label owns its count forms, including a genuine English fallback', () => {
+  const display = (language: string) => presentProgressSession({ session, pin }, snapshot, source, [language]);
+  expect(display('zh-Hant')).toMatchObject({ unitLabel: '葉', unitLabelLanguage: 'zh-Hant' });
+  expect(display('zh-Hant')).not.toHaveProperty('unitCountForms');
+  expect(display('fr-CA')).toMatchObject({
+    unitLabel: 'feuillet',
+    unitLabelLanguage: 'fr',
+    unitCountForms: unit.countForms.fr,
+  });
+  expect(display('de')).toMatchObject({
+    unitLabel: 'leaf',
+    unitLabelLanguage: 'en',
+    unitCountForms: unit.countForms.en,
+  });
 });
 
 test('missing required original release differs from current pair absence and transient or hidden evidence', () => {

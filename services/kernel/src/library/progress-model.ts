@@ -109,7 +109,7 @@ export type ProgressChangePage = {
 export const MAX_PROGRESS_PAGE_SIZE = 100;
 export const MAX_PROGRESS_UNIT_IDS = 100;
 
-/** Opt-in owner detail only. No source identity or private accepting pin enters this DTO. */
+/** Owner detail and list previews. No source identity or private accepting pin enters this DTO. */
 export type ProgressPresentation = Readonly<{
   meaning: 'known' | 'unknown' | 'unavailable';
   unitLabel?: string;

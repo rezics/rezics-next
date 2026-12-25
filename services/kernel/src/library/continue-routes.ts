@@ -80,6 +80,7 @@ export function continueRoutes(
       ...operation.options,
       transform: ({ request, set }) => {
         set.headers['cache-control'] = 'private, no-store';
+        set.headers['vary'] = 'Authorization, Accept-Language';
         // Check the original URL before query coercion can discard unknown fields.
         for (const name of new URL(request.url).searchParams.keys())
           if (name !== 'limit' && name !== 'cursor' && name !== 'view' && name !== 'realmId')

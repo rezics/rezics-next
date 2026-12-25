@@ -51,6 +51,7 @@ export type ContinueSession = Readonly<{
   revision: number;
   startedAt: string;
   completedAt: string | null;
+  presentation?: ContinueProgressPresentation;
   measures?: readonly ContinueSessionMeasure[];
 }>;
 

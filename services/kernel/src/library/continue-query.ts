@@ -188,7 +188,12 @@ export async function readContinueOwnerPage(
         statements: 2 * originals.length,
         bytes: 262144 * 2 * originals.length,
       });
-      return evaluateContinueGroup(deps.pool, subjectId, facts);
+      return evaluateContinueGroup(
+        deps.pool,
+        subjectId,
+        facts,
+        input.view === 'FULL' ? (input.languages ?? []) : undefined,
+      );
     }
     for (let round = 0; round < 3; round++) {
       const quota = Math.min(100, 2 * (input.limit - completed.length) + 1, work.remaining().remaining.candidateKeys);
