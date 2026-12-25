@@ -119,7 +119,7 @@ export function ShelfPagination({
     move(position, kind);
   };
   const labels = {
-    navigation: m.library_tracked_entries(),
+    navigation: top ? m.library_tracked_entries() : m.rwshelfspot_page_links(),
     previous: m.library_window_previous(),
     next: m.library_next_page(),
     page: pageName,
@@ -150,18 +150,17 @@ export function ShelfPagination({
   }
   if (navigation && navigation.through === navigation.pages && !top) {
     return (
-      <div
-        data-shelf-pages="bottom"
-        aria-busy={controls?.busy}
-        onClick={(event) => {
-          const target = (event.target as Element).closest('a');
-          if (!target || event.defaultPrevented) return;
-          const page = Number(new URL(target.href).searchParams.get('page') ?? 1);
-          if (page === current) event.preventDefault();
-          else click(event, page, 'page');
-        }}
-      >
-        <CataloguePageNavigation page={navigation.page} pages={navigation.pages} hrefForPage={href} labels={labels} />
+      <div data-shelf-pages="bottom" aria-busy={controls?.busy}>
+        <CataloguePageNavigation
+          page={navigation.page}
+          pages={navigation.pages}
+          hrefForPage={href}
+          labels={labels}
+          disabled={!!controls?.busy}
+          onPageChange={(page) => {
+            if (page !== current) move(page, 'page');
+          }}
+        />
       </div>
     );
   }
