@@ -40,6 +40,7 @@ chrome.action.onClicked.addListener((tab) => {
 });
 
 const tasks = new Map();
+let sequence = 0;
 let port;
 let connected = false;
 
@@ -50,7 +51,7 @@ function changed() {
 
 function log(task, status, event) {
   task.status = status;
-  task.events.push(new Date().toLocaleTimeString() + ' · ' + event);
+  task.events.push({ at: Date.now(), text: event });
   task.events = task.events.slice(-20);
   task.generation++;
   changed();
@@ -65,9 +66,12 @@ function finish(task, error, text, committed = false) {
   }
   clearTimeout(task.timer);
   const saving = task.kind === 'save_sources';
-  log(task, error ? 'stopped' : 'complete', error || (saving ? 'Saved approved links' : 'Shared the reviewed text'));
+  log(
+    task,
+    error ? 'stopped' : 'complete',
+    error || (saving ? 'Saved approved links in a new workspace' : 'Shared the reviewed text'),
+  );
   task.preview = undefined;
-  task.title = saving ? 'Save sources' : 'Read ' + task.origin;
   delete task.url;
   delete task.urls;
   if (connected && !task.detached) port.postMessage({ id: task.id, error, text });
@@ -89,7 +93,6 @@ function receive(message) {
       return port.postMessage({ id, error: 'Use a standard HTTPS URL without credentials, query or fragment.' });
     task.origin = url.origin;
     task.url = url.href;
-    task.title = 'Open ' + url.href;
     log(task, 'waiting', 'Requested a single page');
   } else if (task.kind === 'save_sources') {
     try {
@@ -97,9 +100,9 @@ function receive(message) {
     } catch {
       return port.postMessage({ id, error: 'Invalid or duplicate source links.' });
     }
-    task.title = 'Save sources to a new workspace';
     log(task, 'waiting', 'Proposed links for local review');
   } else return;
+  task.number = ++sequence;
   task.timer = setTimeout(() => finish(task, 'Approval expired'), 285000);
   tasks.set(id, task);
   while (tasks.size > 32) {
@@ -156,7 +159,7 @@ async function snapshot(task) {
     const excerpt = await capturePage(tab.id, task.url);
     if (generation !== task.generation) return;
     task.preview = excerpt;
-    log(task, 'review', 'Review the excerpt before sharing it with the local agent');
+    log(task, 'review', 'Captured a new excerpt for review');
   } catch {
     if (generation === task.generation) finish(task, 'Page changed, sign-in required, or text unavailable');
   } finally {
@@ -218,11 +221,13 @@ async function handle({ method, id, name, urls, generation, details }, sender) {
       details === true && sender.tab.active
         ? all
             .reverse()
-            .map(({ id, kind, generation, title, status, origin, urls, tabId, events, preview }) => ({
+            .map(({ id, kind, generation, number, expires, status, origin, url, urls, tabId, events, preview }) => ({
               id,
               kind,
               generation,
-              title,
+              number,
+              expires,
+              url,
               status,
               origin,
               urls,
@@ -266,7 +271,7 @@ async function handle({ method, id, name, urls, generation, details }, sender) {
     ['active', 'review', 'paused'].includes(task.status)
   ) {
     delete task.preview;
-    log(task, 'paused', 'User took control. Resume to review a fresh excerpt.');
+    log(task, 'paused', 'Took over the tab and discarded any preview');
     const tab = await chrome.tabs.update(task.tabId, { active: true });
     if (tab && chrome.windows) await chrome.windows.update(tab.windowId, { focused: true });
   } else if (
