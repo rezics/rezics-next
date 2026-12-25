@@ -15,7 +15,7 @@ import { cardReadingItems } from './feed-card-reading';
 import { QUESTION } from '../../ratings/question-ids';
 import { homeRatingScale } from '../../features/feed/home-work-library/contract';
 import { collectionReviewCard, collectionReviewIds } from './a-collection-review';
-import { bookReviewMembers, reviewDate } from '../fixtures/collection-showcase';
+import { bookReviewMembers, readingGroupMembers, reviewDate } from '../fixtures/collection-showcase';
 import { discoveryExample } from './search-discovery';
 import type { DiscoveryKinds } from '../../search/discovery';
 import type { FakeRoute } from '../fake-modules';
@@ -31,6 +31,7 @@ export type HomeFeedStory =
   | 'reading'
   | 'long-reading'
   | 'reading-repeated'
+  | 'reading-group'
   | 'reading-unavailable'
   | 'reading-voted'
   | 'votes-unavailable'
@@ -75,6 +76,7 @@ function readingFixture(story: HomeFeedStory) {
     story === 'reading' ||
     story === 'long-reading' ||
     story === 'reading-repeated' ||
+    story === 'reading-group' ||
     story === 'reading-unavailable' ||
     story === 'reading-voted' ||
     story === 'votes-unavailable' ||
@@ -173,8 +175,10 @@ const credit = v.object({
   obligations: v.array(v.picklist(['cc:Attribution', 'cc:ShareAlike', 'cc:Notice', 'cc:SourceCode'])),
 });
 
-function readingCollection(locale: string): FeedItem {
-  const card = collectionReviewCard('books', bookReviewMembers(locale));
+function readingCollection(locale: string, group: boolean): FeedItem {
+  const card = group
+    ? collectionReviewCard('readingGroup', readingGroupMembers(locale))
+    : collectionReviewCard('books', bookReviewMembers(locale));
   const { id, title, description, cover } = card;
   return {
     id: `discovery:commerce:${id}`,
@@ -241,7 +245,7 @@ function readingPage(
     : ({ target: reviewTarget, state: 'sign_in' } as const);
   const realm = littlePrinceRealm;
   const featured = work(state === 'long-reading' ? bookLong.id : book.id);
-  const shelf = readingCollection(locale);
+  const shelf = readingCollection(locale, state === 'reading-group');
   const featuredEntry = state === 'reading-repeated' ? bookStoryEntry(featured.key.id) : undefined;
   const discovery: FeedItem[] = [
     featured,
@@ -521,6 +525,19 @@ export function homeFeedStoryPage(
       ? { ...first, feedItems, next }
       : { feedItems, next, sources: first.sources, asOf: first.asOf, reactionsAsOf: first.reactionsAsOf ?? null };
   }
+  if (state === 'reading-group' && !cursor && kind === 'collection' && !ratingQuestionId && !realmId) {
+    const page = readingPage(locale, personal, state, continued);
+    const follows = page.viewerFollows;
+    return {
+      feedItems: page.feedItems.filter((item) => item.destination.kind === 'collection'),
+      next: null,
+      asOf: page.asOf,
+      sources: page.sources,
+      ...(follows?.state === 'current' && {
+        viewerFollows: { ...follows, rows: follows.rows.filter((row) => row.targetType === 'collection') },
+      }),
+    };
+  }
   if (reading && !cursor && !kind && !ratingQuestionId && !realmId) {
     const page = readingPage(locale, personal, state, continued);
     if (state === 'review-omitted' || state === 'review-selected') {
@@ -710,7 +727,9 @@ function readingRoutes(): FakeRoute[] {
       path: /^\/v1\/follows\/([^/]+)$/,
       story: ({ request, match }) => {
         const id = match?.[1];
-        if (!active() || !id || (id !== littlePrinceRealm.realmId && id !== collectionReviewIds.books)) return;
+        const collectionId =
+          selected === 'reading-group' ? collectionReviewIds.readingGroup : collectionReviewIds.books;
+        if (!active() || !id || (id !== littlePrinceRealm.realmId && id !== collectionId)) return;
         if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
         const follows = readerFollows();
         if (method === 'PUT') follows.add(id);
@@ -850,6 +869,8 @@ export const routes: FakeRoute[] = [
       if (!body.success) return;
       if (story === 'kinds-unavailable') return { status: 503, code: 'dependency_unavailable' };
       const kinds = homeKindStoryPage(body.output.kindPage.cursor);
+      if (story === 'reading-group')
+        kinds.values.push({ id: 'collection', labels: { en: 'Collections' }, icon: 'collection' });
       return {
         status: 200,
         kinds: { ...kinds, next: story === 'kinds-next' ? kinds.next : null },

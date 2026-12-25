@@ -60,13 +60,13 @@ const curated = {
   updatedAt: '2026-11-02T00:00:00Z',
 } satisfies CollectionCard;
 
-function collectionItem(value: CollectionCard): FeedItem {
+function collectionItem(value: CollectionCard, card = value): FeedItem {
   return {
     id: `collection:${value.id}`,
     source: 'discovery',
     occurredAt: null,
     key: { owner: 'commerce', kind: 'collection', route: 0, id: value.id },
-    summary: { id: value.id, title: value.title, description: value.description, card: value },
+    summary: { id: value.id, title: value.title, description: value.description, card },
     destination: { kind: 'collection', id: value.id, title: value.title },
   };
 }
@@ -98,6 +98,18 @@ test('Home Collection cards show the curator, count and occurrence-bound members
   expect(html).toContain('>Ada<');
   expect(html).toMatch(new RegExp(`href="/en/subjects/${subjectId}/[^"]*\\?via=[^"]*${memberId}[^"]*"`));
   expect(html).toContain(m.library_collection_item_count({ count: 4 }, { locale: 'en' }));
+});
+
+test('A public label needs a profile destination and a preview must belong to its Collection', () => {
+  const plain = render({ ...curated, curator: { ...shared.curator, destination: null } });
+  expect(plain).toContain('>Ada<');
+  expect(plain).not.toContain('href="/en/@');
+  expect(plain).not.toContain('data-feed-card-source');
+
+  const replaced = renderItem(collectionItem(curated, { ...curated, id: subjectId }));
+  expect(replaced).not.toContain('href="/en/@ada"');
+  expect(replaced).not.toContain(memberId);
+  expect(replaced).not.toContain(coverMedia);
 });
 
 test('Home Following Collections show the exact curator and admitted cover without a preview', () => {

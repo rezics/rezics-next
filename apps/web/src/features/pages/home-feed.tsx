@@ -37,7 +37,7 @@ import { HomeBatch, type BatchBindings } from './home-feed-batch';
 import { HomeReactionRecovery, useHomeReactionRecovery } from '../feed/home-reaction-currentness-recovery';
 import { homeFeedTitle } from './home-feed-destination';
 import type { VerificationConfig } from '../../report/turnstile';
-import { createHomeKindChoices, homeKindChoice, type HomeKindsReader } from './home-feed-kinds';
+import { createHomeKindChoices, homeKindChoice, type HomeKindChoice, type HomeKindsReader } from './home-feed-kinds';
 import { createHomeRealmSelection, type HomeRealmReader } from './home-feed-realms';
 import { HomeFeedRealmControl } from './home-feed-realm-control';
 import { HomeFeedKindControl } from './home-feed-kind-control';
@@ -71,9 +71,18 @@ import {
 
 // Only the last activated entry can return. Keep ordering out of the URL and the native request.
 type StreamOrder = 'default' | 'new' | 'oldest' | 'title';
+type CollectionOpener = { href: string; choice: string | undefined };
 const returnReading = new WeakMap<
   object,
-  { key: string; owner: string; order: StreamOrder; input: FeedInput; neighbors: FeedPosition }
+  {
+    key: string;
+    owner: string;
+    order: StreamOrder;
+    input: FeedInput;
+    neighbors: FeedPosition;
+    collection?: CollectionOpener;
+    kindLabel?: Pick<HomeKindChoice, 'id' | 'text' | 'lang'>;
+  }
 >();
 
 type CaptureReading = () => { input: FeedInput; neighbors: FeedPosition } | undefined;
@@ -147,6 +156,7 @@ export function HomeFeed({
   refreshFailure,
   onSelect,
   filterSelections = [],
+  selectedKind,
   onClearFilters,
   kindControl,
   realmControl,
@@ -178,6 +188,7 @@ export function HomeFeed({
   input?: FeedInput;
   onSelect?: (stream: FeedStream) => void;
   filterSelections?: readonly HomeFeedFilterSummary[];
+  selectedKind?: HomeKindChoice | undefined;
   onClearFilters?: (() => void) | undefined;
   kindControl?: ReactNode;
   realmControl?: ReactNode;
@@ -276,6 +287,7 @@ export function HomeFeed({
     const browser = region?.ownerDocument.defaultView;
     if (!router || !region || !browser || !returnOwner || !matchesEntry(browser)) return;
     const saved = returnReading.get(router);
+    let collection: CollectionOpener | undefined;
     if (saved && saved.key === router.history.location.state.__TSR_key && saved.owner === returnOwner) {
       if (
         !input ||
@@ -283,17 +295,28 @@ export function HomeFeed({
           !bindings?.snapshot.earlier?.some((batch) => requestIdentity(batch.input) === requestIdentity(saved.input)))
       )
         return;
-      returnReading.delete(router);
       if (selection !== saved.order) {
         setOrder(saved.order);
         return;
       }
+      collection = saved.collection;
+      returnReading.delete(router);
     }
-    restoreHistoryReturnFocus(router, 'home-feed', region, returnOwner, (id) =>
-      Array.from(region.querySelectorAll<HTMLAnchorElement>('a[data-content-item-link="home-activity"]')).find(
-        (link) => link.closest<HTMLElement>('[data-feed-id]')?.dataset.feedId === id,
-      ),
-    );
+    restoreHistoryReturnFocus(router, 'home-feed', region, returnOwner, (id) => {
+      const row = Array.from(region.querySelectorAll<HTMLElement>('[data-feed-id]')).find(
+        (row) => row.dataset.feedId === id,
+      );
+      const primary = row?.querySelector<HTMLAnchorElement>('a[data-content-item-link="home-activity"]');
+      if (!row || !primary || (collection && primary.getAttribute('href') !== collection.href)) return;
+      // A changed or withheld occurrence can fall back only to the same admitted Collection.
+      const choice = collection?.choice;
+      if (!choice) return primary;
+      return (
+        Array.from(row.querySelectorAll<HTMLAnchorElement>('a[data-collection-return-key]')).find(
+          (link) => link.dataset.collectionReturnKey === choice,
+        ) ?? primary
+      );
+    });
   }, [page, returnOwner, router, selection]);
 
   const refreshCard = (occurrence: string) => {
@@ -315,21 +338,42 @@ export function HomeFeed({
     const link = event.target.closest<HTMLAnchorElement>(
       'a[data-content-item-link="home-activity"], a[data-slot="feed-library-action"], a[data-slot="community-activity"], ' +
         '[data-feed-card-author] a, [data-feed-card-reviewed-subject] a, [data-feed-card-parent] a, ' +
-        '[data-slot="post-image-gallery"] a',
+        '[data-slot="post-image-gallery"] a, a[data-collection-return-key]',
     );
     const href = link?.getAttribute('href');
     if (!link || !href || link.origin !== browser.location.origin || !hrefForItem) return;
     if (link.dataset.contentItemLink === 'home-activity' && href !== hrefForItem) return;
     const key = router.history.location.state.__TSR_key;
     if ((link.target && link.target !== '_self') || link.hasAttribute('download')) return;
-    // Return through the card's primary link even if its Library or byline action was used.
-    const primary =
-      event.currentTarget.querySelector<HTMLAnchorElement>('a[data-content-item-link="home-activity"]') ?? link;
-    if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link: primary, key: item.id }))
+    const collection =
+      item.destination.kind === 'collection'
+        ? { href: hrefForItem, choice: link.dataset.collectionReturnKey }
+        : undefined;
+    const opener = collection?.choice
+      ? link
+      : (event.currentTarget.querySelector<HTMLAnchorElement>('a[data-content-item-link="home-activity"]') ?? link);
+    if (!key || !rememberHistoryReturnFocus(router, 'home-feed', event, returnOwner, { link: opener, key: item.id }))
       return;
     const neighbors = readingNeighbors(batch, browser);
     if ((batch.input.cursor?.length ?? 0) <= HOME_FEED_HISTORY_CURSOR_LIMIT)
-      returnReading.set(router, { key, owner: returnOwner, order: selection, input: batch.input, neighbors });
+      returnReading.set(router, {
+        key,
+        owner: returnOwner,
+        order: selection,
+        input: batch.input,
+        neighbors,
+        ...(collection ? { collection } : {}),
+        // The public label is display-only and never part of a history entry or selector.
+        ...(selectedKind &&
+          selectedKind.id === batch.input.kind &&
+          selectedKind.text && {
+            kindLabel: {
+              id: selectedKind.id,
+              text: selectedKind.text,
+              ...(selectedKind.lang && { lang: selectedKind.lang }),
+            },
+          }),
+      });
     else returnReading.delete(router);
     event.preventDefault();
     void router.navigate({ href });
@@ -1059,12 +1103,13 @@ export function HomeFeedConsumer({
     frontierUnavailable = false,
     background = false,
     neighbors?: FeedPosition,
+    kindLabel?: HomeKindChoice,
   ) => {
     const current = ++restoreGeneration.current;
     choices.retire();
     realms.retire();
     questions.retire();
-    choices.select(input.kind ? { id: input.kind, text: '' } : undefined);
+    choices.select(input.kind ? (kindLabel?.id === input.kind ? kindLabel : { id: input.kind, text: '' }) : undefined);
     // A same-document stream or kind change needs no intermediate empty page.
     if (!input.realmId && !input.ratingQuestionId && !frontierUnavailable) {
       void questions.restore(undefined);
@@ -1166,6 +1211,7 @@ export function HomeFeedConsumer({
           ? { trail: saved.neighbors.trail ?? startTrail(saved.input.cursor) }
           : saved.neighbors
         : undefined,
+      resume && saved ? saved.kindLabel : undefined,
     );
   });
   useEffect(() => {
@@ -1219,6 +1265,7 @@ export function HomeFeedConsumer({
       applied={snapshot.applied}
       refreshFailure={snapshot.refreshFailure}
       filterSelections={filterSelections}
+      selectedKind={selectedKind}
       onClearFilters={clearFilters}
       suppressResultMessage={filterOwnsResultMessage}
       realmControl={
