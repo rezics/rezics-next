@@ -75,7 +75,7 @@ parents and cycles longer than the display bound. Withheld or erased rows termin
 or author details. A missing parent ends the supplied path, never establishes a root.
 
 The exact off-page destination is a native anchor. It carries the parent ID in both the reading-page request and
-the post fragment, independently of the optional preview. Opening the preview never replaces that anchor.
+the post fragment, independently of the optional preview. Opening the preview never replaces that anchor. A parent outside this page is a normal continuation. Reserve the path warning for malformed relationships and suppress self-references.
 
 Each projection follows at most eight admitted parent links. The next exact parent at the bound remains a link.
 The index uses O(N) time and space. Bounded paths and related-row lists use O(8N). Sorting sibling groups takes

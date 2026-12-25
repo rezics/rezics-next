@@ -561,8 +561,11 @@ private caller retirement and refusal recovery. The publication place owns the r
 
 ## Private discussion position
 
-A signed-in reader can save a currently readable post, resume from that point and clear the saved position.
-Content owns one point record per account and thread. An explicit save, including an intentional rewind, replaces
+A signed-in reader can save a currently readable post from Post details or the numbered reply path.
+The saved place is marked on the post, with Resume reading by the discussion title. The title stays quiet
+until a current account read confirms a destination. Resume rechecks the position before navigating through
+the usual draft departure decision. A changed or missing destination requires another choice. Clear is in
+Discussion controls and next to a lost position. Content owns one point record per account and thread. An explicit save, including an intentional rewind, replaces
 the previous position in commit order. Reads and writes use current thread and post disclosure. If the anchor is
 withheld or removed, the reader can restart at the admitted thread opening. Reading or saving never changes
 notification state, watches, follows, public activity or Library progress. The record is private and follows
@@ -571,6 +574,7 @@ of the selected post and its ancestry.
 
 If the reader loses access, the dialog discards both page histories. A session lookup failure before a
 save or clear leaves the server command unsent. A timeout after dispatch can leave delivery uncertain.
+Offer an uncertain save retry only at the original post. An uncertain clear belongs to the discussion.
 Retry preserves the same post, action and idempotency key, including when a retry encounters a rate limit
 or a temporary session lookup failure. Once the write is acknowledged,
 a failed refresh needs only a new read. Changing the viewer or leaving the page retires the request.

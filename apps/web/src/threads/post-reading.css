@@ -520,6 +520,11 @@
   }
 }
 
+/* The open path already confirms the saved position on its button. */
+.post-reading-frame:has([data-slot='conversation-row-controls'] details[open]) [data-slot='saved-reading-position'] {
+  display: none;
+}
+
 /* Keep the path control at the byline edge when its links expand below the author. */
 .post-reading-header:has([data-slot='conversation-row-controls'] details[open]):not(
     :has([data-slot='accepted-reply'])

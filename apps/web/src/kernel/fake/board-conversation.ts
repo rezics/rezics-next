@@ -484,6 +484,7 @@ export function concludeDiscussion() {
 /** Each PageStory mount starts with a stable review state; only explicit commands change it. */
 export function resetConversationExamples() {
   accepted.clear();
+  position = undefined;
   commands.clear();
   failedCommands.clear();
   watching.clear();
@@ -680,6 +681,36 @@ async function changeQuestionAnswer(request: Request, value: Thread): Promise<Ke
   return { status: 204 };
 }
 
+function largeReplyIndex(postId: string) {
+  const candidate = /^0193c100-0000-7000-8000-(\d{12})$/.exec(postId);
+  const index = Number(candidate?.[1]) - 1000 - replyIndexStart;
+  if (index >= 0 && index < largeThreadReplyCount) return index;
+  const created = accepted.get(largeConversationThread.id)?.findIndex((post) => post.id === postId) ?? -1;
+  return created >= 0 ? largeThreadReplyCount + created : -1;
+}
+
+type PositionScenario = 'empty' | 'saved' | 'missing' | 'uncertain';
+let position:
+  | {
+      state: { state: 'none' | 'restart' } | { state: 'saved'; postId: string };
+      uncertain: boolean;
+      pending?: { key: string; postId: string | null };
+    }
+  | undefined;
+
+export function prepareDiscussionPosition(scenario: PositionScenario) {
+  position = {
+    state:
+      scenario === 'saved'
+        ? { state: 'saved', postId: largeThreadReply(22).id }
+        : { state: scenario === 'missing' ? 'restart' : 'none' },
+    uncertain: scenario === 'uncertain',
+  };
+  return () => {
+    position = undefined;
+  };
+}
+
 const follows = new Set<string>();
 const profiles = authors.slice(1).map((author, index) => ({
   ...author,
@@ -688,6 +719,30 @@ const profiles = authors.slice(1).map((author, index) => ({
 }));
 
 export const routes: FakeRoute[] = [
+  ...(['GET', 'PUT'] as const).map((method): FakeRoute => ({
+    method,
+    path: /^\/v1\/threads\/([^/]+)\/reading-position$/,
+    story: async ({ request, match }) => {
+      const current = position;
+      if (!current || match?.[1] !== largeConversationThread.id) return;
+      if (questionViewer(request) !== discussionReaderId) return { status: 403, code: 'forbidden' };
+      if (method === 'GET') return { status: 200, __responseBody: current.state };
+      const key = request.headers.get('idempotency-key');
+      const { postId } = (await request.json()) as { postId: string | null };
+      if (!key || (postId !== null && postId !== largeConversationThread.firstPost.id && largeReplyIndex(postId) < 0))
+        return { status: 400, code: 'invalid_request' };
+      if (current.uncertain) {
+        current.uncertain = false;
+        current.pending = { key, postId };
+        return { status: 503, code: 'dependency_unavailable' };
+      }
+      if (current.pending && (current.pending.key !== key || current.pending.postId !== postId))
+        return { status: 422, code: 'idempotency_conflict' };
+      delete current.pending;
+      current.state = postId === null ? { state: 'none' } : { state: 'saved', postId };
+      return { status: 204 };
+    },
+  })),
   ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
     method,
     path: /^\/v1\/(?:threads|posts)\/([^/]+)\/reaction$/,
@@ -714,7 +769,11 @@ export const routes: FakeRoute[] = [
     path: '/v1/accounts',
     story: ({ request }) => {
       if (storyAccountId() !== discussionReaderId) return;
-      const handle = new URL(request.url).searchParams.get('handle');
+      const query = new URL(request.url).searchParams;
+      const ids = query.get('ids');
+      if (position && ids && profiles.some((profile) => profile.id === ids))
+        return { status: 200, accounts: profiles.filter((profile) => profile.id === ids) };
+      const handle = query.get('handle');
       const profile = profiles.find((item) => item.handle === handle);
       if (profile) return { status: 200, accounts: [profile] };
     },
@@ -752,11 +811,11 @@ export const routes: FakeRoute[] = [
       }
       if (match?.[1] !== largeConversationThread.id) return;
       if (match[2] === largeConversationThread.firstPost.id) return { status: 200, cursor: null };
-      const candidate = /^0193c100-0000-7000-8000-(\d{12})$/.exec(match[2] ?? '');
-      const index = Number(candidate?.[1]) - 1000 - replyIndexStart;
-      if (index >= 0 && index < largeThreadReplyCount) {
+      const index = largeReplyIndex(match[2] ?? '');
+      if (index >= 0) {
+        const total = largeThreadReplyCount + (accepted.get(largeConversationThread.id)?.length ?? 0);
         const offset = index - (index % conversationPageSize);
-        return { status: 200, cursor: offset ? pageCursor('replies', offset, largeThreadReplyCount) : null };
+        return { status: 200, cursor: offset ? pageCursor('replies', offset, total) : null };
       }
       return { status: 404 };
     },
@@ -837,6 +896,16 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: /^\/v1\/posts\/([^/]+)$/,
+    story: ({ match }) => {
+      const index = largeReplyIndex(match?.[1] ?? '');
+      if (index < 0 || index >= largeThreadReplyCount) return;
+      const post = largeThreadReply(index);
+      return { status: 200, post, headers: { etag: JSON.stringify(post.revisionId) } };
+    },
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/posts\/([^/]+)\/location$/,
     story: ({ match }) =>
       [
@@ -869,6 +938,13 @@ export const routes: FakeRoute[] = [
         boardId: value.boardId,
         body: body.body,
         authorId: viewerId,
+        ...(value.id === largeConversationThread.id
+          ? {
+              createdAt: new Date(
+                Date.parse(value.createdAt) + (largeThreadReplyCount + 1 + commands.size) * 60_000,
+              ).toISOString(),
+            }
+          : {}),
       };
       commands.set(key, reply);
       accepted.set(value.id, [...(accepted.get(value.id) ?? []), reply]);

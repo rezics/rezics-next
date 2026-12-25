@@ -32,6 +32,7 @@ import { ConversationPostVisible, ConversationRowControls } from './conversation
 import { PageSort, type PageOrder } from '../features/feed/page-sort';
 import { ReplyLine, useReplyLines } from './reply-lines';
 import { conversationTree } from './conversation-tree';
+import { useCurrentPostJump } from './thread-reading-position';
 import { ConversationPath } from './conversation-path';
 import { ConversationTool } from './conversation-tool';
 import { threadLocation, threadPostsHeadingId } from './thread-href';
@@ -186,6 +187,23 @@ export function ConversationBranches({
       target.focus({ preventScroll: true });
     }
   }, [visit.focus, scope]);
+  useCurrentPostJump((postId) => {
+    const row = model.byId.get(postId);
+    if (!row?.readable || !ownsVisit()) return false;
+    setVisit((previous) =>
+      previous.scope === scope
+        ? {
+            ...previous,
+            collapsed: reveal(previous.collapsed, row),
+            returns: [],
+            focus: { index: row.index, element: null },
+          }
+        : previous,
+    );
+    setFragment(row);
+    return true;
+  });
+
   // External fragment navigation also opens a collapsed destination, without creating a
   // fabricated return point. The list's regular deep-link focus runs after this disclosure.
   useLayoutEffect(() => {
@@ -559,7 +577,7 @@ export function ConversationBranches({
                     ) : null}
                     {row.parentId !== null &&
                     !row.ancestors.length &&
-                    ['missing', 'duplicate', 'cycle', 'unrelated'].includes(row.stop) ? (
+                    ['duplicate', 'cycle', 'unrelated'].includes(row.stop) ? (
                       <p className="px-2 text-xs leading-relaxed text-muted-foreground">
                         {m.thread_branch_incomplete()}
                       </p>

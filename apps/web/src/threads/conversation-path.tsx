@@ -4,6 +4,7 @@ import { m } from '../paraglide/messages.js';
 import type { ConversationFindPage } from './conversation-find';
 import type { ConversationPageModel, ConversationRow } from './conversation-page-model';
 import { ConversationTool } from './conversation-tool';
+import { SaveDiscussionPosition } from './thread-reading-position';
 import { replyParentExcerpt } from './reply-parent-read';
 
 function PathLink({
@@ -71,18 +72,28 @@ export function ConversationPath({
       onOpenChange={setOpen}
     >
       {open ? (
-        <nav aria-label={m.conversation_reply_path()} className="min-w-0 divide-y border-y">
-          {row.ancestors.length ? (
-            <ol aria-label={m.thread_branch_path()} className="min-w-0 divide-y">
-              {row.ancestors.map((index) => (
-                <li key={index} className="min-w-0">
-                  <PathLink row={model.rows[index]!} page={page} />
-                </li>
-              ))}
-            </ol>
+        <>
+          <nav
+            aria-label={`${m.conversation_reply_path()} · ${m.thread_branch_position({ position: row.index + 1 })}`}
+            className="min-w-0 divide-y border-y"
+          >
+            {row.ancestors.length ? (
+              <ol aria-label={m.thread_branch_path()} className="min-w-0 divide-y">
+                {row.ancestors.map((index) => (
+                  <li key={index} className="min-w-0">
+                    <PathLink row={model.rows[index]!} page={page} />
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            {nextRoot ? <PathLink row={nextRoot} page={page} next /> : null}
+          </nav>
+          {page && row.readable ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden">
+              <SaveDiscussionPosition postId={row.id} />
+            </div>
           ) : null}
-          {nextRoot ? <PathLink row={nextRoot} page={page} next /> : null}
-        </nav>
+        </>
       ) : null}
     </ConversationTool>
   );

@@ -1,3 +1,5 @@
+import { useRouter } from '@tanstack/react-router';
+import { BookMarkedIcon } from 'lucide-react';
 import { QueryClientContext } from '@tanstack/react-query';
 import {
   createContext,
@@ -15,13 +17,14 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { postCommandSessionSource } from './post-command-lifetime';
-import { threadLocation } from './thread-href';
+import { threadLocation, threadSearch } from './thread-href';
 import { ThreadUnreadProvider } from './thread-unread';
 import type { DiscussionPosition, PositionIntent, PositionResult } from './thread-reading-position-request';
 
 type State =
   | { kind: 'ready'; position: DiscussionPosition; notice?: 'saved' | 'cleared' | 'changed' | 'checking' }
-  | { kind: 'loading' | 'denied' | 'unavailable' }
+  | { kind: 'loading' | 'denied' }
+  | { kind: 'unavailable'; resume: boolean }
   | { kind: 'uncertain'; intent: PositionIntent };
 type Controls = Readonly<{
   state: State;
@@ -38,6 +41,21 @@ function samePosition(left: DiscussionPosition, right: DiscussionPosition) {
 
 const PositionContext = createContext<Controls | null>(null);
 
+type LocalJump = (postId: string) => boolean;
+const CurrentPostJump = createContext<{ current: LocalJump | null } | null>(null);
+
+/** Reopening the same exact URL may not cause another routed arrival. Use the live branch list instead. */
+export function useCurrentPostJump(jump: LocalJump) {
+  const target = useContext(CurrentPostJump);
+  useLayoutEffect(() => {
+    if (!target) return;
+    target.current = jump;
+    return () => {
+      if (target.current === jump) target.current = null;
+    };
+  }, [target, jump]);
+}
+
 export function DiscussionPositionProvider({
   threadId,
   viewerId,
@@ -53,6 +71,8 @@ export function DiscussionPositionProvider({
   isCurrent(): boolean;
   children: ReactNode;
 }) {
+  const router = useRouter({ warn: false });
+  const localJump = useRef<LocalJump | null>(null);
   const queryClient = useContext(QueryClientContext);
   const source = postCommandSessionSource(queryClient);
   const revision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
@@ -90,7 +110,10 @@ export function DiscussionPositionProvider({
     return mounted.current && owner === currentOwner.current && revision === source.snapshot() && current.current();
   }
 
-  async function load(intent?: PositionIntent, jump?: { href: string; from: string; expected: DiscussionPosition }) {
+  async function load(
+    intent?: PositionIntent,
+    jump?: { href: string; from: string; expected: DiscussionPosition; focus: Element | null },
+  ) {
     if (!owner || active.current || !usable()) return;
     const { threadId, viewerId, csrfToken } = owner;
     const attempt = new AbortController();
@@ -129,7 +152,18 @@ export function DiscussionPositionProvider({
           const unchanged = samePosition(jump.expected, position);
           setState(unchanged ? { kind: 'ready', position } : { kind: 'ready', position, notice: 'changed' });
           // Never silently redirect a reader to a different post or to the opening.
-          if (unchanged && window.location.href === jump.from) window.location.assign(jump.href);
+          if (unchanged && window.location.href === jump.from && document.activeElement === jump.focus) {
+            if (
+              router &&
+              position.state === 'saved' &&
+              threadSearch(router.state.location.search).post === position.postId &&
+              localJump.current?.(position.postId)
+            )
+              return;
+            // Use the same departure checks as paging when the reader has an unsent reply.
+            if (router) void router.navigate({ href: jump.href });
+            else window.location.assign(jump.href);
+          }
         } else if (confirmed) {
           const expected: DiscussionPosition = confirmed.postId
             ? { state: 'saved', postId: confirmed.postId }
@@ -140,7 +174,11 @@ export function DiscussionPositionProvider({
           setState({ kind: 'ready', position });
         }
       } else {
-        setState({ kind: result.kind === 'denied' ? 'denied' : 'unavailable' });
+        setState(
+          result.kind === 'denied'
+            ? { kind: 'denied' }
+            : { kind: 'unavailable', resume: !!jump || (state.kind === 'unavailable' && state.resume) },
+        );
       }
     } finally {
       if (active.current === attempt) active.current = null;
@@ -161,7 +199,12 @@ export function DiscussionPositionProvider({
               isCurrent: usable,
               resume: (href) => {
                 if (state.kind === 'ready' && state.position.state !== 'none')
-                  void load(undefined, { href, from: window.location.href, expected: state.position });
+                  void load(undefined, {
+                    href,
+                    from: window.location.href,
+                    expected: state.position,
+                    focus: document.activeElement,
+                  });
               },
               save: write,
               clear: () => write(null),
@@ -171,34 +214,35 @@ export function DiscussionPositionProvider({
       }
     >
       <ThreadUnreadProvider owner={owner} isCurrent={usable}>
-        {children}
+        <CurrentPostJump.Provider value={localJump}>{children}</CurrentPostJump.Provider>
       </ThreadUnreadProvider>
     </PositionContext.Provider>
+  );
+}
+
+export function SavedPostMarker({ postId }: { postId: string }) {
+  const position = useContext(PositionContext);
+  if (
+    position?.state.kind !== 'ready' ||
+    position.state.position.state !== 'saved' ||
+    position.state.position.postId !== postId
+  )
+    return null;
+  return (
+    <p
+      data-slot="saved-reading-position"
+      className="mb-1 inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+    >
+      <BookMarkedIcon className="size-3.5" aria-hidden="true" />
+      {m.thread_reading_position_saved()}
+    </p>
   );
 }
 
 export function SaveDiscussionPosition({ postId }: { postId: string }) {
   const position = useContext(PositionContext);
   if (!position || position.state.kind === 'denied') return null;
-  const saved =
-    position.state.kind === 'ready' &&
-    position.state.position.state === 'saved' &&
-    position.state.position.postId === postId;
-  if (position.state.kind === 'unavailable' || position.state.kind === 'uncertain') {
-    return <PositionRetry position={position} />;
-  }
-  return (
-    <Button
-      className="ui-control-sm"
-      type="button"
-      variant="ghost"
-      size="sm"
-      disabled={position.state.kind !== 'ready' || position.state.notice === 'checking' || saved}
-      onClick={() => position.save(postId)}
-    >
-      {saved ? m.thread_reading_position_saved() : m.thread_reading_position_save()}
-    </Button>
-  );
+  return <PositionAction position={position} postId={postId} />;
 }
 
 export function DiscussionPositionEntry({
@@ -206,11 +250,13 @@ export function DiscussionPositionEntry({
   placeReturn,
   pollReturn,
   subjectReturn,
+  heading = false,
 }: {
   thread: { id: string; title: string | null };
   placeReturn: string | undefined;
   pollReturn?: string | undefined;
   subjectReturn?: string | undefined;
+  heading?: boolean;
 }) {
   const position = useContext(PositionContext);
   if (!position || position.state.kind === 'denied') return null;
@@ -232,51 +278,72 @@ export function DiscussionPositionEntry({
     if (checking || !position.isCurrent()) event.preventDefault();
   };
   const unsettled = state.kind === 'uncertain' || state.kind === 'unavailable';
+  // A passive lookup problem belongs in Discussion controls. A failed Resume stays at its trigger.
+  const lost = saved?.state === 'restart';
+  const clearPending = state.kind === 'uncertain' && state.intent.postId === null;
+  if (
+    heading &&
+    !saved &&
+    notice !== 'changed' &&
+    notice !== 'cleared' &&
+    !clearPending &&
+    !(state.kind === 'unavailable' && state.resume)
+  )
+    return null;
   return (
     <div className="flex flex-wrap items-center gap-2" data-slot="discussion-position">
       {saved ? (
         <>
-          <a
-            className="inline-flex rounded-sm px-2 py-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
-            href={href}
-            aria-disabled={checking}
-            onAuxClick={guard}
-            onContextMenu={guard}
-            onDragStart={guard}
-            onClick={(event) => {
-              guard(event);
-              if (
-                event.defaultPrevented ||
-                event.button !== 0 ||
-                event.altKey ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey
-              )
-                return;
-              event.preventDefault();
-              position.resume(href);
-            }}
-          >
-            {saved.state === 'saved' ? m.thread_reading_position_resume() : m.thread_reading_position_restart()}
-          </a>
-          <Button
-            className="ui-control-sm"
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={checking}
-            onClick={position.clear}
-          >
-            {m.thread_reading_position_clear()}
-          </Button>
+          {heading && lost ? (
+            <span role="status" className="text-sm">
+              {m.thread_reading_position_missing()}
+            </span>
+          ) : (
+            <a
+              className="ui-touch-target inline-flex items-center gap-1.5 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline"
+              href={href}
+              aria-disabled={checking}
+              onAuxClick={guard}
+              onContextMenu={guard}
+              onDragStart={guard}
+              onClick={(event) => {
+                guard(event);
+                if (
+                  event.defaultPrevented ||
+                  event.button !== 0 ||
+                  event.altKey ||
+                  event.metaKey ||
+                  event.ctrlKey ||
+                  event.shiftKey
+                )
+                  return;
+                event.preventDefault();
+                position.resume(href);
+              }}
+            >
+              <BookMarkedIcon className="size-4" aria-hidden="true" />
+              {saved.state === 'saved' ? m.thread_reading_position_resume() : m.thread_reading_position_restart()}
+            </a>
+          )}
+          {!heading || lost ? (
+            <Button
+              className="ui-control-sm"
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={checking}
+              onClick={position.clear}
+            >
+              {m.thread_reading_position_clear()}
+            </Button>
+          ) : null}
         </>
       ) : null}
-      {unsettled ? <PositionRetry position={position} /> : null}
-      {notice || saved?.state === 'restart' ? (
+      {unsettled ? <PositionAction position={position} /> : null}
+      {(notice && !(heading && notice === 'saved')) || (!heading && lost) ? (
         <span role="status" className="text-sm">
           {notice === 'checking' && m.thread_reading_position_checking()}
-          {!checking && saved?.state === 'restart' && m.thread_reading_position_missing()}
+          {!heading && !checking && lost && m.thread_reading_position_missing()}
           {notice === 'changed' && !saved && m.thread_reading_position_cleared()}
           {notice === 'changed' && saved?.state === 'saved' && m.thread_reading_position_changed()}
           {notice === 'saved' && m.thread_reading_position_saved()}
@@ -287,14 +354,47 @@ export function DiscussionPositionEntry({
   );
 }
 
-function PositionRetry({ position }: { position: Controls }) {
+function PositionAction({ position, postId = null }: { position: Controls; postId?: string | null }) {
+  const { state } = position;
+  // A retry is a write with the original target. Never offer it on a different post.
+  if (state.kind === 'uncertain' && postId !== state.intent.postId)
+    return (
+      <span role="status" className="text-sm">
+        {m.thread_reading_position_elsewhere()}
+      </span>
+    );
+  const retry = state.kind === 'uncertain' || state.kind === 'unavailable';
+  const saved = state.kind === 'ready' && state.position.state === 'saved' && state.position.postId === postId;
   return (
     <>
-      <span role="status" className="text-sm">
-        {m.thread_reading_position_unavailable()}
+      <span role="status" className="text-sm empty:hidden">
+        {state.kind === 'uncertain'
+          ? m.thread_reading_position_unconfirmed()
+          : state.kind === 'unavailable'
+            ? m.thread_reading_position_unavailable()
+            : null}
+        {saved ? <span className="sr-only">{m.thread_reading_position_saved()}</span> : null}
       </span>
-      <Button className="ui-control-sm" type="button" variant="ghost" size="sm" onClick={position.retry}>
-        {position.state.kind === 'uncertain' ? m.thread_watch_retry_exact() : m.changes_retry()}
+      <Button
+        className="ui-control-sm max-w-full whitespace-normal text-start"
+        type="button"
+        variant="ghost"
+        size="sm"
+        focusableWhenDisabled
+        disabled={!retry && (state.kind !== 'ready' || state.notice === 'checking' || saved)}
+        onClick={() => {
+          if (retry) position.retry();
+          else if (postId && !saved) position.save(postId);
+        }}
+      >
+        <BookMarkedIcon aria-hidden="true" className="size-4" />
+        {state.kind === 'uncertain'
+          ? m.thread_watch_retry_exact()
+          : state.kind === 'unavailable'
+            ? m.changes_retry()
+            : saved
+              ? m.thread_reading_position_saved()
+              : m.thread_reading_position_save()}
       </Button>
     </>
   );
