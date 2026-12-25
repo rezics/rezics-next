@@ -6,7 +6,7 @@ import {
   type WorkbenchState,
 } from '@rezics/launcher-contract';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, waitFor, within } from 'storybook/test';
 import { marketplaceExamples } from '../shared/marketplace';
 import { LauncherApp } from './main';
 import { withDesktop } from './stories/desktop';
@@ -182,11 +182,11 @@ export const DisabledView: Story = {
   play: async (context) => {
     await NovelCheckpoints.play!(context);
     const { canvas, userEvent } = context;
-    window.localStorage.setItem(
-      'rezics.launcher.surface.' + JSON.stringify(['game-night-train', 'saves']),
-      'example.novel-workspace/checkpoints',
-    );
     await userEvent.click(canvas.getByRole('button', { name: 'Open Saves' }));
+    await userEvent.click(await canvas.findByRole('combobox', { name: 'Saves view' }));
+    await userEvent.click(
+      await within(context.canvasElement.ownerDocument.body).findByRole('option', { name: /Recent checkpoints/ }),
+    );
     await expect(await canvas.findByRole('heading', { name: 'Recent backups' })).toBeVisible();
     await userEvent.click(await canvas.findByRole('button', { name: 'Manage extension example.novel-workspace' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Disable' }));
@@ -195,5 +195,15 @@ export const DisabledView: Story = {
     await expect(await canvas.findByText(/Extension disabled/)).toBeVisible();
     await expect(canvas.getByRole('heading', { name: 'Save history' })).toBeVisible();
     await expect(canvas.queryByRole('heading', { name: 'Recent backups' })).toBeNull();
+  },
+};
+
+export const SavedView: Story = {
+  play: async (context) => {
+    await DisabledView.play!(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(await canvas.findByRole('button', { name: 'Game support' }));
+    await expect(await canvas.findByText('Saved view · Disabled')).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Open Saves' })).toBeVisible();
   },
 };

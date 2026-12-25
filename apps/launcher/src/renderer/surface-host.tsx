@@ -1,6 +1,5 @@
 import {
   bundledSurfaces,
-  extensionIdPattern,
   gameSurfaceSlots,
   type GlobalSurfaceSlot,
   type SurfaceSlot,
@@ -12,6 +11,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { RotateCcw } from 'lucide-react';
 import { Fragment, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { choiceProvider, readChoice, standard, surfaceKey } from './surface-choice';
 import { Failure } from './actions';
 import { SurfaceWidgetView, type WidgetHost } from './surface-widgets';
 import { ProviderGames, WorkbenchGame } from './workbench-game';
@@ -33,16 +33,6 @@ type SurfaceProps = {
   children: ReactNode;
 };
 
-const standard = 'default';
-
-function readChoice(key: string) {
-  try {
-    return window.localStorage.getItem(key) || standard;
-  } catch {
-    return standard;
-  }
-}
-
 function Attribution({
   id,
   source,
@@ -52,8 +42,7 @@ function Attribution({
   source: SurfaceSource | undefined;
   manage?: Manage | undefined;
 }) {
-  const prefix = id.split('/')[0]!;
-  const provider = source?.extension ?? (extensionIdPattern.test(prefix) ? prefix : undefined);
+  const provider = source?.extension ?? choiceProvider(id);
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
       <div className="min-w-0 text-xs text-muted-foreground wrap-anywhere">
@@ -178,7 +167,7 @@ function OnlineLayout({ host, selected }: { host: SurfaceProps; selected: Workbe
 
 function Surface(host: SurfaceProps) {
   const { slot, label, context, game, children } = host;
-  const key = 'rezics.launcher.surface.' + JSON.stringify([game?.instance.id, slot]);
+  const key = surfaceKey(game?.instance.id, slot);
   const trigger = useRef<HTMLButtonElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const [choice, setChoice] = useState(() => readChoice(key));
