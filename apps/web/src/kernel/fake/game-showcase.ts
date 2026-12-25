@@ -37,11 +37,10 @@ import type { FakeRoute } from '../fake-modules';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import { communityAuthor, communityThread, withShowcaseReviewReport } from './subject-community';
 import { authoredHistory } from './thread-history';
-import { authoredReadingPage } from './thread-reading-page';
 import {
   bookFixtureReviewQuery,
   bookFixtureSort,
-  bookReviewReaderAuthor,
+  workThreadReadingPage,
   assignHarbourThemes,
   showcaseThreadPage,
   withBookReviewAuthor,
@@ -826,7 +825,7 @@ export const routes: FakeRoute[] = [
       const thread = threadAt(kind, owner, member, index);
       if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
       if (!match?.[2]) return { status: 200, thread };
-      const page = authoredReadingPage(thread, [], bookReviewReaderAuthor(thread.authorId));
+      const page = workThreadReadingPage(thread, gameSummary(thread.subjectIds[0]!, language(request)));
       if (member) {
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };

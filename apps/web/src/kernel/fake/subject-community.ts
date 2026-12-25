@@ -482,7 +482,7 @@ export const routes: FakeRoute[] = [
             : [];
         const page =
           kind === 'review'
-            ? (await import('./book-review-fixtures')).bookThreadReadingPage(thread, {
+            ? (await import('./book-review-fixtures')).workThreadReadingPage(thread, {
                 id: communitySubject.id,
                 type: 'schema:Book',
                 label: { value: communitySubject.label, language: 'en' },
