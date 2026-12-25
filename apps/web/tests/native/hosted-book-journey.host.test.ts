@@ -12,7 +12,7 @@ import { m } from '../../src/paraglide/messages.js';
 import type { Locale } from '../../src/paraglide/runtime.js';
 import { subjectViewHref } from '../../src/subject/subject-href.ts';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
-import { waitForSuggestion } from './catalogue-relations-fixture.ts';
+import { closeGeneralSearch, waitForBookPicker } from './book-picker.ts';
 import {
   createHostedBookJourneySeed,
   createPrepublishedReaderControl,
@@ -35,7 +35,11 @@ let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, 600_000, async () => {
   await prepareNativeWebSearch('hosted-book-journey');
-  stack = await startNativeWebStack({ localShowcaseBoardCreation: true, observePersonalAccess: true });
+  stack = await startNativeWebStack({
+    bookCatalogue: true,
+    localShowcaseBoardCreation: true,
+    observePersonalAccess: true,
+  });
   const progress = await stack.kernel(
     '/v1/platform/exposure/reading_progress:open',
     { method: 'POST', headers: { 'idempotency-key': JSON.stringify(crypto.randomUUID()) } },
@@ -1181,19 +1185,14 @@ nativeTest(
   480_000,
   async () => {
     const commandHeaders = () => ({ 'idempotency-key': JSON.stringify(crypto.randomUUID()) });
-    const search = await stack.kernel(
-      '/v1/platform/exposure/search:open',
-      { method: 'POST', headers: commandHeaders() },
-      'governor',
-    );
-    expect(search.status).toBe(200);
+    await closeGeneralSearch(stack);
     const { author, authorAccountId, anonymous, subjectId, subjectTitle, opening, chapter } =
       await createUnlinkedHostedBookJourneySeed(stack);
     const catalogueId = opening.postId;
     const chapterTitle = 'Where the channel turns';
     const locale = 'en';
     const options = { locale } as const;
-    await waitForSuggestion(stack, { id: subjectId, label: subjectTitle, type: 'schema:Book' });
+    await waitForBookPicker(stack, subjectTitle, subjectId);
     expect(await readNativePost(author, catalogueId)).toMatchObject({
       id: catalogueId,
       threadId: opening.threadId,

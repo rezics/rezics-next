@@ -9,7 +9,14 @@ import type { SubjectHit } from './results.tsx';
 import { parseSearchResourceScope } from './advanced-scope';
 
 type Suggested = NonNullable<Awaited<ReturnType<KernelClient['subjects']['$suggest']['get']>>['data']>;
-export type SuggestQuery = { q: string; limit: number; languages: string[]; filter?: string; release?: string };
+export type SuggestQuery = {
+  q: string;
+  limit: number;
+  languages: string[];
+  filter?: string;
+  picker?: 'subject' | 'work';
+  release?: string;
+};
 export const SUGGESTION_LIMIT = 8;
 const subjectIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -97,6 +104,7 @@ export function validateSuggestQuery(query: SuggestQuery): SuggestQuery {
       (language) => language.length > 35 || !/^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(language),
     ) ||
     (query.filter !== undefined && typeof query.filter !== 'string') ||
+    (query.picker !== undefined && (query.filter !== undefined || !['subject', 'work'].includes(query.picker))) ||
     (query.release !== undefined &&
       (typeof query.release !== 'string' || query.release.length < 1 || query.release.length > 256))
   )
@@ -162,6 +170,10 @@ export async function suggestSubjects(
   const searchParams = new URL(request.url).searchParams;
   const filters = searchParams.getAll('filter');
   if (filters.length > 1) throw problem(400, 'invalid_request', 'Use one complete search filter');
+  const pickers = searchParams.getAll('picker');
+  const picker = pickers[0];
+  if (pickers.length > 1 || (picker !== undefined && picker !== 'subject' && picker !== 'work'))
+    throw problem(400, 'invalid_request', 'Use one subject or work picker');
   const releases = [...searchParams.getAll('release'), ...searchParams.getAll('digest')];
   if (releases.length > 1 || (releases.length === 1 && !releases[0]))
     throw problem(400, 'invalid_request', 'Use one definitions release');
@@ -171,6 +183,7 @@ export async function suggestSubjects(
     limit: rawLimit === null ? SUGGESTION_LIMIT : /^\d+$/.test(rawLimit) ? Number(rawLimit) : NaN,
     languages: languagesParam.length ? languagesParam : languages,
     ...(filters.length ? { filter: filters[0] } : {}),
+    ...(picker ? { picker } : {}),
     ...(releases.length ? { release: releases[0] } : {}),
   });
   // The release is cached by digest; a failed read leaves the suggestions without type names.
@@ -265,6 +278,8 @@ export async function suggestionResponse(
     const searchParams = new URL(request.url).searchParams;
     const conceptIds = searchParams.getAll('concept');
     const entityIds = searchParams.getAll('id');
+    if (searchParams.has('picker') && (conceptIds.length || entityIds.length))
+      throw problem(400, 'invalid_request', 'Use a picker only for suggestions');
     if (conceptIds.length) {
       if (
         conceptIds.length !== 1 ||

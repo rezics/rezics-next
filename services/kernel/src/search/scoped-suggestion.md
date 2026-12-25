@@ -6,7 +6,15 @@ filter beside authored `and`, `or` and `not` clauses. The route derives the acto
 the filter identifies a resource to check and never supplies an actor or an authorization grant. Other scope kinds
 remain unavailable. A malformed or missing native scope cannot fall through to Global suggestions.
 
-The cookie-backed `GET /api/search/suggestions` BFF carries `filter` and repeated `language` values, prepares the
+An exact positive [Book, Series or Edition predicate](request.ts) uses the public catalogue. Every other
+explicit filter and the ordinary unfiltered prefix require Search admission. A picker without a filter
+can instead ask for `picker=subject` or `picker=work`. Kernel checks the same viewer's Search grant before
+reading candidates. On a closed decision, both pickers select only the three public catalogue Types.
+With Search access the Subject picker uses the ordinary prefix and the work picker selects the concrete
+creative works of the current release. A picker and an authored filter cannot be combined. All paths keep
+the original actor, Subject authorization, deadlines and native refusal or preparation outcomes.
+
+The cookie-backed `GET /api/search/suggestions` BFF carries the picker or `filter` and repeated `language` values, prepares the
 existing session, forwards its current credential to Kernel, uses the request `AbortSignal`, and returns private,
 no-store responses. `HeaderSearch` and the default `ShellSearch` caller install the scoped loader. Chip text and
 images are display-only. The removable chip's native Realm or Collection id must match the request-only scope leaf.

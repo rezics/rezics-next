@@ -2,6 +2,7 @@ import { pickText } from '@rezics/composition';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { coverOf, coverSubject } from '../media/summary';
 import { getLocale } from '../paraglide/runtime.js';
+import { pickerSuggestionHref } from '../search/picker-suggestions';
 import { hitYear } from '../search/results';
 import type { SuggestionResult } from '../search/suggestions';
 
@@ -19,11 +20,8 @@ export async function searchContentSubjects(
 ): Promise<EntityPickerSubject[]> {
   signal.throwIfAborted();
   const locale = getLocale();
-  const filter = subjectType ? '&filter=' + encodeURIComponent(JSON.stringify({ type: { in: [subjectType] } })) : '';
-  const response = await fetch(
-    `/api/search/suggestions?q=${encodeURIComponent(text)}&locale=${encodeURIComponent(locale)}${filter}`,
-    { signal },
-  );
+  const target = subjectType ? { type: { in: [subjectType] } } : undefined;
+  const response = await fetch(pickerSuggestionHref(text, locale, target), { signal });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { code?: unknown } | null;
     throw new ContentSubjectSearchError(

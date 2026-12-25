@@ -126,7 +126,7 @@ test('one suggestion call maps the original review labels and covers and rejects
     expect(found).toEqual([
       { id: id(2), title: 'Second subject', types: ['schema:Book'], typeLabel: 'Book', year: null, cover: null },
     ]);
-    expect(calls).toEqual(['/api/search/suggestions?q=Second%20%26%20subject&locale=en']);
+    expect(calls).toEqual(['/api/search/suggestions?q=Second%20%26%20subject&locale=en&picker=subject']);
     unavailable = true;
     await expect(searchContentSubjects('Unavailable', controller.signal)).rejects.toThrow('Suggestions unavailable');
     unavailable = false;
