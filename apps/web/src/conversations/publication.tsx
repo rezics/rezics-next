@@ -35,7 +35,9 @@ export function Publication({ source, disabled, send, cancel }: Props) {
   });
   const [permission, confirm] = useState(false);
   const top = useRef<HTMLDivElement>(null);
-  useEffect(() => top.current?.scrollIntoView({ block: 'start' }), [preview]);
+  useEffect(() => {
+    top.current?.scrollIntoView({ block: 'start' });
+  }, [preview]);
   const selected = new Set(selection.messageIds);
   const replacements = selection.replacements ?? [];
   const change = (patch: Partial<ConversationSelection>) => update({ ...selection, ...patch });

@@ -11,19 +11,27 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
-import { ArrowDown, ArrowUp, Download, GitFork, Link2 } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, Bot, Download, GitCompare, GitFork, Link2, Search, UserRound, Wrench } from 'lucide-react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { usePageFind } from '../search/header-search/page-find';
 import { PageHeading } from '../shell/page-heading';
 import { forkHref, readingHref } from './addresses';
+import { CompareAnswers } from './compare';
 import { reopenCitation, selectedCitation } from './citation';
 import { field, help, row, SubjectLink, textLink, useSubjectLabels } from './common';
 
 type Source = Pick<PublishedConversation, 'id' | 'revisionId'>;
 type Actions = (message: ConversationMessage, index: number) => ReactNode;
 const windowSize = 40;
+
+function focusMessage(id: string) {
+  const article = document.getElementById('message-' + id);
+  article?.focus({ preventScroll: true });
+  article?.scrollIntoView({ block: 'start' });
+}
 
 export function ExportConversation({ conversation }: { conversation: Conversation }) {
   const [format, setFormat] = useState<ConversationFormat>('json');
@@ -48,7 +56,7 @@ export function ExportConversation({ conversation }: { conversation: Conversatio
   );
 }
 
-function TurnActions({ source, messageId }: { source: Source; messageId: string }) {
+function TurnActions({ source, messageId, children }: { source: Source; messageId: string; children: ReactNode }) {
   const locale = getLocale();
   const [status, setStatus] = useState<string>();
   async function cite() {
@@ -64,23 +72,28 @@ function TurnActions({ source, messageId }: { source: Source; messageId: string 
     }
   }
   return (
-    <div className={row}>
+    <div className="flex flex-wrap items-center gap-x-4 text-muted-foreground">
+      {children}
       <Button
         type="button"
         variant="ghost"
         className="px-0 text-sm"
+        size="sm"
         onMouseDown={(event) => event.preventDefault()}
         onClick={cite}
       >
         <Link2 aria-hidden="true" />
         {m.conversation_cite()}
       </Button>
-      <a className={textLink} href={forkHref(locale, source, messageId)}>
+      <a
+        className="ui-touch-target inline-flex min-h-9 items-center gap-1.5 text-sm font-medium hover:text-foreground"
+        href={forkHref(locale, source, messageId)}
+      >
         <GitFork aria-hidden="true" className="size-4" />
         {m.conversation_fork()}
       </a>
       {status && (
-        <p className={help} role="status">
+        <p className={help + ' w-full wrap-anywhere select-all'} role="status">
           {status}
         </p>
       )}
@@ -122,8 +135,9 @@ export function Transcript({
   const [query, setQuery] = useState('');
   const [hit, setHit] = useState(0);
   const [start, setStart] = useState(0);
+  const TurnTitle = source ? 'h2' : heading ? 'h4' : 'h3';
+  const [comparison, compare] = useState<{ id: string; trigger: HTMLButtonElement }>();
   const [target, setTarget] = useState('');
-  const focus = useRef('');
   const [citation, setCitation] = useState('');
   const [missing, setMissing] = useState(false);
   const speaker = useMemo(() => new Map(participants.map((p) => [p.id, p])), [participants]);
@@ -138,30 +152,49 @@ export function Transcript({
       }
     return map;
   }, [messages]);
+  const choices = comparison && source ? siblings.get(comparison.id) : undefined;
   const outline = useMemo(
     () =>
       messages.map((message) => ({
         id: message.id,
         speaker: speaker.get(message.participantId)!.displayName,
+        model: message.generation?.sourceModelName,
         body: documentTextWithoutSpoilers(message.body),
       })),
     [messages, speaker],
   );
-  const matches = useMemo(() => {
-    const term = query.trim().toLocaleLowerCase(locale);
+  function find(text: string) {
+    const term = text.trim().toLocaleLowerCase(locale);
     return term
-      ? outline.filter(({ speaker, body }) => (speaker + ' ' + body).toLocaleLowerCase(locale).includes(term))
+      ? outline.filter(({ speaker, model, body }) =>
+          [speaker, model, body].filter(Boolean).join(' ').toLocaleLowerCase(locale).includes(term),
+        )
       : [];
-  }, [locale, outline, query]);
+  }
+  const matches = useMemo(() => find(query), [locale, outline, query]);
+  const inHeader = usePageFind({
+    label: m.conversation_find(),
+    enabled: !!source && messages.length > 1,
+    query,
+    onSubmit(text) {
+      const first = find(text)[0];
+      setQuery(text);
+      setHit(first ? 0 : -1);
+      if (first) go(first.id);
+      else setTarget('');
+    },
+  });
   function go(id: string) {
     const index = indices.get(id);
     if (index === undefined) return;
     setCitation('');
     setMissing(false);
-    focus.current = id;
+    if (id === target) {
+      focusMessage(id);
+      return;
+    }
     setStart(Math.floor(index / windowSize) * windowSize);
     setTarget(id);
-    if (id === target) document.getElementById('message-' + id)?.focus();
   }
   useEffect(() => {
     if (!source) return;
@@ -178,14 +211,8 @@ export function Transcript({
     return () => window.removeEventListener('hashchange', locate);
   }, [indices, source?.id, source?.revisionId]);
   useEffect(() => {
-    if (!focus.current) return;
-    const article = document.getElementById('message-' + focus.current);
-    if (article) {
-      article.focus({ preventScroll: true });
-      article.scrollIntoView({ block: 'start' });
-      focus.current = '';
-    }
-  }, [start, target]);
+    if (target) focusMessage(target);
+  }, [target]);
   function jump(id: string, label: string) {
     const number = indices.get(id);
     if (number === undefined) return null;
@@ -216,10 +243,25 @@ export function Transcript({
   }, [citation, target]);
   const from = Math.min(start, Math.max(0, Math.floor((messages.length - 1) / windowSize) * windowSize));
   return (
-    <section className="grid min-w-0 gap-4">
+    <section className="grid min-w-0 gap-3">
+      {comparison && choices && choices.length > 1 && (
+        <CompareAnswers
+          trigger={comparison.trigger}
+          prompt={outline[indices.get(comparison.id)!]!.body}
+          language={conversation.language}
+          answers={choices.map((id) => {
+            const index = indices.get(id)!;
+            return { message: messages[index]!, speaker: outline[index]!.speaker, number: index + 1 };
+          })}
+          onClose={(id) => {
+            compare(undefined);
+            if (id) go(id);
+          }}
+        />
+      )}
       {missing && <p role="alert">{m.knowledge_history_reference_unavailable()}</p>}
       {heading && (
-        <header className="grid gap-3">
+        <header className="grid gap-2">
           {source ? (
             <PageHeading>{conversation.title}</PageHeading>
           ) : (
@@ -231,7 +273,7 @@ export function Transcript({
             {m.conversation_count({ count: String(messages.length) })}
           </p>
           {conversation.source && <p className={help}>{conversation.source}</p>}
-          <div className={row}>
+          <div className={row + ' empty:hidden'}>
             {conversation.forkOf && (
               <a className={textLink} href={readingHref(locale, conversation.forkOf, conversation.forkOf.messageId)}>
                 {m.conversation_original()}
@@ -244,43 +286,52 @@ export function Transcript({
         </header>
       )}
       {messages.length > 1 && (
-        <div className="grid min-w-0 gap-2 sm:grid-cols-2">
-          <label className={field}>
-            {m.conversation_jump()}
-            <NativeSelect
-              className="w-full"
-              value={target || messages[from]!.id}
-              onChange={(e) => go(e.currentTarget.value)}
-            >
-              {outline.map(({ id, speaker, body }, index) => (
-                <NativeSelectOption value={id} key={id}>
-                  #{index + 1} · {speaker} · {body.slice(0, 72)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </label>
-          <div className={field}>
-            <label>
-              {m.conversation_find()}
-              <Input
-                className="mt-1.5"
-                type="search"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.currentTarget.value);
-                  setHit(-1);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && matches.length) {
-                    e.preventDefault();
-                    changeHit(hit + 1);
-                  }
-                }}
-              />
-            </label>
+        <div className="flex min-w-0 flex-wrap items-start gap-2">
+          <NativeSelect
+            aria-label={m.conversation_jump()}
+            className="max-w-full [&_select]:[field-sizing:content]"
+            value=""
+            onChange={(e) => go(e.currentTarget.value)}
+          >
+            <NativeSelectOption value="" disabled>
+              {m.conversation_jump()}
+            </NativeSelectOption>
+            {outline.map(({ id, speaker, model, body }, index) => (
+              <NativeSelectOption value={id} key={id}>
+                #{index + 1} · {model || speaker} · {body.slice(0, 72)}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+          <div className={field + ' grow basis-48 empty:hidden'}>
+            {!inHeader && (
+              <label className="relative">
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  className="ps-9"
+                  aria-label={m.conversation_find()}
+                  placeholder={m.conversation_find()}
+                  type="search"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.currentTarget.value);
+                    setHit(-1);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && matches.length) {
+                      e.preventDefault();
+                      changeHit(hit + 1);
+                    }
+                  }}
+                />
+              </label>
+            )}
             {query.trim() && (
               <div className={row}>
-                <span role="status">
+                <span role="status" className="wrap-anywhere">
+                  {inHeader && <bdi>{query} · </bdi>}
                   {hit < 0 ? '' : hit + 1 + ' / '}
                   {matches.length}
                 </span>
@@ -313,21 +364,30 @@ export function Transcript({
           const { id, body, generation, subjectIds, createdAt, activities, parentId, replyTo } = message;
           const person = speaker.get(message.participantId)!;
           const alternatives = siblings.get(id);
+          const SpeakerIcon =
+            person.kind === 'agent'
+              ? Bot
+              : person.kind === 'human'
+                ? UserRound
+                : person.kind === 'tool'
+                  ? Wrench
+                  : undefined;
           return (
             <article
               key={id}
               id={'message-' + id}
               tabIndex={-1}
-              className="grid min-w-0 scroll-mt-24 gap-2 py-5 focus-visible:outline-2 focus-visible:outline-ring target:bg-muted/40"
+              className="grid min-w-0 scroll-mt-24 gap-1 py-3 focus:outline-none focus-visible:[&>header]:bg-muted/60"
             >
-              <header className={row}>
-                <h3 className="min-w-0 text-base font-semibold">
+              <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                {SpeakerIcon && <SpeakerIcon aria-hidden="true" className="size-4 text-muted-foreground" />}
+                <TurnTitle className="min-w-0 text-base font-semibold">
                   {person.subjectId ? (
                     <SubjectLink id={person.subjectId} labels={labels} fallback={person.displayName} />
                   ) : (
                     person.displayName
                   )}
-                </h3>
+                </TurnTitle>
                 {person.role && <span className={help}>{person.role}</span>}
                 {generation?.modelSubjectId && (
                   <SubjectLink id={generation.modelSubjectId} labels={labels} fallback={m.conversation_model()} />
@@ -342,30 +402,50 @@ export function Transcript({
                 {generation?.applicationSubjectId && (
                   <SubjectLink id={generation.applicationSubjectId} labels={labels} fallback={m.conversation_app()} />
                 )}
-                {generation?.sourceModelName && <span className={help}>{generation.sourceModelName}</span>}
+                {generation && (
+                  <NativeDisclosure
+                    className="max-w-full text-muted-foreground wrap-anywhere open:order-last open:w-full"
+                    label={generation.sourceModelName || m.conversation_generation()}
+                  >
+                    <p>
+                      {generation.provenance === 'imported' ? m.conversation_imported() : m.conversation_declared()}
+                    </p>
+                    <div className={row}>
+                      {generation.reasoningEffort && <span>{generation.reasoningEffort}</span>}
+                      {generation.durationMs !== undefined && <span>{generation.durationMs} ms</span>}
+                      {generation.inputTokens !== undefined && (
+                        <span>{m.conversation_input_tokens({ count: String(generation.inputTokens) })}</span>
+                      )}
+                      {generation.outputTokens !== undefined && (
+                        <span>{m.conversation_output_tokens({ count: String(generation.outputTokens) })}</span>
+                      )}
+                    </div>
+                  </NativeDisclosure>
+                )}
+
+                {replyTo && jump(replyTo, m.conversation_reply())}
+                {parentId &&
+                  parentId !== replyTo &&
+                  parentId !== messages[from + i - 1]?.id &&
+                  jump(parentId, m.conversation_parent())}
                 {createdAt && (
                   <time className={help} dateTime={createdAt}>
                     {new Date(createdAt).toLocaleString(locale)}
                   </time>
                 )}
-                <span className="ms-auto text-sm tabular-nums text-muted-foreground">#{from + i + 1}</span>
+                <span
+                  className={
+                    'ms-auto rounded-md px-2 py-1 text-sm tabular-nums ' +
+                    (id === target ? 'bg-primary text-primary-foreground' : 'text-muted-foreground')
+                  }
+                >
+                  #{from + i + 1}
+                </span>
               </header>
               {!!message.addressedTo?.length && (
                 <p className={help}>
                   {message.addressedTo.map((id) => '@' + speaker.get(id)!.displayName).join(' · ')}
                 </p>
-              )}
-              {(replyTo || parentId || (alternatives?.length ?? 0) > 1) && (
-                <div className={row}>
-                  {replyTo && jump(replyTo, m.conversation_reply())}
-                  {parentId &&
-                    parentId !== replyTo &&
-                    parentId !== messages[from + i - 1]?.id &&
-                    jump(parentId, m.conversation_parent())}
-                  {alternatives &&
-                    alternatives.length > 1 &&
-                    alternatives.map((other) => jump(other, m.conversation_branch()))}
-                </div>
               )}
               <div id={'body-' + id} lang={conversation.language} className="min-w-0">
                 <DocumentBody
@@ -373,6 +453,9 @@ export function Transcript({
                   className="mx-0! w-full min-w-0 max-w-full overflow-x-auto [overflow-wrap:anywhere]"
                 />
               </div>
+              {!source && alternatives && alternatives.length > 1 && (
+                <div className={row}>{alternatives.map((other) => jump(other, m.conversation_branch()))}</div>
+              )}
               {subjectIds?.length ? (
                 <div className={row}>
                   {subjectIds.map((subjectId) => (
@@ -385,21 +468,6 @@ export function Transcript({
                   ))}
                 </div>
               ) : null}
-              {generation && (
-                <NativeDisclosure label={m.conversation_generation()}>
-                  <p>{generation.provenance === 'imported' ? m.conversation_imported() : m.conversation_declared()}</p>
-                  <div className={row}>
-                    {generation.reasoningEffort && <span>{generation.reasoningEffort}</span>}
-                    {generation.durationMs !== undefined && <span>{generation.durationMs} ms</span>}
-                    {generation.inputTokens !== undefined && (
-                      <span>{m.conversation_input_tokens({ count: String(generation.inputTokens) })}</span>
-                    )}
-                    {generation.outputTokens !== undefined && (
-                      <span>{m.conversation_output_tokens({ count: String(generation.outputTokens) })}</span>
-                    )}
-                  </div>
-                </NativeDisclosure>
-              )}
               {activities?.length ? (
                 <NativeDisclosure label={m.conversation_tools()}>
                   <ul>
@@ -414,7 +482,23 @@ export function Transcript({
               ) : null}
               <References links={message.references} title={m.conversation_sources()} />
               <References links={message.attachments} title={m.conversation_attachments()} />
-              {source && <TurnActions source={source} messageId={id} />}
+              {source && (
+                <TurnActions source={source} messageId={id}>
+                  {alternatives && alternatives.length > 1 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="justify-self-start"
+                      aria-haspopup="dialog"
+                      onClick={(event) => compare({ id, trigger: event.currentTarget })}
+                    >
+                      <GitCompare aria-hidden="true" />
+                      {m.conversation_compare()} ({alternatives.length})
+                    </Button>
+                  )}
+                </TurnActions>
+              )}
               {actions?.(message, from + i)}
             </article>
           );
