@@ -7,6 +7,7 @@ type LinkSelection = {
   context?: string;
   filter?: string;
   type?: string;
+  descending?: boolean;
   qualifier?: { property: string; value: string };
 };
 
@@ -19,6 +20,7 @@ export function linkPageBinding(
 ): CursorBinding {
   const common = {
     subject: selection.subject,
+    ...(selection.descending ? { descending: true } : {}),
     property: selection.property,
     filter: selection.filter ?? null,
     type: selection.type ?? null,

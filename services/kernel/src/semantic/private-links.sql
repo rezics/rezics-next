@@ -1,6 +1,6 @@
 -- unbound: a private audience range spans holder partitions for the target inverse; subject and account indexes bound it.
 WITH input AS NOT MATERIALIZED (
-  SELECT :inbound::boolean AS inbound,
+  SELECT :inbound::boolean AS inbound, :descending::boolean AS descending,
          :moderator::boolean AS moderator,
          :account_id::uuid AS account_id,
          :subject_id::uuid AS subject_id,
@@ -44,12 +44,22 @@ selected AS MATERIALIZED (
           WHERE newer.route = a.route AND newer.subject_id = a.subject_id AND newer.slot_id = a.slot_id
             AND newer.context_id = a.context_id AND newer.head > a.head))
 ), page AS (
+  (
   SELECT selected.* FROM selected CROSS JOIN input
-  WHERE (CASE WHEN input.cross_property THEN selected.property ELSE selected.order_key END COLLATE "C",
+  WHERE NOT input.descending AND (CASE WHEN input.cross_property THEN selected.property ELSE selected.order_key END COLLATE "C",
          CASE WHEN input.inbound THEN selected.subject_id ELSE selected.target_id END, selected.candidate_id)
       > (input.after_order COLLATE "C", input.after_subject, input.after_statement)
   ORDER BY CASE WHEN input.cross_property THEN selected.property ELSE selected.order_key END COLLATE "C",
            CASE WHEN input.inbound THEN selected.subject_id ELSE selected.target_id END, selected.candidate_id
   LIMIT (SELECT page_limit FROM input)
+  ) UNION ALL (
+  SELECT selected.* FROM selected CROSS JOIN input
+  WHERE input.descending AND (CASE WHEN input.cross_property THEN selected.property ELSE selected.order_key END COLLATE "C",
+         CASE WHEN input.inbound THEN selected.subject_id ELSE selected.target_id END, selected.candidate_id)
+      < (input.after_order COLLATE "C", input.after_subject, input.after_statement)
+  ORDER BY CASE WHEN input.cross_property THEN selected.property ELSE selected.order_key END COLLATE "C" DESC,
+           CASE WHEN input.inbound THEN selected.subject_id ELSE selected.target_id END DESC, selected.candidate_id DESC
+  LIMIT (SELECT page_limit FROM input)
+  )
 )
 SELECT COALESCE((SELECT jsonb_agg(to_jsonb(page)) FROM page), '[]'::jsonb) AS entries;

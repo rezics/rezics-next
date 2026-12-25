@@ -202,6 +202,7 @@ export async function privateLinks(
     inbound?: boolean;
     property?: string | null;
     crossProperty?: boolean;
+    descending?: boolean;
     after?: readonly unknown[] | undefined;
     limit: number;
   },
@@ -213,6 +214,7 @@ export async function privateLinks(
     inbound: input.inbound ?? false,
     property: input.property ?? '',
     cross_property: input.crossProperty ?? false,
+    descending: input.descending ?? false,
     account_id: reader.account,
     moderator: await reader.moderator(client),
     after_order: String(input.after?.[0] ?? ''),
